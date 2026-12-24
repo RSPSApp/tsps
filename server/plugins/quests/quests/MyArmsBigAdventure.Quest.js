@@ -60,7 +60,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     TeleportHandler,
     TeleportType,
   } = api.core;
-  const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
 
   // ==========================================================================
   // Ids
@@ -82,6 +82,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     NpcIdentifiers.MURCAILY_2, // 6430
     NpcIdentifiers.MURCAILY_3, // 6431
   ]);
+  const MURCAILY_WORK_OPTION = "Is there anything interesting to do around here?";
   const MURCAILY_SPAWN_ID = NpcIdentifiers.MURCAILY_2; // 6430, has Talk-to
   const BABY_ROC_NPC_ID = NpcIdentifiers.BABY_ROC; // 762
   const GIANT_ROC_NPC_ID = NpcIdentifiers.GIANT_ROC; // 763
@@ -490,6 +491,25 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       default:
         return;
     }
+  }
+
+  /**
+   * The Wiki leaves "Is there anything interesting to do around here?" without lines in his quest-time menu, so it
+   * closed the talk. His usual menu has them, and they are what lets a player start the cleanup for the favour he wants.
+   */
+  function fillMurcailyWork(choice) {
+    if (!MURCAILY_NPC_IDS.has(choice.npcId) || choice.option !== MURCAILY_WORK_OPTION || choice.playing?.page !== PAGE) return;
+    const menu = loadTranscripts(api)?.Murcaily?.variants?.["standard-dialogue"]?.find((step) => step.type === "choice");
+    const steps = menu?.options?.find((option) => option.text === "Is there anything interesting to do here?")?.steps;
+    if (!steps) return;
+    // The reward answer changes only the first question (237/01102 tick 15186). Keep the standard transcript intact.
+    const work = structuredClone(steps);
+    const options = work.find((step) => step.type === "choice")?.options;
+    const followUp = options?.[0]?.steps?.find((step) => step.type === "choice")?.options;
+    if (followUp?.length === 1 && followUp[0].text === "Who do I get trading sticks from?") {
+      followUp.push(...options.slice(1));
+    }
+    choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...work];
   }
 
   /** The boat trip ends on the last player line; move the player to Brimhaven then. */
@@ -1258,6 +1278,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onNpcInteraction("Burntmeat", { "Talk-to": talkToBurntmeat });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });

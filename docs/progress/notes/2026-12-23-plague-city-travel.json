@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: the dig, the pipe, the manhole and the mud pile keep live's ticks: a first box without a continue, the fade back in a tick after the landing, the squeeze a tick after turning to the pipe from the tile below it, and the arrive delay at the mud pile. A player who dies, begins a teleport or is moved meanwhile is not carried across. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) agree. Verified by server/tests/plague-city-travel.test.cjs. Existing task statuses unchanged."
+}

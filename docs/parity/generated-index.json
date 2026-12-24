@@ -2148,15 +2148,15 @@
       }
     },
     "Quests/Nature Spirit": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Nature_Spirit",
-        "revid": 15372142,
-        "pageTimestamp": "2026-10-13T20:53:46Z",
+        "revid": 15438775,
+        "pageTimestamp": "2026-12-21T06:29:33Z",
         "latestChangeDate": "2016-01-14"
       },
       "publicArchive": {
-        "query": "text:Nature Spirit",
+        "query": "varp:307 OR text:Nature Spirit",
         "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1695",

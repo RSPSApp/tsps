@@ -183,17 +183,33 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   tools). Each spot has its own timer, and the first move after boot comes anywhere in its range.
   Spots whose tool is `stationary` (karambwan, Civitas illa Fortis) never move. Neither do the
   minnow platform's spots: their own unit moves them.
-- **Where to (rsprox captures):** a spot jumps to a tile of its site, which is the set of tiles
-  live spots of that kind were seen on. `rsprox_index.py fishing-spots` in osrs-captures
-  (`rsprox_fishing_spots.py`) generates the sites from every recording. It leaves out instances,
-  boats, Leagues/event/beta worlds and sites with no recorded jump. A spawn joins the site that
-  holds its tile for its own spot id, else the best-recorded site on that tile, since our spawn
-  ids don't always match live's and several spot kinds share tiles.
+- **Where to (recordings):** a spot jumps to a tile of its site, which is the set of tiles live
+  spots of that type were seen on. A spawn joins the site that holds its tile for its own spot id,
+  else the best-recorded site on that tile, since several spot kinds share tiles.
+  The first 80 sites came from `rsprox_fishing_spots.py` in osrs-captures, which left out every site
+  with no recorded jump. `server/scripts/mine-fishing-spot-sites.mjs` adds to them from transcripts
+  of [rsprox.net](https://rsprox.net/database) and [rsprox.com](https://rsprox.com). Its last run read
+  572 recordings (491 from rsprox.com), added 43 sites, gave tiles to six and joined three pairs
+  whose spots go between them. Both leave out instances, boats and Leagues, event and beta worlds.
+- **What makes a site:** NPC indexes last for a whole recording, and each recording is one login. So a
+  place moves if one of these is on film:
+  1. a jump (`jumps`);
+  2. a spot that left view and was next seen on another tile (`moved`);
+  3. more tiles than there ever were spots at once, over several recordings.
+
+  A place where every tile always held a spot, one of them watched for longer than 530 ticks, is a
+  `still` site: its spots stand, and a session there has no random stop either. Anything less stays
+  out of the file. Only recorded tiles count: the Wiki's further pins are not used.
+- **Still sites:** the fly fishing spots east of Iorwerth Camp (1,289 ticks), the dark crabs in the
+  Wilderness Resource Area (607), both frog spawn spots of Dorgesh-Kaan South Dungeon (1,306 and 903),
+  Port Piscarilius's net spots (1,183), the Isle of Souls' net spots (1,276) and the Big Net spots by
+  the Farming Guild (2,057). The Wiki names the first two and the dungeon's north-eastern spot as never
+  moving. The Isle of Souls' four Cage/Harpoon spots stood for 1,095 ticks in view and were only found
+  on each other's tiles after leaving it; our four fill that site, so they stand as well.
 - **The jump:** a teleport (`telejump` in the captures, never a walk) to a random tile of the site
-  that is neither its own nor held by any fishing spot, except the recorded Land's End
-  cross-type sharing below. At Lumbridge Swamp, 5 spots share 8
-  tiles, and in 268 of 268 jumps no spot landed on a held tile or its own (recordings 1434, 3173,
-  local 1001517, 1001439, 1001502 and others). The spot moves by `NPC.telejump`, so it snaps
+  that is neither its own nor held by any fishing spot, except the shared tiles below. At Lumbridge
+  Swamp, 5 spots share 8 tiles, and in 268 of 268 jumps no spot landed on a held tile or its own
+  (recordings 1434, 3173, local 1001517, 1001439, 1001502 and others). The spot moves by `NPC.telejump`, so it snaps
   there in view. Sound 2601 (range 5) plays at the tile left. Live sends that sound twice on the
   tick (e.g. local 1001517 tick 9131), and it is played once here as a recorded difference. If
   every tile is held, the spot waits for its next timer.
@@ -201,11 +217,13 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   destination is chosen, independently of the slower discovery scan that enrolls movement timers.
   Late public registrations reserve their tiles immediately; private-area copies do not reserve
   public tiles, and a tracked spot that becomes private or unregisters stops relocating here.
-- **Land's End:** public recording 1434 has five concurrent actors (three 7459, one 7460,
-  one 7461). At cycles 22849, 23131 and 23457, Cage/Harpoon 7460 jumps onto tiles still held
-  by a different one of these types. These three sites therefore allow that cross-type sharing;
-  own tiles and same-type occupants remain excluded. Other sites retain their existing occupancy
-  rule. No spawn count, destination coordinate or timer changes are needed.
+- **Shared tiles:** at four places spots of two or three types jump onto each other's tiles, and
+  `SHARED_TILES` allows it there. Land's End has three 7459, one 7460 and one 7461 on five tiles
+  (recording 1434, ticks 22849, 23131 and 23457). The others are in recording 1437: Jatizso (7 of 46
+  jumps, e.g. tick 8131), Prifddinas's coast at (2165, 3373) (7 of 13, tick 17610) and Gwenith (8 of
+  27, tick 16236). Where other types share a shore they keep off each other's tiles, in 1,349 of 1,352
+  jumps. Prifddinas's coast at (2165, 3267) has six spots of one type sharing seven tiles (9 of 16
+  jumps landed on a held one, e.g. recording 1440 tick 460). Own tiles stay excluded everywhere.
 - **The fisher:** a session on a spot that moves ends with no message and no animation reset. On
   the same tick the player lets go of the spot and faces the tile it left: one face-angle update
   toward that tile (`angle=0` for a spot to the south, `1536` to the east), never toward the new one.
@@ -214,14 +232,35 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   stayed the player's face target and the client turned them to its new tile. Endless Harvest
   follows the spot as before. The minnow platform's own rotation isn't captured, so its sessions
   keep the animation reset.
-- **Not captured:** a spot on no captured site doesn't move. It keeps the old 1-in-91 chance per
-  catch of ending the session instead. In our spawns, 229 of the 520 spots (61 spot ids, 74 sites)
-  move. Some of our spawn tiles hold more spots than live shows at once, and a few sites are full
-  with our spawns (0_24_43, 0_18_43, 0_29_53, 0_32_49, 0_38_42, 0_49_37), so those spots
-  stay put until the spawns are corrected.
+- **Diaries:** the tasks for the Fishing Platform (Ardougne) and Burgh de Rott's barehanded shark
+  (Morytania) go by place. Their areas hold every tile of those sites, so a tile added to a site has
+  to be in its task's area too.
+- **How many:** of our 482 spots 343 move, 28 stand on a still site and the Isle of Souls' four
+  Cage/Harpoon spots fill theirs. Before the spawns were corrected ([npc-spawns.md](npc-spawns.md),
+  "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 107:
+  - **Never move by their tool (9):** the karambwan spots, Civitas illa Fortis and the Stranglewood.
+    The six boat spots don't move either: one was watched for 740 ticks.
+  - **Handled elsewhere (44):** the minnow platform, Lake Molch's aerial fishing, Tempoross, both
+    Tutorial Islands, the Fishing Contest spots, Rum Deal's three and Fairytale II's fake one.
+    Recordings show the Rum Deal spots moving, which is not built.
+  - **Too little on film (15):** the lantern spots of Laguna Aurorae, Wintumber Island and Buccaneers'
+    Haven, Vatrachos Island, Mistrock, Shipwreck Cove's Big Net spot and the river at (1447, 3331).
+    They were in view for 80 ticks at a time at most, with no move and no recorded tile left empty.
+  - **On no recording (33):** Tal Teklan, the Stalker Den, Wyrmscraig and its cavern, the Charred
+    Dungeon, and the copies of live shores in other map squares: Prifddinas's coast and rivers around
+    (3240, 5995), (3298, 6000), (3189, 6020) and (2722, 6192), and the Isle of Souls around
+    (1972, 5853), (2092, 5914) and (2090, 6047).
+
+  A spot on no site doesn't move, and keeps the old 1-in-91 chance per catch of ending the session.
+- **Differences from live (recorded):** wherever a whole place was in view, its moves split into one
+  timer of 250-530 ticks a spot, as here. But at 24 sites (Land's End, Hosidius, Gwenith, Jatizso,
+  Miscellania, Rellekka and the Morytania slimy eels among them; `gap` in the file shows it) one spot's
+  own waits run from 4 to 1,328 ticks: a spot's timer there sometimes moves a neighbour. Here every
+  spot moves on its own timer, so moves come as often but not always from the same spot. Ape Atoll's two
+  single spots jumped once each in about 1,200 ticks, and the three karambwanji spots 3 times in 5,030
+  ticks of watching one: fewer than our timers give.
 - **Camdozaal:** its spots move too. The Wiki doesn't list them among the spots that never move,
-  and recording 1444 shows one moving 7 times, 350-499 ticks apart. Our spawn at (2922, 5788) is
-  on no captured site, so it doesn't move and has the random stop like other uncaptured spots.
+  and recording 1444 shows one moving 7 times, 350-499 ticks apart.
 
 ## Civitas illa Fortis park pond
 

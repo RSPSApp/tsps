@@ -9,6 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const NPC = { EFFIGY: 6154, BONAFIDO: 3587, BLACK_EYE: 3596, NO_FINGERS: 3597, GUNS: 3599 };
 const ITEM = { HARD_HAT: 10862, SHIRT: 10863, TROUSERS: 10864, BOOTS: 10865, BEER: 1917 };
+const PLANT = 21924; // tol_plant4
 const YARD = [2649, 3230, 0];
 const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2;
 const NO_FINGERS_ASKED_VARBIT = 3376;
@@ -114,4 +115,13 @@ test("'No fingers' is asked with his refusal, not as the talk starts (424)", asy
     await h.continueLine(f);
   }
   assert.equal(asked(), 1);
+});
+
+test("with the trousers had, a plant says so and is not searched (662)", async (t) => {
+  const f = builder(t, 4, { items: [ITEM.TROUSERS], at: [2656, 3225, 0] });
+  await h.clickObject(f, PLANT, [2657, 3225]);
+  h.ticks(f, 8);
+  const said = f.messages.map(({ text }) => text).filter((text) => !text.startsWith("You have unlocked a new music track"));
+  assert.deepEqual(said, ["You already have the trousers; you don't need to get any more."]);
+  assert.deepEqual(f.animations, []);
 });

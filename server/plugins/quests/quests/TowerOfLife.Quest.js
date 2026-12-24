@@ -832,13 +832,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
     event.handled = true;
     const { player } = event;
     if (busy.get(player)) return true;
+    const stage = stageOf(player);
+    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
+    const owned = ownsPiece(player, TROUSERS_ITEM_ID);
+    if (stage >= STAGE.OUTFIT && owned) {
+      // No search is played: rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 662.
+      player.sendMessage("You already have the trousers; you don't need to get any more.");
+      return true;
+    }
     busy.set(player, true);
     player.sendMessage("You search the plant...");
     player.performAnimation(new Animation(ANIM.SEARCH_PLANT));
-    const stage = stageOf(player);
-    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
-    const wanted = stage >= STAGE.OUTFIT && !ownsPiece(player, TROUSERS_ITEM_ID);
-    const found = wanted && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
+    const found = stage >= STAGE.OUTFIT && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
     later(player, PLANT_TICKS, () => {
       busy.delete(player);
       if (!found) {

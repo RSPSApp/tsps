@@ -922,7 +922,7 @@ test("after the quest, the plants give the trousers again while none are owned",
   owned.banked.set(I.BUILDERS_TROUSERS, 1);
   search(owned);
   assert.equal(owned.items.get(I.BUILDERS_TROUSERS) ?? 0, 0);
-  assert.deepEqual(owned.messages, ['You search the plant...', 'Nope, nothing here.'], 'banked trousers count as owned');
+  assert.deepEqual(owned.messages, ["You already have the trousers; you don't need to get any more."], 'banked trousers count as owned');
   const early = setup();
   at(early, 2);
   search(early);

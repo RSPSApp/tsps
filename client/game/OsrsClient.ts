@@ -2207,49 +2207,7 @@ export class OsrsClient {
             setViewportClampFov: (fovClampMin, fovClampMax, zoomClampMin, zoomClampMax) => {
                 this.camera.setClampFov(fovClampMin, fovClampMax, zoomClampMin, zoomClampMax);
             },
-            setDragSource: (widget) => {
-                this.dragSourceWidget = widget;
-                if (widget) this.widgetInteraction.isDraggingWidget = true;
-                // Initialize drag state for programmatic drag (cc_dragpickup)
-                if (widget) {
-                    // Set clickedWidget to the dragged widget so drag handling works
-                    this.widgetInteraction.clickedWidget = widget;
-                    this.widgetInteraction.clickedWidgetParent =
-                        this.widgetInteraction.resolveClickedWidgetParent(widget);
-                    // Use the pickup offset as the click offset within the widget.
-                    // cc_dragpickup provides offsets in logical (widget) coordinates, but
-                    // clickedWidgetX/Y are subtracted from pixel-space mouse coordinates,
-                    // so scale them to pixel space.
-                    const [pickupScaleX, pickupScaleY] = this.widgetInteraction.getUiRenderScale();
-                    this.widgetInteraction.clickedWidgetX =
-                        ((widget as any)._dragPickupOffsetX ?? 0) * pickupScaleX;
-                    this.widgetInteraction.clickedWidgetY =
-                        ((widget as any)._dragPickupOffsetY ?? 0) * pickupScaleY;
-
-                    // Determine the drag render area for coordinate calculations
-                    // Priority: explicit dragRenderArea > parent widget > widget itself
-                    const renderArea = this.widgetInteraction.clickedWidgetParent ?? widget;
-
-                    // Calculate absolute position of drag render area
-                    let renderAreaAbsX: number;
-                    let renderAreaAbsY: number;
-                    if (renderArea._absX !== undefined && renderArea._absY !== undefined) {
-                        // Use the render area's computed absolute position
-                        renderAreaAbsX = renderArea._absX;
-                        renderAreaAbsY = renderArea._absY;
-                    } else if (widget._absX !== undefined && widget._absY !== undefined) {
-                        // Derive parent's position from dragger's absolute position
-                        renderAreaAbsX = widget._absX - (widget.x ?? 0);
-                        renderAreaAbsY = widget._absY - (widget.y ?? 0);
-                    } else {
-                        // Fallback to relative positions
-                        renderAreaAbsX = renderArea.x ?? 0;
-                        renderAreaAbsY = renderArea.y ?? 0;
-                    }
-                    this.widgetInteraction.dragRenderAreaAbsX = renderAreaAbsX;
-                    this.widgetInteraction.dragRenderAreaAbsY = renderAreaAbsY;
-                }
-            },
+            setDragSource: (widget) => this.widgetInteraction.pickUp(widget),
             getTextWidth: (text: string, fontId: number) => {
                 if (!this.fontCache.has(fontId)) {
                     const font = BitmapFont.tryLoad(this.cacheSystem, fontId);

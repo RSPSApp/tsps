@@ -1,5 +1,5 @@
 {
-  "_description": "Where each Slayer area (cache table slayer_area, by area_id) is, for Konar's tasks: the kill must be inside one of its boxes [minX, minY, maxX, maxY] on any plane. The cache names the areas but holds no coordinates; boxes follow the Wiki's location pages and are checked against the task monsters' spawns (tests/slayer.test.cjs). Taverley Dungeon's second box is Cerberus' lair (her three arenas and their winches, bosses/data/cerberus.json): the Wiki's Konar quo Maten lists Cerberus as the Taverley Dungeon hellhound task's alternative. An area without boxes (the Poison Waste Dungeon, whose warped creatures have no spawns yet) counts kills anywhere.",
+  "_description": "Where each Slayer area (cache table slayer_area, by area_id) is, for Konar's tasks: the kill must be inside one of its boxes [minX, minY, maxX, maxY] on any plane. The cache names the areas but holds no coordinates; boxes follow the Wiki's location pages and are checked against the task monsters' spawns (tests/slayer.test.cjs). Taverley Dungeon's second box is Cerberus' lair (her three arenas and their winches, bosses/data/cerberus.json): the Wiki's Konar quo Maten lists Cerberus as the Taverley Dungeon hellhound task's alternative. An area without boxes counts kills anywhere.",
   "areas": {
     "1": { "name": "Catacombs of Kourend", "boxes": [[1590, 9980, 1760, 10110]] },
     "2": { "name": "Stronghold Slayer Dungeon", "boxes": [[2380, 9760, 2500, 9830]] },
@@ -49,6 +49,7 @@
     "46": { "name": "Meiyerditch Laboratories", "boxes": [[3520, 9728, 3648, 9856]] },
     "47": { "name": "Isle of Souls", "boxes": [[2112, 2816, 2368, 3008], [2112, 9280, 2176, 9344]] },
     "48": { "name": "Giants' Den", "boxes": [[1408, 9856, 1472, 9920]] },
+    "49": { "name": "Poison Waste Dungeon", "boxes": [[1472, 4224, 1536, 4352]] },
     "50": { "name": "Neypotzli", "boxes": [[1344, 9536, 1472, 9728]] },
     "51": { "name": "Tapoyauik", "boxes": [[1600, 9600, 1664, 9664]] },
     "52": { "name": "Crypt of Tonali", "boxes": [[1280, 9344, 1344, 9472]] },

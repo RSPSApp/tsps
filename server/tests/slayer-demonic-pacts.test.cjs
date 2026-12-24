@@ -114,7 +114,8 @@ before(async () => {
    * `quest:is-complete` (real server: QuestRuntime.answerIsComplete, the quest's stage
    * attribute reaching its completion value). The harness answers for the two quests the
    * slayer area gate can ask about: The Heart of Darkness (76, S.COMPLETE) and Watchtower
-   * (13, STAGES.COMPLETE).
+   * (13, STAGES.COMPLETE). The Path of Glouphrie, which the warped creatures task needs, stays
+   * unanswered: that blocks no task.
    */
   custom["quest:is-complete"] = (custom["quest:is-complete"] ?? []).concat((request) => {
     const completionStage = { the_heart_of_darkness: 76, watchtower: 13 }[request.key];
@@ -409,6 +410,27 @@ test("Blue Dragons: Watchtower lifts the Ogre Enclave's seal (Kandarin unlocked)
   const done = character("watch-done", { areas: [VARLAMORE, KANDARIN] });
   done.setAttribute("quest.watchtower.stage", 13); // STAGES.COMPLETE
   assert.ok(eligibleNames(done, master).includes(name), "Watchtower complete: offered via the Ogre Enclave");
+});
+
+test("Warped creatures come with Kandarin, once Warped Reality is bought", () => {
+  // The rows above never get this far: without the unlock no character is offered the task.
+  const warped = rows.filter((r) => norm(r.fixture.monster) === "warpedcreatures");
+  assert.deepEqual(warped.map((r) => r.fixture.master).sort(), ["Chaeldar", "Duradel", "Konar quo Maten", "Steve"]);
+  for (const row of warped) {
+    const { master: name } = row.fixture;
+    assert.deepEqual([...new Set(row.placed.map((tile) => tile.areaId))], [KANDARIN], `${name}: where they stand`);
+    const master = Data.get().masters.get(row.masterId);
+    const unlock = Data.get().unlocks.get(row.entry.unlockRow);
+    assert.equal(unlock.name, "Warped Reality");
+    const offered = (areas, bought = true) => {
+      const player = character(`warped-${row.masterId}-${areas.length}-${bought}`, { areas });
+      if (bought) player.getPacketSender().sendConfig(core.CacheDefinitions.getVarpId("slayer_rewards_unlocks1"), 1 << (unlock.bit & 31));
+      return eligibleNames(player, master).includes(row.entry.task.displayName);
+    };
+    assert.ok(offered([VARLAMORE, KANDARIN]), `${name}: offered with Kandarin`);
+    assert.ok(!offered([VARLAMORE, KANDARIN], false), `${name}: not without the unlock`);
+    assert.ok(!offered(ALL_AREAS.filter((area) => area !== KANDARIN)), `${name}: not with every area but Kandarin`);
+  }
 });
 
 test("Konar's sealed areas stay closed until their quest completes", () => {

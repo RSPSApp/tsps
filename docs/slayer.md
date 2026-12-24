@@ -333,6 +333,8 @@ own three birds (12499-12501), which are not spawned with the world.
 - **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in that one recording); a quarter
   of a shot gets through the prayer without ear protection; the tortoises' attack is silent, as no
   recording has one fighting back; recoil and Vengeance still hurt them without the chime.
+- **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
+  The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 
 ### Protective gear
 

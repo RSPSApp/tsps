@@ -1,0 +1,183 @@
+// Run after `yarn build`: node --test tests/construction-furniture-interactions.test.cjs
+//
+// Quest list Read, fireplace Light and beehive Release-bees, through a real house and
+// emitObjectInteraction. Evidence is cited on each test.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+
+const QUEST_LIST = 29226;
+const QUESTLIST_IF = 399;
+const LIMESTONE = 6782;
+const LIMESTONE_LIT = 6783;
+const DECORATED_LIMESTONE = 40774;
+const DECORATED_LIMESTONE_LIT = 40775;
+const BEEHIVE = 47481;
+const BEES = 9504;
+const LOGS = 1511;
+const TEAK = 8790;
+const TINDERBOX = 590;
+
+let core, House, Instance;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  House = require("../plugins/skills/construction/House.Construction");
+  Instance = require("../plugins/skills/construction/Instance.Construction");
+});
+after(() => PM.emitServerShutdown({}));
+
+let nextIndex = 7200;
+function newPlayer(t, name) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.getSession().setPlayer?.(player);
+  player.setUsername(`${name}${nextIndex++}`);
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  const seen = { interfaces: [], messages: [], spam: [] };
+  const sender = player.getPacketSender();
+  const sendInterface = sender.sendInterface.bind(sender);
+  sender.sendInterface = (id) => (seen.interfaces.push(id), sendInterface(id));
+  const sendTyped = sender.sendTypedMessage.bind(sender);
+  sender.sendTypedMessage = (type, message) => (seen.spam.push(message), sendTyped(type, message));
+  player.sendMessage = (message) => seen.messages.push(message);
+  t.after(() => {
+    try { House.releaseHouse(player, true); } finally { core.TaskManager.cancelTasks(player); core.World.getPlayers().remove(player); }
+  });
+  return { player, seen };
+}
+
+function ownerInHouse(t, rooms, buildingMode = false) {
+  const owner = newPlayer(t, "furn");
+  const save = Instance.createDefaultHouseSave();
+  Object.assign(save, { owned: true, location: 1, style: 0, locked: false });
+  for (const [slot, room] of rooms) save.rooms[1][slot[0]][slot[1]] = room;
+  owner.player.setAttribute("construction:house", save);
+  owner.player.moveTo(new core.Location(2954, 3224, 0));
+  owner.player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner.player, buildingMode), true);
+  const house = House.houseFor(owner.player);
+  assert.ok(house instanceof Instance.PlayerHouseInstance);
+  return { ...owner, house };
+}
+
+function drawn(house, id) {
+  const object = house.furnitureObjects.find((entry) => entry.getId() === id);
+  assert.ok(object, `furniture ${id} is drawn`);
+  return object;
+}
+
+function click(player, object, option) {
+  const at = object.getLocation();
+  const clickType = object.getDefinition().getInteractions().indexOf(option) + 1;
+  assert.ok(clickType > 0, `${object.getId()} offers ${option}`);
+  const event = { player, object, objectId: object.getId(), clickType, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+  PM.emitObjectInteraction(event);
+  return event;
+}
+
+function useItem(player, object, itemId) {
+  const at = object.getLocation();
+  const event = { player, object, objectId: object.getId(), itemId, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+  PM.emitItemOnObject(event);
+  return event;
+}
+
+function ticks(n) {
+  for (let i = 0; i < n; i++) core.TaskManager.process();
+}
+
+test("Read on the achievement gallery quest list opens the Quest List", (t) => {
+  // Cache loc poh_quest_list (29226) offers Read. Interface questlist (399) is titled Quest List
+  // and draws progress with questlist_init. No public recording clicks Read on 29226.
+  const { player, seen, house } = ownerInHouse(t, [
+    [[4, 6], { roomKey: "ACHIEVEMENT_GALLERY", rotation: 0, furniture: { QUEST_LIST: "QUEST_LIST" } }],
+  ]);
+  const event = click(player, drawn(house, QUEST_LIST), "Read");
+  assert.equal(event.handled, true);
+  assert.equal(player.getInterfaceId(), QUESTLIST_IF);
+  assert.equal(seen.interfaces.at(-1), QUESTLIST_IF);
+});
+
+test("Light on a limestone fireplace consumes ordinary logs, gives 80 Firemaking and draws the lit loc (rsprox 262 ticks 151-158)", (t) => {
+  const { player, seen, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
+  ]);
+  player.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 99, false)
+    .setExperiences(core.Skill.FIREMAKING, core.SkillManager.getExperienceForLevel(99), false)
+    .setCurrentLevel(core.Skill.FIREMAKING, 99, false);
+  player.getInventory().add(new core.Item(LOGS, 1), true);
+  player.getInventory().add(new core.Item(TINDERBOX, 1), true);
+  const before = player.getSkillManager().getExperience(core.Skill.FIREMAKING);
+  click(player, drawn(house, LIMESTONE), "Light");
+  ticks(8);
+  assert.equal(player.getInventory().getAmount(LOGS), 0);
+  assert.equal(player.getInventory().getAmount(TINDERBOX), 1);
+  assert.equal(player.getSkillManager().getExperience(core.Skill.FIREMAKING) - before, 80);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LIMESTONE_LIT));
+  assert.ok(seen.spam.includes("You light the fireplace.") || seen.messages.includes("You light the fireplace."));
+});
+
+test("Light in building mode is refused (rsprox 261 tick 86, 262 tick 1 of the later building-mode click)", (t) => {
+  const { player, seen, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
+  ], true);
+  player.getInventory().add(new core.Item(LOGS, 1), true);
+  player.getInventory().add(new core.Item(TINDERBOX, 1), true);
+  click(player, drawn(house, LIMESTONE), "Light");
+  assert.deepEqual(seen.messages, ["You can't light the fire in building mode."]);
+  assert.equal(player.getInventory().getAmount(LOGS), 1);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LIMESTONE));
+});
+
+test("teak logs or a tinderbox used on a fireplace need ordinary logs (rsprox 261 ticks 5443-5603)", (t) => {
+  const { player, seen, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
+  ]);
+  const fireplace = drawn(house, LIMESTONE);
+  player.getInventory().add(new core.Item(TEAK, 1), true);
+  useItem(player, fireplace, TEAK);
+  player.getInventory().add(new core.Item(TINDERBOX, 1), true);
+  useItem(player, fireplace, TINDERBOX);
+  assert.deepEqual(seen.messages, [
+    "Only ordinary logs can be used to light the fireplace.",
+    "Only ordinary logs can be used to light the fireplace.",
+  ]);
+});
+
+test("a decorated limestone fireplace lights to its lit Christmas loc (rsprox 261 ticks 386-391)", (t) => {
+  const { player, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
+  ]);
+  const furniture = house.furnitureEntries().find((entry) => entry.furniture.buildableKey === "STONE_FIREPLACE").furniture;
+  furniture.displayObjectId = DECORATED_LIMESTONE;
+  house.redrawFurniture();
+  player.getInventory().add(new core.Item(LOGS, 1), true);
+  player.getInventory().add(new core.Item(TINDERBOX, 1), true);
+  click(player, drawn(house, DECORATED_LIMESTONE), "Light");
+  ticks(8);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === DECORATED_LIMESTONE_LIT));
+});
+
+test("Release-bees spawns agitated bees and says so (rsprox 2822 tick 459)", (t) => {
+  const { player, seen, house } = ownerInHouse(t, [
+    [[4, 4], { roomKey: "GARDEN", rotation: 0, furniture: { CENTERPIECE: "EXIT_PORTAL", BIG_PLANT_1: "BEEHIVE_STYLE_1" } }],
+  ]);
+  click(player, drawn(house, BEEHIVE), "Release-bees");
+  assert.ok(seen.messages.includes("You release the bees..."));
+  const spawned = [...core.World.getNpcs()].filter((npc) => npc.getId() === BEES && npc.isRegistered());
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].getPrivateArea(), house);
+});

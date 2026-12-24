@@ -27,6 +27,7 @@ covers something, this page says so.
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
+| `QuestList`, `Fireplaces`, `Beehive` | Achievement gallery quest list Read, fireplace Light, garden beehive Release-bees |
 | `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals; Raging Echoes rugs and curtains are ordinary furniture |
 | `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
@@ -999,7 +1000,7 @@ pools, all spirit trees). The choice is saved on the house as `goblinDecorations
 including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
-Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
+Christmas-Spirit Tree keeps Travel. A decorated limestone fireplace Lights to `xmas20_poh_fireplace_2_lit` (rsprox 261 ticks 386-391). Not done: the decorate animation.
 
 League house kits (`Ornaments`): in building mode, the Trailblazer Reloaded rejuvenation pool
 scroll used on an ornate rejuvenation pool is consumed and restyles every ornate rejuvenation
@@ -1203,9 +1204,51 @@ rev 230; 3897, rev 235; local 1001171, a guest):
 - Ours: the Shellbane Gryphon and Mad Angel menu labels (the Wiki's names; no capture lists
   them).
 
+Quest list (`QuestList`): Read on `poh_quest_list` opens interface `questlist` (399), whose
+onLoad script `questlist_init` draws the viewer's quest progress. The cache loc offers Read.
+No public recording of that click was found (rsprox.net 1579, 1632, 1685, 1692, 1702). Wiki:
+[Quest list (Construction)](https://oldschool.runescape.wiki/w/Quest_list_(Construction)).
+A guest currently sees their own list. The Wiki says a player can show others their progress;
+replaying the owner's quest vars onto a guest is uncaptured and is not done. Remove stays
+the usual furniture Remove.
+
+Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
+goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
+refuses with "You can't light the fire in building mode." (rsprox.net 261 ticks 84/86, rev
+229, world 367, activity `-`; 262 the same day). Using teak logs or a tinderbox on the
+fireplace says "Only ordinary logs can be used to light the fireplace." (261). A successful
+Light plays `poh_fireplace_light`, consumes one ordinary logs, plays synth 2596, then about
+five ticks later spam "You light the fireplace.", draws the lit loc (plain loc + 1, or the
+decorated loc + 1) and gives 80 Firemaking (262 ticks 151-158 limestone 6782 to 6783; 261
+ticks 386-391 decorated 40774 to 40775). The tinderbox stays. Recorded burns lasted 107 and
+131 ticks; ours last 100-139 ticks (Wiki: 1-2 minutes). The Wiki furniture pages give 80
+Firemaking; the general Fireplace page's "equivalent to burning logs" (ordinary logs 40)
+disagrees with the recordings, and the recordings win. Clay lighting follows the same Light
+option and Wiki clay page; no separate clay Light capture. Not recorded, so not given a
+made-up line: Light with no logs or no tinderbox (the click consumes nothing). Wiki, not
+captured here: marble goes out in building mode; any fireplace goes out when the house is
+empty. A guest leaving while others remain keeps the fire.
+
+Beehive (`Beehive`): Release-bees on a Forestry garden beehive says "You release the bees...",
+plays `human_pickuptable`, spawns `forestry_poh_bees` on the player's tile and plays area
+sound 3046 range 3 (rsprox.net 2822 tick 459, rev 230, world 367, activity `-`, 9 Apr 2025).
+While the swarm is out, another Release-bees asks "The bees are still at large. Return them
+to their hive?" with "Return the bees." and "Leave the bees to roam." (tick 534). Return
+says "You guide the bees back to their hive." and despawns them (tick 589). Adjacent bees
+sting for 0 with `human_unarmedblock`, `forestry_poh_bees_attack`, synth 7529 and the
+overheads "Not the bees!" or "Ouch, that stings!" (ticks 464 and 469). The swarm despawns
+after 50 ticks (ticks 459-509). Examine "These bees don't look very happy." is the cache
+examine (tick 603). Wiki [Agitated bees](https://oldschool.runescape.wiki/w/Agitated_bees)
+also lists "Aah!", which 2822 did not say. Ours: wander radius 8, a sting cooldown of 5
+ticks matching the capture gap, and despawn when the house is empty. Building mode and a
+guest Release-bees are uncaptured and currently allowed.
+
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
+- A guest reading the achievement gallery quest list still sees their own quest progress,
+  not the owner's.
+- Fireplace Light with missing logs or a missing tinderbox has no recorded refusal line.
 - The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
   spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the

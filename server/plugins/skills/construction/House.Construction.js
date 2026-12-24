@@ -34,6 +34,9 @@ const CombatRoom = require("./CombatRoom.Construction");
 const Dungeon = require("./Dungeon.Construction");
 const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
+const QuestList = require("./QuestList.Construction");
+const Fireplaces = require("./Fireplaces.Construction");
+const Beehive = require("./Beehive.Construction");
 const Decorations = require("./Decorations.Construction");
 const GoblinDecorations = require("./GoblinDecorations.Construction");
 const Ornaments = require("./Ornaments.Construction");
@@ -1876,6 +1879,7 @@ function onObject(event) {
 
 function onItemOnObject(event) {
   if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event) || LeagueHall.useItem(event)) return true;
+  if (Fireplaces.useItemOnFireplace(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1896,6 +1900,9 @@ function handleFurnitureAction(event) {
     return;
   }
   if (Servants.useServantFurniture(event) || Portals.useHousePortal(event)
+    || (action === "read" && QuestList.readQuestList(event))
+    || (action === "light" && Fireplaces.lightHouseFireplace(event))
+    || (action === "release-bees" && Beehive.releaseBees(event))
     || (["light", "re-light"].includes(action ?? "") && Altars.lightHouseBurner(event))
     || (["preen", "haircut", "shave"].includes(action ?? "") && Bedroom.useHouseMirror(event, action))
     || (action === "change-clothes" && Bedroom.useHouseWardrobe(event))
@@ -2380,6 +2387,7 @@ function processOccupant(player, house) {
   Altars.expireHouseBurners(house);
   CombatRoom.tendDummies(house);
   Dungeon.processOccupant(player, house);
+  Beehive.processOccupant(player, house);
 }
 
 /**
@@ -2398,6 +2406,8 @@ function leftHouse(player, house) {
   Dungeon.leftHouse(player);
   ThroneRoom.leftHouse(player, house);
   Tea.leftWithTea(player);
+  Fireplaces.leftHouse(house);
+  Beehive.leftHouse(house);
 }
 
 // Kourend and Varlamore house locations need a visit first (Estate agent check).

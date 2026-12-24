@@ -95,7 +95,8 @@ complete (varp 10 = 8) and a chart and sextant in the pack. His lines and the pl
 Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) showing the watch at zoom
 400, and the watch is in the pack the tick the box opens (2744), not when it is continued. The heads of the eight lines
 (2736-2743) are 567, 567, 588, 610, 589, 591, 588 and 567. `ClockTower.Quest.js` sets them for this talk only, because
-the shared table has 588 for the player's "Hello.". The recording doesn't show Kojo spoken to again with the watch held.
+the shared table has 588 for the player's "Hello.". He gives one "only if unowned" (Wiki, Brother Kojo): a watch in the
+bank, on the ground, in a grave or at Death's Office counts too, not only one in the pack. The recording doesn't show Kojo spoken to again with the watch held.
 
 ## Not from the capture
 

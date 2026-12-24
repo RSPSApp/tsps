@@ -36,6 +36,7 @@ module.exports = function registerClockTowerQuest(api) {
     TaskManager,
   } = api.core;
   const { questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const KOJO_NPC_ID = NpcIdentifiers.BROTHER_KOJO; // 3606
   const CAGE_RAT_NPC_IDS = new Set([
@@ -304,8 +305,9 @@ module.exports = function registerClockTowerQuest(api) {
     if (npcId !== KOJO_NPC_ID) return null;
     const stage = quest.getStage(player);
     // The watch is a separate Brother Kojo route that shares the NPC page.
-    if (!questActive(player) && !held(player, WATCH_ITEM_ID) &&
-        held(player, SEXTANT_ITEM_ID) && held(player, CHART_ITEM_ID)) {
+    // "only if unowned" (Wiki, Brother Kojo): one in the bank or on the ground counts.
+    if (!questActive(player) && held(player, SEXTANT_ITEM_ID) && held(player, CHART_ITEM_ID) &&
+        !ownsAnywhere(api, player, WATCH_ITEM_ID)) {
       return { page: "Brother Kojo", variant: WATCH_VARIANT };
     }
     if (stage >= STAGE_COMPLETE) return { page: "Brother Kojo", variant: "after-clock-tower" };
@@ -425,25 +427,24 @@ module.exports = function registerClockTowerQuest(api) {
   /**
    * The watch goes into the pack as its item box opens, the box showing it (capture 2597, tick
    * 2744). Ours, unrecorded: a full pack gets the usual message and no box, and a player who was moved away
-   * or no longer has the chart and the sextant gets nothing.
+   * or no longer has the chart and the sextant, or who has a watch by now, gets nothing.
    */
   function giveWatch(event) {
     const { player } = event;
     const inventory = player.getInventory();
-    if (!stillOn(player, event.startedOn) || !held(player, SEXTANT_ITEM_ID) || !held(player, CHART_ITEM_ID)) {
+    if (!stillOn(player, event.startedOn) || !held(player, SEXTANT_ITEM_ID) || !held(player, CHART_ITEM_ID)
+      || ownsAnywhere(api, player, WATCH_ITEM_ID)) {
       event.handled = true;
       event.end = true;
       return;
     }
-    if (!held(player, WATCH_ITEM_ID)) {
-      if (inventory.getFreeSlots() <= 0) {
-        event.handled = true;
-        event.end = true;
-        inventory.full();
-        return;
-      }
-      inventory.adds(WATCH_ITEM_ID, 1);
+    if (inventory.getFreeSlots() <= 0) {
+      event.handled = true;
+      event.end = true;
+      inventory.full();
+      return;
     }
+    inventory.adds(WATCH_ITEM_ID, 1);
     event.box = { items: [WATCH_ITEM_ID] };
   }
 

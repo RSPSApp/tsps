@@ -1046,6 +1046,38 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
   assert.equal(f.amount(I().WATCH), 1);
 });
 
+/** Where a first watch can be, other than the pack: how it gets there. */
+const OWNED_WATCHES = {
+  'in the bank': (f) => f.p.getBank(0).setItem(0, new core.Item(I().WATCH, 1)),
+  'dropped on the ground': async (f) => {
+    f.give(I().WATCH);
+    await f.send({ type: 'inventory_action', widgetId: 149 << 16, itemId: I().WATCH, slot: f.slot(I().WATCH), option: 'Drop', optionIndex: 5 });
+    f.step(2);
+    assert.equal(core.ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() === I().WATCH).length, 1);
+  },
+};
+for (const [where, put] of Object.entries(OWNED_WATCHES)) {
+  test(`Kojo gives no second watch with the first ${where}: his line from after the quest (Wiki: only if unowned)`, async (t) => {
+    const f = fixture(t, [2569, 3248, 0]);
+    started(f, 6, 0b11111);
+    f.give(I().CHART); f.give(I().SEXTANT);
+    await put(f);
+    await f.clickNpc(f.npc(KOJO(), [2569, 3249, 0]), 1);
+    assert.deepEqual(texts(await f.talk()), ['Hello again Brother Kojo.', "Oh hello there traveller. You've done a grand job with the clock. It's just like new."]);
+    assert.equal(f.amount(I().WATCH), 0);
+  });
+}
+
+test('Kojo gives no watch when one is banked or left on the ground in mid-talk', async (t) => {
+  for (const put of [OWNED_WATCHES['in the bank'], (f) => core.ItemOnGroundManager.registerLocation(f.p, new core.Item(I().WATCH, 1), f.p.getLocation().clone())]) {
+    const { f } = await toLastLine(t, KOJO_TALKS[2]);
+    put(f);
+    await f.cont();
+    f.step(2);
+    nothingHappened(f, 6);
+  }
+});
+
 test('Kojo\'s watch with a full pack: no box and no watch (ours, unrecorded)', async (t) => {
   const f = fixture(t, [2569, 3248, 0]);
   started(f, 6, 0b11111);

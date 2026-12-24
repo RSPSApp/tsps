@@ -114,6 +114,7 @@ function harness(options = {}) {
   const testCore = {
     ...core,
     TaskManager: { submit: task => submittedTasks.push(task) },
+    Bank: { owns: (player, id) => player.getInventory().contains(id) },
     MapObjects: {
       get: (id, location) => objectState.objects.get(objectKey(id, location)) ?? null,
     },
@@ -130,6 +131,7 @@ function harness(options = {}) {
   };
   const manager = {
     getGroundItem: () => null,
+    ownedBy: () => [],
     deregister: item => { deregistered.push(item); item.removed = true; },
   };
   const api = new Proxy({

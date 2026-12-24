@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: a plant's or a crate's search, a machine's build, a puzzle's last move and the trapdoor give, spend and move on nothing for a player who has died, teleported or walked off before they end, and 'No fingers' gives such a player no boots; the pickpocket itself still resolves for one who has not died (its line and xp, or its stun), in the shared Thieving code. Ours: no public recording shows it."
+}

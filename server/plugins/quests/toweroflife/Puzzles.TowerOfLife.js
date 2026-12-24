@@ -96,7 +96,10 @@ const BUTTONS = [
   ...Object.values(CAGE.buttons).map((child) => uid(CAGE_GROUP, child)),
 ];
 
-/** `ctx`: { sendVarbit(player, id, value), working(player, machine) } — `working` finishes a machine. */
+/**
+ * `ctx`: { sendVarbit(player, id, value), staying(player), working(player, machine) }: `working` finishes a machine, and
+ * `staying` returns the check for a player who is still alive and there.
+ */
 function createPuzzles(api, ctx) {
   const { CountdownTask, TaskManager } = api.core;
   const open = new WeakMap();
@@ -389,7 +392,10 @@ function createPuzzles(api, ctx) {
 
   // ------------------------------------------------------------------ shared
 
-  /** The machine works `ticks` after its last move (and its puzzle closes then), unless the player left it. */
+  /**
+   * The machine works `ticks` after its last move (and its puzzle closes then). One whose player died or left in between
+   * works at their next Fix (`finished`).
+   */
   function finish(player, machine, ticks) {
     const key = machine === "pressure" ? PRESSURE_ATTRIBUTE : machine === "pipe" ? PIPE_ATTRIBUTE : CAGE_ATTRIBUTE;
     const state = player.getAttribute(key);
@@ -397,7 +403,8 @@ function createPuzzles(api, ctx) {
       state.done = true;
       save(player, key, state);
     }
-    later(player, ticks, () => ctx.working(player, machine));
+    const here = ctx.staying(player);
+    later(player, ticks, () => { if (here()) ctx.working(player, machine); });
   }
 
   function openPuzzle(player, machine) {

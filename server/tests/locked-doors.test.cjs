@@ -47,6 +47,15 @@ const CASES = [
   // Hosidius vinery, unrecorded: the same loc, with the man spawned inside at 1816,3537.
   { loc: "hos_grape_odddoor", at: [1817, 3537, 0], from: [1818, 3537, 0],
     message: "Occupied!", npc: "hosidius_man_on_toilet", expression: 614, sound: LOCKED_SOUND, delay: 1 },
+  // Marim's western building, from inside and outside, and the other one; unrecorded (LostCity's quest_mm.rs2).
+  { loc: "mm_bamboo_door", at: [2744, 2767, 0], from: [2745, 2767, 0], message: "The door is locked.", box: false, sound: null },
+  { loc: "mm_bamboo_door", at: [2744, 2767, 0], from: [2743, 2767, 0], message: "The door is locked.", box: false, sound: null },
+  { loc: "mm_bamboo_door", at: [2769, 2748, 0], from: [2769, 2749, 0], message: "The door is locked.", box: false, sound: null },
+  // Beside the ropes up into Marim's two buildings; unrecorded (the same script).
+  { loc: "mm_eastern_warehouse_trapdoor", at: [2764, 2769, 0], from: [2764, 2768, 0],
+    message: "The trapdoor seems locked from the inside.", box: false, sound: null, delay: 1, anim: 827 },
+  { loc: "mm_eastern_warehouse_trapdoor", at: [2749, 2768, 0], from: [2749, 2767, 0],
+    message: "The trapdoor seems locked from the inside.", box: false, sound: null, delay: 1, anim: 827 },
   // Varrock: the broken door resting against a wall (rsprox 3219 tick 11200) and the palace roof's cell (3220 tick 11400).
   { loc: "fai_varrock_resting_broken_door", at: [3152, 3403, 0], from: [3152, 3403, 0],
     message: "It looks about as open as it's ever going to be.", box: false, sound: null },
@@ -124,8 +133,11 @@ for (const c of CASES) {
     assert.ok(MapObjects.get(id, new Location(...c.at), null), `the map has ${c.loc} at ${c.at}`);
     const actor = player(c.from);
     const before = idsAt(c.at);
+    const played = [];
+    actor.performAnimation = (animation) => played.push(animation.getId());
 
     open(actor, id, c.at);
+    if (c.anim) assert.deepEqual(played, [c.anim]);
     if (c.delay) {
       // Live: the player turns to the door, and the man answers the tick after (rsprox 3040
       // ticks 5738-5739, local 1000187 ticks 4947-4948).
@@ -237,4 +249,14 @@ test("clicking the outhouse twice in one tick answers once", () => {
   TaskManager.process();
   assert.deepEqual(actor.sounds, [LOCKED_SOUND]);
   assert.equal(actor.heads.length, 1);
+});
+
+test("the other Bamboo Doors keep their own handlers", () => {
+  // Tai Bwo Wannai's huts (779) and the Temple of Marimbo Dungeon's locked room share Marim's door's name.
+  for (const id of [779, core.CacheDefinitions.getLocId("mm_door_unopenable")]) {
+    assert.equal(core.CacheDefinitions.getObject(id).name, "Bamboo Door");
+    const actor = player([2745, 2767, 0]);
+    assert.equal(LockedDoors._test.openUnroutedDoor({ player: actor, objectId: id, handled: false }), false);
+    assert.deepEqual(actor.messages, []);
+  }
 });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-23, branch fix/shayzien-crypts-entrance: the Shayzien Crypts can be entered by everyone, before, during and after the quest (Wiki, Shayzien Crypts, revision 15419251). The Crypt Entrance refused every player outside Camorra's step, which made \"Kill a zombie in the Shayzien Crypts\" (Hard Kourend & Kebos Diary) impossible. The quest still uses its own copy on that step, while the player doesn't hold Camorra's key piece, and the ladder out now works in the copy and in the real crypt. Neither loc is in a recording: the landings are server/plugins/agent/data/transports.json's and the timing is ours (docs/loc-teleports.md). Verified by server/tests/shayzien-crypts-entrance.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/shayzien-crypts-entrance.test.cjs"
+  ]
+}

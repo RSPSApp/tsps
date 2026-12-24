@@ -12,8 +12,10 @@ The Aquanite hopper (item 32879) is a ranged off-hand (shield slot). It is made 
   mithril into a hopper.", then the hopper with "You attach the tendon to the line of hooks ...".
 - **Inspect** on the tendon shows "This tendon is very springy and stretchy." beside it, then the
   player says what it could be used for.
-- No recording has either, so these are ours: the hammering (`human_smithing` at once and again 4
-  ticks later, as the zombie axe's repair), the first box staying up meanwhile (as the godsword's), and
+- I found no recording of either (rsprox.net by item number and words, rsprox.com by words), so these
+  are ours: the hammering (`human_smithing` at once and again 4 ticks later, as the zombie axe's
+  repair), the first box staying up meanwhile and walking off, an item click or fighting back stopping
+  it with nothing used up (both as the godsword's; the zombie axe's repair holds the player instead), and
   the words for a missing bar, hammer or level. The dragon forge, the Chasm of Fire's anvil and
   The Tourist Trap's experimental one make none, as the Wiki's Anvil page keeps each to things of its own.
 

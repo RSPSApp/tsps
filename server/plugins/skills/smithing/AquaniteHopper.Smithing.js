@@ -4,7 +4,7 @@
  * the Wiki's Transcript:Aquanite tendon.
  *
  * Not recorded, so ours: the hammering (at once and again 4 ticks later, as the zombie axe's repair), the first box staying
- * up meanwhile (as the godsword's), and the words for a missing bar, hammer or level.
+ * up meanwhile and a click elsewhere stopping it (as the godsword's), and the words for a missing bar, hammer or level.
  */
 const Core = require("./Core.Smithing");
 const Sessions = require("./Sessions.Smithing");
@@ -60,7 +60,12 @@ function useOnAnvil(event) {
       animate();
     } },
     { at: 4, run: animate },
-    { at: TICKS, run: () => DragonShields.give(player, [tendon, bar], hopper, XP, DragonShields.anvilSource(event)) && itemBox(player, hopper, DONE) },
+    { at: TICKS, run: () => {
+      if (!DragonShields.carries(player, [tendon, bar])) return;
+      // The box first: a level gained here then waits for it instead of being replaced by it.
+      itemBox(player, hopper, DONE);
+      DragonShields.give(player, [tendon, bar], hopper, XP, DragonShields.anvilSource(event));
+    } },
   ]);
   return true;
 }

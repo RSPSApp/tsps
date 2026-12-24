@@ -80,6 +80,18 @@ test("without a bar or a hammer it says so and takes nothing", async (t) => {
   }
 });
 
+test("a level gained from the hopper shows once the last box is continued", async (t) => {
+  const w = await smith(t, ALL);
+  w.player.getSkillManager().setExperience(w.core.Skill.SMITHING, 302200); // 61 at 302,288
+  await w.use();
+  w.write.continueDialog();
+  await w.until(() => w.count(w.I.AQUANITE_HOPPER) > 0);
+  assert.equal(w.player.getSkillManager().getMaxLevel(w.core.Skill.SMITHING), 61);
+  assert.equal(w.box(), DONE);
+  w.write.continueDialog();
+  assert.ok(await w.until(() => w.sdk.client.read.isInterfaceOpen(233), 4));
+});
+
 test("a click elsewhere stops it, and a second click on the anvil makes only one", async (t) => {
   const w = await smith(t, ALL);
   await w.use();

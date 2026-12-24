@@ -81,6 +81,9 @@ name a recording by its first eight characters.
   each scene plays its captured track (QuestScenes `rules.musicTrack` through `getMusicTrack`).
 - **fixed** The first talk moves the stage from 2 to 4 with the player's "Okay. Guess I should get going then.", not with
   Furia's directions before it (7c529e18 t275-277, c01f812a t577-581).
+- **fixed** The completion plays jingle 154 (it was 238) and the scroll shows the crest at live's zoom (400) and place
+  (78,128) (7c529e18 t2746). Open, shared code: on that tick live also runs the script 4871.
+  What every quest's end has besides is in [quest-completion.md](../../quest-completion.md).
 
 ## Runs
 

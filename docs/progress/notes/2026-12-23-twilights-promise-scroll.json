@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: the completion plays jingle 154 and its scroll shows the crest at zoom 400 and 78,128 (rsprox.com 7c529e18b1744143a8164121b6fd38dc t2746). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-scroll.test.cjs"
+  ]
+}

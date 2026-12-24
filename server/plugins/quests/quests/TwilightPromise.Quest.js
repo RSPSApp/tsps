@@ -1689,7 +1689,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    // The jingle and the crest's zoom and place, as every public recording's completion shows them (rsprox.com 7c529e18 tick 2746).
+    completionJingleId: 154,
     scrollItemId: CREST_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     otherRewards: ["Ability to use Quetzals", "Civitas illa Fortis Teleport", "3,000 Thieving XP"],
     buildJournal,
     onReward: grantReward,

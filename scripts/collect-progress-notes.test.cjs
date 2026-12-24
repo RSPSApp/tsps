@@ -286,6 +286,65 @@ test('evidence is not applied twice by a rerun after an interruption', () => {
   });
 });
 
+// Note A opens a gap; note B closes every gap, which rsprox-full requires.
+const OPENS = evidence({ uncovered: ['A full inventory.'] });
+const CLOSES = evidence({ state: 'rsprox-full', rsprox: [RECORDING], audit: AUDIT, removeUncovered: [GAP, 'A full inventory.'] }, '2026-12-21: every gap is closed.');
+
+test('an interrupted batch can be replayed, although its first note opens a gap that its last one closes', () => {
+  const files = { '2026-12-20-a.json': OPENS, '2026-12-21-b.json': CLOSES };
+  withFixture(files, ({ notesDir, collect, checkContent, checkLedger, raw }) => {
+    const restore = names => {
+      for (const name of names) fs.writeFileSync(path.join(notesDir, name), JSON.stringify(files[name]));
+    };
+    assert.equal(collect().status, 0);
+    const once = raw();
+    // Stopped before the first delete, then between the two.
+    for (const left of [Object.keys(files), ['2026-12-21-b.json']]) {
+      restore(left);
+      for (const result of [collect('--check'), checkContent(), collect()]) assert.equal(result.status, 0, result.stderr);
+      assert.equal(raw(), once);
+      assert.deepEqual(fs.readdirSync(notesDir), []);
+    }
+    assert.equal(checkLedger().status, 0);
+
+    // A note that was not in the batch still applies, and a second interruption changes nothing.
+    files['2026-12-20-c.json'] = evidence({ notes: 'Given once.' }, '2026-12-20: later.');
+    restore(Object.keys(files));
+    const result = collect();
+    assert.equal(result.status, 0, result.stderr);
+    const twice = raw();
+    assert.equal(JSON.parse(twice).categories[0].items[0].parity.aspects[0].notes, 'Given once.');
+    restore(Object.keys(files));
+    assert.equal(collect().status, 0);
+    assert.equal(raw(), twice);
+  });
+});
+
+test('a partly applied batch: the applied note adds nothing, the other one applies', () => {
+  let expected;
+  withFixture({ '2026-12-20-a.json': OPENS, '2026-12-21-b.json': CLOSES }, ({ collect, raw }) => {
+    assert.equal(collect().status, 0);
+    expected = raw();
+  });
+  withFixture({ '2026-12-20-a.json': OPENS }, ({ notesDir, collect, raw }) => {
+    assert.equal(collect().status, 0);
+    fs.writeFileSync(path.join(notesDir, '2026-12-20-a.json'), JSON.stringify(OPENS));
+    fs.writeFileSync(path.join(notesDir, '2026-12-21-b.json'), JSON.stringify(CLOSES));
+    for (const result of [collect('--check'), collect()]) assert.equal(result.status, 0, result.stderr);
+    assert.equal(raw(), expected);
+    assert.deepEqual(fs.readdirSync(notesDir), []);
+  });
+});
+
+test('evidence whose note text was put in devNotes by hand is still applied', () => {
+  withFixture({ '2026-12-20-a.json': NOTE }, ({ notesDir, collect, raw }) => {
+    assert.equal(collect().status, 0);
+    fs.writeFileSync(path.join(notesDir, '2026-12-20-a.json'), JSON.stringify(OPENS));
+    assert.equal(collect().status, 0);
+    assert.deepEqual(JSON.parse(raw()).categories[0].items[0].parity.aspects[0].uncovered, [GAP, 'A full inventory.']);
+  });
+});
+
 test('--check accepts evidence and writes nothing', () => {
   withFixture({ '2026-12-20-a.json': evidence({ rsprox: [RECORDING] }) }, ({ notesDir, collect, checkContent, raw }) => {
     const before = raw();
@@ -307,8 +366,10 @@ const EVIDENCE_FAULTS = {
   'a special world as a normal one': [{ rsprox: [{ ...RECORDING, worldActivity: 'Leagues' }] }, /does not qualify/],
   'other facts for a listed recording': [{ rsprox: [{ ...RECORDING, revision: 242 }] }, /already listed with revision 243, not 242/, KNOWN],
   'a state without its recording': [{ state: 'rsprox-partial' }, /requires at least one qualifying/],
-  'an unknown state': [{ state: 'verified' }, /can't change state "unverified" to "verified"/],
-  'a state that is a judgement': [{ state: 'stale', notes: 'x' }, /can't change state "unverified" to "stale"/],
+  'an unknown state': [{ state: 'verified' }, /a note can't set state "verified"/],
+  'a state that is a judgement': [{ state: 'stale', notes: 'x' }, /a note can't set state "stale"/],
+  'a new aspect that is stale': [{ id: 'new', name: 'New', state: 'stale', notes: 'Explained.' }, /a note can't set state "stale"/],
+  'a new aspect that is a known divergence': [{ id: 'new', name: 'New', state: 'known-divergence', notes: 'Explained.' }, /a note can't set state "known-divergence"/],
   'notes as a list': [{ notes: ['x'] }, /notes must be a non-empty string/],
   'uncovered as a string': [{ uncovered: 'x' }, /uncovered must be a list/],
   'a local path': [{ notes: 'see /tmp/log.txt' }, /parity contains a local path/],
@@ -325,6 +386,10 @@ test('rejects evidence: not a list of aspects, or a dead implementedIn path on t
     '2026-12-20-a.json': evidence({ rsprox: [RECORDING] }),
     '2026-12-21-b.json': { ...NOTE, note: '2026-12-21: later.', implementedIn: ['server/gone.js'] },
   }, /2026-12-21-b\.json: .*referenced file does not exist/);
+});
+
+test('rejects a plain note that adds a dead path to an item whose block already has a recording', () => {
+  assertRejected({ '2026-12-20-a.json': { ...NOTE, implementedIn: ['server/gone.js'] } }, /2026-12-20-a\.json: .*implementedIn\[1\]: referenced file does not exist/, KNOWN);
 });
 
 test('warns, without failing, about a recording cited only in the text', () => {

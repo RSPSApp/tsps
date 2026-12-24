@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { assertExactKeys, assertIsoDate, assertSafeStrings, readJsonStrict, validateLedger } from './check-parity-ledger.mjs';
 
 // Lower case only, so two names can't differ by case alone (Windows and macOS can't hold both).
@@ -58,6 +59,7 @@ function mergeEvidence(block, evidence, file, alreadyCollected) {
       assert.ok(Array.isArray(value), `${label}: ${field} must be a list`);
     }
     assert.ok(notes === undefined || (typeof notes === 'string' && notes.trim()), `${label}: notes must be a non-empty string`);
+    assert.ok(state === undefined || STATE_RANK.has(state), `${label}: a note can't set state ${JSON.stringify(state)}, only ${[...STATE_RANK.keys()].join(', ')}; edit the block`);
 
     let aspect = block.aspects.find(entry => entry.id === id);
     if (!aspect) {
@@ -79,7 +81,7 @@ function mergeEvidence(block, evidence, file, alreadyCollected) {
     if (notes !== undefined && !aspect.notes?.includes(notes)) aspect.notes = aspect.notes ? `${aspect.notes} ${notes}` : notes;
 
     if (state !== undefined && state !== aspect.state) {
-      assert.ok(STATE_RANK.has(state) && STATE_RANK.has(aspect.state), `${label}: a note can't change state ${JSON.stringify(aspect.state)} to ${JSON.stringify(state)}; edit the block`);
+      assert.ok(STATE_RANK.has(aspect.state), `${label}: a note can't change state ${JSON.stringify(aspect.state)} to ${JSON.stringify(state)}; edit the block`);
       if (STATE_RANK.get(state) > STATE_RANK.get(aspect.state)) aspect.state = state;
     }
     // Without this, an older audit of the aspect would vouch for a claim it never saw.
@@ -94,6 +96,21 @@ function mergeEvidence(block, evidence, file, alreadyCollected) {
 }
 
 /**
+ * Whether an interrupted run already merged these notes' evidence (all for one item, their texts all in its devNotes):
+ * replaying them all, in the order they were applied, leads back to the same block. One note alone can't tell,
+ * because a later one may have closed the gap it opened.
+ */
+function isEvidenceApplied(target, notes) {
+  const comparable = block => ({ ...block, aspects: block.aspects.map(aspect => ({ ...aspect, uncovered: [...aspect.uncovered].sort() })) });
+  const order = ({ note }) => target.devNotes.indexOf(note);
+  const replayed = structuredClone(target.parity);
+  for (const { file, parity } of [...notes].sort((a, b) => order(a) - order(b))) {
+    mergeEvidence(replayed, structuredClone(parity), file, true);
+  }
+  return isDeepStrictEqual(comparable(replayed), comparable(target.parity));
+}
+
+/**
  * Validates every note file and applies it, in file-name order, to the parsed progress file (in memory only).
  * Applying is part of validating: a note's evidence is valid only if the parity block it leads to is.
  */
@@ -102,8 +119,7 @@ export function applyProgressNotes(progress, notesDir) {
   const items = new Map(progress.categories.flatMap(category =>
     category.items.map(item => [`${category.name}/${item.name}`, item])));
   const seen = new Map();
-  const withEvidence = new Set();
-  return readdirSync(notesDir).sort().map(file => {
+  const notes = readdirSync(notesDir).sort().map(file => {
     assert.match(file, FILE_NAME_RE, `${file}: name note files YYYY-MM-DD-short-slug.json, in lower case`);
     assertIsoDate(file.slice(0, 10), file);
     const filePath = path.join(notesDir, file);
@@ -124,29 +140,35 @@ export function applyProgressNotes(progress, notesDir) {
     seen.set(key, file);
 
     const target = items.get(item);
-    const alreadyCollected = target.devNotes.includes(note);
+    if (parity !== undefined) {
+      assertSafeStrings(parity, `${file}: parity`);
+      assert.ok(!OTHER_LOCAL_PATH_RE.test(JSON.stringify(parity)), `${file}: parity contains a local path`);
+      assert.ok(target.parity, `${file}: ${item} has no parity block yet`);
+    }
+    return { file, filePath, item, target, note, implementedIn, parity, alreadyCollected: target.devNotes.includes(note) };
+  });
+
+  const replays = Map.groupBy(notes.filter(({ parity, alreadyCollected }) => parity !== undefined && alreadyCollected), ({ target }) => target);
+  const applied = new Set([...replays].filter(([target, replay]) => isEvidenceApplied(target, replay)).flatMap(([, replay]) => replay));
+
+  for (const entry of notes) {
+    const { file, item, target, note, implementedIn, parity, alreadyCollected } = entry;
     if (!alreadyCollected) target.devNotes.push(note);
     for (const value of implementedIn) {
       if (!target.implementedIn.includes(value)) target.implementedIn.push(value);
     }
     if (note.slice(0, 10) > progress.updated) progress.updated = note.slice(0, 10);
-    if (parity !== undefined) {
-      assertSafeStrings(parity, `${file}: parity`);
-      assert.ok(!OTHER_LOCAL_PATH_RE.test(JSON.stringify(parity)), `${file}: parity contains a local path`);
-      assert.ok(target.parity, `${file}: ${item} has no parity block yet`);
-      mergeEvidence(target.parity, parity, file, alreadyCollected);
-      withEvidence.add(item);
-    }
-    // Also for a later note without evidence: its paths must exist on an item that now has some.
-    if (withEvidence.has(item)) {
+    if (parity !== undefined && !applied.has(entry)) mergeEvidence(target.parity, parity, file, alreadyCollected);
+    // Also for a note without evidence: the paths it adds must exist on an item that has some.
+    if (target.parity && (parity !== undefined || implementedIn.length > 0)) {
       try {
         validateLedger({ progress, onlyItem: item });
       } catch (err) {
         assert.fail(`${file}: ${err.message}`);
       }
     }
-    return { file, filePath, target, note, parity };
-  });
+  }
+  return notes;
 }
 
 /** Applies the notes to the progress file, then deletes their files. A rerun after an interruption adds nothing twice. */

@@ -3,7 +3,7 @@
  *
  * Timing, cameras, interfaces, lines, sounds and songs are live's, from nine recordings of the whole scene (rsprox
  * local 1001573, 1001613, 1001788, 1002149, 1002180, 1002207, 1002693, 1003123, 1003143; revisions 241-243, normal
- * worlds). Seven agree on every tick; two run a tick or two off in places. Ticks count from the quest's start, which
+ * worlds). Seven agree on every tick; 1001573 runs a tick late in places and 1003143 up to three off. Ticks count from the quest's start, which
  * is when the screen starts to fade (1003123 tick 383).
  *
  * - The titles (152) open on the HUD overlay, the story (151) as the main modal, and the map with the boat (172) on the
@@ -33,9 +33,18 @@ const CHAT_BOTH_CHILD = { NPC_HEAD: 2, PLAYER_HEAD: 3, NAMES: 5, CONTINUE: 6, TE
 const SET_TEXT_ALIGN = 600; // if_settextalign
 const MUSIC_HOLD_ATTRIBUTE = "music:hold"; // the core's: no area song starts over the scene's
 const RECOVERY_ATTRIBUTE = "giant-dwarf:boat-scene-exit";
+/** Live's view and sound beside cutscene_status, the same in all nine: the field of view, the draw distance, area sounds at 25%. */
 const FOV_CLAMP_VARBIT = 4606;
+const DRAW_DISTANCE_OVERRIDE_VARBIT = 18141;
+const AREA_SOUNDS_VOLUME_VARP = 5589;
+const AREA_SOUNDS_OVERRIDE_VARP = 5588;
+const AREA_SOUNDS_VOLUME = 25;
+const SET_DRAW_DISTANCE_SCRIPT = 6021;
 
-const SONG = { SILENCE: 147, CREST_OF_A_WAVE: 350, LAND_OF_THE_DWARVES: 396 };
+const SONG = { SILENCE: 147, CREST_OF_A_WAVE: 350 };
+/** The dock's song is either of Keldagrim's: Tale of Keldagrim (395) in six recordings, Land of the Dwarves (396) in three. */
+const DOCK_SONGS = [395, 396];
+const songFades = (fadeOutSpeed) => ({ fadeOutDelay: 0, fadeOutSpeed, fadeInDelay: 0, fadeInSpeed: 0 });
 const SOUND = { STEAMSHIP: 1153, STEAMSHIP_CRASHES: 1154 };
 const HEAD = { HAPPY_1: 567, HAPPY_2: 568, SHOCKED: 571, NEUTRAL_1: 588, NEUTRAL_2: 589 };
 
@@ -47,6 +56,8 @@ const PALACE = [2866, 10198, 1];
 const DOCK = [2888, 10225, 0];
 /** In the order they shout "Halt!". */
 const GUARD_TILES = [[2890, 10226, 0], [2890, 10224, 0]];
+/** Between them, where the player looks. */
+const BETWEEN_GUARDS = [2890, 10225];
 const HEADQUARTERS = [2827, 10216, 0];
 const SAFE_EXIT = [2827, 10214, 0];
 
@@ -255,9 +266,9 @@ function createOpening(api, deps) {
     at(BOAT_LINES[4][0], () => sender.sendSound(SOUND.STEAMSHIP_CRASHES, 1, 0));
     at(CRASH_OVER, () => {
       holdChat(player, scene.chat);
-      sender.sendSong(SONG.SILENCE);
+      sender.sendSong(SONG.SILENCE, songFades(20));
     });
-    at(DOCK_SONG, () => sender.sendSong(SONG.LAND_OF_THE_DWARVES));
+    at(DOCK_SONG, () => sender.sendSong(DOCK_SONGS[Math.floor(Math.random() * DOCK_SONGS.length)], songFades(0)));
 
     at(TO_DOCK, () => {
       Scenes.place(player, DOCK);
@@ -267,6 +278,7 @@ function createOpening(api, deps) {
     at(DOCK_SHOWN, () => {
       for (const part of scene.statue.splice(0)) api.core.ObjectManager.deregister(part, true);
       scene.guards = GUARD_TILES.map((tile) => Scenes.actor(scene, GUARD_ID, tile, [tile[0] - 1, tile[1]]));
+      Scenes.face(player, BETWEEN_GUARDS);
       Scenes.fade(player, false);
     });
     GUARD_TILES.forEach((_, index) => at(DOCK_SHOWN + 1 + index, () => scene.guards[index]?.forceChat(words.dock[0].text)));
@@ -290,7 +302,7 @@ function createOpening(api, deps) {
     player.setAttribute(MUSIC_HOLD_ATTRIBUTE, true);
     player.getMovementQueue().reset().setBlockMovement(true);
     holdChat(player, state);
-    player.getPacketSender().sendSong(SONG.SILENCE);
+    player.getPacketSender().sendSong(SONG.SILENCE, songFades(50));
     Scenes.fade(player, true);
     Scenes.later(player, OPEN, () => {
       if (waiting.get(player) !== state) return;
@@ -312,7 +324,9 @@ function createOpening(api, deps) {
     scene.statue = STATUE_PARTS.map((part) => Scenes.loc(scene, part));
     Scenes.controls(player, true, true);
     holdChat(player, scene.chat);
-    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, 1).sendSong(SONG.CREST_OF_A_WAVE);
+    view(player, true);
+    player.setPositionToFace(null);
+    player.getPacketSender().sendSong(SONG.CREST_OF_A_WAVE, songFades(0));
     for (const [tick, run] of timeline(scene, words)) {
       Scenes.later(scene, tick - OPEN, () => {
         // Tasks run before the area's own check, and a step can end the scene for the next one.
@@ -330,6 +344,7 @@ function createOpening(api, deps) {
     scene.finished = true;
     Scenes.end(player, false, { release: false });
     player.moveTo(new Location(...HEADQUARTERS));
+    player.setPositionToFace(null);
     player.getPacketSender().sendCameraReset();
     const state = { owner: null, serial: player.getTeleportSerial() };
     waiting.set(player, state);
@@ -354,10 +369,17 @@ function createOpening(api, deps) {
   /** Where the scene last put the player, and alive. */
   const stillHere = (player, state) => player.getTeleportSerial() === state.serial && player.getHitpoints() > 0;
 
+  function view(player, on) {
+    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, on ? 1 : 0)
+      .sendConfig(AREA_SOUNDS_VOLUME_VARP, on ? AREA_SOUNDS_VOLUME : 0).sendConfig(AREA_SOUNDS_OVERRIDE_VARP, on ? 1 : 0)
+      .sendVarbit(DRAW_DISTANCE_OVERRIDE_VARBIT, on ? 1 : 0).sendInterfaceScript(SET_DRAW_DISTANCE_SCRIPT);
+  }
+
   /** The controls, tabs, camera and music back. */
   function release(player) {
     Scenes.controls(player, false);
-    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, 0).sendCameraReset();
+    view(player, false);
+    player.getPacketSender().sendCameraReset();
     player.setAttribute(MUSIC_HOLD_ATTRIBUTE, false);
   }
 
@@ -372,7 +394,7 @@ function createOpening(api, deps) {
     if (scene.finished) return;
     player.setAttribute(MUSIC_HOLD_ATTRIBUTE, false);
     if (logout) return;
-    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, 0);
+    view(player, false);
     Scenes.closeFade(player);
     // The copy is gone: never the tile beside it.
     player.moveTo(new Location(...SAFE_EXIT));

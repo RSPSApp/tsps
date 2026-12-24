@@ -983,11 +983,14 @@ function giantDwarfRecord(t, f) {
   spy(sender, "sendInterfaceAnimation", (uid, seq) => note("anim", uid >>> 16, uid & 0xffff, seq));
   spy(sender, "sendNpcHeadOnInterface", (npc, uid) => note("head", npc, uid >>> 16));
   spy(sender, "sendString", (text, uid) => note("text", uid >>> 16, uid & 0xffff, text));
-  spy(sender, "sendSong", song => {
+  spy(sender, "sendSong", (song, fades) => {
     if (song === 147) start ??= f.tick; // silence goes out just before the fade
-    note("song", song);
+    note("song", song, ...(fades ? [Object.values(fades).join()] : []));
   });
   spy(sender, "sendSound", sound => note("sound", sound));
+  spy(sender, "sendConfig", (varp, value) => [5588, 5589].includes(varp) && note("varp", varp, value));
+  spy(sender, "sendVarbit", (varbit, value) => [4606, 18141].includes(varbit) && note("varbit", varbit, value));
+  spy(f.player, "setPositionToFace", at => note("face", ...(at ? tile(at.getX(), at.getY()) : [])));
   spy(sender, "sendCameraMoveTo", (x, y, h, r) => note("move", ...tile(x, y), h, r.rate, r.rate2));
   spy(sender, "sendCameraLookAt", (x, y, h, r) => note("look", ...tile(x, y), h, r.rate, r.rate2));
   const of = (...kinds) => log.filter(entry => kinds.includes(entry[1]));
@@ -1048,7 +1051,7 @@ test("Giant Dwarf: the boat sails under the lines, which nobody has to continue"
   assert.deepEqual(seen.of("head"), [[148, "head", 2432, 231], [162, "head", 2432, 231], [166, "head", 2432, 231], [171, "head", 7725, 60]]);
   assert.deepEqual(seen.of("anim").map(([at, , , , seq]) => [at, seq]), [[148, 568], [155, 567], [162, 567], [166, 588], [171, 571], [171, 571]]);
   assert.deepEqual(seen.of("sound"), [[155, "sound", 1153], [171, "sound", 1154]]);
-  assert.deepEqual(seen.of("song"), [[0, "song", 147], [4, "song", 350]]);
+  assert.deepEqual(seen.of("song"), [[0, "song", 147, "0,50,0,0"], [4, "song", 350, "0,0,0,0"]]);
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 60, "the shout is still up");
 });
 
@@ -1087,7 +1090,11 @@ test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow 
     [195, "What?? I didn't do anything! It wasn't me!"],
     [202, "Come with us, human! Commander Veldaban wants a word with you!"],
   ]);
-  assert.deepEqual(seen.of("song").slice(2), [[179, "song", 147], [181, "song", 396]]);
+  const [crash, dock] = seen.of("song").slice(2);
+  assert.deepEqual(crash, [179, "song", 147, "0,20,0,0"]);
+  assert.ok([395, 396].includes(dock[2]), "either of Keldagrim's songs");
+  assert.deepEqual([dock[0], dock[3]], [181, "0,0,0,0"]);
+  assert.deepEqual(seen.of("face").at(-1), [184, "face", 2890, 10225], "the player looks between the guards");
   tick(f);
   assert.deepEqual(giantDwarfPosition(f), [2827, 10216, 0], "214: the real headquarters");
   assert.equal(area.isDestroyed(), true);
@@ -1096,7 +1103,11 @@ test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow 
   ticks(f, 2);
   assert.equal(f.player.getPacketSender().getVarbit(542), 0);
   assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
-  assert.equal(f.player.getPacketSender().getVarbit(4606), 0);
+  const VIEW = [[4606, 1], [5589, 25], [5588, 1], [18141, 1]];
+  assert.deepEqual(seen.of("varbit", "varp"), [
+    ...VIEW.map(([id, on]) => [4, id > 5000 && id < 6000 ? "varp" : "varbit", id, on]),
+    ...VIEW.map(([id]) => [216, id > 5000 && id < 6000 ? "varp" : "varbit", id, 0]),
+  ], "the wider view and the quieter area sounds last as long as the cutscene");
   assert.equal(f.player.isUntargetable(), false);
   assert.notEqual(f.player.getDialogueManager().getCurrent()?.getText?.(), "Identify yourself, human!");
   ticks(f, 219 - seen.now());
@@ -1119,7 +1130,7 @@ function giantDwarfFree(f, area, before, at = [2827, 10214, 0]) {
   assert.notEqual(f.player.getAttribute("music:hold"), true);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(f.player.isUntargetable(), false);
-  for (const varbit of [542, 6719]) assert.equal(f.player.getPacketSender().getVarbit(varbit), 0);
+  for (const varbit of [542, 6719, ...(f.player.isRegistered() ? [4606, 18141] : [])]) assert.equal(f.player.getPacketSender().getVarbit(varbit), 0);
   const stands = giantDwarfPosition(f);
   ticks(f, 230);
   assert.deepEqual(giantDwarfPosition(f), stands);

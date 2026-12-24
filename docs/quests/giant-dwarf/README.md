@@ -30,12 +30,12 @@ No native playthrough recorded; natural completion pending.
 
 ## Opening
 
-Nine recordings on normal worlds play it from start to finish: rsprox local 1001573, 1001613 (revision 241), 1001788, 1002149, 1002180, 1002207, 1002693 (242), 1003123 and 1003143 (243). Seven agree on every tick and two run a tick or two off in places. Ticks count from the quest's start (1003123 tick 383); `server/plugins/quests/giantdwarf/Opening.GiantDwarf.js` has every camera, line and layer.
+Nine recordings on normal worlds play it from start to finish: rsprox local 1001573, 1001613 (revision 241), 1001788, 1002149, 1002180, 1002207, 1002693 (242), 1003123 and 1003143 (243). Seven agree on every tick; 1001573 runs a tick late in places and 1003143 up to three off. Ticks count from the quest's start (1003123 tick 383); `server/plugins/quests/giantdwarf/Opening.GiantDwarf.js` has every camera, line and layer.
 
 | Tick | What happens |
 | --- | --- |
 | 0 | The chat closes, the music stops, the screen fades out |
-| 4 | The palace (2866,10198, plane 1), the side tabs closed, Crest of a Wave |
+| 4 | The palace (2866,10198, plane 1), the side tabs closed, the wider view (4606, 18141) and area sounds at 25% (varps 5588, 5589), Crest of a Wave |
 | 6 | The camera and the fade in |
 | 9-20 | "Keldagrim, Grand Capital of the Dwarven realm" (152 on the HUD overlay) |
 | 23-77 | The nine story lines (151 as the main modal), each shown and hidden on its own tick |
@@ -44,14 +44,14 @@ Nine recordings on normal worlds play it from start to finish: rsprox local 1001
 | 126-147 | The camera moves in front of the statue; "The Giant Dwarf" from 132 |
 | 147 | The map with the boat (172) on the full-screen overlay. It plays its own animation (2138): no recording sends one |
 | 148-179 | Five lines (148, 155, 162, 166, 171) that advance by themselves; steamship (1153) at 155, the crash (1154) with "Aaargh!" at 171, which both shout in one box (interface 60) |
-| 183-184 | The dock (2888,10225): the statue is gone, two guards on 2890,10226 and 2890,10224, the fade in, Land of the Dwarves from 181 |
+| 183-184 | The dock (2888,10225): the statue is gone, two guards on 2890,10226 and 2890,10224, the player looking between them, the fade in. From 181 either of Keldagrim's songs: Tale of Keldagrim in six recordings, Land of the Dwarves in three |
 | 185-186 | Each guard shouts "Halt!" |
 | 187-211 | Three more lines (187, 195, 202), then the fade out |
 | 214 | The Black Guard's headquarters (2827,10216) |
 | 216 | The cutscene comes off, the fade in |
 | 219 | Commander Veldaban speaks |
 
-Ours: live plays it on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. A click or Escape does nothing while it plays. A logout, a death or another interface over it ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
+Ours: live plays the scene on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. Which of the two songs plays on the dock is a coin toss. A click or Escape does nothing while it plays. A logout, a death or another interface over it ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
 
 ## Journal
 

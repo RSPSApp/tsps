@@ -133,7 +133,9 @@ test("on foot from the inner door to the storage room and out to the vault's cor
   await open(f, GATE, KITCHEN_GATE_AT);
   assert.deepEqual(where(f), [3606, 4603, 0], "in the kitchen");
   await open(f, 50523, [3609, 4598]);
-  assert.deepEqual(where(f), [3613, 4568, 0], "through the pipe into the storage room");
+  assert.deepEqual(where(f), [3607, 4579, 0], "through the pipe, out by the corridor's");
+  await open(f, GATE, STORAGE_GATE_AT);
+  assert.deepEqual(where(f), [3609, 4571, 0], "in the storage room");
   await open(f, 50530, [3609, 4565]);
   assert.equal(has(f, 30316), 1, "the code key");
   await open(f, GATE, STORAGE_GATE_AT);
@@ -143,6 +145,7 @@ test("on foot from the inner door to the storage room and out to the vault's cor
   f.player.moveTo(tile([3610, 4581]));
   await open(f, 50517, [3612, 4582]);
   assert.equal(h.stage(f), 48, "at the vault's metal doors");
+  assert.ok(loc(50517, [3612, 4582]) && loc(50518, [3612, 4583]), "which are still there for the next player");
 });
 
 test("taking the heart ends the quest at the oasis, not shut in the vault", async (t) => {
@@ -188,10 +191,6 @@ test("whoever leaves after the rescue finishes the quest with Elias at the oasis
 });
 
 test("a finished player whose save is in the vault walks out", async (t) => {
-  // The vault's doors as the map has them: opening them takes both leaves away for everybody.
-  for (const [id, at] of [[50517, [3612, 4582]], [50518, [3612, 4583]]]) {
-    if (!loc(id, at)) h.core.ObjectManager.register(new h.core.GameObject(id, tile(at), 0, 2, null), true);
-  }
   const f = actor(t, 58, [3637, 4582, 0]);
   await open(f, 50543, [3621, 4582]);
   assert.deepEqual(where(f), [3613, 4582, 0], "back over the fire traps");

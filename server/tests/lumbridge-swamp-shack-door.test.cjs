@@ -26,6 +26,7 @@ const SHED = [3202, 3169, 0];
 const INSIDE = [3203, 3169, 0];
 const ZANARIS = [2452, 4473, 0];
 const DRAMEN_STAFF = 772;
+const LUNAR_STAFF = 9084;
 const CLUE_SCROLL = 10180; // Clue scroll (easy): Dance in the shack in Lumbridge Swamp
 
 let core;
@@ -99,7 +100,7 @@ function nativeActor(t, from, { staff = false, stage = 0, clue = false, eliteDia
   assert.equal(player.isNeedsPlacement(), false);
   assert.equal(player.busy(), false);
   player.setRunEnergyUnits(9000);
-  if (staff) player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(DRAMEN_STAFF, 1));
+  if (staff) player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(staff === true ? DRAMEN_STAFF : staff, 1));
   if (clue) {
     const Runtime = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
     const { byName } = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails");
@@ -236,6 +237,23 @@ test("shed door with Dramen staff: shimmer line, forced step inside, then vanish
 test("shed door with Dramen staff: a walked approach shows the line, steps in and vanishes in recorded order", async (t) => {
   settle();
   const f = nativeActor(t, [SHED[0] - 3, SHED[1]], { staff: true, stage: 5 });
+  await clickDoor(f);
+  f.run(18);
+  const message = hasMessage(f, "The world starts to shimmer...");
+  const vanish = f.animations.find(([, id]) => id === 3265);
+  const stepFrame = f.frames.find((frame) => frame.at[0] === SHED[0] && frame.at[1] === SHED[1]);
+  assert.ok(message && vanish && stepFrame);
+  assert.equal(message[0], stepFrame.cycle - 1, "a walked approach shows the line one tick before the forced step");
+  assert.ok(stepFrame.cycle < vanish[0]);
+  assert.equal(vanish[0], stepFrame.cycle + 1, "vanish is one tick after the step");
+  assert.equal(f.animations.find(([, id]) => id === 3266)[0], vanish[0] + 3);
+  assert.deepEqual(at(f.player), ZANARIS);
+  assert.equal(quest.isComplete(f.player), true);
+});
+
+test("shed door with a Lunar staff, an enhanced Dramen staff (Wiki: Lunar staff): a walked approach shows the line, steps in and vanishes in recorded order", async (t) => {
+  settle();
+  const f = nativeActor(t, [SHED[0] - 3, SHED[1]], { staff: LUNAR_STAFF, stage: 5 });
   await clickDoor(f);
   f.run(18);
   const message = hasMessage(f, "The world starts to shimmer...");

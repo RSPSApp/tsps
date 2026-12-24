@@ -23,7 +23,7 @@ Each entry in `agility-shortcuts.json`'s `shortcuts`:
 | `refusalTiming` | Optional `"click"`: a player below `level` (or missing a requirement's gear or item) is refused from where they are as soon as the loc is in reach (within 10 tiles with a clear line), an approach op, instead of on arrival; captured for the Fremennik Slayer Dungeon and Taverley Dungeon strange floors, the Shilo Village stepping stone and Catherby Rocks. `"arrival"` (the default) refuses at the obstacle |
 | `refuseFirst` | Optional `true`: check the entry's precondition (the script's "can't do that from here" check) before its level and gear requirements |
 | `busy` | Optional `true`: the client's BUSY varbit (12393) is 1 while the crossing plays, as captured, and 0 as it ends |
-| `keepAnimation` | Optional `true`: the last animation plays out after a successful crossing instead of being reset on landing |
+| `keepAnimation` | Optional `true`: the last animation plays out after a successful crossing instead of being reset on landing. A script's `fail` can set it too, for the failure |
 | `start`, `end` | Optional messages at the start and on success |
 | `confirm` | Optional `{ "mesbox": text }`: a message box shown first; the crossing starts (and its requirements are checked again) when the player continues it |
 | `render` | Optional walk animation for the whole crossing (`"BALANCE_WALK"`) |

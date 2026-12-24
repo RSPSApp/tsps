@@ -145,7 +145,7 @@ function tick(now = Date.now(), random = Math.random) {
 function playerAttack({ player, target }) {
   if (!current || !target || !current.members.includes(target)) return;
   for (const member of current.members) {
-    if (member === target || member.isDying?.() || member.getHitpoints?.() <= 0) continue;
+    if (member === target || member.isDying || member.getHitpoints?.() <= 0) continue;
     member.getCombat?.()?.setTarget?.(player);
   }
 }

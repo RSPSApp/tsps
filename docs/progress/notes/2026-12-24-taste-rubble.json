@@ -1,0 +1,8 @@
+{
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/taste-of-hope-rubble.test.cjs"
+  ],
+  "note": "2026-12-24, branch fix/quests-taste-rubble: being turned back at the rubble by the bank leads to Harpert, as Quest Helper's stage order has it, without having to meet the mercenaries first. Verified by server/tests/taste-of-hope-rubble.test.cjs. Existing task statuses unchanged.",
+  "item": "Quests/A Taste of Hope"
+}

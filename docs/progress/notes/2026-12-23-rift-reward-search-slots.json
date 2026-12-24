@@ -1,7 +1,0 @@
-{
-  "item": "Minigames/Guardians of the Rift",
-  "note": "2026-12-23, branch fix/reward-search-free-slots: Search, Big-search and 25 pearls used on the Rewards Guardian need two free inventory slots before a search is rolled, with live's message box (rsprox 1840 t9559: a Big-search stops at its third reward). Verified by server/tests/reward-room.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/reward-room.test.cjs"
-  ]
-}

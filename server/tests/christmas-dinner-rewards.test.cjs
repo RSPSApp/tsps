@@ -10,11 +10,12 @@ const {PlayerSession}=require('../dist/net/PlayerSession');
 const Progress=require('../plugins/world/seasonal/Progress.ChristmasDinner');
 const Rewards=require('../plugins/world/seasonal/Rewards.ChristmasDinner');
 const source=require('../plugins/world/seasonal/data/christmas-2025-archive.json');
+const {appended}=require('./helpers/archive-bundle.cjs');
 let api,platter,index=3100;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,'..'));api=PM.createApi('ChristmasDinnerRewardsTest');
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
-  const request={bundles:[source.bundle]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
+  const request={bundles:[appended(api.core,source.bundle)]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
   require('../plugins/world/PlayerOnlineTimer.plugin').register(PM.createApi('PlayerOnlineTimer'));
   require('../plugins/world/HolidayRewards.plugin').register(PM.createApi('HolidayRewards'));
   platter=Progress.platterId(api);

@@ -40,6 +40,7 @@
  */
 
 const Hastae = require("./barbariantraining/Hastae.BarbarianTraining");
+const Miniquest = require("./barbariantraining/Miniquest.BarbarianTraining");
 
 const STATE_ATTRIBUTE = "barbarian-training";
 /**
@@ -57,7 +58,7 @@ const VARBITS = { harpoon: 3757, fishingRod: 3758, firemaking: 3759, herblore: 3
  * tick 1268, 3 to 4), 1 to 9 over eight sections; login snapshots of finished accounts (e.g.
  * 239/00002) show 10 with all nine at 3.
  */
-const MINIQUEST_VARBIT = 9613;
+const MINIQUEST_VARBIT = Miniquest.VARBIT;
 const FARMING_ATTRIBUTE = "farming:state";
 const TASKED = 1;
 const DONE = 2;
@@ -132,7 +133,7 @@ const GREETING = "Good day to you, hearty warrior! May the spirits guide you.";
 const MASTER_GREETING = "Welcome back, friend of the spirits. I am humbled in your presence. You are no longer the apprentice, but the master. Seek to inspire all with your daring deeds and legendary feats.";
 /** After the last section's reply, whichever it is (rsprox 224/01533 tick 922: farming; 243/970004 tick 9461: the pyre ship). */
 const ALL_DONE = "And with that, your training is done. You have gone from apprentice, to master. Seek to inspire all with your daring deeds and legendary feats.";
-const ALL_TOLD_STAGE = 10;
+const ALL_TOLD_STAGE = Miniquest.COMPLETE;
 /** The pot-smashing switch in the top menu (rsprox 224/01533 ticks 1748-1750 and 1909-1911). */
 const SMASHING_OFF = "I'd like to be calmer and not smash my pots.";
 const SMASHING_ON = "I'd like to smash my pots when planting trees again.";
@@ -159,6 +160,8 @@ const ROD_ALREADY = "You already have a heavy fishing rod.";
 let api;
 let core;
 let hastae;
+/** The quest list's entry (Miniquest.BarbarianTraining). */
+let quest;
 
 function state(player) {
   const saved = player.getAttribute(STATE_ATTRIBUTE);
@@ -187,18 +190,64 @@ function farmingState(player) {
 
 /** Farming's modules need the server core when loaded, so this is required on first use. */
 const farmingServices = () => require("../skills/farming/Services.Farming");
+const QuestRuntime = () => require("../quests/QuestRuntime");
+/** Players whose sections are being written together (writeSections). */
+const writing = new WeakSet();
+
+/** All nine sections' stages, by key. */
+function sectionStages(player) {
+  const current = state(player);
+  const { planting, smashing } = farmingState(player);
+  return { ...Object.fromEntries(Object.keys(VARBITS).map((section) => [section, current[section]])), planting, smashing };
+}
 
 /** brut_miniquest's value from the saved stages (see MINIQUEST_VARBIT). */
 function miniquestStage(player) {
-  const current = state(player);
-  const farming = farmingState(player);
-  const stages = [...Object.keys(VARBITS).map((section) => current[section]), farming.planting, farming.smashing];
-  if (!current.introduced && !stages.some((value) => value >= TASKED)) return 0;
+  const stages = Object.values(sectionStages(player));
+  if (!state(player).introduced && !stages.some((value) => value >= TASKED)) return 0;
   return 1 + stages.filter((value) => value === TOLD).length;
 }
 
 function sendMiniquest(player) {
   player.getPacketSender().sendVarbit(MINIQUEST_VARBIT, miniquestStage(player));
+}
+
+/**
+ * A section moved: brut_miniquest, then the quest list's counts, on the same tick (rsprox 224/01533 tick 921: 9613 9 to 10,
+ * miniquests_completed_count 9 to 10). Live says nothing else as the last one is told: no jingle, chat line or scroll.
+ */
+function sectionMoved(player) {
+  const sender = player.getPacketSender();
+  const before = sender.getVarbit(MINIQUEST_VARBIT);
+  sendMiniquest(player);
+  const now = miniquestStage(player);
+  if (now === before) return;
+  QuestRuntime().refreshQuestList(player);
+  if (now === ALL_TOLD_STAGE) {
+    api.emitCustomEvent("quest:completed", { player, key: quest.key, quest, options: { scroll: false, announce: false } });
+  }
+}
+
+/** Every section at once, for a completed miniquest or ::quest. The registry sends brut_miniquest and the counts after it. */
+function writeSections(player, stages, introduced) {
+  const current = state(player);
+  const farming = farmingState(player);
+  current.introduced = introduced;
+  for (const [section, varbit] of Object.entries(VARBITS)) {
+    current[section] = stages[section];
+    player.getPacketSender().sendVarbit(varbit, stages[section]);
+  }
+  writing.add(player);
+  try {
+    for (const section of ["planting", "smashing"]) {
+      if (farming[section] !== stages[section]) farmingServices().setBarbarianStage(player, section, stages[section]);
+    }
+  } finally {
+    writing.delete(player);
+  }
+  // As learning it does (236/03915: brut_smash_pots_automatically 1); untaught, there is nothing to switch.
+  if (stages.smashing === TOLD && !farming.smashing) farmingServices().setAutoSmashPots(player, true);
+  else if (!stages.smashing && farming.autoSmash) farmingServices().setAutoSmashPots(player, false);
 }
 
 function sync(player) {
@@ -215,12 +264,12 @@ function loggedIn({ player }) {
 function setStage(player, section, value) {
   state(player)[section] = value;
   player.getPacketSender().sendVarbit(VARBITS[section], value);
-  sendMiniquest(player);
+  sectionMoved(player);
 }
 
 /** "barbarian-training:farming-stage": skills/farming changed a barbarian Farming stage. */
 function farmingStage(request) {
-  if (request?.player) sendMiniquest(request.player);
+  if (request?.player && !writing.has(request.player)) sectionMoved(request.player);
 }
 
 /** "herblore:unlocked": the attack mix once Otto has asked for it, every mix once he has it. */
@@ -774,7 +823,7 @@ function introYouThinkSo(player, talk) {
   play(player, talk.npcId, lines.slice(0, -1), () => {
     if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
     state(player).introduced = true;
-    sendMiniquest(player);
+    sectionMoved(player);
     play(player, talk.npcId, lines.slice(-1), () => menu(player, talk));
   });
 }
@@ -868,15 +917,9 @@ function madePotion({ player, itemId } = {}) {
     .add(new core.StatementDialogue(0, LEARNED)).add(new core.EndDialogue(1)));
 }
 
-/** ::quest all (`quest:complete-all-miniquests`): every section told to Otto. No item rewards. */
-function completeForCommand(request) {
-  const { player } = request;
-  if (!player) return;
-  const current = state(player);
-  const open = Object.keys(VARBITS).filter((section) => current[section] !== TOLD);
-  if (!open.length) return;
-  for (const section of open) setStage(player, section, TOLD);
-  request.completed.push("Barbarian Training");
+/** "barbarian-training:complete" (Deadman's start): every section told to Otto, with no line or scroll. */
+function completeQuietly(request) {
+  if (request?.player) quest.complete(request.player, { scroll: false, announce: false, autoCompleted: true });
 }
 
 /** "barbarian-training:firemaking-complete": true after Otto has been told the pyre ship is done. */
@@ -884,13 +927,28 @@ function firemakingComplete(request) {
   if (request?.player) request.complete = state(request.player).pyreShips === TOLD;
 }
 
+/**
+ * "barbarian-training:sections-complete" { player, sections, complete }: whether Otto has been told of each
+ * of `sections`: "fishing" (rod and barehanded), "firemaking" (the bow fire, not the pyre ship), "smithing".
+ */
+const SECTION_COMPLETE = {
+  fishing: finishedFishing,
+  firemaking: (player) => state(player).firemaking === TOLD,
+  smithing: learnedHastae,
+};
+function sectionsComplete(request) {
+  if (request?.player) request.complete = request.sections.every((section) => SECTION_COMPLETE[section](request.player));
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   api.persistAttribute(STATE_ATTRIBUTE, {});
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
-  api.onCustomEvent("quest:complete-all-miniquests", completeForCommand);
+  quest = Miniquest.register(api, { read: sectionStages, stage: miniquestStage, write: writeSections });
+  api.onCustomEvent("barbarian-training:complete", completeQuietly);
   api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
+  api.onCustomEvent("barbarian-training:sections-complete", sectionsComplete);
   api.onCustomEvent("barbarian-training:farming-stage", farmingStage);
   api.onPlayerLogin(loggedIn);
   api.onBeforeNpcInteraction(talkToOtto);

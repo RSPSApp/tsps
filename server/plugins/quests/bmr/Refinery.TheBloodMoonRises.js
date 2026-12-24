@@ -315,9 +315,12 @@ module.exports = function registerRefinery(api, getQuestStage) {
       return startTranscript(api, player, IVAN, PAGE, "the-truth-hurtz-mining-the-blockage");
     }
     if (matchesObject(event, TOMB_ENTRANCE, "Cave entrance") && option === "enter" && x === TOMBSTILE.x && y === TOMBSTILE.y && z === TOMBSTILE.z) {
-      if (progress(player).phase !== "mined") return false;
+      // The way in stays the way back: "you can find it again by going back into the Myreque Hideout" (Wiki, after a
+      // death or a teleport out of the fight), and later the way to the castle's portal.
+      const { phase } = progress(player);
+      if (!["mined", "tunnel", "fight", "cleared", "freed", "escaped"].includes(phase)) return false;
       event.handled = true;
-      setProgress(player, { phase: "tunnel" });
+      if (phase === "mined") setProgress(player, { phase: "tunnel" });
       player.getCombat().reset();
       player.moveTo(new Location(TUNNEL_TILE.x, TUNNEL_TILE.y, TUNNEL_TILE.z));
       return true;

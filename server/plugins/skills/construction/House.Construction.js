@@ -1987,14 +1987,24 @@ function seatKind(furniture, object) {
   return null;
 }
 
+/** The seat a loc is where the player is, or null: a house's furniture, or a room that names its own (seatKind: the clan halls). */
+function seatAt(player, location, objectId, object) {
+  const area = player.getPrivateArea();
+  const house = area?.seatKind ? area : houseFor(player);
+  const furniture = house?.getFurnitureAt(location, objectId, object.getType());
+  const kind = area?.seatKind ? area.seatKind(object) : seatKind(furniture, object);
+  return furniture && kind ? { house, furniture, kind } : null;
+}
+
 /**
  * Where the player sits down from. Rsprox prints POH tiles in template space but exactmove deltas
  * in world space, so these come from the world deltas: every seat is sat on from the tile south of
  * it at rotation 0, a dining bench from its north-east diagonal (rsprox.net 257 ticks 114, 526 and
  * 701; 275 tick 7086; 2860 ticks 4132, 5130, 5229 and 6304; 4276 tick 200; 2884 tick 15069).
+ * A seat pushed up to its table (`fromBehind`) is sat on from the tile behind it.
  */
 function chairFront(object, kind) {
-  const [dx, dy] = rotateClockwise(object.getFace(), kind.family === "dining" ? [1, 1] : [0, -1]);
+  const [dx, dy] = rotateClockwise(object.getFace(), kind.family === "dining" ? [1, 1] : kind.fromBehind ? [0, 1] : [0, -1]);
   return object.getLocation().transform(dx, dy);
 }
 
@@ -2019,6 +2029,7 @@ function hideHouseLoc(house, object) {
 }
 
 function drawnSeat(seat) {
+  if (!seat.house.furnitureObjects) return seat.object; // a loc of the map itself
   return seat.house.furnitureObjects.find(object =>
     object.getId() === seat.objectId && object.getLocation().equals(seat.location) && object.getType() === seat.type) ?? null;
 }
@@ -2056,9 +2067,8 @@ function routeHouseChair(event) {
   if (seatedPlayers.get(event.player)?.sitting) getUpFromChair(event.player);
   else if (!seatedPlayers.get(event.player)?.gettingUp) standFromChair(event.player);
   if (event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase() !== "sit-on") return;
-  const furniture = houseFor(event.player)?.getFurnitureAt(event.object.getLocation(), event.objectId, event.object.getType());
-  const kind = seatKind(furniture, event.object);
-  if (kind) event.destination = chairFront(event.object, kind);
+  const found = seatAt(event.player, event.object.getLocation(), event.objectId, event.object);
+  if (found) event.destination = chairFront(event.object, found.kind);
 }
 
 /** A walk click while seated stands the player up, then the walk continues from that tile. */
@@ -2109,11 +2119,10 @@ function wearingHeavyBonesack(player) {
 }
 
 function sitOnChair({ player, object, objectId, location }) {
-  const house = houseFor(player);
+  const found = seatAt(player, location, objectId, object);
+  if (!found) return false;
+  const { house, furniture, kind } = found;
   const type = object.getType();
-  const furniture = house?.getFurnitureAt(location, objectId, type);
-  const kind = seatKind(furniture, object);
-  if (!house || !furniture || !kind) return false;
   // Sit-on while already on this seat gets up (routeHouseChair); do not sit straight back down.
   if (seatedPlayers.get(player)?.gettingUp && seatedPlayers.get(player)?.furniture === furniture) return true;
   if (wearingHeavyBonesack(player) && (kind.family === "dining" || kind.family === "throne-bench" || kind.family === "garden")) {
@@ -2136,13 +2145,14 @@ function sitOnChair({ player, object, objectId, location }) {
   else standFromChair(player);
   const face = object.getFace() & 3;
   const getUpTile = chairGetUpTile(object, kind, front);
-  const seat = { house, location: seatLocation, objectId, type, face, furniture, kind, ready: kind.ready, front, getUpTile,
+  const seat = { house, object, location: seatLocation, objectId, type, face, furniture, kind, ready: kind.ready, front, getUpTile,
     sit: kind.sit, getUp: kind.getUp, sitting: true, settled: false,
     settleCycle: World.getProcessCycle() + 1, previousAnimation: player.getSkillAnimation() ?? 0,
     diningSide: kind.family === "dining" ? overlayLoc(kind.inactive, diningSideTile(object), 10, face) : null };
   seatedPlayers.set(player, seat);
   player.moveTo(seatLocation);
-  player.setPositionToFace(front);
+  const [aheadX, aheadY] = rotateClockwise(face, [0, -1]);
+  player.setPositionToFace(kind.fromBehind ? seatLocation.transform(aheadX, aheadY) : front);
   player.getUpdateFlag().flag(Flag.FACE_POSITION);
   player.performAnimation(new Animation(kind.sit, 17));
   glide(player, front, seatLocation, 17, 30, face, kind.sit);
@@ -2544,4 +2554,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });

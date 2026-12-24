@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-24, branch fix/death-screen-parts (refs https://github.com/RSPSApp/tsps/issues/6002): on the Items Kept on Death screen an item that comes apart has the grave fee and the risk value of the parts that death takes. After a player's kill a bonecrusher necklace shows no fee, as its grave asks none, where it showed 1,000; and an ornamented infernal harpoon counts as the plain one and the kit the killer gets, worth 445,376, where it counted at its own 33,000. Verified by server/tests/wilderness-escape-death.test.cjs, which compares both numbers with real deaths. Ours, not recorded: pricing by parts. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-24, branch fix/recorded-chat-lines: Store-preform with none held or stored says \"There is nothing in the storage area to take.\" (rsprox 97b98755 t202). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/giantsfoundry/Preform.GiantsFoundry.js",
+    "server/tests/recorded-refusal-lines.test.cjs"
+  ]
+}

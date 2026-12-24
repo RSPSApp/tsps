@@ -13,8 +13,12 @@ const DEATH_ITEM_STATE_INVENTORY_ID = 468;
 const DEATH_INVENTORY_CAPACITY = 50;
 // Clientscript 974 uses these otherwise unrelated object IDs as item-state markers: kept;
 // to the gravestone, with the item's grave fee plus one as the count; lost to the killer, or
-// dropped where the player dies; and deleted (any other marker).
+// dropped where the player dies; and deleted (any other marker). Two more are kept as well, in
+// clientscript 977's words: "a downgraded version of this item" (recorded: a locked infernal max
+// cape with the PvP toggle on, rsprox 1463), and the same where "its ornament kit will be lost".
 const KEPT_ITEM_STATE = 323;
+const DOWNGRADED_ITEM_STATE = 343;
+const KIT_LOST_ITEM_STATE = 7532;
 const GRAVE_ITEM_STATE = 367;
 const LOST_ITEM_STATE = 1991;
 const DELETED_ITEM_STATE = 368;
@@ -24,13 +28,18 @@ const LOOTING_BAG = "Looting bag";
 const CURRENCY = new Set(["Coins", "Platinum token"]);
 const previewSettings = new WeakMap();
 
+/**
+ * The toggles open on the player's real state: the skull and Protect Item, and "killed by a player" while any death would
+ * go to another player as a PvP one (docs/items-kept-on-death.md, "Which deaths are PvP deaths"). Recorded off on a PvP
+ * world's ground with nobody fighting (rsprox 2510). Ours: on in a fight, which no recording shows.
+ */
 function getSettings(player) {
   let settings = previewSettings.get(player);
   if (!settings) {
     settings = {
       skullActive: player.getSkullTimer() > 0,
       protectItemPrayer: PrayerHandler.isActivated(player, PrayerHandler.PROTECT_ITEM) || PrayerHandler.isActivated(player, PrayerHandler.RUINOUS_PROTECT_ITEM) === true,
-      playerKill: false,
+      playerKill: core.PlayerDeathTask.wouldBePvpKill(player),
       wildernessLevel: 0,
     };
     previewSettings.set(player, settings);
@@ -42,13 +51,17 @@ function getSettings(player) {
  * What the previewed death costs where the player stands. `items-kept-on-death:place` { player, pvp }: content whose
  * ground makes a death to anything cost what a player's kill does (the Revenant Caves) answers true. The toggles still
  * show as the player set them; with the PvP one off, clientscript 974 heads the lost items "DROPPED near where you die".
+ * A PvP death has the level of the ground, and at least 1 (recorded: the PvP toggle alone downgrades a locked cape, 1463).
+ * `monsterLevel`: the level of a death to no player, the higher of the level toggle's and the ground's.
  */
 function costsHere(player, settings) {
   const place = { player, pvp: false };
   pluginApi.emitCustomEvent("items-kept-on-death:place", place);
-  if (!place.pvp) return settings;
-  return { ...settings, playerKill: true,
-    wildernessLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
+  if (!place.pvp && !settings.playerKill) {
+    return { ...settings, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
+  }
+  return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
+    wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
 }
 
 function getAmountToKeep(player, settings) {
@@ -78,36 +91,70 @@ function getKeptItems(player, count, settings) {
   }
 }
 
-/** One item's grave fee: the client multiplies the marker's count by the stack size. */
-function graveFee(player, item) {
-  const query = { player, items: [{ id: item.getId(), amount: 1 }], fee: 0 };
+/**
+ * One item's grave fee: the client multiplies the marker's count by the stack size. An item that comes apart is there as
+ * its untradeable parts.
+ */
+function graveFee(player, item, parts) {
+  const items = parts.length > 0 ? parts.filter((part) => !part.isPlayerTradeable()) : [item];
+  const query = { player, items: items.map((part) => ({ id: part.getId(), amount: 1 })), fee: 0 };
   pluginApi.emitCustomEvent("gravestones:fee", query);
   return Math.max(0, Number(query.fee) || 0);
 }
 
-/** Destroyed on every unsafe death (NeverKeptOnDeath answers `items:never-kept-on-death`). */
-function neverKept(item) {
-  const query = { item, neverKept: false };
+/**
+ * Destroyed by a death that does not protect it: `items:never-kept-on-death` { item, playerKill, wildernessLevel,
+ * neverKept }, answered by the plugin whose death hook destroys it (NeverKeptOnDeath; the enchanted symbol, the Shadow
+ * sword; an unlocked Dizana's quiver in a monster's kill above level 20).
+ */
+function neverKept(item, settings) {
+  const query = { item, playerKill: settings.playerKill === true, wildernessLevel: settings.monsterLevel ?? settings.wildernessLevel, neverKept: false };
   pluginApi.emitCustomEvent("items:never-kept-on-death", query);
   return query.neverKept === true;
 }
 
+/** Whether a grave takes this unprotected item after a PvP death (the Gravestones plugin's `gravestones:makes-grave`). */
+function toGrave(player, item, settings) {
+  const query = { player, item, playerKill: true, byPlayer: settings.byPlayer !== false, makesGrave: false };
+  pluginApi.emitCustomEvent("gravestones:makes-grave", query);
+  return query.makesGrave === true;
+}
+
+/** Whether a PvP death takes this part of an item that comes apart: an imbue scroll and, without a grave, an untradeable kit stay. */
+function losesPart(player, part, settings) {
+  return part.isPlayerTradeable() || part.isLostOnDeath() || lostToPvpKiller(part, settings)
+    || toGrave(player, part, settings) || core.PluginManager.emitShouldKeepItemOnDeath(player, part) === false;
+}
+
 /**
- * An untradeable a PvP death takes for the killer: one that comes apart (an upgraded Nightmare staff), or what its plugin
- * says (`items:lost-to-pvp-killer` { item, wildernessLevel, lost }: SlayerHelmet's black mask (i)).
+ * An untradeable a PvP death takes for the killer: one that comes apart, its main part with the rest (an upgraded
+ * Nightmare staff; a bonecrusher necklace's untradeable bonecrusher goes to the grave), or what its plugin says
+ * (`items:lost-to-pvp-killer` { item, wildernessLevel, lost }: SlayerHelmet's black mask (i)).
  */
 function lostToPvpKiller(item, settings) {
   if (!settings.playerKill || item.isLostOnDeath()) return false;
-  if (item.getDefinition().getDeathComponents().length > 0) return true;
+  const [main] = item.getDefinition().getDeathComponents();
+  if (main && new core.Item(main, 1).isPlayerTradeable()) return true;
   const query = { item, wildernessLevel: settings.wildernessLevel, lost: false };
   pluginApi.emitCustomEvent("items:lost-to-pvp-killer", query);
   return query.lost === true;
 }
 
-function itemState(player, item, lostOnDeath, makesGrave) {
-  if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
-  if (!lostOnDeath) return { itemId: KEPT_ITEM_STATE, quantity: 1 };
-  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item) };
+/**
+ * How an untradeable that a PvP death leaves with the player stays: broken, mangled, without its kit, or as it was. An
+ * untradeable kit (a Fighter torso's) stays the player's too, so it is not "lost". One that comes apart and doesn't break
+ * (an ornamented infernal harpoon) only stays where the death makes no grave: to nobody in the Revenant Caves.
+ */
+function leftState(player, item, parts, settings) {
+  if (parts.some((part) => part.isPlayerTradeable()) && core.PlayerDeathTask.isCosmetic(player, item)) return KIT_LOST_ITEM_STATE;
+  return parts.length > 0 || breakCost(item, settings) != null ? DOWNGRADED_ITEM_STATE : KEPT_ITEM_STATE;
+}
+
+/** `left`: the marker of an item the death does not take; `parts`: what it comes apart into. */
+function itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings) {
+  if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item, settings)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
+  if (!lostOnDeath) return { itemId: left, quantity: 1 };
+  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item, parts) };
   return { itemId: LOST_ITEM_STATE, quantity: 1 };
 }
 
@@ -157,9 +204,7 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
 
     let makesGrave = grave.makesGrave;
     if (settings.playerKill && !protectedItems.has(item)) {
-      const itemGrave = { player, item, playerKill: true, makesGrave: false };
-      pluginApi.emitCustomEvent("gravestones:makes-grave", itemGrave);
-      makesGrave = itemGrave.makesGrave;
+      makesGrave = toGrave(player, item, settings);
     }
     // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
     const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
@@ -174,15 +219,27 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       itemId: item.getId(),
       quantity: item.getAmount(),
     });
-    const state = itemState(player, item, lostOnDeath, makesGrave);
+    // What an unprotected item comes apart into on a PvP death (an ornamented item: the plain one and its kit), or nothing.
+    const unprotected = settings.playerKill && !protectedItems.has(item);
+    const parts = unprotected ? core.PlayerDeathTask.deathComponents(player, null, item) : [];
+    const left = unprotected ? leftState(player, item, parts, settings) : KEPT_ITEM_STATE;
+    const state = itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings);
     states.push({ slot: states.length, ...state });
 
     const broken = breakCost(item, settings);
-    if (broken != null) {
-      risk = Math.min(Number.MAX_SAFE_INTEGER, risk + broken * item.getAmount());
+    let cost = 0;
+    if (broken != null || (parts.length > 0 && state.itemId !== KEPT_ITEM_STATE)) {
+      // The repair, which stands for the main part, and the parts that go. Coins beside a repair are that same cost
+      // (activated Bounty Hunter armour).
+      cost = (broken ?? 0) * item.getAmount();
+      for (const part of broken != null ? parts.slice(1) : parts) {
+        const counted = broken != null && part.getDefinition().getName() === "Coins";
+        if (!counted && losesPart(player, part, settings)) cost += riskValue(part) * part.getAmount();
+      }
     } else if (state.itemId !== KEPT_ITEM_STATE) {
-      risk = Math.min(Number.MAX_SAFE_INTEGER, risk + riskValue(item) * item.getAmount());
+      cost = riskValue(item) * item.getAmount();
     }
+    risk = Math.min(Number.MAX_SAFE_INTEGER, risk + cost);
   }
 
   return { items, states, risk };

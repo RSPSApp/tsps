@@ -58,17 +58,19 @@ function advance(count = 1) {
         for (const task of [...tasks]) if (task.isRunning()) task.tick();
     }
 }
-function player({ level = 99, full = false, area = null } = {}) {
-    const items = [], xp = [], messages = [], spam = [], varbits = [], sounds = [], animations = [], attributes = new Map();
+function player({ level = 99, full = false, area = null, attacker = null } = {}) {
+    const items = [], xp = [], messages = [], spam = [], varbits = [], sounds = [], animations = [], faced = [], attributes = new Map();
     return {
-        items, xp, messages, spam, varbits, sounds, animations,
+        items, xp, messages, spam, varbits, sounds, animations, faced,
         getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
         getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]), sendSound: (...args) => sounds.push(args), sendTypedMessage: (type, message) => { messages.push(message); if (type === core.ChatType.SPAM) spam.push(message); } }),
         getSkillManager: () => ({ getCurrentLevel: () => level, addExperiences: (_skill, amount) => xp.push(amount) }),
+        getDialogueManager: () => ({ startDialogues() {} }),
         getClickDelay: () => ({ elapsedTime: () => true, reset() {} }),
+        getCombat: () => ({ getTarget: () => null, getAttacker: () => attacker, ticksSinceMonsterHoldExpired: () => Infinity }), hitBy: (npc) => { attacker = npc; },
         getInventory: () => ({ isFull: () => full, getAddableAmount: (item) => full ? 0 : item.getAmount(), full: () => messages.push('full'), addItem: (item) => items.push(item) }),
         getLocation: () => new core.Location(3200, 3200), getPrivateArea: () => area,
-        setPositionToFace() {}, performAnimation: (animation) => animations.push(animation), sendMessage: (message) => messages.push(message),
+        setPositionToFace: (at) => faced.push(at), performAnimation: (animation) => animations.push(animation), sendMessage: (message) => messages.push(message),
     };
 }
 function object(id = O.SPICE_STALL_3, area = null) {
@@ -487,6 +489,34 @@ test('caught attempts warn without success animation, sound, loot or theft flag'
     assert.deepEqual(owner.chats, ['Hey! Get your hands off there!']);
     for (const values of [who.animations, who.sounds, who.varbits, who.items]) assert.deepEqual(values, []);
     assert.equal(merchant(who, 'Spice seller').result, false);
+});
+// rsprox.com 0672f69c74914d948d2ab6f21ac3a0d4 t4726, c9aaaec82ae14a35bdc026da90473702 t875, b5ba1796990f4e22b5060b900e569288 t5960,
+// bf2e2b972c004660a48d69b33f596e77 t5110, 46207335612e4541830a922cd657a7d8 t15593: a guard has hit the thief, who clicks again.
+test('a theft in combat is refused with the recorded line: the thief turns to the stall and nobody calls out', () => {
+    const guard = npc('Guard', { attackable: true }), baker = npc('Baker');
+    const who = player({ attacker: guard }), stall = object(O.BAKERS_STALL);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        assert.equal(click(who, stall, "Baker's stall").handled, true);
+        advance();
+        assert.deepEqual(who.messages, Array(attempt).fill("You can't steal from the market stall during combat!"), 'once a click');
+    }
+    assert.deepEqual(who.spam, [], 'a game message');
+    assert.deepEqual(who.faced, [stall.getLocation(), stall.getLocation()]);
+    assert.deepEqual([who.items, who.xp, who.animations, who.sounds, guard.chats, baker.chats, guard.attacks], [[], [], [], [], [], [], []]);
+    assert.ok(!depleted.has(stall));
+});
+
+test("a guard on the way doesn't stop a theft, the guard's hit does (rsprox.com 46207335 t15570-15593)", () => {
+    const who = player(), stall = object(O.BAKERS_STALL);
+    const guard = npc('Guard', { attackable: true, target: who });
+    click(who, stall, "Baker's stall");
+    advance();
+    assert.equal(who.items.length, 1);
+    who.hitBy(guard);
+    click(who, object(O.BAKERS_STALL), "Baker's stall");
+    advance();
+    assert.equal(who.items.length, 1);
+    assert.equal(who.messages.at(-1), "You can't steal from the market stall during combat!");
 });
 test('a bag filled during the attempt cannot swallow a reward', () => {
     const who = player(), inventory = who.getInventory(), stall = object(O.TEA_STALL);

@@ -21,14 +21,15 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
-| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
+| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses; monsters only harmed with an item worn or carried |
 | `CaveHorror.Slayer.js` | Cave horrors' scream and magical melee |
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
+| `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
-| `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
+| `Keys.Slayer.js` | Brimstone and Larran's keys and the Slayer's enchantment from Konar's and Krystilia's task kills |
 | `NotedDrops.Slayer.js` | Duly Noted: noted mithril bars from mithril dragons on assignment |
 
 ## From the cache
@@ -57,8 +58,12 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 - **`slayer-masters.json`:** each master's names, requirements and points per task (Wiki, Slayer
   Master), the streak multipliers, the NPCs of the Boss task's bosses, and the sub-tasks whose
-  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), and the quests
-  each task needs (Wiki, Slayer task).
+  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), the monsters the
+  Wiki lists for a task but the cache gives another one, or none (the revenants and the death wing for Ghosts,
+  zogres, skogres and mogres for Ogres, frenzied ice trolls for Trolls, and the skeleton hellhounds
+  of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds), and the quests each task
+  needs (Wiki, Slayer task). An entry is a name, or an NPC id where a monster that doesn't count
+  shares the name: the Nightmare Zone's Skeleton Hellhound (6387) gives nothing.
 - **Diary points:** a master's `diaryPoints` replace its points per task once that diary tier is
   complete (asked with `diary:is-complete`): Nieve and Steve give 15 with the elite Western
   Provinces Diary, Konar 20 with the elite Kourend & Kebos Diary. The streak milestones multiply
@@ -229,7 +234,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   - **Each player's own task:** the kill takes one off each task it counts for, with that player's bracelet, unlocks
     and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
     task for the monster goes to nobody.
-  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key (ours).
+  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key or a Slayer's
+    enchantment (ours).
   - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
     Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
@@ -243,8 +249,27 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
-  a brimstone key from every superior kill, on task or not. A key lies where the kill's loot does
-  (`npc-drops:location`), and with it: the Alchemical Hydra's comes 10 ticks after the Slayer credit, Vorkath's 6.
+  a brimstone key from every superior kill, on task or not. A key is part of the kill's own loot, first in it, so
+  whatever hears of that loot hears of the key: the loot tracker and the chat's loot messages (rsprox 2960 tick 1149,
+  main game: "Untradeable drop: Brimstone key", and the key first in the kill's loot tracker entry; so on all 182 kills
+  with a key in rsprox 3329 and 821, Grid Master event worlds, and rsprox.com 387b0757f46c45e29ae209dbb689dc90 tick
+  4567, a Deadman world, for Larran's).
+  It is rolled on `npc-drops:add`, before the kill is credited, and lies where the loot does: the Alchemical Hydra's
+  comes 10 ticks after the Slayer credit, Vorkath's 6. A plugin that rolls a monster's loot itself on its death asks for
+  it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
+  lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
+  owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+- **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
+  counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
+  hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten
+  bosses whose pages say so). A Slayer level, the cave or a superior changes nothing. rsprox 1545 tick 6262 (main game)
+  shows one land after a bear's bones and before its meat and fur, so it comes second in the loot (no other recording
+  found shows one beside other drops); rsprox.com c16ac862f61549bda93b1ec202095cef tick 4956 (a Deadman world, on
+  Krystilia's task) tells the loot tracker of a giant spider's. `NpcDrops` strips the Wiki's rows for it from the
+  imported tables: the level 130 bandit's, which dropped it on any kill, and the ent's, which isn't in use (the ent's
+  loot is in the trunk it leaves). Leagues' `slayer:keys-anywhere` gives keys only: rsprox 820, 821, 829, 3376 and 3395
+  (Grid Master event worlds) tell the loot tracker of 6,798 kills with 121 Larran's keys and no enchantment.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
   mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
   dragons. A bonus that only counts them as on task does not note the bars.
@@ -310,6 +335,42 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
   "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
+
+### Warped creatures
+
+The Poison Waste Dungeon has 36 warped terrorbirds and 15 warped tortoises (`npc-spawns.json`). Their
+tiles are the Wiki's. Two recordings show the dungeon: rsprox 1694 (revision 226, ticks 3918-4240) and
+rsprox.com `2325d95e5ef64b31aebeca3c6ba4ca78` (revision 243, ticks 5732-6287, called 2325d95e here). In each
+of them the creatures of the chambers around the quest's fight stand exactly on those tiles and the others
+near them, which gives each tile its terrorbird id. One tortoise the Wiki puts on the upper floor (1476,
+4237) is on the lower one in both. The Path of Glouphrie's fight has its own three birds (12499-12501),
+which are not spawned with the world. They wait in the last chamber, behind the metal gate 49889 (1506,
+4319, upper floor), which lets the player through and shuts (`Doors.plugin.js`, rsprox 1694 tick 4073,
+2325d95e tick 6001). It works from both sides, during the quest and after it. Live moves the fight to a
+copy of the chamber, with its own gate out (49891, Escape); there is no copy here.
+
+- **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
+  `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since
+  no recording or page has one, and the same rule for the two superiors.
+- **Terrorbirds** (`warped-creatures.json`) shoot from up to 8 tiles and bite next to their target. An
+  attack stopped by the right protection prayer makes them change style; one that can't reach a player
+  after Protect from Missiles stops attacking (Wiki). They find players from 8 tiles and never become
+  tolerant (Wiki, Mod Ash).
+- **How hard:** the Wiki gives one max hit, 10, and 16 for the quest's birds and the superior. The formula
+  for an NPC's max hit gives those numbers for their Strength, so they are the bite's. A shot's comes from
+  the Ranged level by the same formula: 5, and 8 for the quest's birds. Both recordings stay under it: 119
+  shots of the quest's birds at a player without ear protection never did more than 8 (2325d95e, ticks
+  6007-6286), and a player in a Slayer helmet took no more than 2, half of 5, from the others (1694). The
+  superior has no recording and follows the same rule (8).
+- **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash), to 2 and 4.
+  Without them the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
+- **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in 1694); a fifth of a shot gets
+  through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
+  fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
+  one fighting back; recoil and Vengeance still hurt them without the chime.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
+  The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 
 ### Protective gear
 
@@ -635,7 +696,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   Achievement rewards), refused when the points would pass the cap. Any other mask, a scroll imbue
   or one imbued before the mark, gives a scroll of imbuing back, refused with no room for it. No
   recording shows it, so it asks with the plain masks' prompt, plays sound 2672 and sends no line.
-  The Soul Wars ids (zeal) aren't built.
+  A Soul Wars mask gives back its Zeal Tokens and an Emir's Arena one its scroll, asked with "Remove the
+  imbue?" (`ScrollOfImbuing.plugin.js`).
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
 - **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however
@@ -721,7 +783,7 @@ end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills arra
 which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
 call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
 and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
-the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+the way the task system attributes a kill: the NPC's param 50, or the task's listed monsters in
 `slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
 carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
 filter splits a row where live splits one task into several (Basilisk knights out of

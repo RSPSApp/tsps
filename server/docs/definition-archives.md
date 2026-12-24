@@ -30,6 +30,30 @@ timing or asset compatibility. Preserve source archive provenance and extraction
 evidence. The test fixtures use Jagex's revision 235 cache from 17 December 2025,
 [OpenRS2 cache 2392](https://archive.openrs2.org/caches/runescape/2392).
 
+## Files a bundle carries besides definitions
+
+A bundle's `files` add or replace whole cache files under their own ids, for assets the active
+cache never had: `model`, `varbit`, `dbrow`, `enum` and `script`. A file that replaces one of the
+cache's records it with `expectedCurrentCrc`, and the bundle is refused when the cache holds
+something else. Models and scripts are the archive's unpacked file 0; the others are config files.
+
+Two rules follow from how clients take them:
+
+- **Varbits need the archive first.** A browser client drops a varbit it has no definition for.
+  Send an event's varbits on `definition-archives:sent { player }`, which fires after a player is
+  sent the snapshot (at login and at each change), not on login.
+- **The snapshot is one packet of at most 65,535 bytes.** The additions below and the
+  bundles of all six events come to 65,455. Real windows don't overlap, but weigh a new
+  bundle before adding it.
+
+## Permanent additions to the cache
+
+`data/definitions/cache-additions.json` holds what a newer live cache added and the active one
+lacks, for content that outlives an event (today the 2026 Christmas items). `DefinitionArchives`
+installs it at startup on every world. Its definitions keep live's ids, which must continue the
+cache's own count exactly; an event's bundle is numbered after them
+(`CacheDefinitions.getCounts`). Delete a bundle from it when the active cache includes it.
+
 ## Installing and using definitions
 
 Content installs through the custom event, using `api.core` for the lookup:
@@ -82,6 +106,13 @@ animations, note, placeholder and quantity links) are written into the bytes the
 (`ArchivedDefinitionBytes`), since the official client reads no reference overlay. The bytes
 are checked by decoding them again: a definition whose bound ids can't be written in its
 bytes throws rather than being served wrong. The gateway adds each file to its config group
-(loc 6, NPC 9, item 10, animation 12), replacing a restored item's file. It reads the
+(loc 6, NPC 9, item 10, animation 12, enum 8, varbit 14, DB row 38), replacing a restored item's
+file. A model becomes a group of archive 7, a script replaces its group in archive 12, and a DB
+row also goes into its table's index (archive 21), without which the client's `db_find` never
+returns it. The gateway's own lookups (worn slots, varbits) read the archived files too. The
+client sizes its varps when it loads the cache, so the gateway always serves room up to
+`VarTypes.VARP_ROOM`; otherwise a client that was open before an event started would fail on the
+event's varps. Replacement map squares are not served: RuneLite players see an event's snow or
+other changed ground as the ordinary map. The gateway reads the
 resource when a client starts loading the cache, so a client already running when an
 event installs or removes its definitions gets the change at its next start.

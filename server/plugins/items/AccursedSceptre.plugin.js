@@ -28,7 +28,7 @@
  * Dismantle ask on the destroy prompt first; Thammaron's Dismantle shows its objectbox before that.
  */
 
-const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther } = require("./PoweredStaff");
+const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, ANYWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "accursed-sceptre-charges";
 // Set only when addEther takes the activation ether: a sceptre from a spawn, load-out or older save has
@@ -96,6 +96,7 @@ function look({ Animation, Projectile }) {
 function config(pairs, specialId) {
   return {
     name: "Accursed sceptre",
+    pvpPlaces: ANYWHERE, // Wiki (both sceptres): unlike the other powered staves, it attacks players anywhere
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs,

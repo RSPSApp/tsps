@@ -138,14 +138,12 @@ test("real reward owners preserve noted bank identity and miniquest overflow", a
       const snapshot = t.mock.method(player.getPacketSender(), "sendBankSnapshot");
       player.setStatus(core.PlayerStatus.BANKING).setInterfaceId(core.Bank.MAIN_INTERFACE_ID);
       t.after(() => player.setStatus(core.PlayerStatus.NONE).setInterfaceId(-1));
-      QuestCommand.register({
-        ...routingApi,
-        registerCommand() {},
-        onCustomEvent() {},
-        emitCustomEvent(_name, { player }) {
-          player.getInventory().add(new core.Item(itemId, 5), false);
-        },
+      const api = { ...routingApi, registerCommand() {}, onCustomEvent() {}, emitCustomEvent() {} };
+      QuestRuntime.registerQuest(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }), {
+        key: "ore_fixture", name: "Ore fixture", varpId: 4999, completionValue: 1, questPoints: 0,
+        onReward: (player) => player.getInventory().add(new core.Item(itemId, 5), false),
       });
+      QuestCommand.register(api);
       QuestCommand._test.adminQuestRequest({ player, action: "complete-all" });
       assert.equal(bankAmount(itemId), 5);
       assert.equal(snapshot.mock.callCount(), 1);
@@ -247,7 +245,6 @@ test("admin bulk quest actions preserve command completion and registered quest 
   const player = createPlayer();
   const inventory = { add() {}, forceAdd() {}, refreshItems() {}, getAmount: () => 0, deleted() {} };
   player.getInventory = () => inventory;
-  let miniquestComplete = false;
   let request;
   QuestCommand.register({
     core: { Bank: { isOpen: () => false } },
@@ -262,20 +259,13 @@ test("admin bulk quest actions preserve command completion and registered quest 
         return event;
       };
     },
-    emitCustomEvent(name, event) {
-      assert.equal(name, "quest:complete-all-miniquests");
-      assert.equal(event.player, player);
-      assert.ok(grandTree.isComplete(player));
-      if (!miniquestComplete) event.completed.push("Fixture miniquest");
-      miniquestComplete = true;
-    },
   });
   player.setAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE, 1);
   const quests = QuestRuntime.getRegisteredQuests();
   const totalPoints = quests.reduce((points, quest) => points + quest.questPoints, 1);
   const unlock = request("complete-all");
   assert.equal(unlock.handled, true);
-  assert.match(unlock.message, new RegExp(`\\b${quests.length + 1} completed, 0 already complete, 0 errors`));
+  assert.match(unlock.message, new RegExp(`\\b${quests.length} completed, 0 already complete, 0 errors`));
   assert.ok(unlock.quests.every(quest => quest.complete));
   assert.equal(player.getAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE), totalPoints);
   assert.match(request("complete-all").message, /^Quest completion: 0 completed,/);
@@ -286,7 +276,6 @@ test("admin bulk quest actions preserve command completion and registered quest 
   assert.equal(reset.handled, true);
   assert.ok(reset.quests.every(quest => quest.stage === 0 && !quest.complete));
   assert.equal(player.getAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE), 1);
-  assert.equal(miniquestComplete, true);
   assert.match(request("reset-all").message, /0 reset, 0 errors/);
 });
 

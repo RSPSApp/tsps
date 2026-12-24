@@ -95,8 +95,6 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     Skill,
     StatementDialogue,
     TaskManager,
-    TeleportHandler,
-    TeleportType,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BrewingCommon = require("../../skills/brewing/Common.Brewing");
@@ -222,12 +220,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const HQ_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38; // 8783 at 2542,3327
   const HQ_LADDER = ObjectIdentifiers.LADDER_84; // 8785 at 2044,4650
   const DEVICE_CHEST = ObjectIdentifiers.CLOSED_CHEST_15; // 8797 at 2039,4633
-  // The torture-chamber doors have no open variant in the cache, so the quest
-  // itself walks the player through them: 8788 at 2037,4633 and 8789 at 2034,4636.
-  const HQ_TORTURE_DOORS = new Set([
-    ObjectIdentifiers.DOOR_204, // 8788
-    ObjectIdentifiers.DOOR_205, // 8789
-  ]);
+  // The torture chamber's door, at 2037,4633: the quest itself walks the player through it.
+  const HQ_TORTURE_DOOR = ObjectIdentifiers.DOOR_204; // 8788
   // The rack is placed as the nameless 8794, which transforms to 8795
   // "Gnome on a rack" (Talk-to / Release) while the gnome sits on it.
   const GNOME_RACK = 8794;
@@ -363,29 +357,6 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
-
-  function describeTeleports({ list }) {
-    list.push({ path: ["Items", "Teleport crystal"], key: "lletya", name: "Lletya", tile: [LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z] });
-  }
-
-  function activateTeleportCrystal(event) {
-    const { player, itemId } = event ?? {};
-    if (!player || !TELEPORT_CRYSTALS.has(itemId) || itemId === ItemIdentifiers.CRYSTAL_TELEPORT_SEED) return;
-    event.handled = true;
-    const lletya = new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z);
-    // The usual teleport rules (level 20 Wilderness, Tele Block, busy) first, so a refused crystal keeps its charge;
-    // the Wiki gives the crystal no Wilderness level of its own.
-    if (!TeleportHandler.checkReqs(player, lletya)) return;
-    TeleportHandler.confirm(player, lletya, () => {
-      take(player, itemId, 1);
-      // (5) is out of the 6099-6102 run: it becomes (4); (4)-(2) the next id, (1) the seed.
-      if (itemId === TELEPORT_CRYSTAL_5) give(player, TELEPORT_CRYSTAL_4, 1);
-      else if (itemId < ItemIdentifiers.TELEPORT_CRYSTAL_1_) give(player, itemId + 1, 1);
-      else give(player, ItemIdentifiers.CRYSTAL_TELEPORT_SEED, 1);
-      TeleportHandler.teleport(player, lletya, TeleportType.NORMAL, false,
-        () => player.sendMessage("You activate the teleport crystal and arrive in Lletya."));
-    }, 20, { item: itemId });
-  }
 
   function advance(player, stage) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
@@ -1269,8 +1240,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   /**
-   * The torture-chamber doors have no open variant in the cache, so Doors.plugin.js
-   * leaves Open unhandled; once Essyllt has recruited the player the quest walks
+   * Doors.plugin.js leaves this door's Open unhandled; once Essyllt has recruited the player the quest walks
    * them across to the first free tile on the far side (as Curse of Arrav does).
    */
   function passThroughTortureDoor(event) {
@@ -1326,7 +1296,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       openHqTrapdoor(event);
       return;
     }
-    if (HQ_TORTURE_DOORS.has(objectId)) {
+    if (objectId === HQ_TORTURE_DOOR) {
       passThroughTortureDoor(event);
       return;
     }
@@ -1617,14 +1587,9 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
-  for (const name of [
-    "Teleport crystal (5)", "Teleport crystal (4)", "Teleport crystal (3)",
-    "Teleport crystal (2)", "Teleport crystal (1)",
-  ]) api.onItemAction(name, { Lletya: activateTeleportCrystal });
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("ladders:climb", claimHqLadder);
-  api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCanEquip(canEquipDevice);

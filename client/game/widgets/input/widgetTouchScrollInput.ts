@@ -76,9 +76,9 @@ function scrollbarOf(layer: ScrollLayer): number | undefined {
 }
 
 /**
- * Touch has no held button (a one-finger drag orbits the camera), so the cache's scrollbar
- * drag never runs: a swipe that starts on a scrolling layer scrolls it instead, through its
- * scrollbar's own script so the thumb follows. Returns true while it owns the swipe.
+ * A swipe that starts on a scrolling layer holds no button, so it scrolls the layer here, through
+ * its scrollbar's own script so the thumb follows. Returns true while it owns the swipe. (A finger
+ * on the thumb itself holds LEFT and runs the cache's scrollbar drag, see touchDragAt.)
  */
 export function processWidgetTouchScroll(
     deps: WidgetInputControllerDeps,

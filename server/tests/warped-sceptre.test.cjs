@@ -163,21 +163,13 @@ test("each attack spends one stored charge and stops when empty", () => {
   assert.equal(built.state.reset, true);
 });
 
-test("the built-in spell cannot target players in the Wilderness", () => {
+test("the built-in spell is refused on a player, saying so, before a charge is spent", () => {
   const built = playerWithSceptre();
   const method = combatResolver.resolve(built.player);
-  assert.equal(method.canAttack(built.player, { isPlayer: () => true }), true);
-  const targetInWilderness = {
-    isPlayer: () => true,
-    getWildernessLevel: () => 1,
-  };
-  assert.equal(WildernessPlugin._test.canAttack(built.player, targetInWilderness, method), false);
-  assert.equal(WarpedSceptre._test.charges(built.sceptre), 2, "area-denied attacks consume no charge");
-  assert.equal(
-    WildernessPlugin._test.canAttack(built.player, { isPlayer: () => true }, method),
-    null,
-    "the Wilderness area leaves non-Wilderness PvP to its normal rules"
-  );
+  assert.equal(method.canAttack(built.player, { isPlayer: () => true }), false);
+  assert.equal(built.state.messages.at(-1), "You can't use the warped sceptre against other players.");
+  assert.equal(built.state.reset, true);
+  assert.equal(WarpedSceptre._test.charges(built.sceptre), 2);
 });
 
 test("the equipment style and charge display use the powered-staff client interface", () => {

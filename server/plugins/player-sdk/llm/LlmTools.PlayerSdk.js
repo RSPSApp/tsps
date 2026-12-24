@@ -7,6 +7,7 @@
 
 const GROUPS = Object.freeze(["read", "queries", "write", "actions"]);
 const DESCRIBED = require("../llm-tools.json");
+const { core } = require("../core/Core.PlayerSdk");
 
 /** The actions on by default; every other action, and every write but say, only when the plan's policy lists it. */
 const DEFAULT_ACTION_SECTIONS = new Set(["Getting about", "Combat and prayer", "Skilling", "Waits", "Waits and composed clicks (the SDK's own)"]);
@@ -25,10 +26,10 @@ const NEVER = Object.freeze(new Set([
 ]));
 
 /**
- * Whether text would run as a command when a client sends it: ChatPacketListener.handleText strips < and >, trims, and runs
- * "::..." with the account's rights (tests/player-sdk-llm-tools.test.cjs fails if the server's rule changes). Any leading ":" is refused.
+ * Whether text would run as a command when a client sends it: the server runs "::..." with the account's rights, and
+ * Misc.commandText is its own reading of the line. Any leading ":" is refused.
  */
-const commandLike = (text) => String(text).replace(/[<>]/g, "").trim().startsWith(":");
+const commandLike = (text) => core().Misc.commandText(text).startsWith(":");
 
 /** Whether any string in a value (arrays and objects searched) would run as a command. */
 function carriesCommand(value, level = 0) {

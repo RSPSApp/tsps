@@ -10,6 +10,7 @@ const sessions = new WeakMap();
 const CombatAchievements = require("./tzhaar/CombatAchievements.TzhaarFightCaves");
 const Resurrection = require("./tzhaar/Resurrection.TzhaarFightCaves");
 const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
+const Entering = require("../combat/EnteringInCombat");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
@@ -655,6 +656,7 @@ function setNextWave({ player, parts }) {
 }
 
 function enterCave({ player }) {
+  if (Entering.refused(player)) return true;
   const wave = Number(player.getAttribute(ATTR_START_WAVE) ?? 1);
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);

@@ -52,6 +52,16 @@ export abstract class Area {
 
     postLeave(character: Mobile, logout: boolean) { }
 
+    /**
+     * Drops an NPC that left the world from this area's list, so the area doesn't keep it and its owner.
+     * Not a leave: that runs the area's hooks, which can end a fight or an activity.
+     */
+    forgetNpc(npc: NPC): void {
+        if (this.npcs[npc.getIndex()] === npc) {
+            delete this.npcs[npc.getIndex()];
+        }
+    }
+
     /** Whether `character` entered this area and has not left it. */
     hasMember(character: Mobile): boolean {
         if (character.isPlayer()) {
@@ -75,6 +85,14 @@ export abstract class Area {
 
     /** Asked of the attacker's area, then the target's. */
     canAttack(attacker: Mobile, target: Mobile, method?: any): boolean | null {
+        return null;
+    }
+
+    /**
+     * Asked of the attacker's area for each target an attack would hit besides its first (a barrage, a
+     * chinchompa). Only false vetoes; `canAttack` is still asked about the same pair.
+     */
+    canHitSecondary(attacker: Mobile, primary: Mobile, candidate: Mobile): boolean | null {
         return null;
     }
 
@@ -145,6 +163,14 @@ export abstract class Area {
 
     /** Whether this area is singles-plus combat (docs/single-combat.md). Multi-combat wins where both apply. */
     public isSinglesPlus(): boolean {
+        return false;
+    }
+
+    /**
+     * Whether a bot in here gets every turn, as a player does, idle and unwatched too. For areas whose `process` is a
+     * clock (a machine that strikes every fifth tick): the turns a bot skips elsewhere would be missed beats.
+     */
+    public runsEveryTurnForBots(): boolean {
         return false;
     }
 

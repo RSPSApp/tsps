@@ -430,7 +430,7 @@ test("tending rejects unrelated Cook fires and low levels without consuming logs
   h.useLog(fire, h.I.OAK_LOGS);
   h.tick(9);
   assert.equal(h.inventory.get(h.I.OAK_LOGS), 1);
-  assert.ok(h.messages.includes('You need a Firemaking level of at least 15 to light those logs.'));
+  assert.ok(h.messages.includes('You need a Firemaking level of 15 to burn Oak logs.'));
 });
 
 test("a hit stops the lighting animation a tick before the fire catches (rsprox captures, recording 1035)", async t => {
@@ -509,7 +509,7 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   const use = () => h.hooks.combine({ player: h.player, usedItemId: h.I.MAGIC_SHORTBOW, usedWithItemId: h.I.MAPLE_LOGS });
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 2, "ordinary maple level is insufficient with a bow");
-  assert.match(h.messages.at(-1), /at least 65/);
+  assert.match(h.messages.at(-1), /Firemaking level of 65 to burn/);
   level = 65;
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 1);

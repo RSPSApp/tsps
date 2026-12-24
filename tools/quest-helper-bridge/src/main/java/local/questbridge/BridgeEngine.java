@@ -179,12 +179,16 @@ public final class BridgeEngine implements AutoCloseable {
       try (var projection = new SnapshotProjection(s.snapshot)) {
         if (!s.started) {
           s.snapshot.deltaEvents.clear();
+          s.snapshot.variableEvents.clear();
           s.start();
           s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
         }
         // Before updateQuest: a step that starts there reads the scene itself, and would count an NPC told after it twice.
-        for (Object event : s.snapshot.npcEvents()) s.services.bus.post(event);
+        for (Object event : s.snapshot.npcEvents()) {
+          s.services.bus.post(event);
+          if (event instanceof NpcDespawned gone) s.npcGone(gone);
+        }
         s.snapshot.npcsTold();
         boolean changed = s.updateQuest();
         // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
@@ -202,6 +206,7 @@ public final class BridgeEngine implements AutoCloseable {
         }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
+        s.tellVariables();
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
         s.services.flush();
@@ -219,7 +224,7 @@ public final class BridgeEngine implements AutoCloseable {
         s.services.flush();
         QuestStep step = s.helper.getCurrentStep();
         if (step != null) {
-          step = step.getActiveStep();
+          step = PresentationExport.activeStep(step);
           if (step instanceof ConditionalStep && !(Boolean) field(step, "started"))
             throw new BridgeFailure(
                 "INCOMPLETE_LIFECYCLE",
@@ -397,12 +402,25 @@ public final class BridgeEngine implements AutoCloseable {
         shortestPath = services.config.useShortestPath();
         helper.init();
         helper.startUp(services.config);
+        renumberNpcs();
         services.bus.register(helper);
         services.flush();
       } catch (RuntimeException error) {
         abortCurrentStep(error);
         services.bus.unregister(helper);
         throw error;
+      }
+    }
+
+    /** Revision 242 gave Crab Quest's floatsam (16475-16477) new ids; the pinned helper's are someone else's now. */
+    private void renumberNpcs() {
+      if (!key.equals("crab_quest")) return;
+      for (var member : helper.getClass().getDeclaredFields()) {
+        if (!NpcStep.class.isAssignableFrom(member.getType())) continue;
+        NpcStep step = (NpcStep) field(helper, member.getName());
+        if (step == null || !step.allIds().contains(16475)) continue;
+        step.addAlternateNpcs(16817, 16818, 16819);
+        if (helper.getCurrentStep() != null && helper.getCurrentStep().getActiveStep() == step) step.scanForNpcs();
       }
     }
 
@@ -416,7 +434,7 @@ public final class BridgeEngine implements AutoCloseable {
       shortestPath = use;
       QuestStep step = helper.getCurrentStep();
       if (step == null) return;
-      step = step.getActiveStep();
+      step = PresentationExport.activeStep(step);
       if (use) step.setShortestPath();
       // DetailedQuestStep.disableShortestPath reads definedPoint without a null check.
       else if (!(step instanceof DetailedQuestStep d) || d.getDefinedPoint() != null)
@@ -566,9 +584,31 @@ public final class BridgeEngine implements AutoCloseable {
       }
     }
 
+    /**
+     * Tells the steps of changed variables: puzzle steps work out their next click only then. A step's own exception is
+     * dropped, as RuneLite's event bus logs it and goes on; a missing definition is asked for and the changes told again.
+     */
+    void tellVariables() {
+      for (var event : snapshot.variableEvents) services.bus.post(event);
+      services.eventErrors.removeIf(error -> !(error instanceof BridgeFailure));
+      services.flush();
+      snapshot.variableEvents.clear();
+    }
+
     void event(JsonObject e) {
       services.bus.post(ClientEvents.convert(snapshot, e));
       services.flush();
+    }
+
+    /**
+     * Only the current stage's steps hear the events. A client forgets the NPCs of the others when it
+     * loads the next scene (ConditionalStep.onGameStateChanged); these snapshots have no such load,
+     * so an NPC that goes is told to every stage's steps.
+     */
+    void npcGone(NpcDespawned gone) {
+      if (!(helper instanceof BasicQuestHelper basic)) return;
+      for (QuestStep step : basic.getStepList().values())
+        if (step instanceof ConditionalStep conditional) conditional.handleNpcDespawned(gone, true);
     }
 
     JsonObject export(QuestStep step) {

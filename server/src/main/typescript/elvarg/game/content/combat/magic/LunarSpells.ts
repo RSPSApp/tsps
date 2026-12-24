@@ -329,8 +329,8 @@ export class LunarSpells {
     /**
      * The caster goes at once. Everyone within a tile who accepts aid is asked in a window whether they wish to be
      * teleported, and goes on their own Accept (Wiki, Tele Group Moonclan and the other Tele Group pages):
-     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows. Bots, who can't answer a
-     * window, aren't asked.
+     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows. One with nobody to
+     * answer a window ("player:can-answer") isn't asked.
      */
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
         if (this.singleWayByRule(player)) return true;
@@ -339,7 +339,9 @@ export class LunarSpells {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {
-                if (target.isPlayerBot() || target.busy() || this.singleWayByRule(target)) return;
+                const query = { player: target, canAnswer: true };
+                PluginManager.emitCustomEvent("player:can-answer", query);
+                if (!query.canAnswer || target.busy() || this.singleWayByRule(target)) return;
                 PluginManager.emitCustomEvent("teleport:offer", {
                     caster: player,
                     target,

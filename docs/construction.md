@@ -150,12 +150,26 @@ and restores input itself.
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
   taking soft clay and runes (staves and the rune pouch count). Levels, runes and experience per
   tablet are the Wiki's (Magic tablet).
+  The three lecterns out in the world use the same menu, each on its own spellbook: Arceuus
+  (28802, enum 2628, dark essence blocks), Lunar Isle (40358, enum 3253) and the Ancient Pyramid
+  (40357, enum 3256). Varbit 10599 picks the menu's title and border (cs2 3584 and 3588): 0 house,
+  1 Ancient, 2 Lunar, 3 Arceuus. Each kind keeps its own last tablet and amount for Create-last.
+  The refusals are recorded on normal worlds, rev 231: the Lunar ones in rsprox.net
+  [3027](https://rsprox.net/download/3027), the Ancient ones in
+  [3017](https://rsprox.net/download/3017).
 
 ### Portal nexus
 
 Its interfaces are the live ones (rsprox captures; cache enums 1375 and 1377 and their structs
 give each destination's name, runes, Magic level and alternate). The player's slots are varbits
 `poh_nexus_tele_<n>` and `poh_nexus_left_click`; the interfaces work on their `_temp` copies.
+Guests in another player's house see and use the owner's destinations and left-click option
+(Wiki: Player-owned house, Guest access). Diary alternates still use the guest's own rewards.
+Live leaves the guest's own `poh_nexus_tele_<n>` and `poh_nexus_left_click` as they were
+(rsprox 229/02529, 229/02530, 236/03951); the loc op name and the Teleport Menu `_temp`
+copies carry the owner's. A guest who picks Configuration is refused with "This is not your
+portal to configure." and `poh_nexus_id` is set to the nexus tier (the same line as the
+exit portal).
 
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
@@ -165,9 +179,12 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   Configuration still works. With no left-click destination live hides the first option
   (`opflags=0b11110`, no name: rsprox 230/02894 tick 3830, 02895 ticks 27 and 2386). After
   Save & Close live resends the nexus with the new name (230/02894 ticks 927 and 1484).
+  Ours: if that destination is a diary alternate the player cannot use, the Teleport Menu
+  opens instead.
 - **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
   2966, 4248, 4260); a row teleports at once, and the second
-  list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
+  list gives the Grand Exchange, Seers' Village and Yanille. A pick uses the slots the menu
+  opened with; a destination the owner has since removed does not teleport. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
   keeps its one captured tile. Framed portals in the portal chamber land the same way. Both ask

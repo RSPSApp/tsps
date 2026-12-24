@@ -17,7 +17,7 @@
  * recorded on Verzik in about 880 casts, so her room makes every cast on her in phase 1 hit
  * (Verzik.TheatreOfBlood.js); a miss elsewhere splashes as the tridents' does.
  */
-const { definePoweredStaff, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
+const { definePoweredStaff, distance, ticksFor, hitDelayFor, NOWHERE } = require("./PoweredStaff");
 
 const ATTACK_SPEED = 4;
 const ATTACK_RANGE = 7;
@@ -44,6 +44,8 @@ function initialize(pluginApi) {
   const id = core.ItemIdentifiers.DAWNBRINGER;
   staff = definePoweredStaff(pluginApi, {
     name: "Dawnbringer",
+    called: "the Dawnbringer",
+    pvpPlaces: NOWHERE, // Wiki: it only lasts in Verzik's room
     chargeless: true,
     pairs: [[id, id]],
     maxHit,

@@ -1,8 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Easy clues",
-  "note": "2026-12-23, branch fix/clue-withheld-steps: \"Search the crates in Canifis.\" is now given only to a player who has completed Priest in Peril (Wiki Treasure Trails/Guide/Cryptic clues/Easy, revision 15403008, quoting Mod Ash, 16 January 2024: \"I think it's gated behind Priest in Peril\", https://twitter.com/JagexAsh/status/1747242619317477421). A player who already holds the step keeps it. The other 164 easy steps are given as before. Verified by server/tests/treasure-trails-withheld-steps.test.cjs, with every plugin loaded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/treasuretrails/trails/Withheld.TreasureTrails.js",
-    "server/tests/treasure-trails-withheld-steps.test.cjs"
-  ]
-}

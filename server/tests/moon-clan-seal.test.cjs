@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const SEAL = 9083, DOCK = [2621, 3686, 0], ISLE = [2130, 3899, 2];
+const SEAL = 9083, MARKETPLACE = [2645, 3672, 0], ISLE = [2130, 3899, 2];
 /** The clan at their own tiles: id, tile, where the player stands. */
 const CLAN = {
   Oneiromancer: [3835, [2151, 3868, 0], [2150, 3868, 0]],
@@ -76,7 +76,7 @@ test("without the seal every option of every clan member ends at Rellekka", asyn
       const f = visit(t, spot);
       const lines = await h.converse(f, () => use(f, label));
       assert.deepEqual(lines.map((line) => line.replace(/^(?!PLAYER).*?: /, "")), TALK, `${name}, ${label}`);
-      assert.deepEqual(place(f), DOCK, `${name}, ${label}`);
+      assert.deepEqual(place(f), MARKETPLACE, `${name}, ${label}`);
     }
   }
 });

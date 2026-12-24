@@ -63,12 +63,15 @@
  *    escort upstairs is a move rather than a walk.
  */
 const Saws = require("../../items/Saws");
+const { createQuestScenes } = require("../QuestScenes");
 
 module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const {
     ActionDialogue,
     CacheDefinitions,
     DialogueChainBuilder,
+    ForceMovement,
+    ForceMovementTask,
     ItemIdentifiers,
     Location,
     NpcDialogue,
@@ -76,7 +79,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     ObjectIdentifiers,
     PrayerHandler,
     Skill,
+    TaskManager,
   } = api.core;
+  const Scenes = createQuestScenes(api);
   const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
 
@@ -217,16 +222,31 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const FIREMAKING_REQUIREMENT = 66;
 
   // Landmarks (QuestHelper zone corners; the loc placements confirm them).
+  const SQUEEZE_ANIMATION = 1237;
+  const SQUEEZE_SOUND = 2489;
   const WEISS_ARRIVAL_LOCATION = new Location(2851, 3965, 0);
   const CLIFF2_LOCATION = new Location(2855, 3964, 0);
   const CLIFF3_LOCATION = new Location(2856, 3962, 0);
   const CLIFF4_LOCATION = new Location(2858, 3961, 0);
   const CLIFF5_LOCATION = new Location(2858, 3958, 0);
+  // Both ends of each climb between the shore and the town, for a player who has already made the way through.
+  const CLIFF_CLIMBS = new Map([
+    [ObjectIdentifiers.ROCKSLIDE_50, [[2852, 3966], [2852, 3964]]],
+    [ObjectIdentifiers.ROCKSLIDE_51, [[2852, 3964], [2855, 3964]]],
+    [ROPETRAIL_MULTI_OBJECT_ID, [[2855, 3964], [2853, 3961]]],
+    [ROPE_TREE_MULTI_OBJECT_ID, [[2855, 3964], [2853, 3961]]],
+    [LEDGE_OBJECT_ID, [[2853, 3961], [2857, 3961]]],
+    [ObjectIdentifiers.ROCKSLIDE_52, [[2859, 3962], [2859, 3960]]],
+    [FALLEN_TREE_OBJECT_ID, [[2857, 3957], [2857, 3954]]],
+  ]);
   const ABOVE_WEISS_LOCATION = new Location(2858, 3952, 0);
   const SNEAK_LOCATION = new Location(2887, 3935, 0);
   const CAVE_LOCATION = new Location(2705, 5795, 0);
   const WATER_WEST_LOCATION = new Location(2714, 5781, 0);
   const WATER_EAST_LOCATION = new Location(2733, 5781, 0);
+  const CAVE_SHORE_LOCATION = new Location(2859, 3968, 0);
+  const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
+  const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
   const WEISS_TOWN_LOCATION = new Location(2870, 3936, 0);
   const THRONE_ROOM_LOCATION = new Location(2868, 3933, 0);
   const PRISON_LOCATION = new Location(2852, 10333, 0);
@@ -926,6 +946,19 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (quest.getStage(player) < STAGE_WRECK) advanceTo(player, STAGE_WRECK);
   }
 
+  /** The cliff path in either direction: the far end of the climb from where the player stands. */
+  function climbCliff(event) {
+    const { player, objectId } = event;
+    if (!CLIFF_CLIMBS.has(objectId) || quest.getStage(player) < STAGE_MINED) return false;
+    event.handled = true;
+    const [near, far] = CLIFF_CLIMBS.get(objectId);
+    const at = player.getLocation();
+    const distance = ([x, y]) => Math.hypot(at.getX() - x, at.getY() - y);
+    const [x, y] = distance(near) <= distance(far) ? far : near;
+    player.moveTo(new Location(x, y, 0));
+    return true;
+  }
+
   function climbRockslide(player, objectId) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ARRIVED) return;
@@ -954,8 +987,22 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.sendMessage("You tie the rope to the tree and climb down to the ledge.");
   }
 
+  /** Once the quest is done the gap is a step either way (rsprox.com recording 1767 ticks 477-478). */
+  function squeezeThroughFence(player) {
+    const west = player.getLocation().getX() <= FENCE_WEST_LOCATION.getX();
+    const from = west ? FENCE_WEST_LOCATION.clone() : new Location(FENCE_WEST_LOCATION.getX() + 1, FENCE_WEST_LOCATION.getY(), 0);
+    player.sendMessage("You squeeze through the fence.");
+    player.getPacketSender().sendSoundEffect(SQUEEZE_SOUND, 1, 0);
+    if (!player.getLocation().equals(from)) player.moveTo(from.clone());
+    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from, new Location(west ? 1 : -1, 0), 0, 76, west ? 1 : 3, SQUEEZE_ANIMATION)));
+  }
+
   function crossFence(player) {
     const stage = quest.getStage(player);
+    if (stage >= STAGE_COMPLETE) {
+      squeezeThroughFence(player);
+      return;
+    }
     if (stage < STAGE_BOULDER) {
       play(player, "troll-diplomacy-crossing-the-fence-before-talking-to-boulder", BOULDER_NPC_ID);
       return;
@@ -965,7 +1012,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.sendMessage("You slip through the gap in the fence and creep along the edge of Weiss.");
   }
 
+  // RSProx 226/01634 and 232/03154 approach the hole from the ledge two tiles south.
+  function approachHole(event) {
+    if (event.objectId !== HOLE_OBJECT_ID || event.itemId !== undefined) return;
+    const x = Math.max(2853, Math.min(2855, event.sourceLocation.x));
+    event.destination = { x, y: 3941, z: 0 };
+  }
+
   function descendHole(player) {
+    if (quest.getStage(player) >= STAGE_MINED) {
+      walkThroughCave(player, CAVE_SHORE_LOCATION);
+      return;
+    }
     if (quest.getStage(player) < STAGE_SNEAK) return;
     advanceTo(player, STAGE_CAVE);
     player.moveTo(CAVE_LOCATION);
@@ -993,9 +1051,34 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.moveTo(player.getLocation().getX() > WATER_WEST_LOCATION.getX() + 10 ? WATER_WEST_LOCATION : WATER_EAST_LOCATION);
   }
 
+  const inCave = new WeakSet();
+
+  /**
+   * The cleared cave comes out above the shore, by the town's fence. Recordings 91, 554, 1751 and 1767: two ticks at the entrance,
+   * the screen fades, the far side on the next tick, and the fade back on the one after.
+   */
+  function walkThroughCave(player, destination) {
+    if (inCave.has(player)) return;
+    inCave.add(player);
+    const from = player.getLocation().clone();
+    const waiting = () => player.getHitpoints() > 0 && player.getLocation().equals(from);
+    let faded = false;
+    Scenes.controls(player, true);
+    Scenes.later(player, 1, () => {
+      faded = waiting();
+      if (faded) Scenes.fade(player, true, 15);
+    });
+    Scenes.later(player, 2, () => {
+      if (waiting()) player.moveTo(destination.clone());
+      Scenes.controls(player, false);
+      inCave.delete(player);
+    });
+    Scenes.later(player, 3, () => faded && Scenes.fade(player, false));
+  }
+
   function mineCaveEntrance(player) {
     if (quest.getStage(player) >= STAGE_MINED) {
-      player.sendMessage("The cave entrance is already clear.");
+      walkThroughCave(player, CAVE_FAR_SIDE_LOCATION);
       return;
     }
     play(player, "troll-diplomacy-talking-to-my-arm-attempting-to-mine-cave-entrance");
@@ -1163,6 +1246,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       searchWreck(player);
       return;
     }
+    if (climbCliff(event)) return;
     if (ROCKSLIDE_OBJECT_IDS.has(objectId)) {
       event.handled = true;
       climbRockslide(player, objectId);
@@ -1511,7 +1595,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcInteraction("Wise Old Man", { "Talk-to": talkToWiseOldMan });
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
+  api.onObjectRoute(approachHole);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction("Weiss fire notes", { Read: readNotes });
   api.onNpcDeath(handleNpcDeath);

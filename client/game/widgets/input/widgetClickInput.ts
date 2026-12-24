@@ -22,7 +22,7 @@ import { isCombatSkillWidgetAction } from "../widgetActionPayload";
 import { isChatMessageAreaWidget, isChatboxClickThroughActive } from "../interaction/chatboxClickThrough";
 
 /** Whether a widget offers a menu op of its own: an op with text, shown by its flags or onOp. */
-function offersMenuOp(w: any, getWidgetFlags: (w: any) => number, getWidgetOpMask: (w: any) => number): boolean {
+export function offersMenuOp(w: any, getWidgetFlags: (w: any) => number, getWidgetOpMask: (w: any) => number): boolean {
     if (!Array.isArray(w?.actions)) return false;
     const flags = getWidgetFlags(w) | 0;
     const opMask = getWidgetOpMask(w) | 0;

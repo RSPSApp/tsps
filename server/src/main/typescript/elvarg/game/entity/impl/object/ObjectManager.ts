@@ -5,6 +5,7 @@ import { Location } from "../../../model/Location";
 import { GameObject } from "./GameObject";
 import { MapObjects } from "./MapObjects";
 import { PluginContext } from "../../../../plugins/PluginContext";
+import { NativeClientMap } from "../../../collision/NativeClientMap";
 
 import type { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 export class ObjectManager {
@@ -234,14 +235,17 @@ export class ObjectManager {
     }
 
     /** The area whose objects a player sees: the main world for someone on a boat deck. */
-    private static viewedArea(player: Player): PrivateArea | null {
+    public static viewedArea(player: Player): PrivateArea | null {
         const area = player.getPrivateArea();
         return area?.countsAsMainWorld() ? null : area;
     }
 
     public static onRegionChange(player: Player, baseX: number, baseY: number) {
         const viewedArea = this.viewedArea(player);
-        if (!viewedArea) this.sendMissedRemovals(player, baseX, baseY);
+        if (!viewedArea) {
+            this.sendMissedRemovals(player, baseX, baseY);
+            NativeClientMap.show(player, baseX, baseY);
+        }
         // Region sync should only target the requesting player.
         // Broadcasting every object spawn globally here causes redundant updates.
         // Apply base-map removals before additions, including replacements with a different shape.
@@ -330,7 +334,10 @@ export class ObjectManager {
             if (!removed.getPrivateArea() && !ObjectManager.sameObjectIdentity(removed, object)) {
                 continue;
             }
-            World.getRemovedObjects().splice(index, 1);
+            // The map's own wall stays gone from an instance that puts another in its place (a gate, then a damaged one).
+            const anotherWall = removed.getType() <= 3 && !ObjectManager.sameObjectIdentity(removed, object)
+                && ObjectManager.matchesBaseMapObject(removed);
+            if (!anotherWall) World.getRemovedObjects().splice(index, 1);
             // It takes a removed map object's place (a door closed again): removing it later must
             // hide that spot on scene reloads, as for the original.
             object.markBaseMap();

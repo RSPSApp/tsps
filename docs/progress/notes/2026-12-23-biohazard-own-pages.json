@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: Jerico and Omart no longer speak of the rope ladder before the quest has reached them, and after their part Jerico, Nurse Sarah, the mourners and the chemist are back to their own transcripts. Omart keeps his warning about the ladder until Song of the Elves. The couriers no longer take vials once Guidor has made his test. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js",
+    "server/tests/biohazard-talks.test.cjs",
+    "docs/quests/biohazard/README.md"
+  ]
+}

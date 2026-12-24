@@ -198,7 +198,7 @@ test('duplicate averages weight uniform quantity means by probability and exclud
 });
 
 test('conditional amounts and unknown quantities do not acquire unsupported group statistics', () => {
-  for (const extra of [{ location_requirement: { place: 'wilderness' } },
+  for (const extra of [{ location_requirements: [{ place: 'wilderness' }] },
     { quest_requirement: { key: 'quest', mode: 'started' } }, { roll_group: 'bonus' },
     { quantity_selection: 'unknown' }, { quantity_alternatives: [{ quantity: [100, 200] }] }]) {
     const entries = [{ item_id: 995, name: 'Coins', quantity: [1, 3], weight: 3, ...extra },

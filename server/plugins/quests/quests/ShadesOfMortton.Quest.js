@@ -1,13 +1,10 @@
 /**
  * Shades of Mort'ton (members).
  *
- * The words come from the "Shades of Mort'ton" transcript page; this plugin
- * selects the variants for Ulsquire Shauncy (1287 afflicted / 1288 cured) and
- * Razmire Keelgan (1289/1290), answers the two olive-oil prose conditions and
- * wires the diary start hook, the shade kills, the remains hand-ins, the temple
- * repair, sacred oil and pyre logs; the funeral pyres themselves are the minigame's
- * (minigames/ShadesOfMortton.plugin.js), which tells the quest of the logs placed and the
- * fire for its stages 75 and 80.
+ * This file has the stages, the shade kills, the temple with its altar and oils, and the items; its units are in
+ * ../shadesofmortton/: Talk (every conversation), Cure (who is afflicted, and the serums), Journal and Diary. The
+ * funeral pyres are the minigame's (minigames/ShadesOfMortton.plugin.js), which tells the quest of the logs placed and
+ * the fire for its stages 75 and 80. docs/quests/shades-of-mortton/README.md says what comes from which recording.
  *
  * Stages (varp 339, LostCity "morttonquest"): 5 read the diary, 10 made serum
  * 207, 15 accepted Razmire's shade hunt, 20/25/30/35/40 one..five shades
@@ -16,9 +13,8 @@
  * 70 pyre logs made, 75 logs on the pyre, 80 shade cremated, 85 complete.
  * The rev-227 capture also writes temple varps 343 (repair %) and 345
  * (sanctity). Varp 340 is a bitfield: the cache names made_perm_serum (bit 7),
- * pyre_loc (9-13) and temple_resources (14-27). Quest Helper requires bit 1/3
- * for partial 207 cures and bit 5/6 for permanent 208; bits 0/2 (used 207) come
- * from the older LostCity-derived partial mask. Bit 7 matches the cache's
+ * pyre_loc (9-13) and temple_resources (14-27); the cures' bits are in
+ * Cure.ShadesOfMortton.js. Bit 7 matches the cache's
  * made_perm_serum and is set at the altar. The capture's 207 cure values are
  * 12 for Razmire (bits 2+3) and 15 for both priests (adds bits 0+1).
  *
@@ -36,16 +32,11 @@
  * state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
  * (4092) becomes the unlit (4091) and lit (4090) fire altar. Sacred oil needs 10%
  * sanctity and costs 0.9% a dose; serum 208 needs 20% and costs 5% a dose.
- * Serums turn Razmire, Ulsquire and the afflicted villagers into their cured NPCs
- * for a while (the NPC itself changes, for every player, as on live); a 208 cure
- * of Razmire or Ulsquire is the player's for good, so talking to him cures him
- * again. Razmire's two Trade options open his own stores.
  *
  * Open: a build spends more than on live, and so gives more Crafting XP (tip.it: about 76 per
  * 1% of supplies) and sanctity (see BUILD_UNITS). The success chance is lower than recorded
- * (68 of 83). No public recording: how fast idle repair decays, the altar's repair
- * thresholds, how long each cure lasts and the villagers' cure rewards (Wiki names coins, olive oil, tarromin and, for
- * 208, the odd bronze key). Those are the TUNABLE constants below.
+ * (68 of 83). No public recording: how fast idle repair decays and the altar's repair
+ * thresholds. Those are the TUNABLE constants below.
  */
 module.exports = function registerShadesOfMorttonQuest(api) {
   const {
@@ -63,29 +54,15 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     CountdownTask,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, openBook, startTranscript } = require("../QuestRuntime");
+  const { bookPagesFromSpreads, registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
+  const Diary = require("../shadesofmortton/Diary.ShadesOfMortton");
+  const { journal } = require("../shadesofmortton/Journal.ShadesOfMortton");
+  const { OWED_ATTRIBUTE, createCure } = require("../shadesofmortton/Cure.ShadesOfMortton");
+  const { BUILDERS, GENERAL, createTalk } = require("../shadesofmortton/Talk.ShadesOfMortton");
+  const DIARY_PAGES = bookPagesFromSpreads(Diary.SPREADS);
   const Herblore = require("../../skills/herblore/Common.Herblore");
   const { isCasting } = require("../../combat/HomeTeleportSequence");
 
-  const ULSQUIRE_NPC_IDS = new Set([
-    NpcIdentifiers.AFFLICTED_ULSQUIRE_,
-    NpcIdentifiers.ULSQUIRE_SHAUNCY,
-  ]);
-  const RAZMIRE_NPC_IDS = new Set([
-    NpcIdentifiers.AFFLICTED_RAZMIRE_,
-    NpcIdentifiers.RAZMIRE_KEELGAN,
-  ]);
-  /** Afflicted NPC -> the cured NPC it turns into (cache: same model, Talk-to only). */
-  const CURED_FORM = new Map([
-    [NpcIdentifiers.AFFLICTED_ULSQUIRE_, NpcIdentifiers.ULSQUIRE_SHAUNCY],
-    [NpcIdentifiers.AFFLICTED_RAZMIRE_, NpcIdentifiers.RAZMIRE_KEELGAN],
-  ]);
-  const VILLAGER_CURED_FORM = new Map([
-    [NpcIdentifiers.AFFLICTED, NpcIdentifiers.MORTTON_LOCAL],
-    [NpcIdentifiers.AFFLICTED_2, NpcIdentifiers.MORTTON_LOCAL_2],
-    [NpcIdentifiers.AFFLICTED_3, NpcIdentifiers.MORTTON_LOCAL_3],
-    [NpcIdentifiers.AFFLICTED_4, NpcIdentifiers.MORTTON_LOCAL_4],
-  ]);
   // Razmire's stores (shops.json ids). shops.json binds both to one option, so neither opened.
   const RAZMIRE_GENERAL_STORE = 1294;
   const RAZMIRE_BUILDERS_STORE = 1293;
@@ -103,9 +80,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     NpcIdentifiers.FIYR_SHADE,
   ]);
 
-  const PAGE = "Shades of Mort'ton";
-  const START_HOOK = "quest:shades-of-mort-ton:start";
-
   const VARP_SHADES_OF_MORTTON = 339;
   const VARP_MORTTON_MULTI = 340;
   const VARP_TEMPLE_REPAIRED = 343;
@@ -114,14 +88,17 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   // Interface 171 is the temple HUD (clientscript 947 reads varps 343-345).
   const TEMPLE_HUD_INTERFACE = 171;
   const OVERLAY_HUD_UID = (161 << 16) | 8;
-  // Varp 340: bits 1/3 are Quest Helper's partial 207 visible flags (kept as
-  // 3/12 with the LostCity-derived 0/2 used flags), bits 5/6 are its permanent
-  // 208 flags, and bit 7 is the cache's made_perm_serum, set at the altar.
-  const MULTI_ULSQUIRE_CURED = 0b0011;
-  const MULTI_RAZMIRE_CURED = 0b1100;
+  // Varp 340, per player: cured now and ever cured (Cure.ShadesOfMortton.js), cured for good, made_perm_serum, told where
+  // the Shade Lair is (local 1003264 t1251) and trained by the Apothecary (t1701). The rest of it is others'.
+  const MULTI_ULSQUIRE_MET = 1 << 0;
+  const MULTI_ULSQUIRE_CURED = 1 << 1;
+  const MULTI_RAZMIRE_MET = 1 << 2;
+  const MULTI_RAZMIRE_CURED = 1 << 3;
   const MULTI_ULSQUIRE_PERMANENT = 1 << 5;
   const MULTI_RAZMIRE_PERMANENT = 1 << 6;
   const MULTI_PERM_SERUM = 1 << 7;
+  const MULTI_TOLD_LAIR = 1 << 29;
+  const MULTI_APOTHECARY = 1 << 30;
   // Wiki (Flamtaer bracelet): 80 charges, one per build, about 75% more sanctity.
   const FLAMTAER_BRACELET_CHARGES = 80;
   const FLAMTAER_BRACELET_SANCTITY = 1.75;
@@ -167,15 +144,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const SANCTIFY_ANIMATION = 832;
   const OIL_POUR_SOUND = 1772;
   const SERUM_SANCTIFIED_MESSAGE = "You sanctify serum 207 in the sacred flame and rename it to serum 208.";
+  // rsprox 227/1000574 t71.
+  const OIL_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity.";
   const SERUM_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 20% before you can use the sacred flame for this purpose. Using the sacred flame reduces your sanctity.";
   // rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t230 and 5da7a0577277491b8173df00b3aa4767 t26-t243: the status is
   // sent what changed one tick after it opens and every 4 ticks from there; one due while a box is open waits for
   // the box to close (t219-t226), and the next comes 4 ticks after it.
   const STATUS_REFRESH_TICKS = 4;
-  const CURE_TICKS_FRESH_207 = 300;
-  const CURE_TICKS_STALE_207 = 30; // "not too fresh": about one conversation
-  const CURE_TICKS_208 = 1000;
-  const CURE_TICKS_VILLAGER = 100;
   // The temple island, where the HUD shows and shade kills count.
   const TEMPLE_AREA = { minX: 3496, maxX: 3516, minY: 3306, maxY: 3326 };
 
@@ -203,9 +178,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const STAGE_MADE_SERUM = 10;
   const STAGE_KILL_SHADES = 15;
   const STAGE_KILLED_1 = 20;
-  const STAGE_KILLED_5 = 40;
   const STAGE_SHADES_TO_RAZMIRE = 45;
-  const STAGE_SHADES_TO_ULSQUIRE = 47;
   const STAGE_ULSQUIRE_TEMPLE = 50;
   const STAGE_REBUILD_TEMPLE = 55;
   const STAGE_CAN_LIGHT_ALTAR = 60;
@@ -231,12 +204,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     ItemIdentifiers.SERUM_207_3_,
     ItemIdentifiers.SERUM_207_2_,
     ItemIdentifiers.SERUM_207_1_,
-  ];
-  const SERUM_208_ITEM_IDS = [
-    ItemIdentifiers.SERUM_208_4_,
-    ItemIdentifiers.SERUM_208_3_,
-    ItemIdentifiers.SERUM_208_2_,
-    ItemIdentifiers.SERUM_208_1_,
   ];
   const OLIVE_OIL_ITEM_IDS = [
     ItemIdentifiers.OLIVE_OIL_4_,
@@ -299,26 +266,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     ObjectIdentifiers.TEMPLE_WALL_20,
   ]);
 
-  /** Sacred/oil dose -> the item left after one dose is used. */
-  const DOSE_STAGE = new Map([
-    [ItemIdentifiers.SERUM_207_4_, ItemIdentifiers.SERUM_207_3_],
-    [ItemIdentifiers.SERUM_207_3_, ItemIdentifiers.SERUM_207_2_],
-    [ItemIdentifiers.SERUM_207_2_, ItemIdentifiers.SERUM_207_1_],
-    [ItemIdentifiers.SERUM_207_1_, ItemIdentifiers.VIAL],
-    [ItemIdentifiers.SERUM_208_4_, ItemIdentifiers.SERUM_208_3_],
-    [ItemIdentifiers.SERUM_208_3_, ItemIdentifiers.SERUM_208_2_],
-    [ItemIdentifiers.SERUM_208_2_, ItemIdentifiers.SERUM_208_1_],
-    [ItemIdentifiers.SERUM_208_1_, ItemIdentifiers.VIAL],
-    [ItemIdentifiers.OLIVE_OIL_4_, ItemIdentifiers.OLIVE_OIL_3_],
-    [ItemIdentifiers.OLIVE_OIL_3_, ItemIdentifiers.OLIVE_OIL_2_],
-    [ItemIdentifiers.OLIVE_OIL_2_, ItemIdentifiers.OLIVE_OIL_1_],
-    [ItemIdentifiers.OLIVE_OIL_1_, ItemIdentifiers.VIAL],
-    [ItemIdentifiers.SACRED_OIL_4_, ItemIdentifiers.SACRED_OIL_3_],
-    [ItemIdentifiers.SACRED_OIL_3_, ItemIdentifiers.SACRED_OIL_2_],
-    [ItemIdentifiers.SACRED_OIL_2_, ItemIdentifiers.SACRED_OIL_1_],
-    [ItemIdentifiers.SACRED_OIL_1_, ItemIdentifiers.VIAL],
-  ]);
-
   /** Serum 207 placed in the sacred flame becomes permanent serum 208. */
   const SERUM_207_TO_208 = new Map([
     [ItemIdentifiers.SERUM_207_4_, ItemIdentifiers.SERUM_208_4_],
@@ -372,38 +319,15 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const ACTION_ATTRIBUTE = "shades-of-mortton:action";
   const ACTION_REPAIR = "repair";
   const ACTION_SANCTIFY = "sanctify";
+  // Cured for now: this session only, so not saved.
+  const CURED_ULSQUIRE_ATTRIBUTE = "shades-of-mortton:cured-ulsquire";
+  const CURED_RAZMIRE_ATTRIBUTE = "shades-of-mortton:cured-razmire";
+  const TOLD_LAIR_ATTRIBUTE = "shades-of-mortton:told-lair";
+  const APOTHECARY_ATTRIBUTE = "shades-of-mortton:apothecary-trained";
   const PERM_ULSQUIRE_ATTRIBUTE = "shades-of-mortton:perm-ulsquire";
   const PERM_RAZMIRE_ATTRIBUTE = "shades-of-mortton:perm-razmire";
   const MULTI_ATTRIBUTE = "shades-of-mortton:multi";
-  const PERM_GIFT_ATTRIBUTE = "shades-of-mortton:perm-gift";
   const MADE_PERM_SERUM_ATTRIBUTE = "shades-of-mortton:made-perm-serum";
-
-  const DIARY_TITLE = "Diary of Herbi Flax";
-  // Capture 1846 ticks 7163-7166: the book opens on the page 11 spread.
-  const DIARY_PAGES = [
-    {
-      44: "<col=000080> ~ Page 11 ~ ",
-      45: "<col=000000>Some local townsfolk are",
-      46: "<col=000000>worried about the mists",
-      47: "<col=000000>coming from the North East.",
-      48: "<col=000000>Ordered more fire logs from",
-      49: "<col=000000>Razmire's shop, must find a",
-      50: "<col=000000>more reliable source of",
-      51: "<col=000000>fyreneght. That money",
-      52: "<col=000000>grabbing Razmire didn't",
-      53: "<col=000000>know what I was talking",
-      54: "<col=000000>about, had to explain they",
-      55: "<col=000000>were ashes! Herbs like",
-      56: "<col=000000>harralander, marrentil and",
-      57: "<col=000000>tarromin in short supply. I'm",
-      58: "<col=000000>hoping the latter will make",
-      60: "<col=000000>solution 194 the best yet.",
-      61: "",
-      62: "The remains of a primitive",
-      63: "temple to the north have",
-      64: "piqued my curiosity.",
-    },
-  ];
 
   const REPAIR_MATERIALS_MESSAGE =
     "~ Repairing the temple ~To repair the temple you need to increase your material resource pool by bringing limestone bricks, timber beams (or wooden planks) and swamp paste, either in your inventory or in a Flamtaer bag.";
@@ -671,34 +595,33 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function curedMultiValue(player) {
     let value = 0;
-    if (player.getAttribute(MET_ULSQUIRE_ATTRIBUTE)) {
-      value |= MULTI_ULSQUIRE_CURED;
-    }
-    if (player.getAttribute(MET_RAZMIRE_ATTRIBUTE)) {
-      value |= MULTI_RAZMIRE_CURED;
-    }
-    if (player.getAttribute(PERM_ULSQUIRE_ATTRIBUTE)) {
-      value |= MULTI_ULSQUIRE_PERMANENT;
-    }
-    if (player.getAttribute(PERM_RAZMIRE_ATTRIBUTE)) {
-      value |= MULTI_RAZMIRE_PERMANENT;
-    }
-    if (player.getAttribute(MADE_PERM_SERUM_ATTRIBUTE)) {
-      value |= MULTI_PERM_SERUM;
+    for (const [attribute, bit] of [
+      [MET_ULSQUIRE_ATTRIBUTE, MULTI_ULSQUIRE_MET],
+      [CURED_ULSQUIRE_ATTRIBUTE, MULTI_ULSQUIRE_CURED],
+      [MET_RAZMIRE_ATTRIBUTE, MULTI_RAZMIRE_MET],
+      [CURED_RAZMIRE_ATTRIBUTE, MULTI_RAZMIRE_CURED],
+      [PERM_ULSQUIRE_ATTRIBUTE, MULTI_ULSQUIRE_PERMANENT],
+      [PERM_RAZMIRE_ATTRIBUTE, MULTI_RAZMIRE_PERMANENT],
+      [MADE_PERM_SERUM_ATTRIBUTE, MULTI_PERM_SERUM],
+      [TOLD_LAIR_ATTRIBUTE, MULTI_TOLD_LAIR],
+      [APOTHECARY_ATTRIBUTE, MULTI_APOTHECARY],
+    ]) {
+      if (player.getAttribute(attribute)) value |= bit;
     }
     return value;
   }
 
+  const MULTI_OWN_BITS = MULTI_ULSQUIRE_MET | MULTI_ULSQUIRE_CURED | MULTI_RAZMIRE_MET | MULTI_RAZMIRE_CURED
+    | MULTI_ULSQUIRE_PERMANENT | MULTI_RAZMIRE_PERMANENT | MULTI_PERM_SERUM | MULTI_TOLD_LAIR | MULTI_APOTHECARY
+    | (0x3fff << RESOURCE_UNITS_SHIFT); // temple_resources
+
+  /** The quest's bits of varp 340; the minigame's pyre (pyre_loc) keeps its own. */
   function setMulti(player) {
     const value = curedMultiValue(player);
     player.setAttribute(MULTI_ATTRIBUTE, value);
-    player.getPacketSender().sendConfig(VARP_MORTTON_MULTI, value | (unitsOf(player) << RESOURCE_UNITS_SHIFT));
-  }
-
-  function syncCuredNpcs(player) {
-    // Rebuild from the saved cure attributes so permanent 208 bits (5/6) and
-    // the altar bit (7) survive login even if an older save cached a stale mask.
-    setMulti(player);
+    const packet = player.getPacketSender();
+    const own = value | (unitsOf(player) << RESOURCE_UNITS_SHIFT);
+    packet.sendConfig(VARP_MORTTON_MULTI, (packet.getVarp(VARP_MORTTON_MULTI) & ~MULTI_OWN_BITS) | own);
   }
 
   function remainingCount(player) {
@@ -722,119 +645,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return left === 0;
   }
 
-  /** Use up to `count` doses from the given dose chain, highest dose first. */
-  function drainDoses(player, itemIds, count) {
-    let left = count;
-    for (const itemId of itemIds) {
-      while (left > 0 && player.getInventory().getAmount(itemId) > 0) {
-        player.getInventory().deleteNumber(itemId, 1);
-        player.getInventory().adds(DOSE_STAGE.get(itemId), 1);
-        left--;
-      }
-      if (left === 0) break;
-    }
-    return left === 0;
-  }
-
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I travelled to Mort'ton and found Herbi Flax's diary.</str>",
-        "<str>I made serum 207 and used it to cure the afflicted.</str>",
-        "<str>I killed five shades for Razmire and helped rebuild</str>",
-        "<str>the temple of Flamtaer. I cremated a shade's remains,</str>",
-        "<str>putting its spirit to rest.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_LIT_PYRE) {
-      return ["The shade's spirit was released.", "I should tell Ulsquire."];
-    }
-    if (stage >= STAGE_LOGS_ON_PYRE) {
-      return [
-        "I need to put the shade remains on the funeral",
-        "pyre and light it to put the shade to rest.",
-      ];
-    }
-    if (stage >= STAGE_CREATED_PYRE_LOGS) {
-      return [
-        "Ulsquire says the pyre logs are connected to the",
-        "shade remains. I can try to put a spirit to rest.",
-      ];
-    }
-    if (stage >= STAGE_CREATED_SACRED_OIL) {
-      return [
-        "When all of the temple walls were rebuilt an altar",
-        "appeared. I sanctified olive oil in the sacred flame.",
-      ];
-    }
-    if (stage >= STAGE_CAN_LIGHT_ALTAR) {
-      return [
-        "I helped rebuild the temple of Flamtaer.",
-        "The holy fire altar can now be lit.",
-      ];
-    }
-    if (stage >= STAGE_REBUILD_TEMPLE) {
-      return [
-        "I'm rebuilding the temple using limestone bricks,",
-        "wooden planks and swamp paste.",
-      ];
-    }
-    if (stage >= STAGE_ULSQUIRE_TEMPLE) {
-      return [
-        "Ulsquire is interested in 'Flaemtaer temple'.",
-        "I should help him rebuild it.",
-      ];
-    }
-    if (stage >= STAGE_SHADES_TO_ULSQUIRE) {
-      return [
-        "I showed Ulsquire the shade remains.",
-        "A holy cremation with pyre logs should put the",
-        "shades' spirits to rest.",
-      ];
-    }
-    if (stage >= STAGE_SHADES_TO_RAZMIRE) {
-      return ["I gave Razmire the shade remains.", "He said to show some to Ulsquire."];
-    }
-    if (stage >= STAGE_KILLED_1) {
-      const kills = Math.min(
-        5,
-        Number(player.getAttribute(KILLS_ATTRIBUTE)) || 0
-      );
-      const lines = [`I have killed ${kills} of the five shades.`];
-      if (remainingCount(player) < 5) {
-        lines.push("I must collect the remains and bring them to Razmire.");
-      } else {
-        lines.push("I have five shade remains to bring to Razmire.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_KILL_SHADES) {
-      return [
-        "Razmire asked me to kill five shades and bring",
-        "him their remains.",
-      ];
-    }
-    if (stage >= STAGE_MADE_SERUM) {
-      return [
-        "I made serum 207 from tarromin, water and ashes",
-        "using Herbi Flax's diary.",
-        "I should use it on an afflicted local.",
-      ];
-    }
-    if (stage >= STAGE_READ_DIARY) {
-      return [
-        "I found Herbi Flax's diary in Mort'ton.",
-        "Tarromin, a vial of water and ashes make serum 207.",
-      ];
-    }
-    return [
-      "I can start this quest by exploring the town of",
-      "<col=800000>Mort'ton</col>, accessible from the",
-      "southern edge of <col=800000>Mort Myre</col>.",
-    ];
+    return journal(questHandle.getStage(player), {
+      met: Boolean(player.getAttribute(MET_ULSQUIRE_ATTRIBUTE) || player.getAttribute(MET_RAZMIRE_ATTRIBUTE)),
+      kills: Math.min(5, Number(player.getAttribute(KILLS_ATTRIBUTE)) || 0),
+    });
   }
 
   function grantReward(player) {
@@ -842,92 +657,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.getSkillManager().addExperiences(Skill.HERBLORE, 2000);
   }
 
-  /** Which transcript variant each speaker plays, by quest stage. */
-  function selectVariant({ npcId, player, npc }) {
-    if (!ULSQUIRE_NPC_IDS.has(npcId) && !RAZMIRE_NPC_IDS.has(npcId)) return null;
-    recureOnTalk({ player, npc, npcId });
-    const stage = quest.getStage(player);
-
-    if (ULSQUIRE_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) {
-        return { page: "Ulsquire Shauncy", variant: "after-shades-of-mort-ton" };
-      }
-      if (stage >= STAGE_LIT_PYRE) return "talking-to-ulsquire-after-burning-shade-remains";
-      if (stage >= STAGE_LOGS_ON_PYRE) {
-        return "burning-the-remains-putting-the-logs-on-the-funeral-pyre-talking-to-ulsquire";
-      }
-      if (stage >= STAGE_CREATED_PYRE_LOGS) {
-        return "making-pyre-logs-returning-to-ulsquire-after-making-pyre-logs";
-      }
-      if (stage >= STAGE_CREATED_SACRED_OIL) return "making-sacred-oil-talking-to-ulsquire";
-      if (stage >= STAGE_REBUILD_TEMPLE) {
-        return "talking-with-ulsquire-again-returning-to-ulsquire-before-making-sacred-oil";
-      }
-      if (stage >= STAGE_SHADES_TO_ULSQUIRE) return "talking-with-ulsquire-again";
-      if (stage >= STAGE_SHADES_TO_RAZMIRE) {
-        return remainingCount(player) > 0
-          ? "giving-ulsquire-the-remains"
-          : "giving-razmire-his-shades-going-to-ulsquire-without-remains";
-      }
-      if (stage >= STAGE_KILL_SHADES) {
-        return "curing-razmire-talking-to-ulsquire-before-giving-razmire-5-shade-remains";
-      }
-      if (stage >= STAGE_MADE_SERUM) {
-        if (!player.getAttribute(MET_ULSQUIRE_ATTRIBUTE)) return null;
-        return player.getAttribute(MET_ULSQUIRE_ATTRIBUTE) === "talked"
-          ? "reading-the-book-curing-ulsquire-talking-to-him-again"
-          : "reading-the-book-curing-ulsquire";
-      }
-      return null;
-    }
-
-    if (stage >= STAGE_COMPLETE) {
-      return { page: "Razmire Keelgan", variant: "after-shades-of-mort-ton" };
-    }
-    if (stage >= STAGE_LIT_PYRE) {
-      return "burning-the-remains-returning-to-razmire-after-burning-shade-remains";
-    }
-    if (stage >= STAGE_CREATED_SACRED_OIL) return "making-pyre-logs-talking-to-razmire";
-    if (stage >= STAGE_REBUILD_TEMPLE) {
-      return "talking-with-ulsquire-again-returning-to-razmire-before-making-sacred-oil";
-    }
-    if (stage >= STAGE_SHADES_TO_RAZMIRE) {
-      return "giving-razmire-his-shades-talking-to-razmire-again";
-    }
-    if (stage >= STAGE_KILLED_5) {
-      return remainingCount(player) >= 5
-        ? "giving-razmire-his-shades"
-        : "killing-shades-returning-without-the-five-shade-remains";
-    }
-    if (stage >= STAGE_KILLED_1) return "killing-shades-talking-to-razmire";
-    if (stage >= STAGE_KILL_SHADES) {
-      return "curing-razmire-returning-before-killing-5-shade-remains";
-    }
-    if (stage >= STAGE_MADE_SERUM) {
-      if (!player.getAttribute(MET_RAZMIRE_ATTRIBUTE)) return null;
-      // The repeat-greeting variant's "shadowy creatures" answer jumps to a lost
-      // target and lands on Ulsquire's line, so always play the full menu.
-      return "curing-razmire";
-    }
-    return null;
-  }
-
-  /** Answer the transcript's two prose conditions. */
-  function answerCondition({ player, text }) {
-    const value = String(text).toLowerCase();
-    const gotOil = Boolean(player.getAttribute(OLIVE_OIL_ATTRIBUTE));
-    if (value.includes("has not already received olive oil")) return !gotOil;
-    if (value.includes("has received olive oil already")) return gotOil;
-    return null;
-  }
-
-  /** The diary's "Yes." starts the quest; the cured greetings mark first contact. */
-  /** Wiki: 20 Crafting, 15 Herblore, 5 Firemaking and Priest in Peril. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.CRAFTING, level: 20, label: "Crafting" },
-    { skill: Skill.HERBLORE, level: 15, label: "Herblore" },
-    { skill: Skill.FIREMAKING, level: 5, label: "Firemaking" },
-  ];
 
   function questIsComplete(player, key) {
     const request = { player, key, complete: undefined };
@@ -935,113 +664,22 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return request.complete === true;
   }
 
-  function meetsStartRequirements(player) {
-    return missingSkillRequirements(player).length === 0 && questIsComplete(player, "priest_in_peril");
-  }
-
-  function notifyStartRequirements(player) {
-    notifySkillRequirements(player);
-    if (!questIsComplete(player, "priest_in_peril")) {
-      player.sendMessage("You must complete Priest in Peril to start this quest.");
-    }
-  }
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function meetsSkillRequirements(player) {
-    return missingSkillRequirements(player).length === 0;
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
-  function handleStartHook({ player, hook }) {
-    if (hook !== START_HOOK) return;
+  /**
+   * "Yes." to the Diary's question. The Wiki has the three skills as not required to start (each is asked for where it
+   * is used), only Priest in Peril. The book opens a tick on, once the conversation has closed its interface.
+   */
+  function startFromDiary(player) {
     if (quest.getStage(player) < STAGE_READ_DIARY) {
-      if (!meetsStartRequirements(player)) {
-        notifyStartRequirements(player);
+      if (!questIsComplete(player, "priest_in_peril")) {
+        player.sendMessage("You must complete Priest in Peril to start this quest.");
         return;
       }
       quest.setStage(player, STAGE_READ_DIARY);
+      player.sendMessage(questStartMessage(player, quest.name));
     }
-  }
-
-  function handleDialogueLine(event) {
-    if (!String(event.text ?? "").includes("you've made your own serum")) return;
-    const key = ULSQUIRE_NPC_IDS.has(event.npcId)
-      ? MET_ULSQUIRE_ATTRIBUTE
-      : RAZMIRE_NPC_IDS.has(event.npcId)
-        ? MET_RAZMIRE_ATTRIBUTE
-        : null;
-    if (key) event.player.setAttribute(key, "talked");
-  }
-
-  /** Razmire's shade-hunt acceptance and Ulsquire's temple question. */
-  function handleChoice({ player, npcId, option }) {
-    const text = String(option ?? "");
-    if (RAZMIRE_NPC_IDS.has(npcId) && text.startsWith("Yes, I'll dispatch")) {
-      const stage = quest.getStage(player);
-      if (stage >= STAGE_MADE_SERUM && stage < STAGE_KILL_SHADES) {
-        quest.setStage(player, STAGE_KILL_SHADES);
-      }
-      return;
-    }
-    if (ULSQUIRE_NPC_IDS.has(npcId) && text.includes("What can you tell me about that temple?")) {
-      const stage = quest.getStage(player);
-      if (stage >= STAGE_SHADES_TO_ULSQUIRE && stage < STAGE_ULSQUIRE_TEMPLE) {
-        quest.setStage(player, STAGE_ULSQUIRE_TEMPLE);
-      }
-    }
-  }
-
-  /** Quest actions and item hand-outs in the transcript branches. */
-  function handleAction(event) {
-    const { player, npcId, stepId } = event;
-    if (stepId === "eINek0") {
-      // "Yes." on the diary confirmation opens the captured book interface.
-      event.handled = true;
-      handleStartHook({ player, hook: START_HOOK });
-      openBook(player, DIARY_TITLE, DIARY_PAGES);
-      return;
-    }
-    if (stepId === "LyXCwi") {
-      if (quest.getStage(player) >= STAGE_LIT_PYRE && !quest.isComplete(player)) {
-        quest.complete(player);
-      }
-      event.handled = true;
-      event.end = true;
-      return;
-    }
-    if (stepId === "BYUtF3") {
-      if (!player.getAttribute(OLIVE_OIL_ATTRIBUTE)) {
-        // Given once: with no room it lies by the player.
-        give(player, ItemIdentifiers.OLIVE_OIL_3_, 1);
-        player.setAttribute(OLIVE_OIL_ATTRIBUTE, true);
-      }
-      event.handled = true;
-      return;
-    }
-    if (stepId === "yUgA1J" && RAZMIRE_NPC_IDS.has(npcId)) {
-      if (quest.getStage(player) === STAGE_KILLED_5 && remainingCount(player) >= 5) {
-        removeRemains(player, 2);
-        quest.setStage(player, STAGE_SHADES_TO_RAZMIRE);
-      }
-      return;
-    }
-    if (stepId === "tSotiE" && ULSQUIRE_NPC_IDS.has(npcId)) {
-      if (quest.getStage(player) === STAGE_SHADES_TO_RAZMIRE && remainingCount(player) > 0) {
-        removeRemains(player, 1);
-        quest.setStage(player, STAGE_SHADES_TO_ULSQUIRE);
-      }
-    }
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && !player.busy()) openBook(player, Diary.TITLE, DIARY_PAGES);
+    }));
   }
 
   /** Count the shades killed for Razmire and narrate each kill. */
@@ -1076,10 +714,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) === STAGE_NOT_STARTED) {
-      startTranscript(api, player, NpcIdentifiers.ULSQUIRE_SHAUNCY, PAGE, "reading-the-book");
+      // Asked again on every read until it is Yes. (local 1003264 t60, t74).
+      talk.play(player, null, NpcIdentifiers.ULSQUIRE_SHAUNCY, [
+        talk.menu([talk.option("Yes.", talk.run(startFromDiary)), talk.option("No.")], "Start the Shades of Mort'ton quest?"),
+      ]);
       return;
     }
-    openBook(player, DIARY_TITLE, DIARY_PAGES);
+    openBook(player, Diary.TITLE, DIARY_PAGES);
   }
 
   /** One Serum 207 (3): the ashes of `ashesSlot` into the tarromin vial of `vialSlot`, which becomes the serum. */
@@ -1171,182 +812,16 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage(`This needs ${recipe.doses} doses of sacred oil.`);
       return;
     }
+    const logName = log.getDefinition().getName().toLowerCase();
     oil.setId(SACRED_OIL_ITEM_IDS[SACRED_OIL_ITEM_IDS.length - remaining] ?? ItemIdentifiers.VIAL);
     inventory.deleteAtSlot(logSlot, 1, false);
     inventory.add(new api.core.Item(recipe.product, 1, log.getMeta()), true);
     player.getSkillManager().addExperiences(Skill.FIREMAKING, recipe.doses * PYRE_XP_PER_DOSE);
-    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You use the sacred oil on the logs and get pyre logs.");
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, `You use the sacred oil on the ${logName} and get ${logName.replace(/logs$/, "pyre logs")}.`);
     player.getPacketSender().sendSound(OIL_POUR_SOUND, 1, 0);
     if (quest.getStage(player) < STAGE_CREATED_PYRE_LOGS) {
       quest.setStage(player, STAGE_CREATED_PYRE_LOGS);
     }
-  }
-
-  /** Turns an NPC into another form for `ticks`, then back, unless a newer cure took over. */
-  function transformFor(npc, formId, ticks) {
-    if (!npc?.setNpcTransformationId) return;
-    const token = {};
-    npc.__morttonCure = token;
-    npc.setNpcTransformationId(formId);
-    later(ticks, () => {
-      if (npc.__morttonCure !== token) return;
-      npc.__morttonCure = null;
-      if (npc.getNpcTransformationId?.() === formId) npc.setNpcTransformationId(-1);
-    });
-  }
-
-  function npcOf(event) {
-    return event.target ?? event.npc ?? null;
-  }
-
-  function itemName(itemId) {
-    return api.core.ItemDefinition?.forId?.(itemId)?.getName?.() ?? "something";
-  }
-
-  function give(player, itemId, amount) {
-    const inventory = player.getInventory();
-    const item = new api.core.Item(itemId, amount);
-    if (inventory.getAddableAmount?.(item) < amount && typeof inventory.forceAdd === "function") {
-      inventory.forceAdd(player, item);
-    } else {
-      inventory.adds(itemId, amount);
-    }
-  }
-
-  const randomInt = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
-  const BRONZE_KEYS = [
-    ItemIdentifiers.BRONZE_KEY_RED,
-    ItemIdentifiers.BRONZE_KEY_BROWN,
-    ItemIdentifiers.BRONZE_KEY_CRIMSON,
-    ItemIdentifiers.BRONZE_KEY_BLACK,
-    ItemIdentifiers.BRONZE_KEY_PURPLE,
-  ];
-
-  /**
-   * A cured villager's thanks. TUNABLE (unverified weights): the Wiki names coins, olive oil and
-   * tarromin, and for serum 208 a better haul and the occasional bronze key.
-   */
-  function villagerReward(player, permanent) {
-    const roll = Math.random() * 100;
-    if (permanent && roll < 4) {
-      const key = BRONZE_KEYS[randomInt(0, BRONZE_KEYS.length - 1)];
-      give(player, key, 1);
-      player.sendMessage(`You've been given a ${itemName(key).toLowerCase()}.`);
-      return;
-    }
-    if (roll < (permanent ? 34 : 30)) {
-      const amount = permanent ? randomInt(1, 2) : 1;
-      give(player, ItemIdentifiers.TARROMIN, amount);
-      player.sendMessage(`You've been given ${amount === 1 ? "some" : amount} tarromin.`);
-      return;
-    }
-    if (roll < (permanent ? 59 : 50)) {
-      const oil = permanent ? ItemIdentifiers.OLIVE_OIL_2_ : ItemIdentifiers.OLIVE_OIL_1_;
-      give(player, oil, 1);
-      player.sendMessage(`You've been given some ${itemName(oil).toLowerCase()}.`);
-      return;
-    }
-    const coins = permanent ? randomInt(20, 60) : randomInt(3, 25);
-    give(player, ItemIdentifiers.COINS, coins);
-    player.sendMessage(`You've been given ${coins} coins.`);
-  }
-
-  function cureVillager(event, is208) {
-    const { player } = event;
-    const npc = npcOf(event);
-    const curedId = VILLAGER_CURED_FORM.get(event.npcId);
-    if (!npc || curedId === undefined) return;
-    if (!drainDoses(player, is208 ? SERUM_208_ITEM_IDS : SERUM_207_ITEM_IDS, 1)) return;
-    npc.getCombat?.()?.reset?.();
-    // Wiki (Afflicted): even serum 208 only cures ordinary villagers for a while.
-    transformFor(npc, curedId, CURE_TICKS_VILLAGER);
-    villagerReward(player, is208);
-  }
-
-  /** Serum cures Ulsquire and Razmire so their quest dialogue opens up, and changes the NPC. */
-  function handleItemOnNpc(event) {
-    const npcId = event.npcId ?? event.target?.getId?.();
-    const is207 = SERUM_207_ITEM_IDS.includes(event.itemId);
-    const is208 = SERUM_208_ITEM_IDS.includes(event.itemId);
-    if (!is207 && !is208) return;
-    if (VILLAGER_CURED_FORM.has(npcId)) {
-      event.handled = true;
-      if (quest.getStage(event.player) < STAGE_READ_DIARY) return;
-      cureVillager(event, is208);
-      return;
-    }
-    if (!ULSQUIRE_NPC_IDS.has(npcId) && !RAZMIRE_NPC_IDS.has(npcId)) return;
-    event.handled = true;
-    const { player } = event;
-    if (quest.getStage(player) < STAGE_READ_DIARY) return;
-    if (!drainDoses(player, is207 ? SERUM_207_ITEM_IDS : SERUM_208_ITEM_IDS, 1)) return;
-    const isUlsquire = ULSQUIRE_NPC_IDS.has(npcId);
-    const fresh = quest.getStage(player) >= STAGE_MADE_SERUM;
-    const npc = npcOf(event);
-    const curedId = isUlsquire ? NpcIdentifiers.ULSQUIRE_SHAUNCY : NpcIdentifiers.RAZMIRE_KEELGAN;
-    transformFor(npc, curedId, is208 ? CURE_TICKS_208 : fresh ? CURE_TICKS_FRESH_207 : CURE_TICKS_STALE_207);
-    if (is208) {
-      player.setAttribute(
-        isUlsquire ? PERM_ULSQUIRE_ATTRIBUTE : PERM_RAZMIRE_ATTRIBUTE,
-        true
-      );
-      setMulti(player);
-    } else {
-      player.setAttribute(
-        isUlsquire ? MET_ULSQUIRE_ATTRIBUTE : MET_RAZMIRE_ATTRIBUTE,
-        player.getAttribute(isUlsquire ? MET_ULSQUIRE_ATTRIBUTE : MET_RAZMIRE_ATTRIBUTE) ||
-          "cured"
-      );
-      setMulti(player);
-    }
-    if (!fresh) {
-      player.sendMessage(
-        "The serum it works...but it's not too fresh, make some yourself and then it might work for longer."
-      );
-      return;
-    }
-    if (is208 && !player.getAttribute(PERM_GIFT_ATTRIBUTE)) {
-      player.setAttribute(PERM_GIFT_ATTRIBUTE, true);
-      const coins = 180 + Math.floor(Math.random() * 41);
-      // Given once: with no room they lie by the player.
-      give(player, ItemIdentifiers.COINS, coins);
-      player.sendMessage(`You've been given ${coins} coins.`);
-    }
-  }
-
-  /**
-   * Wiki (Serum 208): a permanently cured Razmire or Ulsquire may look afflicted again after a
-   * while, but becomes cured when talked to, for that player and everyone else.
-   */
-  function recureOnTalk({ player, npc, npcId }) {
-    const curedId = CURED_FORM.get(npcId);
-    if (curedId === undefined || !npc) return;
-    const permanent = npcId === NpcIdentifiers.AFFLICTED_RAZMIRE_
-      ? player.getAttribute(PERM_RAZMIRE_ATTRIBUTE)
-      : player.getAttribute(PERM_ULSQUIRE_ATTRIBUTE);
-    if (permanent) transformFor(npc, curedId, CURE_TICKS_208);
-  }
-
-  function talkToAfflictedRazmire({ player }) {
-    if (player.getAttribute(PERM_RAZMIRE_ATTRIBUTE)) return false;
-    const { DialogueChainBuilder, NpcDialogue } = api.core;
-    const id = NpcIdentifiers.AFFLICTED_RAZMIRE_;
-    // Transcript:Afflicted supplies the words; RSProx 3088 captures both chatboxes and expression 571.
-    const words = ["ughugh", "knows'is", "nots", "pirsl", "wot's", "zurgle", "gurghl", "mee's", "seysyi", "sfriess", "says"];
-    const phrase = Array.from({ length: 1 + Math.floor(Math.random() * 6) },
-      () => words[Math.floor(Math.random() * words.length)]).join(" ");
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new NpcDialogue(0, id, phrase, "Afflicted(Razmire)", 571))
-      .add(new NpcDialogue(1, id, "<col=0000ff>~ This person doesn't make any sense at all. ~", "Afflicted(Razmire)", 571)));
-    return true;
-  }
-
-  /** Razmire's two Trade options, each to its own store (the quest-shop gates still apply). */
-  function tradeWithRazmire(shopId) {
-    return (event) => {
-      event.handled = true;
-      api.core.ShopManager.open(event.player, shopId, true);
-    };
   }
 
   /** Materials repair the temple; sacred flame oil; logs and remains on the pyre. */
@@ -1698,6 +1173,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   function sanctifySerumOnce(player) {
     for (const [serumId, permanentId] of SERUM_207_TO_208) {
       if (player.getInventory().getAmount(serumId) <= 0) continue;
+      // Wiki (Serum 208): 15 Herblore, boostable. The words are ours.
+      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < SERUM_207_LEVEL) {
+        player.sendMessage(`You need a Herblore level of ${SERUM_207_LEVEL} to make serum 208.`);
+        return "refused";
+      }
       const cost = doseCount(serumId, SERUM_207_ITEM_IDS) * SERUM_COST_TENTHS_PER_DOSE;
       if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) {
         showBox(player, new api.core.StatementDialogue(0, SERUM_SANCTITY_MESSAGE));
@@ -1748,7 +1228,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         }
         if (result === "refused") return false;
         if (result === "sanctity") {
-          player.sendMessage("You don't have enough sanctity to do that.");
+          showBox(player, new api.core.StatementDialogue(0, OIL_SANCTITY_MESSAGE));
           return false;
         }
       }
@@ -1801,6 +1281,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     // A build or a sanctify loop ends here.
     player.setAttribute(ACTION_ATTRIBUTE, null);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You attempt to light the fire altar.");
     attemptAltarLight(player, player.getLocation().clone());
   }
 
@@ -1875,7 +1356,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         return;
       }
       player.getInventory().adds(DIARY_ITEM_ID, 1);
-      player.sendMessage("You find an interesting looking book on the shelf.");
+      showBox(player, new api.core.ItemStatementDialogue(0, DIARY_ITEM_ID, "You find an interesting looking book on the shelf."));
       return;
     }
     if (objectId === SMASHED_TABLE_OBJECT_ID) {
@@ -1893,7 +1374,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.setAttribute(TABLE_SEARCHED_ATTRIBUTE, true);
       player.getInventory().adds(ItemIdentifiers.GRIMY_TARROMIN, 2);
       player.getInventory().adds(ItemIdentifiers.GRIMY_ROGUES_PURSE, 1);
-      player.sendMessage("You find a selection of herbs.");
+      showBox(player, new api.core.DoubleItemStatementDialogue(0, ItemIdentifiers.GRIMY_TARROMIN, ItemIdentifiers.GRIMY_ROGUES_PURSE,
+        "You find a selection of herbs."));
     }
   }
 
@@ -1907,7 +1389,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.setFlag?.(NO_RETALIATE_FLAG, false);
     hudShown.delete(player);
     syncTemple(player);
-    syncCuredNpcs(player);
+    cure.login(player);
+    setMulti(player);
     startTempleTask();
   }
 
@@ -1924,7 +1407,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.persistAttribute(PERM_ULSQUIRE_ATTRIBUTE, false);
   api.persistAttribute(PERM_RAZMIRE_ATTRIBUTE, false);
   api.persistAttribute(MULTI_ATTRIBUTE);
-  api.persistAttribute(PERM_GIFT_ATTRIBUTE, false);
+  api.persistAttribute(TOLD_LAIR_ATTRIBUTE, false);
+  api.persistAttribute(APOTHECARY_ATTRIBUTE, false);
+  api.persistAttribute(OWED_ATTRIBUTE, null);
   api.persistAttribute(MADE_PERM_SERUM_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
@@ -1938,26 +1423,41 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: 2000, label: "Crafting" },
       { skillId: Skill.HERBLORE.getIndex(), amount: 2000, label: "Herblore" },
     ],
-    otherRewards: ["Access to the Shade Lair", "Access to Razmire's stores"],
+    // The scroll and jingle: local 1003264 t1218; also rsprox.com ea271680 t407 and 9e40ac5d t149, which have the key's place.
+    scrollItemId: ItemIdentifiers.SILVER_KEY_PURPLE,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 154,
     buildJournal,
     onReward: grantReward,
   });
 
-  api.onNpcDialogueVariant(selectVariant);
-  api.onNpcInteraction("Afflicted(Razmire)", { "Talk-to": talkToAfflictedRazmire });
-  api.onNpcInteraction("Razmire Keelgan", {
-    "Trade-General-Store": tradeWithRazmire(RAZMIRE_GENERAL_STORE),
-    "Trade-Builders-Store": tradeWithRazmire(RAZMIRE_BUILDERS_STORE),
+  const attributes = {
+    metRazmire: MET_RAZMIRE_ATTRIBUTE, curedRazmire: CURED_RAZMIRE_ATTRIBUTE, permRazmire: PERM_RAZMIRE_ATTRIBUTE,
+    metUlsquire: MET_ULSQUIRE_ATTRIBUTE, curedUlsquire: CURED_ULSQUIRE_ATTRIBUTE, permUlsquire: PERM_ULSQUIRE_ATTRIBUTE,
+    oliveOil: OLIVE_OIL_ATTRIBUTE, toldLair: TOLD_LAIR_ATTRIBUTE, apothecaryTrained: APOTHECARY_ATTRIBUTE,
+  };
+  const cure = createCure(api, { stage: (player) => quest.getStage(player), setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, attributes });
+  const talk = createTalk(api, {
+    quest: () => quest, cure, setMulti, attributes, countRemains: remainingCount, takeRemains: removeRemains,
+    store: (player, which) => api.core.ShopManager.open(player, which === GENERAL ? RAZMIRE_GENERAL_STORE : RAZMIRE_BUILDERS_STORE, true),
   });
-  api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onPlayerLogout(({ player }) => { cure.logout(player); });
+  for (const person of cure.PEOPLE) {
+    api.onNpcInteraction(person.name, { "Talk-to": talk.talkTo });
+    api.onNpcInteraction(person.afflictedName, { "Talk-to": talk.talkTo });
+  }
+  api.onNpcInteraction("Razmire Keelgan", {
+    "Trade-General-Store": talk.tradeWith(GENERAL),
+    "Trade-Builders-Store": talk.tradeWith(BUILDERS),
+  });
+  for (const name of ["Mort'ton Local", "Mort'ton local"]) api.onNpcInteraction(name, { "Talk-to": talk.talkToVillager });
+  api.onCustomEvent("npc-dialogue:action", talk.dialogueAction);
   api.onItemAction(handleItemAction);
   api.onItemAction("Flamtaer bracelet", { Check: checkBracelet, Break: breakBracelet });
   api.onItemOnItem(handleItemOnItem);
-  api.onItemOnNpc(handleItemOnNpc);
+  api.onItemOnNpc((event) => cure.useSerum(event, talk));
+  api.onItemOnNpc(talk.showDiary, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);

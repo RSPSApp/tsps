@@ -22,7 +22,7 @@ spell was found (the recordings indexed under its spellbook component are other 
 - **Charges:** the staff holds 2,500; each Magic Dart hit on the assigned monster spends one, misses and other
   targets spend none, and an empty staff reverts to a Slayer's staff.
 - **Enchanting:** a Slayer's enchantment used on a Slayer's staff makes a Slayer's staff (e) with 2,500
-  charges. The enchantment already appears in the NPC drop tables.
+  charges. The enchantment drops on Krystilia's Slayer tasks ([slayer.md](slayer.md), `Keys.Slayer.js`).
 - **Check and Revert** (issue 8089): the infobox lists "Wield, Check, Revert" and worn "Check". Check, carried
   or wielded, gives the charges left; Revert asks first, then turns the staff back into a Slayer's staff and
   forfeits its charges. Transcript:Slayer's enchantment: "Reverting it will not give your spell parchment back."

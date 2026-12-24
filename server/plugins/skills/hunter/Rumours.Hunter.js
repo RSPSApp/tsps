@@ -282,9 +282,9 @@ function open({player,itemId}) {
 function completedCount(request){if(request?.player)request.completed=state(request.player).completed|0;}
 /**
  * Guildmaster Apatura offers one milestone at a time: the tattered request note at 50 rumours, the
- * guild history excerpt at 100, and her key at 150. Her note is in the chest that key opens. Each is
- * given once, when its hand-over line plays. Declining leaves it for the next talk. The upstairs
- * bookshelf she mentions is not here.
+ * guild history excerpt at 100, and her key at 150. Her note is in the chest that key opens
+ * (docs/key-chests.md). Each is given once, when its hand-over line plays. Declining leaves it for the
+ * next talk, or for the bookshelf upstairs (searchLoreShelf).
  */
 const MILESTONE_CONDITION=/^If the player has completed (\d+) Hunters' Rumours:$/;
 const MILESTONES=[
@@ -322,6 +322,23 @@ function milestoneReward(event){
   s.milestones[row.count]=true;
 }
 /**
+ * Search on her bookshelf upstairs: what the player has done the rumours for and doesn't own. She sends a player who turns a
+ * paper down there, and the Destroy text of both papers and of the key names it (Wiki, oldid=15255841, 15192448, 15192384 and
+ * 15192332). Ours: one of them a search, the oldest first, and the lines, which follow the chest's "You take a note from the chest."
+ */
+function searchLoreShelf({player,objectId}){
+  const {CacheDefinitions,ItemIdentifiers,DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=H.core;
+  if(objectId!==CacheDefinitions.getLocId("hg_loreshelf"))return false;
+  const row=MILESTONES.find(({count,item})=>(state(player).completed|0)>=count&&!owns(player,ItemIdentifiers[item]));
+  if(!row){player.sendMessage("You search the bookshelf but find nothing of interest.");return true;}
+  if(player.getInventory().isFull()){player.getInventory().full();return true;}
+  const itemId=ItemIdentifiers[row.item];
+  player.getInventory().adds(itemId,1);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new ItemStatementDialogue(0,itemId,`You take a ${row.item==="APATURAS_KEY"?"key":"note"} from the bookshelf.`),new EndDialogue(1)));
+  return true;
+}
+/**
  * `hunter:verity-introduction` { player, done?, introduced }: whether Verity has explained the rumours to the player,
  * and with `done: true` marks it so. At First Light's first Verity talk is that explanation (live: after the quest
  * she greets "Nilsal, hunter.", not a newcomer; the user's rev 243 capture ticks 243-258 and 1352).
@@ -332,4 +349,4 @@ function verityIntroduction(request){
   if(request.done===true)s.unlocked=true;
   request.introduced=s.unlocked===true;
 }
-module.exports={rollPart,ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,verityIntroduction};
+module.exports={rollPart,ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,searchLoreShelf,verityIntroduction};

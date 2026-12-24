@@ -133,6 +133,9 @@ export class Ammunition {
     // RSProx capture of The Blood Moon Rises records the stake's cache launch and
     // travel graphics (3989/3987). The stake is its own stackable ammunition.
     public static readonly BLISTERWOOD_STAKE = new Ammunition(ItemIdentifiers.BLISTERWOOD_STAKE, new Graphic(3989, 0, GraphicHeight.HIGH), 3987, 14)
+    // The Blood Moon Rises' Spine, thrown at the nylocas of the Sotfa Forest: venator_talon_launch and venator_talon_travel
+    // (rsprox 4288, ticks 20892-20966); +26 ranged strength (Wiki).
+    public static readonly SPINE = new Ammunition(ItemIdentifiers.SPINE, new Graphic(3990, 0, GraphicHeight.HIGH), 3988, 26)
 
     public static readonly BRONZE_KNIFE = new Ammunition(864, new Graphic(219, 0, GraphicHeight.HIGH), 212, 3)
     public static readonly BRONZE_KNIFE_P1 = new Ammunition(870, new Graphic(219, 0, GraphicHeight.HIGH), 212, 3)
@@ -516,6 +519,7 @@ export class RangedWeapon {
     public static readonly AMETHYST_DART = new RangedWeapon([ItemIdentifiers.AMETHYST_DART, 25851, 25855, 25857], [Ammunition.AMETHYST_DART], RangedWeaponType.DART)
     public static readonly DRAGON_DART = new RangedWeapon([11230, 11231, 11233, 11234], [(Ammunition.DRAGON_DART)], RangedWeaponType.DART)
     public static readonly BLISTERWOOD_STAKE = new RangedWeapon([ItemIdentifiers.BLISTERWOOD_STAKE], [Ammunition.BLISTERWOOD_STAKE], RangedWeaponType.DART)
+    public static readonly SPINE = new RangedWeapon([ItemIdentifiers.SPINE], [Ammunition.SPINE], RangedWeaponType.DART)
 
 
     public static readonly BRONZE_KNIFE = new RangedWeapon([864, ItemIdentifiers.BRONZE_KNIFE_P_, ItemIdentifiers.BRONZE_KNIFE_P_PLUS_, ItemIdentifiers.BRONZE_KNIFE_P_PLUS_PLUS_], [Ammunition.BRONZE_KNIFE], RangedWeaponType.KNIFE)

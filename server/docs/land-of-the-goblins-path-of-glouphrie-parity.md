@@ -60,7 +60,7 @@ relog restoration are implemented and covered by the focused test.
 | 6 -> 8 -> 10 -> 12 | Tunnel, monolith pushes | tunnel object, owned monolith NPCs with Push/Reset |
 | 12 -> 14 | Unlock the strongroom gate, read the diary | gate key/pass, lectern chapters with captured diary-vision camera tracks |
 | 14 -> 16 | Sing the crystal chime, machine ready | bowl objects, seed/chime, three diary chapters |
-| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | native interface 848, random first-slot target + two-slot sum, Insert/Reset/Submit, Dumpling reveal camera tracks, owned creature |
+| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | machine 848 and exchanger 849 with the disc side panel 852, as recorded (rsprox 243/970523), Dumpling reveal camera tracks, owned creature |
 | 20 -> 22 -> 24 | Bolren, then Gianne jnr. | dialogue lines/choices, Longramble spawn |
 | 24 -> 26 -> 28 | Find Longramble, deliver toads/mint cake | Longramble transcript, trade actions |
 | 26 -> 30 -> 32 -> 34 -> 36 | Spirit tree conversations | dying-tree Talk-to/variant sequence |
@@ -106,10 +106,9 @@ migrations, including completed old saves.
   Sunlight/combat reversal is not simulated; `[goblin name]` is a name bit.
 - The storeroom is not instanced: the tree swap and monolith positions are world state; the
   singing bowl's Inspect/Sing-crystal forms follow each player's varbit 15289.
-- Yewnock's machine uses the real 848 interface and a random first-slot target plus a
-  two-slot sum, reset/submit/insert handling and disc return. Chest discs are a fixed set
-  and this server has no plugin hook for the client disc-picker, so discs are used on the
-  machine instead; the exchanger still splits discs into equivalent pairs.
+- Yewnock's machine (848) and exchanger (849) open with the player's discs beside them (852), as in rsprox 243/970523 and
+  226/01694 (`pathofglouphrie/Machine.PathOfGlouphrie.js`). Ours: which discs the machine may ask for, "Nothing happens."
+  for a wrong set, and that closing the panel gives the discs back. Chest discs are a fixed set.
 - The Poison Waste sewer uses its real entrance and five ladders; warped terrorbirds require
   the crystal chime in the inventory to be attacked (Wiki), and the final action arrives at
   Hazelmere's house. Warped tortoises and the full multi-chamber population are not added.

@@ -1,12 +1,13 @@
-/** Jailed-member native viewing. Wiki15201300; cache242 LOC26741/UI93/scripts562..567.
- * Quarter-map camera positions are our presentation choice, not recorded retail coordinates.
+/**
+ * The viewing orbs, for whoever is watching from the jail: the fallen and team members who came too late to fight
+ * (Wiki, Viewing orb rev 15201300; interface 93, scripts 562-567). Each arena's map holds the five places its orbs
+ * look from (clanwars_viewing_*), so the camera's five buttons are those tiles.
  */
 const C = require("./Common.ClanWars");
 const Layout = require("./Layout.ClanWars");
 const { lockViews } = require("../../world/ViewLock");
 const active = new Map();
 const BUTTONS = ["central", "sw", "se", "nw", "ne"];
-const FRACTIONS = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
 const OP1 = 1 << 1;
 function ownedOrb(game, object) {
   return Layout.owns(game, object, [game.layout.orb]);
@@ -19,10 +20,7 @@ function admitted(player, game) {
     && player.getHitpoints() > 0 && !player.isDyingReturn();
 }
 function select(player, state, index) {
-  const [fx, fy] = FRACTIONS[index];
-  const tile = state.game.area.tile(Math.floor(state.game.area.widthChunks * 8 * fx),
-    Math.floor(state.game.area.heightChunks * 8 * fy), 0);
-  player.moveTo(tile);
+  player.moveTo(state.game.area.at(state.game.layout.views[index]));
   state.pendingCamera = true;
   state.selection = index;
   player.getPacketSender().sendClientScript(562, index, state.model);
@@ -33,7 +31,7 @@ function use({ player, object }) {
   if (game.expire()) return true;
   if (!ownedOrb(game, object)) return false;
   if (!admitted(player, game) || player.busy() || active.has(player)) {
-    player.sendMessage("Only jailed fighters may use this battle's viewing orb.");
+    player.sendMessage("You can't use the viewing orb now.");
     return true;
   }
   const sender = player.getPacketSender(), camera = sender.getCameraState();

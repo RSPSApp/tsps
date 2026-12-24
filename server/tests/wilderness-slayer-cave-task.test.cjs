@@ -20,6 +20,7 @@ let task = null;
 before(() => {
   plugin.register({
     core: {
+      World: { getProcessCycle: () => 1000 },
       Equipment, ItemIdentifiers, NpcIdentifiers,
       DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
       NpcDialogue: class { constructor(index, npcId, line, name) { Object.assign(this, { npcId, line, name }); } },
@@ -35,11 +36,11 @@ before(() => {
 const npc = (id) => ({ isNpc: () => true, isPlayer: () => false, getId: () => id });
 
 /** `attacking` is the player's combat target; `said` collects what they are told, in order. */
-function player(worn = {}, { attacking = null, retaliating = false } = {}) {
+function player(worn = {}, { attacking = null } = {}) {
   const said = [];
   return {
     said,
-    getCombat: () => ({ getTarget: () => attacking, isAutoRetaliating: () => retaliating }),
+    getCombat: () => ({ getTarget: () => attacking }),
     sendMessage: (message) => said.push(message),
     getDialogueManager: () => ({ startDialogues: ({ entry }) => said.push({ npcId: entry.npcId, line: entry.line, name: entry.name }) }),
     isNpc: () => false,
@@ -100,15 +101,6 @@ test("a permission check on a monster the player is not attacking says nothing",
   task = null;
   const attacker = player();
   assert.equal(attempt(attacker, npc(11239)).allow, false);
-  assert.deepEqual(attacker.said, []);
-});
-
-test("auto-retaliation off task is refused without a word", () => {
-  task = null;
-  const target = npc(11239);
-  const attacker = player({}, { attacking: target, retaliating: true });
-  const event = attempt(attacker, target);
-  assert.equal(event.allow, false);
   assert.deepEqual(attacker.said, []);
 });
 

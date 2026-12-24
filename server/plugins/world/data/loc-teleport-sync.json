@@ -69,7 +69,7 @@
     "pandemonium_cave_exit": "The Pandemonium cave's exit.",
     "wyvern_snow_cave_entrance": "The Asgarnian Ice Dungeon's icy cavern to the skeletal wyverns.",
     "wyvern_snow_cave_exit": "The Asgarnian Ice Dungeon's icy cavern back from the skeletal wyverns.",
-    "molch_temple_lizard_dwelling": "The Lizardman Caves' entrance (the northern one, the only one that lets players in).",
+    "molch_temple_lizard_dwelling": "One of the four ways into the Lizardman Temple, and the only one in the rsprox.net captures.",
     "zeah_cata_exit_giants_den": "The Catacombs of Kourend's vine up to the Giants' Den.",
     "fossil_flora_swamp_bellshroom_return": "The Tar Swamp bellshroom's exit (Fossil Island).",
     "rc_zmi_dungeon_wall_crack_entrance": "The Ourania Cave's crack into the altar room (no Agility requirement).",
@@ -118,6 +118,11 @@
       "requires": [
         {"quest": "desert_treasure_i", "refuse": {"message": "This passage doesn't seem to lead anywhere..."}}
       ]},
+    {"name": "molch_temple_exit", "source": "rsprox.com, rev 243, 9405d6837b8244138374f753124a1f84@7433-7441; no refusal", "mesbox": "You cautiously lower youself into the hole."},
+    {"name": "molch_temple_lizard_dwelling", "source": "rsprox 3276 (rev 234), t6264 and t6621; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
+    {"name": "molch_temple_lizard_dwelling2", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
+    {"name": "molch_temple_lizard_dwelling3", "source": "rsprox.com, rev 243, 9405d6837b8244138374f753124a1f84@7296-7305; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
+    {"name": "molch_temple_lizard_dwelling4", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
     {"name": "elid_crevice_clickzone", "source": "https://oldschool.runescape.wiki/w/Crevice_(Spirits_of_the_Elid)",
       "requires": [
         {"tied": 954, "refuse": {"mesbox": "That looks too steep to safely climb down with just your bare hands."}}
@@ -182,7 +187,23 @@
         {"quest": "priest_in_peril", "refuse": {"message": "You need to complete Priest in Peril before entering Morytania."}},
         {"slayerTask": ["araxyte", "spider"], "refuse": {"message": "You need to be assigned an araxyte or spider Slayer task to enter Araxxor's lair."}}
       ],
-      "mesbox": "You crawl through the webbed tunnel."}
+      "mesbox": "You crawl through the webbed tunnel."},
+    {"name": "grandtree_trapdoorunder", "x": 2463, "y": 3497, "z": 0, "source": "https://oldschool.runescape.wiki/w/Grand_Tree (players must have completed The Grand Tree to use it); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "grand_tree", "refuse": {"message": "You need to complete The Grand Tree to use this trapdoor."}}
+      ]},
+    {"name": "grandtree_rootdoor", "x": 2466, "y": 9904, "z": 0, "source": "https://oldschool.runescape.wiki/w/Grand_Tree_mine (only accessible after The Grand Tree, by pushing the roots); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "grand_tree", "refuse": {"message": "You need to complete The Grand Tree to push past these roots."}}
+      ]},
+    {"name": "cavewalltunnel_to_temple", "x": 2311, "y": 9792, "z": 0, "source": "the cave wall is a multiloc on mourning_light_door_1_c_first_time (varbit 1330). No refusal: the client shows no opening",
+      "requires": [
+        {"varbit": 1330, "atLeast": 1, "refuse": {}}
+      ]},
+    {"name": "cavewalltunnel_to_temple", "x": 2439, "y": 6080, "z": 0, "source": "the same cave in Song of the Elves' copy of the camp, a multiloc on mourning_light_door_1_c_first_time (varbit 1330). No refusal: the client shows no opening",
+      "requires": [
+        {"varbit": 1330, "atLeast": 1, "refuse": {}}
+      ]}
   ],
   "dialogues": [
     {"name": "varlamore_thieving_house_window_multi", "prompt": "Climb out of the window?", "options": ["Yes.", "No."], "go": ["Yes."], "answer": {"animTick": 1, "tick": 2}},

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Exiles",
+  "note": "2026-12-24, branch fix/quests-fremennik-exiles: the market fight is a private multi-combat copy of Rellekka with the recorded opening, spawns and reinforcements (rsprox 227/01768), and Brundt lets a player back in. The Astral Altar enchants the glass on a plain click, any two parts of V's shield combine, and the pet rock's value moves as recorded. Remaining: the Fremennik in the fight only stand, its music unlock and first shouts are not done, and its timings after a kill are ours. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikExiles.Quest.js",
+    "server/tests/fremennik-exiles-lunar-glass.test.cjs",
+    "server/tests/remaining-mine-exiles-parity.test.cjs"
+  ]
+}

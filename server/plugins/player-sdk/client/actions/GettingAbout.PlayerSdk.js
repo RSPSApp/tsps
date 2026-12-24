@@ -151,13 +151,13 @@ class SdkActionsGettingAbout {
    * Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its
    * origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click
    * opened a closed loc and the transport's own click is still to come. `{ error }` when nothing
-   * near offers it.
+   * near offers it, with `down: true` while the plant it cuts through is a stump.
    */
   clickTransport(transport) {
     const p = this.player();
     const travel = travelFor(this.core);
     const click = travel.resolveClick(p, transport);
-    if (click.error) return { error: click.error };
+    if (click.error) return { error: click.error, ...(click.down ? { down: true } : {}) };
     this.send(travel.clickPacket(p, click));
     // An "Open trapdoor" multiloc only opens: its descent is a second click (the Edgeville trapdoor 12266,
     // which now opens only from its east side, #7942). The floor check keeps multiloc doors stepping through.

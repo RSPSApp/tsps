@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/quests-go-on-after-leaving: Lubufu replaces a lost Karambwan vessel after any of the three excuses; two of them ended the talk without one. Verified by server/tests/tai-bwo-wannai-trio-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/taibwowannaitrio/Lubufu.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-wannai-trio-capture.test.cjs"
+  ]
+}

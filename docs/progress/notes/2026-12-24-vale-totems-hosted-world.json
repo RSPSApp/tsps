@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2026-12-24, branch fix/vale-totems-hosted-world: browser-hosted worlds show the durability leaves over the totems too. Sprites are looked up in the cache's names (gamevals), which those worlds carry, instead of the sprite index, which they do not. League relic icons use the same lookup. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/cache/CacheDefinitions.ts",
+    "server/src/main/typescript/elvarg/game/cache/Gamevals.ts",
+    "server/tests/archived-hosted-world-cache.test.cjs"
+  ]
+}

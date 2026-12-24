@@ -22,7 +22,7 @@ function setup({ nativeSpawns = false } = {}) {
     persistAttribute() {}, onNpcDialogueVariant(fn) { hooks.variants.push(fn); }, onNpcDialogueCondition() {},
     onNpcInteraction(target, actions) { if (typeof target === 'string') hooks.namedNpcs.set(target, actions); },
     onObjectInteraction(target, actions) { if (typeof target === 'function') hooks.objects.push(target); else if (typeof target === 'string') hooks.namedObjects.set(target, actions); },
-    onItemOnItem(first, second, fn) { hooks.items.push({ first, second, fn }); }, onPlayerLogout(fn) { hooks.logout.push(fn); }, onNpcDeath(fn) { hooks.npcDeath.push(fn); },
+    onItemOnItem(first, second, fn) { hooks.items.push({ first, second, fn }); }, onPlayerLogin(fn) { (hooks.login ??= []).push(fn); }, onPlayerLogout(fn) { hooks.logout.push(fn); }, onNpcDeath(fn) { hooks.npcDeath.push(fn); },
     onCustomEvent(name, fn) { const list = hooks.custom.get(name) ?? []; list.push(fn); hooks.custom.set(name, list); },
     emitCustomEvent(name, event) { for (const fn of hooks.custom.get(name) ?? []) fn(event); },
     spawnNpc(def) {
@@ -347,6 +347,7 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.equal(h.attrs.get('quest.points'), 1);
   assert.equal(h.quest.scrollItemId, I.STEAK_SANDWICH);
   assert.equal(h.quest.completionJingleId, 152);
+  assert.equal(h.varbits.get(12068), 0, 'he waits at the entrance until his talk is over (rsprox 226/01636 t2253-t2285)');
   h.emit('interface:closed', { interfaceId: 153 });
   assert.equal(h.attrs.get('below-ice-mountain:reward-pending'), 0);
   assert.equal(h.quest.complete(h.player), false);
@@ -355,6 +356,18 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.equal(depart.steps[0].text, 'Ramarno departs for his workshop.');
   assert.equal(h.tasks.at(-1).ticks, 3); h.tasks.at(-1).run();
   assert.equal(h.varbits.get(12068), 1);
+});
+test('Ramarno stands at his forge for a finished save without his flag, and after a logout with the reward up', () => {
+  for (const pending of [0, 1]) {
+    const h = setup();
+    h.quest.setStage(h.player, 5);
+    h.attrs.set('below-ice-mountain:reward-pending', pending);
+    h.varbits.delete(12068);
+    h.attrs.delete('quest.below_ice_mountain.met-ramarno');
+    for (const login of h.hooks.login) login({ player: h.player });
+    assert.equal(h.varbits.get(12068), 1);
+    assert.equal(h.attrs.get('quest.below_ice_mountain.met-ramarno'), 1, 'at the forge he is talked to as one already met');
+  }
 });
 
 

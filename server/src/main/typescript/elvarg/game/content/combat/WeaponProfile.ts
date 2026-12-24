@@ -137,11 +137,15 @@ export class WeaponProfiles {
      * (ItemDefinition.ATTACK_SPEED_PARAM), then its weapon type's profile, then `fallback`.
      */
     public static attackSpeed(player: Player, fallback: number): number {
-        const weapon = this.equippedWeapon(player);
-        const cacheSpeed = weapon.getId() > 0 ? weapon.getDefinition().getAttackSpeed() : -1;
-        return ItemAliases.lookup(this.byItem, weapon.getId())?.attackSpeed
+        return this.itemAttackSpeed(this.equippedWeapon(player).getId(), player.getWeapon(), fallback);
+    }
+
+    /** An item's ticks between attacks, as attackSpeed finds it for the wielder. The player SDK reads it for an item not worn. */
+    public static itemAttackSpeed(itemId: number, weapon: WeaponInterfaces | undefined, fallback: number): number {
+        const cacheSpeed = itemId > 0 ? ItemDefinition.forId(itemId)?.getAttackSpeed() ?? -1 : -1;
+        return ItemAliases.lookup(this.byItem, itemId)?.attackSpeed
             ?? (cacheSpeed > 0 ? cacheSpeed : undefined)
-            ?? this.byWeapon.get(player.getWeapon())?.attackSpeed
+            ?? (weapon ? this.byWeapon.get(weapon)?.attackSpeed : undefined)
             ?? fallback;
     }
 
@@ -491,6 +495,17 @@ export class WeaponProfiles {
             hitDelays: [STANDARD_HIT],
             projectiles: [THROWN_PROJECTILE],
             fireSound: Sound.THROW_DART,
+        });
+        // The Spine is thrown as the stake is, with the throwing knife's sound; its 4 tiles are the cache's
+        // (rsprox 4288, tick 20966: sequence 7617, sound 2707, projectile 32/+5 a tile, 163 to 146).
+        this.register({
+            itemIds: [ItemIdentifiers.SPINE],
+            attackAnimation: 7617,
+            npcAttackAnimation: 7617,
+            longRangeFightType: FightType.DART_LONGRANGE,
+            hitDelays: [STANDARD_HIT],
+            projectiles: [THROWN_PROJECTILE],
+            fireSound: Sound.THROW_KNIFE,
         });
         // Wiki (Blackjack): 4-tick attack speed. The cache has no speed param for them, so the
         // blunt (warhammer) interface's 6 would apply.

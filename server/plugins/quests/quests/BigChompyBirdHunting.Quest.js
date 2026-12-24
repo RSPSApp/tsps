@@ -18,6 +18,8 @@
  * Revision 241+ spawns Rantz as the nameless parent 1470; interaction events carry the varbit-resolved
  * content id 14793 / 14794, so all are accepted alongside the historical 4855-4857 ids.
  */
+const CHATHEADS = require("../data/big-chompy-bird-hunting-chatheads.json");
+
 module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, Animation, Graphic, Location, TaskManager, CountdownTask,
     ItemStatementDialogue, Sounds } = api.core;
@@ -27,6 +29,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const RANTZ_PAGE = "Rantz";
   const FYCIE_PAGE = "Fycie";
   const BUGS_PAGE = "Bugs";
+  const TALK_PAGES = new Set([PAGE, RANTZ_PAGE, FYCIE_PAGE, BUGS_PAGE]);
+  const OGRE_NAMES = { rantz: "Rantz", fycie: "Fycie", bugs: "Bugs" };
 
   const VARP_CHOMPY_BIRD = 293;
   const VARP_CHOMPY_KILLS = 294;
@@ -108,6 +112,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const INFLATE_ANIMATION = 1026;
   const BELLOWS_GRAPHIC = 241;
   const BELLOWS_SOUND = 1455;
+  const SUCK_SOUND = 1454;
   const TOAD_INFLATE_ANIMATION = 1019;
   const EFFECT_DELAY = 30;
   const BELLOWS_GRAPHIC_HEIGHT = 64;
@@ -121,11 +126,19 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const RANTZ_ARROW_LAUNCH = 243;
   const RANTZ_ARROW_LAUNCH_HEIGHT = 96;
   const RANTZ_ARROW_TRAVEL = 242;
+  /** Client cycles: the arrow leaves at 41 and lands 5 later, plus 5 a tile. */
+  const RANTZ_ARROW_START = 41;
+  const RANTZ_ARROW_LEAD = 5;
+  const RANTZ_ARROW_PER_TILE = 5;
   const RANTZ_BOW_SOUND = 1452;
   const RANTZ_BOW_SOUND_RANGE = 10;
 
   /** After the toad is clicked: four ticks to the toad in the pack (ticks 721-725). */
   const INFLATE_TICKS = 4;
+  /** Wiki (Bloated toad, Changes, 25 February 2016): no bloated toads "while in combat". The words are ours. */
+  const INFLATE_IN_COMBAT = "You can't inflate a toad while in combat.";
+  /** Bellows used on swamp bubbles fill the tick after. */
+  const FILL_TICKS = 1;
   /** After plucking starts: two ticks to the drop (1346-1348). */
   const PLUCK_TICKS = 2;
   /** Each spit-roast step two ticks apart (1472, 1474, 1476). */
@@ -135,20 +148,28 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const DEMO_SPEAK_TICKS = 6;
   const DEMO_SHOOT_TICKS = 2;
   const DEMO_MISS_TICKS = 3;
-  /** Ours: the stage still moves on if the bird never finishes eating (the capture's ate 4 ticks after the miss). */
-  const DEMO_FALLBACK_TICKS = 8;
-  /** The clearing's hint arrow lasts 50 ticks (786-836). */
+  /** The clearing's hint arrow lasts 50 ticks (786-836), or until a talk open by then closes. */
   const BAIT_HINT_TICKS = 50;
+  /** The tick after a toad is put down: the player steps off it and the quest moves to 30. */
+  const STEP_OFF_TICKS = 1;
+  const STEP_OFF_SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const MAX_BLOATED_TOADS = 3;
   const ESCAPED_TOAD_TICKS = 100;
   const ESCAPED_TOAD_WANDER = 3;
   const PLUCK_HUNTER_XP = 30;
+  /** The completion scroll's bow and the "quest complete 3" jingle (README, "The reward scroll"). */
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 154;
 
   const BAIT_HINT_TILE = { x: 2636, y: 2966, z: 0, height: 32 };
   const BAIT_CAMERA_LOOK = { x: 2636, y: 2966, height: 25, rate: 7 };
   const BAIT_CAMERA_MOVE = { x: 2639, y: 2956, height: 900, rate: 2 };
   const SPIT_ROAST_TILE = { x: 2630, y: 2990, z: 0 };
-  const BOW_RECLAIM_COST = 500;
+  /** Wiki: Rantz's transcript, "dis one cost [500-549] of da gold coinses"; the Ogre bow page says 500-550. Another price each talk. */
+  const BOW_PRICE_BLANK = "[500-549]";
+  const BOW_PRICE_LOWEST = 500;
+  const BOW_PRICE_SPREAD = 50;
   const RECLAIM_COIN_STEPS = new Set(["BmgmUE", "Zlt_Rt"]);
   const BUGS_COIN_STEPS = new Set(["71iNkU", "4Q95fX"]);
   const FYCIE_COIN_STEPS = new Set(["CMSJar", "GMF66H"]);
@@ -253,7 +274,6 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   let quest;
   const hunt = require("./Hunt.BigChompyBirdHunting")(api, {
     onAttracted: handleAttracted,
-    onBaitEaten: handleBaitEaten,
     onBirdLeft: handleBirdLeft,
   });
   const chest = require("./Chest.BigChompyBirdHunting")(api, {
@@ -398,8 +418,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (value.includes("doesn't have enough coins") || value.includes("has enough coins")) {
       if (!RANTZ_NPC_IDS.has(npcId) || !RECLAIM_COIN_STEPS.has(stepId)) return null;
       return value.includes("doesn't")
-        ? !has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST)
-        : has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST);
+        ? !has(player, ItemIdentifiers.COINS, bowPrice(player))
+        : has(player, ItemIdentifiers.COINS, bowPrice(player));
     }
     if (value.includes("does not have 10 coins") || value.includes("has 10 coins and inventory space")) {
       if (!BUGS_NPC_IDS.has(npcId) || !BUGS_COIN_STEPS.has(stepId)) return null;
@@ -423,8 +443,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /**
    * Bellows on swamp bubbles (Wiki: Ogre bellows, "use the bellows on the swamp bubbles to fill them without
-   * delay"; Suck is SwampBubbles'), and the raw chompy on Rantz's spit-roast. Ours: the use's two lines (no
-   * capture uses the bellows on the bubbles).
+   * delay"; Suck is SwampBubbles'), and the raw chompy on Rantz's spit-roast. Ours: the line for full bellows.
    */
   function handleItemOnObject(event) {
     const { player, objectId } = event;
@@ -437,9 +456,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
         player.sendMessage("Your ogre bellows are already full of swamp gas.");
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
-      player.getInventory().adds(OGRE_BELLOWS_3, 1);
-      player.sendMessage("You fill the ogre bellows with thick swamp gas.");
+      // Keyed by the player's index: another walk or click on the next tick calls it off, as it does Suck.
+      const tile = player.getLocation().clone();
+      TaskManager.submit(new CountdownTask(player.getIndex?.() ?? player, FILL_TICKS, () => {
+        if (player.isRegistered?.() !== false && player.getLocation().equals(tile)) fillBellows(player, itemId);
+      }));
       return;
     }
     if (objectId === CHOMPY_SPIT_ROAST && itemId === RAW_CHOMPY) {
@@ -448,6 +469,19 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       if (location && (x !== SPIT_ROAST_TILE.x || y !== SPIT_ROAST_TILE.y)) return;
       cookChompy(event);
     }
+  }
+
+  /** The tick after bellows are used on the bubbles, the same as a Suck (README, "Bellows on the bubbles"). */
+  function fillBellows(player, itemId) {
+    const inventory = player.getInventory();
+    const slot = inventory.getItems().findIndex((item) => item?.getId?.() === itemId);
+    if (slot < 0) return;
+    inventory.setItem(slot, new Item(OGRE_BELLOWS_3, 1));
+    inventory.refreshItems();
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You collect some gas from the swamp.");
+    player.performAnimation(new Animation(INFLATE_ANIMATION, EFFECT_DELAY));
+    player.performGraphic(new Graphic(BELLOWS_GRAPHIC, EFFECT_DELAY, BELLOWS_GRAPHIC_HEIGHT));
+    player.getPacketSender().sendSound(SUCK_SOUND, 255, EFFECT_DELAY);
   }
 
   const cooking = new WeakMap();
@@ -573,6 +607,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     // Ours: without filled bellows (or before the quest gives them) nothing happens, as for any other use.
     if (bellowsState === undefined) return;
     event.handled = true;
+    if (api.core.CombatFactory.inCombat(player)) {
+      player.sendMessage(INFLATE_IN_COMBAT);
+      return;
+    }
     const escapes = player.getInventory().getAmount(BLOATED_TOAD) >= MAX_BLOATED_TOADS;
     // Ours: the old full-pack refusal, kept (no capture inflates with a full pack).
     if (!escapes && freeSlots(player) <= 0) {
@@ -692,16 +730,24 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /**
    * The capture's demonstration (ticks 992-1018), from the bird landing: the quest moves to 35 eleven ticks
-   * later; six more and Rantz says "Hey, dere's da chompy, I's gonna shoot it." (overhead and in chat); two more
+   * later, or the tick after the bait goes if the bird is eating it then; six more and Rantz says "Hey, dere's da chompy, I's gonna shoot it." (overhead and in chat); two more
    * and he shoots (ogre_longbow, the ogre arrow launch at height 96, sound 1452 range 10, the ogre arrow at the
    * bird); three more and "Rantz keeps missing the chompy bird..." with his "Grrr...de'ese arrows are rubbish.".
-   * The bird eats the bait meanwhile and the quest moves to 40 as the bait goes. No camera moves.
+   * The quest moves to 40 with that line, whether the bait is eaten by then or not (README, "The demonstration").
+   * No camera moves.
    */
   function startDemonstration(player, npc) {
     if (demonstrations.has(player)) return;
     const demo = { key: {}, player, npc };
     demonstrations.set(player, demo);
-    demoStep(demo, DEMO_STAGE_TICKS, () => {
+    let waited = false;
+    demoStep(demo, DEMO_STAGE_TICKS, function begin() {
+      if (hunt.isEating(npc) || waited) {
+        // The bait goes on the first tick it isn't eating (the hunt's task runs before this one); the show is one later.
+        waited = hunt.isEating(npc);
+        demoStep(demo, 1, begin);
+        return;
+      }
       if (quest.getStage(player) === STAGE_WAITING_CHOMPY) quest.setStage(player, STAGE_CHOMPY_MISSED);
       demoStep(demo, DEMO_SPEAK_TICKS, () => {
         const rantz = nearbyRantz(player);
@@ -713,7 +759,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
             player.sendMessage("Rantz keeps missing the chompy bird...");
             player.sendMessage("Rantz: Grrr...de'ese arrows are rubbish.");
             rantz?.forceChat?.("Grrr...de'ese arrows are rubbish.");
-            demoStep(demo, DEMO_FALLBACK_TICKS, () => demonstrationOver(player));
+            demonstrationOver(player);
           });
         });
       });
@@ -727,8 +773,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     const at = rantz.getLocation();
     Sounds.playAreaSound({ soundId: RANTZ_BOW_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(),
       radius: RANTZ_BOW_SOUND_RANGE, source: rantz });
-    // Captured flight: client cycles 41 -> 116, heights 155 -> 146 on the wire (quarter units here), angle 5.
-    api.core.Projectile.createProjectile(rantz, npc, RANTZ_ARROW_TRAVEL, 41, 116, 38.75, 36.5)
+    // Heights 155 -> 146 on the wire (quarter units here), angle 5; the flight's end follows the distance (README).
+    const to = npc.getLocation();
+    const distance = Math.max(Math.abs(to.getX() - at.getX()), Math.abs(to.getY() - at.getY()));
+    const lands = RANTZ_ARROW_START + RANTZ_ARROW_LEAD + RANTZ_ARROW_PER_TILE * distance;
+    api.core.Projectile.createProjectile(rantz, npc, RANTZ_ARROW_TRAVEL, RANTZ_ARROW_START, lands, 38.75, 36.5)
       .withAngle(5).withProgress(11).sendProjectile();
   }
 
@@ -747,11 +796,6 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     }
     // The hunt's bird gets the hint arrow while the quest asks for it (tick 1323; cleared at the kill, 1339).
     if (stage === STAGE_GIVEN_BOW) hint(player, true).sendEntityHint(npc);
-  }
-
-  function handleBaitEaten({ player, npc }) {
-    const demo = demonstrations.get(player);
-    if (demo?.npc === npc && quest.getStage(player) === STAGE_CHOMPY_MISSED) demonstrationOver(player);
   }
 
   /** Ours: the arrow comes off a bird that flies away unkilled (no capture shows that). */
@@ -890,7 +934,18 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     player.getInventory().deleteNumber(BLOATED_TOAD, 1);
     player.performAnimation(new Animation(PLACE_ANIMATION));
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully place the bloated toad bait.");
-    if (stage === STAGE_SHOWN_TOAD) quest.setStage(player, STAGE_WAITING_CHOMPY);
+    const tile = player.getLocation().clone();
+    later(player, STEP_OFF_TICKS, () => {
+      if (player.getLocation().equals(tile)) stepOffBait(player);
+      if (quest.getStage(player) === STAGE_SHOWN_TOAD) quest.setStage(player, STAGE_WAITING_CHOMPY);
+    });
+  }
+
+  /** Live walks the player one tile west off the toad (README, "The bait"). Ours: the other sides when west is blocked. */
+  function stepOffBait(player) {
+    const queue = player.getMovementQueue?.();
+    const side = STEP_OFF_SIDES.find(([x, y]) => queue?.canWalk(x, y));
+    if (side) queue.walkStep(...side);
   }
 
   /** The hats branch of Rantz's post-quest page: the "Can I have a hat please?" answer, past his "show me" line. */
@@ -1013,11 +1068,18 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     sender.sendPositionalHint(new Location(BAIT_HINT_TILE.x, BAIT_HINT_TILE.y, BAIT_HINT_TILE.z), 2, BAIT_HINT_TILE.height);
     const shown = {};
     baitHints.set(player, shown);
-    later(player, BAIT_HINT_TICKS, () => {
-      if (baitHints.get(player) !== shown) return;
-      baitHints.delete(player);
-      hint(player, false);
-    });
+    later(player, BAIT_HINT_TICKS, () => clearBaitHint(player, shown));
+  }
+
+  /** The arrow's 50 ticks are up; a talk still open keeps it until the chat closes (README, "The clearing's arrow"). */
+  function clearBaitHint(player, shown) {
+    if (baitHints.get(player) !== shown) return;
+    if (player.getDialogueManager().getCurrent?.()) {
+      later(player, 1, () => clearBaitHint(player, shown));
+      return;
+    }
+    baitHints.delete(player);
+    hint(player, false);
   }
   const baitHints = new WeakMap();
 
@@ -1038,6 +1100,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       event.before = () => {
         if (quest.getStage(player) === STAGE_BELLOWS_TAKEN && has(player, BLOATED_TOAD)) quest.setStage(player, STAGE_SHOWN_TOAD);
       };
+    } else if (value.includes(BOW_PRICE_BLANK)) {
+      const price = BOW_PRICE_LOWEST + Math.floor(Math.random() * BOW_PRICE_SPREAD);
+      bowPrices.set(player, price);
+      event.text = value.replace(BOW_PRICE_BLANK, String(price));
     } else if (value.startsWith("Over 'dere creature, put da toadies over der!")) {
       event.before = () => showBaitClearing(player);
       event.after = () => player.getPacketSender().sendCameraReset();
@@ -1051,6 +1117,19 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       loadSeasoningLines(player, npcId);
       event.text = seasoningLines.get(wanted.item) ?? value;
     }
+  }
+
+  /** What Rantz last asked this player for a lost bow. */
+  const bowPrices = new WeakMap();
+  const bowPrice = (player) => bowPrices.get(player) ?? BOW_PRICE_LOWEST;
+
+  /** The recorded chat head of a line on the four ogres' pages; a line no recording shows keeps the default. */
+  function recordedHead(event) {
+    const { step, playing, npcId } = event;
+    if (!TALK_PAGES.has(playing?.page) || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? OGRE_NAMES[ogreOf(npcId)];
+    const head = CHATHEADS[speaker]?.[String(event.text).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()];
+    if (head !== undefined) event.expression = head;
   }
 
   /** Rantz's two seasoning lines, read once from the transcript's again-before-cooking random. */
@@ -1177,13 +1256,14 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (stepId === RECLAIM_BOW_MESSAGE_ID) {
       const stage = quest.getStage(player);
       if (stage < STAGE_GIVEN_BOW || stage >= STAGE_KILLED_CHOMPY || hasBow(player)) return;
-      if (!has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST)) return;
+      const price = bowPrice(player);
+      if (!has(player, ItemIdentifiers.COINS, price)) return;
       if (freeSlots(player) <= 0) {
         event.handled = true;
         player.sendMessage("You need an empty inventory slot for the ogre bow.");
         return;
       }
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, BOW_RECLAIM_COST);
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, price);
       player.getInventory().adds(OGRE_BOW, 1);
       return;
     }
@@ -1272,6 +1352,9 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     // The bow is handed over by Rantz at the hunt step, not added again at completion;
     // the completion scroll still shows it as the quest's item reward.
     scrollItemId: OGRE_BOW,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     rewardItemLabel: "An Ogre Bow",
     otherRewards: ["Ability to make Ogre Arrows"],
     buildJournal,
@@ -1283,6 +1366,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  // After it: Rantz's seasoning line is rewritten to the player's own pick there.
+  api.onCustomEvent("npc-dialogue:line", recordedHead);
   api.onCustomEvent("npc-dialogue:random", handleRandom);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:choice", hatTopicChoice);

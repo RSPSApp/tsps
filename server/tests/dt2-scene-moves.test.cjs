@@ -230,7 +230,7 @@ async function atRift(t, ride) {
 }
 
 for (const [ride, [, ticks]] of Object.entries(RIDES)) {
-  test(`the Catalytic Guardian's rift takes the player to the Scar ${ticks} ticks on ${ride}`, async (t) => {
+  test(`the Catalytic Guardian's rift takes the player to the Scar in ${ticks} ticks ${ride}`, async (t) => {
     const v = await atRift(t, ride);
     v.ticks(ticks - 1);
     assert.ok(outside(v), "not a tick early");

@@ -25,6 +25,8 @@
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 const TAKE_FROM = require("./data/take-from.json").scenery;
+/** Each name and option once: several rows can share them. */
+const TAKE_FROM_CLICKS = [...new Map(TAKE_FROM.map(({ name, option }) => [`${name}|${option}`, [name, option]])).values()];
 
 const SPADE_SOUND = 2733;
 const SPADE_RESPAWN_TICKS = 77;
@@ -32,7 +34,6 @@ const NO_ROOM = "You haven't got room to hold that.";
 const HAVE_SPADE = "You already have a spade.";
 
 let core;
-let pluginApi;
 /** Loc id -> its row in data/take-from.json. */
 let rows = null;
 
@@ -114,11 +115,11 @@ function rowFor(objectId) {
 }
 
 /** The item this scenery keeps back from a player who has one: the row's own, or any pickaxe Mining knows. */
-function alreadyHas(player, { unless }, itemId) {
+function alreadyHas(api, player, { unless }, itemId) {
   if (unless === "carried") return player.getInventory().contains(itemId);
   return unless === "pickaxe" && [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].some((item) => {
     const request = { player, itemId: item.getId(), pickaxe: null };
-    pluginApi.emitCustomEvent("mining:pickaxe", request);
+    api.emitCustomEvent("mining:pickaxe", request);
     return request.pickaxe !== null;
   });
 }
@@ -133,13 +134,13 @@ function say(player, row, text, itemId = null) {
 }
 
 /** One item a click. The core drops a click on a loc that somebody else has just emptied. */
-function takeFrom({ player, object, objectId }) {
+function takeFrom(api, { player, object, objectId }) {
   const row = rowFor(objectId);
   if (!row || !object) return false;
   const itemId = core.CacheDefinitions.getObjId(row.item);
   const at = object.getLocation();
   const nothing = row.tile && (at.getX() !== row.tile[0] || at.getY() !== row.tile[1]);
-  const again = (nothing || alreadyHas(player, row, itemId)) && row.again;
+  const again = (nothing || alreadyHas(api, player, row, itemId)) && row.again;
   const full = player.getInventory().fullBoolean(itemId) && (row.full ?? NO_ROOM);
   // Camdozaal's transcript asks for the free space first; a sack with nothing for the player asks for none.
   const refusal = row.box ? full || again : again || full;
@@ -163,13 +164,9 @@ module.exports = {
   description: "Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
-    pluginApi = api;
     ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
     api.onObjectInteraction("Spade", { Take: takeSpade });
-    for (const key of new Set(TAKE_FROM.map((row) => `${row.name}|${row.option}`))) {
-      const [name, option] = key.split("|");
-      api.onObjectInteraction(name, { [option]: takeFrom });
-    }
+    for (const [name, option] of TAKE_FROM_CLICKS) api.onObjectInteraction(name, { [option]: takeFrom.bind(null, api) });
   },
 };

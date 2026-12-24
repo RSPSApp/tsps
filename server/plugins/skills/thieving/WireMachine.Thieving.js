@@ -19,8 +19,6 @@ const DAMAGE = 5;
 const STUN_TICKS = 7;
 const STUN_GRAPHIC = 245;
 
-let api;
-let core;
 /** Players with a hand in the machine: another click doesn't start a second grab. */
 const grabbing = new WeakSet();
 
@@ -28,7 +26,8 @@ function successChance(level) {
   return Math.min(1, (1 + Math.floor(CHART.low * (99 - level) / 98 + CHART.high * (level - 1) / 98 + 0.5)) / 256);
 }
 
-function grab({ player, object, objectId }) {
+function grab(api, { player, object, objectId }) {
+  const { core } = api;
   if (objectId !== core.CacheDefinitions.getLocId("dorgesh_wire_machine_spool") || !object) return false;
   if (grabbing.has(player) || player.getTimers().has(core.TimerKey.STUN)) return;
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < LEVEL) {
@@ -40,7 +39,7 @@ function grab({ player, object, objectId }) {
   core.TaskManager.submit(new (class extends core.Task {
     execute() {
       this.stop();
-      finish(player, object);
+      finish(api, player, object);
     }
 
     stop() {
@@ -51,12 +50,13 @@ function grab({ player, object, objectId }) {
 }
 
 /** A tick after the click. Nothing for a player who is gone, or whose wire somebody else took in that tick. */
-function finish(player, spool) {
+function finish(api, player, spool) {
+  const { core } = api;
   if (!player.isRegistered() || player.getHitpoints() < 1) return;
   if (!core.MapObjects.stillStands(player, spool.getId(), spool.getLocation(), spool)) return;
   const picked = { player, success: Math.random() < successChance(player.getSkillManager().getCurrentLevel(core.Skill.THIEVING)) };
   api.emitCustomEvent("thieving:roll", picked);
-  if (!picked.success) return caught(player);
+  if (!picked.success) return caught(core, player);
   const empty = new core.GameObject(core.CacheDefinitions.getLocId("dorgesh_wire_machine_spool_empty"),
     spool.getLocation().clone(), spool.getType(), spool.getFace(), spool.getPrivateArea?.() ?? null);
   core.TaskManager.submit(new core.TimedObjectReplacementTask(spool, empty, RESPAWN_TICKS, true));
@@ -70,16 +70,14 @@ function finish(player, spool) {
   player.getSkillManager().addExperiences(core.Skill.THIEVING, EXPERIENCE);
 }
 
-function caught(player) {
+function caught(core, player) {
   player.sendMessage("You catch your hand in the mechanism.");
   core.Sounds.sendSound(player, core.Sound.THIEVING_STUNNED);
   core.CombatFactory.stunTicks(player, STUN_TICKS, true, { graphic: new core.Graphic(STUN_GRAPHIC, 0, 124), message: false });
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(DAMAGE, core.HitMask.RED)]);
 }
 
-module.exports = function attach(pluginApi) {
-  api = pluginApi;
-  core = pluginApi.core;
-  pluginApi.onObjectInteraction("Wire", { Grab: grab });
+module.exports = function attach(api) {
+  api.onObjectInteraction("Wire", { Grab: grab.bind(null, api) });
 };
 module.exports._test = { successChance };

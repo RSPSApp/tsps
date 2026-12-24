@@ -1577,14 +1577,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function roomForHands(player) {
     const { EquipPacketListener, Equipment } = api.core;
     const inventory = player.getInventory();
-    const needed = [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT].filter((slot) => {
-      if (!(equipmentId(player, slot) > 0)) return false;
+    let slotsNeeded = 0;
+    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT]) {
+      if (!(equipmentId(player, slot) > 0)) continue;
       const item = player.getEquipment().getItems()[slot];
       const joinsStack = item.getDefinition().isStackable()
         && inventory.getItems().some((held) => EquipPacketListener.sameStack(held, item));
-      return !joinsStack || inventory.getAddableAmount(item) < item.getAmount();
-    }).length;
-    return needed === 0 || inventory.getFreeSlots() >= needed;
+      if (!joinsStack) slotsNeeded++;
+      // A full stack takes no more, and unequip never starts a second one beside it.
+      else if (inventory.getAddableAmount(item) < item.getAmount()) return false;
+    }
+    return slotsNeeded === 0 || inventory.getFreeSlots() >= slotsNeeded;
   }
   /** Ours: no recording leaves the sea bed with a full pack. The player stays there, where the inventory is open. */
   function handsStuck(player) {

@@ -263,6 +263,27 @@ for (const [name, at, door, outside] of [["pen", [2975, 9515, 1], PEN_DOOR, 9514
   });
 }
 
+test("a worn stack joins its match in the pack, and a full one keeps the player on the sea bed", async (t) => {
+  const CAP = 2147483647;
+  // [knives in the pack, other slots free, leaves]
+  for (const [held, free, leaves] of [[CAP, 5, false], [CAP - 1, 5, true], [CAP - 1, 0, true]]) {
+    const label = `${held} held, ${free} free`;
+    const d = await diver(t, [2975, 9515, 1]);
+    const { Equipment, Item, ItemIdentifiers: { BRONZE_KNIFE } } = d.core;
+    d.player.setAttribute(FLOOR, true);
+    d.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(BRONZE_KNIFE, 1));
+    d.player.getInventory().setItem(0, new Item(BRONZE_KNIFE, held));
+    fillPack(d, free);
+    await d.send(PEN_DOOR);
+    await d.step(14);
+    assert.equal(d.player.getLocation().getY(), leaves ? 9514 : 9515, label);
+    assert.equal(d.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), leaves ? -1 : BRONZE_KNIFE, label);
+    assert.equal(d.player.getInventory().getAmount(BRONZE_KNIFE), leaves ? held + 1 : held, label);
+    assert.deepEqual(d.state(), leaves ? swimming(KICK_OFF_CLOSED) : LAND, label);
+    assert.equal(d.messages.filter((text) => text === NO_SPACE).length, leaves ? 0 : 1, label);
+  }
+});
+
 test("the diving gear stays on under the sea, and comes off ashore", async (t) => {
   const d = await diver(t, [2975, 9515, 1], { equipment: ["Leather boots"] });
   const { Equipment } = d.core;

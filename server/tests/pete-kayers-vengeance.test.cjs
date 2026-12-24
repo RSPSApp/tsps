@@ -26,7 +26,7 @@ const { LAST, EXTENDED } = Vengeance._test;
 const BESIDE_PETE = [3139, 3631];
 const INVENTORY = 149;
 const OPTIONS = 219;
-const [TALK_TO, ATTACK] = [1, 2];
+const [TALK_TO, ATTACK, QUICK_EXIT] = [1, 2, 3];
 
 let core;
 let cycle = 1000;
@@ -94,6 +94,8 @@ function begin(f) {
 /** One server tick; `clicks` are made in the player's own turn, after the challenge's task has run. */
 async function tick(f, session, ...clicks) {
   core.TaskManager.process();
+  const world = core.World.getNpcs();
+  for (const npc of core.World.getRemoveNPCQueue().splice(0)) world.remove(npc);
   f.p.setNeedsPlacement(false);
   cycle++;
   for (const npc of [...session.npcs]) npc.process();
@@ -102,6 +104,7 @@ async function tick(f, session, ...clicks) {
     f.c.processTurnPackets();
   }
   f.p.process();
+  world.releaseHeldSlots(); // As a cycle ends: every plugin's NPCs come and go meanwhile, and the slots would run out.
 }
 
 async function wait(f, session, times) {
@@ -473,7 +476,7 @@ test("the sixth stage completes it; the sacks wait with Pete, and nobody comes u
   heal(f);
   await tick(f, session, wield("br_voidwaker"), ...special(session));
   await gone(f, session);
-  assert.equal(session.foe, null);
+  assert.equal(session.foe === null, true);
   assert.deepEqual([stage(f), varbit(f, "pvptut_vengeance_complete")], [6, 1]);
   const said = overheads(session);
   await wait(f, session, 3);
@@ -601,7 +604,6 @@ test("there his hitpoints are real: he falls when they are gone, and comes back"
   }, 20);
   await gone(f, session);
   assert.deepEqual([session.foe.npc.getHitpoints(), stage(f)], [99, 7]);
-  assert.deepEqual([session.foe.npc.getHitpoints(), stage(f)], [99, 7]);
   session.talkTo(session);
   await listen(f);
   await choose(f, ask.leave.option);
@@ -654,4 +656,240 @@ test("a rebound that lands with the player's own blow doesn't end their attack o
   assert.equal(session.foe.falls, null);
   assert.equal(npc.getHitpoints(), 1);
   assert.equal(f.p.getCombat().getTarget() === npc, true);
+});
+
+/** Everything of the player's own that a challenge holds for them, as they left it: also a Vengeance they have cast. */
+const OWN_ENERGY = 40;
+const OWN_COOLDOWN = 25;
+const things = (...containers) => containers.map((items) => items.filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]));
+function outsider(t) {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+  f.p.setSpecialPercentage(OWN_ENERGY);
+  f.p.setHasVengeance(true);
+  f.p.getVengeanceTimer().start(OWN_COOLDOWN);
+  return f;
+}
+/** `loggedOut`: any logout ends a Vengeance that is cast, and its cooldown. */
+function ownAgain(f, what, { loggedOut = false } = {}) {
+  const own = [[[core.ItemIdentifiers.COAL, 3]], [[core.ItemIdentifiers.DRAGON_DAGGER, 1]]];
+  assert.deepEqual(things(f.inv.getItems(), f.p.getEquipment().getItems()), own, what);
+  assert.deepEqual([f.p.getSpecialPercentage(), f.p.isSpecialActivated()], [OWN_ENERGY, false], what);
+  assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true, what);
+  assert.equal(f.p.hasVengeanceReturn(), !loggedOut, what);
+  const seconds = f.p.getVengeanceTimer().secondsRemaining();
+  assert.equal(loggedOut ? seconds === 0 : seconds > OWN_COOLDOWN - 5 && seconds <= OWN_COOLDOWN, true, `${what}: ${seconds} seconds`);
+  assert.equal(f.p.getCombat().getTarget() === null, true, what);
+}
+/** The player who logs in after a logout is a new one, read from the save. */
+function loggedInAgain(t, f) {
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  return g;
+}
+
+/** Stages left in the middle of something. */
+const HALF_WAY = {
+  "with Vengeance up and a knife in the air": async (f) => {
+    const session = await reach(f, 3);
+    await until(f, session, () => session.foe.landing !== null && !session.foe.landing.attack.heavy);
+    f.p.setHasVengeance(true);
+    return session;
+  },
+  "between the rebound and the special that has to come with it": async (f) => {
+    const session = await reach(f, 2);
+    await heavyIn(f, session, 2);
+    await tick(f, session, cast);
+    await until(f, session, () => session.rebound !== null, 5);
+    await tick(f, session, specialOrb);
+    assert.deepEqual([session.foe.falls, f.p.isSpecialActivated()], [null, true]);
+    return session;
+  },
+  "with the special that beats him under way": async (f) => {
+    const session = await reach(f, 2);
+    await heavyIn(f, session, 2);
+    await tick(f, session, cast);
+    await until(f, session, () => session.rebound !== null, 5);
+    await tick(f, session, ...special(session));
+    assert.notEqual(session.foe.falls, null);
+    return session;
+  },
+  "as the last one lies there": async (f) => {
+    const session = await reach(f, LAST);
+    session.rebound = session.special = session.tick;
+    session.foe.falls = session.tick;
+    await until(f, session, () => session.foe.down > 0, 3);
+    return session;
+  },
+  "in the extended training": async (f) => {
+    Common.saveVarbit(f.p, data.challenges[Vengeance.NAME].complete, 1);
+    const session = await reach(f, EXTENDED);
+    await until(f, session, () => session.foe.landing !== null || session.foe.made > 0);
+    await tick(f, session, cast, strike(session));
+    return session;
+  },
+};
+const WAYS_OUT = {
+  "Quick-exit": (f, session) => tick(f, session, npcOption(session.pete, QUICK_EXIT)),
+  "a logout": (f) => f.p.onLogout(),
+  "being moved elsewhere": (f) => { f.p.moveTo(new core.Location(3222, 3218, 0)); core.AreaManager.process(f.p); },
+};
+
+for (const [moment, get] of Object.entries(HALF_WAY)) {
+  test(`left ${moment}, the challenge ends there, and starts from the beginning the next time`, async (t) => {
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const what = `${moment}, by ${way}`;
+      const f = outsider(t);
+      const session = await get(f);
+      const done = () => Common.saved(f.p, data.challenges[Vengeance.NAME].complete);
+      const before = done();
+      assert.equal(before, session.stage === EXTENDED ? 1 : 0, what);
+      const left = [...session.npcs];
+      if (way === "Quick-exit") f.p.setLocation(session.pete.getLocation().transform(0, -1));
+      const kept = { loggedOut: way === "a logout" };
+      await leave(f, session);
+      assert.equal(session.over, true, what);
+      ownAgain(f, what, kept);
+      // What was still on its way lands on nobody.
+      const [health, experience] = [hitpoints(f), core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill))];
+      for (let i = 0; i < 6; i++) {
+        core.TaskManager.process();
+        f.p.setNeedsPlacement(false);
+        cycle++;
+        for (const npc of left) npc.process();
+        if (way !== "a logout") f.p.process();
+      }
+      ownAgain(f, `${what}, a while later`, kept);
+      assert.equal(hitpoints(f) >= health, true, what);
+      assert.deepEqual(core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill)), experience, what);
+      assert.equal(done(), before, what);
+
+      const g = way === "a logout" ? loggedInAgain(t, f) : f;
+      ownAgain(g, `${what}, back again`, kept);
+      g.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+      const again = await reach(g, 1);
+      assert.equal(again === session, false);
+      assert.deepEqual([stage(g), nameOf(again), g.p.hasVengeanceReturn(), g.p.getVengeanceTimer().secondsRemaining()], [1, "TankTester", false, 0], what);
+      await heavyIn(g, again, 2);
+      await tick(g, again, cast);
+      await gone(g, again);
+      assert.equal(stage(g), 2, `${what}: it can be played again`);
+      Session.end(g.p);
+      ownAgain(g, `${what}, the second time`, kept);
+    }
+  });
+}
+
+test("a teleport in the middle of a stage goes nowhere", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 2);
+  const at = f.p.getLocation().clone();
+  for (const name of ["teleport_home_lunar", "teleport_home_standard"]) {
+    if (D().getComponentId(`magic_spellbook:${name}`) > 0) await tick(f, session, click(`magic_spellbook:${name}`));
+  }
+  assert.equal(f.p.isTeleportingReturn(), false);
+  await wait(f, session, 3);
+  assert.deepEqual([session.over, f.p.getLocation().equals(at), session.stage], [false, true, 2]);
+});
+
+test("the same click again, at once or on every tick, gains nothing and breaks nothing", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 2);
+  const kit = () => things(f.inv.getItems(), f.p.getEquipment().getItems());
+  const whole = kit();
+  assert.equal(begin(f) === null, true, "a second start");
+  assert.deepEqual(kit(), whole);
+
+  // Vengeance on every tick: one at a time, and one blow takes one.
+  const returned = landing(session.foe.npc);
+  await heavyIn(f, session, 3);
+  await tick(f, session, cast, cast);
+  await tick(f, session, cast, cast);
+  assert.equal(f.p.hasVengeanceReturn(), true);
+  await until(f, session, () => session.rebound !== null, 4);
+  await wait(f, session, 1);
+  assert.equal(returned.length, 1);
+  assert.equal(f.p.hasVengeanceReturn(), false);
+
+  // The orb twice is on and off again; the attack twice is one special, and it beats him once.
+  await tick(f, session, specialOrb, specialOrb);
+  assert.equal(f.p.isSpecialActivated(), false);
+  await tick(f, session, ...special(session), strike(session));
+  assert.notEqual(session.foe.falls, null);
+  await gone(f, session);
+  assert.equal(stage(f), 3, "one stage on");
+  await listen(f);
+  await wait(f, session, 6);
+  assert.equal(stage(f), 3);
+
+  // Pete asked on every tick, then a walk.
+  f.p.setLocation(session.pete.getLocation().transform(0, -1));
+  for (let i = 0; i < 6; i++) await tick(f, session, npcOption(session.pete, TALK_TO), npcOption(session.pete, TALK_TO));
+  assert.deepEqual(kit(), whole);
+  const to = f.p.getLocation().transform(-2, 0);
+  await tick(f, session, () => ({ type: "move", worldX: to.getX(), worldY: to.getY(), modifierFlags: 0, run: false }));
+  await wait(f, session, 3);
+  assert.equal(f.p.getLocation().equals(to), true);
+  assert.equal(box(f), -1);
+  Session.end(f.p);
+  assert.equal(Session.end(f.p), false, "a second way out");
+  ownAgain(f, "at the end");
+});
+
+test("an option of Pete's chosen twice at once is chosen once", async (t) => {
+  const f = outsider(t);
+  Common.saveVarbit(f.p, data.challenges[Vengeance.NAME].complete, 1);
+  const session = await reach(f, 1);
+  const twice = async (text) => {
+    session.talkTo(session);
+    await listen(f);
+    const childIndex = f.p.getDialogueManager().getCurrent().getOptions().indexOf(text) + 1;
+    const packet = { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex };
+    await f.c.dispatch([packet, { ...packet }]);
+    f.c.processTurnPackets();
+  };
+  await twice(ask.extended.option);
+  await wait(f, session, 1);
+  const here = [...core.World.getNpcs()].filter((npc) => npc?.getPrivateArea() === session.area).map((npc) => npc.getDefinition().getName());
+  assert.deepEqual([stage(f), here.sort()], [EXTENDED, ["Kasper", "Pete Kayer"]]);
+  await twice(ask.leave.option);
+  await listen(f);
+  assert.equal(session.over, true);
+  ownAgain(f, "left twice at once");
+});
+
+test("at the lowest and the highest hitpoints his heaviest blow is rebounded, and beats him", async (t) => {
+  for (const [health, share] of [[1, 0], [1, 0.999], [99, 0], [99, 0.999]]) {
+    const f = outsider(t);
+    const session = await reach(f, 1);
+    await heavyIn(f, session, 2);
+    await tick(f, session, cast);
+    f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, health, true);
+    const { random } = Math;
+    Math.random = () => share;
+    try {
+      await gone(f, session);
+    } finally {
+      Math.random = random;
+    }
+    assert.deepEqual([stage(f), hitpoints(f), session.over], [2, 99, false], `${health} hitpoints, ${share}`);
+  }
+});
+
+test("the least and the most of the player's own cooldown is theirs again, with Vengeance cast or not", async (t) => {
+  for (const [seconds, hasVengeance] of [[0, false], [0, true], [30, false], [30, true]]) {
+    const f = actor(t);
+    f.p.setHasVengeance(hasVengeance);
+    if (seconds > 0) f.p.getVengeanceTimer().start(seconds);
+    const session = begin(f);
+    await listen(f);
+    assert.deepEqual([f.p.hasVengeanceReturn(), f.p.getVengeanceTimer().secondsRemaining()], [false, 0]);
+    await tick(f, session, cast);
+    assert.equal(f.p.hasVengeanceReturn(), true);
+    const saved = loggedInAgain(t, f).p.getVengeanceTimer().secondsRemaining();
+    Session.end(f.p);
+    for (const left of [saved, f.p.getVengeanceTimer().secondsRemaining()]) assert.equal(left <= seconds && left >= Math.max(0, seconds - 3), true, `${left} of ${seconds}`);
+    assert.equal(f.p.hasVengeanceReturn(), hasVengeance);
+  }
 });

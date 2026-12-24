@@ -1560,6 +1560,9 @@ module.exports = function registerPandemoniumQuest(api) {
    * The quest's hand-outs and tutorials are item boxes on live (rsprox 242 objectbox models), some
    * with a camera and a hint arrow on what they describe; the rest play as chat messages.
    */
+  // Docking points (rsprox.com ef724086e59c45818cc3bb4adb258ec6 ticks 1267-1272).
+  const DOCKING_POINT_BOX = { item: DOCK_ICON_ITEM_ID, arrow: { x: 3070, y: 2987, height: 30, position: 3 },
+    camera: [[3065, 2985, 360], [3070, 2987, 60]] };
   const MESSAGE_BOXES = {
     "LXQu-W": { item: OLD_CUP_ITEM_ID },
     [GIVE_CUP_MESSAGE_ID]: { item: OLD_CUP_ITEM_ID },
@@ -1573,10 +1576,9 @@ module.exports = function registerPandemoniumQuest(api) {
     [CARGO_REQUEST_MESSAGE_ID]: { item: CAPTAINS_LOG_ITEM_ID },
     [TAKE_CARGO_MESSAGE_ID]: { item: CRATE_OF_SHIP_PARTS_ITEM_ID },
     [DELIVER_CARGO_MESSAGE_ID]: { item: CRATE_OF_SHIP_PARTS_ITEM_ID },
-    // Docking points; ours: the arrow, from the earlier tutorial chain (not in this capture).
-    LhIFh_: { item: DOCK_ICON_ITEM_ID, arrow: { x: 3070, y: 2987, height: 30, position: 3 } },
-    _mDPVw: { item: DOCK_ICON_ITEM_ID, arrow: { x: 3070, y: 2987, height: 30, position: 3 } },
-    teg4gz: { item: DOCK_ICON_ITEM_ID, arrow: { x: 3070, y: 2987, height: 30, position: 3 } },
+    LhIFh_: DOCKING_POINT_BOX,
+    _mDPVw: DOCKING_POINT_BOX,
+    teg4gz: DOCKING_POINT_BOX,
     EIOEfn: { item: SHIPWRIGHT_ICON_ITEM_ID },
     VOIS_P: { item: PORT_TASK_ICON_ITEM_ID, arrow: { x: 3058, y: 2986, height: 140, position: 2 },
       camera: [[3063, 2985, 640], [3058, 2986, 280]] },

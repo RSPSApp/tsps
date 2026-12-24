@@ -46,6 +46,7 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** Jim's way back from the shipyard played the rest of his talk there, then teleported the player.
 - **fixed** The way out of any shipyard visit pulled back a player who had teleported out in the dark or was on a teleport
   out, and Jim spoke to one who was gone from the docks or dying (ours; no public recording leaves in the dark).
+- **fixed** The docking-point box had no camera.
 - **fixed** Jim sent a player who already had a hammer and saw to the crates.
 - **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
@@ -193,7 +194,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Chat heads**: a line's animation is its mood's first plus one for each row after the first, so the player's name
   can change it ("Don't go getting grumpy on us now, ...": 569 on three rows in ef724086, 568 on two in a145a237).
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
-  (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
+  (picked up, delivered), and Jim's tutorials: docking point 32914 with camera 3065,2985,360 to 3070,2987,60 and an
+  arrow at 3070,2987 west 30, shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
   3042,2991,720 to 3046,2998,120 and an arrow at 3046,2997 north 110.
 - **Rewards**: Jim puts the two repair kits (31964) in the raft's cargo hold with varbit 18316 when

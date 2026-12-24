@@ -490,6 +490,18 @@ for (const [name, leave] of [["a teleport", (f) => f.player.moveTo(new core.Loca
   });
 }
 
+// t1267-1272.
+test("the docking-point box has its camera and arrow", async (t) => {
+  const f = await inShipyard(t);
+  await talk(f, own(f, SHIPYARD_JIM));
+  const arrows = [], sender = f.player.getPacketSender(), point = sender.sendPositionalHint;
+  assert.equal(typeof point, "function");
+  sender.sendPositionalHint = function (...args) { arrows.push(args); return point.apply(this, args); };
+  assert.deepEqual(await read(f), RECORDED.BACK);
+  assert.deepEqual(f.cameras, [["from", 3065, 2985, 360], ["at", 3070, 2987, 60]]);
+  assert.equal(arrows.length, 1);
+});
+
 test("Jim's thanks, Old Grog and Steve's reward", async (t) => {
   const f = actor(t, { stage: 44, at: DOCK });
   await talk(f, dockJim(f), DOCK);

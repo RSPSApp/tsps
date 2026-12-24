@@ -275,6 +275,18 @@ function altarRune(player, objectId) {
 /** Rune, pure and daeyalt essence: Runecrafting's own, not the minigame's. */
 const OTHER_ESSENCE = ["blankrune", "blankrune_high", "blankrune_daeyalt"];
 
+/** Whether what a craft of `essence` guardian essence gives (`[itemId, amount]` each) fits once the essence is gone. */
+function hasRoom(player, essence, given) {
+  const { Inventory, Item } = Shared.core();
+  const preview = new Inventory(player).setItems(player.getInventory().getCopiedItems());
+  preview.deleted(Shared.obj(Shared.ITEM.ESSENCE), essence, false);
+  return given.every(([itemId, amount]) => {
+    if (preview.getAddableAmount(new Item(itemId, amount)) < amount) return false;
+    preview.add(new Item(itemId, amount), false);
+    return true;
+  });
+}
+
 function craft(event) {
   const { player, objectId } = event;
   const altar = byAltar(objectId);
@@ -295,12 +307,18 @@ function craft(event) {
     return true;
   }
   const inventory = player.getInventory();
+  const stone = Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE);
+  // Ours, as at the ordinary altars: without room nothing is crafted. Asked before the lantern rolls, which says so in chat.
+  if (!hasRoom(player, essence, [[rune.runeId, essence * rune.amount], [stone, essence]])) {
+    inventory.full();
+    return true;
+  }
   inventory.delete(Shared.obj(Shared.ITEM.ESSENCE), essence);
   // rsprox captures: the lantern's line comes before the cell's, and its runes with the rest.
   const lantern = { player, runeId: rune.runeId, runes: essence * rune.amount, amount: 0 };
   Shared.api().emitCustomEvent("runecrafting:lantern-bonus", lantern);
   inventory.adds(rune.runeId, essence * rune.amount + lantern.amount);
-  inventory.adds(Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE), essence);
+  inventory.adds(stone, essence);
   chargeCell(player, altar);
   Shared.animate(player, "human_runecraft");
   Shared.graphic(player, "runecrafting", 92);

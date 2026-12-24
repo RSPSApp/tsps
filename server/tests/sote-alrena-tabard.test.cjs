@@ -95,3 +95,17 @@ test('a tabard paid for before a logout is saved, and given next time without ta
   assert.equal(f.player.getInventory().getAmount(I().PURPLE_DYE), 1, 'the spare dye is kept');
   assert.notEqual(f.player.getAttribute(TABARD_PAID), true);
 });
+
+test('the quest progress follows the tabard: 12 asked for, 14 paid, 16 made (rsprox 236/911323)', async (t) => {
+  const I = c.ItemIdentifiers;
+  const f = fixture(t, { [I.SILK]: 1, [I.PURPLE_DYE]: 1 });
+  f.player.setAttribute('quest.song_of_the_elves.stage', 20);
+  f.player.setAttribute('song-of-the-elves:disguise-briefed', true);
+  const sent = [];
+  const sendVarbit = f.player.getPacketSender().sendVarbit.bind(f.player.getPacketSender());
+  t.mock.method(f.player.getPacketSender(), 'sendVarbit', (id, value) => { if (id === 9016) sent.push(value); return sendVarbit(id, value); });
+  await talk(f);
+  assert.equal(tabards(f), 1);
+  assert.deepEqual(sent.filter((value, n) => value !== sent[n - 1]), [12, 14, 16]);
+  assert.ok(PlayerSave.persistentAttributeKeys.has('quest.song_of_the_elves.tabard-progress'), 'kept over a logout');
+});

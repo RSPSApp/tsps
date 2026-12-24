@@ -308,6 +308,23 @@ test("a duel's or match's end and a cure stop the bleed and let the player run",
   }
 });
 
+test("a blow dropped before it lands, or blocked by Spear Wall, leaves running and Agility alone", async (t) => {
+  for (const first of ["victim", "attacker"]) {
+    for (const spoil of [
+      (victim) => victim.getCombat().getHitQueue().clear(),
+      (victim) => victim.getCombat().getHitQueue().clearIncoming(),
+      (victim) => victim.setAttribute("vestas-spear:immune-until", now() + 8),
+    ]) {
+      const { it, victim } = victimOf(t, 12, { first });
+      const hitpoints = victim.getHitpoints();
+      await bearDown(it, victim);
+      spoil(victim);
+      World.tick(6);
+      assert.deepEqual([victim.getHitpoints(), agility(victim), victim.isRunningReturn()], [hitpoints, 72, true], `${first} first, ${spoil}`);
+    }
+  }
+});
+
 function cure(target) {
   const request = { target, cleared: false };
   require("../dist/plugins/PluginManager").PluginManager.emitCustomEvent("combat:clear-bleed", request);

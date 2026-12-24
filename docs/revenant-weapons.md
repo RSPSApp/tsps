@@ -41,7 +41,8 @@ From the recordings (4095 ticks 41 and 486, 4096 ticks 1786, 2231, 4607 and 4620
 | 3, 5, 7, 9, 11 | a player takes 4, and both fighters hear their hurt voice; sound 2708 plays to both the tick before each |
 | 2, 4, 6, 8, 10 | a monster takes 4, with its own hurt sound and sound 2708 on the same tick |
 
-- Until tick 11 the run orb answers "Your bleeding prevents you from running!" and goes back off; from tick 12 it works again. The Wiki gives 6 ticks for this; 4095's second special (tick 486) shows it for as long as the bleed lasts.
+- Until tick 11 the run orb answers "Your bleeding prevents you from running!" and goes back off; from tick 12 it works again. The Wiki gives 6 ticks for this; 4095 (revision 237.1, normal members world 367) shows it for as long as the bleed lasts: after the special at tick 486 a press at 497 is still refused, and the one at 498 turns running on.
+- A blow that is dropped before it lands (the end of a duel or match) or that Spear Wall blocks leaves running alone.
 - The bleed's hitsplats on a player are another's to the attacker (17, not 16); on a monster they are the attacker's own (16). They count as the attacker's damage for the kill, and pay no experience.
 - A blow that kills starts no bleed (4096 tick 4609). Death ends one.
 

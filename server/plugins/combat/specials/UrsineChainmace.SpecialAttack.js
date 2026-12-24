@@ -28,8 +28,8 @@ const bleeds = new WeakMap();
 
 module.exports = function registerUrsineChainmaceSpecialAttack(api) {
   const {
-    Animation, CombatFactory, CombatSpecial, Graphic, HitDamage, HitMask, ItemIdentifiers, MeleeCombatMethod, NpcCombatSounds,
-    PendingHit, Skill, Sound, Sounds, Task, TaskManager, World,
+    Animation, CombatFactory, CombatSpecial, CombatType, Graphic, HitDamage, HitMask, ItemIdentifiers, MeleeCombatMethod,
+    NpcCombatSounds, PendingHit, Skill, Sound, Sounds, Task, TaskManager, World,
   } = api.core;
 
   /**
@@ -44,6 +44,28 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
   function stopRunning(player) {
     if (player.isRunningReturn()) player.setRunning(false);
     player.getPacketSender().sendRunStatus();
+  }
+
+  function immune(target) {
+    const query = { target, type: CombatType.MELEE, immune: false };
+    api.emitCustomEvent("combat:hit-immune", query);
+    return query.immune;
+  }
+
+  /** Running stops the tick before the blow lands, unless by then the blow was dropped or can do nothing. */
+  function stopRunningAhead(target) {
+    const queue = target.getCombat().getHitQueue(), generation = queue.getIncomingGeneration();
+    TaskManager.submit(new (class extends Task {
+      constructor() {
+        super(1);
+      }
+
+      execute() {
+        this.stop();
+        if (queue.getIncomingGeneration() !== generation || immune(target)) return;
+        if (target.isRegistered() && target.getHitpoints() > 0) stopRunning(target);
+      }
+    })());
   }
 
   function drainAgility(player) {
@@ -157,19 +179,7 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
       if (target.getBlockAnim() >= 0 && !target.getCombat().isHeldStall()) {
         target.performAnimation(new Animation(target.getBlockAnim(), BLOCK_DELAY));
       }
-      // Running stops the tick before the blow lands.
-      if (hit.isAccurate() && target.isPlayer()) {
-        TaskManager.submit(new (class extends Task {
-          constructor() {
-            super(1);
-          }
-
-          execute() {
-            this.stop();
-            if (target.isRegistered() && target.getHitpoints() > 0) stopRunning(target);
-          }
-        })());
-      }
+      if (hit.isAccurate() && target.isPlayer()) stopRunningAhead(target);
       return [hit];
     }
 

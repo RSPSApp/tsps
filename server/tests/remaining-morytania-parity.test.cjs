@@ -90,7 +90,7 @@ function harness(name, page = null, options = {}) {
   if (page) {
     (events['npc-dialogue:start'] ??= []).push(request => {
       if (request.handled) return;
-      request.handled = runtime.startTranscript(api, request.player, request.npcId, page, request.variant);
+      request.handled = runtime.startTranscript(api, request.player, request.npcId, page, request.variant, undefined, null, { scoped: name === 'ChildrenOfTheSun' });
     });
   }
   const h = {
@@ -101,7 +101,7 @@ function harness(name, page = null, options = {}) {
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
-      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)));
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
       const event = { player: p, npcId, stepId, ...(name === 'ChildrenOfTheSun' && { startedOn: p.getLocation().clone(), step: { id: stepId }, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }) };
       h.emit('npc-dialogue:action', event);
       return event;
@@ -115,7 +115,7 @@ function harness(name, page = null, options = {}) {
         assert.ok(request.handled, `variant did not start: ${request.variant}`);
         return;
       }
-      runtime.startTranscript(api, p, npcId, h.quest.name, typeof choice === 'string' ? choice : choice.variant);
+      runtime.startTranscript(api, p, npcId, h.quest.name, typeof choice === 'string' ? choice : choice.variant, undefined, null, { scoped: name === 'ChildrenOfTheSun' });
     },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
     choose(p, text) {
@@ -176,6 +176,9 @@ function player() {
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
+    getChatboxGroupId: () => (p.manager.isActive() ? 231 : -1),
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = {
@@ -877,16 +880,15 @@ test('Children interrupted final dialogue resumes through an interactive roof NP
     assert.ok(tobyn, `a roof Tobyn survives interruption at ${checkpoint}`);
     assert.ok(tobyn.getCurrentDefinition(p).getActions().some(action => /^talk-to$/i.test(action ?? '')),
       `checkpoint ${checkpoint} Tobyn ${tobyn.getId()}/${tobyn.getContentId(p)} actions ${JSON.stringify(tobyn.getCurrentDefinition(p).getActions())}`);
-    // Talk-to as the client sends it: the quest's own hook takes a relog at 20, the transcript the rest.
+    // Talk-to as the client sends it: the quest's own hook plays its talks, from where the quest was left.
     const talkTo = { player: p, npc: tobyn, npcId: tobyn.getContentId(p), clickType: 1, handled: false };
     talkTo.definition = core.NpcDefinition.forId(talkTo.npcId);
     talkTo.clickType = talkTo.definition.getActions().findIndex(action => /^talk-to$/i.test(action ?? '')) + 1;
     // As registerNpcActions dispatches it: by name and action, handled unless the handler returns false.
     const talkHandler = h.namedNpcs.get(talkTo.definition.getName())?.[talkTo.definition.getActions()[talkTo.clickType - 1]];
     if (talkHandler && talkHandler(talkTo) !== false) talkTo.handled = true;
-    assert.equal(talkTo.handled, checkpoint === 20, 'only a relog at 20 needs the quest to pick up the interrogation itself');
-    if (!talkTo.handled) h.talk(p, tobyn.getContentId(p));
-    else assert.equal(p.manager.isActive(), true);
+    assert.equal(talkTo.handled, true, `the quest plays Tobyn's talk at ${checkpoint}`);
+    assert.equal(p.manager.isActive(), true);
     h.continueUntil(p, () => h.quest.isComplete(p), 400, { ticks: true });
     assert.equal(h.quest.getStage(p), 24, `checkpoint ${checkpoint} resumes to completion`);
     assert.equal(p.getAttribute('quest.points'), 1);

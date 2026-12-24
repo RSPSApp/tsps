@@ -131,12 +131,12 @@ function harness(name) {
     line(p, npcId, text, step = { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
-      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)));
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
       const event = { player: p, startedOn: p.getLocation().clone(), npcId, step: { id: stepId }, stepId, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } };
       h.emit('npc-dialogue:action', event);
       return event;
     },
-    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
+    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant, undefined, null, { scoped: name === 'ChildrenOfTheSun' }); },
     tick(count) { while (count-- > 0) {
       if (h.simulateNpcProcess) core.World.processCycle = (core.World.getProcessCycle() + 1) & 0x7fffffff;
       [...tasks].forEach(task => task.tick());
@@ -167,6 +167,8 @@ function player() {
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,

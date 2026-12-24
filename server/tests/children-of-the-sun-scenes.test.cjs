@@ -376,6 +376,59 @@ test("a box the server closes on any tick ends the scene there: no later step mo
   });
 });
 
+const REPLACED = "Something else altogether.";
+/** What takes the scene's chatbox: another talk's line after the box was closed or in its place, a menu, a box sent on its own. */
+const REPLACEMENTS = {
+  "another line, once the box is closed": (f) => { f.player.getPacketSender().sendInterfaceRemoval(); anotherLine(f); },
+  "another line": anotherLine,
+  "a menu": (f) => h.PM.createApi("ChildrenOfTheSunTest").sendMultiChatboxPrompt(f.player, REPLACED, "One", () => {}, "Two", () => {}),
+  "a box of its own": (f) => core.StatementDialogue.send(f.player, REPLACED),
+};
+function anotherLine(f) {
+  f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, REPLACED)));
+}
+
+for (const [name, replace] of Object.entries(REPLACEMENTS)) {
+  test(`${name} on any tick of any scene ends the scene there and stays up itself`, async () => {
+    await everyTick((f) => {
+      f.scene = isHeld(f);
+      replace(f);
+      const sender = f.player.getPacketSender(), chatbox = sender.sendChatboxInterface.bind(sender);
+      f.opened = [];
+      sender.sendChatboxInterface = (...args) => { f.opened.push(args[0]); return chatbox(...args); };
+    }, async (f, when, scene, wait, [stage, tile]) => {
+      const inScene = f.scene || wait < HOLDS[scene][0];
+      const what = `${name}, ${when}`, group = f.player.getPacketSender().getChatboxGroupId();
+      worldTick(f, 25);
+      assert.deepEqual([f.player.getPacketSender().getChatboxGroupId(), f.opened], [group, []], what);
+      if (name !== "a box of its own") assert.equal(h.shown(f)?.title ?? h.shown(f)?.text, REPLACED, what);
+      assert.deepEqual([h.stage(f), String(at(f))], [stage, tile.endsWith("2]") ? "[3203, 3474, 2]" : tile], what);
+      if (inScene) assert.equal(tailGuard(f), false, what);
+      isFree(f, what);
+      if (name === "a menu" || (name === "a box of its own" && !inScene)) return; // the talk goes on under a box sent over it
+      await h.continueLine(f);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, `${what}: its own continue closes it`);
+    });
+  });
+}
+
+test("the escort does not go on behind another talk, nor the eavesdrop over it", async (t) => {
+  const f = await talkTo(t, N.SERGEANT_TOBYN, 14, [3211, 3436, 0], "Come with me. We'll use the cell on the palace roof for the interrogations. It's nice and out of the way.");
+  await h.continueLine(f);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  anotherLine(f);
+  worldTick(f, 25);
+  assert.deepEqual([h.shown(f).text, h.stage(f), String(at(f))], [REPLACED, 14, "[3211, 3436, 0]"]);
+
+  const house = actor(t, 8, [3259, 3400, 0]);
+  await HOLDS["the eavesdrop starts"][2](house);
+  const tile = String(at(house));
+  house.player.getPacketSender().sendInterfaceRemoval();
+  anotherLine(house);
+  worldTick(house, 25);
+  assert.deepEqual([h.shown(house).text, h.stage(house), String(at(house))], [REPLACED, 8, tile]);
+});
+
 const HOME = [3222, 3218, 0], HOME_TILE = "[3222, 3218, 0]";
 const tailGuard = (f) => own(f).some((npc) => npc.getId() === N.GUARD_185);
 /** From now on: every fade, shout, box and menu the client is sent, and how often anything has put the player on another tile. */

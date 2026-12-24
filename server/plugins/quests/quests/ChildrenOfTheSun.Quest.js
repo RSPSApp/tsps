@@ -468,6 +468,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const sceneSpots = new WeakMap();
   /** The talk the player is in ({ startedOn }) and the spot it is had on, which moves only as a scene of it moves the player. */
   const talks = new WeakMap();
+  /** Whose chatbox the running scene has up: the token of the talk or held box it is played in; none before it has opened one. */
+  const chatOwners = new WeakMap();
   /** How many scenes each player has left early. */
   const scenesLeft = new WeakMap();
   /** Players who hear a scene's own song and not the area's. */
@@ -574,21 +576,53 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   /**
-   * Scene steps run only while no newer scene (or a logout) has replaced the one that queued them, the player is in it and its
-   * box is up. `boxed`: false for a step before the scene has opened one.
+   * Scene steps run only while no newer scene (or a logout) has replaced the one that queued them, the player is in it and its own
+   * chatbox is up.
    */
-  function sceneLater(player, generation, ticks, fn, boxed = true) {
+  function sceneLater(player, generation, ticks, fn) {
     later(player, ticks, () => {
       if (sceneGenerations.get(player) !== generation) return;
-      if (hasLeftScene(player) || (boxed && !Scenes.chatOpen(player))) leaveScene(player);
+      if (sceneIsOver(player)) leaveScene(player);
       else fn();
     });
   }
 
+  function sceneIsOver(player) {
+    return hasLeftScene(player) || !hasOwnChat(player);
+  }
+
+  /** The talk that is up now is the scene's: its token stays the same from line to line and through each held box. */
+  function takeChat(player) {
+    chatOwners.set(player, player.getDialogueManager().getOwner());
+  }
+
+  /** Whether the chatbox is still the scene's own; any other talk, box or menu has taken its place. Before it has one, none is up. */
+  function hasOwnChat(player) {
+    const owner = chatOwners.get(player), sender = player.getPacketSender();
+    if (owner === undefined) return !Scenes.chatOpen(player) && sender.getChatboxGroupId() < 0;
+    return player.getDialogueManager().getOwner() === owner && sender.getChatboxOwner() === owner;
+  }
+
+  /** Closes the scene's own chatbox, and not one that has taken its place. */
+  function closeOwnChat(player) {
+    const owner = chatOwners.get(player), manager = player.getDialogueManager();
+    chatOwners.delete(player);
+    if (owner === undefined) return;
+    player.getPacketSender().closeChatboxFor(owner);
+    if (manager.getOwner() === owner) manager.reset();
+  }
+
+  /** A statement box without its continue, in the talk or chain `owner`. */
+  function sendHeldBox(player, owner, text = "") {
+    player.getPacketSender().withChatboxOwner(owner, () => StatementDialogue.send(player, text, false));
+  }
+
   /** The empty statement box live holds over a scene that no talk has opened. */
   function openHeldBox(player, text = "") {
+    const owner = {};
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
+      new ActionDialogue(0, { execute: () => sendHeldBox(player, owner, text) }, true)), owner);
+    takeChat(player);
   }
 
   /** A death or a teleport has the player from its first tick, and lets go of them itself. */
@@ -628,9 +662,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     return true;
   }
 
-  /** They stay where that took them, with the stage they had. */
+  /** They stay where that took them, with the stage they had, and keep a chatbox that is not the scene's. */
   function leaveScene(player) {
-    player.getPacketSender().sendInterfaceRemoval();
+    closeOwnChat(player);
     releaseScene(player);
   }
 
@@ -737,11 +771,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const { player } = event;
     event.handled = true;
     event.wait = (resume) => {
-      StatementDialogue.send(player, "", false);
+      sendHeldBox(player, player.getDialogueManager().getOwner());
       const left = scenesLeft.get(player);
       later(player, ticks, () => {
         if (scenesLeft.get(player) !== left) return;
-        if (hasLeftScene(player) || !Scenes.chatOpen(player)) leaveScene(player);
+        if (sceneIsOver(player)) leaveScene(player);
         else resume();
       });
     };
@@ -910,14 +944,14 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   /**
-   * A held player's own clicks close nothing (`holdSceneClicks`), but the server can: a hit, a teleport, a death. A scene whose box
-   * is gone ends there, with nothing more of it played: the next line of a talk opens within the tick.
+   * A held player's own clicks close nothing (`holdSceneClicks`), but the server can: a hit, a teleport, a death, another talk. A
+   * scene whose own box is gone ends there, with nothing more of it played: the next line of its talk opens within the tick.
    */
   function handleInterfaceClosed({ player }) {
     if (!player || !lockedScenes.has(player)) return;
     const generation = sceneGenerations.get(player);
     later(player, 1, () => {
-      if (sceneGenerations.get(player) === generation && lockedScenes.has(player) && !Scenes.chatOpen(player)) releaseScene(player);
+      if (sceneGenerations.get(player) === generation && lockedScenes.has(player) && !hasOwnChat(player)) leaveScene(player);
     });
   }
 
@@ -1203,6 +1237,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     lockedScenes.add(player);
     const generation = newScene(player);
+    // Its box opens a tick later, in place of what is up now; anything that opens in between ends the scene.
+    chatOwners.delete(player);
+    player.getPacketSender().closeInterface(player.getPacketSender().getChatboxGroupId());
     sceneLater(player, generation, 1, () => {
       if (seen) {
         npc.forceChat(TAIL_SEEN_SHOUT);
@@ -1210,7 +1247,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       }
       openHeldBox(player, message);
       fadeOut(player);
-    }, false);
+    });
     sceneLater(player, generation, 3, () => {
       removeDoorGuard(player);
       place(player, TAIL_FAILED_TILE);
@@ -1268,6 +1305,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     sceneLater(player, generation, 8, () => {
       player.getMovementQueue().reset().setBlockMovement(true);
       playTranscript(player, BAG_GUARD_NPC_ID, V_EAVESDROP);
+      takeChat(player);
     });
   }
 
@@ -1374,7 +1412,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function handlePlayerProcess({ player }) {
     if (!player) return;
-    if (lockedScenes.has(player) && hasLeftScene(player)) leaveScene(player);
+    if (lockedScenes.has(player) && sceneIsOver(player)) leaveScene(player);
     const session = tailSessions.get(player);
     if (session) tickTail(player, session);
   }
@@ -1455,7 +1493,18 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       const index = steps.findIndex((step) => step?.id === LEAVE_CELL_STEP);
       return index >= 0 ? steps.slice(index + 1) : [];
     };
-    return startTranscript(api, player, npcId, PAGE, V_INTERROGATION, fromLeftCell, event.npc ?? null) !== false;
+    return startTranscript(api, player, npcId, PAGE, V_INTERROGATION, fromLeftCell, event.npc ?? null, { scoped: true }) !== false;
+  }
+
+  /** Talk-to: the quest's own talks are played by name, which gives each a token its scenes know it by (`takeChat`). */
+  function talkTo(event) {
+    if (resumeAfterCell(event)) return true;
+    const { player, npc, npcId } = event;
+    const variant = selectVariant(event);
+    if (!variant) return false;
+    const request = { player, npc, npcId, variant };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
   }
 
   function selectItzlaVariant(player) {
@@ -1566,10 +1615,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** Scene directions and hand-ins carried by action/message steps. */
   function handleAction(event) {
     const { player, stepId } = event;
-    if (isQuestPage(event.pages) && leftTalk(event)) {
-      event.handled = true;
-      event.end = true;
-      return;
+    if (isQuestPage(event.pages)) {
+      if (leftTalk(event)) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      takeChat(player);
     }
     switch (stepId) {
       case DELEGATION_SCENE_STEP: {
@@ -1840,6 +1892,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     dropScene(player);
+    chatOwners.delete(player);
     talks.delete(player);
     sceneSongs.delete(player);
     if (lockedScenes.delete(player)) letGo(player);
@@ -1983,7 +2036,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   holdSceneClicks(api, (player) => lockedScenes.has(player), leaveScene);
   api.onNpcRoute(reachGuard);
   api.onNpcInteraction("Guard", { Mark: markGuard, Unmark: unmarkGuard });
-  api.onNpcsInteraction(["Sergeant Tobyn", "Prince Itzla Arkan"], { "Talk-to": resumeAfterCell });
+  api.onNpcsInteraction(["Alina", "Noah", "Sergeant Tobyn", "Prince Itzla Arkan"], { "Talk-to": talkTo });
   api.onPlayerProcess(handlePlayerProcess);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

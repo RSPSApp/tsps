@@ -9,8 +9,8 @@ const HUNDRED_PORTAL_MULTI = 12354;
 const PREFIX = 'recipe-for-disaster:';
 const OWNED_ATTRIBUTES = Object.freeze([
   'quest.points', 'quest.recipe_for_disaster.stage', ...['rescues', 'pirate-state', 'pirate-hides-given',
-    'goblin-state', 'dwarf-state', 'guide-state', 'evil-dave-state',
-    'evil-dave-stew', 'skrach-state', 'awowogei-state', 'amik-state',
+    'goblin-state', 'dwarf-state', 'guide-state', 'guide-stage', 'evil-dave-state',
+    'evil-dave-stew', 'skrach-state', 'skrach-stage', 'skrach-progress', 'awowogei-state', 'amik-state',
     'culinaromancer-wave', 'culinaromancer-defeated', 'feast-pending'].map(name => PREFIX + name),
 ]);
 const VARIANTS = Object.freeze([
@@ -308,8 +308,10 @@ function createRfdRenderer({core, getQuests}) {
         }
         if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Cook the raw Cake of Guidance on the range in the Lumbridge Castle kitchen.',[item(I.RAW_GUIDE_CAKE),object([O.COOKING_RANGE])]);
         const ingredients = [[I.EGG,I.ENCHANTED_EGG,'egg'],[I.BUCKET_OF_MILK,I.ENCHANTED_MILK,'milk'],[I.POT_OF_FLOUR,I.ENCHANTED_FLOUR,'flour']];
-        number('guide-state'); // Saved enchantment history is not proof of possession.
+        const enchanted = number('guide-state'); // Saved enchantment history is not proof of possession.
         if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use an enchanted ingredient on a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
+        // Traiborn offers his quiz only once Aris has been asked; a save with an enchantment is past that.
+        if (!enchanted && number('guide-stage') < 1) return step('guide-aris','Inspect the frozen Lumbridge Guide in the dining room at Lumbridge Castle, and agree with Aris to make him a cake.',[guest(rescue[3],rescue[5],rescue[6])],['Yes, I\'m sure I can make a cake.']);
         for(const[plain,enchanted,name]of ingredients)need('Enchanted '+name,has(enchanted),[enchanted]);
         ingredient('Cake tin',I.CAKE_TIN);
         return step('guide-enchant','Bring an egg, a bucket of milk and a pot of flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and pass his quiz for each one; he keeps them until all three are enchanted. He replaces lost enchanted ingredients. Carry a cake tin to combine them.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
@@ -330,6 +332,8 @@ function createRfdRenderer({core, getQuests}) {
       if (part === 'SKRACH_UGLOGWEE') {
         const state=number('skrach-state');
         const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
+        // Rantz speaks of it only once Aris has been asked.
+        if(!state&&!number('skrach-stage')&&number('skrach-progress')<10)return step('skrach-aris','Inspect the frozen Skrach Uglogwee in the dining room at Lumbridge Castle, and agree with Aris to help him.',[guest(rescue[3],rescue[5],rescue[6])],['Oh Ok then, I guess I\'ll talk to Rantz.']);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
         if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);

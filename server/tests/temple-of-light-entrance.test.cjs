@@ -11,7 +11,7 @@ const BEAM_SOUND = 1306;
 
 before(async () => {
   h.key = "mournings_end_part_ii";
-  await h.setup([[1919, 4640], [1905, 4639]]);
+  await h.setup([[1919, 4640], [1905, 4639], [2356, 3176]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -100,4 +100,30 @@ test("Arianwyn replaces a lost crystal trinket after the quest, not a banked one
   f.player.getInventory().delete(TRINKET, 1);
   f.player.getBank(0).add(new core.Item(TRINKET, 1), false);
   assert.equal(talk(), 0);
+});
+
+test("from the start of Song of the Elves the chest in Lletya has the trinket, not Arianwyn", async (t) => {
+  const { core, PM } = h, TRINKET = core.ItemIdentifiers.CRYSTAL_TRINKET;
+  const f = h.actor(t, { at: [2355, 3176, 0], done: ["mournings_end_part_i"], stage: 60 });
+  const inventory = f.player.getInventory();
+  const search = async () => {
+    f.player.closeInterruptibleInterfaces();
+    await h.clickObject(f, 35836, [2356, 3176], 1);
+    for (let i = 0; i < 4; i++) h.tick(f);
+    return inventory.getAmount(TRINKET);
+  };
+  await h.clickObject(f, 35835, [2356, 3176], 1);
+  for (let i = 0; i < 4; i++) h.tick(f);
+  assert.ok(core.MapObjects.get(35836, new core.Location(2356, 3176, 0), null), "the chest opens");
+  assert.equal(await search(), 0, "before Song of the Elves Arianwyn has it");
+  h.quest("song_of_the_elves").setStage(f.player, 10);
+  const npc = h.spawn(f, core.NpcIdentifiers.ARIANWYN, [2354, 3176, 0]);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), option: "Talk-to", clickType: 1, handled: false });
+  assert.equal(inventory.getAmount(TRINKET), 0);
+  for (let i = inventory.getFreeSlots(); i > 0; i--) inventory.add(new core.Item(core.ItemIdentifiers.LOBSTER, 1), false);
+  assert.equal(await search(), 0, "no room for it");
+  inventory.delete(core.ItemIdentifiers.LOBSTER, 1);
+  assert.equal(await search(), 1);
+  inventory.delete(core.ItemIdentifiers.LOBSTER, 5);
+  assert.equal(await search(), 1, "one is enough");
 });

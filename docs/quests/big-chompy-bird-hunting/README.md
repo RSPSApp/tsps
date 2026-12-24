@@ -70,7 +70,7 @@ every recording above.
 
 ### The demonstration
 
-Rantz's show runs to its end whatever happens to the bait: 293 = 35 eleven ticks after the landing, his line at +17, the shot
+Rantz's show runs to its end whatever happens to the bait: 293 = 35 eleven ticks after the landing (or later, below), his line at +17, the shot
 at +19, the miss at +22 and 293 = 40 with it, whether the bait has been eaten, has burst or is still down. This server first
 waited for the bait to go, from a reading of the capture's ticks 1014-1018.
 
@@ -81,8 +81,10 @@ waited for the bait to go, from a reading of the capture's ticks 1014-1018.
 | `b165e47ccfc4476ba94c1e1085ac7747` | 1263 | 1264, burst | 1274 | 1280 | 1282 | 1285 |
 | `60044141b7174d7f9a7f733c17f1a593` | 1794 | 1819, eaten | 1805 | 1811 | 1813 | 1816 |
 | `4fe63981396c4167881a54e74f08bf79` | 5744 | 5758, eaten | 5759 | 5765 | 5767 | 5770 |
+| `2a829bf8edd8456d8be2fd037d3ea0a7` | 10313 | 10327, eaten | 10328 | 10334 | 10336 | 10339 |
 
-The last one starts four ticks late (+15) for no reason the recording shows; its own steps are the same distance apart.
+In the last two the bird is still eating eleven ticks after it landed ("Sqwark!" at +9), and 293 = 35 comes the tick after the
+bait goes (+15); the rest keeps its distance from there.
 
 His arrow (projectile 242) starts at client cycle 41 and lands at 46 plus 5 a tile between him and the bird: 121 at 15 tiles
 (02541b7d, f918e129), 116 at 14 (60044141), 106 at 12 (b165e47c).
@@ -99,6 +101,7 @@ Counted from the tick the toad appears:
 | --- | --- | --- |
 | First try | 24 | `60044141` 1770 to 1794 |
 | Second try | 49 | `02541b7d` 1352 to 1401, `f918e129` 713 to 762, `b165e47c` 1884 to 1933, `4fe63981` 5695 to 5744 |
+| Third try | 74 | `2a829bf8` 10239 to 10313 |
 | Fourth try, and the burst on the same tick | 99 | `b165e47c` 1164 to 1263, `60044141` 1999 to 2098 |
 | Burst unanswered | 99 | `02541b7d` 782 to 881 and 977 to 1076, `b165e47c` 988 to 1087, `60044141` 1322 to 1421 |
 | The toad itself goes | 100 | the tick after each burst |

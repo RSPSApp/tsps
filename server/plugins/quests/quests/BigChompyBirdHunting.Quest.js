@@ -724,7 +724,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /**
    * The capture's demonstration (ticks 992-1018), from the bird landing: the quest moves to 35 eleven ticks
-   * later; six more and Rantz says "Hey, dere's da chompy, I's gonna shoot it." (overhead and in chat); two more
+   * later, or the tick after the bait goes if the bird is eating it then; six more and Rantz says "Hey, dere's da chompy, I's gonna shoot it." (overhead and in chat); two more
    * and he shoots (ogre_longbow, the ogre arrow launch at height 96, sound 1452 range 10, the ogre arrow at the
    * bird); three more and "Rantz keeps missing the chompy bird..." with his "Grrr...de'ese arrows are rubbish.".
    * The quest moves to 40 with that line, whether the bait is eaten by then or not (README, "The demonstration").
@@ -734,7 +734,14 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (demonstrations.has(player)) return;
     const demo = { key: {}, player, npc };
     demonstrations.set(player, demo);
-    demoStep(demo, DEMO_STAGE_TICKS, () => {
+    let waited = false;
+    demoStep(demo, DEMO_STAGE_TICKS, function begin() {
+      if (hunt.isEating(npc) || waited) {
+        // The bait goes on the first tick it isn't eating (the hunt's task runs before this one); the show is one later.
+        waited = hunt.isEating(npc);
+        demoStep(demo, 1, begin);
+        return;
+      }
       if (quest.getStage(player) === STAGE_WAITING_CHOMPY) quest.setStage(player, STAGE_CHOMPY_MISSED);
       demoStep(demo, DEMO_SPEAK_TICKS, () => {
         const rantz = nearbyRantz(player);

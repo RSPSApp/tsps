@@ -188,6 +188,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
       remaining: [...baits.values()].filter(other => other.player === bait.player).length });
   }
 
+  function isEating(npc) { return birds.get(npc)?.eating >= 0; }
   function ownsBird(player, npc) { return birds.get(npc)?.player === player; }
   function removeBird(npc) { birds.delete(npc); }
   function ownsCarcass(player, npc) { return carcasses.get(npc)?.player === player; }
@@ -332,6 +333,6 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     task?.stop();
     task = null;
   }
-  return { CARCASS_TICKS: CARCASS_LIFETIME, place, ownsBird, removeBird, ownsCarcass, hasCarcass, trackCarcass, forgetCarcass, cleanup, shutdown,
+  return { CARCASS_TICKS: CARCASS_LIFETIME, place, isEating, ownsBird, removeBird, ownsCarcass, hasCarcass, trackCarcass, forgetCarcass, cleanup, shutdown,
     isLeaving: npc => npc?.hasFlag?.(LEAVING_FLAG) === true };
 };

@@ -104,6 +104,12 @@ for (const [arrives, eaten] of [[1, "before the quest is at 35"], [12, "before h
   });
 }
 
+test("a bird still eating eleven ticks after it landed: 35 the tick after the bait goes, and the rest as far apart as ever", async (t) => {
+  const at = demonstration(await lure(t), 7);
+  assert.ok(at.gone > 11 && at.gone < 16, `eaten at +${at.gone}`);
+  assert.deepEqual([at[35], at.shoots, at.misses, at[40]], [1, 7, 12, 12].map((n) => at.gone + n));
+});
+
 test("a bait that bursts as the bird lands: the show goes on and ends with the miss", async (t) => {
   const at = demonstration(await lure(t, 4));
   assert.ok(at.gone <= 1);

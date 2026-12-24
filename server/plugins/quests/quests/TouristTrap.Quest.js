@@ -4,6 +4,7 @@ const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { createCaptain } = require("../touristtrap/Captain.TouristTrap");
 const { createSlave, MALE_SLAVE_NPC_IDS } = require("../touristtrap/Slave.TouristTrap");
 const { createDart } = require("../touristtrap/Dart.TouristTrap");
+const { createTenti } = require("../touristtrap/Tenti.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -111,8 +112,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const UNVERSIONED_STAGES = Object.freeze({
     10: Stage.SLAVE_CLOTHES, 20: Stage.SHABIM_TASK, 22: Stage.SHABIM_TASK, 25: Stage.ANA_IN_BARREL,
   });
-  const SEARCHED_BOOKCASE_ATTRIBUTE = "the-tourist-trap:searched-bookcase";
-  const DISTRACTED_SIAD_ATTRIBUTE = "the-tourist-trap:distracted-siad";
   /** Only read, from older saves (migrateLegacyStage). */
   const SLAVE_TRADE_OFFERED_ATTRIBUTE = "the-tourist-trap:slave-trade-offered";
   /** Only read, from older saves (migrateLegacyStage). */
@@ -141,8 +140,6 @@ module.exports = function registerTouristTrapQuest(api) {
 
   const MINE_CAVE_IDS = new Set([ObjectIdentifiers.MINE_CAVE, ObjectIdentifiers.MINE_CAVE_2]);
   const MINE_CAVE_DIVIDER_X = 3282;
-  const BOOKCASE_OBJECT_ID = 2678;
-  const CHEST_OBJECT_ID = 2677;
   const TENT_ENTER_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-after-getting-permission";
   const TENT_EXIT_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-to-leave-the-tent";
   const CURTAIN_OPEN_SOUND = 59; // The cloth-door sound used by Doors.plugin.js.
@@ -192,20 +189,15 @@ module.exports = function registerTouristTrapQuest(api) {
   const GIVE_KEY_MESSAGE_ID = "hY0BOS";
   /** Ana's post-rescue reward branch completes the quest. */
   const COMPLETE_ACTION_ID = "ByiIGp";
-  /** Al Shabim gives the Bedabin copy of the gate key. */
-  const SHABIM_KEY_MESSAGE_ID = "pdpFAf";
   /** Al Shabim replaces a lost Bedabin key. */
   const SHABIM_REPLACEMENT_KEY_MESSAGE_ID = "AgNSAO";
   /** The escaping slave is caught and turns back into the male slave. */
   const ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID = "nxSDg3";
-  /** Captain Siad is rambling about sailing and is distracted. */
-  const SIAD_DISTRACTED_MESSAGE_ID = "HorYZZ";
   /** Canonical handover message shared by Talk-to and item use. */
   const PINEAPPLE_HANDOVER_MESSAGE_ID = "A30Q5M";
   const PINEAPPLE_HANDOVER_VARIANT = "the-quest-for-tenti-s-using-the-tenti-pineapple-on-the-guard-in-the-cave";
   /** First line of the deeper-mine guard conversation. */
   const GUARD_TALKED_MESSAGE_ID = "UW10f3";
-  const GUARD_PINEAPPLE_REQUEST_MESSAGE_ID = "CxRIlB";
   /** The two skill choice menus offer the same four skills. */
   const XP_CHOICE_SKILLS = new Map([
     ["fletching.", Skill.FLETCHING],
@@ -309,8 +301,7 @@ module.exports = function registerTouristTrapQuest(api) {
     const inventory = player.getInventory();
     const before = inventory.getAmount(itemId);
     if (inventory.getFreeSlots() < 1 && before === 0) {
-      player.getInventory().full?.();
-      player.sendMessage("Not enough space in your inventory.");
+      inventory.full();
       return false;
     }
     inventory.adds(itemId, amount);
@@ -538,7 +529,7 @@ module.exports = function registerTouristTrapQuest(api) {
     if (value.includes("missing the desert robe")) return !has(DESERT_ROBE_ITEM_ID);
     if (value.includes("missing the desert shirt")) return !has(DESERT_SHIRT_ITEM_ID);
     if (value.includes("missing the desert boots")) return !has(DESERT_BOOTS_ITEM_ID);
-    if (value.includes("seen the sailing book")) return !!player.getAttribute(SEARCHED_BOOKCASE_ATTRIBUTE);
+    if (value.includes("seen the sailing book")) return tenti.seenBookcase(player);
     if (value.includes("talked to al shabim about the plans")) return stageOf(player) >= Stage.SHABIM_TASK;
     if (value.includes("already had the key in the bank")) return false;
     if (value.includes("no inventory space") || value.includes("no free inventory")) {
@@ -568,18 +559,13 @@ module.exports = function registerTouristTrapQuest(api) {
       if (!held(player, WROUGHT_IRON_KEY_ITEM_ID)) giveReward(player, WROUGHT_IRON_KEY_ITEM_ID);
       return;
     }
-    if (stepId === SHABIM_KEY_MESSAGE_ID) {
-      if (npcId !== AL_SHABIM_NPC_ID) return;
-      if (held(player, BEDABIN_KEY_ITEM_ID)) {
-        advance(player, Stage.SHABIM_TASK);
-        return;
-      }
-      if (giveItem(player, BEDABIN_KEY_ITEM_ID)) advance(player, Stage.SHABIM_TASK);
-      return;
-    }
     if (stepId === SHABIM_REPLACEMENT_KEY_MESSAGE_ID) {
       if (npcId !== AL_SHABIM_NPC_ID) return;
-      if (!held(player, BEDABIN_KEY_ITEM_ID)) giveItem(player, BEDABIN_KEY_ITEM_ID);
+      // With no room for it, nor is he said to give it.
+      if (!held(player, BEDABIN_KEY_ITEM_ID) && !giveItem(player, BEDABIN_KEY_ITEM_ID)) {
+        event.handled = true;
+        event.end = true;
+      }
       return;
     }
     if (stepId === ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID) {
@@ -588,25 +574,9 @@ module.exports = function registerTouristTrapQuest(api) {
       applyVarbits(player);
       return;
     }
-    if (stepId === SIAD_DISTRACTED_MESSAGE_ID) {
-      if (npcId !== CAPTAIN_SIAD_NPC_ID) return;
-      // The bookcase's recording, tick 5687: a message box, worded and broken as live has it (the Wiki has "The Captain").
-      event.text = "The captain starts rambling on about his days as a salty sea dog. He<br>looks quite distracted...";
-      event.box = { statement: true };
-      if (!player.getAttribute(SEARCHED_BOOKCASE_ATTRIBUTE)) return;
-      player.setAttribute(DISTRACTED_SIAD_ATTRIBUTE, true);
-      advance(player, Stage.SHABIM_TASK);
-      return;
-    }
     if (stepId === GUARD_TALKED_MESSAGE_ID) {
       if (!MINE_GUARD_NPC_IDS.has(npcId)) return;
       if (stageOf(player) >= Stage.SLAVE_CLOTHES) advance(player, Stage.ENTERED_MINE);
-      return;
-    }
-    // The wink follows the pineapple request, not the player's later choice of exit route.
-    if (stepId === GUARD_PINEAPPLE_REQUEST_MESSAGE_ID) {
-      if (MINE_GUARD_NPC_IDS.has(npcId) && stageOf(player) >= Stage.SLAVE_CLOTHES
-        && stageOf(player) < Stage.PINEAPPLE_REQUESTED) advance(player, Stage.PINEAPPLE_REQUESTED);
       return;
     }
     if (stepId === PINEAPPLE_HANDOVER_MESSAGE_ID) {
@@ -642,13 +612,6 @@ module.exports = function registerTouristTrapQuest(api) {
     }
   }
 
-  function grantPlans(player) {
-    if (held(player, TECHNICAL_PLANS_ITEM_ID)) return true;
-    if (!giveItem(player, TECHNICAL_PLANS_ITEM_ID)) return false;
-    advance(player, Stage.HAS_PLANS);
-    return true;
-  }
-
   function handleNpcDeath(event) {
     const killer = event?.killer?.isPlayer?.() ? event.killer : null;
     if (!killer) return;
@@ -681,37 +644,6 @@ module.exports = function registerTouristTrapQuest(api) {
       { tele: spot(leaving ? WEST_CAVE_LANDING : EAST_CAVE_LANDING) }, { sound: CAVE_OUT_SOUND }, { fade: "in" }, { wait: 3 },
       { msg: `${leaving ? "... and" : "And"} emerge in a different part of this huge underground complex.` },
     ]);
-  }
-
-  function searchBookcase(event) {
-    const { player, objectId } = event;
-    if (objectId !== BOOKCASE_OBJECT_ID) return false;
-    event.handled = true;
-    if (stageOf(player) < Stage.SHABIM_TASK) return;
-    player.setAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, true);
-    // rsprox.com 8292afa5a81342a999bd711229848baf (rev 243) tick 5616: an item box with the book.
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, ItemIdentifiers.SAILING_BOOK, "You notice several books on the subject of sailing.")));
-  }
-
-  function openChest(event) {
-    const { player, objectId } = event;
-    if (objectId !== CHEST_OBJECT_ID) return false;
-    event.handled = true;
-    if (stageOf(player) < Stage.SHABIM_TASK) return;
-    if (!held(player, BEDABIN_KEY_ITEM_ID)) {
-      player.sendMessage("This chest needs a key to unlock it.");
-      return;
-    }
-    if (!player.getAttribute(DISTRACTED_SIAD_ATTRIBUTE)) {
-      player.sendMessage("The captain spots you before you manage to open the chest...");
-      return;
-    }
-    if (!player.getAttribute(SEARCHED_BOOKCASE_ATTRIBUTE)) {
-      player.sendMessage("You have not found anything to talk to the captain about.");
-      return;
-    }
-    if (grantPlans(player)) player.sendMessage("While the Captain's distracted, you quickly unlock the chest and take the plans.");
   }
 
   function readTechnicalPlans({ player }) {
@@ -995,11 +927,12 @@ module.exports = function registerTouristTrapQuest(api) {
       RETURNED: Stage.RETURNED, COMPLETE: Stage.COMPLETE,
     },
   });
+  const tenti = createTenti(api, { startTranscript, stageOf, advance, giveItem });
   const camp = createCamp(api, {
     ana,
     startTranscript, wearingSlaveClothes,
     isComplete: (player) => quest.isComplete(player),
-    isSiadDistracted: (player) => player.getAttribute(DISTRACTED_SIAD_ATTRIBUTE) === true || quest.isComplete(player),
+    isSiadDistracted: (player) => tenti.siadDistracted(player) || quest.isComplete(player),
     enteredCamp: (player) => { if (stageOf(player) < Stage.SHABIM_TASK) advance(player, Stage.ENTERED_CAMP); },
   });
 
@@ -1018,8 +951,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
   // PlayerSave restores registered keys only; retain this input until old saves migrate.
   api.persistAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
-  api.persistAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, false);
-  api.persistAttribute(DISTRACTED_SIAD_ATTRIBUTE, false);
   api.persistAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE, false);
   api.persistAttribute(TENT_PERMISSION_ATTRIBUTE, false);
   api.persistAttribute(XP_CHOICES_ATTRIBUTE, 0);
@@ -1031,6 +962,7 @@ module.exports = function registerTouristTrapQuest(api) {
   captain.attach();
   slave.attach();
   mineDoor.attach();
+  tenti.attach();
   dart.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
@@ -1048,8 +980,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDriverAgreement.bind(null, stageOf, advance, MINE_CART_DRIVER_NPC_ID, COINS_ITEM_ID));
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
-  api.onObjectInteraction("Bookcase", { Search: searchBookcase });
-  api.onObjectInteraction("Chest", { Open: openChest });
   api.onObjectInteraction("Barrel", { Search: searchBarrel, "Look-in": lookBarrel, "Look in": lookBarrel });
   api.onObjectInteraction("Wooden cart", { Search: searchWoodenCart });
   api.onItemOnNpc(handleItemOnNpc);

@@ -26,13 +26,52 @@ test("the crates lead to the basement without a look under the bed", async (t) =
   assert.deepEqual(descentMessages(f), []);
 });
 
+async function inspectReturn(f) {
+  await h.dispatch(f, { type: "object_option", id: CRATES[0], x: 1281, y: 3763, clickType: 1 });
+  for (let i = 0; i < 8 && !descentMessages(f).length; i++) h.tick(f);
+  assert.ok(f.player.getMovementQueue().isMovementBlocked());
+  assert.equal(busy(f), 1);
+}
+
+const busy = (f) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 12393).at(-1)?.args[1];
+const tile = (at) => [at.getX(), at.getY()];
+
 test("after the research notes the crates lead straight to Fullore", async (t) => {
   const f = actor(t, 106);
-  await h.clickObject(f, ...CRATES);
-  assert.ok(y(f) > 10000);
+  await inspectReturn(f);
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f.player.getLocation()), [1185, 10265]);
+  h.ticks(f, 2);
+  for (const x of [1186, 1187, 1188]) {
+    await f.connection.dispatch([{ type: "move", worldX: 1184, worldY: 10265, modifierFlags: 0, run: true }]);
+    h.tick(f);
+    assert.deepEqual(tile(f.player.getLocation()), [x, 10265]);
+  }
+  h.tick(f);
+  assert.deepEqual(tile(f.player.getPositionToFace()), [1188, 10263]);
+  h.tick(f);
+  assert.equal(h.shown(f)?.text ?? "", "");
+  h.tick(f);
   assert.equal(h.stage(f), 106);
   assert.deepEqual(descentMessages(f), [[h.core.ChatType.SPAM, "You climb through the hidden trapdoor."]]);
   assert.deepEqual(h.shown(f), { who: "Commander Fullore", text: "You're back.", npcId: 10923 });
+  await h.converse(f, async () => {});
+  assert.equal(h.stage(f), 110);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(busy(f), 0);
+});
+
+test("leaving the return scene cancels the walk and restores controls", async (t) => {
+  const f = actor(t, 106);
+  await inspectReturn(f);
+  h.ticks(f, 3);
+  f.player.moveTo(new h.core.Location(1300, 3762, 0));
+  h.ticks(f, 10);
+  assert.deepEqual(tile(f.player.getLocation()), [1300, 3762]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(busy(f), 0);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 106);
 });
 
 test("Leave it alone keeps the player in the shack", async (t) => {

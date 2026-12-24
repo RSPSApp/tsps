@@ -106,7 +106,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
-  const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const VARBIT_BUSY = 12393;
+  const FULLORE_RETURN = "fullore-return";
+  const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -1990,17 +1994,63 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.sendMessage("The trapdoor is locked.");
       return;
     }
+    if (returning) return returnToFullore(player);
     player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
-    if (returning) {
-      // Only the return has a filtered descent message (rsprox 243/970867 ticks 8382-8396).
-      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
-      const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
-      play(player, fullore, fulloreVariant(player, fullore));
-      return;
-    }
     if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
     // Interrupted attempts can re-inspect the crates until Orson has been revealed (I2Qmi5 sets 84).
     play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+  }
+
+  /** From Inspect to "You're back." (rsprox 243/970867 ticks 8386-8396), with no further click. */
+  function returnToFullore(player) {
+    if (Scenes.get(player)) return;
+    const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
+    const variant = fulloreVariant(player, fullore);
+    const bounds = [SHACK_ZONE, BASEMENT_ZONE].map(({ minX, maxX, minY, maxY }) => [minX, maxX, minY, maxY, 0]);
+    const scene = Scenes.open(player, FULLORE_RETURN, bounds, {
+      beforeEnd() {
+        Scenes.closeFade(player);
+        const sender = player.getPacketSender();
+        sender.sendVarbit(VARBIT_BUSY, 0);
+        // The funeral continues the same transcript. Only close the chat on interruption.
+        if (stageOf(player) < STAGE_HOUSES) {
+          const chat = sender.getChatboxGroupId();
+          if (chat >= 0) sender.closeInterface(chat);
+          player.getDialogueManager().reset();
+        }
+      },
+    });
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1).sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
+    Scenes.controls(player, true);
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 2, () => {
+      Scenes.controls(player, true, true);
+      Scenes.place(player, [1185, 10265, 0]);
+      Scenes.face(player, [1187, 10265]);
+      Scenes.actor(scene, fullore, [1188, 10263, 0], [1188, 10265]);
+    });
+    Scenes.later(scene, 4, () => Scenes.camera(player, [1183, 10264, 390], [1190, 10264, 290]));
+    const queue = player.getMovementQueue();
+    for (let step = 0; step < 3; step++) {
+      Scenes.later(scene, 5 + step, () => {
+        if (!step) Scenes.fade(player, false);
+        queue.reset().setBlockMovement(false);
+        Scenes.walk(player, [1186 + step, 10265, 0]);
+      });
+    }
+    Scenes.later(scene, 8, () => {
+      queue.reset().setBlockMovement(true);
+      Scenes.face(player, [1188, 10263]);
+    });
+    Scenes.later(scene, 10, () => {
+      play(player, fullore, variant);
+      function waitForFuneral() {
+        if (stageOf(player) >= STAGE_HOUSES || !Scenes.chatOpen(player)) Scenes.end(player, false);
+        else Scenes.later(scene, 1, waitForFuneral);
+      }
+      Scenes.later(scene, 1, waitForFuneral);
+    });
   }
 
   function openTempleDoor(player) {
@@ -2778,6 +2828,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     onReward: grantReward,
   });
 
+  holdSceneClicks(api, returningToFullore, (player) => Scenes.end(player, false));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleTalk);

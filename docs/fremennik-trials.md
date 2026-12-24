@@ -504,7 +504,9 @@ Wiki only / Ours:
 - Ours: leaving the arena any other way (teleport) or logging out removes Koschei; the trial stays
   retryable and he comes back in form 1. A logout during the pass keeps the vote and restores HP.
 - Ours: the hut ladder before accepting the trial does nothing (no capture, no data line).
-- Not covered: raw sardine on Thorvald (data 57ztwd), the blade's wield restriction (Tv25ZW),
+- A raw sardine used on Thorvald while his trial runs: "I was only joking about the raw sardines
+  outerlander." (data 57ztwd).
+- Not covered: the blade's wield restriction (Tv25ZW),
   attacking another player's Koschei (owner-only NPCs are invisible to others), music.
 
 Data gaps for osrsreboxed-db (The Fremennik Trials):

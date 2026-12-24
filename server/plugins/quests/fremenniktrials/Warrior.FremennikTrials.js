@@ -141,6 +141,8 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     4: ["the-council-members-peer-the-seer-during-the-fight-fourth-phase", "Liuu-2"],
   };
   const V_FOURTH = FORM_LINES[4][0];
+  /** A raw sardine used on him while his trial runs, after his joke about five of them (Wiki transcript). */
+  const STEP_SARDINE = "57ztwd";
   const STEP_REFUSE = "YSTKi0";
   const STEP_ENTERED = "U98HqS";
   const STEP_TIMEOUT_A = "MeGDzT";
@@ -642,6 +644,14 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     return null;
   }
 
+  /** Wiki (transcript): a raw sardine used on Thorvald while his trial runs. */
+  function sardineOnThorvald(event) {
+    const { player, itemId } = event;
+    const npcId = event.npcId ?? event.target?.getId?.();
+    if (itemId !== I.RAW_SARDINE || !THORVALD.has(npcId) || ctx.trialState(player, T.WARRIOR) !== 1) return;
+    event.handled = ctx.play(player, npcId, V_AGAIN, () => conditionSteps(V_AGAIN, STEP_SARDINE)) !== false;
+  }
+
   /** Old saves: a done message step that plays still passes the trial (as the old plugin did). */
   function passStep({ player }) {
     ctx.completeTrial(player, T.WARRIOR);
@@ -673,6 +683,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   ctx.line(shapeLine);
   api.registerArea(new WarriorArena([new Boundary(ARENA.minX, ARENA.maxX, ARENA.minY, ARENA.maxY, ARENA.z)]));
   api.onCustomEvent("ladders:climb", claimLadder);
+  api.onItemOnNpc(sardineOnThorvald);
   api.onNpcBeforeDeath(koscheiBeforeDeath);
   api.onPlayerHitModify(koscheiHitLands);
   api.onPlayerBeforeDeath(playerBeforeDeath);

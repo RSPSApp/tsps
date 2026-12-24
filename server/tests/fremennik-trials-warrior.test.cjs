@@ -516,3 +516,16 @@ test("a player moved out while kneeling keeps the vote, is let go and is not pul
   assert.equal(koschei(f), undefined);
   assert.equal(trial(f), 2);
 });
+
+test("a raw sardine used on Thorvald during his trial: he was only joking (Wiki transcript)", async (t) => {
+  const f = actor(t, { items: [core.ItemIdentifiers.RAW_SARDINE] });
+  const at = f.player.getLocation();
+  const npc = core.NPC.create(THORVALD, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const slot = f.player.getInventory().getSlotForItemId(core.ItemIdentifiers.RAW_SARDINE);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId: core.ItemIdentifiers.RAW_SARDINE, slot, widgetId: core.Inventory.INTERFACE_ID << 16 }]);
+  for (let i = 0; i < 10 && !shown(f); i++) tick(f);
+  assert.equal(shown(f), "I was only joking about the raw sardines outerlander.");
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.RAW_SARDINE), 1);
+});

@@ -46,16 +46,11 @@ const KRYSTILIA = 7;
 const KONAR = masterIdOf("Konar quo Maten");
 assert.ok(KONAR, "Konar quo Maten is a master in slayer-masters.json");
 /**
- * Tasks the world currently has no counting spawns for (gap report §1.2: the Poison Waste
- * spawns do not exist in the dumper's data yet). Asserted as a known list: when the spawn
- * data gains them, remove the rows from here and the placement test starts covering them.
+ * Tasks the world has no counting spawns for, as "<master> <monster>". Asserted as a known list: when
+ * the spawn data gains them, remove the rows from here and the placement test starts covering them.
+ * None since the Poison Waste Dungeon has its warped creatures.
  */
-const KNOWN_NO_PLACEMENT = new Set([
-  "Chaeldar Warped creatures",
-  "Duradel Warped creatures",
-  "Konar quo Maten Warped creatures",
-  "Steve Warped creatures",
-]);
+const KNOWN_NO_PLACEMENT = new Set([]);
 
 let core;
 let Data;

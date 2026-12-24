@@ -75,7 +75,8 @@ const VARBITS = Object.freeze([
   [2559, (player) => player.getAttribute(STUDENT_TEDDY_ATTRIBUTE) === true], // itdigsiteteddy
   // The Varrock Museum's cases (locs 12232/12233) stand empty until the finds are in them.
   [3643, (player) => stageOf(player) >= STAGE.COMPLETE], // vm_digsite_tablet
-  [3644, (player) => stageOf(player) >= STAGE.COMPLETE], // vm_digsite_talisman
+  // Filled as Terry takes the talisman: varp 1011 goes 0 to 2 there (rsprox.com f363cd11 tick 3469).
+  [3644, (player) => stageOf(player) >= STAGE.COMPLETE || player.getAttribute(EXPERT_LETTER_ATTRIBUTE) === true], // vm_digsite_talisman
 ]);
 
 const shared = { api: null, core: null, quest: null };

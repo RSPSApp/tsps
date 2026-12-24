@@ -13,6 +13,8 @@ const STAMPED = "quest.the_dig_site.letter_stamped";
 const GREEN = 3632, ORANGE = 3633, PURPLE = 3634;
 const TEDDY = 673, SKULL = 671, CUP = 672, UNCUT_OPAL = 1625, OPAL = 1609;
 const STUDENT = (item) => `quest.the_dig_site.student.${item}`;
+const TERRY = 3639, DOUG = 3629, TALISMAN = 681, ROPE = 954;
+const MUSEUM_TALISMAN = 3644, MUSEUM_TABLET = 3643;
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -250,4 +252,14 @@ test("the workman's pocket names each find, the skull in a box (f363cd11 t1166-1
       assert.deepEqual(boxItem(f), [SKULL, 400]);
     } else assert.equal(said(f)[2], lines[item]);
   }
+});
+
+test("the museum's talisman case fills as Terry takes it (f363cd11 t3469: varp 1011 goes 0 to 2)", async (t) => {
+  const f = actor(t, { stage: 5, items: [TALISMAN] });
+  await h.talk(f, beside(f, TERRY, EXAM_CENTRE));
+  await until(f, "You obviously have a keen eye.");
+  assert.deepEqual([bit(f, MUSEUM_TALISMAN), bit(f, MUSEUM_TABLET)], [0, 0]);
+  await h.continueLine(f);
+  assert.deepEqual(said(f), ["The expert hands you a letter."]);
+  assert.deepEqual([bit(f, MUSEUM_TALISMAN), bit(f, MUSEUM_TABLET)], [1, 0]);
 });

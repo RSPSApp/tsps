@@ -147,6 +147,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
+  const THURGO_IRON_BAR_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-being-asked-for-an-iron-bar";
+  const THURGO_REPAIR_OPTION = "Can you repair that axe now?";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
   const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
   const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
@@ -857,6 +859,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     if (npcId === THURGO_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+      // He has had his pie and waits for the iron bar: no second pie (Wiki transcript).
+      const unrepaired = hasItem(player, AXE_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
+      if (unrepaired && flag(player, PIE_ATTRIBUTE)) return THURGO_IRON_BAR_VARIANT;
       const repairable =
         hasItem(player, AXE_ITEM) || hasItem(player, AXE_SHARPENED_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
       if (repairable) return THURGO_AXE_VARIANT;
@@ -1035,8 +1040,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "lHXWsz":
         return hasModelBit(player, MODEL_AXE) || stageOf(player) >= STAGE_CONSORTIUM;
       case "xlM8LZ":
+      case "NUr5wo":
         return !hasItem(player, IRON_BAR_ITEM);
       case "stP52K":
+      case "__w9gF":
         return hasItem(player, IRON_BAR_ITEM);
       case "WfgzWH":
       case "UH-MbK":
@@ -1361,13 +1368,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return index === -1 ? null : steps.slice(index + 1);
   }
 
-  function transcriptTailAfter(steps, stepId) {
+  function transcriptTailAfter(steps, stepId, { inclusive = false } = {}) {
     if (!Array.isArray(steps)) return null;
     for (let index = 0; index < steps.length; index++) {
       const step = steps[index];
-      if (step?.id === stepId) return steps.slice(index + 1);
+      if (step?.id === stepId) return steps.slice(inclusive ? index : index + 1);
       for (const branch of [step?.steps, ...(step?.options ?? []).map((option) => option.steps)]) {
-        const tail = transcriptTailAfter(branch, stepId);
+        const tail = transcriptTailAfter(branch, stepId, { inclusive });
         if (tail) return tail;
       }
     }
@@ -1796,9 +1803,28 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return true;
   }
 
+  /**
+   * Thurgo with the iron bar: "Hand me the axe and I'll get to work." ends in a wiki {{tact|above}} whose target
+   * the dump lost (rr8NT0). It goes on as the first conversation does after that line, from the repair itself.
+   */
+  function thurgoRepairSteps() {
+    const variants = loadTranscripts(api)[PAGE]?.variants;
+    const repair = transcriptTailAfter(variants?.[THURGO_AXE_VARIANT], "zNGGt4", { inclusive: true });
+    const own = findOptionSteps(variants?.[THURGO_IRON_BAR_VARIANT], THURGO_REPAIR_OPTION);
+    if (!repair || !own) return null;
+    const join = (steps) => steps.map((step) => step.id === "rr8NT0" ? { ...step, steps: repair }
+      : Array.isArray(step.steps) ? { ...step, steps: join(step.steps) } : step);
+    return join(own);
+  }
+
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (npcId === THURGO_NPC_ID && option === THURGO_REPAIR_OPTION) {
+      const steps = thurgoRepairSteps();
+      if (steps) event.steps = steps;
+      return;
+    }
     if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
       event.steps = secretaryAnswer(npcId, option);
       return;

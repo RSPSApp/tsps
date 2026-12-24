@@ -30,7 +30,8 @@ music and gets some on teleporting away.
 A song that is due waits while a window or a talk is open. a3ea7b13 is moved to another square at tick 2725 with the
 scroll up and has its song at 2739, on the tick the scroll closes. bddf4815 (Horror from the Deep) is moved at 2552, goes
 from the scroll into a talk at 2614, teleports out of that at 2618 and has the square's song at 2621.
-`PlayerSession.silenceMusic` is for any scene that ends this way. A song a plugin starts in the silence plays on.
+`PlayerSession.silenceMusic` is for any scene that ends this way. A song a plugin starts in the silence plays on. Only the
+music waits: an area entered meanwhile unlocks its tracks at once.
 
 ## The rating box
 
@@ -39,7 +40,8 @@ highest?", the numbers (983:5 to 10), "Don't ask me this again" (983:11) and Clo
 cache's quest table (580bbfa5 tick 17271: 13, Client of Kourend).
 
 - **Closing** the box closes the scroll and the other way round (ec0ac4a8 tick 5024), and walking away closes both.
-  A number closes them too (client script 3738).
+  A number closes them too (client script 3738). The official client sends IF_CLOSE first and the button second: the button
+  counts within a tick of it, once, and closes no other window.
 - **A quest that goes on** once its scroll is closed goes on after either button. A new one uses
   `afterCompletionScroll(player, run)` (`QuestRuntime.js`), or it takes the chatbox from the box.
 - **"Don't ask me this again"** is All Settings' "Show quest rating prompts" ([settings](settings.md)). The box stays

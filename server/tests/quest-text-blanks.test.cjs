@@ -5,10 +5,10 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const HOUSE = [2918, 3558, 0], COLONY = [2354, 3683, 0];
+const SHOP = [3193, 3406, 0], HOUSE = [2918, 3558, 0], COLONY = [2354, 3683, 0];
 let I, N, Equipment;
 before(async () => {
-  await h.setup([HOUSE, COLONY], { definitions: true });
+  await h.setup([SHOP, HOUSE, COLONY], { definitions: true });
   I = h.core.ItemIdentifiers; N = h.core.NpcIdentifiers; Equipment = h.core.Equipment;
 });
 after(() => h.teardown());
@@ -37,3 +37,25 @@ test("Herman Caranos names the player's own quest points", async (t) => {
   assert.ok(lines.some((line) => line.includes("123 Quest Points is really rather a lot")), JSON.stringify(lines));
   noBlanks(lines);
 });
+
+for (const [button, name] of [[2, "Nurse"], [3, "Doctor"], [null, "cancel"]]) {
+  test(`Apothecary hat picker - ${name}`, async (t) => {
+    h.key = "a_tail_of_two_cats";
+    const f = h.actor(t, { stage: 30, at: SHOP, done: ["gertrudes_cat", "ictlharins_little_helper"] });
+    const npc = h.spawn(f, N.APOTHECARY, [3194, 3406, 0]);
+    const before = await h.converse(f, () => h.talk(f, npc), ["Talk about A Tail of Two Cats."]);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 140, JSON.stringify(before));
+    const inventory = f.player.getInventory();
+    assert.equal(h.stage(f), 30);
+    assert.ok(!inventory.contains(I.NURSE_HAT) && !inventory.contains(I.DOCTORS_HAT));
+    if (!button) await h.dispatch(f, { type: "move", worldX: 3193, worldY: 3405, modifierFlags: 0 });
+    const lines = await h.converse(f, () => h.dispatch(f, {
+      type: "dialogue_continue", widgetId: (140 << 16) | (button ?? 2), childIndex: -1,
+    }));
+    assert.equal(h.stage(f), button ? 40 : 30);
+    assert.equal(inventory.contains(I.NURSE_HAT), button === 2);
+    assert.equal(inventory.contains(I.DOCTORS_HAT), button === 3);
+    if (button) assert.ok(lines.some((line) => line.includes(`I always wanted to be a ${name}!`)), JSON.stringify(lines));
+    noBlanks(lines);
+  });
+}

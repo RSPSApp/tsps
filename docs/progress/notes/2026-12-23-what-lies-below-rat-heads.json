@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: Rat Burgiss's talk after the quest (rsprox.net 3172 ticks 1989-1994, again 2084-2089), Anna Jones's talk after the dig (rsprox.net 3221 ticks 1908-1912), Zaff's two lines about battlestaves (rsprox.net 3216 ticks 1286-1287) and the player's answer as the tunnel opens (rsprox.com 28f8b7c0 tick 1388, 71635062 tick 1433) have live's chat heads instead of the default one. Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/chathead-animations.json",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

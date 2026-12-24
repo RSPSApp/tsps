@@ -39632,66 +39632,376 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:992",
+              "varbit:9654",
               "text:What Lies Below"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "59311df19aab0cee155f447ae0a524aea58172bf",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/what-lies-below/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:What Lies Below places the summon message at \"less than 5 hitpoints\" (What Lies Below/Quick guide: \"2 hitpoints or less\"); live recordings (rsprox.com 3250b988 t17089, 38f9b57f t2207, e091c3bf t1750, fe9462fb t5995, 4a6117eb t2290, 71635062 t2247) send it on the attack tick whose hit leaves King Roald on 1 hitpoint, before that hit lands (38f9b57f t2204 left him on 3 without a message; 71635062 t2247 sent it from 13 hitpoints).",
+              "OSRS Wiki Transcript:What Lies Below lists Surok's \"Now I am ready to use the spell to create all the gold...\" only under \"Is it a BIG secret?\"; live recordings (rsprox.com 3250b988 t15872, 38f9b57f t745) send it after \"Go on, then!\" as well."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising What Lies Below core flows, refusal/failure states, and logout/recovery edge cases."
+                "Try to start What Lies Below without 35 Runecraft or Rune Mysteries.",
+                "Open the quest journal at every stage and after completion.",
+                "Operate the beacon ring while King Roald has 5 or more hitpoints, at 2 to 4 hitpoints, and on the summon-message tick while the lethal-to-1 hit is still in flight.",
+                "Leave the King Roald fight by its door, die in the fight, and log out in the fight.",
+                "Provoke Surok before speaking to Zaff, and search the history bookcase again after taking the book.",
+                "Lose the folder, the letters, the wand and the beacon ring, and ask for each replacement; check unrecorded optional and post-quest talks."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/what-lies-below/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3250b9889ded4cc6aeac858add7d569b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 992 (varbit 3523): 10 on start (t15268), folder pages 1-5 in varbit 3525 (t15547-15566), 20, 25 and 30 on hand-in (t15672, t15693, t15710), 40, 45 and 50 at Surok (t15829-15903), 55 at the altar (t16238), 60 (t16355), 70, 71, 72 and 80 with Rat (t16568-16642), 81 and 110 with Zaff (t16798, t16829), 115 and 120 at the arrest (t16940, t16971), 140 as Surok is sealed (t17147), 150 with the reward (t17373). The dig sets varbits 3524 and 3529 (t16088); varbit 9654 becomes 1 with stage 80."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=15200&to=17375"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 992: 10 (t258), folder pages 1-5 in varbit 3525 (t363-471), 20, 25 and 30 (t576-605), 40, 45 and 50 (t707-770), 55 (t1380), 60, 70, 71 and 72 (t1514-1705), 80 (t1713), 81 (t1796), 110 (t1822), 115 (t2105), 120 (t2132), 140 (t2262), 150 (t2419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=220&to=2284"
+                  },
+                  {
+                    "id": "1636",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 9654 (surok_vis) switches to 2 together with Defender of Varrock stage 38 (varbit 9655) at t3534."
+                    ]
+                  },
+                  {
+                    "id": "3172",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-22",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Login with What Lies Below complete (150) and Defender of Varrock complete (56) carries varbit 9654 = 2."
+                    ]
+                  },
+                  {
+                    "id": "482",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-14",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Login after Defender of Varrock / While Guthix Sleeps carries varbit 9654 = 2."
+                    ]
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Live passes through transient stage 46 on one tick between 45 and 50 (rsprox.com 3250b988 t15903, 38f9b57f t770); this server steps directly from 45 to 50.",
+                  "Refused quest start for missing 35 Runecraft or Rune Mysteries: no public recording found.",
+                  "Shared quest/recent-quest/completion varps (6230-6239, 904) and busy varbit 12393 are outside this quest's plugin."
+                ],
+                "notes": "Varp 992 stage values (varbit 3523: 10, 20, 25, 30, 40, 45, 50, 55, 60, 70, 71, 72, 80, 81, 110, 115, 120, 140, 150), folder pages (varbit 3525), statue/portal tunnel bits (varbits 3524 and 3529) and Surok's visibility (varbit 9654: 0 before stage 80, 1 from stage 80, 2 from Defender of Varrock stage 38 onward) match rsprox.com 3250b988 (t15200-17375), 38f9b57f (t220-2419) and rsprox.net 1636 (t3534), 3172 and 482. Requirements (35 Runecraft and Rune Mysteries) follow the Wiki."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/what-lies-below/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3250b9889ded4cc6aeac858add7d569b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Mainline talks from Rat's start through completion with chat-head animations; Surok's \"Now I am ready to use the spell to create all the gold...\" after \"Go on, then!\" (t15872)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=15200&to=17375"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Mainline talks from start through arrest; Surok's gold line after \"Go on, then!\" (t745) and alternate \"Never you mind! It's a secret!\" wording (t717, t724)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=220&to=2284"
+                  },
+                  {
+                    "id": "rsprox.com:28f8b7c0bb8848fdbacb6ba8bd36f79b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Player's reply as the statue tunnel opens (\"Right, well, I better see what's down there, then.\") with chat head 567 (t1388)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28f8b7c0bb8848fdbacb6ba8bd36f79b/?from=1380&to=2240"
+                  },
+                  {
+                    "id": "rsprox.com:7163506215184c7791fe1260e0b33295",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Player's reply as the statue tunnel opens with chat head 567 (t1433)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7163506215184c7791fe1260e0b33295/?from=1425&to=2330"
+                  },
+                  {
+                    "id": "3172",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-22",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Rat Burgiss post-quest dialogue chat heads 567, 569, 554, 591, 568, 567 (t1989-1994 and t2084-2089)."
+                    ]
+                  },
+                  {
+                    "id": "3221",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-04",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Anna Jones post-dig dialogue chat heads 567, 554, 613, 588 (t1908-1912)."
+                    ]
+                  },
+                  {
+                    "id": "3216",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zaff post-quest battlestaves dialogue chat heads 554, 593 (t1286-1287)."
+                    ]
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Lost-item replacement talks, Surok throwing the player out before Zaff, optional/side-branch dialogue lines and their chat heads (about 290 of the page's lines, on default head 589): no public recording found.",
+                  "In rsprox.com 38f9b57f alone Surok says \"Never you mind! It's a secret!\" (t717) and \"...let you in on a secret, if you like?\" (t724); the other recordings match the kept Wiki transcript wording."
+                ],
+                "notes": "Mainline talks from Rat's start through completion, Surok's gold-spell line after \"Go on, then!\" as well as \"Is it a BIG secret?\" (3250b988 t15872, 38f9b57f t745), the player's tunnel-opening reply (28f8b7c0 t1388, 71635062 t1433), and post-quest talks with Rat (rsprox.net 3172 t1989-1994, t2084-2089), Anna after the dig (rsprox.net 3221 t1908-1912) and Zaff about battlestaves (rsprox.net 3216 t1286-1287) match the recorded words and chat-head animations."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/what-lies-below/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3250b9889ded4cc6aeac858add7d569b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Statue dig (t16068-16088), Chaos Altar wand infusion (t16236-16241), King Roald fight from \"Uh oh!\" (t16994), 25-tick shouts (t17019, t17044), summon message (t17089), beacon ring (t17094), Surok teleport attempt (t17131), library lighting up after 2 ticks behind continue box (t17160-17162)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=16060&to=17170"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fight from \"Uh oh!\" (t2159), King left on 3 HP without message (t2204), summon message on attack tick (t2207), 74 total damage then 0 hit (t2209-2214), beacon ring (t2215), Surok teleport attempt (t2249), light return after 6 ticks (t2274-2280)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2132&to=2284"
+                  },
+                  {
+                    "id": "rsprox.com:e091c3bf9367492eb886d2d1355a297e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Attack King Roald over \"Uh oh!\" (t1709-1711), minimap off t1691-1830, summon message on attack tick (t1750) before hit (t1752), 0 hits on 1 HP (t1757-1767), tabs/minimap/camera/controls return with light at t1830."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e091c3bf9367492eb886d2d1355a297e/?from=1690&to=1840"
+                  },
+                  {
+                    "id": "rsprox.com:4a6117ebb0944aeb8ee1dba0a96257e7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fight from \"Uh oh!\" (t2253), summon message on attack tick (t2290) before hit (t2292), beacon ring (t2296), King shout during Zaff's cure (t2303), Surok teleport attempt (t2332), light return after 2 ticks (t2363-2365)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4a6117ebb0944aeb8ee1dba0a96257e7/?from=2236&to=2430"
+                  },
+                  {
+                    "id": "rsprox.com:fe9462fb57a747cdbbe5fff686fa6cdc",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 494",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fight from \"Uh oh!\" (t5943), 25-tick shouts (t5968, t5993), summon message on attack tick (t5995) before hit (t5997), 0 hit (t6000), beacon ring (t6001), Surok teleport attempt (t6036)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fe9462fb57a747cdbbe5fff686fa6cdc/?from=5900&to=6070"
+                  },
+                  {
+                    "id": "rsprox.com:28f8b7c0bb8848fdbacb6ba8bd36f79b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King shout during Zaff's cure (t2185), minimap off t2117-2235, light return after 2 ticks (t2233-2235)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28f8b7c0bb8848fdbacb6ba8bd36f79b/?from=2115&to=2240"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King shout during Zaff's cure (t12670), minimap off t12602-12755, light return after 2 ticks (t12753-12755)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=12655&to=12690"
+                  },
+                  {
+                    "id": "rsprox.com:7163506215184c7791fe1260e0b33295",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Summon message at t2247 while King is on 13 HP before 12-damage hit lands at t2248; minimap off t2193-2325; light return after 1 tick (t2324-2325)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7163506215184c7791fe1260e0b33295/?from=2190&to=2330"
+                  },
+                  {
+                    "id": "1636",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Surok disappears from Varrock Palace Library (varbit 9654 = 2) with Defender of Varrock stage 38 at t3534."
+                    ]
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Leaving halfway during the dig, tunnel climb, pre-fight fade, Zaff's cure or retreat, or post-seal dark (death, teleport, logout, forced move): our choice, where a death or teleport under way runs its course first, an open line of the scene closes with it, and a move within the fight's own copy in the post-seal dark also ends the scene; no public recording found.",
+                  "Library light-return delay after map rebuild varies by client load on live (1 tick in 71635062, 6 in 38f9b57f, 2 in the other six); fixed at 2 ticks here.",
+                  "Operating the beacon ring on the summon-message tick while the lethal-to-1 hit is still in flight drops in-flight hits, and once it is operated nothing can hit him, a thrall included (our choice; every public recording operates the ring at least 5 ticks later); operating it at 2-4 hitpoints still cures him (Wiki threshold < 5; uncontradicted by recordings).",
+                  "Beacon ring used too soon (>= 5 hitpoints without message), leaving the fight by its door, dying or logging out in the fight, Surok throwing the player out before Zaff, history bookcase repeat search, and Arceuus thrall hits in this fight: no public recording found.",
+                  "Shared/engine cutscene packets not sent here: hidelocops, varbit 4606 (fov_clamp), varbit 18141, areasounds_override (varps 5588 and 5589), minimap_toggle, camera-shake resets, and the opponent health bar (varps 1682-1683, interface 303)."
+                ],
+                "notes": "The statue dig (+9, +12, +17 ticks, 3250b988 t16068-16088), Chaos Altar wand infusion (t16236-16241), instanced King Roald fight waiting for \"Uh oh! King Roald looks evil!\" to be continued or closed by a click such as Attack (e091c3bf t1709-1711), minimap off through the fight (varbit 6719 = 2 across all eight rsprox.com recordings), 25-tick King shouts from \"Uh oh!\" including during Zaff's cure (3250b988 t16994-17044, 38f9b57f t2159-2209, 4a6117eb t2303, 28f8b7c0 t2185, 5d4fad13 t12670), summon message on the attack tick leaving King Roald on 1 hitpoint before it lands (3250b988 t17089, 38f9b57f t2207, e091c3bf t1750, fe9462fb t5995, 4a6117eb t2290, 71635062 t2247), hits capped at 1 hitpoint and 0 without Hitpoints XP thereafter (38f9b57f t2207-2214, e091c3bf t1750-1767), Zaff's cure (1/4/7/9/11/14 ticks), Surok's teleport attempt 10 ticks after Zaff's threat is continued (9 ticks after Zaff's first step, all eight rsprox.com recordings), library lighting up behind \"The room grows dark again...\" with its continue while tabs, minimap, camera and controls return together (3250b988 t17160-17162, e091c3bf t1828-1830), and Surok leaving the library in Defender of Varrock (rsprox.net 1636 t3534) match live."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/what-lies-below/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3250b9889ded4cc6aeac858add7d569b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Completion scroll: four reward lines, 1 quest point, 8,000 Runecraft XP, 2,000 Defence XP, beacon ring (11014) at zoom 400 and position [78, 128], jingle 152 (t17373)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=17370&to=17375"
+                  },
+                  {
+                    "id": "rsprox.com:38f9b57f0467402589c594a3266f8584",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Completion scroll at t2419 matches zoom 400, position [78, 128], jingle 152 and reward lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2415&to=2422"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Quest journal entries at every stage and after completion: no public recording found.",
+                  "Shared completion-tick packets outside this quest's plugin: scripts 5931, 4871, 917 and 2379, silence track 147, run energy refill, varp 456, and the quest rating prompt (varp 6239, interface 983, from late revision 242 e.g. fe9462fb t6322)."
+                ],
+                "notes": "Completion scroll four reward lines, 1 quest point, 8,000 Runecraft XP, 2,000 Defence XP, beacon ring item 11014 at zoom 400 and position [78, 128], and completion jingle 152 match all eight normal-world rsprox.com recordings (e.g. 3250b988 t17373, 38f9b57f t2419)."
               }
             ]
           }

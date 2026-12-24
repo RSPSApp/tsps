@@ -1,6 +1,7 @@
 const { actionExperience } = require("./SkillActions");
 const { LAST_SLIDE_ATTRIBUTE } = require("./agility/Constants.Agility");
 const ObstacleRunner = require("./agility/ObstacleRunner.Agility");
+const MithGrapple = require("./agility/MithGrapple.Agility");
 const { COURSES } = require("./agility/courses/Courses.Agility");
 const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
 const { SHORTCUTS } = require("./agility/shortcuts/Shortcuts.Agility");
@@ -857,7 +858,13 @@ function attemptObstacle(player, context, entry) {
   if (startMessage) {
     ObstacleRunner.sendMessage(player, startMessage);
   }
-  ObstacleRunner.run(context, steps, {
+  // The grapple may break as it is untied: where a script's steps say (`context.untieGrapple`), or as the crossing ends.
+  let untied = obstacle.method !== "grapple";
+  const untieGrapple = () => {
+    if (!untied) MithGrapple.untie(core, player);
+    untied = true;
+  };
+  ObstacleRunner.run({ ...context, untieGrapple }, steps, {
     render: success ? obstacle.render : fail?.render ?? obstacle.render,
     // Course obstacles, and shortcuts whose entry says `busy` (captured with BUSY on).
     busyVarbit: obstacle.course != null || obstacle.busy === true,
@@ -868,6 +875,7 @@ function attemptObstacle(player, context, entry) {
       if (!completed) obstacle.onCancel?.(player);
       finishObstacle(player, obstacle, success, completed, fail, lapStart);
       if (completed && success) {
+        untieGrapple();
         // A shortcut's own name (agility-shortcuts.json's, "Stepping stone (Shilo Village)"); a course obstacle has none.
         const event = { player, objectId, location: context.obj, shortcut: obstacle.course ? null : obstacle.name ?? null };
         if (obstacle.method) event.method = obstacle.method;

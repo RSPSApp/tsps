@@ -52,6 +52,18 @@ test('first-roar lightning tells use the recorded west/east regions and preserve
   h.move([2076, 6378]); h.step(7);
   assert.deepEqual([...h.fight.hazards.objects.values()].map(o => o.getFace()), [3,3,3]);
 });
+test('a smoke boulder that lands on the player shoves them off its tile (Wiki strategy page)', t => {
+  const h = H.harness(t), at = () => h.session.sourceTile(h.p.getLocation()).slice(0, 2);
+  h.fight.nextAttack = Infinity;
+  h.move([2075, 6379]);
+  h.fight.hazards.drop([2075, 6379]); h.step(2);
+  assert.deepEqual(at(), [2074, 6378]);
+  // Beside them it does not, and a cyan side orb leaves no rock to be shoved by.
+  h.fight.hazards.drop([2074, 6379]); h.step(2);
+  h.fight.hazards.drop([2074, 6378], false); h.step(2);
+  assert.deepEqual(at(), [2074, 6378]);
+  assert.deepEqual([...h.fight.hazards.blockers].sort(), ['2074,6379', '2075,6379']);
+});
 test('a landed boulder from the current smoke wave blocks its final blast', t => {
   const h = H.harness(t);
   let random = 0;

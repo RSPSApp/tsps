@@ -2,6 +2,11 @@ const Common = require("./Common.Leviathan");
 const Model = require("./Model.Leviathan");
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const ADJACENT = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
+/**
+ * Where a rock shoves a player: south-west (rsprox, 18 of 18), or west with a rock lying south-west (2 of 2). No
+ * recording has both taken: the order after them is ours.
+ */
+const SHOVES = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
 class Hazards {
   constructor(fight) {
@@ -72,17 +77,14 @@ class Hazards {
     this.fight.at(Common.data.roar.flightTicks, () => {
       if (!this.fight.alive()) return;
       this.rockSounds(target);
-      if (Model.key(this.playerTile()) === Model.key(target))
-        Common.damage(this.fight, Common.random(0, Common.data.damage.debris), true, "You took damage from the falling rubble.");
+      this.strike(Model.key(target));
       this.place(target, rotation);
     });
   }
   /**
    * The rocks that shatter as they land, all over the arena: rsprox 227, 11-30 a fall (2475/2476 at
-   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block. The quest's hurt
-   * who stands under them too (rsprox 1703: thrown at 2078,6378 on tick 8569, 18 damage and synth 7049
-   * there on 8576). Live's do after the quest as well (11 of 11, 17 to 22: rsprox 100, 550, 555, 1754);
-   * ours don't yet.
+   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block and shove; both
+   * hurt who stands under them.
    */
   fallingBreaks() {
     const { min, max, delays } = Common.data.roar.fallingBreaks;
@@ -106,15 +108,49 @@ class Hazards {
     this.fight.at(ticks, () => {
       if (!this.fight.alive()) return;
       this.rockSounds(key.split(',').map(Number));
-      if (!this.fight.quest || Model.key(this.playerTile()) !== key) return;
-      Common.sound(this.fight.player, "rubbleImpact", Common.data.sounds.rubbleImpactDelay);
-      Common.damage(this.fight, Common.random(0, Common.data.damage.debris));
+      this.strike(key);
     });
+  }
+  /**
+   * A roar's rock lands on `key`: it hits a player who stood there when the tick began, not one who steps on as it
+   * lands (rsprox 100, 550, 555, 1750, 1751 and 1754: 31 of 31 and 0 of 2). Both kinds deal 17 to 22 there (29 of
+   * 31, the other two to a player on 1 hitpoint); the quest's one recorded hit is 18 (rsprox 1703, tick 8576).
+   */
+  strike(key) {
+    if (Model.key(this.playerTile()) !== key) return;
+    const [min, max] = this.fight.stats.rockHit ?? [0, Common.data.damage.debris];
+    Common.sound(this.fight.player, "rubbleImpact", Common.data.sounds.rubbleImpactDelay);
+    Common.damage(this.fight, Common.random(min, max), true, "You took damage from the falling rubble.");
+  }
+  /**
+   * Nobody is left standing in a rock: once a tick's rocks are down, a player on a tile one took slides off it and
+   * drops their target (rsprox, 20 of 20; the Wiki has the smoke attack's boulders do it too). The quest's recording
+   * never shows one landing on the player, so its fight leaves them there.
+   *
+   * Rocks can close off the tile that comes first. The first with the most room is taken instead, which is ours: all 20
+   * recorded shoves went where nothing was closed off.
+   */
+  shove() {
+    const { player, quest } = this.fight, from = this.playerTile();
+    if (quest || !this.blockers.has(Model.key(from))) return;
+    const free = SHOVES.filter(([dx, dy]) => this.open([from[0] + dx, from[1] + dy]));
+    const rooms = free.map(([dx, dy]) => this.room([from[0] + dx, from[1] + dy]));
+    if (free.length) Common.shove(player, free[rooms.indexOf(Math.max(...rooms))], from);
+  }
+  /** How many tiles a player can walk to from this one, past the rocks. */
+  room(from) {
+    const seen = new Set([Model.key(from)]), tiles = [from];
+    for (const [x, y] of tiles) for (const [dx, dy] of ADJACENT) {
+      const to = [x + dx, y + dy];
+      if (seen.has(Model.key(to)) || !this.open(to) || dx && dy && !(this.open([x + dx, y]) && this.open([x, y + dy]))) continue;
+      seen.add(Model.key(to));
+      tiles.push(to);
+    }
+    return seen.size;
   }
   roar() {
     const tile = this.playerTile();
-    // Live moves a player off the tile as a rock lands on them (20 of 20), so nobody stands on an old one at the
-    // next roar. Ours stays there, so a rock lying under the player doesn't spare them.
+    // Two players still stand on a rock's tile, the quest's and one with rocks all round. It doesn't spare them the next.
     if (!this.coming(tile)) this.dropRoar(tile);
     if (this.fight.awakened) for (const [dx, dy] of ADJACENT.slice(0, 4)) {
       const side = [tile[0] + dx, tile[1] + dy];

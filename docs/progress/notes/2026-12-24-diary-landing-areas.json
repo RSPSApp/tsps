@@ -1,0 +1,9 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2026-12-24, branch fix/monastery-teleport-area: the Ardougne cloaks' monastery teleport (max cape included), the Desert amulet 4's Nardah teleport and Rada's blessing's Mount Karuulm teleport land in the areas rsprox recordings show. Rellekka, Burgh de Rott, Duradel, the Ardougne farm and the Kalphite Cave already did. Still from the Wiki's maps: the Ectofuntus pit, the gem mine, Nardah outside the shrine, Sherlock, Piscatoris, the cabbage patch and Kourend Woodland. Verified by server/tests/diary-reward-landings.test.cjs and server/tests/diary-rewards.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/data/diary-rewards.json",
+    "server/plugins/items/diaryrewards/Common.DiaryRewards.js",
+    "server/tests/diary-reward-landings.test.cjs"
+  ]
+}

@@ -254,15 +254,13 @@ test("normal and Wilderness PvM/PvP death and reclaim preserve kit contents", as
     const kept = PlayerDeathTask.dropItems(f.p, killer, f.p.getLocation());
     assert.equal(stored(f, 954), 2); assert.equal(amount(f, 954), 0);
     PlayerDeathTask.returnKeptItems(f.p, kept);
-    if (!pvp) {
-      assert.equal(amount(f, KIT), 0, "skulled PvM must actually lose this unprotected kit to a grave");
-      const q = { player:f.p, grave:null,office:[] }; PM.emitCustomEvent("gravestones:state",q);
-      assert.ok(q.grave?.items.some(x=>x.id===KIT), "lost kit is reclaimable in the actual grave");
-      // Use actual grave take operation, without a second synthetic copy of the kit.
-      const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
-      Grave.takeFree(f.p); Grave.payOrTake(f.p);
-      assert.equal(amount(f, KIT), 1);
-    }
+    assert.equal(amount(f, KIT), 0, "a skulled death must actually lose this unprotected kit to a grave");
+    const q = { player:f.p, grave:null,office:[] }; PM.emitCustomEvent("gravestones:state",q);
+    assert.ok(q.grave?.items.some(x=>x.id===KIT), "lost kit is reclaimable in the actual grave");
+    // Use actual grave take operation, without a second synthetic copy of the kit.
+    const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+    Grave.takeFree(f.p); Grave.payOrTake(f.p);
+    assert.equal(amount(f, KIT), 1);
     await action(f, "Empty"); assert.equal(amount(f, 954), 2); assert.equal(stored(f, 954), 0);
   }
 });

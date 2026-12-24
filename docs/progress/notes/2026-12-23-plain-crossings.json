@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-23, branch fix/plain-crossings: seven crossings that moved nobody now work on one click: the two rope ends in the Stalker Den, four of Tarn's Lair's stairs and the Ranging Guild tower's ladder up. The tower's ladder down, which left the player on a middle floor with no way down, now reaches the ground. The stairs and ropes asked which way to climb and then did nothing. None is recorded at these tiles: the landings are server/plugins/agent/data/transports.json's, the stairs' sound and ticks are those of the lair's recorded stairs, and the rest of the timing is ours (docs/loc-teleports.md). Verified by server/tests/plain-crossings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/plain-crossings.test.cjs"
+  ]
+}

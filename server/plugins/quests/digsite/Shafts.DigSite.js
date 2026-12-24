@@ -42,6 +42,8 @@ const BRICKS_ID = 2362; // digblastbrick
 const ROPE_DOWN_ANIMATION = 832;
 const ROPE_UP_ANIMATION = 828;
 const CLIMB_XP = 2; // each climb down either rope, rsprox.com f363cd11 ticks 3563, 3633 and 3996
+const WINCH_CHAT_EXPRESSION = 555; // rsprox.com 28086fb8 ticks 13884-13900
+const BRICKS_CHAT_EXPRESSION = 557; // rsprox.com f363cd11 tick 3586
 const POUR_COMPOUND_ANIMATION = 827; // RSProx 243/f363cd11 tick 4010
 const LIGHT_FUSE_ANIMATION = 733; // human_createfire, RSProx 243/97746f92 tick 1061
 const LIGHT_FUSE_SOUND = 1488;
@@ -377,7 +379,8 @@ function operateWinch({ player, objectId }) {
   player.sendMessage("You operate the winch.");
   player.sendMessage("The bucket descends, but does not reach the bottom.");
   player.performAnimation(new S.shared.core.Animation(ROPE_DOWN_ANIMATION));
-  S.dialogue(player, S.playerSays("Hey, I think I could fit down here. I need something to help me get all the way down."));
+  S.dialogue(player, S.playerSays("Hey, I think I could fit down here. I need something to help me get all the way down.",
+    WINCH_CHAT_EXPRESSION));
   return true;
 }
 
@@ -412,7 +415,7 @@ function searchBricks({ player, objectId }) {
   if (objectId !== BRICKS_ID) return false;
   if (S.stageOf(player) === STAGE.SHAFTS) S.setFlag(player, S.BRICKS_SEARCHED_ATTRIBUTE);
   S.dialogue(player, S.playerSays("Hmmm, there's a room past these bricks. If I could move them out of the way then " +
-    "I could find out what's inside. Maybe there's someone around here who can help..."));
+    "I could find out what's inside. Maybe there's someone around here who can help...", BRICKS_CHAT_EXPRESSION));
   return true;
 }
 

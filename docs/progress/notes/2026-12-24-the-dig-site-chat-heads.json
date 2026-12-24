@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: every line of the quest that the recordings have in our words is sent with their chat head: 179 lines of eight speakers, and the player's lines at the winch and the bricks; all used the default heads. Recordings f363cd11 (the whole quest), 28086fb8 and 97746f92 (revision 243, normal worlds) agree on every line. Verified by server/tests/dig-site-chat-heads.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/the-dig-site-chatheads.json",
+    "server/plugins/quests/digsite/ChatHeads.DigSite.js",
+    "server/plugins/quests/digsite/Shafts.DigSite.js",
+    "server/plugins/quests/quests/DigSite.Quest.js"
+  ]
+}

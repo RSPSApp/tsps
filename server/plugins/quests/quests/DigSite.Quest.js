@@ -8,8 +8,9 @@
  * - Finds: the lost items, panning, cupboards, sacks, specimen trays and the talisman dig.
  * - Shafts: Terry, the invitation, the winches, Doug, the blast and the stone tablet.
  * - Chemicals: the chest, the barrel, the compound and its mishaps.
+ * - ChatHeads: the head animation of each recorded line.
  *
- * Not built: the training, level 1 and level 2 digs. Showing a certificate to the curator
+ * Showing a certificate to the curator
  * takes it, and a level 3 certificate is a chocolate cake or a fruit blast.
  */
 const S = require("../digsite/State.DigSite");
@@ -17,6 +18,7 @@ const Exams = require("../digsite/Exams.DigSite");
 const Finds = require("../digsite/Finds.DigSite");
 const Shafts = require("../digsite/Shafts.DigSite");
 const Chemicals = require("../digsite/Chemicals.DigSite");
+const ChatHeads = require("../digsite/ChatHeads.DigSite");
 const { journalLines } = require("../digsite/Journal.DigSite");
 
 const { STAGE } = S;
@@ -112,6 +114,7 @@ module.exports = function registerDigSiteQuest(api) {
   Finds.attach(api);
   Shafts.attach(api);
   Chemicals.attach(api);
+  ChatHeads.attach(api);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.registerDefinitionSource("ground_items", { name: "dig-site", load: arceniaSpawns });

@@ -319,6 +319,42 @@ test("Bert delivers nothing to an Ultimate Ironman, from the Dragon Inn, or with
   assert.equal(off.player.getAttribute(SAND_ENABLED), true, "his own menu's option turns them on");
 });
 
+// ------------------------------------------------------------------------------------------------ a talk cut short
+
+/** Runs `change` as the player's line `text` is shown, the talk's last chance before the hand-over. */
+function during(t, f, text, change) {
+  const sender = f.player.getPacketSender(), send = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (line, ...rest) => {
+    if (line === text) change();
+    return send(line, ...rest);
+  });
+}
+
+test("nothing is handed over by magic to a player who has died or left meanwhile", async (t) => {
+  const { SMALL_POUCH, MEDIUM_POUCH_2 } = core.ItemIdentifiers;
+  const cuts = [(f) => f.player.setHitpoints(0), (f) => f.player.setRegistered(false)];
+  const cases = [
+    [CONTACT.BERT, [], "Could you hand some sand into my bank?", (f) => bankedSand(f) === 0 && !f.player.getAttribute(SAND_DAY)],
+    [CONTACT.DARK_MAGE, [REPAIR], REPAIR, (f) => f.player.getInventory().getAmount(MEDIUM_POUCH_2) === 1],
+    [CONTACT.DARK_MAGE, [POUCH], POUCH, (f) => f.player.getInventory().getAmount(SMALL_POUCH) === 0],
+    [CONTACT.AMY, ["Beginner Contract"], "Could I have a beginner contract please?", (f) => !f.player.getAttribute(CONTRACT)],
+  ];
+  for (const [id, picks, line, unchanged] of cases) {
+    for (const cut of [null, ...cuts]) {
+      const f = player(t, { attributes: { [DISCUSSED]: true } });
+      require("../plugins/skills/construction/House.Construction").houseStateFor(f.player).owned = true;
+      f.player.getInventory().add(new core.Item(MEDIUM_POUCH_2, 1), false);
+      let reached = false;
+      during(t, f, line, () => { reached = true; cut?.(f); });
+      await contact(f, id);
+      await h.converse(f, () => {}, picks).catch(() => {});
+      f.player.setRegistered(true);
+      assert.ok(reached, `${line} was said`);
+      assert.equal(unchanged(f), cut !== null, `${line} ${cut}`);
+    }
+  }
+});
+
 // ------------------------------------------------------------------------------------------------ the minigames
 
 const JIMMY_TIME = "How much time till the next game of Trouble Brewing starts?";

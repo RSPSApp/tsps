@@ -8,6 +8,7 @@ const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
 // for Amy's introduction, the tier menu, assignments, reminders, hotspot displays and their areas, the
@@ -404,6 +405,7 @@ function planksName(tier) {
 
 /** Choose a home and one of its tier-specific work orders; never replace a saved contract. */
 function assign(player, npcId, tierIndex) {
+  if (!stillTalking(player)) return;
   if (contractOf(player) || House.houseStateFor(player).owned === false) return chooseTier(player, npcId);
   const tier = TIERS[tierIndex];
   if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {

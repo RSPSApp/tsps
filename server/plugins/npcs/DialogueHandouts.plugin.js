@@ -33,6 +33,7 @@
  */
 
 const { questNamed } = require("../quests/QuestRuntime");
+const { stillTalking } = require("./StillTalking");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -373,6 +374,7 @@ const SCRIPTED = new Map([
   // someone without one (carried, worn or banked). A Colossal pouch's owner is offered the pouch and refused it (rsprox
   // 1840 tick 9778 has the option in the menu).
   ["Dark Mage (Abyss)", {
+    whileTalking: true,
     offer: {
       "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK"),
       "Can I have a new essence pouch?": (p) => ownsColossalPouch(p) || !owns(p, "SMALL_POUCH"),
@@ -596,6 +598,11 @@ function onAction(event) {
   if (step.saysBox) { event.box = { items: step.saysBox.map((key) => ids()[key]) }; return; }
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
+    // `whileTalking`: nothing for a player who has died or been moved away since, or once the NPC is gone.
+    if (SCRIPTED.get(page).whileTalking && !stillTalking(player, event.npc)) {
+      event.handled = event.end = true;
+      return;
+    }
     if (scripted.poor && coins(player) < scripted.pay) {
       event.handled = true;
       event.steps = [{ player: scripted.poor }, { type: "end" }];

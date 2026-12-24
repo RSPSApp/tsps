@@ -31,6 +31,8 @@
  * { player, banked, repaired } repairs every decayed pouch.
  */
 
+const { stillTalking } = require("../../npcs/StillTalking");
+
 const POUCHES_ATTRIBUTE = "runecrafting:pouches";
 
 const ESSENCES = [
@@ -430,14 +432,18 @@ function darkMageCondition({ player, npcId, stepId }) {
   return null;
 }
 
-function darkMageAction({ player, npcId, stepId }) {
-  if (isDarkMage(npcId) && stepId === DARK_MAGE.REPAIR) repairPouches({ player, banked: true, repaired: 0 });
+function darkMageMends({ player, npc }) {
+  if (stillTalking(player, npc)) repairPouches({ player, banked: true, repaired: 0 });
+}
+
+function darkMageAction(action) {
+  if (isDarkMage(action.npcId) && action.stepId === DARK_MAGE.REPAIR) darkMageMends(action);
 }
 
 /** The repair is done as he says it, not while the player is still asking. */
 function darkMageLine(line) {
   if (!isDarkMage(line.npcId) || !DARK_MAGE_REPAIR_LINE.test(line.text ?? "")) return;
-  line.before = () => repairPouches({ player: line.player, banked: true, repaired: 0 });
+  line.before = () => darkMageMends(line);
 }
 
 /** "runecrafting:remove-guardian-essence": guardian essence can't leave the minigame. */

@@ -390,6 +390,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_SWIM_TO_FLOOR_ANIMATION = 3416;
   const PIRATE_FLOOR_TO_SWIM_ANIMATION = 3417;
   const PIRATE_UNDERWATER_OVERLAY = 169; // underwater_shallow
+  const INVENTORY_TAB = 3;
   const GIANT_CRAB_IDS = new Set([NpcIdentifiers.CRAB_3, NpcIdentifiers.CRAB_4]);
   // RFD-PiratePete boat scenes (ticks 556-591 out, 1341-1372 back).
   const PIRATE_BOAT_TILE = [1887, 4827, 1];
@@ -403,6 +404,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_BOAT_JINGLE = 1;
   // A logout on the boat saves at its exit (the dock); no recovery attribute, so the quest keeps one login hook.
   const PirateBoat = createQuestScenes(api, { onEnd: pirateBoatEnded });
+  const Swimming = require("./Swimming.RecipeForDisaster")(api);
   const GOBLIN_PAGE = "Recipe for Disaster/Freeing the Goblin generals";
   const DWARF_PAGE = "Recipe for Disaster/Freeing the Mountain Dwarf";
   const MURPHY_IDS = new Set([NpcIdentifiers.MURPHY, NpcIdentifiers.MURPHY_2, NpcIdentifiers.MURPHY_3, NpcIdentifiers.MURPHY_4]);
@@ -1583,6 +1585,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
+      // Ticks 1049, 1301: swimming a tick after the kick-off.
+      PirateBoat.later(player, 1, () => { if (pirateFloorMoveCurrent(player, move)) Swimming.swim(player, { combat: true }); });
     });
   }
   function landOnFloor(player, ticks, messages) {
@@ -1592,6 +1596,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (!pirateFloorMoveCurrent(player, move)) return;
       for (const line of messages) player.sendMessage(line);
       player.performAnimation(new api.core.Animation(PIRATE_SWIM_TO_FLOOR_ANIMATION));
+      Swimming.land(player);
+      // Ticks 921, 1178, 1582: the tabs four ticks after the landing.
+      PirateBoat.later(player, 4, () => { if (pirateFloorMoveCurrent(player, move)) Swimming.openTabs(player); });
     });
   }
   function showUnderwaterOverlay(player) {
@@ -1755,15 +1762,30 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
     loseSurfacedHides(player);
     if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
-    if (pirateRocks(player) > 0 || pirateOnFloor(player)) {
+    if (pirateRocks(player) > 0 || pirateOnFloor(player) || Swimming.active(player)) {
       player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
       setPirateFloor(player, false);
+      Swimming.leave(player);
       player.getPacketSender().closeSubInterface((161 << 16) | 1);
     }
   }
+  /**
+   * A login in the sea carries on swimming or standing on the sea bed. Every gameframe mount (the login's, then Play's on
+   * the welcome screen) opens all the tabs, so this runs after each. No recording logs in there: this part is ours.
+   */
   function handlePirateLogin({ player }) {
-    if (inZone(player, UNDERWATER_ZONE)) showUnderwaterOverlay(player);
-    else checkLeftSea(player);
+    PIRATE_CLIMBERS.delete(player);
+    if (!inZone(player, UNDERWATER_ZONE)) return checkLeftSea(player);
+    if (pirateOnFloor(player)) Swimming.land(player);
+    else {
+      swimUnequip(player); // a logout between the pen door and the kick-off
+      Swimming.swim(player, { combat: true });
+    }
+    showUnderwaterOverlay(player);
+  }
+  /** Any other way out of the sea (a move that is no teleport): the swimming never follows the player ashore. */
+  function handlePirateSquareChange({ player }) {
+    if (Swimming.active(player)) checkLeftSea(player);
   }
   function handlePirateTeleported({ player }) {
     if (player) PirateBoat.later(player, 1, () => checkLeftSea(player));
@@ -1804,12 +1826,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getDialogueManager().reset?.();
     player.getPacketSender().sendInterfaceRemoval();
   }
-  /** Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). */
-  function openPirateBoat(player) {
+  /**
+   * Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). The way out has no
+   * side tabs until the sea; the way back opens them all as the boat appears (`tabs`).
+   */
+  function openPirateBoat(player, { tabs = false } = {}) {
     const scene = PirateBoat.open(player, "pirate-boat", [[1872, 1903, 4816, 4839, 1]], {},
       { instance: { sourceChunk: [234, 602], size: [4, 3] }, at: PIRATE_BOAT_TILE, exit: PIRATE_DOCK_TILE });
     PirateBoat.controls(player, true, true);
-    PirateBoat.hideTabs(player);
+    if (tabs) {
+      PirateBoat.restoreTabs(player);
+      player.getPacketSender().sendTab(INVENTORY_TAB);
+    } else PirateBoat.hideTabs(player);
     return scene;
   }
   function boatShot(player) {
@@ -1855,10 +1883,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
   function arriveUnderwater(player) {
-    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-    swimUnequip(player);
     PirateBoat.controls(player, false);
     PirateBoat.restoreTabs(player);
+    if (!inZone(player, UNDERWATER_ZONE)) {
+      // Moved away in the dark: no swimming ashore.
+      player.getPacketSender().sendCameraReset();
+      PirateBoat.closeFade(player);
+      return;
+    }
+    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
+    swimUnequip(player);
+    Swimming.swim(player, { combat: false });
     player.performAnimation(new api.core.Animation(PIRATE_SWIM_DIVE_ANIMATION));
     PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
     syncPirateQuestVarbits(player);
@@ -1867,6 +1902,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       showUnderwaterOverlay(player);
     });
   }
+  /** Players on the chain, whose further clicks on it do nothing. */
+  const PIRATE_CLIMBERS = new WeakSet();
   /**
    * Back up the anchor chain (ticks 1341-1372): the rocks go, the climb and a blue dim, the boat at +4 with
    * Murphy's three timed lines, the dock at +26 and "You return to port." at +31.
@@ -1885,13 +1922,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     PirateBoat.later(player, 1, () => player.getPacketSender().mountSubInterface((161 << 16) | 1, 174, 1, {
       postScripts: [{ scriptId: 948, args: [PIRATE_SEA_FADE_COLOUR, 140, 0, 0, 50] }] }));
     PirateBoat.later(player, 4, () => {
-      if (died(player)) {
+      PIRATE_CLIMBERS.delete(player);
+      if (died(player) || !inZone(player, UNDERWATER_ZONE)) {
         PirateBoat.controls(player, false);
         player.getPacketSender().sendCameraReset();
         PirateBoat.fade(player, false);
         return;
       }
-      const scene = openPirateBoat(player);
+      Swimming.leave(player);
+      const scene = openPirateBoat(player, { tabs: true });
       PirateBoat.face(player, [1887, 4826]);
       const at = (ticks, run) => PirateBoat.later(scene, ticks, run);
       at(1, () => { PirateBoat.actor(scene, PORT_MURPHY_ID, [1885, 4827, 1], [1887, 4827]); boatShot(player); });
@@ -1924,8 +1963,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.clickType !== 1 || !inZone(player, UNDERWATER_ZONE)
       || ![ObjectIdentifiers.ANCHOR_4, ObjectIdentifiers.ANCHOR_5, ObjectIdentifiers.ANCHOR_6, ObjectIdentifiers.ANCHOR_7].includes(objectId)) return;
     event.handled = true;
-    if (PirateBoat.get(player)) return;
-    climbPirateAnchor(player);
+    if (PirateBoat.get(player) || PIRATE_CLIMBERS.has(player)) return;
+    // Ticks 1339-1341: the last step, the turn to the anchor, then the climb. Started with the turn, the climb plays while
+    // the client is still drawing the last step, off the chain.
+    const from = player.getLocation().clone();
+    PirateBoat.later(player, 1, () => {
+      if (PIRATE_CLIMBERS.has(player) || died(player) || !player.getLocation().equals(from)) return;
+      PIRATE_CLIMBERS.add(player);
+      climbPirateAnchor(player);
+    });
   }
 
   function isItemPair(event, first, second) {
@@ -5724,6 +5770,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
+  api.onPlayerMapSquareChange(handlePirateSquareChange);
+  api.onCustomEvent("gameframe:ready", handlePirateLogin);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);
   api.onObjectInteraction(handleAmikObjects);
   api.onObjectInteraction(handleTchikiCourse);

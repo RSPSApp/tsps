@@ -108,8 +108,8 @@
  *    stays with MM1 until it yields object 4771.
  *    Same class of conflict for post-quest Garkor/Lumo/Zooknock is avoided by
  *    owning Talk-to here.
- *  - Kruk's remains are a player-owned object 28675 at his lair while stage 66
- *    is active, so a destroyed paw can be recovered by Take-remains.
+ *  - Kruk's remains are the map's own 28811 in his lair, which the client shows while
+ *    stage 66 is active, so a destroyed paw can be recovered by Take-remains.
  *  - A summoned pet (pets:current) makes Nieve refuse to come. Le Smith is pinned
  *    to position 1 (mm2_le_smith_pos = 1).
  */
@@ -119,14 +119,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     CombatType,
     DialogueChainBuilder,
     Equipment,
-    GameObject,
     Item,
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
     TeleportHandler,
     TeleportType,
@@ -442,7 +440,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const VARBIT_PLATFORM_TARGETS = 5047;
   const SABOTAGE_TARGET_INDEX = new Map(SABOTAGE_TARGET_IDS.map((id, index) => [id, index]));
   const CRASH_CAVERN_ID = ObjectIdentifiers.CAVERN_ENTRANCE_2; // 28686
-  const KRUK_REMAINS_ID = 28675; // "Kruk", Take-remains
+  const KRUK_REMAINS_IDS = new Set([28811, 28675]); // the map's own in his lair, shown at 45 -> "Kruk", Take-remains
 
   // Tiles (OSRS positions from the wiki/Quest Helper, each checked walkable in the
   // cache collision map where the player is placed).
@@ -650,7 +648,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     if (quest.getStage(player) < value) quest.setStage(player, value);
     syncSideVarps(player);
     ensureAwowogei(player);
-    ensureKrukRemains(player);
   }
 
   /** mm2_progress drives this quest's NPC/loc transforms; keep the sibling varbits in step. */
@@ -738,36 +735,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     const state = playerState(player);
     if (state.kruk) api.removeNpc(state.kruk);
     state.kruk = null;
-  }
-
-  const krukRemains = new WeakMap();
-
-  /**
-   * Kruk's destroy text says to find his remains again. Keep a player-owned
-   * Take-remains object in the lair while stage 66 is active, including after a
-   * relog; it is removed as soon as the stage moves past Kruk's paw.
-   */
-  function ensureKrukRemains(player) {
-    const needed = stageOf(player) === STAGE_KRUK_KILLED;
-    const existing = krukRemains.get(player);
-    if (!needed) {
-      if (existing) ObjectManager.deregister(existing, true);
-      krukRemains.delete(player);
-      return;
-    }
-    if (existing && existing.getId?.() === KRUK_REMAINS_ID && existing.getOwner?.() === player) return;
-    if (existing) ObjectManager.deregister(existing, true);
-    const username = player.getUsername?.();
-    for (const object of ObjectManager.objectsAt(KRUK_SPAWN)) {
-      if (object.getId?.() !== KRUK_REMAINS_ID) continue;
-      const owner = object.getOwner?.();
-      if (owner === player || (username && owner?.getUsername?.() === username)) {
-        ObjectManager.deregister(object, true);
-      }
-    }
-    const object = new GameObject(KRUK_REMAINS_ID, KRUK_SPAWN.clone(), 10, 0, null).setOwner(player);
-    ObjectManager.register(object, true);
-    krukRemains.set(player, object);
   }
 
   function spawnKob(player) {
@@ -1789,7 +1756,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       player.sendMessage("You dismount the stunted gorilla.");
       return;
     }
-    if (objectId === KRUK_REMAINS_ID && option === "Take-remains") {
+    if (KRUK_REMAINS_IDS.has(objectId) && option === "Take-remains") {
       event.handled = true;
       if (stageOf(player) !== STAGE_KRUK_KILLED) {
         player.sendMessage("There is nothing to take.");
@@ -2275,7 +2242,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function handleLogin({ player }) {
     syncSideVarps(player);
     ensureAwowogei(player);
-    ensureKrukRemains(player);
     // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
     if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
     if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
@@ -2288,9 +2254,6 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
   function handleLogout({ player }) {
     nieve.dismiss(player);
-    const remains = krukRemains.get(player);
-    if (remains) ObjectManager.deregister(remains, true);
-    krukRemains.delete(player);
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);

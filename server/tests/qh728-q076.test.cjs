@@ -414,13 +414,9 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   const p = makePlayer({ freeSlots: 0 });
   harness.quest.setStage(p, 66); // Fixture: Kruk killed, paw lost.
   login(harness, p);
-  const remains = () => harness.objects.find(object => object.getId() === 28675);
-  assert.ok(remains(), 'Kruk remains are registered for recovery');
-
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 0);
   assert.equal(stage(harness, p), 66);
-  assert.ok(remains(), 'a failed take leaves the remains retryable');
 
   p.setFreeSlots(1);
   object(harness, p, 28675, 'Take-remains');
@@ -429,11 +425,6 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   p.getInventory().deleteNumber(I.KRUKS_PAW, 1);
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 1, 'destroying the paw can be recovered from the remains');
-  assert.ok(remains(), 'the remains stay until the stage moves past Kruk');
-
-  harness.quest.setStage(p, 70);
-  login(harness, p);
-  assert.equal(remains(), undefined, 'leaving stage 66 clears the remains');
 });
 
 test('lost greegree recovery ignores a banked greegree and refuses a full bag without success', () => {
@@ -819,8 +810,6 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     assert.equal(p.items.get(I.ROYAL_SEED_POD) ?? 0, 1);
     assert.equal(harness.spawned.some(npc => npc.id === 6812 && npc.isRegistered()), false,
       'completion releases the owner-only Awowogei');
-    assert.equal(harness.objects.some(object => object.getId() === 28675), false,
-      'leaving stage 66 clears Kruk remains');
 
     const xpAfter = p.xp.length;
     const seedAfter = p.items.get(I.ROYAL_SEED_POD) ?? 0;

@@ -268,7 +268,10 @@ function turn(ctx, boss, skill, random = Math.random) {
   const me = read.getPlayer();
   if (me.hitpoints <= 0) return;
 
-  Cues.remember(visit.memory, boss, { tick, myIndex: me.index, projectiles: read.getProjectiles(), graphics: read.getGraphics() }, skill, random);
+  Cues.remember(visit.memory, boss, {
+    tick, myIndex: me.index, projectiles: read.getProjectiles(), graphics: read.getGraphics(), me,
+    bodies: boss.animations ? read.getNearbyNpcs({ radius: SIGHT }).filter((npc) => npc.name === boss.npc && npc.hitpoints > 0) : [],
+  }, skill, random);
   const { main, minions, attackers } = look(sdk, boss, visit, me, lairOf(boss, params), tick);
   if (visit.killedAt === tick) {
     state.kills += 1;

@@ -523,7 +523,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the learner kit walked from Lumbridge, released Brutus, killed him three times, left low on supplies, packed again at the castle's bank and killed him a fourth time. The expert kit killed him three times in one visit."
       },
-      "notes": "Expert 15 of 15, average and learner 8 of 8. Melee. It does not step out of his stomps and charges yet (those need the animation cues): it eats through them. Demonic Brutus is not covered."
+      "notes": "Expert 15 of 15, average and learner 8 of 8. Melee. It steps out of his stomps and charges by his animations: an expert is hit by none, an average player by about a third, a learner by most. Demonic Brutus is not covered."
     },
     {
       "id": "maggot-king",

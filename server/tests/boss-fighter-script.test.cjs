@@ -106,6 +106,26 @@ test("cues: a projectile thrown at a tile is stepped out of, over the area it bu
   assert.equal(Cues.landsNear(memory, { x: 3299, y: 9867 }, 104, 2), false, "it has landed");
 });
 
+test("cues: a boss's wind-up: the tiles before it, or all it charges over, by where the player stood when it began", () => {
+  const boss = { ...scurrius, size: 3, animations: { 1: { shape: "front", landsAfter: 4 }, 2: { shape: "dash", length: 4, landsAfter: 3 }, 3: { style: "magic", landsAfter: 2 } } };
+  const winds = (animation, me) => {
+    const memory = Cues.newMemory();
+    const bodies = [{ index: 7, animation, animationTick: 100, x: 10, y: 10 }];
+    Cues.remember(memory, boss, { ...seen(100), me, bodies }, SHARP, never);
+    Cues.remember(memory, boss, { ...seen(101), me: { x: 0, y: 0 }, bodies }, SHARP, never);
+    return memory;
+  };
+  const tiles = (memory) => [...memory.falling[0].tiles].sort();
+  assert.deepEqual(tiles(winds(1, { x: 11, y: 13 })), ["10,13", "11,13", "12,13"], "straight north of it");
+  assert.deepEqual(tiles(winds(1, { x: 13, y: 12 })), ["11,13", "12,13", "13,11", "13,12", "13,13"], "over its corner");
+  const charge = winds(2, { x: 11, y: 9 });
+  assert.equal(charge.falling.length, 1, "a wind-up is seen once");
+  assert.equal(Cues.landsOnIn(charge, { x: 12, y: 6 }, 100), 3);
+  assert.equal(Cues.landsOnIn(charge, { x: 13, y: 8 }, 100), null, "beside its path");
+  assert.equal(Cues.landsOnIn(charge, { x: 11, y: 5 }, 100), null, "past its end");
+  assert.equal(Cues.incomingStyle(winds(3, { x: 11, y: 9 }), boss, 101), "magic");
+});
+
 test("leaving: a boss up again at full health is no reason to stay", () => {
   const low = { looting: false, hurt: false, food: 1, minFood: 4, enoughKills: false };
   assert.equal(reasonToLeave({ ...low, fighting: true }), null);

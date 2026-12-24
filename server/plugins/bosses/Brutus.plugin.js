@@ -70,6 +70,11 @@ function setup(api) {
 const bossFight = {
   npc: "Brutus",
   lair: IdesOfMilk.FIELD,
+  // He turns to the player, snorts and stomps the tiles before him, or growls and charges.
+  animations: {
+    [IdesOfMilk.ANIMATION.stomp]: { shape: "front", landsAfter: IdesOfMilk.WIND_UP.stomp },
+    [IdesOfMilk.ANIMATION.charge]: { shape: "dash", length: IdesOfMilk.CHARGE_TILES, landsAfter: IdesOfMilk.WIND_UP.chargeAfterQuest },
+  },
   entrance: { object: "Gate", tile: IdesOfMilk.GATE_TILE, options: { public: "Release" }, confirm: "Yes." },
   exit: { object: "Gate", option: "Quick-escape", tile: [3254, 3267, 0], shows: true },
 };

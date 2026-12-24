@@ -5,6 +5,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights } = require("./helpers/seeded-fights.cjs");
+const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
+const { ANIMATION } = require("../plugins/quests/quests/IdesOfMilk.Quest");
 const { inLair } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 
@@ -91,6 +93,29 @@ test("a whole trip: from Castle Wars down the smoky cave to the Thermonuclear sm
 test("a whole trip: from Lumbridge through the pen's gate to Brutus, over the same field as the public one, home and back", async (t) => {
   const food = await twoTrips(t, "brutus", { at: [3221, 3218], minFood: 20, skill: "learner" });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("Brutus's stomps and charges: a sharp player steps out of them, on the ticks the game lands them", async (t) => {
+  // A weak weapon, or he is dead before he uses them.
+  const params = { boss: "brutus", skill: "expert", kills: 4, reactionTicks: 0, mistakePercent: 0 };
+  const s = await bossScenario(t, { ...FIGHTS.brutus, seed: 1, params });
+  applySetup(s.player, { equipment: ["Bronze dagger"], skills: { attack: 60, strength: 40 } }, s.core);
+  const specials = new Set();
+  let hitpoints = 99, heavy = 0;
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 1500,
+    until: (sdk) => {
+      const now = s.player.getHitpoints();
+      if (hitpoints - now > 3) heavy += 1; // his plain blows hit 3 at most
+      hitpoints = now;
+      const brutus = sdk.client.read.getNearbyNpcs({ radius: 20 }).find((npc) => npc.name === "Brutus");
+      if (brutus && [ANIMATION.stomp, ANIMATION.charge].includes(brutus.animation)) specials.add(brutus.animationTick);
+      return false;
+    },
+  });
+  assert.equal(run.status, "finished", run.why);
+  assert.ok(specials.size >= 3, `he used ${specials.size} specials`);
+  assert.equal(heavy, 0);
 });
 
 test("Count Draynor, a quest's boss: from Draynor Village into the crypt, staked once, out again and done", async (t) => {

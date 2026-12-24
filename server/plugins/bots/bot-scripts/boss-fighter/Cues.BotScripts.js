@@ -1,7 +1,7 @@
 "use strict";
 
-// What a boss fighter has seen coming: the projectiles thrown at it and the graphics that mark a tile about to
-// be hit. Each cue is noticed after the player's reaction delay, or missed. Pure functions over plain data (the
+// What a boss fighter has seen coming: the projectiles thrown at it, the graphics that mark a tile about to
+// be hit and the boss winding up. Each cue is noticed after the player's reaction delay, or missed. Pure functions over plain data (the
 // boss's facts in `sdk.data.server.bossFight` say what each id means), so every rule can be tested without a game.
 
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
@@ -28,8 +28,54 @@ function tilesAround({ x, y }, radius) {
   return tiles;
 }
 
-/** Adds what the client shows now to the memory and forgets what has landed. */
-function remember(memory, boss, { tick, myIndex, projectiles, graphics }, skill, random = Math.random) {
+/** The tiles a boss's body covers, its south-west corner on `corner`. */
+function bodyTiles(corner, size) {
+  const tiles = [];
+  for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) tiles.push(`${corner.x + dx},${corner.y + dy}`);
+  return tiles;
+}
+
+/** Which way a boss turns to someone: -1, 0 or 1 on each axis, from the middle of its body. */
+function facing(corner, size, target) {
+  const middle = (size - 1) / 2;
+  return { x: target.x - corner.x - middle, y: target.y - corner.y - middle };
+}
+
+/** What a wind-up hits, by the shape the boss's facts give it, aimed at where the player stands when it starts. */
+const SHAPES = {
+  /** As many tiles as it is wide on the side it faces, just before it; as many from the corner either way when it faces one. */
+  front({ corner, size, target }) {
+    const aim = facing(corner, size, target);
+    const dx = Math.sign(aim.x);
+    const dy = Math.sign(aim.y) || (dx ? 0 : 1);
+    // The ring's tile it turns to: past the middle of a side, or past a corner.
+    const past = { x: dx < 0 ? corner.x - 1 : corner.x + size, y: dy < 0 ? corner.y - 1 : corner.y + size };
+    const tiles = new Set();
+    for (let along = 0; along < size; along++) {
+      if (dx && dy) {
+        tiles.add(`${past.x - dx * along},${past.y}`);
+        tiles.add(`${past.x},${past.y - dy * along}`);
+      } else {
+        tiles.add(dx ? `${past.x},${corner.y + along}` : `${corner.x + along},${past.y}`);
+      }
+    }
+    return tiles;
+  },
+  /** Everything it runs over: its body moved `length` tiles along the axis it mostly faces. */
+  dash({ corner, size, target, length }) {
+    const aim = facing(corner, size, target);
+    const alongX = Math.abs(aim.x) > Math.abs(aim.y);
+    const step = alongX ? { x: Math.sign(aim.x), y: 0 } : { x: 0, y: Math.sign(aim.y) || 1 };
+    const tiles = new Set();
+    for (let moved = 0; moved <= length; moved++) {
+      for (const tile of bodyTiles({ x: corner.x + step.x * moved, y: corner.y + step.y * moved }, size)) tiles.add(tile);
+    }
+    return tiles;
+  },
+};
+
+/** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups. */
+function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [] }, skill, random = Math.random) {
   const firstSight = (key) => {
     if (memory.seen.has(key)) return false;
     memory.seen.set(key, tick);
@@ -58,6 +104,15 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics }, skill,
     const fall = boss.fallingGraphics[graphic.id];
     if (!fall || !firstSight(`g${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) continue;
     falls(graphic.tick, fall.landsAfter, tilesAround(graphic, fall.area ?? 0));
+  }
+  for (const body of bodies) {
+    const windUp = boss.animations?.[body.animation];
+    if (!windUp || tick - body.animationTick > windUp.landsAfter || !firstSight(`a${body.index}:${body.animation}@${body.animationTick}`)) continue;
+    if (windUp.style) {
+      memory.attacks.push({ style: windUp.style, landsAt: body.animationTick + windUp.landsAfter, noticedAt: noticedAt(tick, skill, random) });
+    } else {
+      falls(body.animationTick, windUp.landsAfter, SHAPES[windUp.shape]({ corner: body, size: boss.size, target: me, length: windUp.length }));
+    }
   }
   memory.falling.push(...showers.values());
   memory.attacks = memory.attacks.filter((attack) => attack.landsAt >= tick);

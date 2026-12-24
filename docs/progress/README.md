@@ -119,14 +119,18 @@ the ledger's own ([schema](../parity/README.md)):
 - `notes`: text to add after the aspect's `notes`.
 - `uncovered`: gaps to add. `removeUncovered`: gaps this PR closes, copied exactly.
 - `state`: what the evidence supports. It never lowers a state. Edit the block itself to lower one,
-  or for `known-divergence` and `stale`.
+  or for `known-divergence` and `stale`: a note that sets either is refused, on a new aspect too.
 - `audit`: `{ref, date}`, only for an audit. It sets `provenance` to `audited`; otherwise an aspect
   that gains a recording becomes `seeded-from-pr`, unless it was audited before.
 
 The checks apply each note in memory and run the ledger's rules on the result, so a note that would
 make the block invalid fails on its own PR. An item with a recording must also have only existing
-paths in `implementedIn`: remove a dead one in `osrs-progress.json`. A note that cites a recording
-in its text, for an item with none in its block, gets a warning.
+paths in `implementedIn`: remove a dead one in `osrs-progress.json`. A note that adds a missing path
+to such an item is refused, even without `parity`. A note that cites a recording in its text, for an
+item with none in its block, gets a warning.
+
+If a collection stops before it has deleted the files, run it again: evidence that is already in the
+block is recognised and not applied twice.
 
 ## Parity block
 

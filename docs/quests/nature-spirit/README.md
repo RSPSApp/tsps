@@ -102,6 +102,9 @@ altar's middle star is always 106.
   The scroll lists the points and the three experience lines only, with the blessed sickle at zoom 400 and position 78,128 and
   jingle 154 (b63de824 3851, d3035462 500).
 
+- **The fungus** (933-939): with it in the pack the player shows it, in its box; with it already on its stone they say "I picked a
+  fungus that grew when I cast the bloom spell." instead (b63de824 3506-3509, bf485a95 2043-2051).
+
 ## Items and places
 
 - **Swamp gate**: every way in shows the Mort Myre warning first (interface 580, varbit 3870 counting the showings). On "Enter" the

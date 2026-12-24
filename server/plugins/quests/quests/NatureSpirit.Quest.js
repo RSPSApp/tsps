@@ -143,6 +143,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     COMING_BACK: "It's all coming back to me now.",
     BLESSING_START: "Very well my friend, prepare yourself for the blessings of Saradomin.",
     BLESSING_CHANT: "Ashustru, blessidium, adverturasi, fidum!",
+    FUNGUS_HELD: "Yes, I have a fungus here that I picked.",
+    FUNGUS_TOLD: "I picked a fungus that grew when I cast the bloom spell.", // not on the transcript page
     FUNGUS_WONDERFUL: "Wonderful, the mushroom represents 'something from nature'.",
     RITUAL_TRY: "Oh really.. Have you placed all the items on the stones?",
     TRANSFORM_NOW: "I must complete the transformation now.",
@@ -949,6 +951,11 @@ module.exports = function registerNatureSpiritQuest(api) {
     const items = MESSAGE_BOX_ITEMS.get(stepId);
     if (items) event.box = { items };
     if (stepId === MESSAGE.APPARITION) event.box = { statement: true };
+    // Already on its stone: he hears about it instead (rsprox.com b63de824 t3506-3509, bf485a95 t2043-2051).
+    if (stepId === MESSAGE.FUNGUS_SHOWN && !held(player, MORT_MYRE_FUNGUS_ITEM_ID)) {
+      event.steps = [{ player: LINE.FUNGUS_TOLD }];
+      return;
+    }
     const stage = quest.getStage(player);
     if (stepId === MESSAGE.FOOD) {
       player.getInventory().adds(MEAT_PIE_ITEM_ID, 3);
@@ -1204,6 +1211,10 @@ module.exports = function registerNatureSpiritQuest(api) {
         player.getInventory().deleteNumber(JOURNAL_ITEM_ID, 1);
         quest.setStage(player, STAGE_GIVEN_JOURNAL);
       };
+    }
+    if (text === LINE.FUNGUS_HELD && !held(player, MORT_MYRE_FUNGUS_ITEM_ID)) {
+      event.skip = true;
+      return;
     }
     if (text.startsWith(LINE.FUNGUS_WONDERFUL)) {
       event.after = () => {

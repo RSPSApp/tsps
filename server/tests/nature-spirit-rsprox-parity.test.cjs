@@ -285,3 +285,17 @@ test("an offering isn't made by a player who drops it, teleports or dies first",
     assert.deepEqual([sent(f, "The stone seems to absorb the fungus."), Boolean(f.player.getAttribute("nature-spirit:fungus-offering"))], [[], false]);
   }
 });
+
+test("the fungus talk without the fungus in the pack: no box, and the player tells him of it (b63de824 t3506-3509, bf485a95 t2043-2051)", async (t) => {
+  const talk = async (items) => {
+    const f = actor(t, { stage: 50, at: AT_CAMP, items });
+    await h.clickObject(f, O.GROTTO, [3440, 3337]);
+    await until(f, "Wonderful, the mushroom represents 'something from nature'.");
+    await h.continueLine(f);
+    assert.equal(h.stage(f), 55);
+    return f.said.slice(0, 3).map((line) => line.text);
+  };
+  const ASKED = "Did you manage to get something from nature?";
+  assert.deepEqual(await talk([]), [ASKED, "I picked a fungus that grew when I cast the bloom spell.", "Wonderful, the mushroom represents 'something from nature'. Now we need to work out what the other components of the spell are!"]);
+  assert.deepEqual(await talk([I.MORT_MYRE_FUNGUS]), [ASKED, "You show the fungus to Filliman.", "Yes, I have a fungus here that I picked."]);
+});

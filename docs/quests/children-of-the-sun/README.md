@@ -114,6 +114,14 @@ Christmas crowd, he could end the tail for a player who did nothing wrong.
 - **The cell** (t657-778): three ticks in, the gate opens with sound 71 and Itzla is put at (3205, 3471), a tick later at
   (3204, 3470); the gate closes at seven with sound 70. The one shot holds until the player is back on the roof, and the area's
   song comes with the fade in (t781).
+- **The screen:** the delegation, the eavesdrop and the cell are cutscenes. The side tabs and the NPC and floor item menus go on the
+  scene's first dark tick (t137, t367, t657) and come back two ticks into the fade that ends it (t204, t419, t778). The arrest, the escort
+  and Itzla's leave only take the minimap.
+- **Clicks in a scene:** a walk click does nothing. Two players click the minimap as the eavesdrop begins (`fd0123f7` t366, `236d4c27`
+  t2307) and are walked to the window on the same ticks as the others. Ours, from no public recording: Escape, the run orb and the other
+  clicks that close a box do nothing either while a scene holds the player, from its fade to the tick it lets go, as in the server's
+  other quest scenes (`holdSceneClicks`). Also ours: a death, a teleport, a logout, or anything else on the server that closes the box ends the scene there: the player
+  has everything back and stays where that took them, no later step runs, and the talk does not come back.
 
 ## Runs
 

@@ -69,7 +69,7 @@ const { died } = require("../../world/Landing");
 module.exports = function registerChildrenOfTheSunQuest(api) {
   const { ActionDialogue, ChatType, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
 
   const PAGE = "Children of the Sun";
@@ -453,9 +453,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const houseCutaways = new WeakSet();
   /** Bumped by each scene (and logout) so a superseded scene's queued steps stop. */
   const sceneGenerations = new WeakMap();
-  /** Players whose controls a scene has taken, and the scene steps still to run for them. */
+  /** Players a scene holds: their clicks do nothing until it lets go (`holdSceneClicks`), and its steps need its box open. */
   const lockedScenes = new WeakSet();
-  const pendingSteps = new WeakMap();
+  /** Players in one of the three cutscenes, with their side tabs closed. */
+  const cutscenes = new WeakSet();
   /** The tile the scene last put its player on (or began at), and how many scenes they have left early. */
   const sceneTiles = new WeakMap();
   const scenesLeft = new WeakMap();
@@ -552,21 +553,28 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function later(player, ticks, fn) {
     const { CountdownTask, TaskManager } = api.core;
     if (!CountdownTask || !TaskManager) { fn(); return; }
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
+    TaskManager.submit(new CountdownTask({}, ticks, () => {
       if (player.isRegistered?.() === false) return;
       fn();
     }));
   }
 
-  /** Scene steps run only while no newer scene (or a logout) has replaced the one that queued them and the player is in it. */
-  function sceneLater(player, generation, ticks, fn) {
-    pendingSteps.set(player, (pendingSteps.get(player) ?? 0) + 1);
+  /**
+   * Scene steps run only while no newer scene (or a logout) has replaced the one that queued them, the player is in it and its
+   * box is up. `boxed`: false for a step before the scene has opened one.
+   */
+  function sceneLater(player, generation, ticks, fn, boxed = true) {
     later(player, ticks, () => {
-      pendingSteps.set(player, Math.max(0, (pendingSteps.get(player) ?? 1) - 1));
       if (sceneGenerations.get(player) !== generation) return;
-      if (hasLeftScene(player)) leaveScene(player);
+      if (hasLeftScene(player) || (boxed && !Scenes.chatOpen(player))) leaveScene(player);
       else fn();
     });
+  }
+
+  /** The empty statement box live holds over a scene that no talk has opened. */
+  function openHeldBox(player, text = "") {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
   }
 
   /** A teleport that was already on its way, or a death, takes the player out of a scene that holds them. */
@@ -578,7 +586,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   /** They stay where that took them, with the stage they had. */
   function leaveScene(player) {
-    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
     player.getPacketSender().sendInterfaceRemoval();
     releaseScene(player);
   }
@@ -611,18 +618,40 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     Scenes.controls(player, false);
   }
 
-  /** Hands back controls, camera and the screen when a scene's chat was closed before it finished. */
+  /**
+   * The three cutscenes (the delegation, the eavesdrop, the cell) close the side tabs and hide the menus of NPCs and floor items
+   * with the first dark tick of theirs, and give them back with the first of the fade that ends them (fd0123f7 t137 and 204).
+   * The arrest, the escort and Itzla's leave only take the minimap.
+   */
+  function startCutscene(player) {
+    cutscenes.add(player);
+    Scenes.controls(player, true, true);
+  }
+
+  /** `dark`: the minimap stays off until the fade is over, as before the tail; the player is held until then in any case. */
+  function endCutscene(player, dark = false) {
+    if (!cutscenes.delete(player)) return;
+    Scenes.controls(player, false);
+    if (dark) Scenes.controls(player, true);
+    else player.getMovementQueue().setBlockMovement(true);
+  }
+
+  /** Hands back controls, camera and the screen of a scene that ends before its time. */
   function releaseScene(player) {
+    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
     lockedScenes.delete(player);
+    cutscenes.delete(player);
     newScene(player);
     Scenes.closeFade(player);
     Scenes.controls(player, false);
+    if (player.isTeleportingReturn?.()) player.getMovementQueue().setBlockMovement(true); // the teleport's own hold
     resetCamera(player);
     removeTracked(player, "scene-guard");
     removeTracked(player, "scene-tobyn");
-    // An eavesdrop closed early leaves no actors behind, so the house door can replay it.
+    // A scene closed early leaves none of its actors behind, and those of the player's stage are where they belong.
     removeDoorGuard(player);
-    if (quest.getStage(player) === STAGE_TAILED) removeEavesdropScene(player);
+    removeEavesdropScene(player);
+    ensureQuestNpcs(player);
   }
 
   /**
@@ -635,7 +664,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     event.wait = (resume) => {
       StatementDialogue.send(player, "", false);
       const left = scenesLeft.get(player);
-      later(player, ticks, () => { if (scenesLeft.get(player) === left) resume(); });
+      later(player, ticks, () => {
+        if (scenesLeft.get(player) !== left) return;
+        if (hasLeftScene(player) || !Scenes.chatOpen(player)) leaveScene(player);
+        else resume();
+      });
     };
   }
 
@@ -783,23 +816,32 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function recoverCellScene(player) {
     resetCamera(player);
     removeCellScene(player);
-    player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
+    if (onRoof(player)) place(player, ROOF_LANDING);
     ensureRoofNpcs(player);
   }
 
+  /** On the palace roof and alive: one who died or teleported stays where that took them. */
+  function onRoof(player) {
+    const here = player.getLocation();
+    return !died(player) && here.getZ() === ROOF_LANDING.z
+      && Math.max(Math.abs(here.getX() - ROOF_LANDING.x), Math.abs(here.getY() - ROOF_LANDING.y)) <= SCENE_REACH;
+  }
+
+  /**
+   * A held player's own clicks close nothing (`holdSceneClicks`), but the server can: a hit, a teleport, a death. A scene whose box
+   * is gone ends there, with nothing more of it played: the next line of a talk opens within the tick.
+   */
   function handleInterfaceClosed({ player }) {
-    if (player && lockedScenes.has(player)) {
-      // A scene's own steps reopen the chat; one closed with nothing left to run leaves controls stuck.
-      later(player, 2, () => {
-        if (lockedScenes.has(player) && !(pendingSteps.get(player) > 0) && !Scenes.chatOpen(player)) releaseScene(player);
-      });
-    }
-    const objects = cellScenery.get(player);
-    if (!player || quest.getStage(player) !== STAGE_CELL || !objects) return;
-    // Normal line transitions immediately open their next chatbox; a cancelled scene does not.
+    if (!player || !lockedScenes.has(player)) return;
+    const generation = sceneGenerations.get(player);
     later(player, 1, () => {
-      if (quest.getStage(player) === STAGE_CELL && cellScenery.get(player) === objects && !Scenes.chatOpen(player)) recoverCellScene(player);
+      if (sceneGenerations.get(player) === generation && lockedScenes.has(player) && !Scenes.chatOpen(player)) releaseScene(player);
     });
+  }
+
+  /** The client's word that it has closed an interface, which `holdSceneClicks` does not cover. */
+  function holdClosedWidget(event) {
+    if (event.packet?.type === "widget" && event.packet.action === "close" && lockedScenes.has(event.player)) event.handled = true;
   }
 
   function removeDelegation(player) {
@@ -955,7 +997,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     else removeDelegation(player);
     if (stage >= STAGE_REPORT && stage < STAGE_ROOF) ensureGuards(player);
     else removeGuards(player);
-    if (stage === STAGE_CELL) { recoverCellScene(player); return; }
+    if (stage === STAGE_CELL || cellScenery.has(player)) { recoverCellScene(player); return; }
     if (stage >= STAGE_ROOF) ensureRoofNpcs(player);
   }
 
@@ -1084,10 +1126,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         npc.forceChat(TAIL_SEEN_SHOUT);
         player.getPacketSender().sendTypedMessage(ChatType.NPC_SAY, `Guard|${TAIL_SEEN_SHOUT}`);
       }
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        new ActionDialogue(0, { execute: () => StatementDialogue.send(player, message, false) }, true)));
+      openHeldBox(player, message);
       fadeOut(player);
-    });
+    }, false);
     sceneLater(player, generation, 3, () => {
       removeDoorGuard(player);
       place(player, TAIL_FAILED_TILE);
@@ -1126,9 +1167,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function startEavesdrop(player) {
     const generation = newScene(player);
     fadeOut(player);
-    StatementDialogue.send(player, "", false);
+    openHeldBox(player);
     sceneLater(player, generation, 2, () => {
       removeDoorGuard(player);
+      startCutscene(player);
       enterEavesdropScene(player, true);
       playSceneSong(player, MUSIC_PLOTS_AND_PLANS);
       // The offsets count from here: the first shot lands on 7969. The camera's reset cancels the song's as well.
@@ -1423,6 +1465,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         fadeOut(player);
         playCamera(player, CAMERA_DELEGATION);
         sceneLater(player, generation, 2, () => {
+          startCutscene(player);
           playSceneSong(player, MUSIC_CHILDREN_OF_THE_SUN);
           ensureDelegation(player, true);
         });
@@ -1456,6 +1499,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
           removeDelegation(player);
           ensureGroundNpcs(player);
           resetCamera(player);
+          endCutscene(player, true);
         });
         sceneLater(player, generation, 3, () => {
           place(player, TAIL_PLAYER_TILE);
@@ -1480,6 +1524,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
           removeDoorGuard(player);
           place(player, EAVESDROP_PLAYER_TILE);
           resetCamera(player);
+          endCutscene(player);
           ensureGuards(player);
         });
         // 1637: the area's track (157) comes back with the fade-in at 7989.
@@ -1522,6 +1567,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         const generation = newScene(player);
         fadeOut(player);
         sceneLater(player, generation, 2, () => {
+          startCutscene(player);
           enterCellScene(player);
           playSceneSong(player, MUSIC_THE_BURNING_SUN);
           playCamera(player, CAMERA_CELL);
@@ -1537,10 +1583,17 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         fadeOut(player);
         sceneLater(player, generation, 2, () => {
           leaveCellScene(player);
+          endCutscene(player);
         });
         sceneLater(player, generation, 4, () => {
           restoreAreaSong(player);
-          fadeIn(player);
+          fadeIn(player, false);
+          Scenes.controls(player, false);
+          player.getMovementQueue().setBlockMovement(true); // until his line is up
+        });
+        sceneLater(player, generation, 6, () => {
+          lockedScenes.delete(player);
+          player.getMovementQueue().setBlockMovement(false);
         });
         return;
       }
@@ -1664,7 +1717,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     newScene(player);
-    lockedScenes.delete(player);
+    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
+    cutscenes.delete(player);
+    if (lockedScenes.delete(player)) Scenes.controls(player, false);
     resetCamera(player);
     removeTailGuard(player);
     removeDoorGuard(player);
@@ -1795,6 +1850,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
+  api.onCustomEvent("player:input", holdClosedWidget);
+  holdSceneClicks(api, (player) => lockedScenes.has(player), leaveScene);
   api.onNpcInteraction("Guard", { Mark: markGuard, Unmark: unmarkGuard });
   api.onNpcsInteraction(["Sergeant Tobyn", "Prince Itzla Arkan"], { "Talk-to": resumeAfterCell });
   api.onPlayerProcess(handlePlayerProcess);

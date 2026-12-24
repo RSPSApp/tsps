@@ -129,7 +129,13 @@ function harness(name) {
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     line(p, npcId, text) { const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:action', event); return event; },
+    action(p, npcId, stepId) {
+      // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)));
+      const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] };
+      h.emit('npc-dialogue:action', event);
+      return event;
+    },
     talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
     tick(count) { while (count-- > 0) {
       if (h.simulateNpcProcess) core.World.processCycle = (core.World.getProcessCycle() + 1) & 0x7fffffff;

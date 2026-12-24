@@ -29,6 +29,7 @@ function harness(name, page = null, options = {}) {
     core: {
       ...core,
       PathFinder: Object.assign(Object.create(core.PathFinder), { calculateWalkRoute: (npc, x, y) => npc.getMovementQueue().addSteps?.(new core.Location(x, y, npc.getLocation().getZ())) }),
+      WeaponInterfaceManager: { sendCategoryText: noop },
       World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs, getPlayers: () => worldPlayers },
       TaskManager: {
         submit(task) { task.setRunning(true); tasks.push(task); },
@@ -99,6 +100,8 @@ function harness(name, page = null, options = {}) {
     quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     action(p, npcId, stepId) {
+      // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)));
       const event = { player: p, npcId, stepId };
       h.emit('npc-dialogue:action', event);
       return event;
@@ -152,6 +155,7 @@ function player() {
     isFull: () => false,
     getFreeSlots: () => p.free ?? (p.full ? 0 : 28),
     contains: id => (items.get(id) ?? 0) > 0,
+    refreshItems: noop,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); if (p.free !== undefined) p.free = Math.max(0, p.free - amount); },
     deleteNumber(id, amount) {
       assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`);
@@ -178,7 +182,8 @@ function player() {
     setUntargetable: () => {},
     attrs, items, configs, varbits, log, xp, messages: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getEquipment: () => ({ get: () => p.weapon ? { getId: () => p.weapon } : null, getItems: () => p.equippedItems ?? [] }),
+    getEquipment: () => ({ get: () => p.weapon ? { getId: () => p.weapon } : null, getItems: () => p.equippedItems ?? [], refreshItems: noop }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getBanks: () => p.banks ?? [],
     getBank: () => p.banks?.[0] ?? { getAmount: () => 0 },
     getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),

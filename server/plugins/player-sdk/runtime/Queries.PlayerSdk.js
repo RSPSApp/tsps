@@ -383,6 +383,8 @@ const NPC_CLUSTER_KINDS = {
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
   // A type with no name of its own (the cache's "null": a multi-NPC parent, its forms indexed instead) is no name.
   names: (definition) => { const name = String(definition?.getName?.() ?? "").toLowerCase(); return name && name !== "null" ? name : null; },
+  // Any NPC by its id: a skill method that counts only some NPCs of a name (`at.npcIds`: the H.A.M. storeroom's Guard, not Varrock's).
+  ids: (definition) => { const id = definition?.getId?.(); return Number.isInteger(id) && id >= 0 ? String(id) : null; },
   // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());

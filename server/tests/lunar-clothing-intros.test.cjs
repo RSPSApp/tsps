@@ -21,6 +21,8 @@ after(() => h.teardown());
 
 const sent = (f, varbit) => f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === varbit).map((call) => call.args[1]);
 
+const heard = (f) => f.player.getAttribute("quest.lunar_diplomacy.rimae-intro") === true;
+
 function meet(t, { id }, items = []) {
   const f = h.actor(t, { stage: STAGE_STAFF_GIVEN, at: AT, items: [SEAL_OF_PASSAGE, ...items] });
   const npc = h.spawn(f, id, [AT[0], AT[1] - 1, AT[2]]);
@@ -69,8 +71,10 @@ for (const [name, items] of [["with nothing", []], ["with suqah hides", [SUQAH_H
     await h.choose(f, CLOTHES);
     assert.ok(await continueTo(f, "made from the hides of the Suqah monsters"), JSON.stringify(f.said));
     assert.deepEqual(sent(f, RIMAE.varbit), [], "still explaining");
+    assert.equal((await continueTo(f, "Interesting."))?.who, "PLAYER", JSON.stringify(f.said));
+    assert.deepEqual([heard(f), sent(f, RIMAE.varbit)], [false, []], "the player's last reply is still on screen");
     await h.converse(f, async () => {});
-    assert.deepEqual(sent(f, RIMAE.varbit), [1]);
+    assert.deepEqual([heard(f), sent(f, RIMAE.varbit)], [true, [1]], "once, as it is continued");
     const next = await h.converse(f, () => h.talk(f, npc), [CLOTHES]);
     assert.ok(next.some((line) => line.includes("Got any Suqah hides you want me to tan?")), JSON.stringify(next));
   });

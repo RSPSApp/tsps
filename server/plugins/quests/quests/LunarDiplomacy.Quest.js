@@ -1726,12 +1726,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return;
     }
     // The hints count as heard once they are told, not when the talk opens: Meteora's as the line about the theft is shown, Rimae's
-    // once the last line of her explanation is continued.
+    // as the player's reply that ends her explanation is continued (rev 243, w337, ticks 5046-5047).
     if (npcId === METEORA_ID && text.startsWith("Ah, is bad, yeah?")) {
       event.before = () => hintHeard(player, METEORA_INTRO_ATTRIBUTE, VARBIT_MONK_AMULET);
       return;
     }
-    if (npcId === RIMAE_ID && text.startsWith("harmony with them")) {
+    if (npcId === RIMAE_ID && text === "Interesting." && event.step?.player) {
       event.after = () => hintHeard(player, RIMAE_INTRO_ATTRIBUTE, VARBIT_MONK_TANCLOTHES);
       return;
     }

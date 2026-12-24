@@ -1,7 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Death mechanics",
-  "note": "2026-12-23, branch fix/revenant-caves-death (refs https://github.com/RSPSApp/tsps/issues/6002): a death to a monster or poison in the Revenant Caves costs a player's items as another player's kill there does (Wiki: Revenant Caves, revision 15397220; Items Kept on Death, revision 15433911). Unkept items break, split and turn into coins by the PvP rules, and everything lost lies on the floor for an hour, the victim's for the first minute and then everyone's; no grave. Before, it was a PvM death with a grave. A death more than 30 seconds after the last fight with a player goes the same way, with nothing for that player. Leagues keep the grave (official post, 29 November 2023). Verified by server/tests/wilderness-escape-death.test.cjs, which compares a monster's kill with a player's on the same tile item by item, and server/tests/deadman-death-rules.test.cjs (docs/items-kept-on-death.md, In the Revenant Caves). The minute before others see the items is ours: the official post of 30 July 2025 names an \"intended delay\" without its length, and the Wiki says at once. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/RevenantCaves.plugin.js"
-  ]
-}

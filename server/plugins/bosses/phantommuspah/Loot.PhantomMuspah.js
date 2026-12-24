@@ -104,14 +104,24 @@ function owns(player, itemId) {
 
 let mainTableIds = null;
 
-/** The item ids of the Muspah's main table (rolled once per kill, not separately). */
+/** The item ids of the Muspah's main table (rolled once per kill, not separately), its shared tables' items included. */
 function mainTable() {
   if (mainTableIds) return mainTableIds;
-  const file = path.join(__dirname, "..", "..", "..", "data", "definitions", "npc-drops.json");
-  const { tables } = JSON.parse(fs.readFileSync(file, "utf8"));
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "data", "definitions", name), "utf8"));
+  const { tables } = read("npc-drops.json");
+  const shared = read("npc-drop-subtables.json");
   const list = Array.isArray(tables) ? tables : Object.values(tables);
   const table = list.find((entry) => entry.table_id === "phantom_muspah");
-  mainTableIds = new Set((table?.entries ?? []).filter((entry) => !entry.separate_roll && Number.isInteger(entry.item_id)).map((entry) => entry.item_id));
+  const seen = new Set();
+  const { CHAOS_TALISMAN, NATURE_TALISMAN } = Common.core.ItemIdentifiers;
+  const idsOf = (entries) => (entries ?? []).flatMap((entry) => {
+    if (entry.location_talisman) return [CHAOS_TALISMAN, NATURE_TALISMAN];
+    if (!entry.shared_table) return Number.isInteger(entry.item_id) ? [entry.item_id] : [];
+    if (seen.has(entry.shared_table)) return [];
+    seen.add(entry.shared_table);
+    return idsOf(shared[entry.shared_table]?.entries);
+  });
+  mainTableIds = new Set(idsOf((table?.entries ?? []).filter((entry) => !entry.separate_roll)));
   return mainTableIds;
 }
 

@@ -127,6 +127,17 @@ The successful Zanaris squeeze's "You try to squeeze past." is spam too (5 of 5 
   is not implemented by any grapple shortcut, including the Catherby scripts.
 - **Crossbow Tree barehanded:** the 72-Agility crossing has no capture; it uses the same
   one-way route and lands on 2841,3433.
+- **The grapple crossings' own barehanded locs:** Rough wall (62417 Yanille, 62418 and 62419 Falador) and
+  Shore (62420 Karamja volcano, 62421 Water Obelisk Island), beside the grapple locs as Rocks (Catherby
+  hilltop) is. None is recorded: the levels are the Wiki's and the ends the agent's `transports.json`. The
+  walls use the barehanded climb of the grapple wall, the shores the swim recorded in rsprox 358 (4468).
+- **Ditch (Pollnivneach) and Rocks (Tlati Rainforest):** not recorded; levels and ends as the entries say.
+- **Log balance (Tirannwn, east):** 3933 is recorded going south (rsprox.com, rev 243,
+  `6cbc34148cb44d7a987e99ce44e5965a` tick 3553 and `e64712f207864d4583157f584958b2fd` tick 431). It is the walk of the west
+  and centre logs, which Regicide plays (rsprox.net 359, 1441, 2969). No recording of it going north
+  was found, and Regicide's refusal is TSPS's wording.
+- **Rocky outcrops (Anglers' Retreat and Laguna Aurorae, 60126-60128):** the Wiki gives the levels (52 and
+  61), but nothing says where a crossing starts and ends. Not added.
 - **Wall (Darkmeyer):** recorded climbing up (39173, `human_reachforladder`, then a teleport to
   3595,3312 a tick later), but that half is on plane 1 and the other (39172) on plane 0; where the
   player stands needs another look. Not added.

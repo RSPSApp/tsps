@@ -22,6 +22,11 @@ export abstract class PrivateArea extends Area {
         this.destroyed = false;
     }
 
+    /** An instance runs for the few who are in it, so its scenes, fights and machines keep time for a bot as for a player. */
+    public runsEveryTurnForBots(): boolean {
+        return true;
+    }
+
     postLeave(mobile: Mobile, logout: boolean) {
         this.remove(mobile);
         if (this.getPlayers().length === 0) {

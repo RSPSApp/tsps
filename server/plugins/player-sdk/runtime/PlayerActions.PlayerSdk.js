@@ -46,19 +46,26 @@ const PLAN_ACTIVE = 2;
 // A turn not touched for this many ticks is dropped from the line: every live turn touches its own each tick (waiting or searching), so
 // this is a script that stopped or is paused. A paused one rejoins at the back when it runs again.
 const PLAN_STALE_TICKS = 5;
-// A search that has used this much planning time without an answer goes to the back of the line: a short route (a few ms) is not
-// held behind a long or failing one (live 2026-12-20, 50 bots: a 5 ms route out of the Wizards' Tower basement waited minutes behind
-// searches of about 2 s each to places the bot could not reach).
+// A search that has used this much planning time without an answer is a long one: a short route (a few ms) is not held behind a long or
+// failing one (live 2026-12-20, 50 bots: a 5 ms route out of the Wizards' Tower basement waited minutes behind searches of about 2 s
+// each to places the bot could not reach). Long ones run to their end in order, one place always theirs. When they took turns instead,
+// every one of them was half done at once, each holding all the tiles it had searched (live 2026-12-23, 120 bots: 6 GB, out of memory).
 const PLAN_TURN_MS = 50;
 const planning = { tick: -1, ms: 0, line: [] };
 
+/** The turns that search now: the `active` oldest short ones and the oldest long one beside them, or with no short one waiting the `active` oldest long ones. */
+function searching(line, active) {
+  const short = line.filter((t) => !t.long).slice(0, active);
+  return [...line.filter((t) => t.long).slice(0, short.length ? 1 : active), ...short];
+}
+
 /**
  * One search (a generator of planTravel's slices) run within the bots' shared planning time: it waits for its turn in the line
- * (PLAN_ACTIVE run at once, the oldest first), then for this tick's share, a slice at a time. `sdk` needs read.tick and
+ * (PLAN_ACTIVE run at once, the oldest first; see `searching` for long ones), then for this tick's share, a slice at a time. `sdk` needs read.tick and
  * actions.waitForTicks. Returns the search's answer.
  */
 async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_PER_TICK, active = PLAN_ACTIVE, stale = PLAN_STALE_TICKS, turnMs = PLAN_TURN_MS } = {}) {
-  const turn = { seen: sdk.client.read.tick(), used: 0 };
+  const turn = { seen: sdk.client.read.tick(), used: 0, long: false };
   state.line.push(turn);
   const waitTurn = async () => {
     for (;;) {
@@ -67,26 +74,27 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
       state.line = state.line.filter((t) => t === turn || tick - t.seen <= stale);
       // Dropped while its script was paused: back in the line, at the back, never run beside the line.
       if (!state.line.includes(turn)) state.line.push(turn);
-      if (state.line.indexOf(turn) < active) return;
+      if (searching(state.line, active).includes(turn)) return;
       await sdk.client.actions.waitForTicks(1);
     }
   };
   try {
     await waitTurn();
     for (;;) {
-      // Dropped from the line (its script was paused past PLAN_STALE_TICKS): it waits for a turn again.
-      if (!state.line.includes(turn)) await waitTurn();
-      // Its time used up and others waiting: to the back of the line, and on when its turn comes round again.
-      if (turn.used >= turnMs && state.line.length > active) {
-        turn.used = 0;
+      // Its time used up: a long search now, behind the long ones before it.
+      if (!turn.long && turn.used >= turnMs) {
+        turn.long = true;
         state.line = [...state.line.filter((t) => t !== turn), turn];
-        await waitTurn();
       }
-      while (state.tick === sdk.client.read.tick() && state.ms >= msPerTick) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
+      // Not its turn, or dropped from the line (its script was paused past PLAN_STALE_TICKS): it waits.
+      if (!searching(state.line, active).includes(turn)) await waitTurn();
+      // Beside short ones a long search leaves them half of the tick.
+      const share = turn.long && state.line.some((t) => !t.long) ? msPerTick / 2 : msPerTick;
+      while (state.tick === sdk.client.read.tick() && state.ms >= share) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
       if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
       turn.seen = state.tick;
-      // Dropped while it waited for that tick: back to the top, where it waits for a turn.
-      if (!state.line.includes(turn)) continue;
+      // Dropped or passed while it waited for that tick: back to the top, where it waits for a turn.
+      if (!searching(state.line, active).includes(turn)) continue;
       const started = Date.now();
       const next = search.next();
       const spent = Date.now() - started;
@@ -100,6 +108,9 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
 }
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
+// A lock is picked by chance, a try every few ticks from one click; a low level can need many.
+const PICK_LOCK = /^pick[- ]?lock$/i;
+const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
@@ -429,6 +440,13 @@ class PlayerActions {
       return { from: run[0].from, to: run.at(-1).to, box };
     };
     const reset = () => { ahead = []; pending?.job.cancel(); pending = null; hops = []; };
+    // Stuck on a fresh plan: a door that stood open when it was planned can have been shut by someone since. Planned again once from each
+    // tile it gets stuck on; stuck there a second time, the way is not open.
+    const stuckOn = new Set();
+    const shutSince = (walked) => {
+      const { x: sx, y: sy, z: sz } = at(), key = `${sx},${sy},${sz}`;
+      return walked.reason === "stuck" && !stuckOn.has(key) && !!stuckOn.add(key);
+    };
     // The coarse planning failed or found nothing: the full plan, in one search (not the coarse map again).
     let coarseFailed = false;
     // A planning job's answer, or null when it threw: a bug or a bad row in the new paths falls back to the full plan; a stop goes on up.
@@ -534,7 +552,7 @@ class PlayerActions {
         for (const walk of steps) {
           const walked = await this._walkTiles(walk.tiles, deadline);
           legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
-          if (!walked.success && !planned) { stale = true; break; }
+          if (!walked.success && (!planned || shutSince(walked))) { stale = true; break; }
           if (!walked.success) return done(walked);
         }
         if (stale) { reset(); continue; }
@@ -545,7 +563,7 @@ class PlayerActions {
       if (next.kind === "walk") {
         const walked = await this._walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
-        if (!walked.success && !planned) { reset(); continue; }
+        if (!walked.success && (!planned || shutSince(walked))) { reset(); continue; }
         if (!walked.success) return done(walked);
         ahead.shift();
         planned = false;
@@ -771,9 +789,24 @@ class PlayerActions {
         await this.sdk.client.actions.waitForSettle(5, arrive);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
+      if (clicked.opensFirst && await this._pickLock(clicked, deadline) === false) return fail("blocked", `Could not pick the lock of ${clicked.name}`, { clicked });
       if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
     }
     return fail("blocked", `${transport.menu} did not open`);
+  }
+
+  /**
+   * The loc its Open found locked (the H.A.M. trapdoor), when it offers Pick-lock: picked until it no longer does. True once it is
+   * unlocked, false when the lock held, null when there is no lock to pick.
+   */
+  async _pickLock({ id, x, y }, deadline) {
+    const { read } = this.sdk.client;
+    const locked = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === id && loc.x === x && loc.y === y
+      && (loc.options ?? []).some((option) => PICK_LOCK.test(option ?? "")));
+    const loc = locked();
+    if (!loc) return null;
+    await this.interactLoc(loc, loc.options.find((option) => PICK_LOCK.test(option ?? "")), { timeoutTicks: 5 });
+    return !!await this._waitUntil(() => !locked(), Math.min(PICK_LOCK_TICKS, Math.max(1, deadline - read.tick())));
   }
   // ---------------------------------------------------------------------------------------
   // Clicking things

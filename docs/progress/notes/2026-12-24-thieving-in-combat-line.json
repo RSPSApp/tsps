@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-24, branch fix/recorded-skill-messages: a pickpocket clicked in combat is refused with the recorded line, \"You can't pickpocket during combat.\" Verified by server/tests/thieving-pickpocket.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/thieving-pickpocket.test.cjs"
-  ]
-}

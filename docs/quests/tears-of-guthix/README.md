@@ -182,7 +182,8 @@ nearer (rsprox.net 1696, 552 and 1754). After Attract it is not: 3308 t439 picks
 - The rocks move the player at once to the tile beyond them, with an exact move from the tile
   they left (100 cycles, facing west) and `climbing_loop` (2454, 5 loops). Going east (down) it is
   `tog_climb_slope_down` (2050), two ticks after the last step (19353 -> 19355 on 6673, 19637 ->
-  19639 on 6672). Going west up 6673 it is `tog_climb_slope_up` (2049), one tick after (19482 ->
+  19639 on 6672), and the tick between the player turns their back to the slope, to the tile west of them (19354, 19638;
+  the same in every climb down of the other runs, such as effb0007 20330 and 20563). Going west up 6673 it is `tog_climb_slope_up` (2049), one tick after (19482 ->
   19483). 6672 only goes down: from its east side the player turns to it and gets "You could climb
   down here, but it is too uneven to climb up." a tick after arriving (rev 226 recording 1696,
   tick 326).

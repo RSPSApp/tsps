@@ -115,3 +115,20 @@ test("the player and the creature turn to the way across the tick before the flo
   assert.deepEqual([ticks[up - 1].face, ticks[up - 1].creatureFace], [[3231, 9519], [3231, 9519]]);
   assert.notDeepEqual(ticks[up - 2].face, [3231, 9519], "not before");
 });
+
+// effb000732a746e581cd5cf6c8002369 ticks 20330-20331 and 20563-20564
+test("a climb down starts with the player's back to the slope, a tick before they go", async (t) => {
+  for (const [rock, tile] of [[6672, [3238, 9499]], [6673, [3239, 9525]]]) {
+    const f = actor(t, { tile: [...tile, CHASM] });
+    await send(f, { type: "object_option", id: rock, x: tile[0] + 1, y: tile[1], clickType: 1 });
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      h.tick(f);
+      const to = f.player.getPositionToFace();
+      seen.push([at(f)[0] - tile[0], to ? `${to.getX()},${to.getY()}` : null]);
+    }
+    const gone = seen.findIndex(([x]) => x === 2);
+    assert.ok(gone > 0, JSON.stringify(seen));
+    assert.deepEqual(seen[gone - 1], [0, `${tile[0] - 1},${tile[1]}`], `${rock}: ${JSON.stringify(seen)}`);
+  }
+});

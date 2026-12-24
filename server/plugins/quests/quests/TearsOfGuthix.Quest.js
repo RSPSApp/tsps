@@ -100,9 +100,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /**
    * rsprox local 1001964/1002071 and 1696/1698: the climb moves the player at once to the tile
    * beyond the rock (rock x +-1) with an exact move from the tile they left over 100 client cycles,
-   * facing west, and climbing_loop (2454, 5 loops). Going east (down the slope) it is
-   * tog_climb_slope_down (2050) two ticks after the player's last step (1001964 ticks 19353 ->
-   * 19355, 19637 -> 19639); going west, up 6673, tog_climb_slope_up (2049) one tick after (19482
+   * facing west, and climbing_loop (2454, 5 loops). Going east (down the slope) the player first turns their back to it
+   * (1001964 ticks 19354, 19638) and it is tog_climb_slope_down (2050) two ticks after their last step
+   * (1001964 ticks 19353 -> 19355, 19637 -> 19639); going west, up 6673, tog_climb_slope_up (2049) one tick after (19482
    * -> 19483). 6672 only goes down: from its east side the player turns to it and gets the
    * message a tick after the last step (1696 tick 326). The interaction itself runs a tick after
    * the last step here, so the delays below count from it.
@@ -939,6 +939,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     }
     const to = new Location(rockX + (east ? 1 : -1), rockY, rockZ);
     player.getMovementQueue().reset();
+    if (east) player.setPositionToFace(new Location(from.getX() - 1, from.getY(), from.getZ()));
     later(player, east ? CLIMB_DOWN_DELAY_TICKS : CLIMB_UP_DELAY_TICKS, () => {
       if (player.isRegistered?.() === false || taken(player) || !player.getLocation().equals(from)) return;
       climbOver(player, from, to, east ? CLIMB_DOWN_ANIMATION : CLIMB_UP_ANIMATION);

@@ -7219,9 +7219,12 @@ for(const effect of ['a Blood Sacrifice',"a javelin's bleed",'a burn']) {
 }
 test('a fighter who dies marked is safe in the jail, with the attacker beside it', async t => {
   t.after(()=>{magicTurns=false;});
-  const {a,b,game,effects}=await slowGame();magicTurns=true;effects['a Blood Sacrifice']();
-  game.eliminate(b);game.jailed.add(b);const jail=game.area.at(game.layout.jails[game.members.get(b)]);
-  b.moveTo(jail);a.moveTo(jail);tick(12);assert.equal(b.getHitpoints(),99);
+  const {a,b,game,effects}=await slowGame();magicTurns=true;
+  // Killed three tiles from the jail, so the way into it is a short one.
+  const jail=game.area.at(game.layout.jails[game.members.get(b)]);b.moveTo(jail.transform(0,3));a.moveTo(jail.transform(0,2));
+  effects['a Blood Sacrifice']();b.setHitpoints(0);b.appendDeath();tick(7);
+  assert.equal(game.jailed.has(b),true,'in the jail a tick before the mark lands');assert.equal(b.getLocation().equals(jail),true);
+  tick(12);assert.equal(b.getHitpoints(),99);assert.ok(a.calculateDistance(b)<5);
 });
 test('a freeze or Tele Block from the battle ends with it, by leaving, logging out or a crash', async () => {
   const held=p=>[p.getTimers().has(core.TimerKey.FREEZE),!p.getCombat().getTeleblockTimer().finished()];

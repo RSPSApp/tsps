@@ -29,6 +29,7 @@ function load(file, overrides) {
     core: overrides ? { ...core, ...overrides } : core,
     registerCombatSpecial: CombatSpecial.register,
     emitCustomEvent,
+    onCustomEvent: (name, listener) => listeners.set(name, [...(listeners.get(name) ?? []), listener]),
     onCombatHitDamage: (handler) => hitDamageHooks.push(handler),
   });
 }
@@ -576,19 +577,18 @@ test("Blood Sacrifice no longer affects a player who teleported or left an insta
   const ags = special("ancient_godsword").getCombatMethod();
   const run = (moves) => {
     tasks.length = 0;
-    let serial = 7;
     const said = [], healed = [], pending = [];
     const attacker = {
       isPlayer: () => true, isRegistered: () => true, getHitpoints: () => 99, calculateDistance: () => 1, heal: (amount) => healed.push(amount),
     };
     const target = {
       isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; }, getSkillManager: () => ({ getMaxLevel: () => 99 }),
-      getTeleportSerial: () => serial, isRegistered: () => true, getHitpoints: () => 99, performGraphic() {},
+      isRegistered: () => true, getHitpoints: () => 99, performGraphic() {},
       sendMessage: (line) => said.push(line),
       getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
     };
     ags.handleAfterHitEffects(hit(target, 30, true, attacker));
-    if (moves) serial++;
+    if (moves) emitCustomEvent("teleport:landed", { player: target });
     tasks[0].execute();
     return { last: said.at(-1), healed: healed.length, damage: pending.length };
   };

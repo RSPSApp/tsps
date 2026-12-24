@@ -278,6 +278,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
     { id: 50055, x: 1452, y: 3176, type: 4, face: 1 },
   ];
 
+  /** From 1447,3173, where the copy puts the player, to 1451,3173. */
+  const AFTERMATH_STEPS = 4;
+
   const V = {
     TWINS_START: "with-friends-like-these-talking-to-either-ennius-or-furia-tullus",
     TWINS_STARTED: "with-friends-like-these-talking-to-either-ennius-or-furia-tullus-talking-to-either-again-after-starting-the-quest",
@@ -446,6 +449,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
         return;
       }
       if (!taken(player)) player.getPacketSender().sendInterfaceRemoval(); // the held chatbox
+      syncSideVarbits(player);
       letGo(player);
     });
   }
@@ -1660,28 +1664,50 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (current?.name !== "battle") Scenes.hold(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
-    Scenes.later(current ?? player, 2, () => {
+    const open = () => {
       const scene = openScene(player, "aftermath", TEOMAT_BOUNDS, {}, [1447, 3173, 0]);
       Scenes.controls(player, true, true);
       Scenes.face(player, [1448, 3173]);
       Scenes.actor(scene, SERVIUS_INJURED_ID, [1453, 3171], [1453, 3175]);
       scene.guard = Scenes.actor(scene, GUARD_ACTOR_ID, [1455, 3172], [1453, 3172]);
-      Scenes.actor(scene, ITZLA_ACTOR_ID, [1453, 3177], [1453, 3175]);
+      const prince = Scenes.actor(scene, ITZLA_ACTOR_ID, [1453, 3177], [1453, 3175]);
       for (const loc of AFTERMATH_LOCS) Scenes.loc(scene, loc);
-      Scenes.later(scene, 1, () => Scenes.camera(player, [1450, 3178, 420], [1453, 3171, 20]));
-      Scenes.later(scene, 3, () => Scenes.fade(player, false));
-      Scenes.later(scene, 6, () => {
+      beat(scene, 1, () => Scenes.camera(player, [1450, 3178, 420], [1453, 3171, 20]));
+      beat(scene, 3, () => {
+        Scenes.fade(player, false);
+        prince?.setPositionToFace(null);
+        Scenes.walk(prince, [1453, 3174, 0]);
+      });
+      // The player walks up to Servius, a tile a tick with run on too, and turns to him (rsprox.com 7c529e18 ticks 2703-2707).
+      for (let step = 0; step < AFTERMATH_STEPS; step++) beat(scene, 3 + step, () => player.getMovementQueue().stepWhileHeld(1, 0));
+      beat(scene, 3 + AFTERMATH_STEPS, () => Scenes.face(player, [1456, 3171]));
+      beat(scene, 6, () => {
         if (scene.guard) Scenes.face(scene.guard, [1452, 3174]);
         play(player, ITZLA_NPC_ID, V.AFTER_CULTISTS, after(STEP.AFTERMATH));
       });
-    });
+    };
+    if (current) beat(current, 2, open);
+    else whenDark(player, open);
+  }
+
+  /** A step up to Servius waits for the player's turn: one who is killed or moved before it does not take it where they are then. */
+  function dropHeldStep(mobile) {
+    if (mobile?.isPlayer?.() && Scenes.get(mobile)?.name === "aftermath") mobile.getMovementQueue().clearHeldStep();
+  }
+
+  function dropHeldStepOfDying({ player }) {
+    dropHeldStep(player);
   }
 
   function sceneEnded(player, scene, logout) {
     if (scene.name === "battle" && !logout && stage(player) === STAGE_BATTLE && !scene.handingOver) {
       player.sendMessage("You leave the battle.");
     }
-    if (!logout && scene.left) Scenes.closeFade(player);
+    if (scene.name === "aftermath") player.getMovementQueue().clearHeldStep?.();
+    if (!logout && scene.left) {
+      Scenes.closeFade(player);
+      syncSideVarbits(player); // the Prince of the aftermath stands at the Teomat again
+    }
     if (scene.name === "mezan") {
       player.__tpMezanReady = false;
       if (!logout) hideMezanHud(player);
@@ -1826,6 +1852,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onItemAction("Incriminating letter", { Read: readLetter });
   api.onCombatHitResolved(countMezanAttack);
   api.onCustomEvent("combat:damage-applied", updateMezanHud);
+  api.onCustomEvent("player:death-began", dropHeldStepOfDying);
+  api.core.Mobile?.onBeforeTeleport(dropHeldStep);
   api.onNpcHitModify(blockMezanHit);
   api.onNpcBeforeDeath(keepMezanStanding);
   api.onNpcBeforeDeath(keepItzlaStanding);

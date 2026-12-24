@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: in the aftermath of the battle the player walks four tiles up to Servius and Prince Itzla three, as the screen comes back (rsprox.com 7c529e18b1744143a8164121b6fd38dc t2703-2707, c01f812a6820446b8548e7fba08ddf07 t3123-3127). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-battle.test.cjs"
+  ]
+}

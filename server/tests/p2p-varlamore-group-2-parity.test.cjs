@@ -1147,7 +1147,7 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   assert.equal(new Set(defeats).size, 8);
   h.tick(3); assert.equal(h.quest.getStage(p), 46); assert.equal(p.varbits.get(11123), 2);
   h.tick(8); assert.equal(p.text, 'What happened?!');
-  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1447, 3173]);
+  assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1451, 3173]);
   assert.equal(p.getArea().getMusicTrack(p), 774, 'and in the aftermath (tick 2764)');
   const unrelated = { player: p, npcId: N.PRINCE_ITZLA_ARKAN_3, step: { speaker: 'Guard' },
     pages: [{ page: 'Another quest' }], speakerId: 397, text: 'Unrelated guard speech' };

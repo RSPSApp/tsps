@@ -112,6 +112,10 @@ name a recording by its first eight characters.
 - **fixed** Four Neltas of Ralos and one of Ranul (13265, 13266, 13270, 13271, 13276) walk about the Teomat during the
   attack, up to five tiles from where they start, without options (7c529e18 t2559, c01f812a t2968, f767aa45 t10107, 5cf2495e
   t14355, rsprox.net 1695 t2317); they were missing.
+- **fixed** In the aftermath the player and Itzla walk up to Servius as the screen comes back: the player from 1447,3173 to
+  1451,3173, then turns to him, and Itzla from 1453,3177 to 1453,3174, a tile a tick (7c529e18 t2703-2707, c01f812a
+  t3123-3127, f767aa45 t10212-10216, 5cf2495e t14497-14501, 1695 t2389-2392). Both stood still. Ours:
+  a player who dies, teleports or is moved during the battle or its aftermath stays where that takes them, and goes on by speaking to Itzla.
 - **open** In the battle live also plays the fight's area sounds for the pairs around the player.
 
 ## Runs

@@ -186,6 +186,27 @@ for (const [what, leave] of [["bellows that leave the pack", (f) => f.player.get
   });
 }
 
+// The rule is the Wiki's (Bloated toad, Changes, 25 February 2016); the refusal's words are ours.
+test("a player in combat can't inflate a toad, by its option or with the bellows, and can once the fight is over", async (t) => {
+  const REFUSAL = "You can't inflate a toad while in combat.";
+  for (const use of ["inflate", "bellows"]) {
+    const f = actor(t, { stage: 20, items: [[I.OGRE_BELLOWS_3_, 1]], at: [2597, 2962, 0] });
+    const toad = h.spawn(f, core.NpcIdentifiers.SWAMP_TOAD, [2596, 2962, 0]);
+    const enemy = h.spawn(f, core.NpcIdentifiers.GOBLIN, [2598, 2962, 0]);
+    const click = () => h.dispatch(f, use === "inflate" ? { type: "npc_option", index: toad.getIndex(), clickType: 1 }
+      : { type: "item_on_npc", targetIndex: toad.getIndex(), itemId: I.OGRE_BELLOWS_3_, slot: 0, widgetId: core.Inventory.INTERFACE_ID });
+    f.player.getCombat().setUnderAttack(enemy);
+    await click();
+    h.ticks(f, 6);
+    assert.equal(lines(f).filter(([, text]) => text === REFUSAL).length, 1);
+    assert.deepEqual([amount(f, I.BLOATED_TOAD), amount(f, I.OGRE_BELLOWS_3_), toad.isRegistered()], [0, 1, true]);
+    f.player.getCombat().setUnderAttack(null);
+    await click();
+    h.ticks(f, 6);
+    assert.deepEqual([amount(f, I.BLOATED_TOAD), amount(f, I.OGRE_BELLOWS_2_), toad.isRegistered()], [1, 1, false]);
+  }
+});
+
 const TILE = (l) => [l.getX(), l.getY(), l.getZ()];
 
 test("a toad put down: the next tick the player walks a tile west off it and the quest is at 30", async (t) => {

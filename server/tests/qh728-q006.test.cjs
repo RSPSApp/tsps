@@ -79,6 +79,7 @@ function player(items = [], attrs = [], levels = {}) {
     getLocation: () => location,
     getArea: () => null,
     getPrivateArea: () => null,
+    getCombat: () => ({ getTarget: () => null, getAttacker: () => null }),
     getAsPlayer: () => p,
     moveTo: to => { location = to; p.moves.push([to.getX(), to.getY(), to.getZ()]); },
     getBanks: () => [],

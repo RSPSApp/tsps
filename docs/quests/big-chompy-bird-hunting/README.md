@@ -166,6 +166,9 @@ fewer in the transcript.
 - Taking bellows from a chest someone else opened still moves stage 15 to 20.
 - A roast whose seasonings left the pack gives the raw chompy back: into the pack, else on the player's tile, or
   into the bank if it ends at logout.
+- A player in combat can't inflate a toad: "You can't inflate a toad while in combat.". The rule is the Wiki's (Ogre bellows and
+  Bloated toad, Changes, 25 February 2016: "It is no longer possible to make bloated toads with ogre bellows while in combat.");
+  no public recording shows the refusal, so its words are ours.
 - The chest locks again 100 ticks after it is opened (Wiki: "it may lock again"); Unlock before stage 15 says
   "Nothing interesting happens."; full bellows used on the bubbles say "Your ogre bellows are already full of swamp gas.".
 - The hunting hint arrow is cleared if the bird flies off unkilled.

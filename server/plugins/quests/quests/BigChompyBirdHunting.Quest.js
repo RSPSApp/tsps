@@ -135,6 +135,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /** After the toad is clicked: four ticks to the toad in the pack (ticks 721-725). */
   const INFLATE_TICKS = 4;
+  /** Wiki (Bloated toad, Changes, 25 February 2016): no bloated toads "while in combat". The words are ours. */
+  const INFLATE_IN_COMBAT = "You can't inflate a toad while in combat.";
   /** Bellows used on swamp bubbles fill the tick after. */
   const FILL_TICKS = 1;
   /** After plucking starts: two ticks to the drop (1346-1348). */
@@ -605,6 +607,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     // Ours: without filled bellows (or before the quest gives them) nothing happens, as for any other use.
     if (bellowsState === undefined) return;
     event.handled = true;
+    if (api.core.CombatFactory.inCombat(player)) {
+      player.sendMessage(INFLATE_IN_COMBAT);
+      return;
+    }
     const escapes = player.getInventory().getAmount(BLOATED_TOAD) >= MAX_BLOATED_TOADS;
     // Ours: the old full-pack refusal, kept (no capture inflates with a full pack).
     if (!escapes && freeSlots(player) <= 0) {

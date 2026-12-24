@@ -1,5 +1,6 @@
 "use strict";
 
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { inCamp, inMine, onGrounds } = require("./Places.TouristTrap");
 
 /**
@@ -15,8 +16,12 @@ const { inCamp, inMine, onGrounds } = require("./Places.TouristTrap");
  * quest the player is jailed instead; in the mine that also goes for anyone not dressed as a slave, and in the camp for
  * anyone who takes the slave clothes off in front of a guard. The words are the transcript's.
  *
- * Ours, as no recording or source gives them: the range, the wait between callouts, the third line's and the arrest's
- * timing, and the chance that the search finds a key.
+ * The arrest itself is recorded after the slave's talk (rsprox.com c4d5249a ticks 14984-14992 and 002fadcb ticks
+ * 2668-2676, rev 243): the search, "You are roughed up..." four ticks later, the guard's lesson overhead two ticks after
+ * that and the cell after two more. Every arrest here takes that long, as they share the transcript's one passage.
+ *
+ * Ours, as no recording or source gives them: the range, the wait between callouts, the third line's timing, and the
+ * chance that the search finds a key.
  */
 const GUARD_IDS = new Set([4660, 4661, 4662, 4663, 4664, 4665, 4666, 4667, 4668, 4669]);
 const SIGHT_RANGE = 3;
@@ -29,6 +34,9 @@ const QUEST_COOLDOWN = 10;
 /** Let out of the prison mine or past the gate, a player is left alone this long. */
 const GRACE_TICKS = 25;
 const GATE_ARREST_TICKS = 3;
+/** From the search to the roughing up, then to the guard's lesson, then to the cell. */
+const ROUGHED_UP_TICKS = 4;
+const LESSON_TICKS = 2;
 const KEY_FOUND_CHANCE = 1 / 4;
 
 const CELL_TILE = [3285, 3034, 0];
@@ -43,7 +51,7 @@ const PRONOUNS = ["him", "her", "them"];
 
 function createGuards(api, { isComplete, wearingSlaveClothes }) {
   const { core } = api;
-  const { Equipment, ItemIdentifiers, CacheDefinitions, Location, Task, TaskManager, World, RegionManager } = core;
+  const { Equipment, ItemIdentifiers, CacheDefinitions, Task, TaskManager, World, RegionManager } = core;
   const IGNORED_SLOTS = new Set([Equipment.AMULET_SLOT, Equipment.RING_SLOT, Equipment.AMMUNITION_SLOT]);
   const ALLOWED_ITEMS = new Set([
     ItemIdentifiers.DESERT_SHIRT, ItemIdentifiers.DESERT_ROBE, ItemIdentifiers.DESERT_BOOTS,
@@ -158,14 +166,20 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
     };
     player.getPacketSender().sendInterfaceRemoval();
     player.getCombat().reset();
-    player.sendMessage("The guards search you!");
-    finds(ItemIdentifiers.METAL_KEY, "The guards find the main gate key and remove it!");
-    finds(ItemIdentifiers.CELL_DOOR_KEY, "The guards find the cell door key and remove it!");
-    player.sendMessage("You are roughed up by the guards and manhandled into a cell.");
-    const state = watch(player);
-    end(player, state);
-    player.moveTo(new Location(...(fromMine ? PRISON_MINE_TILE : CELL_TILE)));
-    overhead(nearestGuard(player, EARSHOT), JAILED_LINE);
+    end(player, watch(player));
+    ObstacleRunner.run({ player }, [
+      { msg: "The guards search you!" },
+      { run: () => {
+        finds(ItemIdentifiers.METAL_KEY, "The guards find the main gate key and remove it!");
+        finds(ItemIdentifiers.CELL_DOOR_KEY, "The guards find the cell door key and remove it!");
+      } },
+      { wait: ROUGHED_UP_TICKS },
+      { msg: "You are roughed up by the guards and manhandled into a cell." },
+      { wait: LESSON_TICKS },
+      { run: () => overhead(nearestGuard(player, EARSHOT), JAILED_LINE) },
+      { wait: LESSON_TICKS },
+      { tele: fromMine ? PRISON_MINE_TILE : CELL_TILE },
+    ], { busyVarbit: true });
   }
 
   /** A conversation that ends in the cell. Wiki: nobody is jailed once the quest is done. */
@@ -197,7 +211,7 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
     const robed = wearingSlaveClothes(player);
     const undressed = state.robes && !robed;
     state.robes = robed;
-    if (tick < state.quietUntil || !patrolled(at) || player.getHitpoints() <= 0) return;
+    if (tick < state.quietUntil || !patrolled(at) || player.getHitpoints() <= 0 || ObstacleRunner.isBusy(player)) return;
     const worn = contraband(player);
     const questing = !isComplete(player);
     const outOfPlace = questing && !robed && (undressed || inMine(at));

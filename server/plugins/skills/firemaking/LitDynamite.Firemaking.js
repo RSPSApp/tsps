@@ -304,7 +304,7 @@ function forget({ player }) {
   lit.delete(player);
 }
 
-function setup(pluginApi) {
+function bindApi(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   ITEM = core.CacheDefinitions.getObjId("lovakengj_dynamite_poison");
@@ -312,7 +312,7 @@ function setup(pluginApi) {
 }
 
 function attach(api) {
-  setup(api);
+  bindApi(api);
   api.onItemOnItem(onItemOnItem, { noted: false });
   api.onItemOnGroundItem(onItemOnGroundItem, { noted: false });
   api.onItemOnNpc(onItemOnNpc, { noted: false });

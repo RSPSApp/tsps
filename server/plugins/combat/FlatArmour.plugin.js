@@ -65,7 +65,7 @@ function applyFlatArmour({ attacker, target, hit, damage }) {
   if (maximum > 0) damage.setRolledMaximum(Math.max(0, maximum - armour));
 }
 
-function setup(pluginApi) {
+function bindApi(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   load(core.CacheDefinitions);
@@ -76,7 +76,7 @@ module.exports = {
   description: "NPC flat armour from the Wiki: each landed melee or ranged hitsplat a player deals to a listed monster loses its flat armour (to no less than 0), or gains it when the value is negative; magic, thralls and recoil are unaffected.",
   members: false,
   register(pluginApi) {
-    setup(pluginApi);
+    bindApi(pluginApi);
     pluginApi.onCustomEvent("combat:hit-finalize", applyFlatArmour);
   },
   flatArmourOf,

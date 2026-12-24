@@ -37461,66 +37461,397 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Spirits of the Elid"
+              "varbit:1444",
+              "npc:4756",
+              "npc:4738",
+              "npc:4742",
+              "npc:4743",
+              "npc:4744",
+              "obj:6792",
+              "message:The Golem disappears, but will be back to defend his door."
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e49374a8b95853374637d19f4c82ee43af4d59a8",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Spirits of the Elid core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Shiratti, Ali the Carter, Rokuh, Garai, Nkuku, Usi, Habibah, Meskhenet and Zahra during the quest, and to them, Awusah and Ghaslor after it.",
+                "Attack a golem with a wrong style, click its door again while it stands, and leave the cave mid-fight.",
+                "Take every other branch of the spirits' and the genie's menus during the quest, and Awusah's talk with 40 Prayer left.",
+                "Shoot the target with a spell, teleport away with an arrow in the air, and work a channel below level 37.",
+                "Open the quest journal at each stage.",
+                "Close the crevice's message without continuing it, and teleport out of the genie's cavern."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 616 through every stage: 10 (t784), 20 (t858), 25 (t991), 27 (t1012), 30 (t1280), 35 (t1370), 40 (t1588), 50 (t1715), 55 (t1737), 60 (t1816), and the golem and channel bits as each is won."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=784&to=1816"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t2805, t2896, t3078, t3098, t3542, t3650, t3744, t3898, t3918, t3997."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2805&to=3997"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t7832, t7920, t8076, t8099, t8579, t8679, t8770, t8915, t8931, t9014."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7832&to=9014"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "What the Shiratti varbit (1445) does, a start with low levels, and a relog part-way: no public recording found.",
+                  "Script 4871 at the start (3bcd4d93 t784) is not sent."
+                ],
+                "notes": "Built as recorded: the start message (3bcd4d93 t784, 090b2699 t2805, 3b14d17c t7832), and stages 35 and 40 on their own lines (3bcd4d93 t1370, t1588; 79a10e32 t3870, t4243). Any level may start: the Wiki lists the four skills as not required to start."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks of the route with their menus and chat heads: Awusah (t738-788, t1540-1594), Ghaslor (t812-861), the spirits (t1303-1370), the genie (t1675-1743)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=738&to=1743"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2753&to=3928"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7781&to=8941"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The spirits, Awusah after them and the genie: the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3798&to=4418"
+                  },
+                  {
+                    "id": "rsprox.com:6c40d2b021e84aa0952d3b9f4719dbae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and Ghaslor: the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1215&to=1349"
+                  },
+                  {
+                    "id": "3023",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: 37 lines of the player, Nirrie, Tirrie and Hallak with their heads (t965-2025, repeats to t2592), and the player's line at the ancestral doors (t17)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3023"
+                  },
+                  {
+                    "id": "3199",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-28",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: 21 lines of the player and the genie with their heads, his two at the lamp among them (t9217, t9303, t9393-10259)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3199"
+                  },
+                  {
+                    "id": "332",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-13",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: a talk with Habibah (t1276-1278), both lines with their heads."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/332"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The lines without a recorded head keep the default one: Shiratti, the townspeople but Habibah, the branches of the menus nobody took, and Awusah, Ghaslor and the townspeople after the quest. No public recording found shows them; rsprox.net 324, 334, 337, 1023, 3159, 3160 and 3917 show Nardah's people but were not decoded.",
+                  "The player's \"How's life now the curse has been lifted?\" has its recorded head with Habibah; the default one that Garai's, Meskhenet's and Zahra's talks use for the same words is in no public recording found.",
+                  "busy (12393), set during every talk (3bcd4d93 t739-791, t1304-1374, t1541-1599), is not sent."
+                ],
+                "notes": "Built as recorded: the talks of the route and the chat heads of the 125 lines the eight recordings show, on the quest's page and the speakers' own; lines two recordings share have the same head in both. Awusah's and Shiratti's lines for a lost statuette are the Wiki transcript's; one in the bank is not lost, one on the ground is, and the genie trades for a second (Wiki, Statuette: the drop trick)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cupboard, mending, the telegrab, the rope down, every door both ways, the three golems, the three channels, the shoes and soles, the crevice both ways."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=878&to=1771"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2938&to=3954"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7953&to=8971"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; a search with the torn top already carried gives the bottoms alone (t3402)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3395&to=4447"
+                  },
+                  {
+                    "id": "rsprox.com:6c40d2b021e84aa0952d3b9f4719dbae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Searches with one free space: the bottoms fall at the player's feet (despawn 200, never public) and each search finds more."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1367&to=1590"
+                  },
+                  {
+                    "id": "3023",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the ancestral doors without the robes (t13-17, a box and the player's line), without the key (t308, \"The door appears to be locked.\") and opened (t331-333, t399-404); the lake doors (t412-429, t933-935) and the white golem's door (t437-439, t713-715)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3023"
+                  },
+                  {
+                    "id": "3199",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-28",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the crevice without a rope (t8618), down with one (t8724-8727, t8746-8752, t8975-8977, t9041-9043) and up (t8741-8742 and four more); without a light warning screen 570 first (t10383-10386), then the insects (t10404, t10419); the genie's door (t9117-9119)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3199"
+                  },
+                  {
+                    "id": "3018",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The telegrabbed key and its return (t70-76), both cupboards (t75-92) and mending (t199-208)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3018"
+                  },
+                  {
+                    "id": "333",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-13",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both cupboards opened, searched and shut (t1396-1404, t1586-1599)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/333"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Inferred: the lasso at the root comes a tick later for each tile beyond the first between the player and 3371,3129 (recorded from none, one, three and four tiles off), the rocks give way after five, six or seven ticks with even chances (6, 5, 7 and 6 recorded), a shot that is allowed always hits, a golem killed without a hitter still opens its door, thread wears as in Crafting, and the target's Hitpoints experience is the usual 4/3, of which the recordings show the whole number, 1 (3bcd4d93 t1251, 090b2699 t3278, 3b14d17c t8535).",
+                  "Our own choice, no public recording found shows any of these. Golems: one leaves with a player who teleports, dies or logs out, one already falling then still opens its door, and the hint arrow moves to another of the player's that still stands. Channels: an arrow in the air still clears the channel when the player teleports away but counts for nothing once its player dies, a player dying as the water runs gets no line of the machinery, and a teleport cast before the hold ends the work at the spikes and the rocks.",
+                  "Our own choice, likewise unrecorded. While the player is held at a channel, or from two ticks after the rope is used on the root, clicks, the run orb, emotes, worn items, prayers, spells, drops and Escape do nothing. One who dies on that rope, or drops it or casts a teleport as it is used, is let go with no descent and no stage. Closing the crevice's box without continuing leaves the player up. Another chat opened during a channel's work, its arrow or its hold, or on that rope, ends the step and is left alone, and none of these steps begins behind a chat; only the pop-up of a level the work itself brings, and the box after it, does not count, and a player left on the climb's tile is put back where the rope was thrown. Used on the root from further off than the recorded tiles, the rope first takes the player to 3374,3126.",
+                  "Our own choice, likewise unrecorded. With no room Ghaslor's ballad falls at the player's feet, theirs alone for 200 ticks, carried over from the cupboard's robes (6c40d2b0 t1379-1590), and none is given to a player who has one in the bag, the bank or on the ground. With no room the second sole, and the rope the climb up out of the crevice gives back, fall at the player's feet with this server's default lifetime, 300 ticks and shown to others after 100 (no public recording). The genie ends the talk without a sole. A line, menu, option or box of the quest's talks continued after its player was moved away, or died, closes, opens nothing more, and gives, takes and advances nothing.",
+                  "A wrong attack style on a golem does no damage here, with a line of our own. No public recording found shows one, and the Wiki disagrees with itself: the quest page says each golem \"can only be defeated by one type of attack style\", the golems' pages that \"Other styles work, but deal significantly lower damage\".",
+                  "Not built: Magic at the target (the Wiki allows it), and the Wiki's rule that no cannon is set up past the ancestral doors.",
+                  "Not sent: a golem's health bar overlay (varps 1682 and 1683, script 2376), the target's hitsplat and health bar and its options going away while it is down (3bcd4d93 t1255-1257), busy at the cupboard, the item boxes and both climbs, the multi-combat sign below the crevice (4605), and, as in every dark area, the insects' sounds (1581, 1582).",
+                  "In a dark area the insects bite from the tick of their second line, two ticks before live (3199 t10419-10421), and a max or Firemaking cape can be dropped as the last light (t10362): shared darkness code."
+                ],
+                "notes": "Built as recorded: every door opened for two ticks and walked through (3bcd4d93 t1012-1014, t1086-1088, t1280-1282, t1669-1671); the golems stepping in, attacking, and the door's click two ticks after they fall (t1027-1082, t1111-1156, t1191-1244); the channels over their ticks with 17.5 experience and the player held (t1090-1096, t1164-1174, t1251-1260), 4 Ranged and 1 Hitpoints experience shown for the shot at the target (t1251; 090b2699 t3278; 3b14d17c t8535); the robes one box at a time and only the missing ones (t878-889; 79a10e32 t3402), one with no room for it lying at the player's feet for 200 ticks and never public (6c40d2b0 t1379-1590), mending (t900, t914), one key and one pair of shoes (t934-937, t1602); the player's way to the rope down the root, walked and then run, with the lasso and the climb after it (t980-995; 090b2699 t3067-3082; 79a10e32 t3487-3502; 3b14d17c t8064-8080, thrown from 3371,3126); the crevice on a carried rope, landing as the box is continued and closes (t1654-1659) and up with the rope (t1770-1771), the warning screen first without a light, and the cavern's darkness by the light carried (278: 1 or 2 with one, t1659-1771; 3 with overlay 96 without, 3199 t10389), as main's dark areas send it. Boosts count towards the channels' level 37 (Wiki)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion tick: scroll 153 with the statuette (zoom 400, at 78,128) and its five lines, jingle 152, the experience, and the statuette, sole and ballad taken; the level-up after the scroll closes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=1816&to=1822"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=3997&to=4011"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9014&to=9014"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=4491&to=4495"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal: no public recording found opens it, and the Wiki has no transcript; its words are ours.",
+                  "Shared by every quest and not sent: script 4871 [0], busy while the scroll is open (3bcd4d93 t1817-1821), and, for a player with neither disease nor bleeding, varp 456 to -50 and back and script 5931 [4499, 0]."
+                ],
+                "notes": "Built as recorded: the scroll with the statuette and its five lines, jingle 152, the experience, and the statuette, soles and ballad taken (3bcd4d93 t1816, 090b2699 t3997, 3b14d17c t9014, 79a10e32 t4491). A banked statuette goes too (Wiki, Statuette)."
               }
             ]
           }

@@ -114,6 +114,10 @@ who lacks it. A second search says that there is nothing, or no more; Dishop Den
   some thread." follows them, and the needle comes before the bowl.
 - Dishop Dennis's crates say "You find a bowl."
 - The two lines at the Ruins of Unkah come together.
+- A death that loses nothing (a minigame's) leaves the player the monkey, as it does every other item that a death destroys.
+
+A death deletes the monkey, carried or worn, and the crate then gives another ("always deleted upon player death", Wiki, oldid=15419191;
+[never kept on death](items-kept-on-death.md#never-kept-on-death-wiki-items-kept-on-death-items-that-are-never-kept)).
 
 Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz), the Pandemonium's crate (the lines before its medallion are not on the
 Wiki) and the monkey's own Release, Transform and Lap-count options.

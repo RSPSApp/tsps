@@ -232,6 +232,48 @@ test("the monkey comes with its sound (rsprox 237/01149 tick 8291); a banked one
   assert.deepEqual(f.sent.sounds, [1679]);
 });
 
+test("a death deletes the monkey (Wiki), carried or worn, also a player's kill; a safe one doesn't; the crate then gives another", async (t) => {
+  const [name, tile, from, item, , , quest] = GIVES[5];
+  const id = obj(item);
+  const { GHOSTSPEAK_AMULET, RUNE_SCIMITAR } = core.ItemIdentifiers;
+  const LUMBRIDGE = [3222, 3218, 0];
+  for (const [what, place, { worn = false, pvp = false, left = 0 }] of [
+    ["carried", LUMBRIDGE, {}],
+    ["worn", LUMBRIDGE, { worn: true }],
+    ["killed by a player", [3100, 3600, 0], { pvp: true }],
+    ["in Ferox Enclave's free-for-all arena", [3327, 4760, 0], { left: 1 }],
+  ]) {
+    const f = actor(t, place);
+    setStage(f, quest, true);
+    give(f, GHOSTSPEAK_AMULET, RUNE_SCIMITAR, RUNE_SCIMITAR, RUNE_SCIMITAR, RUNE_SCIMITAR);
+    if (worn) f.player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(id, 1));
+    else give(f, id);
+    const killer = pvp ? actor(t, place) : null;
+    if (killer) f.player.getCombat().addDamage(killer.player, 50);
+    const at = f.player.getLocation().clone();
+    f.player.appendDeath();
+    ticks(10);
+    assert.equal(f.player.isDyingReturn(), false, `${what}: the death is over`);
+    assert.notDeepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], place.slice(0, 2), `${what}: and respawned`);
+    assert.equal(amount(f, id) + f.player.getEquipment().getAmount(id), left, `${what}: what the player has left`);
+    const grave = f.player.getAttribute("gravestones:grave")?.items?.map((entry) => entry.id) ?? [];
+    assert.equal(grave.includes(GHOSTSPEAK_AMULET), !left, `${what}: the amulet is in the grave`);
+    assert.equal(grave.includes(id), false, `${what}: not in the grave`);
+    for (const owner of [f, killer].filter(Boolean)) {
+      assert.ok(!core.ItemOnGroundManager.getGroundItem(owner.player.getUsername(), id, at, null), `${what}: not on the ground`);
+    }
+    if (killer) assert.ok(core.ItemOnGroundManager.getGroundItem(killer.player.getUsername(), RUNE_SCIMITAR, at, null), "the killer's loot is there");
+    f.player.moveTo(new core.Location(...from));
+    core.RegionManager.loadMapFiles(from[0], from[1]);
+    ticks(2);
+    await click(f, loc(name), tile);
+    assert.equal(amount(f, id), 1, `${what}: one monkey after the search`);
+    assert.deepEqual(told(f).slice(-1), [left ? "The crate is empty." : GIVES[5][4][0]], what);
+  }
+  const { isNeverKept } = require("../plugins/items/NeverKeptOnDeath.plugin")._test;
+  assert.equal(isNeverKept(new core.Item(core.ItemIdentifiers.MONKEY, 1)), false, "Monkey Madness I's Monkey is another item");
+});
+
 test("the Elemental Workshop's needle crate: empty before the second quest, a needle during it, and the bowl too after it", async (t) => {
   const [id, tile, from] = [loc("elemental_workshop_box_7"), [2713, 9898], [2713, 9897, 0]];
   const [needle, bowl] = [obj("needle"), obj("elemental_workshop_lava_bowl")];

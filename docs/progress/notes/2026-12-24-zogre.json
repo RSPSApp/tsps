@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Zogre Flesh Eaters",
+  "note": "2026-12-24, branch fix/quests-zogre: the ruined backpack is taken as its contents are given (rsprox 242/930040 ticks 511-512), so a full pack or a closed first box no longer loses it. Verified by server/tests/zogre-flesh-eaters-capture.test.cjs and in game before the rebase. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ZogreFleshEaters.Quest.js",
+    "server/tests/zogre-flesh-eaters-capture.test.cjs"
+  ]
+}

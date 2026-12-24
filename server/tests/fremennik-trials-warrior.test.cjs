@@ -529,3 +529,22 @@ test("a raw sardine used on Thorvald during his trial: he was only joking (Wiki 
   assert.equal(shown(f), "I was only joking about the raw sardines outerlander.");
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.RAW_SARDINE), 1);
 });
+
+test("Koschei's swings sound as staff_stab in every form (rsprox.com 6cbc3414 t1599-2023)", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const sound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, ...rest) => { heard.push(id); return sound(id, ...rest); };
+  const npc = await untilKoschei(f);
+  for (let form = 0; form < FORMS.length; form++) {
+    assert.equal(npc.getId(), FORMS[form]);
+    heard.length = 0;
+    for (let i = 0; i < 12 && !heard.includes(2562); i++) {
+      f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 73, true);
+      tick(f);
+    }
+    assert.ok(heard.includes(2562), `form ${form + 1}: ${JSON.stringify(heard)}`);
+    if (form < FORMS.length - 1) { knockOut(f, npc); await continueLine(f); }
+  }
+});

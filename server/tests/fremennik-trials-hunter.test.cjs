@@ -278,6 +278,10 @@ test("within 3 tiles: 'here', the Draugen beside the player facing them, attacki
   place(f, ...spot);
   fly.getMovementQueue().reset();
   const swings = [];
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const sound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, ...rest) => { heard.push({ tick: f.tick, id }); return sound(id, ...rest); };
   const realSpawn = PM.spawnNpc;
   PM.spawnNpc = function (...args) {
     const npc = realSpawn.apply(this, args);
@@ -301,6 +305,8 @@ test("within 3 tiles: 'here', the Draugen beside the player facing them, attacki
   ticks(f, 3);
   // 1002236 t5535 "here" -> t5537 the first swing, before the player's own attack.
   assert.equal(swings[0]?.tick, hereTick + 2, JSON.stringify({ hereTick, swings }));
+  // Each swing sends the fighter unarmed_punch (rsprox.com b1a6e22d t2915-2959, the player casting spells).
+  assert.ok(heard.some((s) => s.id === 2566 && s.tick === swings[0].tick), JSON.stringify(heard));
   assert.equal(draugen.getCombat().getTarget(), f.player, "aggressive: it attacks first");
   // One per hunt: another Locate does not spawn a second.
   assert.deepEqual(await locate(f), ["The Draugen is here! Beware!"]);

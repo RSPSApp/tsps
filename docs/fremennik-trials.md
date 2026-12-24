@@ -584,9 +584,8 @@ Captures: 1002236 (rev 242, t3327-t3461 offer, t4833-t5674 hunt and return), 100
 - Not done (Wiki): "Locate with a dropped/old talisman destroys it".
 
 ### Known data gaps (shared data, not changed)
-- npc-combat-sounds.json has 3922's hit (ghost_hit 439) and no attack. Live sends unarmed_punch 2566 on its swings, and
-  Koschei's forms staff_stab 2562 / human_hit 513 (1002313); the miner (scripts/mine-npc-combat-sounds.mjs), rerun over
-  every transcript, keeps none of them, as the unarmed player's own swing sends the same sounds.
-- In our loaded definition, 3922 swings seq 422 (seen in the test) and blocks with 424, although npc-animations.json
-  has [390, 388]. Live: 390 (human_sword_slash) and 388 (human_sword_def). `NpcDefinition.getMaxHit()` is 1 while
-  monsters-complete.json says 7, and live hits went up to 7. Whether combat uses that 1 was not checked.
+- npc-combat-sounds.json: the attack sounds of 3922 (unarmed_punch 2566) and Koschei's forms (staff_stab 2562) come from
+  `server/scripts/npc-recorded-sounds.json`. The miner (scripts/mine-npc-combat-sounds.mjs) alone, rerun over every
+  transcript, keeps neither, as an unarmed player's own swing sends the same sounds. They are the NPCs' own: 2566 comes
+  with all 19 of the Draugen's swings while the player casts spells (rsprox.com b1a6e22d t2915-2987), and 2562 with every
+  one of Koschei's 231 swings, 166 of them on ticks without a punch (6cbc3414 t1599-2023).

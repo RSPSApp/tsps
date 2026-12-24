@@ -43,7 +43,7 @@ function theMarika() { return [...spawned].find(([, role]) => role === "marika")
 function rest(api) { theMarika()?.setPositionToFace(new api.core.Location(...marika.faces, 0)); }
 function within(player, tiles) {
   const npc = theMarika();
-  return Boolean(npc) && !player.getPrivateArea() && player.getLocation().isWithinDistance(npc.getLocation(), tiles);
+  return Boolean(npc?.isRegistered()) && !player.getPrivateArea() && player.getLocation().isWithinDistance(npc.getLocation(), tiles);
 }
 function beside(player) { return within(player, 1); }
 function onField(player) { return within(player, FIELD); }

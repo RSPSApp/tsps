@@ -144,10 +144,8 @@ function beforeEnd(player, scene) {
 function ended(player, _scene, logout = false) {
   const record = playing.get(player);
   if (!record) return;
-  if (record.leaving && !logout) {
-    if (record.inside) backToMarika(record.api, player);
-    return;
-  }
+  // On the way out the rest is `leave`'s, but not for somebody who died in it.
+  if (record.leaving && !logout && record.inside) return backToMarika(record.api, player);
   playing.delete(player);
   player.getMovementQueue().clearHeldStep();
   if (logout || !player.isRegistered()) return;

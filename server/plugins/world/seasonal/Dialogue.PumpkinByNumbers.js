@@ -165,6 +165,9 @@ const SHOWS = Object.entries({
 const REPEATS = Object.entries({ "You'll need a map of the pumpkin field": "You'll need a map", "Now we just need the pumpkins": "Perfect! Now we just need" });
 function starts(text) { return ([start]) => text.startsWith(start); }
 
+/** Whether the player can still hear Marika: somebody moved away, dead, or without her there gets nothing more of a talk. */
+function present(player) { return player.getHitpoints() > 0 && (Cutscene.active(player) || Actors.onField(player)); }
+
 function line(api, event) {
   const current = session(event);
   if (!current || current.page !== PAGE) return;
@@ -179,16 +182,18 @@ function line(api, event) {
   const head = Object.entries(heads).find(([, lines]) => lines.some(start => text.startsWith(start)));
   if (head) event.expression = api.core.CacheDefinitions.getSeqId(head[0]);
   event.before = () => {
+    if (!present(player)) return drop(player, current);
     scene?.shows();
     shows?.(api, player, current);
   };
-  if (text.startsWith("No, it's not silly")) event.after = () => to(STAGE.NEW, STAGE.MET)(api, player);
+  if (text.startsWith("No, it's not silly")) event.after = () => { if (present(player)) to(STAGE.NEW, STAGE.MET)(api, player); };
 }
 
 function action(api, event) {
   const current = session(event);
   if (!current || current.page !== PAGE) return;
   const { player, stepId } = event, stop = () => clear({ player });
+  if (!present(player)) return stop();
   const scene = (name, then) => { event.wait = resume => { if (!Cutscene.start(api, player, name, { resume: then ? () => then(resume) : resume, stop })) stop(); }; };
   const pause = (group, then) => { event.wait = resume => Cutscene.pause(player, group, then ? () => then(resume) : resume); };
   const leave = resume => Cutscene.leave(player, resume);

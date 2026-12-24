@@ -77,14 +77,15 @@ function join(t, progress, [x, y], run = true) {
   const sender = player.getPacketSender(), scripts = [], sendMessage = sender.sendMessage.bind(sender), sendScript = sender.sendInterfaceScript.bind(sender);
   t.mock.method(sender, "sendMessage", message => { messages.push(String(message)); return sendMessage(message); });
   t.mock.method(sender, "sendInterfaceScript", (script, args, ...rest) => { scripts.push([script, args]); return sendScript(script, args, ...rest); });
-  t.after(() => {
-    if (core.World.getPlayers().get(player.getIndex()) !== player) return;
-    PM.emitPlayerLogout({ player, username: player.getUsername() });
-    core.World.getPlayers().remove(player);
-  });
+  t.after(() => logOut({ player }));
   PM.emitCustomEvent(Progress.CHANGED, { player });
   tick();
   return { player, connection, messages, scripts };
+}
+function logOut({ player }) {
+  if (core.World.getPlayers().get(player.getIndex()) !== player) return;
+  PM.emitPlayerLogout({ player, username: player.getUsername() });
+  core.World.getPlayers().remove(player);
 }
 const send = (f, packet) => f.connection.dispatch([packet]);
 const walk = (f, [x, y]) => send(f, { type: "move", worldX: x, worldY: y, modifierFlags: 0, run: true });
@@ -394,6 +395,92 @@ test("whoever leaves in a pause of the talks and scenes is not spoken to away fr
   assert.ok(rows.filter(({ pause, over }) => pause && !over).length > 20, "control: many of them leave in a pause");
   assert.ok(rows.filter(({ over }) => over).length > 2, "control: up to the end of both talks");
   await comeBack(rows);
+});
+
+test("a talk whose player is moved away or dead, or whose Marika is gone, does nothing more from any of its lines", async t => {
+  const MOST = 14, reopen = () => { for (const open of [false, true]) { setWindow(PM, EVENT, open); tick(); } };
+  /** Reads on past the check the server makes of the dead before a talk hears of their click. */
+  const readOn = f => {
+    const talk = f.player.getDialogueManager(), group = BOXES.find(value => f.player.getPacketSender().isChatboxInterface(value));
+    if (asked(f)) talk.handleResume(OPTIONS, 1); else if (group !== undefined && line(f)) talk.handleResume((group << 16) | 5, -1);
+  };
+  const has = f => JSON.stringify([state(f), f.player.getInventory().getValidItems().map(held => [held.getId(), held.getAmount()])]);
+  t.after(reopen);
+  for (const [how, disturb] of Object.entries({
+    undisturbed() {},
+    "moved away": f => f.player.moveTo(new core.Location(3213, 3424, 0)),
+    dead: f => f.player.setHitpoints(0),
+    "without Marika": () => Actors.marika()?.isRegistered() && core.World.getNpcs().remove(Actors.marika()),
+  })) {
+    // One player for every line of every talk, side by side; each reads up to theirs and waits there.
+    let rows = [];
+    for (const stage of Object.values(STAGE)) for (let lines = 0; lines < MOST; lines++) {
+      const f = await join(t, { stage, harvested: stage > STAGE.HARVESTING ? ALL : 0, planted: stage > STAGE.PLANTING ? ALL : 0, head: stage >= STAGE.HEAD ? 1 : 0 }, [3044, 3296]);
+      if (stage === STAGE.PLANTED) for (const item of [SEEDS, MAP]) give(f, item);
+      rows.push({ f, stage, lines });
+    }
+    /** Those whose talk goes on, without a scene yet; the others log out. */
+    const reading = ({ f }) => {
+      const reads = Boolean(line(f) || asked(f)) && !f.player.getPrivateArea();
+      if (!reads) logOut(f);
+      return reads;
+    };
+    for (const { f } of rows) await talkTo(f);
+    tick(3);
+    for (let n = 0; n < MOST; n++) {
+      rows = rows.filter(reading);
+      for (const { f, lines } of rows) if (n < lines) await hear(f);
+      tick();
+    }
+    rows = rows.filter(reading);
+    for (const row of rows) Object.assign(row, { before: has(row.f), said: line(row.f) || "her question" });
+    for (const { f } of rows) disturb(f);
+    for (let n = 0; n < 9; n++) {
+      for (const row of rows) {
+        readOn(row.f);
+        row.did ||= Cutscene.active(row.f.player) || has(row.f) !== row.before;
+      }
+      if (n > 2) tick(); // The first clicks come on the same tick; the dead are not at their respawn before the last.
+    }
+    if (how === "undisturbed") assert.ok(rows.filter(({ did }) => did).length > 60, "control: from most lines something follows");
+    else for (const { did, stage, said } of rows) assert.equal(did, false, `${how} at stage ${stage}, "${said}"`);
+    if (how === "without Marika") reopen();
+    for (const { f } of rows) logOut(f);
+  }
+});
+
+test("a player who dies on any tick of a talk or its scenes wakes up at the respawn, hears nothing there, and can come back", async t => {
+  const rows = [];
+  for (const [name, stage, ticks, reached] of [["the crows", STAGE.HEAD, 60, STAGE.PLANTING], ["the cat", STAGE.REWARDS, 100, STAGE.COMPLETE]]) for (let dies = 0; dies < ticks; dies++) {
+    const f = await join(t, { stage, harvested: ALL, planted: stage > STAGE.PLANTING ? ALL : 0, head: 1 }, [3044, 3296]);
+    rows.push({ f, dies, reached, label: `${name}: dies at ${dies}` });
+  }
+  for (const { f } of rows) await talkTo(f);
+  for (let now = 0; now < 115; now++) {
+    for (const row of rows) {
+      const { f, dies, reached, label } = row, alive = f.player.getHitpoints() > 0;
+      if (now === dies) {
+        row.scene = Cutscene.active(f.player);
+        f.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(200, core.HitMask.RED)]);
+      }
+      if (!alive && !row.dead) Object.assign(row, { dead: true, heardAll: state(f).stage >= reached });
+      if (row.heardAll) continue; // Death himself sees whoever loses the rewards.
+      if (row.dead && alive) {
+        assert.ok(at(f)[0] > 3100 && !f.player.getPrivateArea(), `${label}: taken to ${at(f)}`);
+        assert.equal(line(f), "", label);
+        row.woke = true;
+      }
+      await hear(f);
+    }
+    tick();
+  }
+  const cut = rows.filter(({ heardAll }) => !heardAll);
+  assert.ok(cut.filter(({ scene }) => scene).length > 80, "control: many of them in a scene");
+  for (const { f, woke, label } of cut) {
+    assert.equal(woke, true, label);
+    assert.equal(Cutscene.active(f.player), false, label);
+  }
+  await comeBack(cut);
 });
 
 test("Marika's words after the scroll wait for a player who does something else instead of closing it", async t => {

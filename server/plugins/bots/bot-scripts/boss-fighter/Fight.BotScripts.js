@@ -17,6 +17,9 @@ const LOOT_TRIES = 6;
 const HEAL_BELOW_RATIO = 0.75;
 const HEAL_TRIES = 5;
 const CENTRE_TILES = 6;
+/** Climbing in or out of the arena, and a boss that was called coming up, take this long before a click is made again. */
+const WAY_TICKS = 6;
+const CALL_TICKS = 25;
 const UNDER_ATTACK = "I'm already under attack.";
 const BAG_SLOTS = 28;
 
@@ -128,6 +131,20 @@ function holder(sdk, visit, main, attackers) {
   return held;
 }
 
+/** Clicks one of the lair's objects, when it is due and in view. */
+function clickObject(sdk, visit, kind, { object, option }, tick, every) {
+  const at = sdk.client.read.findNearbyLoc(object, { radius: SIGHT, option });
+  if (at && clickDue(visit, kind, tick, every)) sdk.client.write.interactLoc(at.x, at.y, at.id, option);
+}
+
+/** Minions only one kind of weapon kills: takes it from the bag to hand; true when it clicked. */
+function wieldFor(sdk, kind) {
+  const isKind = (item) => item.name.toLowerCase().endsWith(` ${kind}`);
+  if (sdk.client.read.getEquipment().some(isKind)) return false;
+  const item = sdk.client.read.getInventory().find(isKind);
+  return !!item && Gear.equip(sdk, item.id);
+}
+
 /** With nothing to fight in view, waits where the boss comes up (a lair larger than what the client shows). */
 function goToCentre(sdk, boss, visit, me, tick) {
   const { centre } = boss;
@@ -141,14 +158,17 @@ function wouldWalkInto(memory, boss, { tick, me, target, main, reach }) {
 }
 
 /** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. */
-function clickExit(sdk, boss, visit, tick) {
+function clickExit(sdk, boss, visit, me, tick) {
+  if (boss.arena && within(boss.arena, me)) {
+    clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
+    return;
+  }
   if (!boss.exit) {
     const { x, y } = boss.entrance.tile;
     if (clickDue(visit, "exit", tick)) sdk.client.write.walk(x, y, true);
     return;
   }
-  const way = sdk.client.read.findNearbyLoc(boss.exit.object, { radius: SIGHT, option: boss.exit.option });
-  if (way && clickDue(visit, "exit", tick)) sdk.client.write.interactLoc(way.x, way.y, way.id, boss.exit.option);
+  clickObject(sdk, visit, "exit", boss.exit, tick);
 }
 
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
@@ -184,7 +204,8 @@ function turn(ctx, boss, skill, random = Math.random) {
   if (hurt) Supplies.eat(sdk);
   const drank = Supplies.curePoison(sdk) || (boss.dragonfire && !visit.leaving && Supplies.antifire(sdk, state, tick)) || (fighting && Supplies.restorePrayer(sdk));
   if (!drank && main && skill.boosts) Supplies.boost(sdk, own);
-  if (Supplies.wearAgain(sdk, state.worn)) return;
+  const pruning = boss.minionWeapon && minions.length > 0;
+  if (pruning ? wieldFor(sdk, boss.minionWeapon) : Supplies.wearAgain(sdk, state.worn)) return;
 
   const reach = queries.attackReach(read.self()).distance ?? 1;
   const step = Cues.dodgeTile(visit.memory, boss, {
@@ -205,13 +226,16 @@ function turn(ctx, boss, skill, random = Math.random) {
   if (why) {
     if (!visit.leaving) log(`Leaving: ${why}`);
     visit.leaving = why;
-    clickExit(sdk, boss, visit, tick);
+    clickExit(sdk, boss, visit, me, tick);
     return;
   }
   const target = holder(sdk, visit, main, attackers) ?? minions.sort((a, b) => a.distance - b.distance)[0] ?? main;
   if (looting && !minions.length) return;
-  if (!target) {
+  if (target && boss.arena && !within(boss.arena, me)) {
+    clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
+  } else if (!target) {
     healAtLair(sdk, boss, visit, me, tick);
+    if (boss.calledBy) clickObject(sdk, visit, "call", boss.calledBy, tick, CALL_TICKS);
     goToCentre(sdk, boss, visit, me, tick);
   } else if (me.targetIndex !== target.index && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
 }

@@ -16,6 +16,9 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/chaos-elemental.json"),
   require("./boss-fighter/data/king-black-dragon.json"),
   require("./boss-fighter/data/scorpia.json"),
+  require("./boss-fighter/data/obor.json"),
+  require("./boss-fighter/data/bryophyta.json"),
+  require("./boss-fighter/data/sarachnis.json"),
 ].map((boss) => [boss.id, boss])));
 
 const ENTER_TRIES = 8;
@@ -80,7 +83,9 @@ async function enter(ctx, boss) {
         state.visit = Fight.newVisit();
         return undefined;
       }
-      if (read.getDialog()?.options?.includes(entrance.confirm)) write.clickDialog(read.getDialog().options.indexOf(entrance.confirm));
+      const dialog = read.getDialog();
+      if (dialog?.options?.includes(entrance.confirm)) write.clickDialog(dialog.options.indexOf(entrance.confirm));
+      else if (dialog && !dialog.options?.length) write.continueDialog();
     }
   }
   log(`Could not get into ${boss.name}'s lair after ${ENTER_TRIES} tries`);

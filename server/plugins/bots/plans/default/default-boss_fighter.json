@@ -507,6 +507,304 @@
                 ]
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "obor",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Giant key",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Giant key",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "obor",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Giant key",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Giant key",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "obor",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Giant key",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Giant key",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "bryophyta",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Mossy key",
+                "Rune axe",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Mossy key",
+                  20
+                ],
+                [
+                  "Rune axe",
+                  20
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "bryophyta",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Mossy key",
+                "Rune axe",
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Mossy key",
+                  20
+                ],
+                [
+                  "Rune axe",
+                  20
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "bryophyta",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "inventory": [
+                "Mossy key",
+                "Rune axe",
+                "Superantipoison(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Mossy key",
+                  20
+                ],
+                [
+                  "Rune axe",
+                  20
+                ],
+                [
+                  "Superantipoison(4)",
+                  100
+                ]
+              ]
+            }
           }
         ]
       }

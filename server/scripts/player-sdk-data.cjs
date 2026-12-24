@@ -12,9 +12,10 @@ process.env.DISABLE_PLAYER_BOTS ??= "1";
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
-/** The boss plugins that describe their fight (`bossFight`): sdk.data.server.bossFight. */
+/** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
-  "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/KingBlackDragon.plugin", "bosses/Scurrius.plugin",
+  "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/KingBlackDragon.plugin", "bosses/Sarachnis.plugin",
+  "bosses/Scurrius.plugin",
   "bosses/wildernessbosses/Scorpia.WildernessBosses",
 ];
 
@@ -82,12 +83,14 @@ async function build() {
   const npcName = (npc) => (typeof npc === "string" ? npc : core.CacheDefinitions.getNpc(npc).name);
   const way = (at) => at && { ...at, object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name };
   const tile = ([x, y, z]) => ({ x, y, z });
-  const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
+  const bossFights = Object.fromEntries(BOSS_FIGHTS.flatMap((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, ...fight,
-    ...(fight.minions && { minions: fight.minions.map(npcName) }),
+    ...(fight.minions && { minions: [...new Set(fight.minions.map(npcName))] }),
     ...(fight.healers && { healers: fight.healers.map(npcName) }),
     ...(entrance && { entrance: { ...way(entrance), tile: tile(entrance.tile) } }),
     exit: way(fight.exit),
+    calledBy: way(fight.calledBy),
+    ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 
   const server = {

@@ -10,7 +10,30 @@ function describeEncounters({ npcIds }) {
   for (const lair of Lairs.lairs) npcIds.add(lair.boss);
 }
 
+/** What the fights need beyond the lairs' shared doors and chests, by lair. */
+const FIGHTS = {
+  obor: ({ obor, lairs }) => ({
+    arena: { ...lairs.obor.area, maxY: obor.pitBottomY, z: 0, way: { object: obor.pitRocks, option: "Climb" } },
+  }),
+  bryophyta: ({ bryophyta }) => ({
+    minions: [bryophyta.growthling],
+    minionWeapon: "axe",
+    projectiles: { [bryophyta.projectile.id]: { style: "magic" } },
+  }),
+};
+
+/** The fights' facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFights = () => Lairs.lairs.map((lair) => ({
+  npc: lair.boss,
+  lair: { ...lair.area, z: 0 },
+  entrance: { object: lair.gates[0], tile: [lair.outside.x, lair.outside.y, lair.outside.z], options: { public: "Open" }, confirm: lair.enter.yes },
+  exit: { object: lair.exits[0], option: "Quick-exit" },
+  calledBy: { object: lair.chest.closed, option: "Open" },
+  ...FIGHTS[lair.slug](Lairs.data),
+}));
+
 module.exports = {
+  get bossFight() { return bossFights(); },
   name: "GiantLairs",
   description: "Obor and Bryophyta: their key-locked lairs, fights, chests and giant bones.",
   register(api) {

@@ -11,15 +11,16 @@ first revision with decoded facing blocks is 238):
 
 1. The click tick: a face-the-NPC block (`facing npc`), as the player walks up or stands beside it.
 2. The tick after the interface opens (`if_opensub` of the shop or bank): one `facing angle` block, the direction of the NPC's
-   tile at that moment.
+   tile at that moment. With a locked bank PIN the first interface is the keypad (`bankpin_keypad`), and the angle comes the tick
+   after that, before the PIN is answered and the bank opens.
 3. Nothing else until the player walks away, which sends `facing type=reset`.
 
 Of 639 NPC clicks that opened a shop or the bank in those revisions (an option, no dialogue, no other click or walk before the
 interface), 612 show the face-the-NPC block followed by the angle, 11 show the angle alone, 10 end in a fixed tile (`facing
 coord`, a shop whose NPC stands behind a counter) and 6 show the face-the-NPC block and nothing else in the 4 ticks after the
-open. The angle comes one tick after the interface opens in 606 of the 623 clicks that have one, and between three ticks
-before and two after in the others. No click shows a face-the-NPC block after its angle in the 20 ticks that follow the open
-(before the next click or walk). Examples: rsprox.net [4249](https://rsprox.net/download/4249) t23-27,
+open. The angle comes one tick after the interface opens in 606 of the 623 clicks that have one. The other 17: 13 are banker clicks
+with a locked PIN, where the angle comes one tick after the keypad opens (all 13), and 4 come two ticks after the interface. No click shows a face-the-NPC block after its angle in the 20 ticks that
+follow the open (before the next click or walk). Examples: rsprox.net [4249](https://rsprox.net/download/4249) t23-27,
 [4269](https://rsprox.net/download/4269) t38-42, [4287](https://rsprox.net/download/4287) t2080-2081.
 
 The gateway sends one facing block per player per tick, so the angle replaces the face-the-NPC target: the client stops
@@ -43,10 +44,11 @@ interaction. The player turned with the NPC for as long as it stayed in view.
 ## The rule
 
 `ShopManager.open` and `Bank.open`, when they open the interface (not on a redraw of one already open), call
-`Mobile.settleFacingOnInteractingNpc()`. If the player is turned to an NPC they are not fighting, `settleFacingOn(npc)` waits one
-tick, drops the interaction and sets the face tile to the NPC's tile as it is then, which goes out as a single angle. An
+`Mobile.settleFacingOnInteractingNpc()`. With a locked PIN the bank opens only after the answer, so the Bank PIN plugin makes the
+same call when the keypad opens (not when a lockout refuses it). If the player is turned to an NPC they are not fighting,
+`settleFacingOn(npc)` waits one tick, drops the interaction and sets the face tile to the NPC's tile as it is then, which goes out as a single angle. An
 interaction set in between by anything else (a walk, another click) is left alone. Every route to a shop or the bank goes through
-these two methods: the NPC's option, a dialogue line, a plugin.
+these calls: the NPC's option, a dialogue line, a plugin.
 
 ## Left out
 

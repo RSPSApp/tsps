@@ -119,3 +119,26 @@ test('opening the bank leaves an NPC the player is fighting, and a player, alone
   TaskManager.process();
   assert.ok(follower.getInteractingMobile() === friend);
 });
+
+// A banker click with a locked PIN brings up the keypad, and the bank only opens once the PIN is
+// answered. Live (rsprox.net 4269 t38-42, 4287 t31-34) turns the player a tick after the keypad
+// opens, before any answer, so the player must not keep tracking the banker while it is up.
+test('a locked PIN: the player stops following the banker the tick after the keypad opens', () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Common = require('../plugins/interface/bankpin/Common.BankPin');
+  const Settings = require('../plugins/interface/bankpin/Settings.BankPin');
+  const api = new Proxy({ core: { ...PluginManager.getCoreApi(), Bank: { isOpen: () => false } } },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  Common.init(api);
+  const player = customer();
+  Common.set(player, 'settings', 1);
+  Common.set(player, 'hash', Common.hash(player, '1234'));
+  const banker = shopkeeper(3211, 3246);
+  player.setMobileInteraction(banker);
+  Settings.canBank({ player, allow: null, source: 'open' });
+  assert.ok(player.getInteractingMobile() === banker, 'still on the banker on the keypad tick');
+  banker.location = new Location(3210, 3246, 0);
+  TaskManager.process();
+  assert.ok(player.getInteractingMobile() == null, 'gone a tick after the keypad opened, PIN unanswered');
+  assert.ok(player.getPositionToFace().getX() === 3210 && player.getPositionToFace().getY() === 3246);
+});

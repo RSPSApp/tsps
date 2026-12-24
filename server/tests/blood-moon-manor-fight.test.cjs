@@ -141,3 +141,32 @@ test('the ladder is the map\'s for a player the quest has no fight for', (t) => 
   const done = login(t, { royClue: true, ivanFollowing: true, manorComplete: true });
   assert.equal(click(done.p, LADDER), false, 'Ivan has gone: the generic ladder answers');
 });
+
+test('the Vyrewatch go for the player by themselves, once the landing is over', (t) => {
+  const { p } = login(t, { royClue: true, ivanFollowing: true });
+  click(p, LADDER);
+  for (let i = 0; i < 6; i++) core.World.process();
+  const foes = sceneNpcs(p).filter((npc) => VYREWATCH.includes(npc.getId()));
+  assert.deepEqual(foes.map((npc) => npc.getCombat().getTarget() === p), [true, true, true, true, true]);
+});
+
+test('a player moved away during the climb is not brought to the manor', (t) => {
+  const { p, tick } = login(t, { royClue: true, ivanFollowing: true });
+  click(p, LADDER);
+  tick(2);
+  p.moveTo(new core.Location(3727, 9750, 1));
+  tick(4);
+  assert.deepEqual(xyz(p), [3727, 9750, 1]);
+  assert.equal(p.getArea() === null, true);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('Ivan follows through the tunnel until he has left the manor for Paterdomus', (t) => {
+  const ivans = (p) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === p && npc.getId() === core.NpcIdentifiers.IVAN_STROM_4).length;
+  const { p } = login(t, { royClue: true, ivanFollowing: true });
+  PM.emitPlayerProcess({ player: p });
+  assert.equal(ivans(p), 1);
+  p.setAttribute(STORY, { ...p.getAttribute(STORY), manorEntered: true, manorEnemiesDefeated: true, manorComplete: true });
+  PM.emitPlayerProcess({ player: p });
+  assert.equal(ivans(p), 0);
+});

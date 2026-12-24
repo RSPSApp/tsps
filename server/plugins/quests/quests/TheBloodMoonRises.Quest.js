@@ -3338,7 +3338,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const player = event?.player;
     if (!player) return;
     const along = slepeStory(player).ivanFollowing && inSlepeTunnel(player);
-    if (stage(player) !== STAGE.SLEPE || !(inSlepe(player) || along)) { removeSlepeIvan(player); return; }
+    // From the manor he goes on to Paterdomus by himself.
+    if (stage(player) !== STAGE.SLEPE || !(inSlepe(player) || along) || slepeStory(player).manorComplete) { removeSlepeIvan(player); return; }
     if (slepeIvans.get(player)) return;
     const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
     const location = player.getLocation();
@@ -3421,13 +3422,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const start = player.getLocation().clone();
     const movement = player.getMovementQueue();
     let aborted = false;
+    // One who has been moved away or has died meanwhile is not brought along.
+    const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
     movement.reset().setBlockMovement(true);
     const settle = () => {
       movement.setBlockMovement(false);
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
     };
     Scenes.later(player, MANOR_TRIP_TICKS.climb, () => {
-      if (!player.getLocation().equals(start) || player.getHitpoints() <= 0) {
+      if (gone()) {
         aborted = true;
         settle();
         return;
@@ -3439,7 +3442,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!aborted) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
     });
     Scenes.later(player, MANOR_TRIP_TICKS.move, () => {
-      if (!aborted) arrive();
+      if (aborted) return;
+      if (!gone()) { arrive(); return; }
+      aborted = true;
+      settle();
+      Scenes.closeFade(player);
     });
     Scenes.later(player, MANOR_TRIP_TICKS.fadeIn, () => {
       if (aborted) return;
@@ -3477,8 +3484,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       const npc = Scenes.actor(scene, id, [x, y, 0], null);
       if (!npc) continue;
       fight.foes.add(npc);
-      npc.getCombat?.().attack?.(player);
     }
+    // An attack on the tick the player lands is dropped, as they are still being placed.
+    Scenes.later(scene, 1, () => { for (const npc of fight.foes) npc.getCombat?.().attack?.(player); });
     if (!story.manorEntered) {
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
       syncSlepeNativeStage(player);

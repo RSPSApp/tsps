@@ -27,6 +27,16 @@ They are named by their first eight characters below.
 
 Newest first.
 
+- **fixed (live capture and Wiki, 2026-12-23)** The talks.
+  - Starting sends "You've started a new quest: Spirits of the Elid" (3bcd4d93 tick 784, 090b2699 2805, 3b14d17c 7832), and any
+    level may start: the Wiki lists the four skills as not required to start. Awusah's "Yes." did nothing below them.
+  - The spirits move the quest to 35 with the player's "Well that's all very interesting ..." (3bcd4d93 1370, 090b2699 3650,
+    3b14d17c 8679, 79a10e32 3870) and Awusah to 40 with "Ohh there's a strange deep crevice ..." (1588, 3744, 8770, 4243). Both
+    came as the talk's lines were prepared, so breaking the talk off early still moved the quest on.
+  - Without the statuette Awusah and Shiratti have their lines for having lost it (Wiki transcript), and the genie trades for another.
+    One in the bank is not lost; one on the ground is (Wiki, Statuette: the drop trick).
+  - Live sets `busy` (12393) during every talk (3bcd4d93 739-791, 1304-1374, 1541-1599), which is not sent here.
+  - The journal's words are still our own: no recording read opens it and the Wiki has no transcript of it.
 - **fixed (live capture, 2026-12-23)** The completion. The scroll shows the statuette (zoom 400, at 78,128) and live's lines
   ("2 Quest Points", the three experience lines, "Access to Nardah's Shrine") with jingle 152; it showed the robe and three
   lines of our own, with the default jingle. The statuette, the soles and the ballad leave the bag (3bcd4d93 tick 1816, 090b2699

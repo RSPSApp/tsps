@@ -32,7 +32,7 @@ const { hasKey } = require("../../items/KeyAvailability");
  * absent from the cache map, so the plugin places them itself).
  *
  * Source: https://oldschool.runescape.wiki/w/Spirits_of_the_Elid and its
- * quick guide (requirements 33 Magic / 37 Ranged / 37 Mining / 37 Thieving;
+ * quick guide (33 Magic / 37 Ranged / 37 Mining / 37 Thieving, not needed to start;
  * rewards 2 QP, 8,000 Prayer, 1,000 Thieving, 1,000 Magic XP, Robe of
  * Elidinis and the Nardah shrine). The golem/NPC ids come from the cache.
  *
@@ -69,7 +69,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     RangedWeapon,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, giveReward, questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const mining = require("../../skills/Mining.plugin.js");
@@ -502,7 +502,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       if (stage < STAGE_MAYOR) return "the-crevice-talking-to-awusah-the-mayor";
       if (stage < STAGE_GENIE_DEAL) return "the-crevice-talking-to-awusah-the-mayor-again";
       if (stage < STAGE_STATUETTE) return "sole-split-talking-to-the-mayor-again";
-      return "sole-split-talking-to-the-mayor-with-the-statuette";
+      return hasStatuette(player) ? "sole-split-talking-to-the-mayor-with-the-statuette" : "sole-split-talking-to-the-mayor-without-the-statuette";
     }
     if (npcId === GHASLOR_NPC_ID) {
       if (quest.isComplete(player)) return null;
@@ -511,7 +511,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     if (npcId === SHIRATTI_NPC_ID) {
       if (quest.isComplete(player)) return null;
-      if (stage >= STAGE_STATUETTE) return "sole-split-talking-to-shiratti-with-the-statuette";
+      if (stage >= STAGE_STATUETTE) {
+        return hasStatuette(player) ? "sole-split-talking-to-shiratti-with-the-statuette" : "sole-split-talking-to-shiratti-without-the-statuette";
+      }
       if (stage >= STAGE_SPIRITS) return "the-crevice-talking-to-shiratti-the-custodian";
       return "starting-off-talking-to-shiratti-the-custodian";
     }
@@ -564,21 +566,21 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
+  /**
+   * The lines on which live moves the quest on (rsprox 3bcd4d93 t1370, t1588), as they show: a talk's lines are prepared
+   * ahead, so the change waits in `before`, and one broken off earlier changes nothing.
+   */
+  function advanceAt(event, from, to) {
+    event.before = () => {
+      if (quest.getStage(event.player) === from) quest.setStage(event.player, to);
+    };
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
-    if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
-      if (text.includes("deep crevice in the desert to the west")) {
-        quest.setStage(player, STAGE_MAYOR);
-      }
-      return;
-    }
-    if (SPIRIT_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_CHANNELS) {
-      if (text.includes("throw away a statuette of Elidinis")) {
-        quest.setStage(player, STAGE_SPIRITS);
-      }
-      return;
-    }
+    if (npcId === AWUSAH_NPC_ID && text.includes("deep crevice in the desert to the west")) return advanceAt(event, STAGE_SPIRITS, STAGE_MAYOR);
+    if (SPIRIT_NPC_IDS.has(npcId) && text.startsWith("Well that's all very interesting")) return advanceAt(event, STAGE_CHANNELS, STAGE_SPIRITS);
     if (npcId === SHIRATTI_NPC_ID && questActive(player) && !hasBit(player, BIT_SHIRATTI)) {
       setBit(player, BIT_SHIRATTI);
     }
@@ -667,40 +669,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
-  /** Wiki: 37 Thieving, 37 Mining, 37 Ranged and 33 Magic. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.THIEVING, level: 37, label: "Thieving" },
-    { skill: Skill.MINING, level: 37, label: "Mining" },
-    { skill: Skill.RANGED, level: 37, label: "Ranged" },
-    { skill: Skill.MAGIC, level: 33, label: "Magic" },
-  ];
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function meetsSkillRequirements(player) {
-    return missingSkillRequirements(player).length === 0;
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
+  /** Any level may start it: the quest's four skills are needed only where they are used (Wiki). */
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== AWUSAH_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === STAGE_NOT_STARTED) {
-      if (!meetsSkillRequirements(player)) {
-        notifySkillRequirements(player);
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-    }
+    if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE)); // 3bcd4d93 t784
   }
 
   /**
@@ -782,7 +756,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
-    if (npcId !== AWUSAH_NPC_ID || itemId !== KNIFE_ITEM_ID) return;
+    if (npcId !== AWUSAH_NPC_ID || (itemId !== KNIFE_ITEM_ID && itemId !== FLETCHING_KNIFE_ITEM_ID)) return;
     if (quest.getStage(player) < STAGE_MAYOR) return;
     event.handled = true;
     startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "sole-split-using-a-knife-on-awusah-the-mayor");

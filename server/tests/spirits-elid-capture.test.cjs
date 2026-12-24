@@ -1071,3 +1071,82 @@ test("the statuette on its plinth completes the quest: the scroll, its jingle an
   assert.equal(f.player.getBank(0).getAmount(STATUETTE), 0);
   assert.deepEqual(Object.keys(before).map((skill) => xp(f, skill) - before[skill]), [8000, 1000, 1000]);
 });
+
+// --- Talks that follow the Wiki ---
+
+/** Plays a talk with `npcId`, answering its menus with `picks`; every line shown. */
+async function talk(f, npcId, picks = [], until = null) {
+  const [x, y] = tileOf(f);
+  await h.talk(f, h.spawn(f, npcId, [x, y + 1, 0]));
+  const seen = [];
+  for (let i = 0; i < 40 && h.shown(f); i++) {
+    const line = h.shown(f);
+    if (until?.test(line.text)) break;
+    if (line.who === "menu") {
+      if (!picks.length) break;
+      await h.choose(f, picks.shift());
+      continue;
+    }
+    seen.push(line.text);
+    await h.continueLine(f);
+  }
+  return seen;
+}
+const AWUSAH = 4756, SHIRATTI = 4760;
+
+test("the quest starts at any level: its four skills are not needed to start (Wiki)", async (t) => {
+  const f = actor(t, { stage: 0, at: [3439, 2911, 0] });
+  await talk(f, AWUSAH, ["I am an adventurer in search of quests.", "Any idea how you got this curse?", "Yes."]);
+  assert.equal(h.stage(f), 10);
+  assert.ok(said(f).some((text) => /^You've started a new quest/.test(text)), JSON.stringify(said(f)));
+});
+
+test("a player who has lost the statuette is told so by Awusah and Shiratti (Wiki transcript)", async (t) => {
+  for (const [npc, withIt, without] of [[AWUSAH, /^Yes I finally got it/, /^Well I did, but I lost it again\.$/], [SHIRATTI, /^I have got the statuette\.$/, /^Well I found the statuette, but I lost it again\.$/]]) {
+    for (const [items, words] of [[[STATUETTE], withIt], [[], without]]) {
+      const f = actor(t, { stage: 55, at: [3439, 2911, 0], items });
+      const lines = await talk(f, npc);
+      assert.ok(lines.some((line) => words.test(line)), JSON.stringify(lines));
+    }
+  }
+});
+
+test("a statuette in the bank is not lost: Awusah, Shiratti and the genie know of it; a dropped one is, and the genie trades for a second (Wiki, the drop trick)", async (t) => {
+  const deal = { [BITS]: ALL_BITS | (1 << 7) }, lost = /lost (it again|my statuette)/;
+  for (const place of ["bank", "ground"]) {
+    const start = () => {
+      const f = actor(t, { stage: 55, at: [3439, 2911, 0], items: place === "bank" ? [SOLE] : [SOLE, STATUETTE], attributes: deal });
+      if (place === "bank") f.player.getBank(0).adds(STATUETTE, 1);
+      return f;
+    };
+    for (const npc of [AWUSAH, SHIRATTI, 4738]) {
+      const f = start();
+      if (place === "ground") {
+        await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(STATUETTE), itemId: STATUETTE, option: "Drop" }]);
+        h.tick(f);
+        assert.deepEqual([has(f, STATUETTE), fallenAt(f, STATUETTE)], [0, 1]);
+      }
+      const lines = await talk(f, npc);
+      assert.ok(lines.length > 0);
+      assert.equal(lines.some((line) => lost.test(line)), place === "ground", `${npc}, ${place}: ${JSON.stringify(lines)}`);
+      const traded = npc === 4738 && place === "ground";
+      assert.deepEqual([has(f, SOLE), has(f, STATUETTE), h.stage(f)], traded ? [0, 1, 55] : [1, 0, 55], `${npc}, ${place}`);
+    }
+  }
+});
+
+test("the talks move the quest on at the line live does, and one broken off before it does not (3bcd4d93 t1370, t1588)", async (t) => {
+  const emissary = ["I come as an emissary from the people of Nardah.", "Is there anything they can do to get their fountain working again?"];
+  for (const [npc, picks, from, to, line, earlier] of [
+    [4741, emissary, 30, 35, /^Well that's all very interesting/, /^them turned away from her/],
+    [AWUSAH, [], 35, 40, /strange deep crevice in the desert/, /^Where did you throw the statuette/],
+  ]) {
+    const f = actor(t, { stage: from, at: [3439, 2911, 0] });
+    await talk(f, npc, [...picks], earlier);
+    assert.match(h.shown(f).text, earlier);
+    assert.equal(h.stage(f), from);
+    const lines = await (async () => { await h.continueLine(f); return h.shown(f).text; })();
+    assert.match(lines, line);
+    assert.equal(h.stage(f), to);
+  }
+});

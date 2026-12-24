@@ -323,9 +323,9 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
 
   h.emit('door:toggle', { objectId: O.DOOR_248 });
   assert.equal(h.quest.getStage(h.player), 30);
-  h.line(N.NIRRIE, 'throw away a statuette of Elidinis');
+  h.line(N.NIRRIE, "Well that's all very interesting, I wonder what the people of Nardah will think of this.").before();
   assert.equal(h.quest.getStage(h.player), 35);
-  h.line(N.AWUSAH_THE_MAYOR, 'deep crevice in the desert to the west');
+  h.line(N.AWUSAH_THE_MAYOR, 'deep crevice in the desert to the west').before();
   assert.equal(h.quest.getStage(h.player), 40);
 
   h.emit('npc-dialogue:choice', { npcId: N.GENIE_3, option: 'Ok I agree to the deal.' });

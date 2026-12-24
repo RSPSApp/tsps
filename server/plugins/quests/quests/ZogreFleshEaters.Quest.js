@@ -749,7 +749,7 @@ module.exports = function registerZogreFleshEatersQuest(api) {
           setFlag(player, ATTRIBUTES.PRISM_SOLD);
         }
         return;
-      // The backpack goes as its things come, a box after Open (rsprox 930040 ticks 511-512): a blow that closes the first box loses nothing.
+      // The backpack goes as its things come, a box after Open (as recorded): a blow that closes the first box loses nothing.
       case "6ce-Aa":
       case "j2cFmu":
       case "f6No5O":

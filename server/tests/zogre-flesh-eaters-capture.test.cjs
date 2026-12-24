@@ -296,7 +296,7 @@ test("the skeleton: a smoke puff, the zombie a tick later with its line and 503 
   assert.ok(messages(f).includes("You find nothing on the corpse."), "tick 495");
 });
 
-test("the backpack goes only as its things come: a closed first box loses nothing (rsprox 930040 ticks 511-512)", async (t) => {
+test("the backpack goes only as its things come: a closed first box loses nothing (as recorded)", async (t) => {
   const f = actor(t, { at: [2437, 9459, 2], stage: S.BARRICADE });
   const pack = f.player.getInventory();
   pack.add(new h.core.Item(I.RUINED_BACKPACK, 1), false);

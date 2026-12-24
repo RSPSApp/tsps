@@ -69,7 +69,7 @@ const STALLS = new Map([
   [
     "Seed Stall",
     {
-      theft: "seed", respawnTicks: 4, owners: ["Olivia"],
+      theft: "seed", attemptMessage: "You attempt to steal some seeds from the seed merchant's stall.", respawnTicks: 4, owners: ["Olivia"],
       petBase: 36490,
       level: 27,
       xp: 10,
@@ -98,8 +98,9 @@ const STALLS = new Map([
 
 STALLS.set("Silver stall", { theft: "silver", attemptMessage: "You attempt to steal some silver from the silver stall.", respawnTicks: 32, owners: ["Silver merchant", "Osian", "Gulldamar"], petBase: 36490, level: 50, xp: 205,
   rewards: [["SILVER_ORE", 1, 16, "You steal a piece of silver."], ["SILVER_BAR", 1, 3], ["TIARA", 1, 1]] });
-STALLS.set("Spice stall", { theft: "spice", minutes: 6, respawnTicks: 10, owners: ["Spice seller", "Spice Merchant", "Caerwyn"], petBase: 36490, level: 65, xp: 92, rewards: [["SPICE", 1, 1]] });
-STALLS.set("Market stall", { theft: "wine", respawnTicks: 8, owners: ["Fortunato"], petBase: 36490, level: 22, xp: 27,
+STALLS.set("Spice stall", { theft: "spice", attemptMessage: "You attempt to steal some spice from the spice stall.",
+  levelMessage: "You need to be level 65 to steal from the spice stall.", minutes: 6, respawnTicks: 10, owners: ["Spice seller", "Spice Merchant", "Caerwyn"], petBase: 36490, level: 65, xp: 92, rewards: [["SPICE", 1, 1]] });
+STALLS.set("Market stall", { theft: "wine", attemptMessage: "You attempt to steal some wine from the wine merchant's stall.", respawnTicks: 8, owners: ["Fortunato"], petBase: 36490, level: 22, xp: 27,
   rewards: [["BOTTLE_OF_WINE", 1, 11], ["GRAPES", 1, 17], ["JUG", 1, 39], ["JUG_OF_WATER", 1, 20], ["JUG_OF_WINE", 1, 13]] });
 
 // Hosidius (Wiki: Fruit Stall): restocks in 2.4 seconds; guard dogs watch the town square's.
@@ -209,8 +210,14 @@ const MOR_UL_REK_STALLS = new Map([
   ] }],
 ].map(([loc, stall]) => [loc, { theft: "tzhaar_gemore", minutes: 30, owners: ["TzHaar-Hur-Rin"], petBase: 36490, ...stall }]));
 
+/**
+ * Keldagrim's baker's stall says what you try (rsprox f1c93c9e t22736). Ardougne's doesn't: straight to the
+ * steal line in 0ced99ab t3922, 428dcf6b t94, 46207335 t10397 and 9c130355 t260.
+ */
+const KELDAGRIM_BAKERY = ["dwarf_market_bakery", { ...STALLS.get("Bakery stall"), attemptMessage: "You attempt to steal some bread from the baker's stall." }];
+
 /** Stalls that share a name with others, keyed by their cache loc name. */
-const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS]);
+const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS, KELDAGRIM_BAKERY]);
 const ALL_STALLS = [...new Set([...STALLS.values(), ...LOC_STALLS.values()])];
 
 function randomReward(rewards) {
@@ -485,7 +492,11 @@ function handleStealFromStall(event) {
     return;
   }
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < stall.level) {
-    player.sendMessage(`You need a Thieving level of at least ${stall.level} to do this.`);
+    if (stall.levelMessage) {
+      // Live tries first, then refuses in a message box (rsprox b7fa5bfe t4517). Only the spice stall's is recorded.
+      spam(player, stall.attemptMessage);
+      player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, stall.levelMessage)));
+    } else player.sendMessage(`You need a Thieving level of at least ${stall.level} to do this.`);
     event.handled = true;
     return;
   }

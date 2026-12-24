@@ -56,7 +56,7 @@ before(async () => {
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
-    getItemOnGroundManager: () => ({}),
+    getItemOnGroundManager: () => ({ registerLocation() {} }), // a kill may drop something (Slayer's own rolls)
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     registerMagicAttackAccuracyModifier() {},
     registerMagicDamageBonusModifier() {},

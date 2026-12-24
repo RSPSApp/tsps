@@ -1144,12 +1144,12 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
   ladder(49701, 1479, 4239, 1);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1479, 4239, 0], 'sewer ladder descends in place');
-  p.moveTo(new core.Location(1506, 4319, 1));
+  // Past the last metal gate; the walk through it is in warped-creatures.test.cjs.
+  p.moveTo(new core.Location(1507, 4319, 1));
   h.zone(p);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4324, 1], 'metal gate leads into the boss room');
-  h.zone(p);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4319, 1], 'nothing moves the player on');
   assert.equal(h.quest.getStage(p), 44);
-  for (const npc of h.npcs.filter((entry) => entry.owner === p && [N.WARPED_TERRORBIRD, N.WARPED_TERRORBIRD_2, N.WARPED_TERRORBIRD_3].includes(entry.getId?.()))) {
+  for (const npc of h.npcs.filter((entry) => entry.owner === p && [N.WARPED_TERRORBIRD_9, N.WARPED_TERRORBIRD_10, N.WARPED_TERRORBIRD_11].includes(entry.getId?.()))) {
     (h.hooks.onNpcDeath ?? []).forEach((fn) => fn({ npc, killer: p }));
   }
   assert.equal(h.quest.getStage(p), 46);
@@ -1471,23 +1471,6 @@ test('POG final cutscene logout clears camera, controls and pending timer work',
   h.quest.setStage(p, 46);
   h.login(p);
   assert.equal(h.quest.getStage(p), 46);
-});
-
-
-test('POG terrorbirds require the crystal chime to be attacked, not equipped or used', () => {
-  const h = harness('PathOfGlouphrie');
-  const p = player();
-  assert.equal(h.hooks.onCanAttack, undefined, 'no global attack hook');
-  const area = h.areas.find((candidate) => candidate.constructor.name === 'TerrorbirdArea');
-  assert.ok(area, 'terrorbird rule is registered as an Area');
-  const bird = { isNpc: () => true, getId: () => N.WARPED_TERRORBIRD, getOwner: () => p };
-  const attack = () => area.canAttack(p, bird);
-  assert.equal(attack(), false);
-  assert.match(p.messages.at(-1), /crystal chime/);
-  p.items.set(I.CRYSTAL_CHIME, 1);
-  assert.equal(attack(), null, 'carrying the chime allows the attack');
-  const otherOwnersBird = { isNpc: () => true, getId: () => N.WARPED_TERRORBIRD, getOwner: () => player() };
-  assert.equal(area.canAttack(p, otherOwnersBird), null, 'another player-owned bird is not denied');
 });
 
 

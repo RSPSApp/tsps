@@ -2161,6 +2161,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // (door:toggle); the gates have no lock.
     [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
     [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
+    // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
+    // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
+    [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

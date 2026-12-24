@@ -21,9 +21,10 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
-| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
+| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses; monsters only harmed with an item worn or carried |
 | `CaveHorror.Slayer.js` | Cave horrors' scream and magical melee |
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
+| `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
@@ -334,6 +335,42 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
   "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
+
+### Warped creatures
+
+The Poison Waste Dungeon has 36 warped terrorbirds and 15 warped tortoises (`npc-spawns.json`). Their
+tiles are the Wiki's. Two recordings show the dungeon: rsprox 1694 (revision 226, ticks 3918-4240) and
+rsprox.com `2325d95e5ef64b31aebeca3c6ba4ca78` (revision 243, ticks 5732-6287, called 2325d95e here). In each
+of them the creatures of the chambers around the quest's fight stand exactly on those tiles and the others
+near them, which gives each tile its terrorbird id. One tortoise the Wiki puts on the upper floor (1476,
+4237) is on the lower one in both. The Path of Glouphrie's fight has its own three birds (12499-12501),
+which are not spawned with the world. They wait in the last chamber, behind the metal gate 49889 (1506,
+4319, upper floor), which lets the player through and shuts (`Doors.plugin.js`, rsprox 1694 tick 4073,
+2325d95e tick 6001). It works from both sides, during the quest and after it. Live moves the fight to a
+copy of the chamber, with its own gate out (49891, Escape); there is no copy here.
+
+- **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
+  `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since
+  no recording or page has one, and the same rule for the two superiors.
+- **Terrorbirds** (`warped-creatures.json`) shoot from up to 8 tiles and bite next to their target. An
+  attack stopped by the right protection prayer makes them change style; one that can't reach a player
+  after Protect from Missiles stops attacking (Wiki). They find players from 8 tiles and never become
+  tolerant (Wiki, Mod Ash).
+- **How hard:** the Wiki gives one max hit, 10, and 16 for the quest's birds and the superior. The formula
+  for an NPC's max hit gives those numbers for their Strength, so they are the bite's. A shot's comes from
+  the Ranged level by the same formula: 5, and 8 for the quest's birds. Both recordings stay under it: 119
+  shots of the quest's birds at a player without ear protection never did more than 8 (2325d95e, ticks
+  6007-6286), and a player in a Slayer helmet took no more than 2, half of 5, from the others (1694). The
+  superior has no recording and follows the same rule (8).
+- **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash), to 2 and 4.
+  Without them the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
+- **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in 1694); a fifth of a shot gets
+  through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
+  fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
+  one fighting back; recoil and Vengeance still hurt them without the chime.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
+  The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 
 ### Protective gear
 

@@ -19794,6 +19794,7 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
     getPacketSender: () => packetSender,
     getDialogueManager: () => ({ startDialogues() {} }),
     sendMessage() {},
+    performAnimation() {},
   };
   quest.setStage(player, 4);
   // RFD-PiratePete tick 1782: the Cook's explanation (stage 100) comes before the ingredients combine.

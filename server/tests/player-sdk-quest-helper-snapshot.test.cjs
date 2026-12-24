@@ -46,3 +46,14 @@ test("the player's own body type is what its appearance block shows (Lunar Diplo
   const male = bot.player.getAppearance().isMale();
   assert.equal((await snapshot()).localPlayer.gender, male ? 0 : 1);
 });
+
+test("the scene's corner is where the client built its map, not where the player walked since", async (t) => {
+  const { bot, snapshot } = await open(t);
+  const built = await snapshot();
+  assert.deepEqual([built.baseX, built.baseY], [((3222 >> 3) - 6) * 8, ((3218 >> 3) - 6) * 8]);
+  // Four tiles east is another zone, and too few for the client to build its map again.
+  await bot.run(async (sdk) => sdk.client.actions.walkTo(3226, 3218, 0), { maxTicks: 40 });
+  const walked = await snapshot();
+  assert.notEqual(walked.localPlayer.x >> 3, 3222 >> 3, "in another zone");
+  assert.deepEqual([walked.baseX, walked.baseY], [built.baseX, built.baseY]);
+});

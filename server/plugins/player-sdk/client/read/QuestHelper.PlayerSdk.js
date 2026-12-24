@@ -5,6 +5,7 @@
 
 const { MAIN_MODAL_UID, cacheDefinitions, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 const { PLAYER_INTERACTION_OFFSET } = require("../mirror/ClientScene.PlayerSdk");
+const SCENE_TILES = 104;
 
 /** The child of a window's frame that the client's frame script writes the title in. */
 const TITLE_CHILD = 1;
@@ -51,6 +52,9 @@ class SdkReadQuestHelper {
     const region = view.scene?.region;
     const copy = region?.instance ? region : null;
     const base = (zone) => (zone - 6) * 8;
+    // The scene's corner stays where the client last built its map while the player walks in it (Quest Helper reads scene tiles).
+    const holds = (zone, tile) => zone != null && tile >= base(zone) && tile < base(zone) + SCENE_TILES;
+    const built = region && holds(region.regionX, me.x) && holds(region.regionY, me.y) ? region : null;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
     for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
@@ -82,7 +86,7 @@ class SdkReadQuestHelper {
       objects: this.getNearbyLocs({ radius }).map((loc) => ({ id: loc.id, x: loc.x, y: loc.y, plane: loc.z ?? me.z, type: loc.type ?? 10, orientation: loc.orientation ?? 0 })),
       groundItems: this.getGroundItems({ radius }).map((item) => ({ id: item.id, quantity: item.amount, x: item.x, y: item.y, plane: item.z })),
       widgets, weight: Math.trunc(view.weightKg ?? 0),
-      baseX: base(copy?.regionX ?? me.x >> 3), baseY: base(copy?.regionY ?? me.y >> 3), ...(copy && { instanceTemplateChunks: copy.instance }), plane: me.z, tick: this.tick(),
+      baseX: base(copy?.regionX ?? built?.regionX ?? me.x >> 3), baseY: base(copy?.regionY ?? built?.regionY ?? me.y >> 3), ...(copy && { instanceTemplateChunks: copy.instance }), plane: me.z, tick: this.tick(),
     };
   }
 }

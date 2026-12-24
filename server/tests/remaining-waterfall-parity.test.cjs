@@ -735,7 +735,8 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', exit);
   assert.equal(exit.handled, true, 'the raised door is not left for Doors to swing');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)), 'Open returns to the lower passage');
+  q.tick(4);
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)), 'Open returns to the lower passage');
 
   p.give(ID.baxKey, 1);
   q.quest.setStage(p, STAGE.dungeon);
@@ -744,7 +745,7 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', lower);
   assert.equal(lower.handled, false, 'the lower door still swings');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)), 'the lower door does not teleport');
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)), 'the lower door does not teleport');
 
   p.moveTo(new core.Location(2604, 9901, 0));
   const other = {
@@ -752,7 +753,8 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', other);
   assert.equal(other.handled, true, 'the other raised door is not left for Doors to swing');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)));
+  q.tick(4);
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)));
 });
 
 test('the inside waterfall door returns to the ledge', () => {

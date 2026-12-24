@@ -14,8 +14,8 @@
  *   statue (floor raised), 10 complete.
  *
  * Not in any capture, so inferred: the northward rope crossing, the statue before
- * the runes are placed (the chalice's captured flood is reused), the raised room's
- * way out and how long the tomb chest stays open. The full-bag words for the
+ * the runes are placed (the chalice's captured flood is reused) and how long the
+ * tomb chest stays open. The full-bag words for the
  * bookcase and Golrie's crate are not captured either.
  *
  * The ropes the medium Kandarin Diary leaves here (Wiki, Rope (Baxtorian Falls), revision 15333276): the first goes to
@@ -24,7 +24,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { onTheWay, died } = require("../../world/Landing");
+const { onTheWay } = require("../../world/Landing");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -134,12 +134,13 @@ module.exports = function registerWaterfallQuest(api) {
   const RAISED_ROOM_FROM_STATUE = new Location(2603, 9914, 0);
   // After the statue, the second dungeon door leads into the raised room instead.
   const SECOND_DOOR = { x: 2566, y: 9901 };
+  const SECOND_DOOR_NORTH = new Location(2566, 9902, 0);
   const RAISED_ROOM_FROM_DOOR = new Location(2604, 9901, 0);
   // The raised chalice room is a separate copy of the pillar room. Its doors
-  // do not connect to the lower passage, so Open returns to the entrance side
-  // of the lower door (uncaptured). The inside ledge door likewise returns outside.
+  // do not connect to the lower passage, so Open returns to the lower second door
+  // (7540d139 t28282). The inside ledge door likewise returns outside.
   const CHALICE_EXIT_DOORS = new Set(["2606,9892", "2604,9900"]);
-  const CHALICE_ROOM_EXIT = new Location(2566, 9900, 0);
+  const CHALICE_ROOM_EXIT = new Location(2566, 9901, 0);
   const DUNGEON_EXIT_TILE = { x: 2575, y: 9861 };
 
   // Player stances (ready, turn, walk, back, left, right, run) while in the water.
@@ -1352,16 +1353,32 @@ module.exports = function registerWaterfallQuest(api) {
     });
   }
 
-  /** With the statue's floor raised, the second door leads into the raised room: no message, just the fade. */
-  function enterRaisedRoom(player, object) {
+  /**
+   * With the statue's floor raised, a door of the raised room and the second door below lead to each other: no
+   * message, just the fade. The door swings and the player steps to `step` through it a tick into the fade, moves
+   * to `to` two ticks later and sees again a tick after that (e5579b81 t2150-2154 in, 7540d139 t28279-28283 out).
+   */
+  function passRaisedDoor(player, object, step, to) {
+    if (travelLocks.has(player)) return;
     const token = startScene(player);
+    const onWay = onTheWay(player);
+    const queue = player.getMovementQueue();
     Scenes.fade(player, true);
     sceneStep(player, token, 1, () => {
+      // The step borrows the clipping flag before the door does: after it, it would "restore" the door's for good.
+      if (player.getLocation().getDistance(step) === 1) {
+        queue.setBlockMovement(false);
+        walkCrossing(player, [[step.getX(), step.getY()]]);
+      }
       if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
       sceneStep(player, token, 2, () => {
-        if (!died(player)) player.moveTo(RAISED_ROOM_FROM_DOOR);
-        Scenes.fade(player, false);
-        endScene(player, token);
+        finishCrossingMove(player);
+        queue.reset().setBlockMovement(true);
+        if (onWay()) player.moveTo(to);
+        sceneStep(player, token, 1, () => {
+          Scenes.fade(player, false);
+          endScene(player, token);
+        });
       });
     });
   }
@@ -1408,7 +1425,8 @@ module.exports = function registerWaterfallQuest(api) {
     if (request.objectId !== BAXTORIAN_DOOR_ID) return;
     if (isChaliceExitDoor(request.location)) {
       request.handled = true;
-      request.player.moveTo(CHALICE_ROOM_EXIT);
+      const { x, y } = doorXY(request.location);
+      passRaisedDoor(request.player, request.object, new Location(x, y, 0), CHALICE_ROOM_EXIT);
       return;
     }
     request.handled = openBaxtorianDoor(request);
@@ -1426,7 +1444,7 @@ module.exports = function registerWaterfallQuest(api) {
     }
     const stage = stageOf(player);
     if (stage >= STAGE_PLACED_AMULET && player.getLocation().getY() <= SECOND_DOOR.y) {
-      if (!travelLocks.has(player)) enterRaisedRoom(player, object);
+      passRaisedDoor(player, object, SECOND_DOOR_NORTH, RAISED_ROOM_FROM_DOOR);
       return true;
     }
     if (stage >= STAGE_ENTERED_DUNGEON && stage < STAGE_OPENED_BAXTORIAN_DOOR) {

@@ -302,3 +302,82 @@ test("on his island at stage 1 Hudon talks as before", async (t) => {
   await h.talk(f, h.spawn(f, NPC.hudon, [2511, 3484, 0]));
   assert.equal(h.shown(f)?.text, "Hello son, are you okay? You need help?");
 });
+
+// 8. The raised room's door, both ways.
+for (const [name, at, door, route] of [
+  ["in, e5579b81 t2150-2154", [2566, 9900, 0], [2566, 9901], [[2566, 9901], [2566, 9902], [2566, 9902], [2604, 9901], [2604, 9901]]],
+  ["out, 7540d139 t28279-28283", [2604, 9903, 0], [2604, 9900], [[2604, 9901], [2604, 9900], [2604, 9900], [2566, 9901], [2566, 9901]]],
+]) {
+  test(`the raised room's door takes the player ${name}`, async (t) => {
+    const f = actor(t, { stage: 8, at, items: [298] });
+    const fades = [];
+    const sender = f.player.getPacketSender();
+    const mount = sender.mountSubInterface;
+    sender.mountSubInterface = function (uid, id, type, options) {
+      const script = options?.postScripts?.find((entry) => entry.scriptId === 948);
+      if (script) fades.push([f.tick, script.args[1] === 255 ? "out" : "in"]);
+      return mount.call(this, uid, id, type, options);
+    };
+    await click(f, [2002, door]);
+    for (let i = 0; i < 8 && !fades.length; i++) h.tick(f);
+    const start = f.tick;
+    const walked = [tile(f).slice(0, 2)];
+    for (let i = 0; i < 4; i++) {
+      h.tick(f);
+      walked.push(tile(f).slice(0, 2));
+      if (i === 0) assert.equal(sent(f, "sendSoundEffect", 62).length, 1, "the door swings a tick into the fade");
+    }
+    assert.deepEqual(walked, route);
+    assert.deepEqual(fades, [[start, "out"], [start + 4, "in"]]);
+    await walk(f, [tile(f)[0], tile(f)[1] - 1]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free to go");
+    assert.equal(f.player.hasFlag("movement:ignore-clipping"), false, "walls stop the player again");
+  });
+}
+
+for (const [name, at, door, landing, wall, open] of [
+  ["in", [2566, 9900, 0], [2566, 9901], [2604, 9901, 0], [2603, 9901], [2604, 9902]],
+  ["out", [2604, 9901, 0], [2604, 9900], [2566, 9901, 0], [2565, 9901], [2566, 9900]],
+]) {
+  test(`a wall stops the player once the raised room's door has taken them ${name}`, async (t) => {
+    const f = actor(t, { stage: 8, at, items: [298] });
+    const step = ([x, y]) => f.player.getMovementQueue().addSteps(new h.core.Location(x, y, 0));
+    await click(f, [2002, door]);
+    h.ticks(f, 10);
+    assert.deepEqual(tile(f), landing);
+    step(wall);
+    h.ticks(f, 2);
+    assert.deepEqual(tile(f), landing, "the wall holds");
+    f.player.getMovementQueue().reset();
+    step(open);
+    h.ticks(f, 2);
+    assert.deepEqual(tile(f).slice(0, 2), open, "open floor doesn't");
+  });
+}
+
+test("a player who dies in the raised room's doorway isn't moved on", async (t) => {
+  const f = actor(t, { stage: 8, at: [2604, 9901, 0] });
+  await click(f, [2002, [2604, 9900]]);
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f), [2604, 9900, 0]);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f), [2604, 9900, 0], "still where they fell");
+  h.ticks(f, 14);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.hasFlag("movement:ignore-clipping"), false);
+});
+
+test("a player who is teleported in the raised room's doorway isn't moved on", async (t) => {
+  const f = actor(t, { stage: 8, at: [2604, 9901, 0] });
+  await click(f, [2002, [2604, 9900]]);
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f), [2604, 9900, 0]);
+  f.player.moveTo(new h.core.Location(2527, 3413, 0));
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [2527, 3413, 0]);
+  await walk(f, [2529, 3414]);
+  h.ticks(f, 3);
+  assert.notDeepEqual(tile(f), [2527, 3413, 0], "free to walk");
+});

@@ -1,0 +1,13 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-24, branch fix/magic-small-gaps: a kill of the monsters the Wiki's Death Charge page lists gives no special attack energy and leaves the charge; Blood spells don't heal from Zebak, Sotetseg, the Wardens and the Desert Treasure II wights (Wiki, Blood spells); Magic Dart from the Slayer's staff (e) is white, a splash green (Wiki, Magic Dart; cache spotanims 1373 and 1374); a charged Broodoo shield has a 10% chance per damaging hit to spend a charge and drain the attacker's Attack, Strength or Defence by 1 + 5% (Wiki, Broodoo shield; animation and graphics from rsprox.com 1c7d0e9588ba46d68c3ddaaae7dc1db7 tick 27457). Bursts are timed to a large target's south-west tile, as barrages (rsprox.net 3273; rsprox.com 4356f05d60654a6da6a829269c3b77e4 and 6b833ac5b1b2445d84ece8d8e5d3e9f5). Verified by server/tests/magic-small-gaps.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/SpellExemptNpcs.plugin.js",
+    "server/plugins/combat/data/spell-exempt-npcs.json",
+    "server/plugins/items/BroodooShields.plugin.js",
+    "server/plugins/items/SlayersStaff.plugin.js",
+    "server/plugins/skills/sailing/seacombat/Creatures.SeaCombat.js",
+    "server/src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod.ts",
+    "server/tests/magic-small-gaps.test.cjs"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: starting a challenge is refused during combat with another player, until 16 ticks after their last attack. Ours: live's answer there isn't recorded. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tzhaarketrak/Challenge.TzHaarKetRak.js",
+    "server/tests/entering-safe-activities-during-combat.test.cjs"
+  ]
+}

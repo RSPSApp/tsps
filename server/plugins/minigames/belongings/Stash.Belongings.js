@@ -1,7 +1,7 @@
 /**
  * A player's own belongings while a minigame plays with its own (Last Man Standing, Pete Kayer's Challenges):
- * - save: the inventory, the equipment (with each item's meta), the combat skills, the spellbook, special and run
- *   energy and the timers go into one saved attribute, and the inventory and equipment are emptied;
+ * - save: the inventory, the equipment (with each item's meta), the combat skills, the spellbook, the attack styles,
+ *   special and run energy and the timers go into one saved attribute, and the inventory and equipment are emptied;
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
  * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
@@ -13,12 +13,19 @@ const { afflictionOf, restoreAffliction } = require("./Affliction.Belongings");
 const COMBAT_SKILLS = ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC"];
 /** A divine potion's effect (Potions.plugin.js): when it ends it drops the boosted levels back to their maximums. */
 const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
+/** The attack style last chosen for each kind of weapon (FightType.COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE): { category: style }. */
+const STYLES_ATTRIBUTE = "combat:style-by-category";
 const INVENTORY_SIZE = 28;
 const EQUIPMENT_SIZE = 14;
 const MAX_AMOUNT = 2147483647;
 const MAIN_TAB = 0;
 /** What an open window held and a full inventory had no room for (PlayerSave.WINDOW_ITEMS_ATTRIBUTE; OpenWindowItems). */
 const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
+
+/** The held attack styles into a save, in place of those chosen for the lent weapons. */
+function snapshotStyles(save, { styles }) {
+  if (styles) save.attributes = { ...(save.attributes ?? {}), [STYLES_ATTRIBUTE]: { ...styles } };
+}
 
 /** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
 function closeWindows(player) {
@@ -62,6 +69,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       equipment: itemsOf(player.getEquipment()),
       skills: skillsOf(player),
       spellbook: spellbookName(player),
+      styles: { ...player.getAttribute(STYLES_ATTRIBUTE) },
       special: player.getSpecialPercentage(),
       run: player.getRunEnergy(),
       timers: timersOf(player),
@@ -72,9 +80,16 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       player.setVenomed(false);
     }
     clear(player);
+    turnOffSpecial(player);
     stopTimers(player);
     player.setHasVengeance(false);
     onHeld(player);
+  }
+
+  /** A special lit for the weapon in hand goes out with that weapon, as it does when a player changes weapon. */
+  function turnOffSpecial(player) {
+    player.setSpecialActivated(false);
+    player.getPacketSender().sendSpecialAttackState(false);
   }
 
   /**
@@ -202,6 +217,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     save.setSpecPercentage(stash.special ?? 100);
     save.setRunEnergy(stash.run ?? 100);
     snapshotEffects(save, stash);
+    snapshotStyles(save, stash);
     save.setPosition(new Location(exit[0], exit[1], 0));
     gained.forEach((item) => pack(save, item));
   }
@@ -253,12 +269,15 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     const book = MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL;
     player.setSpellbook(book);
     player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
+    turnOffSpecial(player);
     player.setSpecialPercentage(stash.special ?? 100);
     CombatSpecial.updateBar(player);
+    CombatSpecial.ensureRestoreTask(player); // Theirs stopped when the game filled it.
     player.setRunEnergy(stash.run ?? 100);
     player.setHasVengeance(stash.effects?.vengeance === true);
     restoreTimers(player, stash.timers);
     if (stash.effects) restoreAffliction(source.core, player, stash.effects.affliction);
+    if (stash.styles) player.setAttribute(STYLES_ATTRIBUTE, stash.styles); // Before the weapon in hand looks its own up.
     player.setAttribute(attribute, null);
     onReturned(player);
     WeaponInterfaceManager.assign(player);
@@ -270,4 +289,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS };
+module.exports = { createStash, closeWindows, itemsOf, snapshotStyles, COMBAT_SKILLS };

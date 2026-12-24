@@ -81,6 +81,7 @@ function fakePlayer({ x, y, z = 2 } = Shared.LOBBY) {
     getAttribute: (key) => p.attributes.get(key),
     target: null, inLogoutCombat: () => false,
     getCombat: () => ({
+      getTeleblockTimer: () => ({ finished: () => true }),
       getTarget: () => p.target,
       getAttacker: () => null,
       getHitQueue: () => ({ addPendingDamage: (hits) => p.damage.push(...hits.map((hit) => hit.getDamage())) }),

@@ -8,7 +8,7 @@
  * is multi-way at once. Go-through on the passage (677) moves the player from x 2970 to x 2974
  * a tick later; inside, the Corp overlay (interface 13) opens, and it closes on death.
  * Wiki: the lair is multi-combat and outside the Wilderness; the cave can't be entered while
- * in combat; pets can't be taken into the lair.
+ * in combat or Tele Blocked (the block's line there is ours: a teleport's); pets can't be taken into the lair.
  * The cave counts as long as logging out does: rsprox 837 (rev 234, a Grid Master world) refuses it through
  * 15 ticks after a wilderness ent's hit (t257 to t272, "You cannot enter the cave whilst in combat.") and lets
  * the player in on the 16th (t273).
@@ -20,6 +20,7 @@
  */
 
 const Shared = require("./Shared.CorporealBeast");
+const Entering = require("../../combat/EnteringInCombat");
 
 const PASSAGE_WIDTH = 3;
 const PET_ATTRIBUTE = "pets:current";
@@ -36,9 +37,13 @@ function playersInRoom() {
 /** Other locs share these names ("Cave", "Passage"): anything else falls through. */
 function enterCave({ player, objectId }) {
   if (objectId !== Shared.OBJECT.CAVE) return false;
-  const { CombatFactory } = Shared.core();
-  if (CombatFactory.inCombat(player) || player.inLogoutCombat()) {
+  const { CombatFactory, TeleBlock } = Shared.core();
+  if (CombatFactory.inCombat(player) || Entering.underAttack(player)) {
     player.sendMessage("You cannot enter the cave whilst in combat.");
+    return true;
+  }
+  if (TeleBlock.isBlocked(player)) {
+    player.sendMessage(TeleBlock.attemptMessage(player));
     return true;
   }
   player.moveTo(Shared.loc(Shared.shifted(Shared.CAVE_ARRIVAL, Shared.roomFor(player))));

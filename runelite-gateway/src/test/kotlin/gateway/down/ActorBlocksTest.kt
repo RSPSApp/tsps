@@ -1,9 +1,17 @@
 package gateway.down
 
+import gateway.tsps.TspsReader
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class ActorBlocksTest {
+    @Test
+    fun `tsps's text is read as cp1252, the charset rsprot writes it back in`() {
+        val text = byteArrayOf('5'.code.toByte(), 0x80.toByte(), 0xE9.toByte(), 0) // ClientProtocol.ts, cp1252: a euro sign and an e acute
+        assertEquals("5\u20ac\u00e9", TspsReader(text).string())
+        assertEquals("5\u20ac\u00e9", BlockReader(text).string())
+    }
+
     @Test
     fun `an npc's enabled ops follow the mask byte`() {
         // tsps writeNpcUpdateBlock: our mask bit 0x2, then the ops as a byteA (+128): 0b00100, the

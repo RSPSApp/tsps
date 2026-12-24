@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Merlin's Crystal",
+  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: Morgan Le Faye appears however Sir Mordred reaches 0 hitpoints, a ring of recoil or Vengeance included, for the player he is fighting (Wiki, Sir Mordred: \"Upon reaching 0 hitpoints, Morgan Le Faye will appear\"). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
+  ]
+}

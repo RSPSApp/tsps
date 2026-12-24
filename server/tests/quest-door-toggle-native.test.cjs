@@ -13,7 +13,12 @@ before(async () => {
 after(() => h.teardown());
 
 const tile = (x, y, z = 0) => new h.core.Location(x, y, z);
-const where = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+/** On the real map: at stage 18 the monastery inside is the player's own copy. */
+const where = (f) => {
+  const l = f.player.getLocation();
+  const m = f.player.getPrivateArea()?.toMap?.(l) ?? l;
+  return [m.getX(), m.getY(), m.getZ()];
+};
 
 /** Which plugin's hook left the object click handled. */
 function watchHandlers(t) {
@@ -49,7 +54,8 @@ for (const stage of [16, 17, 18, 19, 20]) {
     for (const toX of [3806, 3804]) {
       const fromX = where(f)[0];
       const calls = f.calls.length;
-      await f.connection.dispatch([{ type: 'object_option', id: 22119, x: 3805, y: 2844, clickType: 1 }]);
+      const own = f.player.getPrivateArea()?.fromMap(tile(3805, 2844));
+      await f.connection.dispatch([{ type: 'object_option', id: 22119, x: own?.getX() ?? 3805, y: own?.getY() ?? 2844, clickType: 1 }]);
       const positions = [];
       for (let i = 0; i < 6; i++) { h.tick(f); positions.push(where(f)[0]); }
       assert.deepEqual(positions.slice(0, 4), [fromX, fromX, 3805, toX], 'pause then one walked tile per tick');

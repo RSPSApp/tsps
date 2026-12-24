@@ -1022,16 +1022,17 @@ test('issue 7020: the first floor\'s double door is a pass-through door, both wa
 test('issue 7020: the Great Brain Robbery crate hotspot shows only from Rufus\'s crate parts on (Wiki)', (t) => {
   const f = fixture(t, [3550, 3553, 2]);
   const gbr = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'great_brain_robbery');
-  const crate = () => (core.ObjectManager.objectsAt(new core.Location(3550, 3554, 2)) ?? [])
-    .filter((o) => o.getOwner?.() === f.p).map((o) => o.getId());
+  // The map's own multiloc; its first state shows nothing.
+  const BUILD = core.ObjectIdentifiers.CRATE_202;
+  const crate = () => core.ObjectDefinition.forPlayer(22489, f.p)?.id;
   quest.setStage(f.p, 7);
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
-  assert.deepEqual(crate(), [], 'not before Great Brain Robbery');
+  assert.notEqual(crate(), BUILD, 'not before Great Brain Robbery');
   gbr.setStage(f.p, 8);
-  assert.deepEqual(crate(), [], 'not before Rufus');
+  assert.notEqual(crate(), BUILD, 'not before Rufus');
   gbr.setStage(f.p, 9);
-  assert.deepEqual(crate(), [core.ObjectIdentifiers.CRATE_202], 'the Build hotspot once Rufus has given the parts');
+  assert.equal(crate(), BUILD, 'the Build hotspot once Rufus has given the parts');
   gbr.setStage(f.p, 14);
-  assert.deepEqual(crate(), [], 'gone with the shipment');
+  assert.equal(f.p.getPacketSender().getVarbit(3390) || 0, 0, 'gone with the shipment');
   PM.emitPlayerLogout({ player: f.p });
 });

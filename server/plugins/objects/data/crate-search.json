@@ -1,5 +1,5 @@
 {
-  "_comment": "Plain crate and box Search lines, from rsprox captures (rsprox.net index, revisions 227-242). byName is the line for every loc of that cache name; byLoc overrides it for the locs whose recordings say something else. mesbox: true opens it as a message box instead of a game message. finds is a weighted table: nothing is the weight of the empty line, each item (obj gameval) is added with text, {item} replaced by its words. Recording ids per entry are in docs/scenery-search.md.",
+  "_comment": "Plain crate and box Search lines, from rsprox captures (rsprox.net index, revisions 227-242). byName is the line for every loc of that cache name; byLoc overrides it for the locs whose recordings say something else. mesbox: true opens it as a message box instead of a game message. finds is a weighted table: nothing is the weight of the empty line, each item (obj gameval) is added with text, {item} replaced by its words. gives is the crates that hand out an item (one per search, the first row the player can have and lacks): 'has' is carried (in the inventory) or owned (anywhere), 'quest' the quest it takes and how far, 'found' and 'again' the game messages, or a box with the item; without 'again' it always gives. stock is the crates that ask first. Recording ids per entry are in docs/scenery-search.md.",
   "byName": {
     "Crate": "You search the crate but find nothing.",
     "Crates": "You search the crate but find nothing.",
@@ -38,6 +38,39 @@
     "dt2_digsite_pickaxe_crate": { "text": "You search the crate, but find nothing of interest.", "mesbox": true },
     "fai_wiztower_crate2": { "text": "Nothing of interest in there - just some old books.", "mesbox": true },
     "fai_wiztower_crate3": { "text": "Nothing of interest in there - just some moth-eaten, dusty robes.", "mesbox": true },
-    "fai_wiztower_boxes": { "text": "Nothing of interest in there - just some moth-eaten, dusty robes.", "mesbox": true }
-  }
+    "fai_wiztower_boxes": { "text": "Nothing of interest in there - just some moth-eaten, dusty robes.", "mesbox": true },
+    "elemental_workshop_box_7": { "text": "It's empty." },
+    "elemental_workshop_box_8": { "text": "It's empty." },
+    "mm2_crashsite_monkeycrate": { "text": "The crate is empty." }
+  },
+  "gives": [
+    { "loc": "lands_end_hunter_crate", "tile": [1505, 3436], "item": "hunting_box_trap", "has": "carried",
+      "found": { "box": "You find a box trap." }, "again": { "box": "You find a hunter trap, but you've already got one." } },
+    { "loc": "lands_end_hunter_crate", "tile": [1500, 3425], "item": "hunting_butterfly_net", "has": "carried",
+      "found": { "box": "You find an insect net." }, "again": { "box": "You find a hunter trap, but you've already got one." } },
+    { "loc": "lands_end_hunter_crate", "tile": [1509, 3415], "item": "hunting_ojibway_bird_snare", "has": "carried",
+      "found": { "box": "You find a bird snare." }, "again": { "box": "You find a hunter trap, but you've already got one." } },
+    { "loc": "tempoross_lobby_egg_crate", "item": "tempoross_damp_egg", "has": "carried",
+      "found": ["You rummage around in the crates...", "...and find an egg. It feels damp."],
+      "again": ["You rummage around in the crates...", "...and find an egg. It feels damp.", "Since you already have a damp egg, you leave this one be."] },
+    { "loc": "mm2_crashsite_monkeycrate", "item": "mm2_monkey", "has": "owned", "quest": ["monkey_madness_ii", "complete"],
+      "found": { "box": "There's a sweet little monkey hiding in the warm crate.<br>You gently pick it up.", "sound": 1679 }, "again": ["The crate is empty."] },
+    { "loc": "elemental_workshop_box_7", "item": "needle", "has": "carried", "quest": ["elemental_workshop_ii", "started"],
+      "found": ["You find a needle."], "again": ["It's empty."] },
+    { "loc": "elemental_workshop_box_7", "item": "elemental_workshop_lava_bowl", "or": "elemental_workshop_lava_bowl_full", "has": "owned",
+      "quest": ["elemental_workshop_ii", "complete"], "found": ["You find a stone bowl."], "again": ["It's empty."] },
+    { "loc": "elemental_workshop_box_8", "item": "thread", "has": "owned", "quest": ["elemental_workshop_ii", "complete"],
+      "found": ["You find some thread."], "again": ["It's empty."] },
+    { "loc": "anl_crate_stacked", "item": "bowl_empty", "found": ["You find a bowl."] }
+  ],
+  "stock": [
+    { "loc": "mm_eye_of_gnome_crate", "item": "mm_eye_of_gnome", "ask": "This crate is full of... slimy gnome eyes!<br><br>Do you wish to take one?", "no": "Good choice." },
+    { "loc": "mm_needle_crate", "item": "needle", "ask": "This crate is full of... needles.<br><br>Do you wish to take one?" },
+    { "loc": "mm_thread_crate", "item": "thread", "ask": "This crate is full of... crafting thread.<br><br>Do you wish to take some?" },
+    { "loc": "mm_tinderbox_crate", "item": "tinderbox", "ask": "This crate is full of... tinderboxes.<br><br>Do you wish to take one?" },
+    { "loc": "mm_bronze_scimitar_crate", "item": "bronze_scimitar", "ask": "This crate is full of... bronze scimitars!<br><br>Do you wish to take one?" },
+    { "loc": "mm_iron_scimitar_crate", "item": "iron_scimitar", "ask": "This crate is full of... iron scimitars!<br><br>Do you wish to take one?" },
+    { "loc": "mm_chisel_crate", "item": "chisel", "ask": "This crate is full of... chisels.<br><br>Do you wish to take one?" },
+    { "loc": "mm_hammer_crate", "item": "hammer", "ask": "This crate is full of... hammers.<br><br>Do you wish to take one?" }
+  ]
 }

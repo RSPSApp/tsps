@@ -1,11 +1,13 @@
 "use strict";
+const { NO_MODEL } = require("./CacheWidgets.QuestHelper");
 
 /**
  * The puzzle buttons some helpers draw over themselves (`makeWidgetOverlayHint`) instead of naming them as widgets to highlight.
  * A player sees the box; a guide run without a client has no button on a screen to draw on. So the open puzzle's buttons go along
  * with a place that says which button they are, and what the helper drew there is read back as the button. Group (revision 243) ->
  * `count` components from 0 or the ones in `ids`, `children`: component -> how many children it may be drawn on, and
- * `under`: a boxed picture -> the button that lies over it, which takes the click.
+ * `under`: a boxed picture -> the button that lies over it, which takes the click. `model`: what the client's script draws the
+ * children with, where the helper knows the puzzle by it.
  */
 const DRAWN = {
   147: { count: 34 }, // Icthlarin's Little Helper's door
@@ -13,7 +15,7 @@ const DRAWN = {
   305: { children: { 2: 64 } }, // Dragon Slayer II's map
   462: { count: 16, childrenOfEach: 4 }, // The Slug Menace's torn pages
   588: { count: 67 }, // King's Ransom's lock
-  624: { children: { 2: 64 } }, // The Forsaken Tower's power grid
+  624: { children: { 2: 64 }, model: 36246 }, // The Forsaken Tower's power grid
   665: { children: { 32: 25 } }, // Sins of the Father's door
   838: { ids: [4], children: { 32: 64 } }, // Desert Treasure II's golem
   962: { children: { 5: 64 } }, // The Blood Moon Rises' bookcase
@@ -25,7 +27,7 @@ const place = (id, child = -1) => ({ x: id, y: (child + 1) * ROW, width: 10, hei
 
 /** Puts the open puzzles' buttons (`isOpen(group)`) in the snapshot's widgets, on those it has already where it has them. */
 function addDrawnButtons(widgets, isOpen) {
-  for (const [key, { count = 0, ids = [], children = {}, childrenOfEach = 0 }] of Object.entries(DRAWN)) {
+  for (const [key, { count = 0, ids = [], children = {}, childrenOfEach = 0, model = NO_MODEL }] of Object.entries(DRAWN)) {
     const group = Number(key);
     if (!isOpen(group)) continue;
     const components = new Set([...Array(count).keys(), ...ids, ...Object.keys(children).map(Number)]);
@@ -35,7 +37,7 @@ function addDrawnButtons(widgets, isOpen) {
       if (!widget) widgets.push(widget = { id });
       widget.bounds = place(id);
       const amount = children[component] ?? childrenOfEach;
-      if (amount) widget.children ??= Array.from({ length: amount }, (_, index) => ({ id, index, bounds: place(id, index) }));
+      if (amount) widget.children ??= Array.from({ length: amount }, (_, index) => ({ id, index, modelId: model, bounds: place(id, index) }));
     }
   }
   return widgets;

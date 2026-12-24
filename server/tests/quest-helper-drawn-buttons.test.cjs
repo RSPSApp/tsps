@@ -19,6 +19,13 @@ test("a box drawn on a button, or on a child of one, is read back as that button
   assert.deepEqual(drawnButtons([{ kind: "text", text: "3" }, box({ x: 40, y: 60, width: 5, height: 5 })]), []);
 });
 
+test("a puzzle's children say which model they have (the bridge refuses a guide that asks and is told nothing)", () => {
+  const widgets = addDrawnButtons([], (group) => group === 624 || group === 838);
+  // TheForsakenTower.java, powerPuzzleVisible: WidgetModelRequirement(624, 2, 0, 36246).
+  assert.equal(at(widgets, (624 << 16) | 2).children[0].modelId, 36246);
+  assert.equal(at(widgets, (838 << 16) | 32).children[0].modelId, -1);
+});
+
 test("two tiles joined by an arrow are one to drag onto the other", () => {
   const squares = (838 << 16) | 32, { children } = at(addDrawnButtons([], (group) => group === 838), squares);
   const line = { kind: "path", path: [{ op: "M", values: [5, 5] }, { op: "L", values: [9, 9] }] };

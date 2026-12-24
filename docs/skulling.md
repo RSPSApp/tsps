@@ -30,7 +30,13 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
   the cape gives a warning"); the cape goes on and skulls only on "Yes", and "No" changes
   nothing.
 - **Abyss:** a skull from entering the Abyss lasts 10 minutes after leaving it, and entering again
-  restarts it.
+  restarts it. Inside, its timer stands at 10 minutes (`Runecrafting.plugin.js`, over
+  `player:skull-hold`), through a logout as well, and runs from the tick the player is out: a rift, a
+  teleport or anything else. An abyssal bracelet worn on entering prevents the skull for a charge;
+  already skulled, it leaves that skull running and uses none
+  ([Abyssal bracelet](https://oldschool.runescape.wiki/w/Abyssal_bracelet)). **Ours:** a longer skull
+  the player already had is not shortened, runs down to 10 minutes inside and keeps its colour, and
+  the Abyssal Nexus counts as the Abyss.
 - **PK Skull Prevention:** the `settings_side:skull_prevention` toggle (setting 206, varbit
   `skull_prevent_enabled` 13131) blocks an attack that would skull the player with
   "You cannot attack this target as it would result in you getting skulled." (rsprox recording
@@ -39,9 +45,6 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
 
 ## Not done
 
-- **Abyss skull:** `Runecrafting.plugin.js` skulls for 10 minutes from entering the Abyss rather
-  than from leaving it, and replaces a longer skull with those 10 minutes. Left for after
-  PR #1068, which reworks that plugin.
 - **Equip warnings:** the Wiki says the amulet of avarice and the cape of skulls warn before they
   are put on, but not what the warning says. The cape's warning uses our own wording, and the
   amulet has none yet.

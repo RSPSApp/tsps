@@ -42,7 +42,7 @@ const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
  *  - Golem damage is filtered by the plugin to the captured stab/slash/crush
  *    styles; the monster definitions themselves have no weakness data.
  *  - The mining channel needs a usable pickaxe and 37 Mining, the thieving
- *    channel 37 Thieving and the ranging channel 37 Ranged (base levels).
+ *    channel 37 Thieving and the ranging channel 37 Ranged, boosts counted (Wiki).
  *  - The rope descent plays the captured camera, fade, landing tile and theme.
  *  - The crevice darkness warning uses the shared Darkness light-source check;
  *    no light source stops the climb instead of applying bug damage.
@@ -71,9 +71,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const darkness = require("../../world/Darkness.plugin.js");
   const mining = require("../../skills/Mining.plugin.js");
+  const { died } = require("../../world/Landing");
 
   const Scenes = createQuestScenes(api);
   const PAGE = "Spirits of the Elid";
@@ -252,11 +253,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     isInside: (location) => location.getY() <= 9542,
     spawns: [[3364, 9545], [3365, 9545], [3366, 9545]],
     channelTiles: [new Location(3365, 9538, 0)],
-    channelVariant: "the-waterfall-starting-the-water-flow-southern-room",
     channelObjectId: THIEVING_CHANNEL_OBJECT_ID,
     channelBit: null, // filled in below
     golemBit: null,
-    skill: "THIEVING",
+    skill: Skill.THIEVING,
+    skillName: "Thieving",
+    work: pickSpikes,
   };
   const GREY_GOLEM_ROOM = {
     golemNpcId: GREY_GOLEM_NPC_ID,
@@ -264,11 +266,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     isInside: (location) => location.getX() >= 3374,
     spawns: [[3371, 9547], [3371, 9549]],
     channelTiles: [new Location(3378, 9547, 0)],
-    channelVariant: "the-waterfall-starting-the-water-flow-eastern-room",
     channelObjectId: MINING_CHANNEL_OBJECT_ID,
     channelBit: null,
     golemBit: null,
-    skill: "MINING",
+    skill: Skill.MINING,
+    skillName: "Mining",
+    work: mineRocks,
+    busyAfterWater: 1, // 3bcd4d93 t1171, t1172; 090b2699 t3502, t3503; 3b14d17c t8239, t8240
   };
   const BLACK_GOLEM_ROOM = {
     golemNpcId: BLACK_GOLEM_NPC_ID,
@@ -279,11 +283,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       new Location(3376, 9554, 0),
       new Location(3376, 9555, 0),
     ],
-    channelVariant: "the-waterfall-starting-the-water-flow-northern-room",
     channelNpcIds: RANGING_TARGET_NPC_IDS,
     channelBit: null,
     golemBit: null,
-    skill: "RANGED",
+    skill: Skill.RANGED,
+    skillName: "Ranged",
   };
 
   const BITS_ATTRIBUTE = "quest.spirits_of_the_elid.bits";
@@ -950,6 +954,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       clearClimb(player, descent);
     }
     ropeDescents.delete(player);
+    shotAtTarget.delete(player); // Scenes.cancel drops its timer too
     Scenes.cancel(player);
     Scenes.closeFade(player);
     Scenes.controls(player, false);
@@ -1214,18 +1219,140 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Water channels
   // ==========================================================================
 
-  function clearChannel(player, room) {
-    if (hasBit(player, room.channelBit)) {
-      player.sendMessage("The channel is already clear.");
-      return;
-    }
-    if (!hasBit(player, room.golemBit)) {
-      player.sendMessage("You may not pass!");
-      return;
-    }
-    if (!hasChannelSkill(player, room)) return;
+  const CHANNEL_LEVEL = 37;
+  const CHANNEL_XP = 17.5;
+  const WATER_SOUND = 1260;
+  const WHIRR_TICKS = 3;
+  /** Nobody is held whose arrow lands after they have left the room by a teleport. */
+  const CHANNEL_REACH = 8;
+  const SPIKES_ANIMATION = 832; // human_pickuptable
+  const SPIKES_SOUND = 2581;
+  const ROCKS_SOUND = 1257;
+  /** The pick swings on these ticks of the work, its message on the second (rsprox 090b2699 t3497-3502, 3b14d17c t8232-8239). */
+  const PICK_SWING_TICKS = new Set([0, 1, 2, 5]);
+  /** The rocks give way 5 to 7 ticks in: 6, 5 and 7 in the three recordings, taken as even chances. */
+  const ROCKS_MIN_TICKS = 5, ROCKS_TICK_CHOICES = 3;
+  /** A shot at the target counts six ticks on; it has 1 Hitpoint, worth the usual 4 Ranged experience at once. */
+  const TARGET_DOWN_TICKS = 6;
+  const TARGET_HIT_XP = 4;
+  /** Beside it the usual 4/3 Hitpoints a damage (3bcd4d93 t1251, 090b2699 t3278, 3b14d17c t8535). */
+  const TARGET_HITPOINTS_XP = TARGET_HIT_XP / 3;
+
+  /** player -> what they are doing at a channel; dropped by a click elsewhere, a step, a teleport, a death or a logout. */
+  const channelWork = new WeakMap();
+
+  function stopChannelWork({ player } = {}) {
+    if (!player) return;
+    channelWork.delete(player);
+    release(player);
+  }
+
+  /**
+   * Players live holds at a channel until the machinery: from the block's line at the spikes, a tick after the water at the rocks,
+   * from the water at the target (busy 12393: 3bcd4d93 t1092-1096, t1172-1174, t1257-1260). Their clicks are dropped (t1094-1096: a weapon wielded only on t1097).
+   */
+  const heldAtChannel = new WeakMap();
+
+  function hold(player) {
+    if (heldAtChannel.has(player) || player.isTeleportingReturn?.()) return; // a teleport on its way has its own hold
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    heldAtChannel.set(player, { at: player.getLocation().clone(), generation: queue.getBlockMovementGeneration?.() });
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), 1);
+  }
+
+  function release(player) {
+    const held = heldAtChannel.get(player);
+    if (!held) return;
+    heldAtChannel.delete(player);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration?.() === held.generation) queue.setBlockMovement(false);
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), 0);
+  }
+
+  /** A click while held does nothing (holdSceneClicks); one before that ends the work. */
+  function handleChannelInput(event) {
+    if (!heldAtChannel.has(event.player)) stopChannelWork(event);
+  }
+
+  /** Runs `step(tick)` from now, each tick, until it answers true or the player is no longer at it: moved, dead or casting a teleport. */
+  function workAtChannel(player, step) {
+    const work = { at: player.getLocation().clone() };
+    channelWork.set(player, work);
+    const run = (tick) => {
+      if (channelWork.get(player) !== work) return;
+      if (player.getHitpoints() <= 0 || player.isTeleportingReturn?.() || !player.getLocation().equals(work.at)) return stopChannelWork({ player });
+      if (step(tick)) return channelWork.delete(player);
+      Scenes.later(player, 1, () => run(tick + 1));
+    };
+    run(0);
+  }
+
+  /** The water runs: the line, the bit, the sound and the experience on one tick, the machinery three ticks on. */
+  function floodChannel(player, room, message = null) {
+    if (message) player.sendMessage(message);
+    player.sendMessage("The water flows into the hole.");
     setBit(player, room.channelBit);
-    startTranscript(api, player, room.golemNpcId, PAGE, room.channelVariant);
+    player.getPacketSender().sendSound(WATER_SOUND, 1, 0);
+    player.getSkillManager().addExperiences(room.skill, CHANNEL_XP);
+    const at = player.getLocation().clone();
+    const besideChannel = room.isInside(at) && at.getZ() === 0
+      && room.channelTiles.some((tile) => Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) <= CHANNEL_REACH);
+    const wait = (left) => {
+      if (died(player)) return release(player); // the machinery is not for the dying
+      // Moved off by a teleport: let go at once.
+      if (!player.getLocation().equals(at)) release(player);
+      else if (besideChannel && left === WHIRR_TICKS - (room.busyAfterWater ?? 0)) hold(player);
+      if (left > 0) return Scenes.later(player, 1, () => wait(left - 1));
+      release(player);
+      player.sendMessage("You hear the whirr of machinery.");
+    };
+    wait(WHIRR_TICKS);
+  }
+
+  /** The spiked block of the southern room (3bcd4d93 t1092-1096). */
+  function pickSpikes(player, room) {
+    workAtChannel(player, (tick) => {
+      if (tick === 1) {
+        hold(player);
+        player.sendMessage("You use your Thieving skills to remove the block without triggering the spikes.");
+        player.performAnimation(new Animation(SPIKES_ANIMATION, 10));
+        player.getPacketSender().sendSound(SPIKES_SOUND, 1, 20);
+      }
+      if (tick < 2) return false;
+      floodChannel(player, room);
+      return true;
+    });
+  }
+
+  /** The rocks of the eastern room. */
+  function mineRocks(player, room) {
+    const pickaxe = mining.findBestPickaxe(player);
+    if (!pickaxe) {
+      player.sendMessage("You need a pickaxe to clear this channel.");
+      return;
+    }
+    const { ChatType } = api.core;
+    const done = ROCKS_MIN_TICKS + Math.floor(Math.random() * ROCKS_TICK_CHOICES);
+    workAtChannel(player, (tick) => {
+      if (tick === 1) player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swing your pick at the rock.");
+      if (tick < done) {
+        if (PICK_SWING_TICKS.has(tick)) player.performAnimation(pickaxe.animation);
+        return false;
+      }
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      if (!mining.findBestPickaxe(player)) return true; // given up meanwhile
+      player.getPacketSender().sendSound(ROCKS_SOUND, 1, 0);
+      floodChannel(player, room, "You manage to clear the channel of rocks.");
+      return true;
+    });
+  }
+
+  function mayClearChannel(player, room) {
+    if (hasBit(player, room.channelBit) || !hasBit(player, room.golemBit)) return false;
+    if (player.getSkillManager().getCurrentLevel(room.skill) >= CHANNEL_LEVEL) return true;
+    player.sendMessage(`You need a ${room.skillName} level of at least ${CHANNEL_LEVEL} to clear this channel.`);
+    return false;
   }
 
   function handleChannelClear(event) {
@@ -1237,7 +1364,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     );
     if (!room) return false;
     event.handled = true;
-    clearChannel(player, room);
+    if (!channelWork.has(player) && mayClearChannel(player, room)) room.work(player, room);
     return true;
   }
 
@@ -1249,11 +1376,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     event.range = 10;
   }
 
+  /** Players whose shot at the target is in the air. */
+  const shotAtTarget = new WeakMap();
+
   /** The northern room is cleared by shooting the ranging target, not an object. */
   function handleRangingTarget(event) {
     const { player, npcId, npc, clickType } = event;
     const room = ROOMS.find(
-      (candidate) => candidate.skill === "RANGED" && candidate.channelNpcIds?.has(npcId)
+      (candidate) => candidate.channelNpcIds?.has(npcId)
     );
     if (!room) return false;
     const action = npc?.getCurrentDefinition?.(player)?.getActions?.()[clickType - 1];
@@ -1280,36 +1410,25 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return false;
     }
     event.handled = true;
+    if (shotAtTarget.has(player) || !mayClearChannel(player, room)) return true;
     method.start(player, npc);
-    clearChannel(player, room);
+    method.finished(player, npc); // pays for the arrow, which drops under the target
+    player.getSkillManager().addExperiences(Skill.HITPOINTS, TARGET_HITPOINTS_XP);
+    player.getSkillManager().addExperiences(Skill.RANGED, TARGET_HIT_XP);
+    const shot = {};
+    shotAtTarget.set(player, shot);
+    Scenes.later(player, TARGET_DOWN_TICKS, () => {
+      if (shotAtTarget.get(player) !== shot) return;
+      shotAtTarget.delete(player);
+      if (questActive(player) && !hasBit(player, room.channelBit)) floodChannel(player, room, "You manage to shoot down the target.");
+    });
     return true;
   }
 
-  function hasChannelSkill(player, room) {
-    const skills = player.getSkillManager();
-    if (room.skill === "THIEVING") {
-      if (skills.getMaxLevel(Skill.THIEVING) < 37) {
-        player.sendMessage("You need a Thieving level of at least 37 to clear this channel.");
-        return false;
-      }
-      return true;
-    }
-    if (room.skill === "MINING") {
-      if (skills.getMaxLevel(Skill.MINING) < 37) {
-        player.sendMessage("You need a Mining level of at least 37 to clear this channel.");
-        return false;
-      }
-      if (!mining.findBestPickaxe(player)) {
-        player.sendMessage("You need a pickaxe to clear this channel.");
-        return false;
-      }
-      return true;
-    }
-    if (skills.getMaxLevel(Skill.RANGED) < 37) {
-      player.sendMessage("You need a Ranged level of at least 37 to shoot down the target.");
-      return false;
-    }
-    return true;
+  /** The killing blow lands seven ticks before onPlayerDeath, and the arrow takes six: both the shot and the work end here. */
+  function handleDeathBegan({ player }) {
+    shotAtTarget.delete(player);
+    stopChannelWork({ player });
   }
 
   // ==========================================================================
@@ -1602,4 +1721,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onPlayerLogout(dismissGolems);
   api.onPlayerDeath(handleTransitionInterrupted);
   api.onPlayerDeath(dismissGolems);
+  api.onCustomEvent("player:death-began", handleDeathBegan);
+  api.onPlayerDeath(stopChannelWork);
+  api.onPlayerLogout(stopChannelWork);
+  api.onCustomEvent("player:world-input", handleChannelInput);
+  holdSceneClicks(api, (player) => heldAtChannel.has(player));
 };

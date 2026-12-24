@@ -49,6 +49,7 @@ function setup(pluginPath) {
   };
   const originalRangedStart = core.RangedCombatMethod.prototype.start;
   core.RangedCombatMethod.prototype.start = function(player) { player.__rangedShots = (player.__rangedShots ?? 0) + 1; };
+  core.RangedCombatMethod.prototype.finished = () => {};
   const world = { getNpcs: () => [], getPlayers: () => [player] };
   const api = new Proxy({
     core,
@@ -149,6 +150,7 @@ function setup(pluginPath) {
   const player = {
     getUsername: () => 'rituals-test',
     getIndex: () => 266,
+    getHitpoints: () => 99,
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
     getPacketSender: () => sender,
@@ -311,12 +313,15 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.give(PICKAXE_ID, 1);
   h.setLocation(3365, 9538);
   h.object(10399);
+  h.runTasks();
   h.setLocation(3378, 9547);
   h.object(10396);
+  h.runTasks();
   h.equipment.weapon = I.MAGIC_SHORTBOW;
   h.equipment.ammo = I.RUNE_ARROW;
   h.setLocation(3375, 9556);
   h.npcInteraction(4763, { npc: h.makeTarget(), clickType: 2 });
+  h.runTasks();
   assert.equal(h.varbits.get(1450), 1);
   assert.equal(h.varbits.get(1449), 1);
   assert.equal(h.varbits.get(1451), 1);
@@ -902,6 +907,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   h.equipment.weapon = h.core.ItemIdentifiers.MAGIC_SHORTBOW;
   h.equipment.ammo = h.core.ItemIdentifiers.RUNE_ARROW;
   event = shoot(h);
+  h.runTasks();
   assert.equal(event.handled, true);
   assert.equal(h.varbits.get(1451), 1);
   assert.equal(h.player.__rangedShots, 1);
@@ -911,6 +917,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   prepare(h);
   h.equipment.weapon = h.core.ItemIdentifiers.RUNE_KNIFE;
   event = shoot(h);
+  h.runTasks();
   assert.equal(event.handled, true, 'self-ammo thrown weapons use the weapon slot');
   assert.equal(h.varbits.get(1451), 1);
   assert.equal(h.player.__rangedShots, 1);
@@ -1244,6 +1251,7 @@ test('Spirits dungeon doors and cleared channels leave a route back outside', ()
   h.attrs.set(SPIRITS_BITS, 0b100); // the white golem beaten
   h.setLocation(3365, 9538);
   h.object(10399);
+  h.runTasks();
   assert.equal(h.varbits.get(1450), 1);
   assert.deepEqual(at(), [3365, 9538, 0], 'clearing the southern channel leaves the player in its room');
   assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_246 }).handled, 'whose door opens from inside');

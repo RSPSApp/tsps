@@ -289,3 +289,343 @@ test("two golems at once: the arrow of the one that falls goes to the one still 
   for (let i = 0; i < 12 && golemsIn(f, grey[1]).length; i++) h.tick(f);
   assert.deepEqual([golemsIn(f, white[1]).length, varbit(f, 14192), f.arrows], [1, 7, [white[1], grey[1], white[1]]]);
 });
+
+// --- The water channels ---
+
+const BRONZE_PICKAXE = 1265, DRAGON_PICKAXE = 11920, SHORTBOW = 841, BRONZE_ARROW = 882;
+const GOLEMS_BEATEN = 0b1110;
+const WHIRR = "You hear the whirr of machinery.";
+const heard = (f, text) => f.messages.find((m) => m.text === text)?.tick ?? null;
+const animated = (f, id) => f.animations.filter((a) => a.id === id).map((a) => a.tick);
+const sounded = (f, id) => f.sounds.filter((entry) => entry.id === id).map((entry) => entry.tick);
+const xp = (f, skill) => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill[skill].getIndex()];
+/** The tick the player reaches `tile` after a click, as Player.process counts it: it checks a walk's arrival after the tick's step, the harness before the next. */
+async function arrive(f, tile, start) {
+  await start();
+  for (let i = 0; i < 10 && String(tileOf(f)) !== String(tile); i++) h.tick(f);
+  assert.deepEqual(tileOf(f), tile);
+  return f.tick + 1;
+}
+function level(f, skill, value, boosted = value) {
+  f.player.getSkillManager().setMaxLevels(h.core.Skill[skill], value);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill[skill], boosted, false);
+}
+
+test("the southern channel: the block comes out two ticks after arriving, the water a tick on, the machinery three more (3bcd4d93 t1090-1096)", async (t) => {
+  const f = actor(t, { stage: 27, at: [3365, 9541, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+  level(f, "THIEVING", 37);
+  const before = xp(f, "THIEVING");
+  const at = await arrive(f, [3365, 9539], () => click(f, 10399, [3365, 9538]));
+  h.ticks(f, 8);
+  assert.deepEqual([
+    heard(f, "You use your Thieving skills to remove the block without triggering the spikes.") - at,
+    animated(f, 832)[0] - at, sounded(f, 2581)[0] - at,
+    heard(f, "The water flows into the hole.") - at, sounded(f, 1260)[0] - at, heard(f, WHIRR) - at,
+  ], [2, 2, 2, 3, 3, 6]);
+  assert.equal(varbit(f, 1450), 1);
+  assert.equal(xp(f, "THIEVING") - before, 17.5);
+  assert.deepEqual(tileOf(f), [3365, 9539], "the player stays in the room");
+});
+
+test("the eastern channel: the pick swings, and the rocks give way 5 to 7 ticks in (3bcd4d93 t1164-1174, 090b2699 t3496-3505, 3b14d17c t8231-8242)", async (t) => {
+  for (const [roll, ticks] of [[0, 5], [0.5, 6], [0.99, 7]]) {
+    const f = actor(t, { stage: 27, at: [3375, 9547, 0], items: [DRAGON_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } });
+    level(f, "MINING", 61);
+    const before = xp(f, "MINING");
+    const random = t.mock.method(Math, "random", () => roll);
+    const at = await arrive(f, [3377, 9547], () => click(f, 10396, [3378, 9547]));
+    h.ticks(f, 13);
+    random.mock.restore();
+    const swings = animated(f, 7139);
+    assert.equal(swings[0] - at, 1);
+    assert.equal(heard(f, "You swing your pick at the rock.") - at, 2);
+    assert.deepEqual([
+      heard(f, "You manage to clear the channel of rocks.") - swings[0], heard(f, "The water flows into the hole.") - swings[0],
+      sounded(f, 1257)[0] - swings[0], sounded(f, 1260)[0] - swings[0], heard(f, WHIRR) - swings[0],
+    ], [ticks, ticks, ticks, ticks, ticks + 3]);
+    assert.equal(varbit(f, 1449), 1);
+    assert.equal(xp(f, "MINING") - before, 17.5);
+  }
+});
+
+test("the player is held from the spikes, or from the water, until the machinery, and clicks are dropped (busy: 3bcd4d93 t1092-1096, t1172-1174, t1257-1260)", async (t) => {
+  const BUSY = 12393;
+  const f = actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+  level(f, "THIEVING", 37);
+  await click(f, 10399, [3365, 9538]);
+  for (let i = 0; i < 5 && !varbit(f, BUSY); i++) h.tick(f);
+  const held = f.tick;
+  await f.connection.dispatch([{ type: "move", worldX: 3365, worldY: 9541, modifierFlags: 0, run: false }]);
+  while (varbit(f, BUSY) && f.tick - held < 12) h.tick(f);
+  assert.deepEqual([f.tick - held, heard(f, WHIRR) - held, tileOf(f)], [4, 4, [3365, 9539]]);
+  await f.connection.dispatch([{ type: "move", worldX: 3365, worldY: 9541, modifierFlags: 0, run: false }]);
+  h.ticks(f, 3);
+  assert.deepEqual(tileOf(f), [3365, 9541], "free again");
+
+  const g = actor(t, { stage: 27, at: [3377, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } });
+  level(g, "MINING", 37);
+  await click(g, 10396, [3378, 9547]);
+  while (heard(g, "The water flows into the hole.") === null && g.tick < 30) { assert.equal(varbit(g, BUSY), 0); h.tick(g); }
+  assert.equal(varbit(g, BUSY), 0);
+  h.tick(g);
+  assert.equal(varbit(g, BUSY), 1);
+  h.ticks(g, 2);
+  assert.deepEqual([varbit(g, BUSY), heard(g, WHIRR)], [0, g.tick]);
+});
+
+const widget = (groupId, childId, extra = {}) => ({ type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, slot: -1, itemId: -1, buttonNum: 1, opId: 1, ...extra });
+const BRONZE_SWORD = 1277;
+/** Every click a scene holds, each with what it would change. The player wears the mended robe and carries a sword in slot 0. */
+const HELD_CLICKS = [
+  ["emote", widget(216, 2, { slot: 0 }), (f) => animated(f, 855).length],
+  ["run orb", { type: "varp_transmit", varpId: 173, value: 0 }, (f) => f.player.isRunningReturn()],
+  ["take off", widget(387, 19), (f) => f.player.getEquipment().getItems()[h.core.Equipment.BODY_SLOT].getId()],
+  ["wield", { type: "inventory_action", widgetId: 149 << 16, slot: 0, itemId: BRONZE_SWORD, option: "Wield" }, (f) => f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId()],
+  ["drop", { type: "inventory_action", widgetId: 149 << 16, slot: 0, itemId: BRONZE_SWORD, option: "Drop" }, (f) => f.player.getInventory().getAmount(BRONZE_SWORD)],
+  ["prayer", widget(541, 9), (f) => f.player.getPrayerActive().filter(Boolean).length],
+  ["Varrock Teleport", () => { const spell = h.core.CacheDefinitions.getSpellByName("Varrock Teleport"); return { ...widget(spell.widgetId >>> 16, spell.widgetId & 0xffff), widgetId: spell.widgetId }; }, (f) => f.player.isTeleportingReturn()],
+  ["Varrock tablet", { type: "inventory_action", widgetId: 149 << 16, slot: 1, itemId: 8007, option: "Break" }, (f) => f.player.getInventory().getAmount(8007)],
+  ["walk", { type: "move", worldX: 3365, worldY: 9541, modifierFlags: 0, run: false }, (f) => String(tileOf(f))],
+  ["Escape", { type: "interface_close" }, () => 0],
+];
+const send = (f, packet) => f.connection.dispatch([typeof packet === "function" ? packet() : packet]);
+/** What an actor needs for each of those clicks to do something when nobody holds them. */
+const RUNES = [556, 556, 556, 554, 563];
+const HOLDABLE = [BRONZE_SWORD, 8007, ...RUNES];
+function dressed(f) {
+  wear(f);
+  level(f, "MAGIC", 40);
+  level(f, "PRAYER", 40);
+  f.player.setRunEnergy(100);
+  f.player.setRunning(true);
+  return f;
+}
+test("the clicks a scene holds do something to a player nobody holds", async (t) => {
+  for (const [name, packet, read] of HELD_CLICKS) {
+    if (name === "Escape") continue;
+    const f = dressed(actor(t, { stage: 27, at: [3365, 9539, 0], items: HOLDABLE, attributes: { [BITS]: GOLEMS_BEATEN } }));
+    const before = read(f);
+    await send(f, packet);
+    let changed = read(f) !== before;
+    for (let i = 0; i < 3 && !changed; i++) { h.tick(f); changed = read(f) !== before; }
+    assert.ok(changed, name);
+  }
+});
+
+test("held at a channel: no emote, run orb, worn item, prayer, drop, teleport, walk or Escape gets through (ours; live marks the player busy)", async (t) => {
+  const starts = [
+    async () => { const f = actor(t, { stage: 27, at: [3365, 9539, 0], items: HOLDABLE, attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "THIEVING", 37); await click(f, 10399, [3365, 9538]); return f; },
+    async () => { const f = actor(t, { stage: 27, at: [3377, 9547, 0], items: [...HOLDABLE, BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "MINING", 37); await click(f, 10396, [3378, 9547]); return f; },
+    async () => { const f = archer(t); HOLDABLE.forEach((id) => f.player.getInventory().adds(id, 1)); await shoot(f); return f; },
+  ];
+  const busy = (f) => varbit(f, 12393);
+  for (const [i, start] of starts.entries()) {
+    // A click acts on the turn after it is sent, so one sent on the last held tick comes too late to be held.
+    for (let wait = 0; wait < [3, 1, 2][i]; wait++) {
+      for (const [name, packet, read] of HELD_CLICKS) {
+        const label = `${name}, channel ${i}, tick ${wait}`;
+        const f = dressed(await start());
+        for (let n = 0; n < 20 && !busy(f); n++) h.tick(f);
+        h.ticks(f, wait);
+        const before = read(f), at = tileOf(f);
+        await send(f, packet);
+        h.tick(f);
+        assert.deepEqual([read(f), busy(f)], [before, 1], label);
+        h.ticks(f, 5);
+        assert.ok(heard(f, WHIRR), label);
+        assert.deepEqual([read(f), tileOf(f), busy(f), f.player.getMovementQueue().isMovementBlocked()], [before, at, 0, false], label);
+      }
+    }
+  }
+});
+
+test("a teleport cast before the hold ends the work, on any tick, and keeps its own hold on the player", async (t) => {
+  const cast = HELD_CLICKS.find(([name]) => name === "Varrock Teleport")[1];
+  const tablet = HELD_CLICKS.find(([name]) => name === "Varrock tablet")[1];
+  for (const packet of [cast, () => tablet]) {
+    for (let wait = 0; wait <= 7; wait++) { // on the last the rocks have gone before the turn that casts it
+      const f = dressed(actor(t, { stage: 27, at: [3377, 9547, 0], items: [...HOLDABLE, BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }));
+      level(f, "MINING", 37);
+      const random = t.mock.method(Math, "random", () => 0.99);
+      await click(f, 10396, [3378, 9547]);
+      h.ticks(f, wait);
+      await f.connection.dispatch([packet()]);
+      for (let i = 0; i < 14; i++) {
+        h.tick(f);
+        if (f.player.isTeleportingReturn()) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `${wait}, ${i}`);
+      }
+      random.mock.restore();
+      assert.ok(tileOf(f)[1] < 9000, `${wait}: ${tileOf(f)}`);
+      assert.deepEqual([varbit(f, 1449), varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked()], [wait === 7 ? 1 : 0, 0, false], `cast after ${wait}`);
+    }
+    // The same with an arrow in the air: it lands, and holds nobody. A cast a tick later comes as the water runs, and is held.
+    for (let wait = 0; wait <= 4; wait++) {
+      const f = dressed(archer(t));
+      HOLDABLE.forEach((id) => f.player.getInventory().adds(id, 1));
+      await shoot(f);
+      h.ticks(f, wait);
+      await f.connection.dispatch([packet()]);
+      for (let i = 0; i < 14; i++) {
+        h.tick(f);
+        if (f.player.isTeleportingReturn()) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `arrow ${wait}, ${i}`);
+      }
+      assert.ok(tileOf(f)[1] < 9000, `arrow ${wait}: ${tileOf(f)}`);
+      assert.deepEqual([varbit(f, 1451), varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked()], [1, 0, false], `arrow ${wait}`);
+    }
+  }
+});
+
+test("a teleport, a death or a logout lets go of a held player at once, and no machinery is heard by the dying", async (t) => {
+  for (const leave of ["teleport", "death", "logout"]) {
+    for (const wait of [0, 1, 2, 3]) {
+      const f = actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+      level(f, "THIEVING", 37);
+      await click(f, 10399, [3365, 9538]);
+      for (let i = 0; i < 5 && !varbit(f, 12393); i++) h.tick(f);
+      h.ticks(f, wait);
+      assert.equal(varbit(f, 12393), 1);
+      if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2926, 0));
+      if (leave === "death") {
+        die(f);
+        for (let i = 0; i < DEATH_TICKS; i++) { assert.equal(varbit(f, 12393), 0, `after ${wait}, tick ${i}`); h.tick(f); }
+        assert.equal(heard(f, WHIRR), null, `death after ${wait}`);
+        assert.equal(varbit(f, 1450), wait === 0 ? 0 : 1, "a block still in place stays, water already running is won");
+        assert.equal(f.player.isDyingReturn(), false);
+      }
+      if (leave === "logout") h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      if (leave !== "death") h.tick(f);
+      assert.deepEqual([varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked()], [0, false], `${leave} after ${wait}`);
+    }
+  }
+});
+
+test("walking off, a teleport, a death or a logout leaves the rocks as they are", async (t) => {
+  for (const leave of ["walk", "teleport", "death", "logout", "drop"]) {
+    const f = actor(t, { stage: 27, at: [3377, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } });
+    level(f, "MINING", 37);
+    await click(f, 10396, [3378, 9547]);
+    h.ticks(f, 3);
+    assert.ok(heard(f, "You swing your pick at the rock."));
+    if (leave === "walk") await f.connection.dispatch([{ type: "move", worldX: 3376, worldY: 9547, modifierFlags: 0, run: false }]);
+    if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2930, 0));
+    if (leave === "death") die(f);
+    if (leave === "logout") h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    if (leave === "drop") f.player.getInventory().deleteNumber(BRONZE_PICKAXE, 1);
+    h.ticks(f, 12);
+    assert.equal(heard(f, "The water flows into the hole."), null, leave);
+    assert.equal(f.player.getAttribute(BITS), GOLEMS_BEATEN);
+  }
+});
+
+function target() {
+  return [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 4765);
+}
+
+async function shoot(f) {
+  await f.connection.dispatch([{ type: "npc_option", index: target().getIndex(), clickType: 2 }]);
+  for (let i = 0; i < 5 && !animated(f, 426).length; i++) h.tick(f);
+  return animated(f, 426)[0] ?? null;
+}
+
+test("the northern target: shot across the channel, down six ticks on (3bcd4d93 t1251-1260, 090b2699 t3278-3287, 3b14d17c t8535-8544)", async (t) => {
+  const f = actor(t, { stage: 27, at: [3372, 9556, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+  h.spawn(f, 4765, [3379, 9556, 0]);
+  level(f, "RANGED", 37);
+  const { Equipment, Item } = h.core;
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(SHORTBOW, 1));
+  f.player.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(BRONZE_ARROW, 10));
+  f.player.setWeapon(h.core.WeaponInterfaces.SHORTBOW);
+  const before = xp(f, "RANGED"), hitpoints = xp(f, "HITPOINTS");
+  const shot = await shoot(f);
+  assert.equal(xp(f, "RANGED") - before, 4);
+  assert.ok(Math.abs(xp(f, "HITPOINTS") - hitpoints - 4 / 3) < 0.1, String(xp(f, "HITPOINTS") - hitpoints));
+  assert.equal(f.player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT].getAmount(), 9);
+  assert.equal(varbit(f, 1451), 0, "not before the arrow lands");
+  await shoot(f); // another while it flies is not a second shot
+  h.ticks(f, 10);
+  assert.deepEqual([
+    heard(f, "You manage to shoot down the target.") - shot, heard(f, "The water flows into the hole.") - shot,
+    sounded(f, 1260)[0] - shot, heard(f, WHIRR) - shot,
+  ], [6, 6, 6, 9]);
+  assert.equal(varbit(f, 1451), 1);
+  assert.equal(xp(f, "RANGED") - before, 21.5);
+  assert.deepEqual(tileOf(f), [3372, 9556]);
+});
+
+function archer(t) {
+  const { Equipment, Item } = h.core;
+  const f = actor(t, { stage: 27, at: [3372, 9556, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+  if (!target()) h.spawn(f, 4765, [3379, 9556, 0]);
+  level(f, "RANGED", 37);
+  arm(f);
+  return f;
+  function arm(actor) {
+    actor.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(SHORTBOW, 1));
+    actor.player.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(BRONZE_ARROW, 10));
+    actor.player.setWeapon(h.core.WeaponInterfaces.SHORTBOW);
+    f.arm = () => arm(f);
+  }
+}
+
+test("an arrow in flight: a teleport is not held where it lands", async (t) => {
+  const f = archer(t);
+  assert.ok(await shoot(f));
+  h.ticks(f, 2);
+  f.player.moveTo(new h.core.Location(3424, 2926, 0));
+  for (let i = 0; i < 10; i++) {
+    h.tick(f);
+    assert.deepEqual([varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked()], [0, false], `tick ${i}`);
+  }
+  assert.equal(varbit(f, 1451), 1);
+});
+
+test("an arrow in flight counts for nothing once its player dies, on any tick, and the target can be shot again", async (t) => {
+  for (let wait = 0; wait <= 5; wait++) {
+    const f = archer(t), before = xp(f, "RANGED");
+    assert.ok(await shoot(f));
+    h.ticks(f, wait);
+    die(f);
+    h.ticks(f, DEATH_TICKS + 4);
+    assert.equal(f.player.isDyingReturn(), false);
+    assert.deepEqual([varbit(f, 1451), f.player.getAttribute(BITS), xp(f, "RANGED") - before], [0, GOLEMS_BEATEN, 4], `tick ${wait}`);
+    assert.deepEqual(["You manage to shoot down the target.", "The water flows into the hole.", WHIRR].map((text) => heard(f, text)), [null, null, null]);
+    f.player.moveTo(new h.core.Location(3372, 9556, 0));
+    f.arm();
+    h.ticks(f, 2);
+    f.animations.length = 0;
+    assert.ok(await shoot(f));
+    h.ticks(f, 10);
+    assert.equal(varbit(f, 1451), 1, `shot again after tick ${wait}`);
+  }
+});
+
+test("a player who dies as the water runs keeps the channel, and hears no machinery", async (t) => {
+  const water = "The water flows into the hole.";
+  const starts = [
+    async () => { const f = actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "THIEVING", 37); await click(f, 10399, [3365, 9538]); return f; },
+    async () => { const f = actor(t, { stage: 27, at: [3377, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "MINING", 37); await click(f, 10396, [3378, 9547]); return f; },
+    async () => { const f = archer(t); await shoot(f); return f; },
+  ];
+  for (const [i, start] of starts.entries()) {
+    for (let wait = 0; wait <= 2; wait++) {
+      const f = await start();
+      for (let n = 0; n < 15 && heard(f, water) === null; n++) h.tick(f);
+      h.ticks(f, wait);
+      die(f);
+      for (let n = 0; n < DEATH_TICKS; n++) { assert.equal(varbit(f, 12393), 0); h.tick(f); }
+      assert.deepEqual([heard(f, WHIRR), varbit(f, [1450, 1449, 1451][i])], [null, 1], `channel ${i}, ${wait} ticks after the water`);
+    }
+  }
+});
+
+test("a channel takes level 37, boosts counted (Wiki)", async (t) => {
+  const refused = /^You need a Thieving level of at least 37/;
+  for (const [base, boosted, clears] of [[36, 36, false], [34, 37, true], [40, 36, false]]) {
+    const f = actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } });
+    level(f, "THIEVING", base, boosted);
+    await click(f, 10399, [3365, 9538]);
+    h.ticks(f, 6);
+    assert.equal(varbit(f, 1450), clears ? 1 : 0, `${boosted}/${base}`);
+    assert.equal(said(f).some((text) => refused.test(text)), !clears);
+  }
+});

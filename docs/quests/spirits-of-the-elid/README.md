@@ -27,6 +27,27 @@ They are named by their first eight characters below.
 
 Newest first.
 
+- **fixed (live capture, 2026-12-23)** The three water channels are worked, not cleared at the click. Each ends with "The water
+  flows into the hole.", its varbit, sound 1260 and 17.5 experience on one tick, and "You hear the whirr of machinery." three
+  ticks on; none gave experience before.
+  - South: the spiked block's line, animation 832 and sound 2581 two ticks after arriving, the water one tick later (3bcd4d93
+    ticks 1090-1096, 090b2699 3407-3413, 3b14d17c 8370-8376).
+  - East: the pick swings a tick after arriving, "You swing your pick at the rock." a tick later, and the rocks give way six
+    (3bcd4d93 1165-1171), five (090b2699 3497-3502) or seven (3b14d17c 8232-8239) ticks after the first swing.
+  - North: a hit on the target pays 4 Ranged and 4/3 Hitpoints experience at once and the arrow falls under it; it is down
+    six ticks on (3bcd4d93 1251-1257, 090b2699 3278-3284, 3b14d17c 8535-8541). The recordings show whole numbers (4 and 1).
+  - The player is held (`busy`, 12393) until the machinery's line, and clicks in between are dropped: from the block's line in
+    the south (3bcd4d93 1092-1096), a tick after the water in the east (1172-1174), and from the water in the north (1257-1260);
+    the same ticks in 090b2699 and 3b14d17c. The run orb, emotes, worn items, prayers, spells and Escape are held with them:
+    ours, as in this server's other scenes (`holdSceneClicks`); no public recording tries them.
+  - Boosts count towards the three levels of 37 (Wiki).
+  - **Ours (no public recording):** five, six and seven ticks for the rocks are taken as equally likely. The Hitpoints experience
+    is the usual 4/3 a damage, of which the recordings show the whole number, 1. Until the rocks give way a click, a step, a
+    teleport or a death stops the work; a teleport, a death or a logout ends the hold.
+    An arrow in the air still clears the channel after a teleport, without holding the player where they land; from the
+    blow that kills its player, or after a logout, it counts for nothing and the target can be shot again. A player who dies as the
+    water runs keeps the channel but gets no line of the machinery. A shot that is allowed always hits; the hitsplat on the target is not shown, and Magic, which the Wiki allows, is
+    still refused.
 - **fixed (live capture, 2026-12-23)** The golems' fights.
   - A golem steps in beside the player, not in the doorway: one of three tiles two north of the player at the white door,
     3371,9547 or 3371,9549 at the grey one, 3369,9555, 3370,9555 or 3370,9556 at the black one. On that tick it says "You may

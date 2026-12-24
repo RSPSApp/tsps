@@ -1154,7 +1154,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
   the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
-  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Dorgesh-Kaan's wire machine, Hallowed Sepulchre coffins, the Chambers of
   Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
   safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)

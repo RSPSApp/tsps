@@ -1,0 +1,8 @@
+{
+  "item": "Quests/My Arm's Big Adventure",
+  "note": "2026-12-24, branch fix/quests-murcaily-work: asking Murcaily for something interesting to do during the quest plays his usual answer and starts the Tai Bwo Wannai Cleanup (rsprox 237/01102 ticks 15176-15180), so the 60% favour can be earned. Verified by server/tests/my-arms-murcaily-work.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MyArmsBigAdventure.Quest.js",
+    "server/tests/my-arms-murcaily-work.test.cjs"
+  ]
+}

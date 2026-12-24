@@ -18006,7 +18006,10 @@ test('DT2 Guardian absorbs ranged shield hits and survives a melee overkill into
     assert.equal(npc.hp,95);
     assert.equal(npc.__dt2Guardian.lastDamage,0,'an ineffective ranged attack does not stop the shield coming back');
     assert.equal(incoming(CombatType.MELEE,0),0);
-    assert.equal(npc.__dt2Guardian.lastDamage,0,'a miss does not either');
+    assert.equal(npc.__dt2Guardian.lastDamage,10,'a melee miss does (rsprox 1703 [1174-1190])');
+    npc.__dt2Guardian.lastDamage=0;
+    assert.equal(incoming(CombatType.MAGIC,0),0);
+    assert.equal(npc.__dt2Guardian.lastDamage,0,'a splash does not (rsprox 1703 [1108-1110])');
     assert.equal(incoming(CombatType.MAGIC,3),3,'Ancient Magicks can damage the shield');
     assert.equal(npc.__dt2Guardian.lastDamage,10);
     assert.equal(incoming(CombatType.MELEE,6),6);
@@ -20659,6 +20662,9 @@ test('RFD cave and crab pen moves follow the capture tiles', () => {
     sendMessage: (text) => messages.push(text),
     getLocation: () => new api.core.Location(x, y, 1),
     moveTo: (location) => { destination = location; },
+    getEquipment: () => ({ get: () => null }),
+    getInventory: () => ({ getFreeSlots: () => 28, getItems: () => [] }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 1 }),
   });
   // RFD-PiratePete tick 1045: out of the cave mouth, five tiles south.
   const event = { player: diver(2950, 9519), objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, clickType: 1 };

@@ -11,6 +11,7 @@ const RANGED_INTERFACES = new Set([
 ]);
 const BOW_INTERFACES = new Set(["SHORTBOW", "LONGBOW", "DARK_BOW"]);
 const CROSSBOW_INTERFACES = new Set(["CROSSBOW", "KARILS_CROSSBOW"]);
+const BAG_SLOTS = 28;
 const ANCIENT_ICE = ["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"];
 
 /** Item ids for the identifier names in data/combat.json (unknown names are skipped). */
@@ -75,10 +76,16 @@ function kitStyle(sdk) {
   return "melee";
 }
 
+/** A two-handed weapon puts the shield away too: with a full bag the game refuses it ("Not enough space in your inventory."). */
+function noRoomFor(sdk, itemId) {
+  if (!item(sdk, itemId)?.twoHanded || wornId(sdk, "shield") <= 0 || weaponId(sdk) <= 0) return false;
+  return sdk.client.read.inventory(self(sdk)).filter((entry) => entry?.id > 0).length >= BAG_SLOTS;
+}
+
 /** The Wield/Wear option of an item in the inventory; true when clicked. */
 function equip(sdk, itemId) {
   const slot = slotOf(sdk, itemId);
-  if (slot < 0) return false;
+  if (slot < 0 || noRoomFor(sdk, itemId)) return false;
   const actions = item(sdk, itemId)?.actions ?? [];
   const option = actions.find((label) => /^(wield|wear|equip|hold)$/i.test(label ?? "")) ?? "Wield";
   sdk.client.write.useItem(slot, option);
@@ -120,6 +127,24 @@ function equipStyleGear(sdk, style) {
   return changed;
 }
 
+/**
+ * A weapon in the bag to fight with in place of the one it holds (a staff out of runes, a melee weapon out of reach): `{ id, style }`,
+ * one that is not a special attack weapon first; not another staff, one it cannot wield or one with nothing to fire. Null with none.
+ */
+function otherWeapon(sdk, combat = null, styles = ["melee", "ranged"]) {
+  const me = self(sdk);
+  const carried = [...sdk.client.read.inventory(me), ...sdk.client.read.equipment(me)].map((entry) => entry?.id);
+  const found = sdk.client.read.inventory(me).map((entry) => {
+    const def = item(sdk, entry?.id);
+    const style = styleOfInterface(def?.weaponInterface);
+    if (!styles.includes(style)) return null;
+    const ammo = def.ranged && !def.ranged.selfAmmo ? def.ranged.ammo ?? [] : null;
+    if (ammo?.length && !ammo.some((id) => carried.includes(id))) return null;
+    return sdk.client.queries.canWear(me, entry.id) ? { id: entry.id, style } : null;
+  }).filter(Boolean);
+  return found.find(({ id }) => !combat?.specWeapons?.has(id)) ?? found[0] ?? null;
+}
+
 /** The combat spell it casts: an ice spell it can cast on the ancient book, else its autocast spell. */
 function offensiveSpell(sdk) {
   const me = self(sdk);
@@ -150,6 +175,6 @@ function rememberMainWeapon(sdk, state, combat) {
 }
 
 module.exports = {
-  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, offensiveSpell,
+  combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, otherWeapon, offensiveSpell,
   specWeaponCarried, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
 };

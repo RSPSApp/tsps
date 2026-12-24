@@ -44,6 +44,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage, QUEST_POINTS_ATTRIBUTE } =
     require("../QuestRuntime");
+  const CHATHEADS = require("../data/enlightened-journey-chatheads.json");
   const { createScenes } = require("../enlightenedjourney/Scenes.EnlightenedJourney");
 
   const PAGE = "Enlightened Journey";
@@ -782,6 +783,17 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       setFlag(player, bit);
       if (allMaterialsHanded(player)) advance(player, STAGE.HANDED_IN);
     };
+  }
+
+  /**
+   * The recorded head of a line on this quest's page (../data/enlightened-journey-chatheads.json), over the one other
+   * quests' recordings gave the same words ("Who are you?", "Okay.").
+   */
+  function animateHead(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE || !step) return;
+    const head = typeof step.player === "string" ? CHATHEADS.player[step.player] : CHATHEADS.npc[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
   }
 
   /** The words that move the quest on, the scenes' lines, and the material check's rewrite. */
@@ -1577,6 +1589,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onItemOnItem(handleItemOnItem);

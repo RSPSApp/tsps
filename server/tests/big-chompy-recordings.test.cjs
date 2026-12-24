@@ -194,6 +194,21 @@ test("Suck clicked tick after tick fills one pair the tick after the last click 
   assert.deepEqual(await run([487, 488, 489, 490, 491, 492], 493), [493], "clicks every tick never fill one each");
 });
 
+test("View equipment stats clicked between two fills opens and ends them", async (t) => {
+  const f = actor(t, { stage: 20, items: [[I.OGRE_BELLOWS, 1], [I.OGRE_BELLOWS, 1], [I.OGRE_BELLOWS, 1]], at: BY_BUBBLES });
+  await h.dispatch(f, { type: "object_option", id: core.ObjectIdentifiers.SWAMP_BUBBLES, x: BUBBLES[0], y: BUBBLES[1], clickType: 1 });
+  h.ticks(f, 2);
+  assert.equal(amount(f, I.OGRE_BELLOWS_3_), 1);
+  const stops = [], stop = f.player.stopAction.bind(f.player);
+  f.player.stopAction = () => { stops.push(f.tick); return stop(); };
+  f.connection.inject([{ type: "widget_action", widgetId: (387 << 16) | 1, groupId: 387, childId: 1, buttonNum: 1, simple: true }]);
+  await f.connection.idle();
+  h.tick(f);
+  assert.deepEqual(stops, [f.tick], "the button works at once");
+  h.ticks(f, 12);
+  assert.equal(amount(f, I.OGRE_BELLOWS_3_), 1);
+});
+
 for (const [what, leave] of [["bellows that leave the pack", (f) => f.player.getInventory().deleteNumber(I.OGRE_BELLOWS, 1)],
   ["a player who is moved away", (f) => f.player.moveTo(new core.Location(...AWAY))]]) {
   test(`${what} before the bubbles fill them: nothing is filled`, async (t) => {

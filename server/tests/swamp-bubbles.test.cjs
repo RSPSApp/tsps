@@ -53,8 +53,12 @@ function realPlayer(t) {
   return p;
 }
 
+const realNpc = () => {
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  return NPC.create(1475, new core.Location(3200, 3200, 0));
+};
 const suck = (p) => hooks['Swamp bubbles'].Suck({ player: p, objectId: 684, option: 'suck', clickType: 1, handled: false });
-const tick = (n = 1) => { for (let i = 0; i < n; i++) { TaskManager.process(); TaskManager.processRemainingWalkTo(); } };
+const tick = (n = 1) => { for (let i = 0; i < n; i++) { TaskManager.process(); TaskManager.processWalkTo(77); } };
 const count = (p, itemId) => p.getInventory().getAmount(itemId);
 
 test('bellows with two loads are full the tick after, with the recorded line, animation, graphic and sound', (t) => {
@@ -130,17 +134,20 @@ for (const [name, interrupt] of [
   });
 }
 
-test('between the click and its fill, an attack coming in leaves that fill and an inventory action ends it', (t) => {
-  const p = threeEmpty(t);
-  suck(p);
-  events['player:interaction-cleared']({ player: p, reason: 'attack' });
-  tick();
-  assert.equal(p.spam.length, 1);
-  suck(p);
-  p.clearPendingAction();
-  tick(3);
-  assert.equal(p.spam.length, 1);
-});
+for (const [name, interrupt] of [
+  ['an inventory action', (p) => p.clearPendingAction()],
+  ['an attack', (p) => p.getCombat().attack(realNpc())],
+]) {
+  test(`${name} between the click and its fill ends it`, (t) => {
+    const p = threeEmpty(t);
+    suck(p);
+    // The plugin's event, as the real methods send it.
+    t.mock.method(p, 'interactionCleared', (reason) => events['player:interaction-cleared']({ player: p, reason }));
+    interrupt(p);
+    tick(12);
+    assert.equal(p.spam.length, 0);
+  });
+}
 
 test('no bellows, or only full ones: the recorded refusal at once', (t) => {
   const p = realPlayer(t);

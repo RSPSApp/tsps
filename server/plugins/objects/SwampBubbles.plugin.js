@@ -64,35 +64,40 @@ function fill(player) {
   return true;
 }
 
-/** Each player's coming fill, which a new Suck replaces. */
+/** The task of each player's coming fill, which a new Suck replaces. */
 const filling = new WeakMap();
 
-function fillAfter(player, ticks, tile) {
-  filling.get(player)?.task.stop();
-  // Keyed to the player: another action (a walk click, a new walk-to) cancels it. A WALK_TO task runs after the
-  // tick's clicks, so a Suck on the tick a fill is due replaces it (local 1003234 ticks 491-495).
+/** Runs `then` once, `ticks` ticks on. Keyed to the player: another action (a walk click, a new walk-to) cancels it. */
+function next(player, ticks, type, then) {
   const task = new (class extends core.Task {
     constructor() {
       super(ticks, player.getIndex(), false);
-      this.type = core.TaskType.WALK_TO;
+      this.type = type;
     }
     execute() {
       this.stop();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(tile)) return;
-      if (fill(player) && slotToFill(player) >= 0) fillAfter(player, NEXT_FILL_TICKS, tile);
+      then();
     }
   })();
-  filling.set(player, { task, repeat: ticks === NEXT_FILL_TICKS });
+  filling.set(player, task);
   api.getTaskManager().submit(task);
 }
 
-/**
- * An attack (auto-retaliate too) ends the run of fills, but not a Suck's own first fill. An inventory action or a
- * full stop ends either, as it does any WALK_TO task (Player.clearPendingAction, stopAction).
- */
-function stopRepeating({ player }) {
-  const next = filling.get(player);
-  if (next?.repeat) next.task.stop();
+function fillAfter(player, ticks, tile) {
+  stopFilling({ player });
+  const { DEFAULT, WALK_TO } = core.TaskType;
+  // The wait is an ordinary task, which runs before the tick's clicks. The fill itself is a WALK_TO task, which runs
+  // after them on that same tick: a Suck clicked then replaces it (local 1003234 ticks 491-495). Only then, as a
+  // WALK_TO task counts as an interaction about to happen (EquipmentStats' button waits for it).
+  next(player, ticks, DEFAULT, () => next(player, 1, WALK_TO, () => {
+    if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(tile)) return;
+    if (fill(player) && slotToFill(player) >= 0) fillAfter(player, NEXT_FILL_TICKS, tile);
+  }));
+}
+
+/** An inventory action, an attack (auto-retaliate too) or a full stop ends the fills. */
+function stopFilling({ player }) {
+  filling.get(player)?.stop();
 }
 
 function suck({ player }) {
@@ -116,7 +121,7 @@ module.exports = {
   register(registry) {
     bind(registry);
     registry.onObjectInteraction("Swamp bubbles", { Suck: suck });
-    registry.onCustomEvent("player:interaction-cleared", stopRepeating);
+    registry.onCustomEvent("player:interaction-cleared", stopFilling);
   },
   suck, fill, NO_BELLOWS, COLLECTED, GAS_COLLECTED_EVENT, NEXT_FILL_TICKS,
 };

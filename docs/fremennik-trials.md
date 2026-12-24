@@ -95,7 +95,7 @@ the win), 1001364 (rev 241).
 - **The keg** is a ground item: viking_beerkeg (3711) on the table at 2660,3676,0. The unit adds it as
   a `ground_items` definition source (`fremennik-trials-keg`, members only, respawn 1). Take is the
   core table take: seq 9401 and synth 2582 (t3262). If the player already has a keg: "You already have
-  a keg of beer." (t5802). Ours: live puts the keg back on the same tick. Ours comes back two ticks
+  a keg of beer." (t5802), also with the keg in the bank (Wiki). Ours: live puts the keg back on the same tick. Ours comes back two ticks
   later, because the core respawn task runs on the next tick's task pass.
 - **Manni's conditions** test the keg, not the tankard. With the keg he plays the contest talk.
   Without one he plays the "after the player's loss" talk ("Grab a keg of beer from that table...").

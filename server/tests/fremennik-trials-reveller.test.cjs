@@ -564,3 +564,11 @@ test("a logout during the contest: the next login starts clean, the keg still th
   assert.equal(amount(f, ID.KEG), 1);
   assert.equal(trial(f), 1);
 });
+
+test("a keg left in the bank: the table's keg cannot be taken (Wiki)", async (t) => {
+  const f = actor(t, { state: 1 });
+  f.player.getBank(0).add(new core.Item(ID.KEG, 1), false);
+  await takeKeg(f);
+  assert.equal(amount(f, ID.KEG), 0);
+  assert.deepEqual(f.messages.map((m) => m.text), ["You already have a keg of beer."]);
+});

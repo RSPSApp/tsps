@@ -302,7 +302,8 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     if (event.groundItemId !== I.KEG_OF_BEER) return;
     const { x, y, z } = event.location;
     if (x !== KEG_TILE.x || y !== KEG_TILE.y || z !== KEG_TILE.z) return;
-    if (!ctx.held(event.player, I.KEG_OF_BEER)) return;
+    // Wiki: one left in the bank counts too.
+    if (!ctx.owns(event.player, I.KEG_OF_BEER)) return;
     event.handled = true;
     event.player.sendMessage(MSG.haveKeg);
   }

@@ -286,3 +286,13 @@ test("in the grotto during the quest each decay strike is Filliman's aura, 200 t
   h.tick(f);
   assert.deepEqual(sent(f, AURA), [first, first + 200]);
 });
+
+test("in the finished grotto, on plane 1, a due decay strike is the end of the effect, not the aura (rsprox 1638 t3432-3513)", async (t) => {
+  const { f, timers, tile } = await enterGrottoDecaying(t, 110);
+  assert.deepEqual(tile, [3442, 9734, 1]);
+  h.tick(f);
+  assert.deepEqual(sent(f, "The swamp decay effect is now over."), [f.tick]);
+  assert.equal(timers.has(f.player), false);
+  h.ticks(f, 201);
+  assert.deepEqual([sent(f, AURA), sent(f, "The swamp decays you!")], [[], []]);
+});

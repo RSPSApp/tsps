@@ -45,7 +45,11 @@ const OVER_MESSAGE = "The swamp decay effect is now over.";
 const SWAMP = { minX: 3392, maxX: 3518, minY: 3329, maxY: 3457 };
 /** The decay area is whole map squares: 53-54 x 52-53 (Wiki; rsprox 101, 1000230 and 1636 run timers east of x 3455). */
 const SQUARES = new Set(["53,52", "53,53", "54,52", "54,53"]);
-/** Filliman's grotto, under his camp: a running timer comes round there too (rsprox.com 246a7568 t4962, e4757109 t1650). */
+/**
+ * Filliman's grotto, under his camp: a running timer comes round there too (rsprox.com 246a7568 t4962, e4757109 t1650), on
+ * plane 0, as it is during the quest. On the finished grotto's plane 1 a strike due is the end of the effect, not the aura
+ * (rsprox 1638 t3313-3513, the quest complete).
+ */
 const GROTTO_SQUARE = "53,152";
 const GATE_X = [3443, 3444];
 /** The southern bridge's map zone, one of the Wiki's entrances. */

@@ -402,7 +402,8 @@ test("a talk whose player is moved away or dead, or whose Marika is gone, does n
   /** Reads on past the check the server makes of the dead before a talk hears of their click. */
   const readOn = f => {
     const talk = f.player.getDialogueManager(), group = BOXES.find(value => f.player.getPacketSender().isChatboxInterface(value));
-    if (asked(f)) talk.handleResume(OPTIONS, 1); else if (group !== undefined && line(f)) talk.handleResume((group << 16) | 5, -1);
+    if (asked(f)) MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: OPTIONS, groupId: OPTIONS >>> 16, action: 1 });
+    else if (group !== undefined && line(f)) talk.handleResume((group << 16) | 5, -1);
   };
   const has = f => JSON.stringify([state(f), f.player.getInventory().getValidItems().map(held => [held.getId(), held.getAmount()])]);
   t.after(reopen);
@@ -451,7 +452,7 @@ test("a talk whose player is moved away or dead, or whose Marika is gone, does n
 
 test("a player who dies on any tick of a talk or its scenes wakes up at the respawn, hears nothing there, and can come back", async t => {
   const rows = [];
-  for (const [name, stage, ticks, reached] of [["the crows", STAGE.HEAD, 60, STAGE.PLANTING], ["the cat", STAGE.REWARDS, 100, STAGE.COMPLETE]]) for (let dies = 0; dies < ticks; dies++) {
+  for (const [name, stage, ticks, reached] of [["the crows", STAGE.HEAD, 70, STAGE.PLANTING], ["the cat", STAGE.REWARDS, 100, STAGE.COMPLETE]]) for (let dies = 0; dies < ticks; dies++) {
     const f = await join(t, { stage, harvested: ALL, planted: stage > STAGE.PLANTING ? ALL : 0, head: 1 }, [3044, 3296]);
     rows.push({ f, dies, reached, label: `${name}: dies at ${dies}` });
   }

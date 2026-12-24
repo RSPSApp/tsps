@@ -75,6 +75,7 @@ Ours, as no source shows them:
 ## Death
 Dying to a player in the Wilderness, on a PvP world or in Bounty Hunter's arena ([PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)) drops all the ether to the killer even when the weapon is protected, and the weapon comes back uncharged.
 
+The bank's Configure-Charges option is in [bank-configure-charges.md](bank-configure-charges.md).
+
 ## Not covered
-- The bank's Configure-Charges option.
 - Deaths to monsters in the Wilderness: the existing Webweaver bow rule (killed by a player) is followed.

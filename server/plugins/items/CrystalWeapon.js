@@ -213,8 +213,11 @@ function defineCrystalWeapon(api, config) {
     return true;
   }
 
+  /** Sets the count and leaves what was used as it is. */
+  const setCharges = (item, charges) => store(item, charges, usedOf(item));
+
   return {
-    api, useCharge, onAttackFinished, check, addShards, uncharge, chargesOf, progressOf, isCharged, isWeapon, isCorrupted, weaponOf,
+    api, useCharge, onAttackFinished, check, addShards, uncharge, chargesOf, setCharges, progressOf, isCharged, isWeapon, isCorrupted, weaponOf,
     corruptionCost, corrupt, revert, config, chargedId, inactiveId, corruptedId,
   };
 }

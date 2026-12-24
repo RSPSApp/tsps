@@ -227,7 +227,8 @@ at 1; Justine and the crate read the same varbit on the server.
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
-- That the supplies are noted, the line when there is no room for them, and no teleporting out.
+- That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
+  stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
 - The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
 - The crate gives a fabric on every Loot; the Wiki sets no limit.

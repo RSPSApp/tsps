@@ -569,7 +569,7 @@ test("the kit can be worn whatever the player's Defence, and nothing else can", 
   f.inv.adds(id("rune_platelegs"), 1);
   await tick(f, session, wield("rune_platelegs"));
   assert.equal(isWorn(f, "rune_platelegs"), false);
-  assert.equal(f.messages.some((line) => line.includes("Defence level of at least 40")), true);
+  assert.equal(f.messages.some((line) => line.includes("a Defence level of 40")), true);
 });
 
 test("an attack in the very tick he changes counts for nothing", async (t) => {

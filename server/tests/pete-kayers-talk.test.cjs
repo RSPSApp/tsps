@@ -375,6 +375,37 @@ test("supplies that fit come even when an earlier challenge's don't", async (t) 
   assert.equal(f.messages.at(-1), data.noRoomMessage);
 });
 
+test("supplies a full stack can't take stay with Pete until it can", async (t) => {
+  const f = actor(t);
+  const npc = pete(t);
+  skilled(f);
+  finished(f, Prayer.NAME, Combo.NAME);
+  const MOST = 2147483647;
+  const [restore, manta, karambwan] = ["blighted_4dose2restore", "blighted_mantaray", "blighted_karambwan"].map(noted);
+  const held = () => [restore, manta, karambwan].map((item) => f.inv.getAmount(item));
+  const claimed = () => [Prayer.NAME, Combo.NAME].map((name) => Boolean(Common.saved(f.p, data.challenges[name].claimed)));
+  const have = (item, amount) => f.inv.setItem(f.inv.getSlotForItemId(item), new core.Item(item, amount));
+  f.inv.setItem(0, new core.Item(restore, MOST));
+  f.inv.setItem(1, new core.Item(karambwan, MOST - 49));
+  for (const restores of [MOST, MOST - 19]) {
+    have(restore, restores);
+    f.messages.length = 0;
+    await askForRewards(f, npc);
+    assert.deepEqual([held(), claimed()], [[restores, 0, MOST - 49], [false, false]], "all of a challenge's supplies or none");
+    assert.deepEqual(f.messages, [data.noRoomMessage]);
+  }
+  have(restore, MOST - 20);
+  f.messages.length = 0;
+  await askForRewards(f, npc);
+  assert.deepEqual([held(), claimed()], [[MOST, 0, MOST - 49], [true, false]]);
+  assert.deepEqual(f.messages, ["You receive 20x Blighted super restore(4).", data.noRoomMessage]);
+  have(karambwan, MOST - 50);
+  await askForRewards(f, npc);
+  assert.deepEqual([held(), claimed()], [[MOST, 100, MOST], [true, true]]);
+  await askForRewards(f, npc);
+  assert.deepEqual(await listen(f), words(REFUSED), "nothing left");
+});
+
 test("Reclaim-items: he never holds anything, because a challenge gives it all back", async (t) => {
   const f = actor(t);
   await ask(f, pete(t), RECLAIM);

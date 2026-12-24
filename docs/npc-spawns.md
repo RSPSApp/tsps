@@ -204,6 +204,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist.
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
 - **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
+- **The two Aranei bucket dealers** on Vampyrium are spawned as the multinpc 15736, which varbit 15451 (`bucket_aranei_met`) shows as 15737 before the player has talked to one and as 15738, with Take and Take-many, after it (cache rev 243; the Wiki lists both ids). Both are skipped in `npc-spawn-sync.json`. See [fletching.md](fletching.md#bloodwood-sap-and-seeking-arrows).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -561,3 +562,23 @@ was the common one (1839), placed from the Wiki.
 Scruffy (11979) is a row placed by hand at 2562,3278, facing south, `wanderRadius` 0. The recording is
 rsprox.com d4cf049a51874054b417a1a712bddfcc (tick 1745). The client shows and hides him by `hazeelcult` (varbit 14779). See
 [Hazeel Cult](quests/hazeel-cult/README.md).
+
+## The Eyes of Glouphrie's creatures (Gnome Stronghold)
+
+Eight "Cute Creature" rows placed by hand, one for each place the recordings show one. Each is a multinpc on a varbit of its own, so
+everybody has it there and sees their own form of it. The recordings are public rsprox.com ones on normal worlds, revision 243, with
+the tick each first shows it; the `source` in the row names one recording.
+
+| Id | Place | Row | `wanderRadius` | Recordings |
+| --- | --- | --- | --- | --- |
+| 1239 | Brimstail's cave | 2407,9820,0 (inferred) | 5 | dcbee996 tick 321, 458c9b60 601, 7b489d53 11520, 7f956b11 9830, 0854cee5 384 |
+| 1239 | south of the Grand Tree | 2466,3479,0 (inferred) | 5 | dcbee996 272, 458c9b60 1867, 7b489d53 14479, 7f956b11 12836 |
+| 1239 | the Grand Tree, plane 2 | 2466,3480,2 (inferred) | 5 | dcbee996 2614, 458c9b60 503 |
+| 1242 | by King Narnode | 2466,3496,0 | 5 | dcbee996 261, 458c9b60 1852, 7b489d53 14479, 7f956b11 12849 |
+| 1245 | the Grand Tree, plane 3 | 2466,3497,3 (inferred) | 5 | dcbee996 250, 458c9b60 493, 7b489d53 14516, 7f956b11 12879 |
+| 1248 | tortoise pen | 2421,3526,0 | 5 | dcbee996 2549, 458c9b60 2899, 7b489d53 14562, 7f956b11 12926; rsprox.net 4155 and 4263 |
+| 1251 | Stronghold entrance | 2461,3385,0 (inferred) | 4 | dcbee996 2457, 458c9b60 2806, 7b489d53 12923, 7f956b11 9759, 0854cee5 1777 |
+| 1254 | Stronghold spirit tree | 2462,3444,0 (inferred) | 5 | dcbee996 2498, 458c9b60 2843, 7b489d53 11470, 7f956b11 12803, 0854cee5 345 |
+
+An inferred tile is the middle of where the creature was seen. The ranges and the links are in
+[the quest's page on them](quests/eyes-of-glouphrie-creatures.md).

@@ -46,7 +46,7 @@ export class NPCOptionPacketListener {
       }
       trace("ACCEPTED attack", npc);
       if (PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false })) return;
-      if (player.getCombat?.().getAutocastSpell?.() != null) player.getCombat().setCastSpell(null);
+      player.getCombat().setCastSpell?.(null); // a cast still waiting for the cooldown: this click replaces it
       player.getCombat().attack(npc);
       return;
     }

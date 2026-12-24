@@ -354,7 +354,7 @@ function describeSafePvp(event) {
   if (event.attacker?.getArea?.() !== game.gameArea || event.target?.getArea?.() !== game.gameArea) return;
   if (!game.inGameBounds(event.attacker.getLocation()) || !game.inGameBounds(event.target.getLocation())) return;
   const team = game.getTeamId(event.attacker), other = game.getTeamId(event.target);
-  if (game.getTeamData(team) && game.getTeamData(other) && team !== other) event.safe = true;
+  if (game.getTeamData(team) && game.getTeamData(other) && team !== other) Object.assign(event, { safe: true, place: "Castle Wars" });
 }
 
 /** Wiki (Boost Potion Share): this spell is disabled during Castle Wars. */

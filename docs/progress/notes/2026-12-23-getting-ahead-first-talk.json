@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: Gordon knows the player (varbit 697) from the last line before his first menu, as rsprox.net 1692 t970 and rsprox.com 157fad2b7c7049c39bd04be6af5c4207 t791, d0223739d69a4713837459ba56e6bf40 t8274 and f51d39121ba64b6f90fee04a06afa522 t564 show. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-first-talk.test.cjs"
+  ]
+}

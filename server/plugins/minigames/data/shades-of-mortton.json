@@ -22,10 +22,10 @@
     "entranceDoors": ["shadelairentrancel", "shadelairentrancer"],
     "openDoors": {"shadelairentrancel": "shadelairdooropenl", "shadelairentrancer": "shadelairdooropenr"},
     "inside": [3493, 9725, 0],
-    "_exit": "Cache revision 242: only shadelair_bronzedoor at 3493,9726 is the surface exit. Outside 3485,3322 is clear of both wooden-door footprints and walkable back to Mort'ton; precise retail timing/landing is not captured.",
+    "_exit": "Recorded (local 1003264 t1407): shadelair_bronzedoor at 3493,9726 is the surface exit; the player is outside on the same tick, with a spam line and sound 71.",
     "exit": {"loc": "shadelair_bronzedoor", "at": [3493, 9726, 0], "outside": [3485, 3322, 0]},
     "unlockAnimation": 832,
-    "sounds": {"locked": 2402, "door": 69, "chest": 52},
+    "sounds": {"locked": 2402, "door": 69, "ironDoor": 71, "chest": 52},
     "doors": {
       "Solid bronze door": "bronze",
       "Solid steel door": "steel",
@@ -163,10 +163,12 @@
       }
     }
   },
-  "_messages": "Recorded: logsOn, remainsOn, lighting, keyUnlock, needKey, tombDoor, tombDoorBack, wrongKey, treasure, swampPaste. Mine: noTreasureCoins (the recording always had coins), noRoom, noTinderbox, firemaking, weakLogs, pyreBusy. The quest's: needQuest.",
+  "_messages": "Recorded: locked and leave (local 1003264 t1417, t1407), logsOn, remainsOn, lighting, keyUnlock, needKey, tombDoor, tombDoorBack, wrongKey, treasure, swampPaste. Mine: noTreasureCoins (the recording always had coins), noRoom, noTinderbox, firemaking, weakLogs, pyreBusy. The quest's: needQuest.",
   "messages": {
     "keyUnlock": "You use your Shade key to unlock the door.",
     "needKey": "You need a key to open this door.",
+    "locked": "The door seems locked. Perhaps you need a key.",
+    "leave": "You make your way back out of the Shade tombs.",
     "tombDoor": "You open the ominous tomb door.",
     "tombDoorBack": "You walk back through the ominous door.",
     "wrongKey": "You don't have the correct key.<br>You need a {metal} key with a {colour} trim to open this chest.",

@@ -102,13 +102,17 @@ function die(t, tile, killer, { items = gear(), skulled = true, dying = () => {}
   };
 }
 
+/** What shallow Wilderness sends to the victim's grave stays with them in the arena, which makes none. */
+const arenaHeld = (wilderness) => [...wilderness.held, ...sorted(wilderness.grave.map((id) => [id, 1]))].sort();
+
 test("an arena death to a player costs the same items as one in shallow Wilderness", (t) => {
   const wilderness = die(t, WILDERNESS, actor(t, WILDERNESS));
   // The rules themselves, so that the comparison below can't pass on two empty lists.
   for (const id of [I.FIRE_CAPE_BROKEN_, I.INFERNAL_CAPE_BROKEN_, I.AVERNIC_DEFENDER_BROKEN_, I.VOID_KNIGHT_TOP_BROKEN_,
-    I.DIZANAS_QUIVER_BROKEN_, I.BONECRUSHER]) {
+    I.DIZANAS_QUIVER_BROKEN_]) {
     assert.ok(id > 0 && wilderness.ids.held.includes(id), `the victim holds ${core.CacheDefinitions.getItem(id)?.name}`);
   }
+  assert.deepEqual(wilderness.grave, [I.BONECRUSHER], "what is left of the necklace goes to the grave");
   for (const id of [I.DHAROKS_HELM_0, I.DHAROKS_PLATEBODY_0, I.BLOOD_MOON_HELM_BROKEN_, I.HELM_OF_NEITIZNOT, I.BASILISK_JAW,
     I.BLACK_MASK, I.NIGHTMARE_STAFF, I.HARMONISED_ORB, I.AVERNIC_TREADS, I.HYDRA_TAIL, I.CRAWS_BOW_U_, I.WEBWEAVER_BOW_U_,
     I.ACCURSED_SCEPTRE_U_, I.DRAGON_ARROW]) {
@@ -119,7 +123,7 @@ test("an arena death to a player costs the same items as one in shallow Wilderne
 
   for (const [side, tile] of [["east", ARENA_EAST], ["west", ARENA_WEST]]) {
     const arena = die(t, tile, actor(t, tile));
-    assert.deepEqual(arena.held, wilderness.held, `${side}: the victim holds the same`);
+    assert.deepEqual(arena.held, arenaHeld(wilderness), `${side}: the victim holds the same, and what the grave took`);
     assert.deepEqual(arena.loot, wilderness.loot, `${side}: the killer gets the same`);
     assert.deepEqual([arena.own, arena.grave], [[], []], `${side}: nothing falls for the victim or reaches a grave`);
     assert.deepEqual([arena.victim.getLocation().getX(), arena.victim.getLocation().getY()], LOBBY, `${side}: respawns in Fort Daimon`);
@@ -139,10 +143,10 @@ test("with loot keys on, an arena kill's key holds what a Wilderness kill's does
   const key = (tile) => {
     const killer = actor(t, tile);
     LootKeys.setLootKeysEnabled(killer, true);
-    const { held } = die(t, tile, killer);
+    const death = die(t, tile, killer);
     assert.equal(LootKeys.countKeys(killer), 1, "one key");
     assert.equal(LootKeys.openKey(killer, 0), true);
-    return { held, contents: sorted(LootKeys.chestItems(killer).map(({ id, amount }) => [id, amount])) };
+    return { held: arenaHeld(death), contents: sorted(LootKeys.chestItems(killer).map(({ id, amount }) => [id, amount])) };
   };
   const wilderness = key(WILDERNESS);
   assert.ok(wilderness.contents.some((item) => item.startsWith("Dharok's helm 0")) && wilderness.contents.length > 10);

@@ -182,7 +182,7 @@ test('Getting Ahead confirms and revalidates crafting, preserves tools, shows ca
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,18);p.items.set(I.SOFT_CLAY,1);p.items.set(I.KNIFE,1);const use=(a,b)=>h.hooks.onItemOnItem[0]({player:p,usedItemId:a,usedWithItemId:b});
   use(I.SOFT_CLAY,I.KNIFE);assert.equal(p.items.get(I.SOFT_CLAY),1);h.choose(p,'No.');assert.equal(h.quest.getStage(p),18);
   use(I.SOFT_CLAY,I.KNIFE);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),20);assert.equal(p.items.get(I.CLAY_HEAD),1);assert.equal(p.items.get(I.KNIFE),1);assert.ok(p.animations.includes(8838));assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===25148));
-  h.quest.setStage(p,22);p.items.set(I.BEAR_FUR,1);p.items.set(I.NEEDLE,1);p.items.set(I.THREAD,1);use(I.CLAY_HEAD,I.BEAR_FUR);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),24);assert.equal(p.items.get(I.THREAD),0);assert.equal(p.items.get(I.NEEDLE),1);
+  h.quest.setStage(p,22);p.items.set(I.BEAR_FUR,1);p.items.set(I.NEEDLE,1);p.items.set(I.THREAD,1);use(I.CLAY_HEAD,I.BEAR_FUR);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),24);assert.equal(p.items.get(I.THREAD),1);assert.equal(p.items.get(I.NEEDLE),1);
   h.quest.setStage(p,26);p.items.set(I.RED_DYE,1);use(I.FUR_HEAD,I.RED_DYE);p.items.set(I.RED_DYE,0);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),26);
 });
 
@@ -190,7 +190,7 @@ test('Getting Ahead overnight flour fade advances at2 ticks and waits for Contin
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,4);p.items.set(I.POT_OF_FLOUR,1);h.hooks.onItemOnObject[0]({player:p,itemId:I.POT_OF_FLOUR,objectId:40427});assert.equal(h.quest.getStage(p),8);assert.equal(p.items.get(I.POT),1);
   h.continueUntil(p,()=>p.text.includes('There we go'));p.manager.advance();assert.equal(p.blocked,true);h.tick(1);assert.equal(h.quest.getStage(p),8);h.tick(1);assert.equal(h.quest.getStage(p),10);h.tick(2);assert.match(p.text,/You head off/);h.tick(3);assert.match(p.text,/You head off/);p.manager.advance();assert.match(p.text,/Looks like the beast/);assert.equal(p.blocked,false);
   h.clicks.get(core.ObjectIdentifiers.CAVE_55)({player:p,objectId:core.ObjectIdentifiers.CAVE_55,location:{x:1211,y:3646}});h.choose(p,'Yes.');h.tick(2);assert.equal(h.quest.getStage(p),12);const beast=h.npcs.find(npc=>npc.id===N.HEADLESS_BEAST_2);assert.equal(beast.owner,p);assert.equal(beast.ownerOnly,true);
-  const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeath[0]({npc:beast,npcId:beast.id,killer:stranger});assert.equal(h.quest.getStage(stranger),12);h.hooks.onNpcDeath[0]({npc:beast,npcId:beast.id,killer:p});assert.equal(h.quest.getStage(p),14);
+  const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npc:beast,npcId:beast.id}));assert.equal(h.quest.getStage(p),12);h.tick(1);assert.equal(h.quest.getStage(stranger),12);assert.equal(h.quest.getStage(p),14);
 });
 
 test('Getting Ahead mounts over6 nails and rewards after24-tick private inspection with exact recorded camera rates',(t)=>{
@@ -228,18 +228,18 @@ function enterLair(h,p) {
 }
 
 test('Headless Beast boulder targets a fixed tile, deals12–16 after its warning, and replaces the melee hit',(t)=>{
-  const rolls=[0,0.999];t.mock.method(Math,'random',()=>rolls.shift()??0);
+  const rolls=[0,0,0,0,0.999];t.mock.method(Math,'random',()=>rolls.shift()??0);
   const h=harness('GettingAhead'),p=player(),beast=enterLair(h,p),Method=h.hooks.registerNpcCombatMethodProvider[0],method=new Method();
   method.start(beast,p);assert.deepEqual(method.hits(beast,p),[]);assert.equal(method.attackSpeed(),4);assert.ok(beast.animations.includes(8835));
-  h.tick(1);assert.ok(p.log.some(row=>row[0]==='sendGraphic'&&row[1].id===317));assert.equal(p.damage,undefined);h.tick(2);assert.equal(p.damage,undefined);h.tick(1);assert.equal(p.damage[0].getDamage(),16);assert.equal(p.damage[0].getSource(),beast);p.damage=undefined;rolls.push(0,0);method.start(beast,p);h.tick(4);assert.equal(p.damage[0].getDamage(),12);
+  h.tick(2);assert.ok(p.log.some(row=>row[0]==='sendGraphic'&&row[1].id===317));assert.equal(p.damage,undefined);h.tick(5);assert.equal(p.damage,undefined);h.tick(1);assert.equal(p.damage[0].getDamage(),16);assert.equal(p.damage[0].getSource(),beast);p.damage=undefined;rolls.push(0,0);method.start(beast,p);h.tick(8);assert.equal(p.damage[0].getDamage(),12);
 });
 
 test('Headless Beast boulder is avoided by one tile and is cancelled when its owner leaves or the beast dies',(t)=>{
   t.mock.method(Math,'random',()=>0);
   const h=harness('GettingAhead'),p=player(),beast=enterLair(h,p),method=new h.hooks.registerNpcCombatMethodProvider[0]();
-  method.start(beast,p);p.moveTo(new core.Location(1191,10028,0));h.tick(4);assert.equal(p.damage,undefined);
-  method.start(beast,p);h.hooks.onPlayerLogout[0]({player:p});h.tick(4);assert.equal(p.damage,undefined);
-  const other=player(),otherBeast=enterLair(h,other);method.start(otherBeast,other);h.hooks.onNpcDeath[0]({killer:other,npcId:N.HEADLESS_BEAST_2,npc:otherBeast});h.tick(4);assert.equal(other.damage,undefined);
+  method.start(beast,p);p.moveTo(new core.Location(1191,10028,0));h.tick(8);assert.equal(p.damage,undefined);
+  method.start(beast,p);h.hooks.onPlayerLogout[0]({player:p});h.tick(8);assert.equal(p.damage,undefined);
+  const other=player(),otherBeast=enterLair(h,other);method.start(otherBeast,other);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npcId:N.HEADLESS_BEAST_2,npc:otherBeast}));h.tick(8);assert.equal(other.damage,undefined);
   const lair=other.getPrivateArea();assert.ok(lair instanceof core.PrivateArea);assert.equal(lair.canAttack(p,otherBeast),false);
 });
 
@@ -247,7 +247,7 @@ test('Getting Ahead bending consumes nails without consuming the head/planks; st
   let random=0;t.mock.method(Math,'random',()=>random);
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,30);p.level=26;p.moveTo(new core.Location(1238,3683,0));
   for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.IRON_NAILS,6],[I.HAMMER,1],[I.SAW,1]])p.items.set(id,n);
-  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[1]===core.ChatType.SPAM&&row[2]==='You bend the nail.').length,6);assert.equal(p.blocked,false);
+  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[1]===core.ChatType.SPAM&&row[2]==='You accidentally bend a nail.').length,6);assert.equal(p.blocked,false);
   random=0.2;p.level=99;p.items.set(I.IRON_NAILS,6);build();h.tick(7);assert.equal(h.quest.getStage(p),32);
   const q=player();h.quest.setStage(q,30);q.level=26;q.moveTo(p.getLocation());for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.BRONZE_NAILS,10],[I.RUNE_NAILS,6],[I.HAMMER,1],[I.SAW,1]])q.items.set(id,n);
   h.namedObjects.get('Mounted Head Space').Build({player:q,objectId:20858});h.choose(q,'Yes.');h.tick(7);assert.equal(h.quest.getStage(q),32);assert.equal(q.items.get(I.RUNE_NAILS),0);assert.equal(q.items.get(I.BRONZE_NAILS),10);
@@ -353,7 +353,7 @@ test('Getting Ahead rejects noted/placeholder tools and accepts equipped Amy saw
 
 test('Headless Beast cave isolates players and actors, uses the recorded spawn, and cleans up on exit',()=>{
   const h=harness('GettingAhead'),p=player(),q=player(),beast=enterLair(h,p),second=enterLair(h,q);const a=p.getPrivateArea(),b=q.getPrivateArea();assert.ok(a instanceof core.PrivateArea);assert.notEqual(a,b);assert.equal(beast.getArea(),a);assert.equal(second.getArea(),b);assert.deepEqual([beast.x,beast.y],[1187,10020]);assert.deepEqual(a.getPlayers(),[p]);assert.deepEqual(b.getPlayers(),[q]);assert.equal(beast.target,p);
-  h.clicks.get(core.ObjectIdentifiers.CAVE_56)({player:p,objectId:core.ObjectIdentifiers.CAVE_56,location:{x:1189,y:10029}});assert.equal(p.getPrivateArea(),null);assert.equal(a.isDestroyed(),true);assert.equal(beast.removed,true);assert.equal(second.removed,undefined);assert.equal(q.getPrivateArea(),b);
+  h.clicks.get(core.ObjectIdentifiers.CAVE_56)({player:p,objectId:core.ObjectIdentifiers.CAVE_56,location:{x:1189,y:10029}});assert.equal(p.getPrivateArea(),a);h.tick(2);assert.equal(p.getPrivateArea(),null);assert.equal(a.isDestroyed(),true);assert.equal(beast.removed,true);assert.equal(second.removed,undefined);assert.equal(q.getPrivateArea(),b);
 });
 
 test('Garden replaces lost translations at later stages without resetting learned words or progression',()=>{

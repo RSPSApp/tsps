@@ -2807,8 +2807,11 @@ module.exports = function registerDesertTreasureII(api) {
    */
   const GHORROCK_FADE_OPACITY = 200;
   function enterGhorrockPrison(p) {
+    const stillComing = onTheWay(p);
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY);
     nextTicks(p, 3, () => {
+      // Teleported out or dead meanwhile: the door lets them in again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p, 0, 50, GHORROCK_FADE_OPACITY);
       p.setAttribute(SUCELLUS_PRISON_ENTERED, true);
       // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
       // cell are behind them, and the cell's own way out no longer answers.
@@ -2851,14 +2854,18 @@ module.exports = function registerDesertTreasureII(api) {
   const KNOCKOUT_FADE = { overlay: 174, script: 948, flashCycles: 30, liftAfter: 9, liftCycles: 80 };
   function knockOutInGhorrock(p, area) {
     area.knockout = true;
+    const stillComing = onTheWay(p);
     p.getMovementQueue?.().reset?.();
     p.performGraphic?.(new api.core.Graphic(2286, 0, 110));
     ghorrock.sound(p, 4260);
     ghorrock.sound(p, 122, 30);
     nextTicks(p, 1, () => {
+      // Teleported out or dead meanwhile: nothing is taken from them and nothing moves them; the ambush comes again.
+      if (!stillComing()) return void (area.knockout = false);
       ghorrock.fadeOut(p, ghorrock.WHITE_FLASH, KNOCKOUT_FADE.flashCycles, GHORROCK_FADE_OPACITY);
       nextTicks(p, 2, () => {
         area.knockout = false;
+        if (!stillComing()) return ghorrock.reopen(p, 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY);
         storeSucellusPrisonGear(p);
         p.setAttribute(SUCELLUS_CELL_ENTERED, true);
         p.setAttribute(SUCELLUS_CELL_PROGRESS, 0);
@@ -3008,8 +3015,11 @@ module.exports = function registerDesertTreasureII(api) {
   function escapeSucellusCell(p) {
     const area = p.getAttribute(SUCELLUS_AREA);
     if (!(area instanceof SucellusArea) || area.isDestroyed() || p.getAttribute(SUCELLUS_CELL_ESCAPED)) return;
+    const stillComing = onTheWay(p);
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY); // 1703 174187, 174553: 200 both ways
     nextTicks(p, 3, () => {
+      // Teleported out or dead meanwhile: the escape isn't made, the cell's way out answers again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p, 0, 50, GHORROCK_FADE_OPACITY);
       p.getInventory().deleteNumber(I.LOCKPICK_4, p.getInventory().getAmount(I.LOCKPICK_4));
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 7);
       p.setAttribute(SUCELLUS_CELL_ESCAPED, true);
@@ -3067,8 +3077,8 @@ module.exports = function registerDesertTreasureII(api) {
       showChapterTitle(p, "Duke Sucellus");
       nextTicks(p, 20, () => {
         area.enteringAsylum = false;
-        // Teleported out or dead meanwhile: nothing more moves them, and the gate plays the scene again.
-        if (!stillComing()) return;
+        // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene again, and the screen opens.
+        if (!stillComing()) return ghorrock.reopen(p);
         p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
         startSucellusArena(p, area);
         syncNativeProgress(p);
@@ -4093,9 +4103,12 @@ module.exports = function registerDesertTreasureII(api) {
         const p = event.player;
         p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true);
         p.getMovementQueue?.().reset?.();
+        const stillComing = onTheWay(p);
         scarLive.fade(p, true);
         if (scarNow < 6) showChapterTitle(p, "The Scar");
         scarLive.later(p, 16, () => {
+          // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
+          if (!stillComing()) return scarLive.reopen(p);
           enterScar(p);
           scarLive.fade(p, false);
         });
@@ -4781,6 +4794,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
     if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
+    if (owned?.arenaSceneVardorvis) api.removeNpc(owned.arenaSceneVardorvis);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
       if (area && !area.isDestroyed?.()) {
@@ -6269,8 +6283,11 @@ module.exports = function registerDesertTreasureII(api) {
       const first = progress < 6;
       if (first) talk(p, N.GOLEM_3, "carnifex-maximus-vardorvis-travelling-to-the-stranglewood-for-the-first-time");
       p.getMovementQueue?.().reset?.();
+      const stillComing = onTheWay(p);
       ghorrock.fadeOut(p);
       const land = () => {
+        // Teleported out or dead meanwhile: the trip ends without them, the boat takes them again, and the screen opens.
+        if (!stillComing()) return ghorrock.reopen(p);
         if (first && Number(p.getAttribute(VARDORVIS_PROGRESS)) < 6) p.setAttribute(VARDORVIS_PROGRESS, 6);
         // rsprox 1703 [1938]: Kasonde's note leaves the inventory as the first trip lands.
         const notes = first ? p.getInventory().getAmount(KASONDE_NOTE) || 0 : 0;
@@ -6309,8 +6326,10 @@ module.exports = function registerDesertTreasureII(api) {
       }
       if (progress < 12 || !has(p, I.KORBAL_HERB) || !has(p, I.ARGIAN_BERRIES)) return false;
       p.getMovementQueue?.().reset?.();
+      const stillComing = onTheWay(p);
       ghorrock.fadeOut(p);
-      nextTicks(p, 3, () => enterStranglewoodTemple(p));
+      // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
+      nextTicks(p, 3, () => (stillComing() ? enterStranglewoodTemple(p) : ghorrock.reopen(p)));
       return true;
     }
     const templeTile = templeSourceTile(p, location);

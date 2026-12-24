@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: the grill is pulled a tick after the player turns to it, the rope is tied from a tile back with its loc and box a tick after the stage, and the two lines that end the grill scene move on by themselves after 11 and 7 ticks. A player who dies, begins a teleport or is moved on any of these ticks is not taken into the scene or back from it, and keeps the rope and the stage. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) agree. Verified by server/tests/plague-city-grill.test.cjs. Existing task statuses unchanged."
+}

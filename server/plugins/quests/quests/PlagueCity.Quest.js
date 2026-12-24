@@ -22,7 +22,7 @@
  * Bravek (warrant), 28 freed Elena, 29 complete, 30 read scroll.
  */
 
-const { died, aboard } = require("../../world/Landing");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerPlagueCityQuest(api) {
   const {
@@ -30,8 +30,13 @@ module.exports = function registerPlagueCityQuest(api) {
     ForceMovement, GameObject, CountdownTask, TaskManager, DialogueChainBuilder, NpcDialogue, PlayerDialogue,
     ActionDialogue, StatementDialogue, ItemStatementDialogue,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const ArriveDelay = require("../../objects/ArriveDelay");
+
+  // The chat animation live sends with each line, by speaker and words: six public rsprox.com recordings
+  // (docs/quests/plague-city/README.md, "Chat heads"), which agree on every line they show.
+  const CHATHEADS = require("../data/plague-city-chatheads.json");
 
   const PAGE = "Plague City";
   const EDMOND_NPC_ID = NpcIdentifiers.EDMOND_2; // 4256, shown by edmond_top 6204 / edmond_bottom 6205
@@ -63,6 +68,7 @@ module.exports = function registerPlagueCityQuest(api) {
   /** Alrena while she mixes the paste (alrena_gasmask_mix) and holds the mask (alrena_gasmask_mask). */
   const ALRENA_MIXING_NPC_ID = 4251;
   const ALRENA_MASK_NPC_ID = 4250;
+  const ALRENA_LOOK_TICKS = 4; // each of the two, b5689ba0 t945-949 and t950-954
   /** Bravek gulping the cure (bravek_hangover_cure_anim). */
   const BRAVEK_DRINKING_NPC_ID = 4253;
 
@@ -102,8 +108,10 @@ module.exports = function registerPlagueCityQuest(api) {
   /** Tick 883: Edmond takes these as he hands over the scroll (the worn gas mask stays). */
   const COMPLETION_TAKEN_ITEM_IDS = [WARRANT_ITEM_ID, SMALL_KEY_ITEM_ID, SCRUFFY_NOTE_ITEM_ID, PICTURE_ITEM_ID];
 
-  const START_HOOK = "quest:plague-city:start";
+  const START_VARIANT = "starting-the-quest-talking-to-edmond";
+  const START_LINE = "The only place I know of is McGrubor's Wood";
   const COMPLETE_ACTION_ID = "aGVmkR";
+  const REWARD_VARIANT = "after-freeing-elena-edmond";
   const PULL_GRILL_ACTION_ID = "oCU2uO";
 
   const MUD_MULTILOC_ID = 2532; // cache plaguemudpatch2, varbit 1785: plague_mud 11418 / plague_hole 11417
@@ -137,17 +145,29 @@ module.exports = function registerPlagueCityQuest(api) {
   const HANGING_ROPE_LIFT_ANIMATION = 3189;
   const STRAIGHT_ROPE_LIFT_ANIMATION = 3188;
   const PULL_GRILL_SOUND = 1730;
+  /** The two lines that end the grill scene, which this plugin plays itself. */
+  const EDMOND_ADVICE = "Once you're in the city look for a man called Jethick. He's an old friend of the family. Hopefully he can help you.";
+  const PLAYER_THANKS = "Alright, thanks I will.";
+  const SCENE_FADE_TICKS = 3, EDMOND_ADVICE_TICKS = 11, PLAYER_THANKS_TICKS = 7;
   const PIPE_SQUEEZE_ANIMATION = 3195; // plaguecity_human_doublepipesqueeze, delay 30, tick 316
   const SQUEEZE_SOUND = 2489;
   const MANHOLE_OPEN_SOUND = 75; // as the player comes up in West Ardougne, tick 322
   const MANHOLE_CLIMB_ANIMATION = 827; // human_pickupfloor, tick 332
   const MUD_PILE_CLIMB_ANIMATION = 828; // human_reachforladder, tick 877
   const MILLI_CRY_ANIMATION = 12039; // gnome_cry with her "*sniff*", tick 454
+  const MEMORISE_SOUND = 1374; // the Ardougne teleport scroll read
+  /** The quest scroll's mask and its jingle, in all six public recordings (4d03aefa t1473). */
+  const SCROLL_MASK_ZOOM = 400, SCROLL_MASK_POSITION = [77, 128], COMPLETION_JINGLE = 153;
+  /** Ours: how far from Edmond his last words still reach the player. */
+  const LAST_WORDS_DISTANCE = 15;
   const LOCKED_SOUND = 2402; // the basement door without the key, tick 762
+
+  const MOURNERS_TALK_TICKS = 2;
 
   const SEWER_LANDING = [2518, 9759, 0]; // tick 191
   const MUD_PILE_TOP = [2566, 3331, 0]; // tick 878
   const PIPE_FOOT = [2514, 9739, 0];
+  const PIPE_WALK_TICKS = 4;
   const PIPE_INSIDE = [2514, 9736, 0]; // the exactmove's end, tick 316
   const WEST_ARDOUGNE_MANHOLE_EXIT = [2529, 3304, 0]; // tick 322
   const MANHOLE_LANDING = [2514, 9739, 0]; // tick 335
@@ -210,16 +230,31 @@ module.exports = function registerPlagueCityQuest(api) {
     "Gtrtgc", // 762
   ]);
 
+  /**
+   * The line each stage moves with, as six public rsprox.com recordings show it (docs/quests/plague-city/README.md,
+   * "Stages"): who says it, how it begins, the stage before and after.
+   */
+  const LINE_STAGES = [
+    [new Set([EDMOND_NPC_ID]), "I've already tried digging down to them", STAGE_GAS_MASK, STAGE_SOFTEN_MUD],
+    [JETHICK_NPC_IDS, "They live in the small timbered building", STAGE_PIPE_OPEN, STAGE_SHOWN_PICTURE],
+    [new Set([MARTHA_REHNISON_NPC_ID, TED_REHNISON_NPC_ID]), "My daughter Milli was playing", STAGE_RETURNED_BOOK, STAGE_SPOKE_TO_REHNISONS],
+    [new Set([MILLI_REHNISON_NPC_ID]), "It was the boarded up building", STAGE_SPOKE_TO_REHNISONS, STAGE_SPOKE_TO_MILLI],
+    [new Set([NpcIdentifiers.MOURNER]), "I wouldn't get your hopes up though.", STAGE_SPOKE_TO_MILLI, STAGE_NEED_CLEARANCE],
+    [CLERK_NPC_IDS, "I suppose they can come in then.", STAGE_NEED_CLEARANCE, STAGE_CLERK_PERMISSION],
+  ];
+
   const BLACK_CROSS_STEPS = new Set(["LILHam", "X74Wy9"]);
   const ELENA_LOCKED_VARIANT = "freeing-elena-attempting-to-open-the-basement-door-of-the-plague-house-without-the-key";
   const WARRANT_DOOR_VARIANT = "freeing-elena-attempting-to-enter-the-plague-house-with-the-warrant";
   const WARRANT_MOURNER_VARIANT = "freeing-elena-talking-to-mourners-outside-the-plague-house-while-holding-the-warrant";
 
   let quest;
-  const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, { onEnd: leftScene, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   const pendingDoors = new WeakMap();
   /** Players mid-dig: the stage moves three ticks after the spade. */
   const digging = new WeakSet();
+  /** Players Edmond has a last word for once their screen is clear, and the Edmond they spoke to. */
+  const lastWords = new WeakMap();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   /** Wiki (Bottomless milk bucket): one filled with hangover cure serves Bravek for a single use, as for Skippy. */
@@ -235,25 +270,54 @@ module.exports = function registerPlagueCityQuest(api) {
     (location?.getX?.() ?? location?.x) === x && (location?.getY?.() ?? location?.y) === y
     && (location?.getZ?.() ?? location?.z ?? 0) === z;
   const tile = ([x, y, z = 0]) => new Location(x, y, z);
+  const tileOf = (player) => ({ x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ() });
   const sound = (player, id) => Sounds.sendSound(player, new Sound(id, 1, 0, 0));
   const later = (player, ticks, fn) => TaskManager.submit(new CountdownTask(player, ticks, fn));
-  /** A way that ends without its landing: the player died on it. */
-  const stayed = (player) => {
-    fadeIn(player);
-    player.getMovementQueue().setBlockMovement(false);
-  };
   const statement = (player, text) => StatementDialogue.send(player, text);
+  /** A crossing's first box has no "Click here to continue"; it shows again with one once the player is across. */
+  function heldStatement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
+    noteHeldBox(player);
+  }
+  /** Each player's last box without a continue: nothing but the script that opened it can close it. */
+  const heldBoxes = new WeakMap();
+  const noteHeldBox = (player) => heldBoxes.set(player, player.getDialogueManager().getCurrent());
+  function closeHeldBox(player) {
+    const box = heldBoxes.get(player);
+    if (box && player.getDialogueManager().getCurrent() === box) player.getPacketSender().sendInterfaceRemoval();
+  }
   function itemBox(player, itemId, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
   }
   /** The fade overlay (174) as live sends it over the dig, the pipe and the manhole. */
   const fadeOut = (player) => Scenes.fade(player, true);
   const fadeIn = (player) => Scenes.fade(player, false);
+  /**
+   * Whether a scripted step may still act for the player: not dead, and not on their way out by a spell or a tablet, which
+   * leaves them standing where they were for three or four ticks. (Scenes.later never runs for one who logged out.)
+   */
+  const present = (player) => player.getHitpoints() > 0 && !died(player) && !player.isTeleportingReturn();
 
   function biohazardStarted(player) {
     const request = { player, key: "biohazard", started: false };
     api.emitCustomEvent("quest:is-started", request);
     return request.started === true;
+  }
+
+  /**
+   * The next step of a crossing or a scene. A player who died, began a teleport or was moved off `where` meanwhile only gets
+   * the screen (when it was dark), the chatbox and the controls back; a teleport has its own hold on the controls.
+   */
+  function crossingStep(player, ticks, where, step, { dark = true } = {}) {
+    Scenes.later(player, ticks, () => {
+      if (present(player) && at(player.getLocation(), ...where)) return void step();
+      digging.delete(player);
+      player.setForceMovement?.(null);
+      closeHeldBox(player);
+      if (dark) fadeIn(player);
+      if (!player.isTeleportingReturn()) player.getMovementQueue().setBlockMovement(false);
+    });
   }
 
   function inWestArdougne(location) {
@@ -334,7 +398,7 @@ module.exports = function registerPlagueCityQuest(api) {
     if (stage >= STAGE_COMPLETE) {
       return "after-freeing-elena-edmond-talking-to-edmond-again-before-using-the-ardougne-teleport-scroll";
     }
-    if (stage >= STAGE_FREED_ELENA) return "after-freeing-elena-edmond";
+    if (stage >= STAGE_FREED_ELENA) return REWARD_VARIANT;
     if (stage >= STAGE_PIPE_OPEN) return "entering-west-ardougne-talking-to-edmond-after-unlocking-west-ardougne";
     if (stage === STAGE_ROPE_TIED) {
       return "starting-the-quest-talking-to-edmond-after-tying-the-rope-to-the-grill-on-the-pipe";
@@ -347,7 +411,7 @@ module.exports = function registerPlagueCityQuest(api) {
     if (stage === STAGE_SOFTEN_MUD) return "starting-the-quest-talking-to-edmond-before-pouring-water-on-the-mud-patch";
     if (stage === STAGE_GAS_MASK) return "starting-the-quest-talking-to-edmond-after-getting-the-gas-mask";
     if (stage === STAGE_FIND_DWELLBERRIES) return "starting-the-quest-talking-to-edmond-before-getting-dwellberries";
-    return "starting-the-quest-talking-to-edmond";
+    return START_VARIANT;
   }
 
   function alrenaVariant(stage, player) {
@@ -462,6 +526,11 @@ module.exports = function registerPlagueCityQuest(api) {
   function elenaThroughTheWall(event) {
     const { player, npc } = event;
     if (!player || !npc || !ELENA_CELL_NPC_IDS.has(npc.getId?.())) return;
+    // She is on her way out behind the dark screen: a click on her starts nothing.
+    if (farewells.has(player)) {
+      event.handled = true;
+      return;
+    }
     const where = npc.getLocation();
     if (where.getY() < 9600 || where.getX() < 2540) return;
     if (player.getLocation().getX() >= 2540) return;
@@ -490,15 +559,43 @@ module.exports = function registerPlagueCityQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== EDMOND_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_FIND_DWELLBERRIES) quest.setStage(player, STAGE_FIND_DWELLBERRIES);
+  /**
+   * Live starts the quest as Edmond answers "Where can I find these dwellberries?", not on "Yes."
+   * (rsprox.com 4d03aefa18874e2e89b6fca6b576a56e ticks 524-540, and five more recordings).
+   */
+  function startOnLine(event) {
+    if (event.npcId !== EDMOND_NPC_ID || event.playing?.variant !== START_VARIANT || !String(event.text).startsWith(START_LINE)) return;
+    const { before, player } = event;
+    event.before = () => {
+      before?.();
+      if (quest.getStage(player) >= STAGE_FIND_DWELLBERRIES) return;
+      quest.setStage(player, STAGE_FIND_DWELLBERRIES);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   function transform(npc, id, revertTicks) {
     if (!npc?.setNpcTransformationId) return;
     npc.setNpcTransformationId(id);
     if (revertTicks) later(npc, revertTicks, () => { if (npc.getNpcTransformationId?.() === id) npc.setNpcTransformationId(-1); });
+  }
+
+  /**
+   * Ours: a talk stops at the step that needs an item the player no longer has, so nothing is said, shown or moved on for
+   * it. No public recording drops one mid-talk. `endAction` for a message step, `needs` for a line about to be shown.
+   */
+  function endAction(event) {
+    event.handled = true;
+    event.end = true;
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  function needs(event, has) {
+    whenShown(event, () => { if (!has(event.player)) endTalk(event.player); });
   }
 
   /** Message steps shown in the box live uses for them. */
@@ -517,13 +614,8 @@ module.exports = function registerPlagueCityQuest(api) {
     const stage = quest.getStage(player);
     const inventory = player.getInventory();
     if (ALRENA_NPC_IDS.has(npcId) || npcId === ALRENA_MIXING_NPC_ID || npcId === ALRENA_MASK_NPC_ID) {
-      if (stepId === "GOZhMg" && stage === STAGE_FIND_DWELLBERRIES) transform(event.npc, ALRENA_MIXING_NPC_ID);
-      // Tick 126: the berries become the mask in the same slot, with the stage.
-      if (stepId === "Br9tOd" && stage === STAGE_FIND_DWELLBERRIES && held(player, DWELLBERRIES_ITEM_ID)) {
-        inventory.deleteNumber(DWELLBERRIES_ITEM_ID, 1);
-        inventory.adds(GAS_MASK_ITEM_ID, 1);
-        quest.setStage(player, STAGE_GAS_MASK);
-      }
+      if (["JytUi6", "GOZhMg"].includes(stepId) && !held(player, DWELLBERRIES_ITEM_ID)) return void endAction(event);
+      if (stepId === "GOZhMg" && stage === STAGE_FIND_DWELLBERRIES) transform(event.npc, ALRENA_MIXING_NPC_ID, ALRENA_LOOK_TICKS);
       if (stepId === "jG6mG3" && stage >= STAGE_GAS_MASK && !held(player, GAS_MASK_ITEM_ID) && !wearingGasMask(player) && inventory.getFreeSlots() > 0) inventory.adds(GAS_MASK_ITEM_ID, 1);
     }
     if (npcId === EDMOND_NPC_ID && stepId === PULL_GRILL_ACTION_ID && stage === STAGE_ROPE_TIED) {
@@ -532,6 +624,8 @@ module.exports = function registerPlagueCityQuest(api) {
       pullGrill(player);
       return;
     }
+    if (npcId === TED_REHNISON_NPC_ID && stepId === "zQse1w" && !held(player, BOOK_ITEM_ID)) return void endAction(event);
+    if (JETHICK_NPC_IDS.has(npcId) && stepId === "k0c15m" && !held(player, PICTURE_ITEM_ID) && stage < STAGE_SHOWN_PICTURE) return void endAction(event);
     if (npcId === TED_REHNISON_NPC_ID && stepId === "zQse1w" && stage === STAGE_SHOWN_PICTURE && held(player, BOOK_ITEM_ID)) {
       inventory.deleteNumber(BOOK_ITEM_ID, 1);
       quest.setStage(player, STAGE_RETURNED_BOOK);
@@ -541,12 +635,15 @@ module.exports = function registerPlagueCityQuest(api) {
       inventory.adds(SCRUFFY_NOTE_ITEM_ID, 1);
       if (stage === STAGE_CLERK_PERMISSION) quest.setStage(player, STAGE_NEED_HANGOVER_CURE);
     }
-    if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Z2OftI" && stage === STAGE_NEED_HANGOVER_CURE && hasCure(player)) {
+    if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Z2OftI") {
+      if (stage !== STAGE_NEED_HANGOVER_CURE || !hasCure(player)) return void endAction(event);
       // A loose cure first; otherwise one use of a bottomless milk bucket holding hangover cure.
       if (held(player, HANGOVER_CURE_ITEM_ID)) inventory.deleteNumber(HANGOVER_CURE_ITEM_ID, 1);
       else api.emitCustomEvent("bottomless-milk:spend", { player, type: HANGOVER_CURE_ITEM_ID, spent: false });
       quest.setStage(player, STAGE_HAVE_WARRANT);
       transform(event.npc, BRAVEK_DRINKING_NPC_ID, 3);
+      // Six public recordings: he growls as the box shows, and the next line follows its continue (skipSaidGrowl).
+      event.npc?.forceChat?.(CURE_GROWL);
     }
     if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Pn2ogc" && !held(player, WARRANT_ITEM_ID) && inventory.getFreeSlots() > 0
       && (stage === STAGE_HAVE_WARRANT || (stage === STAGE_NEED_HANGOVER_CURE && player.getAttribute(CURE_GIVEN_ATTRIBUTE)))) {
@@ -559,12 +656,11 @@ module.exports = function registerPlagueCityQuest(api) {
       event.handled = true;
       return;
     }
-    if (stepId === "uflJGj" && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID)) sneakIn(player);
-    // Ticks 729-734: talking to the mourner, the two of them still talk overhead before the box.
-    if (stepId === "0kLoiV" && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID)) {
-      event.handled = true;
-      event.end = true;
-      mournersConfer(player, () => {
+    // At the door and talking to the mourner alike: the chat closes, the two of them talk overhead, then the box.
+    // Without the warrant by then the chat just closes.
+    if (["uflJGj", "0kLoiV"].includes(stepId)) {
+      endAction(event);
+      if (mayEnter(player)) mournersConfer(player, () => {
         statement(player, event.text);
         sneakIn(player);
       });
@@ -580,9 +676,38 @@ module.exports = function registerPlagueCityQuest(api) {
     if (npcId === EDMOND_NPC_ID && stepId === COMPLETE_ACTION_ID) {
       if (quest.getStage(player) >= STAGE_FREED_ELENA && !quest.isComplete(player)) {
         quest.complete(player);
+        // Six public recordings: the quest scroll comes first and his last line once it is closed (sayLastWords).
+        lastWords.set(player, event.npc ?? null);
+        event.handled = true;
+        event.end = true;
+        return;
       }
     }
     boxMessage(event);
+  }
+
+  /**
+   * Six public recordings: Edmond's last line opens on the tick nothing is open any more, as the quest scroll is closed
+   * (4d03aefa t1473-1476), or, with the teleport scroll read over it, as that box goes (ff5de9ca t1520-1537, a walk click).
+   */
+  function sayLastWords({ player }) {
+    if (!lastWords.has(player)) return;
+    const sender = player.getPacketSender();
+    sender.afterInterfaceRemoval(() => {
+      if (!lastWords.has(player)) return;
+      const npc = lastWords.get(player);
+      const lost = !player.isRegistered() || !present(player) || !withEdmond(player, npc);
+      if (!lost && (player.getInterfaceId() > 0 || Scenes.chatOpen(player))) return;
+      lastWords.delete(player);
+      if (lost) return;
+      startTranscript(api, player, EDMOND_NPC_ID, PAGE, REWARD_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.id === COMPLETE_ACTION_ID) + 1), npc);
+    });
+  }
+
+  function withEdmond(player, npc) {
+    const here = player.getLocation(), there = npc?.getLocation();
+    return npc?.isRegistered() === true && there.getZ() === here.getZ() && here.getDistance(there) <= LAST_WORDS_DISTANCE;
   }
 
   function openPendingDoor(player) {
@@ -609,24 +734,42 @@ module.exports = function registerPlagueCityQuest(api) {
       open();
       return;
     }
-    // Ours: a player talking to the mourner from beside the doorway walks onto it first.
-    player.getMovementQueue().reset().addSteps(new Location(PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y, 0));
-    let ticks = 6;
+    // Ours: a player talking to the mourner from beside the doorway walks onto it first. One who walks or is moved elsewhere,
+    // dies, begins a teleport or loses the warrant on the way stays out.
+    const doorway = new Location(PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y, 0);
+    player.getMovementQueue().reset().addSteps(doorway);
+    let left = location.getDistance(doorway);
     const step = () => {
-      if (at(player.getLocation(), PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y)) open();
-      else if (--ticks > 0) later(player, 1, step);
+      const now = player.getLocation().getDistance(doorway);
+      if (!mayEnter(player) || now >= left) return;
+      if (at(player.getLocation(), doorway.getX(), doorway.getY())) return void open();
+      left = now;
+      Scenes.later(player, 1, step);
     };
-    later(player, 1, step);
+    Scenes.later(player, 1, step);
   }
 
-  /** The mourner by the door turns to the other one and asks; two ticks later the answer (ticks 732, 734). */
+  /** Whether the mourners' talk still lets the player in: there, with the warrant. */
+  function mayEnter(player) {
+    return present(player) && quest.getStage(player) === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID);
+  }
+
+  /**
+   * Six public recordings (4d03aefa t1322-1326): two ticks after the chat closes the mourner by the door turns to the
+   * other one and asks; two ticks later the answer, with the box and the step inside. A player who has died, left or
+   * lost the warrant meanwhile stays out.
+   */
   function mournersConfer(player, then) {
     const [byDoor, other] = plagueHouseMourners(player);
     player.getMovementQueue().reset();
-    later(player, 2, () => {
+    const from = player.getLocation().clone();
+    const waits = () => mayEnter(player) && player.getLocation().equals(from);
+    Scenes.later(player, MOURNERS_TALK_TICKS, () => {
+      if (!waits()) return;
       if (byDoor && other) byDoor.setPositionToFace(other.getLocation());
       byDoor?.forceChat("Hey... I've got someone here with a warrant from Bravek, what should we do?");
-      later(player, 2, () => {
+      Scenes.later(player, MOURNERS_TALK_TICKS, () => {
+        if (!waits()) return;
         if (byDoor && other) other.setPositionToFace(byDoor.getLocation());
         other?.forceChat("Well you can't let them in...");
         then();
@@ -646,41 +789,59 @@ module.exports = function registerPlagueCityQuest(api) {
     return near;
   }
 
+  function whenShown(event, action) {
+    const { before } = event;
+    event.before = () => {
+      before?.();
+      action();
+    };
+  }
+
+  /** Live swaps the dwellberries for the mask in their slot, with the stage, on "There we go, all done." False without them. */
+  function takeBerriesForMask(player) {
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(DWELLBERRIES_ITEM_ID);
+    if (quest.getStage(player) !== STAGE_FIND_DWELLBERRIES || slot < 0) return false;
+    inventory.setItem(slot, new api.core.Item(GAS_MASK_ITEM_ID, 1));
+    inventory.refreshItems();
+    quest.setStage(player, STAGE_GAS_MASK);
+    return true;
+  }
+
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (!player) return;
     const stage = quest.getStage(player);
-    if (CLERK_NPC_IDS.has(npcId) && text === "I suppose they can come in then. If they keep it short." && stage === STAGE_NEED_CLEARANCE) quest.setStage(player, STAGE_CLERK_PERMISSION);
-    if (npcId === EDMOND_NPC_ID && text === "I've already tried digging down to them but the soil is rock hard. You'll need to pour on several buckets of water to soften it up. I reckon four buckets should do it." && stage === STAGE_GAS_MASK) quest.setStage(player, STAGE_SOFTEN_MUD);
-    if (ALRENA_NPC_IDS.has(npcId) && String(text).startsWith("There we go, all done.")) transform(event.npc, ALRENA_MASK_NPC_ID, 4);
-    if (JETHICK_NPC_IDS.has(npcId) && String(text).startsWith("Ah yes. She came over here to help the plague victims.") && stage === STAGE_PIPE_OPEN) {
-      quest.setStage(player, STAGE_SHOWN_PICTURE);
+    const says = (words) => String(text).startsWith(words);
+    // A talk's lines are all announced as it begins, so what a line does waits until it is shown.
+    for (const [npcIds, words, from, to] of LINE_STAGES) {
+      if (npcIds.has(npcId) && says(words) && event.playing?.page === PAGE) {
+        whenShown(event, () => { if (quest.getStage(player) === from) quest.setStage(player, to); });
+      }
     }
-    if ((npcId === MARTHA_REHNISON_NPC_ID || npcId === TED_REHNISON_NPC_ID) && String(text).startsWith("Yes she was staying here") && stage === STAGE_RETURNED_BOOK) {
-      quest.setStage(player, STAGE_SPOKE_TO_REHNISONS);
+    if (ALRENA_NPC_IDS.has(npcId) && says("There we go, all done.")) {
+      event.speakerId = ALRENA_MASK_NPC_ID; // the head live shows with it: hers as she holds the mask
+      whenShown(event, () => {
+        if (takeBerriesForMask(player)) transform(event.npc, ALRENA_MASK_NPC_ID, ALRENA_LOOK_TICKS);
+        else endTalk(player);
+      });
     }
-    if (npcId === MILLI_REHNISON_NPC_ID && String(text).startsWith("*sniff*")) event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION));
-    if (npcId === MILLI_REHNISON_NPC_ID && String(text).startsWith("It was the boarded up building") && stage === STAGE_SPOKE_TO_REHNISONS) {
-      quest.setStage(player, STAGE_SPOKE_TO_MILLI);
+    if (ALRENA_NPC_IDS.has(npcId) && says("Yes I've got some here.")) needs(event, (who) => held(who, DWELLBERRIES_ITEM_ID));
+    if (BRAVEK_NPC_IDS.has(npcId) && says("Try this.")) needs(event, hasCure);
+    if (event.playing?.page === PAGE && says("This is highly irregular.")) needs(event, (who) => held(who, WARRANT_ITEM_ID));
+    if (npcId === MILLI_REHNISON_NPC_ID && says("*sniff*")) whenShown(event, () => event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION)));
+    if (ELENA_NPC_IDS.has(npcId) && says("I think there may be one around somewhere.")) {
+      whenShown(event, () => {
+        player.setAttribute(KEY_ASKED_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_KEY_ASKED, 1);
+      });
     }
-    if (String(text).startsWith("Well you'd need to apply to the head mourner, or I suppose Bravek") && stage === STAGE_SPOKE_TO_MILLI) {
-      quest.setStage(player, STAGE_NEED_CLEARANCE);
-    }
-    if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("I think there may be one around somewhere.")) {
-      player.setAttribute(KEY_ASKED_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_KEY_ASKED, 1);
-    }
-    // Tick 798: Elena leaves once the player has heard her out.
     if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("Go and see my father") && stage === STAGE_HAVE_WARRANT) {
-      event.after = () => { if (quest.getStage(player) === STAGE_HAVE_WARRANT) quest.setStage(player, STAGE_FREED_ELENA); };
+      event.after = () => elenaLeaves(player);
     }
-    if (stage === STAGE_HAVE_WARRANT && event.step?.presentation === "overhead" && /^Mourner/.test(event.step?.speaker ?? "")) {
-      const [byDoor, other] = plagueHouseMourners(player);
-      const speaker = event.step.speaker === "Mourner" ? byDoor : other;
-      if (speaker) event.actors = [speaker];
-      if (event.step.speaker === "Mourner" && byDoor && other) byDoor.setPositionToFace(other.getLocation());
-      if (event.step.speaker !== "Mourner" && byDoor && other) other.setPositionToFace(byDoor.getLocation());
-    }
+    // The transcript's own overheads at the door: mournersConfer says them on live's ticks.
+    if (stage === STAGE_HAVE_WARRANT && event.playing?.page === PAGE
+      && event.step?.presentation === "overhead" && /^Mourner/.test(event.step.speaker ?? "")) event.skip = true;
     handleScrollLine(event);
   }
 
@@ -698,6 +859,16 @@ module.exports = function registerPlagueCityQuest(api) {
       return;
     }
     inventory.adds(ARDOUGNE_SCROLL_ITEM_ID, 1);
+  }
+
+  const recordedHead = (speaker, words) => CHATHEADS[speaker]?.[words];
+
+  /** Only on this quest's page: "Hello there." and the like are said elsewhere with other heads. */
+  function setRecordedHead(event) {
+    const { playing, step, definition } = event;
+    if (playing?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = recordedHead(speaker, step.player ?? step.npc ?? step.text) ?? event.expression;
   }
 
   function handleDoor(event) {
@@ -745,10 +916,32 @@ module.exports = function registerPlagueCityQuest(api) {
     }
   }
 
+  const ELENA_LEAVES_TICKS = 3; // the fade out to the fade in, with the stage
+  /** Players whose screen is dark while Elena leaves. */
+  const farewells = new WeakSet();
+  /** Six public recordings: the screen fades out as her last line is continued, and she is gone as it fades back in. */
+  function elenaLeaves(player) {
+    if (quest.getStage(player) !== STAGE_HAVE_WARRANT || farewells.has(player)) return;
+    farewells.add(player);
+    fadeOut(player);
+    Scenes.later(player, ELENA_LEAVES_TICKS, () => {
+      farewells.delete(player);
+      if (quest.getStage(player) === STAGE_HAVE_WARRANT) quest.setStage(player, STAGE_FREED_ELENA);
+      fadeIn(player);
+    });
+  }
+
   /** Ticks 752, 788: "You unlock the door." and the gate lets the player through; the key is kept. */
   function unlockCell(player, object) {
     statement(player, "You unlock the door.");
     api.emitCustomEvent("door:open", { player, object, handled: false });
+  }
+
+  const CURE_GROWL = "Grruurgh!"; // Bravek overhead, with the cure's box
+  /** The transcript has Bravek's growl after the cure's box; it was said with the box. */
+  function skipSaidGrowl(event) {
+    if (BRAVEK_NPC_IDS.has(event.npcId) && event.playing?.page === PAGE && event.step?.presentation === "overhead"
+      && event.text === CURE_GROWL && event.npc) event.skip = true;
   }
 
   function useCure(event) {
@@ -757,20 +950,27 @@ module.exports = function registerPlagueCityQuest(api) {
     const bucket = event.itemId === ItemIdentifiers.BOTTOMLESS_MILK_BUCKET && bottomlessCure(event.player);
     if (!cure && !bucket) return;
     event.handled = true;
-    startTranscript(api, event.player, event.npcId, PAGE, "finding-elena-talking-to-bravek-after-getting-the-hangover-cure", undefined, event.npc ?? null);
+    startTranscript(api, event.player, event.npcId, PAGE, "finding-elena-talking-to-bravek-after-getting-the-hangover-cure", undefined, event.target ?? null);
   }
 
-  /** Ticks 221, 232, 257: the pull, the locked rattle and the box; the first pull at stage 8 is remembered. */
+  /**
+   * The pull, the locked rattle and the box, a tick after the player turns to the grill, also for one who was already
+   * there (ece7460b t8963-8964); the first pull at stage 8 is remembered.
+   */
   function openGrill(event) {
     if (!GRILL_IDS.includes(event.objectId) || !at(event.location, 2514, 9739)) return false;
     const { player } = event;
-    if (quest.getStage(player) === STAGE_TUNNEL_OPEN && !player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) {
-      player.setAttribute(GRILL_CHECKED_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_CHECKED_GRILL, 1);
-    }
-    player.performAnimation(new Animation(PULL_PIPE_ANIMATION));
-    sound(player, GRILL_LOCKED_SOUND);
-    statement(player, "The grill is too secure.<br>You can't pull it off alone.");
+    const here = player.getLocation().clone();
+    Scenes.later(player, 1, () => {
+      if (!present(player) || !player.getLocation().equals(here)) return;
+      if (quest.getStage(player) === STAGE_TUNNEL_OPEN && !player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) {
+        player.setAttribute(GRILL_CHECKED_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_CHECKED_GRILL, 1);
+      }
+      player.performAnimation(new Animation(PULL_PIPE_ANIMATION));
+      sound(player, GRILL_LOCKED_SOUND);
+      statement(player, "The grill is too secure.<br>You can't pull it off alone.");
+    });
     return true;
   }
 
@@ -824,8 +1024,8 @@ module.exports = function registerPlagueCityQuest(api) {
   }
 
   /**
-   * Ticks 188-194: the dig, the fade and the box; three ticks later the player and Edmond are in
-   * the sewer, the box shows again over the fade back in, and both go three ticks after that.
+   * Six public recordings (4d03aefa t729-733): the dig, the fade and a box that waits; three ticks later the player
+   * and Edmond are in the sewer, and a tick after that the fade back in and the box again, now with its continue.
    */
   function digTunnel(player) {
     const stage = quest.getStage(player);
@@ -841,30 +1041,75 @@ module.exports = function registerPlagueCityQuest(api) {
     player.performAnimation(new Animation(DIG_ANIMATION));
     sound(player, DIG_SOUND);
     fadeOut(player);
-    statement(player, text);
-    later(player, 3, () => {
+    heldStatement(player, text);
+    const { x, y, z } = tileOf(player);
+    crossingStep(player, 3, [x, y, z], () => {
       digging.delete(player);
-      if (died(player)) return stayed(player);
       quest.setStage(player, STAGE_TUNNEL_OPEN);
       player.moveTo(tile(SEWER_LANDING));
-      fadeIn(player);
-      statement(player, text);
-      later(player, 2, () => player.getMovementQueue().setBlockMovement(false));
+      arrive(player, SEWER_LANDING, text);
     });
   }
 
-  /** Ticks 240-243: the tie and the sound with the stage, then the varbit and the rope's box a tick later. */
+  /** The tick after a crossing's landing: the screen, the box with its continue and the controls. */
+  function arrive(player, landing, text) {
+    crossingStep(player, 1, landing, () => {
+      fadeIn(player);
+      statement(player, text);
+      player.getMovementQueue().setBlockMovement(false);
+    });
+  }
+
+  /** Players between turning to the grill with the rope and its box. */
+  const tying = new WeakSet();
+  /** Players whose screen is going dark for the grill scene. */
+  const pulling = new WeakSet();
+
+  /** A click while the rope is tied, or before the scene has opened, is ignored: live's script has the player meanwhile. */
+  function holdGrillClicks(input) {
+    if (tying.has(input.player) || pulling.has(input.player)) input.handled = true;
+  }
+
+  /**
+   * Six public recordings (ff5de9ca t709-712): the player turns to the grill, steps back a tile, ties the rope with the
+   * sound and the stage a tick after that, and gets the rope at the grill and its box a tick later still.
+   */
   function tieRope(player) {
     if (!player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) {
       startTranscript(api, player, EDMOND_NPC_ID, PAGE, "starting-the-quest-interacting-with-the-pipe-using-rope-on-the-grill-before-trying-to-open-it-first");
       return;
     }
-    if (!held(player, ItemIdentifiers.ROPE)) return;
+    if (tying.has(player) || !held(player, ItemIdentifiers.ROPE)) return;
+    tying.add(player);
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getMovementQueue().reset();
+    Scenes.later(player, 1, () => {
+      if (!present(player) || player.getMovementQueue().size() > 0 || player.getLocation().getDistance(tile(GRILL_SCENE.at)) > 1) {
+        tying.delete(player);
+        return;
+      }
+      player.getMovementQueue().addSteps(tile(GRILL_SCENE.at));
+      Scenes.later(player, 1, () => knotRope(player));
+    });
+  }
+
+  function knotRope(player) {
+    if (!present(player) || !at(player.getLocation(), ...GRILL_SCENE.at) || quest.getStage(player) !== STAGE_TUNNEL_OPEN
+      || !held(player, ItemIdentifiers.ROPE)) {
+      tying.delete(player);
+      return;
+    }
     player.getInventory().deleteNumber(ItemIdentifiers.ROPE, 1);
+    Scenes.face(player, PIPE_FOOT);
     player.performAnimation(new Animation(ROPE_TIE_ANIMATION));
     sound(player, ROPE_ATTACH_SOUND);
     quest.setStage(player, STAGE_ROPE_TIED);
-    later(player, 1, () => itemBox(player, ItemIdentifiers.ROPE, "You tie the end of the rope to the sewer pipe's grill."));
+    Scenes.later(player, 1, () => {
+      tying.delete(player);
+      syncObjects({ player });
+      if (present(player) && at(player.getLocation(), ...GRILL_SCENE.at)) itemBox(player, ItemIdentifiers.ROPE, "You tie the end of the rope to the sewer pipe's grill.");
+    });
   }
 
   function handleItemOnObject(event) {
@@ -895,18 +1140,24 @@ module.exports = function registerPlagueCityQuest(api) {
   /**
    * The grill pull (ticks 268-304): fade out over an empty box, the scene in a copy of the sewer
    * three ticks later with Edmond behind the player and the tied rope's animated locs, the camera
-   * and the fade back in, the pull three ticks after that, Edmond's advice six ticks later, then
-   * after the player's answer a fade out and, two ticks on, the real sewer with the pipe open.
+   * and the fade back in, the pull three ticks after that, Edmond's advice six ticks later. The advice and the
+   * player's answer move on by themselves after 11 and 7 ticks (six public recordings, 4d03aefa t820-838): a fade out
+   * and, two ticks on, the real sewer with the pipe open.
    */
   function pullGrill(player) {
-    if (Scenes.get(player)) return;
+    if (Scenes.get(player) || pulling.has(player)) return;
+    pulling.add(player);
     Scenes.hold(player);
+    noteHeldBox(player);
     fadeOut(player);
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, 3, () => {
+    const { x, y, z } = tileOf(player);
+    Scenes.later(player, SCENE_FADE_TICKS, () => pulling.delete(player));
+    crossingStep(player, SCENE_FADE_TICKS, [x, y, z], () => {
       const scene = Scenes.open(player, "grill", GRILL_SCENE.bounds, {}, {
         instance: { sourceChunk: GRILL_SCENE.sourceChunk, size: GRILL_SCENE.size }, at: GRILL_SCENE.at, exit: GRILL_SCENE.at,
       });
+      scene.dark = true;
       player.getMovementQueue().reset().setBlockMovement(true);
       Scenes.face(player, GRILL_SCENE.face);
       const edmond = Scenes.actor(scene, EDMOND_NPC_ID, GRILL_SCENE.edmond, GRILL_SCENE.face);
@@ -916,38 +1167,55 @@ module.exports = function registerPlagueCityQuest(api) {
         sender.sendObjectRemoval(new GameObject(id, area.sourceTile(x, y, 0), type, face, area));
       }
       const ropes = GRILL_SCENE.ropes.map((rope) => ({ rope, object: Scenes.loc(scene, { id: rope.id, x: rope.x, y: rope.y, type: 10, face: 2 }) }));
-      Scenes.later(scene, 1, () => {
+      sceneStep(scene, 1, () => {
         Scenes.camera(player, ...GRILL_SCENE.camera, GRILL_SCENE.cameraRates);
+        scene.dark = false;
         fadeIn(player);
       });
-      Scenes.later(scene, 4, () => {
+      sceneStep(scene, 4, () => {
         player.performAnimation(new Animation(LIFT_AND_PULL_ANIMATION));
         player.forceChat("1... 2... 3... Pull!");
         edmond?.performAnimation(new Animation(LIFT_AND_PULL_ANIMATION));
         for (const { rope, object } of ropes) sender.sendObjectAnimation(object, new Animation(rope.animation));
         sound(player, PULL_GRILL_SOUND);
       });
-      Scenes.later(scene, 10, () => {
+      sceneStep(scene, 10, () => {
         player.performAnimation(new Animation(-1));
         edmond?.performAnimation(new Animation(-1));
         Scenes.face(player, GRILL_SCENE.edmond);
-        player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(new NpcDialogue(0, EDMOND_NPC_ID, "Once you're in the city look for a man called Jethick. He's an old friend of the family. Hopefully he can help you."))
-          .add(new PlayerDialogue(1, "Alright, thanks I will."))
-          .add(new ActionDialogue(2, { execute: () => leaveGrillScene(player) })));
+        heldLine(player, new NpcDialogue(0, EDMOND_NPC_ID, EDMOND_ADVICE, undefined, recordedHead("Edmond", EDMOND_ADVICE)));
+        sceneStep(scene, EDMOND_ADVICE_TICKS, () => {
+          heldLine(player, new PlayerDialogue(0, PLAYER_THANKS, recordedHead("player", PLAYER_THANKS)));
+          sceneStep(scene, PLAYER_THANKS_TICKS, () => leaveGrillScene(scene));
+        });
       });
     });
   }
 
-  function leaveGrillScene(player) {
+  /** The next step of the grill scene: none for a player who died in it, is on their way out by a teleport or was moved out. */
+  function sceneStep(scene, ticks, step) {
+    Scenes.later(scene, ticks, () => { if (present(scene.owner) && scene.area?.contains(scene.owner.getLocation())) step(); });
+  }
+
+  /** A line of the scene, without "Click here to continue": it moves on by itself. */
+  function heldLine(player, line) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => line.sendHeld(player) }, true)));
+    noteHeldBox(player);
+  }
+
+  function leaveGrillScene(scene) {
+    const player = scene.owner;
     Scenes.hold(player);
+    noteHeldBox(player);
     fadeOut(player);
-    Scenes.later(player, 2, () => {
+    scene.dark = true;
+    sceneStep(scene, 2, () => {
       Scenes.end(player, false);
       if (quest.getStage(player) === STAGE_ROPE_TIED) quest.setStage(player, STAGE_PIPE_OPEN);
       player.moveTo(tile(GRILL_SCENE.at));
       player.getMovementQueue().reset().setBlockMovement(true);
-      Scenes.later(player, 1, () => {
+      crossingStep(player, 1, GRILL_SCENE.at, () => {
         player.getPacketSender().sendInterfaceRemoval();
         fadeIn(player);
         player.getMovementQueue().setBlockMovement(false);
@@ -955,9 +1223,20 @@ module.exports = function registerPlagueCityQuest(api) {
     });
   }
 
+  /** A player taken out of the scene by a death, a teleport or a move keeps neither its dark screen nor its line. */
+  function leftScene(player, scene, logout) {
+    if (logout || !scene.left) return;
+    closeHeldBox(player);
+    if (scene.dark) fadeIn(player);
+  }
+
+  /** Players walking up to the pipe. */
+  const climbing = new WeakSet();
+
   /**
-   * Ticks 314-322: the squeeze up the pipe (an exactmove three tiles in, the animation and sound),
-   * the box and fade a tick later, and five ticks after that West Ardougne by the manhole.
+   * Six public recordings (4d03aefa t846-855, ff5de9ca t777-784): the player turns to the pipe and a tick later, from
+   * the tile below it, squeezes up it (an exactmove three tiles in, the animation and sound). The box, without its
+   * continue, and the fade come a tick later, and five ticks after that West Ardougne by the manhole.
    */
   function climbPipe(event) {
     if (event.objectId !== ObjectIdentifiers.PIPE || !at(event.location, 2514, 9737)) return false;
@@ -970,6 +1249,31 @@ module.exports = function registerPlagueCityQuest(api) {
       startTranscript(api, player, EDMOND_NPC_ID, PAGE, "starting-the-quest-interacting-with-the-pipe-climb-up-pipe", (steps) => steps.slice(1));
       return true;
     }
+    if (climbing.has(player)) return true;
+    climbing.add(player);
+    player.getMovementQueue().reset();
+    let tries = PIPE_WALK_TICKS;
+    const approach = () => {
+      const here = player.getLocation();
+      if (!present(player) || !wearingGasMask(player) || here.getDistance(tile(PIPE_FOOT)) > 2 || tries-- <= 0) return void climbing.delete(player);
+      if (at(here, ...PIPE_FOOT)) {
+        climbing.delete(player);
+        return void squeezeUpPipe(player);
+      }
+      // 4d03aefa t846-849, b5689ba0 t1183-1186: from beside the pipe the player walks below it first, a tile a tick.
+      player.getMovementQueue().addSteps(here.getY() < PIPE_FOOT[1] ? new Location(here.getX(), PIPE_FOOT[1], 0) : tile(PIPE_FOOT));
+      Scenes.later(player, 1, approach);
+    };
+    Scenes.later(player, 1, approach);
+    return true;
+  }
+
+  /** A click on the way to the pipe is ignored: live's script has the player meanwhile. */
+  function holdPipeClimb(input) {
+    if (climbing.has(input.player)) input.handled = true;
+  }
+
+  function squeezeUpPipe(player) {
     const text = "You climb up through the sewer pipe.";
     const from = tile(PIPE_FOOT);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -977,22 +1281,19 @@ module.exports = function registerPlagueCityQuest(api) {
     player.setForceMovement(new ForceMovement(from, new Location(0, PIPE_INSIDE[1] - PIPE_FOOT[1], 0), 30, 126, 2, PIPE_SQUEEZE_ANIMATION));
     player.performAnimation(new Animation(PIPE_SQUEEZE_ANIMATION, 30));
     sound(player, SQUEEZE_SOUND);
-    const inPipe = aboard(player);
-    later(player, 1, () => {
+    crossingStep(player, 1, PIPE_INSIDE, () => {
       player.setForceMovement?.(null);
       fadeOut(player);
-      statement(player, text);
-    });
-    later(player, 6, () => {
-      if (!inPipe()) return stayed(player);
-      player.moveTo(tile(WEST_ARDOUGNE_MANHOLE_EXIT));
-      if (!manholeOpen()) setManhole(true);
-      sound(player, MANHOLE_OPEN_SOUND);
-      fadeIn(player);
-      statement(player, text);
-      player.getMovementQueue().setBlockMovement(false);
-    });
-    return true;
+      heldStatement(player, text);
+      crossingStep(player, 5, PIPE_INSIDE, () => {
+        player.moveTo(tile(WEST_ARDOUGNE_MANHOLE_EXIT));
+        if (!manholeOpen()) setManhole(true);
+        sound(player, MANHOLE_OPEN_SOUND);
+        fadeIn(player);
+        statement(player, text);
+        player.getMovementQueue().setBlockMovement(false);
+      });
+    }, { dark: false }); // the fade comes with the box
   }
 
   /**
@@ -1030,7 +1331,8 @@ module.exports = function registerPlagueCityQuest(api) {
     }
   }
 
-  /** Ticks 332-336 (and 857-861): the reach down, the box and fade, the sewer three ticks later. */
+  /** Six public recordings (4d03aefa t1432-1436): the reach down with the fade and a box that waits, the sewer three
+   * ticks later, and the fade back in with the box's continue the tick after that. */
   function climbDownManhole(event) {
     if (!at(event.location, MANHOLE_TILE[0], MANHOLE_TILE[1])) return false;
     const { player } = event;
@@ -1038,21 +1340,24 @@ module.exports = function registerPlagueCityQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MANHOLE_CLIMB_ANIMATION));
     fadeOut(player);
-    statement(player, text);
-    later(player, 3, () => {
-      if (died(player)) return stayed(player);
+    heldStatement(player, text);
+    const { x, y, z } = tileOf(player);
+    crossingStep(player, 3, [x, y, z], () => {
       player.moveTo(tile(MANHOLE_LANDING));
-      fadeIn(player);
-      statement(player, text);
-      player.getMovementQueue().setBlockMovement(false);
+      arrive(player, MANHOLE_LANDING, text);
     });
     return true;
   }
 
-  /** Ticks 877-878: the reach, then Edmond's garden a tick later with a filterable message. */
+  /**
+   * The reach, then Edmond's garden a tick later with a filterable message. Five public recordings have the arrive
+   * delay (4d03aefa t1455-1458); b5689ba0 t1820-1823, clicked once there, has none.
+   */
   function climbMudPile(event) {
     if (event.objectId !== ObjectIdentifiers.MUD_PILE_2 || !at(event.location, 2519, 9759)) return false;
-    climbTo(event.player, MUD_PILE_TOP, "You climb up the mud pile.");
+    ArriveDelay.afterArrival(api.core, event.player, () => {
+      if (present(event.player)) climbTo(event.player, MUD_PILE_TOP, "You climb up the mud pile.");
+    });
     return true;
   }
 
@@ -1066,9 +1371,11 @@ module.exports = function registerPlagueCityQuest(api) {
   function climbTo(player, destination, message) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MUD_PILE_CLIMB_ANIMATION));
-    later(player, 1, () => {
+    const { x, y, z } = tileOf(player);
+    Scenes.later(player, 1, () => {
+      if (player.isTeleportingReturn()) return;
       player.getMovementQueue().setBlockMovement(false);
-      if (died(player)) return;
+      if (!present(player) || !at(player.getLocation(), x, y, z)) return;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
       player.moveTo(tile(destination));
     });
@@ -1131,7 +1438,8 @@ module.exports = function registerPlagueCityQuest(api) {
    * has started its own rule keeps it on, to that quest's end, so only one quest answers.
    */
   function maskMustStay(player) {
-    return wearingGasMask(player) && inWestArdougne(player.getLocation()) && !biohazardStarted(player);
+    const here = player.getLocation();
+    return wearingGasMask(player) && ((inWestArdougne(here) && !biohazardStarted(player)) || at(here, ...PIPE_INSIDE));
   }
 
   function keepMaskOn(event) {
@@ -1159,11 +1467,13 @@ module.exports = function registerPlagueCityQuest(api) {
     sender.sendVarbit(VARBIT_CAN_SEE_EDMOND_UP_TOP, stage >= STAGE_TUNNEL_OPEN && stage < STAGE_FREED_ELENA ? 1 : 0);
     sender.sendVarbit(VARBIT_ELENA_AT_HOME, stage >= STAGE_FREED_ELENA ? 1 : 0);
     sender.sendVarbit(VARBIT_CHECKED_GRILL, player.getAttribute(GRILL_CHECKED_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_PIPE, stage >= STAGE_PIPE_OPEN ? 2 : stage >= STAGE_ROPE_TIED ? 1 : 0);
+    if (!tying.has(player)) sender.sendVarbit(VARBIT_PIPE, stage >= STAGE_PIPE_OPEN ? 2 : stage >= STAGE_ROPE_TIED ? 1 : 0);
     sender.sendVarbit(VARBIT_KEY_ASKED, player.getAttribute(KEY_ASKED_ATTRIBUTE) ? 1 : 0);
   }
 
   function handleLogin({ player }) {
+    // One who logged out halfway up the pipe is below it again.
+    if (at(player.getLocation(), ...PIPE_INSIDE)) player.moveTo(tile(PIPE_FOOT));
     syncObjects({ player });
     refreshQuestList(player);
   }
@@ -1171,6 +1481,7 @@ module.exports = function registerPlagueCityQuest(api) {
   /**
    * Wiki (Ardougne teleport scroll): reading it after the quest teaches the Ardougne Teleport spell and uses the
    * scroll up; any further scroll "will explode on use, converting into ashes" (no line is given for that).
+   * Six public recordings (4d03aefa t1491): an item box with the scroll, and its sound, on the click's tick.
    */
   function readScroll(event) {
     const { player, item, slot } = event;
@@ -1185,7 +1496,9 @@ module.exports = function registerPlagueCityQuest(api) {
     }
     inventory.deleteAtSlot(slot, 1);
     quest.setStage(player, STAGE_READ_SCROLL);
-    player.sendMessage("You memorise what is written on the scroll. You can now use the Ardougne Teleport Spell.");
+    player.getPacketSender().sendInterfaceRemoval();
+    sound(player, MEMORISE_SOUND);
+    itemBox(player, ARDOUGNE_SCROLL_ITEM_ID, "You memorise what is written on the scroll. You can now use the Ardougne Teleport Spell.");
     refreshQuestList(player);
     return true;
   }
@@ -1201,6 +1514,9 @@ module.exports = function registerPlagueCityQuest(api) {
     rewardItemId: ARDOUGNE_SCROLL_ITEM_ID,
     // Tick 883: the scroll shows the gas mask and lists "An Ardougne Teleport Scroll".
     scrollItemId: GAS_MASK_ITEM_ID,
+    scrollItemZoom: SCROLL_MASK_ZOOM,
+    scrollItemPosition: SCROLL_MASK_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     rewardItemLabel: "An Ardougne Teleport Scroll",
     buildJournal,
     onReward: grantReward,
@@ -1218,21 +1534,27 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onBeforeObjectInteraction(manholeCover);
   api.onObjectInteraction("Mud pile", { Climb: climbMudPile });
   api.onObjectInteraction("Dug hole", { "Climb-down": climbDownHole });
+  api.onCustomEvent("player:world-input", holdPipeClimb);
   api.onObjectInteraction("Stairs", { "Walk-up": walkStairs, "Walk-down": walkStairs });
   api.onObjectInteraction("Spooky stairs", { "Walk-up": walkStairs, "Walk-down": walkStairs });
   api.onObjectInteraction("Cupboard", { Open: cupboard, Close: cupboard, Search: cupboard });
   api.onObjectInteraction("Barrel", { Search: searchBarrel });
   api.onItemOnObject(handleItemOnObject);
+  api.onCustomEvent("player:world-input", holdGrillClicks);
   api.onItemOnNpc(useCure);
+  api.onCustomEvent("npc-dialogue:line", skipSaidGrowl);
   api.onCanEquip(keepMaskOn);
   api.onCanUnequip(keepMaskOnUnequip);
   api.onBeforeNpcInteraction(elenaThroughTheWall);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startOnLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction("Ardougne teleport scroll", { Read: readScroll });
+  api.onCustomEvent("interface:closed", sayLastWords);
   api.onPlayerLogin(handleLogin);
+  ArriveDelay.ignoreInputWhenDue(api);
 };

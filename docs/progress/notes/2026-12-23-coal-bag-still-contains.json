@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Mining",
+  "note": "2026-12-23, branch fix/skilling-message-lines: Empty on a coal bag that keeps some coal says \"The coal bag still contains one piece of coal.\", as recorded on rsprox.com (74bcbb87 t506); several pieces are worded as the RuneLite Coal Bag plugin reads them. Verified by server/tests/storage-items.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/storage/CoalBag.StorageItems.js",
+    "server/tests/storage-items.test.cjs"
+  ]
+}

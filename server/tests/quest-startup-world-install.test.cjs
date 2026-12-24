@@ -92,7 +92,8 @@ test('PryingTimes places no crate over sea charting\'s Pry-open drink crate (#75
 test('EyesOfGlouphrie uses the cache map machine and exchanger instead of startup objects', () => {
   const { api, hooks } = capturingApi();
   assert.equal(countRegistrations(() => require('../plugins/quests/quests/EyesOfGlouphrie.Quest')(api)), 0);
-  assert.equal(hooks.onServerStartup?.length ?? 0, 0, 'no startup hook is left to add duplicate locs');
+  assert.deepEqual((hooks.onServerStartup ?? []).map((hook) => hook.name), ['inheritCombat'],
+    'the one startup hook gives the creatures their combat fields: none is left to add duplicate locs');
 
   const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
   const { Location } = require('../dist/game/model/Location');

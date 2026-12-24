@@ -10,7 +10,7 @@
     "cabbage": { "seq": "teleport_cabbage_human", "spotanim": "teleport_cabbage" }
   },
   "destinations": {
-    "kandarin-monastery": { "tile": [2607, 3221, 0], "radius": 2, "cast": "monastery" },
+    "kandarin-monastery": { "tile": [2606, 3221, 0], "radius": 2, "cast": "monastery" },
     "ardougne-farm": { "tile": [2665, 3375, 0], "radius": 2, "cast": "farm" },
     "gem-mine": { "tile": [2840, 9387, 0], "radius": 2, "cast": "clap" },
     "slayer-master": { "tile": [2869, 2982, 1], "radius": 1, "cast": "clap" },
@@ -19,13 +19,13 @@
     "burgh-de-rott": { "tile": [3482, 3230, 0], "radius": 2, "cast": "slime" },
     "rellekka": { "tile": [2645, 3672, 0], "radius": 2, "cast": "standard" },
     "nardah": { "tile": [3420, 2918, 0], "radius": 3, "cast": "nardah" },
-    "nardah-shrine": { "tile": [3426, 2928, 0], "radius": 2, "cast": "nardah" },
+    "nardah-shrine": { "tile": [3426, 2927, 0], "radius": 2, "cast": "nardah" },
     "kalphite-cave": { "tile": [3322, 3122, 0], "radius": 0, "cast": "nardah" },
     "sherlock": { "tile": [2733, 3415, 0], "radius": 2, "cast": "standard" },
     "piscatoris": { "tile": [2332, 3681, 0], "radius": 3, "cast": "standard" },
     "cabbage-patch": { "tile": [3052, 3291, 0], "radius": 4, "cast": "cabbage" },
     "kourend-woodland": { "tile": [1555, 3456, 0], "radius": 2, "cast": "standard" },
-    "mount-karuulm": { "tile": [1311, 3796, 0], "radius": 1, "cast": "standard" }
+    "mount-karuulm": { "tile": [1311, 3796, 0], "area": [1310, 3795, 1312, 3804], "cast": "standard" }
   },
   "limits": {
     "ardougne-farm": { "label": "Ardougne Farm", "varbit": null },
@@ -43,6 +43,7 @@
     {
       "name": "Ardougne cloak",
       "objs": ["ardy_cape_easy", "ardy_cape_medium", "ardy_cape_hard", "ardy_cape_elite"],
+      "variants": { "skillcape_max_ardy": 3 },
       "teleports": [
         { "options": ["Monastery Teleport", "Kandarin Monastery"], "to": "kandarin-monastery" },
         { "options": ["Farm Teleport", "Ardougne Farm"], "to": "ardougne-farm", "limit": "ardougne-farm", "perDay": [0, 3, 5, null] }

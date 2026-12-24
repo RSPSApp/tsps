@@ -342,7 +342,8 @@ module.exports = {
       if (!yellMessage.length) {
         return true;
       }
-      if (Misc.blockedWord(yellMessage)) {
+      // As in the chats: read without its brackets, and shown as typed.
+      if (Misc.blockedWord(yellMessage.replace(/[<>]/g, ""))) {
         return true;
       }
 
@@ -350,7 +351,7 @@ module.exports = {
         .map((icon) => `<img=${icon}>`)
         .join("");
       const prefix = yellPrefix(player);
-      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${yellMessage}</col>`.trim();
+      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${Misc.escapeTags(yellMessage)}</col>`.trim();
       World.getPlayers().forEach((p) => p?.sendMessage(yell));
 
       const delaySeconds = yellDelaySeconds(player);

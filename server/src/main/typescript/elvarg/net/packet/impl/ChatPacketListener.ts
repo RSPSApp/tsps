@@ -30,13 +30,14 @@ export class ChatPacketListener {
   /** [style] is the colour and effect the speaker typed, sent with each copy of the message. */
   public static handleText(player: any, value: string, autoChat = false, style?: ChatStyle): void {
     const raw = String(value ?? "");
-    const command = raw.replace(/[<>]/g, "").trim().slice(0, 80);
+    // The chatbox takes 80 characters as typed; escaping comes after the cut, so a "<" counts once.
+    const typed = Misc.typedText(raw, 80);
+    const command = Misc.typedText(raw.replace(/[<>]/g, ""), 80);
     if (command.startsWith("::")) {
-      CommandPacketListener.execute(player, command.slice(2));
+      // A yell is chat, so its text keeps its brackets. Every other command is read without them.
+      CommandPacketListener.execute(player, (/^::yell /i.test(typed) ? typed : command).slice(2));
       return;
     }
-    // The chatbox takes 80 characters as typed; escaping comes after the cut, so a "<" counts once.
-    const typed = raw.trim().slice(0, 80);
     if (!ChatPacketListener.allowChat(player, typed)) return;
     // Let plugins observe or intercept public chat (e.g. NPC dialogue
     // systems). A plugin that marks the event handled suppresses the broadcast.

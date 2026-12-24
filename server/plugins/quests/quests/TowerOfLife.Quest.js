@@ -33,8 +33,8 @@ const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
-    Animation, Bank, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
-    ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
+    Animation, Area, Bank, Boundary, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location,
+    NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
@@ -1086,6 +1086,33 @@ module.exports = function registerTowerOfLifeQuest(api) {
     });
   }
 
+  /** The tower's floors above the ground, their music the quest's (the ground floor's is the yard's own). */
+  const UPPER_FLOORS = { minX: 2636, maxX: 2662, minY: 3205, maxY: 3235, planes: [1, 2, 3] };
+  const TRACK = Object.freeze({ MAGIC_MAGIC_MAGIC: 235, CREATURE_CRUELTY: 234, WORK_WORK_WORK: 237 });
+
+  /**
+   * What plays upstairs: Magic Magic Magic until the climb to the creation, Creature Cruelty from it, and the yard's own
+   * once the Homunculus's mind is in order (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2486, 2620), after the
+   * quest too (Wiki: Work Work Work). Before the way in nobody gets upstairs.
+   */
+  function towerTrack(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE.ENTERED) return null;
+    if (stage >= STAGE.MIND_FIXED) return TRACK.WORK_WORK_WORK;
+    return stage >= STAGE.CREATED || Scenes.isPlaying(player) ? TRACK.CREATURE_CRUELTY : TRACK.MAGIC_MAGIC_MAGIC;
+  }
+
+  class UpperFloorsArea extends Area {
+    getMusicTrack(player) {
+      return towerTrack(player);
+    }
+  }
+
+  function upperFloorsArea() {
+    const { minX, maxX, minY, maxY, planes } = UPPER_FLOORS;
+    return new UpperFloorsArea(planes.map((plane) => new Boundary(minX, maxX, minY, maxY, plane)));
+  }
+
   // ---------------------------------------------------------------------------
   // Journal (the capture's pages to tol_prog 11; ours after)
   // ---------------------------------------------------------------------------
@@ -1292,6 +1319,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("npc-dialogue:line", noFingersAsked);
   // A scene ends from its last line's continue, so no other click closes one.
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
+  api.registerArea(upperFloorsArea());
   api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
   api.onCustomEvent("thieving:looted", bootsLooted);
   api.onObjectInteraction("Pressure machine", { Fix: handleMachineFix });

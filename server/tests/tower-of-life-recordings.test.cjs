@@ -203,6 +203,7 @@ test("the first way in speaks on the tick the door opens, and the line stays up 
 });
 
 const TOP_LADDER = 17974, TOP_LADDER_TILE = [2647, 3221];
+const MAGIC_MAGIC_MAGIC = 235, CREATURE_CRUELTY = 234;
 const CRY_SOUND = 3424, HOMUNCULUS = 3589, HOMUNCULUS_FREE = 3590;
 const FADE_GROUP = 174, FADE_SCRIPT = 948;
 const MACHINE_WORKS = 2;
@@ -305,4 +306,30 @@ test("the Homunculus is heard in its cage (2502, 2507, 2545)", async (t) => {
     else h.tick(f);
   }
   assert.deepEqual(heard, ["Leeet mwwe free. Argyyghh.", "Lieees. Grahhh", "No so sure it is easy to do. No one canna 'elp. Arghhh."]);
+});
+
+test("upstairs plays Magic Magic Magic, Creature Cruelty from the climb and the yard's own once the mind is fixed (979-2620)", async (t) => {
+  const f = builder(t, 8, { at: [2651, 3220, 2] });
+  const sent = watchScene(f);
+  const heardAt = (stage, tile) => {
+    if (stage !== h.stage(f)) h.quest().setStage(f.player, stage);
+    f.player.setLocation(new h.core.Location(...tile));
+    h.ticks(f, 2);
+    return f.player.getSession().lastMusicTrack;
+  };
+  const FIRST = [2653, 3218, 1], SECOND = [2651, 3220, 2], TOP = [2648, 3221, 3];
+  assert.deepEqual([heardAt(8, SECOND), heardAt(8, FIRST), heardAt(10, SECOND)], [235, 235, 235]);
+  assert.equal(valuesOf(sent, "song").includes(CREATURE_CRUELTY), false);
+  assert.ok(valuesOf(sent, "song").includes(MAGIC_MAGIC_MAGIC));
+  sent.length = 0;
+  h.quest().setStage(f.player, 10);
+  f.player.setLocation(new h.core.Location(2646, 3221, 2));
+  h.tick(f);
+  await h.clickObject(f, TOP_LADDER, TOP_LADDER_TILE);
+  await readTo(f, "They've run away. I must go confront those alchemists downstairs.");
+  await h.continueLine(f);
+  assert.deepEqual(valuesOf(sent, "song"), [CREATURE_CRUELTY]);
+  assert.deepEqual([heardAt(11, SECOND), heardAt(12, FIRST), heardAt(14, TOP), heardAt(16, FIRST)], [234, 234, 234, 237]);
+  // After the quest: Wiki, Work Work Work.
+  assert.deepEqual([heardAt(18, SECOND), heardAt(18, FIRST)], [237, 237]);
 });

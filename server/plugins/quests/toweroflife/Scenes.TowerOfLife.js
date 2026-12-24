@@ -54,6 +54,8 @@ const GFX = Object.freeze({ ENERGY: 736, MAGIC: 1026 });
 const SOUND = Object.freeze({ APPEAR: 3422, CRY: 3424, EXPLOSIONS: 3428, BREAK_CAGE: 3418, BOO: 3423 });
 const VARBIT_CAGE_STATE = 3354; // tol_cage_state
 const VARBIT_HOMONC_PRES = 3359; // tol_homonc_pres
+/** Plays from the climb on (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2159). */
+const CREATURE_CRUELTY_TRACK = 234;
 const CREATION_VARIANT = "finished-work-going-to-the-top-of-the-tower";
 
 /** The Homunculus's first cry: over its head two ticks after "Beautiful." is continued, the talk going on four later (2251-2257). */
@@ -137,7 +139,7 @@ function createScenes(api, ctx) {
     Scenes.fade(player, true);
     Scenes.later(player, 5, () => {
       if (playing.get(player) !== state) return;
-      state.scene = Scenes.open(player, "creation", TOP_FLOOR_BOUNDS, {}, { instance: TOWER, at: TOP_FLOOR_ARRIVAL, exit: TOP_FLOOR_EXIT });
+      state.scene = Scenes.open(player, "creation", TOP_FLOOR_BOUNDS, { musicTrack: CREATURE_CRUELTY_TRACK }, { instance: TOWER, at: TOP_FLOOR_ARRIVAL, exit: TOP_FLOOR_EXIT });
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
       Scenes.face(player, CAGE_TILE);

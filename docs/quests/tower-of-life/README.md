@@ -150,6 +150,14 @@ Flee's (9032-9035, 9290-9296), the user's TowerOfLife.bin before the scare's (33
 The Homunculus's first cry comes over its head two ticks after "Beautiful." is continued, and the talk goes on four
 after it (2251-2257); on "Oh no..." it takes its form out of the cage, 3590 (2339).
 
+## Music
+
+The tower's floors above the ground play Magic Magic Magic (235) from the first way in, Creature Cruelty (234), which
+the climb to the creation unlocks, from that climb on, and the yard's Work Work Work (237) once the mind is in order
+(rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2486 and 2620; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7237-7249, 7261-7575 and
+7682). After the quest they still play Work Work Work (Wiki: Work Work Work); its exception, another track after a login
+upstairs or a loop, is not built.
+
 ## The Homunculus
 
 - Caged, it is heard (sound 3424) with "Leeet mwwe free...", "Lieees..." and "No so sure it is easy to do..."

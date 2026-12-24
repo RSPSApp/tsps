@@ -1,5 +1,5 @@
 // node --test tests/akd-shack-crates.test.cjs   (after yarn build)
-// A Kingdom Divided, the shack by the Farming Guild, against rsprox 243/970867 (ticks 6822-6845). The tatty note under the
+// A Kingdom Divided, the shack by the Farming Guild, against rsprox 243/970867 (ticks 6822-6845 and 8382-8396). The tatty note under the
 // bed is a clue the quest never asks for: Quest Helper goes straight to the crates.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
@@ -14,6 +14,8 @@ after(h.teardown);
 const actor = (t, stage = 78) => h.actor(t, { stage, at: SHACK });
 const y = (f) => f.player.getLocation().getY();
 
+const descentMessages = (f) => f.messages.filter((m) => m.text.startsWith("You climb")).map(({ type, text }) => [type, text]);
+
 test("the crates lead to the basement without a look under the bed", async (t) => {
   const f = actor(t);
   await h.clickObject(f, ...CRATES);
@@ -21,6 +23,16 @@ test("the crates lead to the basement without a look under the bed", async (t) =
   await h.choose(f, "Climb through it.");
   assert.ok(y(f) > 10000);
   assert.equal(h.stage(f), 82);
+  assert.deepEqual(descentMessages(f), []);
+});
+
+test("after the research notes the crates lead straight to Fullore", async (t) => {
+  const f = actor(t, 106);
+  await h.clickObject(f, ...CRATES);
+  assert.ok(y(f) > 10000);
+  assert.equal(h.stage(f), 106);
+  assert.deepEqual(descentMessages(f), [[h.core.ChatType.SPAM, "You climb through the hidden trapdoor."]]);
+  assert.deepEqual(h.shown(f), { who: "Commander Fullore", text: "You're back.", npcId: 10923 });
 });
 
 test("Leave it alone keeps the player in the shack", async (t) => {

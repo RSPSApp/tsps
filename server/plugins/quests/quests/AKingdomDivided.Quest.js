@@ -1985,18 +1985,22 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function enterRoseBasement(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) {
+    const returning = stage >= STAGE_NOTES_READ && stage < STAGE_HOUSES;
+    if (!returning && (stage < STAGE_SHACK || stage >= STAGE_ORSON)) {
       player.sendMessage("The trapdoor is locked.");
       return;
     }
     player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
-    if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
-    player.sendMessage("You climb down into the basement beneath the shack.");
-    if (stageOf(player) < STAGE_ORSON) {
-      // The sleeping-princess cutscene; interrupted attempts can re-inspect the
-      // crates until Orson has been revealed (the I2Qmi5 action sets 84).
-      play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+    if (returning) {
+      // Only the return has a filtered descent message (rsprox 243/970867 ticks 8382-8396).
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
+      const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
+      play(player, fullore, fulloreVariant(player, fullore));
+      return;
     }
+    if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
+    // Interrupted attempts can re-inspect the crates until Orson has been revealed (I2Qmi5 sets 84).
+    play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
   }
 
   function openTempleDoor(player) {

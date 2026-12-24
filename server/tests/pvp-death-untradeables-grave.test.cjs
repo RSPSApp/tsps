@@ -197,3 +197,10 @@ test("the screen shows an emblem as deleted when the death destroys it", (t) => 
     assert.deepEqual([death.held, death.grave, death.loot], [[], [], toggles.length > 0 ? [TIER_3 - 1] : []]);
   }
 });
+
+test("in the Revenant Caves a bot's death to nobody makes a grave and leaves nothing on the floor", (t) => {
+  const bot = actor(t, CAVES);
+  bot.setPlayerBot(true);
+  const death = die(t, bot, [I.ABYSSAL_WHIP, I.GHOSTSPEAK_AMULET], { byPlayer: false });
+  assert.deepEqual([death.grave, death.own], [sorted([I.ABYSSAL_WHIP, I.GHOSTSPEAK_AMULET]), []]);
+});

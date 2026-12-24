@@ -1,0 +1,9 @@
+{
+  "item": "Weapons & equipment/Maces",
+  "note": "2026-12-24, branch feat/ursine-chainmace-bear-down: the Ursine chainmace has its special attack, Bear Down: 50% energy, only with ether in the mace, doubled accuracy against slash defence, a blow a tick later than an ordinary swing, then five hits of 4 two ticks apart; a player also loses 20 Agility levels and cannot run (\"Your bleeding prevents you from running!\") until the bleed is over. Animation, graphic, sounds, ticks and the line are from rsprox 4095 (the struck player's client) and 4096 (the attacker's); the rest from the Wiki. Verified by server/tests/ursine-chainmace-special.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/specials/UrsineChainmace.SpecialAttack.js",
+    "server/plugins/items/RevenantWeapons.plugin.js",
+    "server/tests/ursine-chainmace-special.test.cjs"
+  ]
+}

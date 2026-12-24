@@ -565,6 +565,91 @@ test("raw Karambwanji loads each empty vessel 2 ticks apart, with no message (lo
   assert.deepEqual(messages(f).filter((m) => !m.startsWith("You have unlocked a new music track")), []);
 });
 
+// Wiki (Karambwan vessel, rev 15361867): "To fish using a karambwan vessel, players must first learn from Lubufu", and
+// the quest page once he hands the vessel over: "You can now catch raw karambwan". The refusal's words are ours.
+const KARAMBWAN_SPOT = [2899, 3119, 0];
+const BY_KARAMBWAN_SPOT = [2900, 3119, 0];
+const LUBUFUS_SPOT = [2768, 3165, 0];
+const BY_LUBUFUS_SPOT = [2768, 3166, 0];
+const UNTAUGHT = "You need to learn from Lubufu how to fish for Karambwan first.";
+const LOWERED = "You lower the Karambwan vessel.";
+async function fishKarambwan(t, { fishing = 65, lubufus = false, ...options }) {
+  const f = actor(t, { at: lubufus ? BY_LUBUFUS_SPOT : BY_KARAMBWAN_SPOT, items: [[I.KARAMBWAN_VESSEL, 1], [I.RAW_KARAMBWANJI, 5]], ...options });
+  await clickSpot(f, { fishing, lubufus });
+  return f;
+}
+async function clickSpot(f, { fishing = 65, lubufus = false } = {}) {
+  const { FISHING_SPOT_60, FISHING_SPOT_62 } = h.core.NpcIdentifiers;
+  f.player.getSkillManager().setMaxLevels(S.FISHING, fishing);
+  f.player.getSkillManager().setCurrentLevel(S.FISHING, fishing, false);
+  const spot = lubufus ? h.spawn(f, FISHING_SPOT_62, LUBUFUS_SPOT) : h.spawn(f, FISHING_SPOT_60, KARAMBWAN_SPOT);
+  h.tick(f);
+  await h.dispatch(f, { type: "npc_option", index: spot.getIndex(), clickType: 1 });
+  h.ticks(f, 6);
+}
+
+for (const [who, state] of [["a stranger", 0], ["one who brought the 20 Karambwanji", 25], ["one who turned the apprenticeship down", 28]]) {
+  test(`Karambwan fishing: ${who} is refused, whoever's vessel it is (Wiki)`, async (t) => {
+    const f = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: state } });
+    assert.ok(messages(f).includes(UNTAUGHT));
+    assert.ok(!messages(f).includes(LOWERED));
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5, "no bait used");
+    assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+  });
+}
+
+test("Karambwan fishing: Lubufu's apprentice fishes while the quest still runs, and so does anybody who has completed it (Wiki)", async (t) => {
+  const apprentice = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: 31 } });
+  assert.ok(messages(apprentice).includes(LOWERED));
+  assert.ok(!messages(apprentice).includes(UNTAUGHT));
+  const complete = await fishKarambwan(t, { stage: 6 });
+  assert.ok(messages(complete).includes(LOWERED), "a quest completed without his talk");
+});
+
+// Wiki, Transcript:Tai Bwo Wannai Trio (rev 15404225), "Talking to Lubufu after refusing to be his apprentice": "Yes!" is "same as above".
+test("Lubufu: \"Yes!\" after turning the apprenticeship down is his first offer's: the lesson, the vessel, and karambwan (Wiki)", async (t) => {
+  const f = actor(t, { at: BY_LUBUFU, stage: 3, items: [[I.RAW_KARAMBWANJI, 5]], attributes: { [STATE.LUBUFU]: 25 } });
+  const lub = h.spawn(f, h.core.NpcIdentifiers.LUBUFU, LUBUFU);
+  const ask = "What do you use to catch Karambwan?";
+  for (let i = 0; i < 2; i++) await converse(f, () => h.talk(f, lub), [ask]);
+  await converse(f, () => h.talk(f, lub), [ask, "No."]);
+  assert.equal(f.player.getAttribute(STATE.LUBUFU), 28, "turned down");
+  const fishing = xp(f, S.FISHING);
+  const from = await converse(f, () => h.talk(f, lub), ["Yes!"]);
+  const lines = said(f, from);
+  assert.ok(lines.includes("Lubufu teaches you a new fishing technique."), JSON.stringify(lines));
+  assert.ok(!lines.includes("Ok, I'll do it."), "not Timfraku's");
+  assert.equal(f.player.getAttribute(STATE.LUBUFU), 31);
+  assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+  assert.equal(xp(f, S.FISHING) - fishing, 1500);
+  f.player.moveTo(new h.core.Location(...BY_LUBUFUS_SPOT));
+  await clickSpot(f, { lubufus: true });
+  assert.ok(messages(f).includes(LOWERED), "he practises on Lubufu's own spot");
+});
+
+// Wiki, Transcript:Lubufu (rev 15137146), "Interacting with his fishing spot".
+for (const [who, value, state] of [["a stranger", 0, 0], ["one who brought the 20 Karambwanji", 3, 25], ["one who turned the apprenticeship down", 3, 28]]) {
+  test(`Lubufu's own spot: he tells ${who} to keep off, at any Fishing level (Wiki)`, async (t) => {
+    const f = await fishKarambwan(t, { lubufus: true, fishing: value ? 65 : 1, stage: value, attributes: { [STATE.LUBUFU]: state } });
+    assert.deepEqual(h.shown(f)?.text, "Keep off my fishing spot, whippersnapper!");
+    assert.deepEqual(messages(f).filter((m) => m === UNTAUGHT || m === LOWERED || m.includes("Fishing level")), [], "his line alone");
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5, "no bait used");
+    await h.continueLine(f);
+    h.tick(f);
+    assert.equal(h.shown(f), null, "and that is all he says");
+  });
+}
+
+// Wiki (Karambwan vessel): "After finishing the quest, the spot beside him becomes inaccessible". The words are ours.
+test("Lubufu's own spot: closed once the quest is complete, to his apprentice too (Wiki)", async (t) => {
+  for (const state of [0, 31]) {
+    const f = await fishKarambwan(t, { lubufus: true, stage: 6, attributes: { [STATE.LUBUFU]: state } });
+    assert.ok(messages(f).includes("Lubufu won't let you fish here any more."));
+    assert.ok(!messages(f).includes(LOWERED));
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5);
+  }
+});
+
 test("the pastes: poisonous Karambwan paste poisons a spear, raw paste doesn't; seaweed in the skin (ticks 7004, 7331; Wiki)", async (t) => {
   const f = actor(t, { at: BONES_TILE, items: [[I.KARAMBWAN_PASTE_2, 1], [I.KARAMBWAN_PASTE, 1], [I.IRON_SPEAR, 2], [I.SEAWEED, 1], [I.MONKEY_SKIN, 1]] });
   await combine(f, I.KARAMBWAN_PASTE_2, I.IRON_SPEAR);

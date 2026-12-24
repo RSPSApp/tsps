@@ -300,10 +300,20 @@ Ticks from the rift opening:
     Rune, pure or daeyalt essence crafts as plain Runecraft.
   - Cell tiers (Wiki): weak at air, mind and body; medium at water, cosmic and chaos; strong at
     earth, nature and law; overcharged at fire, death and blood.
-  - Portal talismans (Wiki): 1/250 an essence unless Toggle-talisman turned them off, and they
-    stack past one (capture 566); "You
-    discover a strange talisman during the runecrafting process!" (Leagues capture).
-  - Combination runes and polyelemental stones aren't built.
+  - Portal talismans (Wiki): 1/250 an essence (more with a lantern, below) unless Toggle-talisman
+    turned them off, and they stack past one (capture 566); "You discover a strange talisman during
+    the runecrafting process!" (Leagues capture).
+  - Ours: a pack without room for the charged cell or the talisman gets neither, and keeps its
+    uncharged cell.
+- **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
+  catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
+  with guardian essence before any other.
+  - Each essence that binds gives a polyelemental stone, at the Cosmic Altar a polycatalytic one,
+    besides its rune ("Only if successfully crafted a rune", in the Wiki's recipes). The Raiments of the Eye and the lantern add runes, not stones.
+  - The altar decides the cell and the portal talisman, as for its own rune.
+  - Ours: nothing charged when none
+    binds, and the talisman's chance for each essence used. No recording on rsprox.net or rsprox.com
+    was found that shows one crafted.
 - **Portal talisman on its Guardian (Wiki):** enters even while the Guardian is dormant. It's
   used up unless the Guardian is active: "The portal talisman shatters and you find yourself at
   the altar it originated from." (captured). Enter on a dormant Guardian does the same when its
@@ -317,6 +327,20 @@ Ticks from the rift opening:
 - **Abyssal lantern bonus runes:** a guardian essence craft asks Runecrafting for them
   (`runecrafting:lantern-bonus`); "Your lantern gets you a bonus rune." comes before the cell's line
   (rsprox local 1002458 tick 561). The numbers are in [runecrafting.md](runecrafting.md#abyssal-lantern).
+- **Abyssal lantern, the other logs** (`runecrafting:lantern-rift`; Wiki: Abyssal lantern), worn or carried:
+  - Normal and coloured logs 10% and maple 20% more portal talismans: 1/225 and 1/200 an essence.
+    Mod Ash: "That's buffed to 1/200 for the 20% boost"; 1/225 is worked out the same way. A talisman
+    found with one shows its spotanim (2097 to 2102 normal and coloured, 2105 maple) in place of the
+    altar's: "every time your Abyssal Lantern gives you a benefit" (Wiki, 8 June 2022), and rsprox.com
+    4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704 for the craft. Ours: any talisman found counts, not
+    only the lantern's share.
+  - Oak and redwood a 5% and yew a 10% chance to double a gain of energy, and as much
+    more energy a game: 1,260 and 1,320 instead of 1,200 in all. The 1,000 a kind stays. Recorded for
+    stones and cells; that repairs double too is ours, from the Wiki's "for an action".
+  - The two kinds double apart: in 26 normal-world recordings on rsprox.com, cells that pay 9 and 9
+    paid 18 and 9 seven times and 9 and 18 four times. The lantern's spotanim (2103 oak, 2106 yew,
+    2109 redwood) plays on the player on that tick, without a line or sound
+    (1190ec109c664e2ba5345c9832584a08 tick 2795, 29cc2cad91574fd5bd67d21fd0ad7532 tick 3105).
 - **Power-up on the Great Guardian (rev 241):**
   - Two ticks after the click: anim `human_runecraft_walkmerge`, spotanim `runecrafting` (height 92),
     sound 5369 and a `pyramid_waterstrike_travel` projectile to the Guardian (start 25, end 60,
@@ -324,9 +348,8 @@ Ticks from the rift opening:
   - A tick later every stone leaves the inventory, the energy varbit rises and the XP lands:
     5 Runecraft XP a stone (64 stones: 320).
   - Energy is 2 a stone for air, water, fire, nature and body stones (64 -> 128, 61 -> 122,
-    13 -> 26). Twice in the recording, 62-64 law stones gave 4 a stone (256 and 248); the Wiki
-    says 2 for every stone and the stones are the same item, so the plugin gives 2 (3 for
-    polyelemental and polycatalytic, Wiki). Worth a recheck with death or blood stones.
+    13 -> 26), and 3 for polyelemental and polycatalytic ones (Wiki). Twice in the recording, 62-64
+    law stones gave 4 a stone (256 and 248): what a lantern's doubled gain pays (above).
   - Wiki: 1% run energy a stone, plus 1-11% from the special attack bar.
   - Without stones or while it rests, the Guardian's transcript (npc-dialogues.json): "The Great
     Guardian seems to be resting. You should probably not disturb it." (captured), "My power level
@@ -578,8 +601,9 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
     the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
-- **Not built:** the abyssal lantern's talisman chance and energy (points) effects,
-  combination runes and polyelemental stones, and Tamara's barrier lock (themed worlds only).
+- **Not built:** Tamara's barrier lock (themed worlds only), and the spotanim of the lantern's logs that give
+  bonus runes, in place of the altar's. When it shows is unknown: with magic logs on 6 of 6 crafts
+  (rsprox.com 62d9bedf8bd54fbbaffaacedea00ed70 ticks 515 to 749), with redwood on 1 of 17.
 
 ## Existing code it touches
 

@@ -1,0 +1,13 @@
+{
+  "item": "Skills/Runecraft",
+  "note": "2026-12-24, branch feat/sunfire-and-aether-runes: sunfire runes can be made at the five Shrines of Ralos (a fire rune, a sunfire splinter and an essence; level 33, 9 XP, two at 49 and three at 98) and aether runes at the Cosmic Altar (soul runes, an aether catalyst for each rune made and Magic Imbue; level 90, 20 XP), with twisted and scarred extracts, the Raiments of the Eye and the abyssal lantern. Sunfire runes count as fire runes in every spell, give offensive fire spells a minimum hit of 10% of the maximum, are spent for it even with an endless source of fire runes, and make searing pages. The Raiments and the lantern now add to combination runes as well, whose chat lines are the newer recordings' (rsprox.com, rev 243). Sources: Wiki pages Sunfire rune, Aether rune, Twisted extract, Searing page and Maximum magic hit; no recording of either craft was found. Verified by server/tests/sunfire-and-aether-runes.test.cjs, server/tests/sunfire-rune-spells.test.cjs and server/tests/combination-runes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/runecrafting/Sunfire.Runecrafting.js",
+    "server/plugins/skills/runecrafting/Combination.Runecrafting.js",
+    "server/plugins/skills/runecrafting/Shared.Runecrafting.js",
+    "server/plugins/items/SunfireRunes.plugin.js",
+    "server/plugins/items/CombinationRunes.plugin.js",
+    "server/tests/sunfire-and-aether-runes.test.cjs",
+    "server/tests/sunfire-rune-spells.test.cjs"
+  ]
+}

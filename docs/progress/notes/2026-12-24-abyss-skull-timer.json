@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Runecraft",
+  "note": "2026-12-24, branch fix/abyss-skull-timer: the Abyss's skull lasts 10 minutes from leaving the Abyss, however long the player stays, and starts again on the next visit (Wiki, Skull (status)). It ran out on its own inside before. It comes on the landing, not at the click, and without a chat line (rsprox 1636). A logout inside keeps it, a death takes it, a longer skull from a fight is not shortened, and an abyssal bracelet still prevents it. Verified by server/tests/abyss-skull-timer.test.cjs with the Mage's Teleport, a rift, a teleport, a logout and a death. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/Runecrafting.plugin.js",
+    "server/tests/abyss-skull-timer.test.cjs"
+  ]
+}

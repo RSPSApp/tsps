@@ -27,7 +27,7 @@ function start(options = {}) {
   const installed = options.installed ?? path.join(root, "addins", "installed");
   if (!hasAddins(installed)) return null;
   const log = options.log ?? console;
-  const { makePlan, mergeLayers } = require("./plan.cjs");
+  const { makePlan, mergeLayers, refusal } = require("./plan.cjs");
   const plan = () => {
     const made = makePlan(root, { installed, only: options.only });
     made.assets.forEach((asset) => { asset.file = storeOf(asset); });
@@ -58,11 +58,7 @@ function start(options = {}) {
     clientHash: clientHash(current),
     /** The plugin files that addins bring, as [addin, path in main]. */
     plugins: [...current.owners].filter(([target, owner]) => target.endsWith(".plugin.js") && owner.level !== "off").map(([target, owner]) => [owner.addin, target]),
-    /** Leaves the changes of these addins out of the items, NPCs and objects of main. */
-    dropChanges(names) {
-      this.rows.layers = this.rows.layers.filter((layer) => !names.has(layer.addin));
-      this.rows.changed = mergeLayers(this.rows.layers);
-    },
+    ...refusal,
     /** An addin's part didn't start: reported, and the addin is off from the next start. */
     fail: onFailure,
     /** The server is up: a failure from now on doesn't switch an addin off at the next start. */

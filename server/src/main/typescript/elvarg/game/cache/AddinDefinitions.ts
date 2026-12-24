@@ -33,6 +33,7 @@ export function applyAddinDefinitions(): void {
             rows.forEach(checkFields);
             CacheDefinitions.registerCustomDefinitions(rows, `addins:${name}`);
         } catch (error) {
+            addins.dropAdded(name);
             addins.fail(name, error);
         }
     }

@@ -367,7 +367,7 @@ function cacheRows(active, { resolve, ids, claim, allowed, attempt }) {
     const { baseId, fields, statsFrom, stats: own } = baseOf(row, [row]);
     if (!added.has(addin.name)) added.set(addin.name, []);
     added.get(addin.name).push({ kind: row.kind, id: ids.get(row.id), baseId, fields });
-    if (row.kind === "item") stats.push({ id: ids.get(row.id), baseId: statsFrom ?? -1, stats: own });
+    if (row.kind === "item") stats.push({ addin: addin.name, added: true, id: ids.get(row.id), baseId: statsFrom ?? -1, stats: own });
   });
   const changes = active.flatMap((addin) => addin.cache.rows.filter((row) => row.op !== "add").map((row) => ({ addin, row, at: `${ROW_FILES[row.kind]}#${row.id}` })));
   // Turning off or copying over changes the whole row.
@@ -386,12 +386,12 @@ function cacheRows(active, { resolve, ids, claim, allowed, attempt }) {
       const base = attempt(addin, null, () => baseOf(row));
       if (!base) continue;
       Object.assign(layer, { baseId: base.baseId, fields: base.fields });
-      if (row.kind === "item") stats.push({ id: row.id, baseId: base.statsFrom ?? -1, stats: base.stats });
+      if (row.kind === "item") stats.push({ addin: addin.name, id: row.id, baseId: base.statsFrom ?? -1, stats: base.stats });
       continue;
     }
     for (const [field, value] of Object.entries(resolve(row.fields))) if (allowed(`${at}.${field}`, addin)) layer.fields[field] = value;
     const own = Object.entries(resolve(row.stats ?? {})).filter(([field]) => allowed(`${at}.stats.${field}`, addin));
-    if (own.length) stats.push({ id: row.id, baseId: row.id, stats: Object.fromEntries(own) });
+    if (own.length) stats.push({ addin: addin.name, id: row.id, baseId: row.id, stats: Object.fromEntries(own) });
   }
   return { rows: { added, layers, changed: mergeLayers(layers) }, stats };
 }
@@ -410,4 +410,18 @@ function mergeLayers(layers) {
   return [...changed.values()];
 }
 
-module.exports = { makePlan, isReloaded, hashOf, mergeLayers };
+/** What the running engine does when main refuses rows of an addin: neither the rows nor the stats of their items are used. */
+const refusal = {
+  /** Leaves the changes of these addins out of the items, NPCs and objects of main. */
+  dropChanges(names) {
+    this.rows.layers = this.rows.layers.filter((layer) => !names.has(layer.addin));
+    this.rows.changed = mergeLayers(this.rows.layers);
+    this.stats = this.stats.filter((row) => row.added || !names.has(row.addin));
+  },
+  /** Leaves the new items of this addin without stats: an item that main refused doesn't exist. */
+  dropAdded(name) {
+    this.stats = this.stats.filter((row) => !row.added || row.addin !== name);
+  },
+};
+
+module.exports = { makePlan, isReloaded, hashOf, mergeLayers, refusal };

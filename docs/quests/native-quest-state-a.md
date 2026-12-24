@@ -16,7 +16,7 @@ uses the same registration mapping for setStage, login and post-bootstrap replay
 | Curse of Arrav | 2,4,6,8,10,12,14,16,18,20,30,32,34,38,42,44,46,48,50,52,56,58 | 4,6,6,10,12,12,16,18,20,20,32,34,36,38,42,44,46,52,52,54,58,60: a saved stage is sent as the phase after it |
 | Eagles' Peak | 0..8 | 0,5,10,15,15,20,25,35,40 |
 | Enlightened Journey | 0..8 | 0,20,40,60,70,80,90,100,200 |
-| Eyes of Glouphrie | 0..12 | 0,1,5,15,20,20,20,25,27,35,36,50,60; existing Brimstail follow-up flag at10→40 |
+| Eyes of Glouphrie | 0..12 | 0,1,5,15,20,20,23,25,27,30,36,50,60; look-around flags at 1→2, Brimstail follow-up flag at 10→40 ([recordings](eyes-of-glouphrie-stages.md)) |
 | Forgettable Tale | 0..18 | 0,10,20,30,30,40,40,50,50,60,70,70,100,100,105,118,120,130,140; existing conductor flag at11→80 |
 | Fremennik Trials | 0..8 | native1+votes through8, with saved stage as the legacy minimum; rewarded8→10 |
 | Mourning's End Part I | 0..14 | 0,2,3,3,3,4,5,5,5,6,6,6,7,8,9 |

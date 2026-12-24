@@ -1052,7 +1052,7 @@ test('TP Mezan prays against a style used four times, falls without dying and an
   h.tick(2); assert.equal(p.varbits.get(9832), 2);
   h.tick(6); assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'the player returns to the captured lobby tile');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the stationary lobby Mezan anchor matches his captured post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his captured post-fight tile 1804,9520 among them');
   assert.match(p.text, /^You fought well in there/);
   h.continueUntil(p, () => p.text === 'Perfect! Thanks.'); assert.equal(p.varbits.get(9832), 3); assert.equal(h.quest.getStage(p), 16);
 });
@@ -1067,7 +1067,7 @@ test('TP Mezan Quick-exit returns to the captured lobby tile beside the stationa
   assert.equal(event.handled, true);
   assert.deepEqual(src(p, p.getLocation()), [1803, 9521], 'Quick-exit uses the same captured return tile as the fight result');
   const lobbyMezan = require('../data/definitions/npc-spawns.json').find(row => row.id === 13396 && row.name === 'Knight of Varlamore');
-  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.direction], [1804, 9520, 2], 'the lobby NPC stays on his recorded post-fight tile and facing');
+  assert.deepEqual([lobbyMezan.x, lobbyMezan.y, lobbyMezan.wanderRadius], [1804, 9521, 1], 'he walks the tiles around him, his recorded post-fight tile 1804,9520 among them');
 });
 
 test('TP judgement: the crest goes back (24), the letter (26) and its paper (28), then the verdict (30, 32) and Regulus (34)', () => {

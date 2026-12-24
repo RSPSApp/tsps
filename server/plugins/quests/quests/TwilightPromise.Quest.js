@@ -206,6 +206,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** The cultists strike as the screen comes back, their victims two ticks later (rsprox.com 7c529e18 ticks 2558-2562). */
   const BATTLE_START_TICKS = 2;
   const ALLY_ANSWER_TICKS = 2;
+  /** She walks about during the attack too (7c529e18 ticks 2609-2686). */
+  const METZLI_WANDER = 2;
   /** A fighter whose opponent fell finds another two ticks later (7c529e18 ticks 2617-2619, c01f812a 3020-3022): 34 of 51 recorded waits, the others longer. */
   const REJOIN_TICKS = 2;
 
@@ -1695,7 +1697,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   }
 
   /**
-   * The guards can fall, as in the recordings (7c529e18 ticks 2634 and 2663, c01f812a 3016). Itzla has a part in what follows:
+   * The guards can fall, as in the recordings (7c529e18 ticks 2634 and 2663, c01f812a 3016, f767aa45 10179). Itzla has a part in what follows:
    * no recording brings him near it, so in ours he recovers and rejoins the fight.
    */
   function keepItzlaStanding(event) {
@@ -1729,7 +1731,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
       scene.itzla = Scenes.actor(scene, ITZLA_FIGHTER_ID, [1444, 3174], [1444, 3172]);
       scene.allies = [...scene.guards, scene.itzla].filter(Boolean);
       Scenes.actor(scene, SERVIUS_BATTLE_ID, [1453, 3172], [1453, 3177]);
-      Scenes.actor(scene, METZLI_BATTLE_ID, [1449, 3195], [1449, 3194]);
+      Scenes.actor(scene, METZLI_BATTLE_ID, [1449, 3195], [1449, 3194], { wanderRadius: METZLI_WANDER });
       for (const { id, tile } of BATTLE_BYSTANDERS) Scenes.actor(scene, id, tile, null, { wanderRadius: BYSTANDER_WANDER })?.setEnabledOps?.(0);
       scene.cultists = BATTLE_CULTISTS.map((entry) => {
         const npc = Scenes.actor(scene, entry.id, entry.tile, entry.face);

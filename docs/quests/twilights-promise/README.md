@@ -130,6 +130,9 @@ name a recording by its first eight characters.
 - **fixed** In the talks two knights share, each speaks with their own face (Arrun and Claudia at the bazaar, 7c529e18
   t742-802; Velam and Azali at the pub, t1069-1116), and Velam with his at the judgement (t1729-1743). Before, the pair
   shared the face of the one spoken to and Velam had a stranger's.
+- **fixed** Servius stands beside Itzla at the Teomat, facing north, until the attack (multi-NPC 13382 at 1453,3172, shown
+  at stages 24 to 44; 7c529e18 t2269); he was missing. Metzli at the temple and at the Teomat, Nel and Mezan walk about;
+  they stood still. Tiles, and which way those who stand still face: `server/tests/twilights-promise-walks.test.cjs`.
 
 ## Runs
 

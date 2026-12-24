@@ -1,12 +1,14 @@
 // Run after `yarn build`: node --test tests/clan-hall-seats-and-staff.test.cjs
 //
-// A Clan Hall's benches and stools are sat on until the player moves, as a player-owned house's seats are (#10098).
+// A Clan Hall's benches and stools are sat on until the player moves, as a player-owned house's seats are (#10098), and
+// Raqueel and Gem stand, walk and stay out of the furniture (#10102).
 // In a headless world, with real clicks and the real map. No recording shows a clan hall: the poses and seat locs are
-// the cache's own.
+// the cache's own, the staff's places the Wiki's maps.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
 const Hall = require("../plugins/interface/clans/Hall.Clans");
 const Core = require("../plugins/interface/clans/Core.Clans");
 
@@ -98,4 +100,45 @@ test("leaving the hall from a seat ends the pose", async (t) => {
   s.player.moveTo(new s.core.Location(3185, 3470, 0));
   s.ticks(3);
   assert.notEqual(s.player.getSkillAnimation(), s.core.CacheDefinitions.getSeqId("clan_medieval_barstool_sitting"));
+});
+
+test("Raqueel and Gem have their animations, answer Talk-to, and walk about without entering the furniture", async (t) => {
+  const [s] = await inHall(t);
+  const { core, player } = s, { RegionManager } = core;
+  s.ticks(2);
+  const area = player.getPrivateArea();
+  for (const npc of area.staff.filter((one) => one.getId() !== core.CacheDefinitions.getNpcId("clan_medieval_stool_cat"))) {
+    assert.equal(RegionManager.blocked(npc.getLocation(), area), false, `${tileOf(npc.getLocation())} is a free tile`);
+  }
+  const [raqueel, gem] = ["clan_hall_bartender_0", "clan_hall_bartender_1"].map((name) =>
+    area.staff.find((npc) => npc.getId() === core.CacheDefinitions.getNpcId(name)));
+  const both = [[raqueel, "Raqueel"], [gem, "Gem"]];
+  for (const [npc, name] of both) {
+    assert.ok(npc, `${name} is the form with animations`);
+    // The client takes the poses of the NPC it was sent; only the look comes from the coloured form.
+    const type = core.CacheDefinitions.getNpc(npc.getId());
+    assert.ok(type.idleSeqId > 0 && type.walkSeqId > 0, `${name} stands and walks`);
+    assert.equal(npc.getCurrentDefinition(player).getName(), name);
+  }
+  // A real player keeps the map around them awake; a bot does not, and a sleeping NPC stands still.
+  const watched = t.mock.method(core.World, "shouldRunNetworkUpdates", () => true);
+  core.World.wakeRegions();
+  watched.mock.restore();
+  const walked = new Map([[raqueel, new Set()], [gem, new Set()]]);
+  for (let i = 0; i < 600; i++) {
+    s.ticks(1);
+    for (const [npc, tiles] of walked) {
+      const at = npc.getLocation(), home = npc.getSpawnPosition();
+      tiles.add(tileOf(at).join());
+      assert.equal(RegionManager.blocked(at, area), false, `${tileOf(at)} is furniture`);
+      assert.ok(Math.max(Math.abs(at.getX() - home.getX()), Math.abs(at.getY() - home.getY())) <= 3, "within the Wiki's marked square");
+    }
+  }
+  for (const [npc, name] of both) {
+    assert.ok(walked.get(npc).size > 3, `${name} walked over ${walked.get(npc).size} tiles`);
+    new NPCOptionPacketListener().executeOption(player, npc.getIndex(), 1);
+    for (let i = 0; i < 40 && !player.getDialogueManager().isActive(); i++) s.ticks(1);
+    assert.ok(player.getDialogueManager().isActive(), `${name} answers Talk-to`);
+    player.getDialogueManager().reset();
+  }
 });

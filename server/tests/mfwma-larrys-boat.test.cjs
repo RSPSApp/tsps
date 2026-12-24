@@ -88,6 +88,22 @@ test("the rope used on the trail is tied, and lands the player where the ledge i
   assert.equal(f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === STATUS).at(-1).args[1], 45);
 });
 
+// Quest Helper has the player use the rope on the Tree (33327 at 2853,3962), which stands up on the ledge. 2855,3964, where the second
+// rockslide lands, is the one tile below it a player can stand on.
+test("the rope used on the tree from the shore is tied too, and the tree is climbed by again", async (t) => {
+  const SHORE = [2855, 3964, 0];
+  const f = h.actor(t, { stage: 40, at: SHORE, done: DONE, items: [954] });
+  const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+  await h.dispatch(f, { type: "item_on_object", itemId: 954, slot: 0, objectId: 33327, x: 2853, y: 3962, widgetId: 149 << 16 });
+  h.ticks(f, 6);
+  assert.deepEqual([at(), f.player.getInventory().getAmount(954), h.stage(f)], [[2853, 3961, 0], 0, 41]);
+  f.player.moveTo(new h.core.Location(...SHORE));
+  h.ticks(f, 2);
+  await h.clickObject(f, 33327, [2853, 3962]);
+  h.ticks(f, 6);
+  assert.deepEqual(at(), [2853, 3961, 0]);
+});
+
 test("a player back on the shore climbs by the rope already tied, and without one it is still wanted", async (t) => {
   const f = h.actor(t, { stage: 41, at: [2855, 3964, 0], done: DONE });
   const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };

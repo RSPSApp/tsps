@@ -1041,6 +1041,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     event.destination = { x, y: 3941, z: 0 };
   }
 
+  /** The tree stands up on the ledge, out of reach of the shore: from below it is used from the foot of its trail. */
+  function approachRopeTree(event) {
+    if (event.objectId !== ROPE_TREE_MULTI_OBJECT_ID || event.sourceLocation.y < CLIFF2_LOCATION.getY()) return;
+    event.destination = { x: CLIFF2_LOCATION.getX(), y: CLIFF2_LOCATION.getY(), z: 0 };
+  }
+
   function descendHole(player) {
     if (quest.getStage(player) >= STAGE_MINED) {
       walkThroughCave(player, CAVE_SHORE_LOCATION);
@@ -1627,6 +1633,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
   api.onCustomEvent("larry:coast-boat", boardLentBoat);
   api.onObjectRoute(approachHole);
+  api.onObjectRoute(approachRopeTree);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });

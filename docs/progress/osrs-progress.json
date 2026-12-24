@@ -25700,62 +25700,405 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Observatory Quest"
+              "varp:112",
+              "npc:5365",
+              "npc:6403",
+              "npc:6404",
+              "message:You look through the telescope."
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Observatory Quest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Turn the quest down, and talk to the professor and the assistant at each stage without the item he wants.",
+                "Open and search the seven chests with spiders and the one with antipoison in the Observatory dungeon, also with a full inventory.",
+                "Trap the woken guard north of the gate, and wait for the sleeping one to come back.",
+                "Tell the professor a wrong sign, and finish with a full inventory.",
+                "Read the journal at each stage.",
+                "After the quest: every answer of the professor and the assistant, the wine, and the Spirit of Scorpius with an unpowered symbol."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9918",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 112 through every stage: 1 with \"You've started a new quest\" (t488), 2 (t518), 3 (t568), 4 (t616), 5 (t1345), 6 (t1405), 7 (t1767). Star sign and key chest rolled at the start (t488)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=480&to=1773"
+                  },
+                  {
+                    "id": "rsprox.com:2a59f747c2a14bbb8db78e853b8a30cb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 457",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes at the same steps: t578, t611, t658, t702, t1504, t1566, t1917."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=570&to=1923"
+                  },
+                  {
+                    "id": "rsprox.com:a9b6455537984b13a826b1e85179f995",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"Okay, I'll be right back.\" (t4578)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4570&to=4590"
+                  },
+                  {
+                    "id": "rsprox.com:3feb9315596347b8b5c75fbf3080178d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 463",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start (t17717) to the reward (t18970)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17709&to=18992"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Turning the quest down and logging out part-way: no public recording found.",
+                  "A save past the start from before #9918 has no rolled chest and uses the first; our choice.",
+                  "Live also sends the recent-quests varps (6230 on) and script 4871 at the start; not on main."
+                ],
+                "notes": "Now as recorded (#9918): the quest starts, with its message, as \"Okay, I'll be right back.\" shows and not on \"Yes.\", and the star sign and the key chest are rolled then (6fda120d t488, 2a59f747 t578, and four more)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9918",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a9b6455537984b13a826b1e85179f995",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, the hand-ins and the assistant about the mould (\"Can I interrupt you?\"): words and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4411&to=4818"
+                  },
+                  {
+                    "id": "rsprox.com:76224f498a3f477ba7cd59ff7be580f8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The assistant (\"Can I speak with you?\"), the professor upstairs before the telescope, Cancer."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12244&to=13490"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The assistant (\"Hello there.\"), Pisces, the talk after the quest's first two lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9093&to=10664"
+                  },
+                  {
+                    "id": "rsprox.com:3feb9315596347b8b5c75fbf3080178d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 463",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The quest's talks from the start to the end, with chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17588&to=18992"
+                  },
+                  {
+                    "id": "rsprox.com:36c98a27a4b94de0876a59342c1129e2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The professor from the Observatory to the end, with chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9352&to=9606"
+                  },
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The quest's talks; the five hand-ins (t517, t567, t615, t1344, t1382) and the farewell (t1403-t1405)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=360&to=1773"
+                  },
+                  {
+                    "id": "rsprox.com:2a59f747c2a14bbb8db78e853b8a30cb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 457",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The quest's talks, with chat animations; the farewell (t1564-t1566)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=454&to=1923"
+                  },
+                  {
+                    "id": "2597",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The professor after the quest: his Treasure Trails talk and the navigation chart (t2442-t2460)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2597"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Talks without the items, the assistant's other talks and his \"Might I have a word?\" opening, a wrong sign, a full inventory, the other answers after the quest, and Aquarius, Sagittarius, Libra, Virgo, Leo, Gemini and Aries: no public recording found. Their lines keep the default chat animation.",
+                  "\"How do these work again?\" repeats lines of the Treasure Trails talk with the same chat animations, by inference.",
+                  "Live sets varp 292 to 8 with the navigation chart (rsprox.net 2597 t2459) and holds varbit busy (12393) during talks; not on main."
+                ],
+                "notes": "Now as recorded (#9918): 132 lines have live's chat animations, 121 from the seven rsprox.com recordings and 11 from rsprox.net 2597 (t2442-t2460); at each of the five hand-ins the chat closes, the player and the professor both hold out a hand, and the item goes a tick later (6fda120d t517-t518); and after \"Okay. See you there.\" the screen fades out for two ticks before the closing box (6fda120d t1403-t1405)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9918",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The warning and stairs, the three key chests, the guard, the kitchen gate, the stove, the lens, the cutscene and the telescope."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=675&to=1736"
+                  },
+                  {
+                    "id": "rsprox.com:2a59f747c2a14bbb8db78e853b8a30cb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 457",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same route; two key chests shutting by themselves 299 ticks after they opened (t817 to t1116, t961 to t1260)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=755&to=1889"
+                  },
+                  {
+                    "id": "rsprox.com:36c98a27a4b94de0876a59342c1129e2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The way to the Observatory, the cutscene and the telescope."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9175&to=9517"
+                  },
+                  {
+                    "id": "rsprox.com:76224f498a3f477ba7cd59ff7be580f8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Proceed (t12671), the stairs (t12823, t13391), the cutscene's end (t13382), the telescope from two tiles away (t13422-t13427)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12663&to=13439"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon without a spider (from t9549), the cutscene's end (t10319), the telescope (t10405-t10410)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9541&to=10422"
+                  },
+                  {
+                    "id": "rsprox.com:3feb9315596347b8b5c75fbf3080178d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 463",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon without a spider (from t17970), the cutscene's end (t18877), the telescope (t18915-t18920)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17962&to=18932"
+                  },
+                  {
+                    "id": "rsprox.com:a9b6455537984b13a826b1e85179f995",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon without a spider (from t4871)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4863&to=4883"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The eight other chests: what they hold is the Wiki's; no public recording opens one. That they are searched like the key chests is inferred, and the spider's place beside the player, its 500 ticks and the words for a full inventory are not from OSRS. The antipoison chest also gives its dose before the quest; the Wiki says during and after it.",
+                  "Live fades back in once the client has built the map, two to five ticks after the cutscene, with the opening's box four to six ticks after the copy; on main always two and four.",
+                  "In the cutscene live also closes the XP counter, the orbs and four more side tabs, hides object menus and overrides the area sound; not on main.",
+                  "Trapping the guard, his return, the way down from the telescope: no public recording found."
+                ],
+                "notes": "Now as recorded (#9918): the key chests, stairs and stove wait for the arrive delay, Proceed takes one tick, and an opened key chest shuts itself after 299 ticks (6fda120d t734-t736, t1035, t1445-t1446; 2a59f747 t817, t1116); View walks the player to 2439,3160, ignores clicks and opens the stars five ticks later (6fda120d t1731-t1736); the side tabs, menus and minimap come back on the tick the cutscene ends (t1711) and Escape does nothing in it; and no spider stands about in the dungeon (ten of the eleven old places are passed in at least six of the seven recordings). Seven chests let out a level 31 poison spider and one gives an antipoison(1), from the Wiki."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9918",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Capricorn: stage, points, XP and sapphire (t1767), message, jingle and scroll (t1773)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1758&to=1775"
+                  },
+                  {
+                    "id": "rsprox.com:76224f498a3f477ba7cd59ff7be580f8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Cancer: the amulet and the sapphire (t13485), scroll (t13494)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13470&to=13499"
+                  },
+                  {
+                    "id": "rsprox.com:2a59f747c2a14bbb8db78e853b8a30cb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 457",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Scorpio; a Crafting level-up the tick after the scroll closes (t1926)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1910&to=1926"
+                  },
+                  {
+                    "id": "rsprox.com:3feb9315596347b8b5c75fbf3080178d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 463",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rewards (t18970) and the scroll (t18980)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18962&to=18992"
+                  },
+                  {
+                    "id": "rsprox.com:36c98a27a4b94de0876a59342c1129e2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rewards (t9582) and the scroll (t9594)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9574&to=9606"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pisces: the rewards (t10467) and the scroll (t10476)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10459&to=10488"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Before the rewards he asks a player with a full inventory for free spaces, as the Wiki has it; no public recording found.",
+                  "Leaving between the rewards and the last line shows the scroll once nothing else is open, and a death or logout drops it: our choice.",
+                  "The journal and the wine: no public recording found.",
+                  "Every completion also opens the rating prompt (interface 983), fills the run energy and sends the recent-quests varps; not sent by this quest on main."
+                ],
+                "notes": "Now as recorded in all six that finish it (#9918): the stage, points, XP and items, the constellation's first, come with \"By Saradomin's earlobes!\" (6fda120d t1767, 76224f49 t13485), and the message, jingle 152 and the scroll after the last line, with the telescope (4557) at zoom 400 and 78,128 and live's five lines (6fda120d t1773)."
               }
             ]
           }

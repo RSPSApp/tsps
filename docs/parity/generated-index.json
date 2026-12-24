@@ -2166,7 +2166,7 @@
       }
     },
     "Quests/Observatory Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Observatory_Quest",
         "revid": 15437719,
@@ -2174,12 +2174,12 @@
         "latestChangeDate": "2023-03-31"
       },
       "publicArchive": {
-        "query": "text:Observatory Quest",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "2597",
-        "newestQualifyingDate": "2025-03-15",
-        "newestQualifyingRevision": 229,
+        "query": "varp:112 OR npc:5365 OR npc:6403 OR npc:6404 OR message:You look through the telescope.",
+        "totalHits": 6,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "4259",
+        "newestQualifyingDate": "2026-06-24",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },

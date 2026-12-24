@@ -48,7 +48,9 @@ is how a player stops autocasting.
   player (a teleported imp, a knockback) keeps it. Two recordings, both Leagues V, have a second cast waiting
   when Attack is clicked on another monster: rsprox 552, cast at tick 3743, the next clicked at 3747, Attack at
   3748, ranged experience at 3749; rsprox 553, cast at 12606, the next clicked at 12610, Attack and ranged
-  experience at 12611. Neither second cast pays Magic experience. No recording has the two on the same monster.
+  experience at 12611. Two more have it on the same monster: rsprox 553, cast at 15032, the next clicked at
+  15034, Attack at 15035; rsprox 2283, at normal experience rates, cast at 1599, the next clicked at 1603, Attack
+  at 1604, melee experience only. None of the second casts goes off.
 - **The variant.** The shield button sets the weapon's defensive style (Focus on a staff, Fend on a
   bladed staff) and the plain button its aggressive one; the style the spell was set with is kept on
   `Combat.autoCastDefensive` and saved with the spell, because that style decides the hit's skills and

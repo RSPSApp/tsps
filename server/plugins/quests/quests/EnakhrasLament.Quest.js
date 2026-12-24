@@ -80,6 +80,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
   const { createDoorScenes } = require("../enakhraslament/DoorScenes.EnakhrasLament");
+  const { createDarkRoom } = require("../enakhraslament/DarkRoom.EnakhrasLament");
   const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
   const { died, aboard } = require("../../world/Landing.js");
@@ -257,6 +258,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const BIT_BRAZIER_LOGS = 1 << 22;
   const BIT_BRAZIER_OAK = 1 << 23;
   const BIT_BRAZIER_WILLOW = 1 << 24;
+  const BRAZIER_BITS = [BIT_BRAZIER_LOGS, BIT_BRAZIER_OAK, BIT_BRAZIER_WILLOW, BIT_BRAZIER_MAPLE, BIT_BRAZIER_CANDLE, BIT_BRAZIER_COAL];
   const BIT_Z_DOOR = 1 << 25;
   const BIT_M_DOOR = 1 << 26;
   const BIT_R_DOOR = 1 << 27;
@@ -566,6 +568,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ENTRANCE_BITS = { n: 1, e: 2, s: 4, w: 8 };
   const east = SECRET_ENTRANCES.find((entry) => entry.key === "e").surface;
   const eastApproach = new api.core.Boundary(east.x - 16, east.x + 16, east.y - 16, east.y + 16, east.z);
+  const DARK_ROOM = new api.core.Boundary(3110, 3121, 9305, 9310, 1);
   const SAND_PILE_EXITS = new Map(SECRET_ENTRANCES.map((entrance) => [entrance.pile, entrance]));
 
   let quest;
@@ -641,14 +644,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       : stage >= STAGE_STATUE_CHISELLED ? 3
       : stage >= STAGE_BODY_PLACED ? 2
       : stage >= STAGE_BASE_PLACED ? 1 : 0;
-    const brazierBits = [
-      BIT_BRAZIER_LOGS,
-      BIT_BRAZIER_OAK,
-      BIT_BRAZIER_WILLOW,
-      BIT_BRAZIER_MAPLE,
-      BIT_BRAZIER_CANDLE,
-      BIT_BRAZIER_COAL,
-    ];
     // Varbits 1587 (fallen statue, bits 16-21) and 1593 (surface statue, bits 13-17)
     // overlap in varp 642: send 1593 last so its bits 16-17 win. Otherwise the
     // fallen statue's fixed top bits (3) turn 0/1/2/3 into 24-27, which has no
@@ -665,7 +660,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_SMOKE_ROOM, hasBit(player, BIT_SMOKE) ? 1 : 0],
       [VARBIT_SHADOW_ROOM, hasBit(player, BIT_SHADOW) ? 1 : 0],
       [VARBIT_PEDESTAL_HEAD, stage >= STAGE_PEDESTAL_DONE ? 1 : 0],
-      ...brazierBits.map((bit, index) => [VARBIT_BRAZIER_IDS[index], (bitfield & bit) !== 0 ? 1 : 0]),
+      ...BRAZIER_BITS.map((bit, index) => [VARBIT_BRAZIER_IDS[index], (bitfield & bit) !== 0 ? 1 : 0]),
       // The cache multivar is 3 + the four taken-limb flags packed into bits 2-5.
       [VARBIT_FALLEN_STATUE_MULTIVAR, 3 | (((bitfield & ALL_LIMB_BITS) >>> 0) << 2)],
       [VARBIT_LEFT_ARM_TAKEN, (bitfield & BIT_LEFT_ARM) !== 0 ? 1 : 0],
@@ -2325,6 +2320,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
   api.persistAttribute(ATTR_ENTRANCES, 0);
   api.registerArea(new EastEntranceArea([eastApproach]));
+  api.registerArea(createDarkRoom(api, {
+    bounds: [DARK_ROOM],
+    braziersLit: (player) => BRAZIER_BITS.filter((bit) => hasBit(player, bit)).length,
+  }));
 
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(cleanupPlayerTemple);

@@ -61,6 +61,8 @@ prayer is on no public recording read.
 
 **Handing Lazim the stone.** After each block he asks for more, and offers only the blocks that still fit; 1617 is the weight he carries. As he hands the finished block over Lazim, not the player, does animation 713 and spotanim 113, with sound 97, and it is in the inventory as the talk closes (545344de 2782-2995 and 3284-3324, 7471478c 3838-4077). A chisel asks "Do you want to split this block into smaller pieces?" first (545344de 2908-2928). No public recording read shows a split with a full inventory or one who walks off, or has no room, before the block comes: ours keeps the block whole, and hands it over at the end of the next talk. A block lost later comes back the same way, unless it, or what was carved from it, is carried or banked.
 
+**The dark room** (varbit 278 with overlays 97, 98 and 96) deepens a level a tick from the doorway to level 3, 2, 2, 2, 1, 1 or 0 by how many braziers burn, one level less with a light source carried. The room is 3110-3121,9305-9310 (545344de 4015-4057, 7471478c 4961-5011, 83712eb7 2424-2465). The insects without a light or a burning brazier are the Wiki's; their timing is that of the server's other dark areas. The recordings also send the overlay again with each brazier that changes nothing; ours does not.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

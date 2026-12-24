@@ -379,6 +379,7 @@ module.exports = {
   wouldLeaveInDark,
   refuseLastLight,
   LAST_LIGHT_DROP_MESSAGE,
+  processDarkness,
   processDarknessAt,
   canAttackInDarknessAt,
   CANT_SEE_TO_ATTACK_MESSAGE,

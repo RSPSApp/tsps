@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The temple's dark room is dark: it deepens by a level a tick from the doorway, lifts as the braziers are lit and is a level lighter with a light source, and standing in it with neither brings the insects, up to its northern row (y 9310). Task statuses unchanged."
+}

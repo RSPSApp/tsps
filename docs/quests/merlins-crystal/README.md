@@ -73,7 +73,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   questions are one menu, the option just asked left out each time it comes back (1216-1229).
 - **The candle (1338-1357):** the first talk is his terms even with wax on the player; his next
   "Have you got any wax yet?"; the candle takes the wax's slot. After the wrong incantation his
-  opening line again (1001994 tick 17618). The tinderbox lights it in its slot with no message (1937).
+  opening line again (1001994 tick 17618). The tinderbox lights it in its slot with no
+  message (1937) and sound 3226 (P1 1392, P2 1446, P5 17463).
 - **The beehive:** the bees' sound (819, delay 10) as the repellent is poured (P1 849) and as the bucket fills,
   which also plays 832 (P1 866, P2 957).
 - **Excalibur (1458-1642):** the Lady leaves "I seek the sword Excalibur." out while the player has

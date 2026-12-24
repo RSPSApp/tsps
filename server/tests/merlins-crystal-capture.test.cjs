@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
-const { encodePlayJingle, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
+const { encodePlayJingle, encodeSound, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
 const KEY = "merlins_crystal";
@@ -567,7 +567,9 @@ test("t1338-1357: the candle maker asks for wax, the second talk swaps it for a 
 test("t1937: a tinderbox lights the black candle in its slot, with no message", async (t) => {
   const f = actor(t, { stage: S.MORGAN, items: [[I.TINDERBOX, 1], [I.BLACK_CANDLE, 1]] });
   const slot = slotOf(f, I.BLACK_CANDLE);
+  const sent = recordPackets(f);
   await useItems(f, I.TINDERBOX, I.BLACK_CANDLE);
+  assert.equal(sent(encodeSound(3226, { loops: 1, delay: 0 })), 1, "the lighting's sound");
   assert.equal(slotOf(f, I.LIT_BLACK_CANDLE), slot);
   assert.equal(count(f, I.BLACK_CANDLE), 0);
   assert.deepEqual(texts(f), []);

@@ -116,6 +116,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const SEQ_CLIMB_INTO_CRATE = 827; // human_pickupfloor, delay 10 (tick 926)
   const SEQ_SMASH = 390; // human_sword_slash (tick 2053)
   const SOUND_SMASH = 2656; // mine
+  const SOUND_LIGHT_CANDLE = 3226;
   const GFX_SMOKEPUFF = 86; // Morgan (height 124, ticks 1080, 1153) and Thrantax (height 0, tick 1948)
   const MORGAN_PUFF_HEIGHT = 124;
   const SOUND_SMOKEPUFF = 1930; // with Thrantax (tick 1948)
@@ -1364,6 +1365,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (slot < 0) return;
     inventory(player).setItem?.(slot, new api.core.Item(LIT_BLACK_CANDLE_ITEM_ID, 1));
     inventory(player).refreshItems?.();
+    player.getPacketSender().sendSound(SOUND_LIGHT_CANDLE, 0, 0);
   }
 
   /** The candle maker's first talk counts once heard (his second, tick 1338: "Have you got any wax yet?"). */

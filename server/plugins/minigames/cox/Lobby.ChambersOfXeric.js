@@ -359,10 +359,6 @@ function enterChambers(event) {
     return true;
   }
   party.raid ??= new Raid(party);
-  if (party.raid.stage !== 0) {
-    player.sendMessage("The raid has already been started.");
-    return true;
-  }
   if (!party.isLeader(player) && !party.raid.players.size && channel.rankOf(player) < channel.ranks.General) {
     Shared.statement(player, "Only Generals and above may enter the raid before the party leader.");
     return true;

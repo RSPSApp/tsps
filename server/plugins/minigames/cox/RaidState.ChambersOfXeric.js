@@ -374,9 +374,13 @@ class Raid {
     this.timer = Shared.repeat(this, 1, () => this.tick());
   }
 
-  /** A raider enters: the raid is built the first time (it takes a moment), then they land. */
+  /** A raider enters, until the raid has begun: it is built the first time (it takes a moment), then they land. */
   enter(player) {
     if (this.destroyed) return;
+    if (this.stage !== STAGE.WAITING) {
+      player.sendMessage("The raid has already been started.");
+      return;
+    }
     if (this.players.size + this.placesKeptFrom(player) >= Shared.MAX_RAIDERS) {
       player.sendMessage("The raid is full!");
       return;

@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-24, branch feat/bottomless-milk-at-the-churn: a bottomless milk bucket of regular milk can be used at a dairy churn for cream, butter and cheese, one use for each, 28 at most a choice (OSRS Wiki, Bottomless milk bucket and Dairy churn). It did nothing there before. A teleport stops any churning; it went on before. Ours: buckets of milk carried go first. Verified by server/tests/cooking-dairy-churn.test.cjs and server/tests/bottomless-milk-bucket.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/BottomlessMilkBucket.plugin.js",
+    "server/plugins/skills/cooking/Churn.Cooking.js",
+    "server/plugins/skills/data/cooking.json",
+    "server/tests/bottomless-milk-bucket.test.cjs",
+    "server/tests/cooking-dairy-churn.test.cjs"
+  ]
+}

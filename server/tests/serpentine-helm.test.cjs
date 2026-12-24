@@ -39,6 +39,7 @@ SerpentineHelm.register({
     Equipment, CombatType,
     Item: require("../dist/game/model/Item").Item,
     ItemAliases,
+    Bank: {},
     World: { getProcessCycle: () => cycle },
     ItemDefinition: { forId: (id) => ({ getName: () => weaponNames.get(id) ?? "" }) },
     CombatFactory: { poisonEntity: (target, severity, orb) => poisoned.push({ target, severity, orb }) },

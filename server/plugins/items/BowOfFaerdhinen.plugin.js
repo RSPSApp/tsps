@@ -1,9 +1,15 @@
 // https://oldschool.runescape.wiki/w/Bow_of_Faerdhinen
 // Charges: docs/crystal-weapons.md. A shot uses one, hit or miss; 2,000 used is 1% of corruption progress.
-const { attachCrystalWeapon, defineCrystalWeapon, WEAPONS } = require("./CrystalWeapon");
+const BankCharges = require("./BankCharges");
+const { attachCrystalWeapon, defineCrystalWeapon, WEAPONS, MAX_CHARGES, CHARGES_PER_SHARD } = require("./CrystalWeapon");
 
 let bowProfiles;
 let bow;
+
+const BANK_CHARGES = {
+  group: 4335, attribute: "bank-charges:bow-of-faerdhinen", max: MAX_CHARGES, step: CHARGES_PER_SHARD, materials: [["CRYSTAL_SHARD", 1]],
+  read: (item) => bow.chargesOf(item), write: (item, charges) => bow.setCharges(item, charges),
+};
 
 function bind(api) {
   bowProfiles = api.core.RangedWeapon.BOW_OF_FAERDHINEN;
@@ -30,6 +36,7 @@ module.exports = {
   register(api) {
     bind(api);
     attachCrystalWeapon(bow);
+    BankCharges.register(api, BANK_CHARGES);
     api.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });
   },
 };

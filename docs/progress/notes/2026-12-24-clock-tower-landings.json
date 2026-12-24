@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the tower's stairs put the player on the tiles the recordings do, from whichever side they are climbed (2571,3241 going up, 2572,3242 going down), and the blue cog cell's ladder comes out 6400 tiles south of where the player stood, not always at 2572,3232 (rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 ticks 489, 522, 545, 767, 783 and 793, d26d02cf88f94aa1a61b1f17e6565043 ticks 920, 950 and 1184). climb-links.json can now declare a loc in the middle of a flight, up and down. Verified by server/tests/clock-tower-capture.test.cjs and server/tests/climb-links.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/data/climb-links.json",
+    "server/plugins/world/data/loc-teleports.json"
+  ]
+}

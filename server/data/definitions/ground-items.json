@@ -74,7 +74,7 @@
   {"id":305,"location":{"x":2605,"y":3395,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":10006,"location":{"x":1509,"y":3416,"z":0},"amt":1,"respawn":100,"description":"Lands End"},
   {"id":10006,"location":{"x":3324,"y":2742,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
-  {"id":21,"location":{"x":2613,"y":9639,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
+  {"id":21,"location":{"x":2613,"y":9639,"z":0},"amt":1,"respawn":91,"members":true,"description":"UNDIFINED"},
   {"id":1217,"location":{"x":3180,"y":3824,"z":0},"amt":1,"respawn":1200,"members":true,"description":"Wilderness"},
   {"id":1327,"location":{"x":2572,"y":3284,"z":1},"amt":1,"respawn":1500,"members":true,"description":"UNDIFINED"},
   {"id":24774,"location":{"x":3596,"y":3388,"z":0},"amt":1,"respawn":100,"members":true,"description":"Darkmeyer"},

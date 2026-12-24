@@ -7693,64 +7693,393 @@
             "searchHints": [
               "text:Clock Tower"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "a7552f7ede1370a6403af8f7cfce4afa080f91db",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/clock-tower/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:Clock Tower has the unhinged gate's box say \"loose its hinges\"; all eight recordings (rsprox.com 36efc1fd t715, d26d02cf t1145) say \"loose of its hinges\".",
+              "OSRS Wiki White cog places the spawn on 2578,9655; the recordings add it on 2577,9655 (rsprox.com 36efc1fd t250).",
+              "OSRS Wiki Black cog, Blue cog and Rat poison give a respawn of 100 ticks; the recordings measure 85 to 95, and two items timed in one run differ by a tick at most (rsprox.com 1b8a7d5f 85 and 86, 60044141 95 and 94)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Clock Tower core flows, refusal/failure states, and logout/recovery edge cases."
+                "Answer \"No.\" to Brother Kojo, and talk to Kojo again after the start, after each of the first three cogs, after the quest, and with the watch held.",
+                "Open the quest journal at every stage and after completion.",
+                "Try to take the black cog with neither water nor ice gloves, with ice gloves worn, with a jug of water and with a full pack; take it again after one has been cooled.",
+                "Pick up a second cog while carrying one, use a cog on the wrong spindle, and use a second cog of a colour already placed.",
+                "Open the rat cage's own gate from both sides, pull the first lever back down, and try the west gate before the rats are poisoned.",
+                "Take the red, the white and the black cog and wait beside each spawn until it is back, with the blue cog timed in the same world.",
+                "Teleport and log out with the black cog's box, with the gate's box and with Kojo's last line open."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/clock-tower/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t10849), 2 with the red cog (t10997), 3 blue (t11206), 4 black (t11332), 5 white (t11522), 8 as the reward line is continued (t11560)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=10849&to=11560"
+                  },
+                  {
+                    "id": "rsprox.com:1b8a7d5f18914ed68a72fe7275a0ca5c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t4548), 2 with the red cog (t4691), 3 blue (t4890), 4 black (t5024), 5 white (t5217), 8 as the reward line is continued (t5242)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1b8a7d5f18914ed68a72fe7275a0ca5c/?from=4548&to=5242"
+                  },
+                  {
+                    "id": "rsprox.com:60044141b7174d7f9a7f733c17f1a593",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t25418), 2 with the red cog (t25580), 3 blue (t25785), 4 black (t25924), 5 white (t26123), 8 as the reward line is continued (t26185)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/60044141b7174d7f9a7f733c17f1a593/?from=25418&to=26185"
+                  },
+                  {
+                    "id": "rsprox.com:b51d62177e164943872e1cfd8d67b955",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t21124), 2 with the red cog (t21274), 3 blue (t21465), 4 black (t21599), 5 white (t21798), 8 as the reward line is continued (t21846)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b51d62177e164943872e1cfd8d67b955/?from=21124&to=21846"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t9894), 2 with the red cog (t10044), 3 blue (t10220), 4 black (t10346), 5 white (t10523), 8 as the reward line is continued (t10559)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=9894&to=10559"
+                  },
+                  {
+                    "id": "rsprox.com:d26d02cf88f94aa1a61b1f17e6565043",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t676), 2 with the red cog (t785), 3 blue (t955), 4 black (t1061), 5 white (t1200), 8 as the reward line is continued (t1250)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d26d02cf88f94aa1a61b1f17e6565043/?from=676&to=1250"
+                  },
+                  {
+                    "id": "rsprox.com:36efc1fd9cb24b5da3ae15375a5dbe61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t239), 2 with the red cog (t349), 3 blue (t528), 4 black (t636), 5 white (t772), 8 as the reward line is continued (t811)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36efc1fd9cb24b5da3ae15375a5dbe61/?from=239&to=811"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 10: 1 (t18155), 2 with the red cog (t18310), 3 blue (t18508), 4 black (t18635), 5 white (t18893), 8 as the reward line is continued (t18928)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=18155&to=18928"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "All eight runs place the cogs in one order, red, blue, black, white; another order was not recorded.",
+                  "Busy (varbit 12393) and client script 4871, which live sends with the stages, are shared by all quests and not sent."
+                ],
+                "notes": "Varp 10 goes up by one with each cog and to 8 with the reward, and the quest starts, with its game message, as \"Well, I'll do my best.\" is continued, as recorded. The quest has no requirements (Wiki). Which cogs are placed, the cooled black cog and the poisoned rats are kept in a saved attribute, because live sends nothing for them. A save and reload keeps them (server/tests/clock-tower-capture.test.cjs)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/clock-tower/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:36efc1fd9cb24b5da3ae15375a5dbe61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line of the first talk (t202-239) and the last (t799-806) with its head: 588, 555, 610, 590, 555, 567, 570, 577, 588, 568, then 567, 568, 569; the menu \"Start the Clock Tower quest?\" with \"Yes.\" and \"No.\" (t220)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36efc1fd9cb24b5da3ae15375a5dbe61/?from=200&to=811"
+                  },
+                  {
+                    "id": "rsprox.com:d26d02cf88f94aa1a61b1f17e6565043",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and heads (t642-676, t1239-1246)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d26d02cf88f94aa1a61b1f17e6565043/?from=642&to=1250"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines (t18113-18160, t18915-18927)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=18113&to=18928"
+                  },
+                  {
+                    "id": "2597",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 229.1. Kojo's watch talk after the quest (t2734-2758): the eight lines with their heads 567, 567, 588, 610, 589, 591, 588, 567 (t2736-2743), the item box with the watch, and the watch in the pack as the box opens (t2744)."
+                    ]
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The answer \"No.\", the talks between cogs and Kojo's lines after the quest follow the Wiki transcript: no public recording. Their heads are the default 589, but for \"Hello again.\", which the shared table gives 588.",
+                  "Kojo spoken to again with the watch held or owned elsewhere (bank, ground, grave, Death's Office): no public recording (rsprox.net 2597 ends without it). The Wiki has the watch given \"only if unowned\", so he says his line from after the quest.",
+                  "Our own, no public recording: a player who is moved away, dies or logs out before the line that starts the quest, pays it or hands over the watch is continued gets none of them, and any other line or option of his talks answered after that ends the talk; no watch without the chart and the sextant still in the pack, or with a full pack."
+                ],
+                "notes": "The first, last and watch talks are word for word and head for head as in the recordings; the watch talk's heads come from an older revision, 229.1, and are set for that talk only."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/clock-tower/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:36efc1fd9cb24b5da3ae15375a5dbe61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Cog and rat poison spawns (t250-275), the cellar ladders (t249-250, t342-343), the blue cog cell's wall (t474-476) and its ladder from the west (t487-489), the stairs (t522, t545, t757, t767, t783, t793), the black cog's box, then the cog taken with sound 2582 and the bucket emptied in its own slot (t600-604), lever A and the cage (t689-691), the trough (t704), eleven rats dying 11 to 13 ticks later (t715-717), the gate's box and crossing (t711-722), respawns of 89 ticks (blue t481-570, black t604-693)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36efc1fd9cb24b5da3ae15375a5dbe61/?from=245&to=800"
+                  },
+                  {
+                    "id": "rsprox.com:d26d02cf88f94aa1a61b1f17e6565043",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cell's ladder from the south (t920), the stairs from the west (t1184), respawns of 94 ticks (blue t914-1008, black t1031-1125)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d26d02cf88f94aa1a61b1f17e6565043/?from=676&to=1230"
+                  },
+                  {
+                    "id": "rsprox.com:b51d62177e164943872e1cfd8d67b955",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lever B up and down without a sound (t21669-21679) and lever A with 2400 (t21675)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b51d62177e164943872e1cfd8d67b955/?from=21124&to=21846"
+                  },
+                  {
+                    "id": "rsprox.com:1b8a7d5f18914ed68a72fe7275a0ca5c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rats back on their spawns 24 ticks after they are gone, eleven of eleven; respawns of 85 and 86 ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1b8a7d5f18914ed68a72fe7275a0ca5c/?from=4548&to=5242"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The stairs' \"Climb\" question is worded \"Climb up or down the stairs?\" on live (rsprox.com 36efc1fd t539); here Ladders, shared by every staircase, asks \"Which way would you like to climb?\".",
+                  "Respawns differ by world on live (85 to 95 ticks); here the blue and black cogs and the rat poison take 91 everywhere, the blue cog's and the poison's time in rsprox.com 74938f9a. The black cog's 91 is inferred: it took the blue cog's time in the two runs that time it (89 and 94). The red and white cogs have no measured pair and keep the Wiki's 100.",
+                  "The blue cog cell's ladder from its east side is inferred from the other three.",
+                  "Not recorded, from the Wiki: the red-hot box, ice gloves, smiths gloves (i) and a jug of water for the black cog, and the gate before the poison.",
+                  "Not recorded, our own: the refusals of a second cog, a wrong or finished spindle and a cog outside the quest; the cage gate's own Open and lever A pulled back down; what happens to a player who is moved, dies, logs out, loses the water or fills the pack while a box is up; a cooled black cog staying cool for that player."
+                ],
+                "notes": "Ladders, stairs, the wall, the levers, the trough, the rats and the gate play as recorded, on the recorded tiles."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/clock-tower/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:36efc1fd9cb24b5da3ae15375a5dbe61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152, the scroll with the black cog at zoom 400 on 78,125, \"1 Quest Point\", \"1,000 Firemaking XP\" and \"500 Coins\", 500 coins and 1,000 Firemaking experience (t811)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36efc1fd9cb24b5da3ae15375a5dbe61/?from=799&to=813"
+                  },
+                  {
+                    "id": "rsprox.com:d26d02cf88f94aa1a61b1f17e6565043",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t1250)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d26d02cf88f94aa1a61b1f17e6565043/?from=1239&to=1261"
+                  },
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t11560)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=11537&to=11566"
+                  },
+                  {
+                    "id": "rsprox.com:1b8a7d5f18914ed68a72fe7275a0ca5c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t5242)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1b8a7d5f18914ed68a72fe7275a0ca5c/?from=5230&to=5245"
+                  },
+                  {
+                    "id": "rsprox.com:60044141b7174d7f9a7f733c17f1a593",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t26185)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/60044141b7174d7f9a7f733c17f1a593/?from=26150&to=26190"
+                  },
+                  {
+                    "id": "rsprox.com:b51d62177e164943872e1cfd8d67b955",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t21846)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b51d62177e164943872e1cfd8d67b955/?from=21820&to=21850"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t10559)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=10545&to=10562"
+                  },
+                  {
+                    "id": "rsprox.com:ec0ac4a8dcc448f7881f9295ec3c5f49",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t18928)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=18913&to=18930"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal's text: no public recording opens it, and the Wiki has no copy of it.",
+                  "On the reward tick live also sends varp 456 to -50 and back and client script 5931 (disease and bleeding end) and client script 4871. Shared by all quests: here the first two go only to a player who is diseased or bleeding, and 4871 and busy (varbit 12393) are not sent.",
+                  "The reward with a full pack drops the coins under the player: our own, no public recording."
+                ],
+                "notes": "The reward, the scroll and the jingle are as recorded in all eight runs, and match the Wiki's rewards since the 3 November 2026 update."
               }
             ]
           }
@@ -25966,7 +26295,8 @@
             "2026-12-23, branch fix/quest-items-placeholders: a lost ring of Charos is replaced when only its bank placeholder is left; a placeholder counted as the item before. Verified by server/tests/quest-items-placeholders.test.cjs. Existing task statuses unchanged.",
             "2026-12-23, fix/placeholders-quests-2: Bernald gives lost vine seeds again when only its bank placeholder is left; a placeholder counted as the item before. Verified by server/tests/quest-items-placeholders-2.test.cjs. Task statuses are unchanged.",
             "2026-12-24, branch fix/stale-dialogue-steps: Lyra replaces the kinds of orchid seed the player neither holds nor has planted, with a space for each; she always said there was none, as the plugin asked for step ids the transcript has since renamed. Verified by server/tests/barmaid-secret-and-lyra-seeds.test.cjs. Task statuses unchanged.",
-            "2026-12-24, branch fix/quest-progress-as-live: the client is told when Elstan's marigold is planted and picked (varbit 967 at 2 and 3), and the onion and cabbage patches count as planted once the seed has taken root, not at a click the weeds refuse. Verified by server/tests/garden-elstan-handover-native.test.cjs. Task statuses unchanged."
+            "2026-12-24, branch fix/quest-progress-as-live: the client is told when Elstan's marigold is planted and picked (varbit 967 at 2 and 3), and the onion and cabbage patches count as planted once the seed has taken root, not at a click the weeds refuse. Verified by server/tests/garden-elstan-handover-native.test.cjs. Task statuses unchanged.",
+            "2026-12-24, #8546 (branch fix/8546-garden-of-tranquillity): Elstan, Lyra and Kragen talked to again open the one recorded menu (osrsreboxed-db#263); replacement seeds only for lost ones (not carried, banked or planted), and none after the quest, when the gardeners have Farming's talk. Rose patches, planting visuals and the Queen's facing in the finale were already right on main. Verified by garden-of-tranquillity-capture and in game; the talks after the hand-overs are not recorded. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -54460,7 +54790,8 @@
             "server/tests/quest-helper-rfd.test.cjs",
             "server/plugins/objects/SwampBubbles.plugin.js",
             "server/tests/rfd-skrach-hunt.test.cjs",
-            "server/tests/swamp-bubbles.test.cjs"
+            "server/tests/swamp-bubbles.test.cjs",
+            "server/tests/rfd-awowogei-ape-atoll.test.cjs"
           ],
           "devNotes": [
             "2026-12-24: branch fix/8306-rfd-pirate-pete (#8306) makes the player swim in Pirate Pete's sea to the user's rev 243.1 recording RFD-PiratePete: the swimming stance, walking only, and the side tabs closed until the sea bed or the boat (ticks 588-1590); the anchor climb starts two ticks after the last step (1339-1341). Regression: server/tests/rfd-pirate-pete-swimming.test.cjs. Remaining: underwater bubbles, the cave's deeper overlay, the arrival tint and the door sounds. Existing task statuses are unchanged.",
@@ -54495,7 +54826,8 @@
             "2026-12-24, branch fix/quests-rfd-ask-aris: Quest Helper's Lumbridge Guide and Skrach parts begin with agreeing to help at the frozen guest, which Traiborn and Rantz wait for. Verified by server/tests/quest-helper-rfd.test.cjs and by both talks with Aris on a local server. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-rfd-dave-highlight: Quest Helper's Evil Dave steps list NPC 4806, the Dave in the Edgeville basement, who was not highlighted. Verified by server/tests/quest-helper-rfd.test.cjs; the client highlight was not looked at. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-rfd-guide: the Quest Helper guide marks the frozen guests as the objects they are, sends the player to the hot rock cake on Rohak's table, and gives places for the Falador bartender and Rohak. Verified by server/tests/quest-helper-rfd.test.cjs; the Mountain Dwarf part was finished in game with it. Existing task statuses unchanged.",
-            "2026-12-24, branch fix/8310-rfd-skrach (issue #8310): Fycie and Bugs swim their boat in during the Karamja beach scene instead of jumping from spot to spot, with the swimming sound looped as recorded, and Suck on swamp bubbles fills ogre bellows one pair at a time. From the live recording RFD-SkrachUglogwee; verified by server/tests/rfd-skrach-hunt.test.cjs and server/tests/swamp-bubbles.test.cjs. The pause between two pairs is ours. Existing task statuses unchanged."
+            "2026-12-24, branch fix/8310-rfd-skrach (issue #8310): Fycie and Bugs swim their boat in during the Karamja beach scene instead of jumping from spot to spot, with the swimming sound looped as recorded, and Suck on swamp bubbles fills ogre bellows one pair at a time. From the live recording RFD-SkrachUglogwee; verified by server/tests/rfd-skrach-hunt.test.cjs and server/tests/swamp-bubbles.test.cjs. The pause between two pairs is ours. Existing task statuses unchanged.",
+            "2026-12-24, branch fix/8321-rfd-awowogei (#8321): on Ape Atoll the red banana tree bends with the gorilla who pulls it, the wise monkeys answer about the King's favourite dish, eating the stuffed snake asks first, and the Elder Guards and bearded Monkey Guards stand in the way. From local recording 1003229, rsprox.com recording 2004023 and the Wiki; verified by server/tests/rfd-awowogei-ape-atoll.test.cjs and in game. Still open: the reworded dish option after \"Who are you?\" is not recorded. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {

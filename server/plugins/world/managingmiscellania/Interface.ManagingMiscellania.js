@@ -16,6 +16,7 @@
  */
 
 const Common = require("./Common.ManagingMiscellania");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 /**
  * Components by the cache's gameval names: revision 243 rebuilt the interface (IF3, drawn by
@@ -99,17 +100,25 @@ function refresh(player, kingdom) {
   sender.sendInterfaceDisplayState(uid(COMPONENT.farmPanel), !rt);
 }
 
+/** Players whose window Ghrim opened by NPC Contact: they can move workers, but not touch the coffers (Wiki: Astral Contact). */
+const byContact = new WeakSet();
+/** Ours: no source has the refusal's words. */
+const IN_PERSON = "You can only deposit or withdraw money by speaking to Advisor Ghrim in person.";
+
 /**
  * Opens in place of Ghrim's chat: the chatbox closes as the interface opens, which also ends
- * the conversation so transcript playback can't close the interface again.
+ * the conversation so transcript playback can't close the interface again. `contacted`: he was
+ * spoken to by NPC Contact.
  */
-function open(player) {
+function open(player, contacted = false) {
   const kingdom = Common.catchUp(player);
   if (!kingdom) return false;
   // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "miscellania", resume: () => open(player) };
+  const pin = { player, feature: "miscellania", resume: () => stillTalking(player) && open(player, contacted) };
   Common.getApi().emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
+  if (contacted) byContact.add(player);
+  else byContact.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
   player.getPacketSender().sendConfig(VARP_HELP, 0);
   refresh(player, kingdom);
@@ -164,7 +173,7 @@ function deposit(player) {
 
 function depositAmount(player, amount) {
   const kingdom = Common.catchUp(player);
-  if (!kingdom || !(amount > 0) || !isOpen(player)) return;
+  if (!kingdom || !(amount > 0) || !isOpen(player) || byContact.has(player)) return;
   const coins = Common.items().COINS;
   const room = Common.limits(Common.royalTrouble(player)).cofferMax - kingdom.coffer;
   const paid = Math.min(Math.floor(amount), player.getInventory().getAmount(coins), Math.max(0, room));
@@ -193,7 +202,7 @@ function withdraw(player) {
 
 function withdrawAmount(player, amount) {
   const kingdom = Common.catchUp(player);
-  if (!kingdom || !(amount > 0) || !isOpen(player)) return;
+  if (!kingdom || !(amount > 0) || !isOpen(player) || byContact.has(player)) return;
   const coins = Common.items().COINS;
   const inventory = player.getInventory();
   const carried = inventory.getAmount(coins);
@@ -232,6 +241,7 @@ function onButton(event) {
   if (COOKED_TOGGLE.includes(child)) return setChoice(player, (k) => { k.cooked = !k.cooked; }), true;
   if (child in HARDWOOD_TYPE) return setChoice(player, (k) => { k.hardwoodType = HARDWOOD_TYPE[child]; }), true;
   if (child in HERBS_OR_FLAX) return setChoice(player, (k) => { k.flax = HERBS_OR_FLAX[child]; }), true;
+  if ((child === COMPONENT.deposit || child === COMPONENT.withdraw) && byContact.has(player)) return player.sendMessage(IN_PERSON), true;
   if (child === COMPONENT.deposit) return deposit(player), true;
   if (child === COMPONENT.withdraw) return withdraw(player), true;
   if (child === COMPONENT.help) return toggleHelp(player), true;

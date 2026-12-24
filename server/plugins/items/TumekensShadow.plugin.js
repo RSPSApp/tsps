@@ -47,6 +47,7 @@ const PROJECTILE = { DELAY: 56, LENGTH: 16, PER_TILE: 10, START_HEIGHT: 62, END_
 const MAGIC_ATTACK = 3; // BonusManager.ATTACK_MAGIC
 const MAGIC_DAMAGE = 12; // BonusManager.MAGIC_STRENGTH among the "other" bonuses
 
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
 
 let api = null;
@@ -266,6 +267,13 @@ function unchargeShadow({ player, item }) {
   return true;
 }
 
+/** From the bank only soul runes pay the soul share; the aether runes paid before stay noted on the staff. */
+const BANK_CHARGES = {
+  group: 4329, attribute: "bank-charges:tumekens-shadow", max: MAX_CHARGES,
+  materials: [["SOUL_RUNE", SOULS_PER_CHARGE], ["CHAOS_RUNE", CHAOS_PER_CHARGE]],
+  read: chargesOf, write: (item, charges, player) => setCharges(player, item, charges, aetherOf(item)),
+};
+
 module.exports = {
   name: "TumekensShadow",
   description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames, without that boost.",
@@ -275,6 +283,7 @@ module.exports = {
     staff = defineShadow();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", staff.fillCharges);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.registerBonusProvider({ apply: shadowBonuses, differsAgainst: shadowBonusesDiffer });
     for (const rune of ["Soul rune", "Aether rune", "Chaos rune"]) {
       pluginApi.onItemOnItem(rune, "Tumeken's shadow", chargeShadow);

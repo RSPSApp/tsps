@@ -384,10 +384,15 @@ test("Reclaim-items: he never holds anything, because a challenge gives it all b
 test("he calls out to passers-by in the transcript's words", (t) => {
   const npc = pete(t);
   const said = new Set();
-  npc.forceChat = (text) => said.add(text);
-  for (let i = 0; i < outside.callEvery; i++) core.TaskManager.process();
-  assert.equal(said.size, 1, "by himself, now and then");
-  for (let i = 0; i < 200; i++) Conversation._test.callOut();
+  const at = [];
+  let tick = 0;
+  npc.forceChat = (text) => at.push(tick) && said.add(text);
+  for (; tick < 4000; tick++) core.TaskManager.process();
+  const gaps = at.slice(1).map((called, i) => called - at[i]);
+  const [least, most] = outside.callEvery;
+  assert.ok(gaps.length > 100, "by himself, now and then");
+  assert.ok(gaps.every((gap) => gap >= least && gap <= most), `${gaps}`);
+  assert.ok(new Set(gaps).size > 5, "and never by the clock");
   const all = variants["overhead-dialogue"][0].options.map((option) => option.steps[0].npc);
   assert.deepEqual([...said].sort(), all.sort());
 });

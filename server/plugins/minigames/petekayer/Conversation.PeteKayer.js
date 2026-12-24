@@ -115,7 +115,7 @@ const play = (variant) => ({ player, npc, npcId }) => {
   return true;
 };
 
-/** What he calls out to passers-by, one line at random. */
+/** What he calls out to passers-by, one line at random; the same one can come twice running. */
 function callOut() {
   const { World } = Common.core;
   const { options } = TRANSCRIPTS[NAME].variants[VARIANT.overhead].find((step) => step.type === "random");
@@ -125,15 +125,22 @@ function callOut() {
   });
 }
 
+/** Recorded: 20, 20, 21, 23, 26 and 34 ticks from one call to the next (docs/pete-kayers-challenges.md). */
+function untilNextCall() {
+  const [least, most] = outside.callEvery;
+  return least + Math.floor(Math.random() * (most - least + 1));
+}
+
 function startCalling() {
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(outside.callEvery, null, false);
+      super(untilNextCall(), null, false);
     }
 
     execute() {
       callOut();
+      this.setDelay(untilNextCall());
     }
   })());
 }

@@ -7,15 +7,19 @@ rewards. Gear Switching, Taste Vengeance and the two fights are not, so nothing 
 challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
-the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
-Wiki's and the cache's (revision 243), and the lines marked "ours" are placeholders for a recording's.
+the reviewer of #9101; they are not on rsprox.net). So do 22 on rsprox.com, found by his cache name. None of them shows
+his menu or a challenge, so that behaviour is the Wiki's and the cache's (revision 243), and the lines marked "ours" are
+placeholders for a recording's.
 
 ## Pete in the enclave
 
 `Conversation.PeteKayer.js`, on the Wiki's words (Transcript:Pete Kayer, in `npc-dialogues.json`). He says who he is
 once, kept in the cache's own varbit `pvptut_tutor_intro_chat_complete`; after that Talk-to goes straight to his
 options. Asking to be taught, or for more challenges, opens his menu. Asked to prove his skills, he kills Bowman67
-(16578), who appears for that player alone. Now and then he calls out one of four lines to passers-by.
+(16578), who appears for that player alone. Every 20 to 34 ticks he calls out one of four lines to passers-by, the
+same one twice running if it falls so. Six recordings on rsprox.com have two calls in a row: 20 ticks apart
+(cb8fc6dc@804-824, eb7c9eeb@5898-5918), 21 (2c26d9b1@2921-2942), 23 (da097f39@198-221), 26 (a480eaa2@537-563) and 34
+(8cb176f8@5500-5534). The longest quiet before a first call is 29.
 
 Information > "How am I doing for rewards?" hands over what finished challenges left, noted, at a total level of 750,
 and says what came. What doesn't fit waits. Reclaim-items always finds him holding nothing, because a challenge

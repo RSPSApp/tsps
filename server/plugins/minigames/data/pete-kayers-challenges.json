@@ -10,7 +10,7 @@
   "noRoomMessage": "You don't have enough inventory space.",
   "outside": {
     "npc": "pvptut_tutor",
-    "callEvery": 50,
+    "callEvery": [20, 34],
     "show": {
       "npc": "pvptut_npc_to_kill_1",
       "victim": [3139, 3628],
@@ -336,7 +336,7 @@
     }
   },
   "ours": [
-    "outside.callEvery (Pete's lines to passers-by), outside.show's tile, ticks and hits, and noRoomMessage",
+    "outside.show's tile, ticks and hits, and noRoomMessage",
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
     "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks and the side he steps to (random), where the partners stand, that they can't be beaten, and full prayer points for each stage",
     "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words",

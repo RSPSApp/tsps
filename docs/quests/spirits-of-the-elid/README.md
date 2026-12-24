@@ -20,13 +20,30 @@ Not played in a client from start to finish. The parts below follow public recor
 | [3bcd4d934dca449cb8999543ee016750](https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=784&to=984#t784) | 2026-12-16 | 784-1822 |
 | [090b26996c5d49af911eafc5632da7ea](https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2805&to=3005#t2805) | 2026-12-12 | 2805-4011 |
 | [3b14d17c959d451686c0a768c7e28eab](https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7832&to=8032#t7832) | 2026-12-07 | 7832-9014 |
+| [79a10e326abf447d9a724c0eda50aba9](https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3395&to=3595#t3395) | 2026-12-13 | 3395-4495 |
+| [6c40d2b021e84aa0952d3b9f4719dbae](https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1215&to=1415#t1215) | 2026-12-13 | 1215-1590, the start and the robes |
 
 They are named by their first eight characters below.
+
+From rsprox.net, after the quest, on normal worlds: [3023](https://rsprox.net/download/3023) (the dungeon's doors and the
+spirits), [3199](https://rsprox.net/download/3199) (the crevice, with and without a light, and the genie),
+[3018](https://rsprox.net/download/3018) and [333](https://rsprox.net/download/333) (the cupboards, the key and mending) and
+[332](https://rsprox.net/download/332) (Habibah), revisions 230 to 232.
 
 ## Findings
 
 Newest first.
 
+- **fixed (live capture, 2026-12-23)** Chat heads: the 125 lines the recordings show play live's animation
+  (`plugins/quests/data/spirits-of-the-elid-chatheads.json`): 65 from the five above (the start, Ghaslor's ballad, the spirits,
+  Awusah's crevice, the genie's deal and trade), and 60 said after the quest, at the ancestral doors and at the genie's lamp
+  (rsprox.net 3023, 3199 and 332, normal worlds, revisions 230 to 232). They also play on the speakers' own pages. Every line two
+  recordings share has the same head in both. The other lines keep the default head (589).
+  - No rsprox.com recording outside these five has a line of these people. On rsprox.net a text search finds them on normal
+    worlds only in 3023, 3199 and 332; 324, 334, 337, 1023, 3159, 3160 and 3917 were not decoded. 1788 is the whole quest, on a
+    Leagues world.
+
+  Covered by `tests/spirits-elid-chat-heads.test.cjs`.
 - **fixed (live capture and Wiki, 2026-12-23)** The talks.
   - Starting sends "You've started a new quest: Spirits of the Elid" (3bcd4d93 tick 784, 090b2699 2805, 3b14d17c 7832), and any
     level may start: the Wiki lists the four skills as not required to start. Awusah's "Yes." did nothing below them.
@@ -64,8 +81,7 @@ Newest first.
   - The cupboard opens with animation 536 and sound 58, and a search leaves it as it is; it used to turn into an empty one for
     everybody. The robes come one box at a time (3bcd4d93 ticks 878-889, 090b2699 2938-2948, 3b14d17c 7953-7963), and only the
     pieces the player lacks: with the torn top in the bag, the bottoms alone
-    ([79a10e326abf447d9a724c0eda50aba9](https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3395&to=3425#t3402)
-    tick 3402). Pieces worn or banked count, dropped ones don't (Wiki: the drop trick). A search no longer starts or advances the
+    (79a10e32 tick 3402). Pieces worn or banked count, dropped ones don't (Wiki: the drop trick). A search no longer starts or advances the
     quest.
   - Mending: "You mend the robes." in an item box, animation 2913 (top) or 2914 (bottoms), sound 2591 and 4 Crafting experience
     (3bcd4d93 900 and 914, and the same in the other three). No recording of the four uses up a reel, so thread wears as it does
@@ -82,8 +98,7 @@ Newest first.
   - A search that finds nothing says "You search the cupboard but find nothing." (rsprox.net 333 and 3018, as
     `docs/loc-teleports.md` has it).
   - With no room a piece falls at the player's feet, to lie there for 200 ticks and never show to others, and the next search finds another
-    ([6c40d2b021e84aa0952d3b9f4719dbae](https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1367&to=1400#t1379)
-    ticks 1374-1392); a search with fewer than two free spaces used to be refused.
+    (6c40d2b0 ticks 1374-1392); a search with fewer than two free spaces used to be refused.
   - Both cupboards shut with animation 535 and sound 57, and the other one opens and is searched like its twin (rsprox.net 333
     ticks 1396-1404 and 1598-1599, 3018 ticks 88-90, revisions 230 and 231).
 - **fixed (live capture, 2026-12-23)** The three water channels are worked, not cleared at the click. Each ends with "The water
@@ -133,6 +148,11 @@ Newest first.
     recording read shows theirs.
 
   Covered by `tests/spirits-elid-capture.test.cjs` and `tests/spirits-elid-lake-door.test.cjs`.
+
+- **open** The rope on the root: 3b14d17c (ticks 8064-8073) throws the lasso from 3371,3126, having come from 3374,3125; the other
+  recordings, and this server, always from 3371,3129.
+- **open** Magic at the target (Wiki: "Attack it with Ranged or Magic"), and the Wiki's rule that no cannon is set up past the
+  ancestral doors.
 
 ## Runs
 

@@ -78,6 +78,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   const Scenes = createQuestScenes(api);
   const PAGE = "Spirits of the Elid";
+  const CHATHEADS = require("../data/spirits-of-the-elid-chatheads.json");
   const START_HOOK = "quest:spirits-of-the-elid:start";
 
   const VARP_SPIRITS_OF_THE_ELID = 616;
@@ -574,6 +575,18 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     event.before = () => {
       if (quest.getStage(event.player) === from) quest.setStage(event.player, to);
     };
+  }
+
+  /** The quest's page, and the own pages of those whose recorded lines are said there. */
+  const HEAD_PAGES = new Set([PAGE, "Ghaslor the Elder", "Genie (Spirits of the Elid)", "Nirrie", "Tirrie", "Hallak", "Habibah"]);
+
+  /** The recorded chat heads of this page's lines, by speaker and words; an unrecorded line keeps the default head. */
+  function showRecordedHead(event) {
+    if (!HEAD_PAGES.has(event.playing?.page) || event.expression !== undefined) return;
+    const { step } = event;
+    // Their own pages write a line as { npc: words }, with no speaker.
+    event.expression = typeof step.player === "string" ? CHATHEADS.player[step.player]
+      : CHATHEADS[step.speaker ?? event.definition?.getName?.()]?.[step.text ?? step.npc];
   }
 
   function handleDialogueLine(event) {
@@ -1639,6 +1652,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", showRecordedHead);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);

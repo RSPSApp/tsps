@@ -9,6 +9,7 @@ const { HitDamage } = require("../../../src/main/typescript/elvarg/game/content/
 const { HitMask } = require("../../../src/main/typescript/elvarg/game/content/combat/hit/HitMask");
 const { RegionManager } = require("../../../src/main/typescript/elvarg/game/collision/RegionManager");
 const { findBestPickaxe } = require("../../skills/Mining.plugin");
+const Mine = require("./State.MotherlodeMine");
 const { ObjectManager, nearbyPlayers, scenePlayers, areaSound } = require("./World.MotherlodeMine");
 
 const ROCKFALLS = new Set([26679, 26680]);
@@ -46,7 +47,7 @@ const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 /** Rockfalls mined away: { object, collapsesAt, landsAt } */
 const cleared = [];
-/** player -> { object, minedAt } */
+/** player -> { object, minedAt, and Mine.workStart } */
 const miners = new Map();
 
 function random([min, max]) {
@@ -62,7 +63,7 @@ function mineRockfall({ player, object, objectId }, now) {
     return;
   }
   player.performAnimation(pickaxe.animation);
-  miners.set(player, { object, minedAt: now + MINE_TICKS });
+  miners.set(player, { object, minedAt: now + MINE_TICKS, ...Mine.workStart(player) });
 }
 
 function clearRockfall(player, object, now) {
@@ -104,7 +105,7 @@ function land(entry) {
 
 function tick(now) {
   for (const [player, mining] of miners) {
-    if (!player.isRegistered?.() || player.getMovementQueue().size() > 0) {
+    if (!player.isRegistered?.() || player.getMovementQueue().size() > 0 || Mine.takenAway(player, mining)) {
       miners.delete(player);
       continue;
     }

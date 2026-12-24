@@ -4,6 +4,7 @@
  */
 const { ItemIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
+const { isCasting } = require("../../combat/HomeTeleportSequence");
 
 /** The mine's map square (one region); its upper level is a bridge on the same plane. */
 const MINE = { minX: 3712, maxX: 3775, minY: 5632, maxY: 5695, z: 0 };
@@ -169,9 +170,23 @@ function syncVarbits(player) {
     .sendVarbit(VARBIT_UPPER_LEVEL, isUpperLevel(location.getX(), location.getY(), location.getZ()) ? 1 : 0);
 }
 
+/** Kept with a player's work here (a vein, a rockfall, a strut), for `takenAway`. */
+function workStart(player) {
+  return { teleports: player.getTeleportSerial?.() };
+}
+
+/**
+ * Whether a death or a teleport, however short, ended the work. Neither is a step, and each has an animation of its own.
+ * On the way out the Ectophial's pour only holds movement, and the home teleport's cast not even that.
+ */
+function takenAway(player, work) {
+  return player.getHitpoints?.() <= 0 || player.isTeleportingReturn?.() || isCasting(player)
+    || player.getMovementQueue().isMovementBlocked?.() || player.getTeleportSerial?.() !== work.teleports;
+}
+
 module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
   isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
-  miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits,
+  miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits, workStart, takenAway,
 };

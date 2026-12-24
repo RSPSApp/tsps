@@ -149,7 +149,7 @@ function hammerStrut({ player, location }) {
     player.sendMessage("You need a hammer to repair the strut.");
     return;
   }
-  hammering.set(player, { strut, nextAnimationIn: 0 });
+  hammering.set(player, { strut, nextAnimationIn: 0, ...Mine.workStart(player) });
 }
 
 function stopHammering(player) {
@@ -158,6 +158,10 @@ function stopHammering(player) {
 }
 
 function tickHammering(player, work, now) {
+  if (Mine.takenAway(player, work)) {
+    hammering.delete(player);
+    return;
+  }
   const { strut } = work;
   if (!strut.broken || !player.isRegistered?.() || player.getMovementQueue().size() > 0) {
     stopHammering(player);

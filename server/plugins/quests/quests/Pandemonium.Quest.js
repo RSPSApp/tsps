@@ -304,6 +304,7 @@ module.exports = function registerPandemoniumQuest(api) {
   // The tutorial ship is the shared static-ship blueprint (owner-only for this player), with
   // its captured helm, sails and salvaging hook. The wreck is already in the real world map.
   const TUTORIAL_SHIP_ID = "pandemonium_tutorial_ship";
+  const TUTORIAL_SHIP_TRACKS = StaticShips.definitions.get(TUTORIAL_SHIP_ID).musicTracks;
   const TUTORIAL_WILL_TILE = { x: 4, y: 3 };
   const TUTORIAL_ANNE_TILE = { x: 3, y: 2 };
   /** On the dock beside Will (3024,3208) and Anne (3025,3209), where live's players talk to them (rsprox 242). */
@@ -526,6 +527,7 @@ module.exports = function registerPandemoniumQuest(api) {
       this.source = SHORE_MAP;
     }
     getMusicTrack() { return this.scene.silent ? api.core.Music.SILENCE_TRACK : null; }
+    getMusicTracks() { return this.scene.silent ? null : TUTORIAL_SHIP_TRACKS; }
     canTeleport() { return false; }
     canAttack() { return false; }
     npcAggression() { return false; }

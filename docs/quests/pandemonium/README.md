@@ -57,8 +57,8 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
   and lacks the stage 12 re-talk's first line "Now that we're here, I think it's time to do some
   salvaging!". Both are osrsreboxed-db corrections.
-- **open** Boarding the tutorial ship unlocks Set Sail/All Aboard; live unlocks Crest of a Wave,
-  High Seas, Jolly R and Sea Shanty (its ship sits in a different map square). General Sailing.
+- **fixed** Boarding the tutorial ship unlocked and played Set Sail and All Aboard, the sea's songs. It has
+  its own playlist now (below).
 - **fixed** Chartin' Charles hands out the spyglass, as live does, and the completion no longer
   grants it.
 - **fixed** Junior Jim didn't provide the cargo hold's materials at stage 28. #4406
@@ -201,6 +201,11 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   arrow at 3070,2987 west 30, shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
   3042,2991,720 to 3046,2998,120 and an arrow at 3046,2997 north 110.
+- **Songs** (rsprox.com recordings above): boarding always starts Crest of a Wave, over whatever played on the dock (all
+  nine recordings), and unlocks it, High Seas and Jolly R for a player without them. The next song aboard was High Seas
+  (ef724086 tick 714, a1752229 tick 4151, 969d5633 tick 774, 794d75e1 tick 1863, 7923a6ab tick 3436, ece7460b tick
+  13607), Sea Shanty 2 (a145a237 tick 722, 8019e241 tick 1554) or Jolly R (ebbf322b tick 3426). It goes on in the
+  salvage set and stops at the push. The Wiki's list has Sea Shanty, which no recorded boarding unlocks.
 - **Rewards**: Jim puts the two repair kits (31964) in the raft's cargo hold with varbit 18316 when
   he says so (the hold later holds just the kits); the completion adds the 25 sawmill coupons. On live
   the spyglass the Wiki lists comes from Chartin' Charles McAtless ("Charles thrusts a spyglass into

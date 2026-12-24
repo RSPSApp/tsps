@@ -658,3 +658,29 @@ test("a banked cup buys no raft from Jim", async (t) => {
   assert.equal(h.stage(f), 26);
   assert.ok(f.said.some(({ text }) => text === "I seem to have lost it."));
 });
+
+// t535: boarding unlocks them and starts Crest of a Wave, whatever played on the dock, in every recording. t765: the song
+// goes on in the salvage set. t809: silence. t833: the island's own songs.
+const CREW_SONGS = ["Crest of a Wave", "High Seas", "Jolly R", "Sea Shanty 2"];
+test("the crew's ship plays its own songs, on into the salvage", async (t) => {
+  const { Music } = core;
+  const ids = CREW_SONGS.map((name) => Music.tracks().find((track) => track.name === name).id);
+  const heard = [];
+  const plugin = h.PM.createApi("PandemoniumSongs");
+  plugin.onCustomEvent("music:unlock-track", (event) => heard.push([event.player, event.trackId]));
+  const f = actor(t);
+  await talk(f, h.spawn(f, N.WILL, [3025, 3208, 0]));
+  assert.deepEqual(f.songs.map(([, id]) => id), [ids[3]], "Port Sarim's song on the dock");
+  await read(f, { picks: ["Yes.", "I guess I'm ready..."], done: () => ship(f) });
+  h.ticks(f, 3);
+  assert.deepEqual(f.songs.map(([, id]) => id), [ids[3], ids[0]]);
+  assert.deepEqual(heard.filter(([player]) => player === f.player).map(([, id]) => id).slice(-4).sort(), [...ids].sort(), "and no song of the sea");
+
+  const g = actor(t, { stage: 14 });
+  await deploy(g);
+  await read(g, { quiet: 30, done: () => h.shown(g)?.text === "Eugh..." });
+  assert.deepEqual(g.songs.map(([, id]) => id), [ids[0], Music.SILENCE_TRACK], "the song goes on until the push");
+  await read(g, { quiet: 30, done: () => h.stage(g) === 16 });
+  h.ticks(g, 2);
+  assert.ok(["Honkytonky Sea Shanty 2", "Yo Ho Ho!"].includes(Music.tracks().find((track) => track.id === g.songs[2][1]).name));
+});

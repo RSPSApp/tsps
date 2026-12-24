@@ -228,6 +228,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const SUROK_ANGER_LINE = "Of all the luck!";
   const SUROK_SECRET_LINE = "My secret is this.";
   const SUROK_RESEARCH_LINE = "In my research, I have uncovered";
+  const SUROK_GOLD_LINE = "Now I am ready to use the spell";
   const SUROK_WAND_LINE = "Take this metal wand.";
   const SUROK_THANKS_LINE = "Excellent! Well done!";
   const SUROK_GUARD_LINE = "So! You're with the Secret Guard";
@@ -580,6 +581,24 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   const from = (prefix) => (steps) => stepsFrom(steps, prefix) ?? steps;
 
+  /**
+   * Live follows "In my research..." with "Now I am ready to use the spell..." whichever way his secret was asked for
+   * (3250b988 tick 15872, 38f9b57f tick 745); the page has the line only under "Is it a BIG secret?".
+   */
+  function withGoldLine(steps) {
+    const goldLine = stepsFrom(steps, SUROK_GOLD_LINE)?.[0];
+    if (!goldLine) return steps;
+    return (function fill(list) {
+      return list.flatMap((step, index) => {
+        const copy = { ...step };
+        if (step.steps) copy.steps = fill(step.steps);
+        if (step.options) copy.options = step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) }));
+        const missing = lineOf(step).startsWith(SUROK_RESEARCH_LINE) && !lineOf(list[index + 1]).startsWith(SUROK_GOLD_LINE);
+        return missing ? [copy, goldLine] : [copy];
+      });
+    })(steps);
+  }
+
   /** Conversations picked up where an interrupted one stopped, or cut where a scene takes over. */
   function talkRoute(player, npcId, stage) {
     if (npcId === RAT_NPC_ID) {
@@ -592,8 +611,9 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       return null;
     }
     if (SUROK_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_LETTER_BURNT) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_ANGER_LINE) };
-      if (stage === STAGE_SECRET) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_SECRET_LINE) };
+      if (stage === STAGE_LETTER_GIVEN) return { variant: SUROK_FIRST_VARIANT, select: withGoldLine };
+      if (stage === STAGE_LETTER_BURNT) return { variant: SUROK_FIRST_VARIANT, select: (steps) => from(SUROK_ANGER_LINE)(withGoldLine(steps)) };
+      if (stage === STAGE_SECRET) return { variant: SUROK_FIRST_VARIANT, select: (steps) => from(SUROK_SECRET_LINE)(withGoldLine(steps)) };
       if (stage >= STAGE_ARREST && stage < STAGE_SEALED) {
         return { variant: SUROK_ARREST_VARIANT, select: (steps) => stepsUpTo(steps, SUROK_FIGHT_LINE) };
       }

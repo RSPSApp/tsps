@@ -1,12 +1,12 @@
 // What Lies Below against public recordings: rsprox.com 3250b988 (the whole quest) and seven more, rsprox.net 3172, 3216,
 // 3221 and 1636. Each test names the ticks it follows. Talks and clicks are packets; each tick runs as World.process does.
 const { before, after, test } = require("node:test");
-const { h, assert, RAT, SHOP, STATUE, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
+const { h, assert, RAT, LIBRARY, SHOP, STATUE, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
 
 before(setup);
 after(h.teardown);
 
-const BRIEFED = 50, COMPLETE = 150;
+const LETTER_GIVEN = 30, LETTER_BURNT = 40, SECRET = 45, BRIEFED = 50, COMPLETE = 150;
 const STATUE_LOC = 23096, STATUE_LOC_TILE = [3283, 3468]; // the multiloc on the map
 const EXCAVATE = 1;
 const TUNNEL_ATTRIBUTE = "what-lies-below:tunnel";
@@ -58,3 +58,24 @@ test("Zaff's talk about battlestaves after the quest has the recorded chat heads
     [593, "For you, my friend, maybe. Take a look in the barrel in the corner."],
   ]);
 });
+
+const RESEARCH = "In my research, I have uncovered a most astounding spell that will allow me to transform simple clay into solid gold bars!";
+const GOLD = "Now I am ready to use the spell to create all the gold I...uh...the city wants. I would gladly share this gold with you; I simply need a few more things!";
+const NEED = "Okay, what do you need?";
+
+for (const [name, stage, items, picks] of [
+  ["asked with \"Go on, then!\"", LETTER_GIVEN, ["LETTER_TO_SUROK"], ["Go on, then!"]],
+  ["asked with \"Is it a BIG secret?\"", LETTER_GIVEN, ["LETTER_TO_SUROK"], ["Is it a BIG secret?"]],
+  ["asked after the letter burnt in an earlier talk", LETTER_BURNT, [], ["Go on, then!"]],
+  ["picked up where an earlier talk stopped", SECRET, [], []],
+]) {
+  test(`Surok tells of the gold once, ${name} (3250b988 ticks 15866-15880, 38f9b57f tick 745)`, async (t) => {
+    const f = enter(t, { stage, at: LIBRARY, items });
+    await h.talk(f, beside(f, h.core.NpcIdentifiers.SUROK_MAGIS));
+    const lines = heads(await play(f, picks));
+    const at = lines.findIndex(([, text]) => text === RESEARCH);
+    assert.deepEqual(lines.slice(at, at + 3), [[590, RESEARCH], [590, GOLD], [588, NEED]]);
+    assert.equal(lines.filter(([, text]) => text === GOLD).length, 1);
+    assert.equal(h.stage(f), BRIEFED);
+  });
+}

@@ -69,8 +69,10 @@ checked against normal-world rev 241–243 captures.
   t5609).
 - Reset with no logs (recording 716): the house is emptied as above, then two ticks later "You
   need logs to make a birdhouse."
-- Build holding only houses above the player's Hunter level: "You do not have a birdhouse with
-  the required hunter level to build here." (recordings 1849, 1851).
+- Build with no birdhouse to place: "You do not have a birdhouse with the required hunter level to
+  build here." (recordings 1849 tick 3081, 1851 ticks 18014 and 18043). Those players held logs, tools and a
+  clockwork but no birdhouse; both recordings are from December 2024, before Build could work from logs. Ours says it
+  when the only birdhouse held is above the player's Hunter level and there are no logs they can use.
 
 ## From the Wiki, shown our way
 

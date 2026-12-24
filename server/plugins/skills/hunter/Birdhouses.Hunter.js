@@ -187,7 +187,8 @@ function returnClockwork(player) {
  * Captures (recording 716): birdhouse_make, the birdhouse made two ticks later and placed a tick after that.
  * Reset passes `heldClockwork` when the emptied house's clockwork found no free slot: it goes straight
  * into the new house, and is given back (or dropped) if the rebuild stops. `chosen` is the tier whose
- * logs were picked (askLogs); without one it is the only tier the player can build.
+ * logs were picked (askLogs). Without one there was nothing to ask at the click: if a carried birdhouse has gone since
+ * and several kinds of logs could take its place, they are asked about now (ours).
  */
 function makeAndPlace(player, object, chosen, delay = 0, heldClockwork = false) {
   const I = H.core.ItemIdentifiers;
@@ -197,6 +198,7 @@ function makeAndPlace(player, object, chosen, delay = 0, heldClockwork = false) 
     const carried = chosen ? null : carriedTier(player);
     if (carried) { place(player, object, carried); giveBack?.(); return; }
     const tiers = logTiers(player);
+    if (!chosen && tiers.length > 1) { giveBack?.(); askLogs(player, object, pick => makeAndPlace(player, object, pick)); return; }
     const tier = chosen ? tiers.find(t => t === chosen) : tiers.at(-1);
     const fail = message => { player.sendMessage(message); giveBack?.(); };
     if (!tier) { fail("You need logs to make a birdhouse."); return; }
@@ -219,13 +221,16 @@ function carriedTier(player) {
   return H.data.birdhouses.findLast(t => player.getInventory().contains(t.item) && level(player) >= t.level);
 }
 
-/** Wiki: a carried birdhouse is used first; otherwise one is made from logs on the spot. */
+/**
+ * Wiki: a carried birdhouse is used first; otherwise one is made from logs on the spot. Ours: one above the player's
+ * Hunter level is passed over for logs they can use, as on Reset, and refused only when there are none.
+ */
 function build({ player, object }) {
   if (!bases.has(object.getId())) return false;
   if (!nearby(player, object)) return true;
   const tier = carriedTier(player);
   if (tier) place(player, object, tier);
-  else if (H.data.birdhouses.some(t => player.getInventory().contains(t.item))) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
+  else if (!logTiers(player).length && H.data.birdhouses.some(t => player.getInventory().contains(t.item))) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
   else askLogs(player, object, chosen => makeAndPlace(player, object, chosen));
   return true;
 }

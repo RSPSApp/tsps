@@ -258,6 +258,28 @@ test("Reset passes over a carried bird house above the player's Hunter level", a
   assert.deepEqual([house(f)?.tier, count(f, I.YEW_BIRD_HOUSE)], [OAK, 1]);
 });
 
+test("Build passes over a carried bird house above the player's Hunter level, and refuses it without logs", async (t) => {
+  const f = actor(t, { hunter: 20, items: [[I.HAMMER], [I.CHISEL], [I.CLOCKWORK], [I.YEW_BIRD_HOUSE]] });
+  await click(f, "Build");
+  assert.equal(texts(f).at(-1), "You do not have a birdhouse with the required hunter level to build here.");
+  f.player.getInventory().add(new h.core.Item(I.OAK_LOGS, 1), true);
+  await click(f, "Build");
+  h.ticks(f, 8);
+  assert.deepEqual([house(f)?.tier, count(f, I.YEW_BIRD_HOUSE)], [OAK, 1]);
+});
+
+test("a carried bird house dropped during a Reset asks about the logs instead of taking the best", async (t) => {
+  for (const left of [0, 20 * MINUTE]) {
+    const f = actor(t, { left, items: [[I.HAMMER], [I.CHISEL], [I.YEW_BIRD_HOUSE], [I.OAK_LOGS], [I.MAPLE_LOGS]] });
+    await click(f, "Reset");
+    if (left) await answer(f, "Empty it.");
+    f.player.getInventory().deleteNumber(I.YEW_BIRD_HOUSE, 1);
+    h.ticks(f, 6);
+    assert.ok(f.player.getCreationMenu(), "the logs menu is open");
+    assert.deepEqual([count(f, I.CLOCKWORK), count(f, I.OAK_LOGS), count(f, I.MAPLE_LOGS)], [1, 1, 1]);
+  }
+});
+
 test("two clicks on one warning's answer give one clockwork", async (t) => {
   const f = actor(t, { left: 20 * MINUTE });
   await click(f, "Empty");

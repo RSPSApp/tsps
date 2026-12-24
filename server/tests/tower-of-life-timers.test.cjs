@@ -150,6 +150,107 @@ test("a puzzle solved by a player who left works at the next Fix", async (t) => 
   assert.equal(f.player.getAttribute(PIPES_DONE), 2);
 });
 
+// ------------------------------------------------------------------ the machines' puzzles
+
+/** Each puzzle one press from solved: `ready` sets its state so, `press` is that press, `ticks` the wait until it works. */
+const PUZZLES = {
+  pressure: { group: 510, object: 21873, tile: [2648, 3222], at: [2649, 3221, 1], ticks: 3, press: 135,
+    ready: (state) => Object.assign(state, { levels: [5, 5, 5, 4], plugged: [true, true, true, true], levers: [0, 1] }) },
+  pipe: { group: PIPE_PUZZLE, object: PIPE_MACHINE, tile: PIPE_MACHINE_TILE, at: [2651, 3220, 2], ticks: 4, press: 17,
+    ready: (state) => {
+      state.pieces.forEach((piece, i) => { piece.placed = i !== 4; });
+      Object.assign(state.pieces[4], { x: 246, y: 155, rotation: 0 });
+      state.active = 4;
+    } },
+  cage: { group: 509, object: 21941, tile: [2648, 3217], at: TOP_FLOOR, ticks: 5, press: 32,
+    ready: (state) => {
+      state.solved = state.solved.map((side, i) => side.map((_, b) => i !== 1 || b !== 0));
+      Object.assign(state, { side: 1, direction: "v", size: 2 });
+    } },
+};
+const progress = (f, machine) => f.player.getAttribute(`quest.tower_of_life.${machine}`);
+const pressed = ({ group, press }) => ({ type: "widget_action", widgetId: (group << 16) | press, groupId: group, childId: press, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+/** A player with the puzzle up, one press from solved. `f.sent()`: how much its interface has been sent. */
+async function atPuzzle(t, machine) {
+  const puzzle = PUZZLES[machine];
+  const f = actor(t, 8, { at: puzzle.at, attributes: { [`quest.tower_of_life.${machine}`]: 1 } });
+  let sent = 0;
+  const sender = f.player.getPacketSender();
+  for (const name of ["sendInterfaceDisplayState", "sendInterfaceRawModel", "sendInterfacePosition"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (uid, ...args) => { if (uid >> 16 === puzzle.group) sent++; return original(uid, ...args); };
+  }
+  f.sent = () => sent;
+  await object(f, puzzle.object, puzzle.tile);
+  for (let i = 0; i < 15 && f.player.getInterfaceId() !== puzzle.group; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), puzzle.group);
+  f.state = f.player.getAttribute(`tower-of-life:${machine}-puzzle`);
+  puzzle.ready(f.state);
+  return f;
+}
+const walkOff = (f) => { const [x, y, z] = tileOf(f); f.player.setLocation(new h.core.Location(x, y + 5, z)); };
+const LEAVING = { death: WAYS_OUT.death, teleport: WAYS_OUT.teleport, tablet: WAYS_OUT.tablet, move: WAYS_OUT.move, "walking off": walkOff };
+
+for (const [machine, puzzle] of Object.entries(PUZZLES)) {
+  test(`the ${machine} puzzle: a press from elsewhere does nothing, and it closes with the player`, async (t) => {
+    for (const [way, leave] of Object.entries(LEAVING)) {
+      const label = `${machine}, ${way}`;
+      const f = await atPuzzle(t, machine);
+      const state = JSON.stringify(f.state);
+      leave(f);
+      await f.connection.dispatch([pressed(puzzle)]);
+      h.ticks(f, SETTLE);
+      assert.equal(JSON.stringify(f.state), state, label);
+      assert.equal(progress(f, machine), 1, label);
+      assert.equal(f.player.getInterfaceId(), -1, label);
+      if (way !== "walking off") await assertFree(f, label);
+      done(f);
+    }
+  });
+
+  test(`the ${machine} puzzle: after its last move it closes with the player on any tick and is sent nothing more`, async (t) => {
+    for (const [way, leave] of Object.entries(LEAVING)) {
+      for (let tick = 0; tick < puzzle.ticks - 1; tick++) {
+        const label = `${machine}, ${way} at +${tick}`;
+        const f = await atPuzzle(t, machine);
+        await f.connection.dispatch([pressed(puzzle)]);
+        h.ticks(f, 1 + tick);
+        assert.equal(f.state.done, true, label);
+        leave(f);
+        const sent = f.sent();
+        h.ticks(f, SETTLE);
+        assert.equal(f.sent(), sent, label);
+        assert.equal(progress(f, machine), 1, label);
+        assert.equal(f.player.getInterfaceId(), -1, label);
+        assert.equal(h.shown(f), null, label);
+        done(f);
+      }
+    }
+  });
+
+  test(`the ${machine} puzzle: Escape, a step, the run orb, an emote and a side tab`, async (t) => {
+    for (const [click, packet] of Object.entries(CLICKS)) {
+      // Before the last move: up as it was, or shut and deaf to a press.
+      const f = await atPuzzle(t, machine);
+      await f.connection.dispatch([packet(f)]);
+      h.tick(f);
+      const up = f.player.getInterfaceId() === puzzle.group;
+      await f.connection.dispatch([pressed(puzzle)]);
+      h.ticks(f, SETTLE);
+      assert.equal(progress(f, machine), up ? 2 : 1, click);
+      done(f);
+      // After it: the machine works all the same, shut or not.
+      const last = await atPuzzle(t, machine);
+      await last.connection.dispatch([pressed(puzzle)]);
+      await last.connection.dispatch([packet(last)]);
+      h.ticks(last, SETTLE);
+      assert.equal(progress(last, machine), 2, `${click} after the last move`);
+      assert.equal(last.player.getInterfaceId(), -1, click);
+      done(last);
+    }
+  });
+}
+
 // ------------------------------------------------------------------ the mind puzzle
 
 const MAGIC = ["With the aid of 5 fire runes.", "With the help of the magical dragonstones!", "Runecraft, enchant jewellery, perform alchemy.", "Turn them into bananas or peaches!"];

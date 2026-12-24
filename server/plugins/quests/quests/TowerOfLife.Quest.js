@@ -1463,6 +1463,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
   api.onCustomEvent("player:death-held", Scenes.dying);
   api.core.Mobile.onBeforeTeleport(Scenes.moved);
+  api.core.Mobile.onBeforeTeleport(Puzzles.moved);
   api.registerArea(upperFloorsArea());
   api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
   api.onCustomEvent("thieving:loot", bootsLeft);

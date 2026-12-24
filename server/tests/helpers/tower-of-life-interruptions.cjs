@@ -77,6 +77,7 @@ async function assertFree(f, label, { over = false } = {}) {
   assert.deepEqual({ faded, camera, overlay, tabs }, { faded: false, camera: false, overlay: false, tabs: true }, label);
   for (const id of [CUTSCENE_VARBIT, MINIMAP_VARBIT, SCARE_VARBIT]) assert.equal(varbits[id] ?? 0, 0, `${label}: varbit ${id}`);
   if (!over) assert.equal(h.shown(f), null, `${label}: no line left up`);
+  assert.equal(f.player.getInterfaceId(), -1, `${label}: no interface left up`);
   assert.equal(f.player.isUntargetable(), false, `${label}: targetable`);
   await h.dispatch(f, CLICKS.step(f));
   h.ticks(f, 2);

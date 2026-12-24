@@ -7039,62 +7039,387 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Children of the Sun"
+              "varbit:9632",
+              "varp:4075",
+              "npc:12644",
+              "npc:12646",
+              "npc:12648",
+              "npc:12650",
+              "npc:12661"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "aa8b46d7e3a89d6a5a134a26b659b0f17246b611",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Children of the Sun core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Alina both questions about Varlamore, then leave with \"Sorry, but I need to head off.\" and talk to her again.",
+                "Answer \"No.\" to the start, and fall more than 14 tiles behind the suspicious guard.",
+                "Stand in the open further and further behind the guard as he looks back.",
+                "Mark a real guard and report to Tobyn, mark a fifth guard, unmark one, and talk to Tobyn before four are marked.",
+                "Press Escape, click the run orb and teleport while the screen is dark in the delegation, the eavesdrop, the cell, the arrest and the escort.",
+                "Follow the suspicious guard in a busy Varrock until a townsperson stands on his way.",
+                "Open the journal at each stage, and talk to Tobyn on the palace roof after the quest before the first trip to Varlamore."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fd0123f727c44940abd7bf4c72d526f0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 315",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every change of 9632 and 9646, from 9646 at t104 and the start at t110 to stage 24 at t845 (12 at t507, 18 at t652, 22 at t829)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=104&to=845"
+                  },
+                  {
+                    "id": "rsprox.com:7c77a94f713d4a9aad27d4bf83d9b55a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The stage stays 6 through a failed tail and the talk that starts it again (t8134-8152)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=8092&to=8156"
+                  },
+                  {
+                    "id": "1637",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values and ticks, t7750-8148."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has the free-to-play refusal or \"No.\".",
+                  "What one who leaves Alina's talk before 9646 is set hears next is inferred: the first talk again."
+                ],
+                "audit": {
+                  "ref": "docs/quests/children-of-the-sun/README.md",
+                  "date": "2026-12-23"
+                },
+                "notes": "Varbit 9632 takes the recorded values on the recorded lines and ticks: 2 with \"Yes.\", 4 with the delegation's fade, 6 and 8 around the tail, 10 as the eavesdrop ends, 12 with \"Alright, I'll get to it.\", 14 three ticks into the arrest's fade, 16 on the roof, 18 with \"Excellent! Let's get started then.\", 20 leaving the cell, 22 three ticks into Itzla's leave, 24 at the end. 9646 is set with \"Bah! Boring! What about you, stranger?\". A failed tail leaves the stage at 6."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fd0123f727c44940abd7bf4c72d526f0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 315",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The 113 lines of the way through the quest, with their chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=100&to=845"
+                  },
+                  {
+                    "id": "rsprox.com:236d4c27653e4032adaf7adf2f71e6a5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/236d4c27653e4032adaf7adf2f71e6a5/?from=2050&to=2734"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=170&to=1055"
+                  },
+                  {
+                    "id": "rsprox.com:f5e4a7bbba4246a29e3d2f4bf6ca040d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 486",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f5e4a7bbba4246a29e3d2f4bf6ca040d/?from=8300&to=9238"
+                  },
+                  {
+                    "id": "rsprox.com:7c77a94f713d4a9aad27d4bf83d9b55a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, and Noah's line after a failed tail (t8144, t8242)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=7962&to=8984"
+                  },
+                  {
+                    "id": "1637",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same 113 lines and chat animations, t7742-8147."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  },
+                  {
+                    "id": "3220",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tobyn's talk after the quest on the palace roof, t11691-11695."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "23 lines of the quest's page are in no public recording found: the answers about Varlamore, the refusals, the talk after the start, Tobyn's reminder and his answer to a wrong guard.",
+                  "That varbit 9650 (Varlamore visited) picks Tobyn's short talk after the quest is inferred; the longer one is in no public recording found.",
+                  "Twelve lines of the transcript differ from live by commas or by \"Kuaini\", which live spells \"Kuani\".",
+                  "Varbit busy (12393), held during the talks, is not sent. The chat heads of Alina (6770), Noah (6772), Tobyn and the cutscene NPCs are sent with the ids of the NPCs shown, not of the varbit NPCs."
+                ],
+                "audit": {
+                  "ref": "docs/quests/children-of-the-sun/README.md",
+                  "date": "2026-12-23"
+                },
+                "notes": "114 lines of the quest's page carry the chat animation all the recordings that have them send; 113 are in all five of revision 243 and Noah's line after a failed tail in one, twice. After the quest Sergeant Tobyn says three lines to a player who has been to Varlamore, with heads 568, 567 and 567."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fd0123f727c44940abd7bf4c72d526f0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 315",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every scene, the tail (t205-363), the marking (t507-547) and the house's wall cut away (t377-419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=137&to=829"
+                  },
+                  {
+                    "id": "rsprox.com:236d4c27653e4032adaf7adf2f71e6a5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes and ticks; the wall at t2315."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/236d4c27653e4032adaf7adf2f71e6a5/?from=2081&to=2722"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes and ticks; two guards marked from two tiles off (t649, t691)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=205&to=1037"
+                  },
+                  {
+                    "id": "rsprox.com:f5e4a7bbba4246a29e3d2f4bf6ca040d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 486",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes and ticks; a guard marked from three tiles off (t8794)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f5e4a7bbba4246a29e3d2f4bf6ca040d/?from=8367&to=9220"
+                  },
+                  {
+                    "id": "rsprox.com:7c77a94f713d4a9aad27d4bf83d9b55a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, and two failed tails: a tile from the walking guard (t8133) and in his view as he looks back (t8230)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=8092&to=8966"
+                  },
+                  {
+                    "id": "1637",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes and ticks in t7759-8147; two more hiding places in the tail, and a guard marked from three tiles off (t8036)."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  },
+                  {
+                    "id": "3220",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tobyn on the palace roof and the bandit in its cell after the quest, t11391-12076."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live plays the delegation, the tail, the eavesdrop and the cell in private copies of the map, with their own scenery and without other players; ours are on the real map. The menus of objects (hidelocops) stay.",
+                  "On live the four bandits stand in the house from the tail's start; ours come with the eavesdrop. Our bag guard appears three ticks before live's, as the screen goes dark.",
+                  "Who turns to whom in the scenes (Alina and Noah after the delegation and the bag guard, Itzla to the player as they leave the cell), the second track (810) with Plots and Plans, script 5931 and varps 4823, 5588 and 5589 are not built.",
+                  "How far the guard sees (10 tiles here, the quarter he looks to) and a player who falls more than 14 tiles behind are in no public recording found.",
+                  "That the suspicious guard walks through every NPC is ours. In five recorded tails only a stray dog (2922) is in his way, and he steps onto it (f5e4a7bb t8535, 077a870d t378); what he does at a person, and whether that dog stops anyone on live, is in no public recording found.",
+                  "On live Alina, Noah and Tobyn have no menu options during the tail (1637); ours can be talked to.",
+                  "What a teleport, a death, a logout or any other move does to a talk, a scene or the tail is ours: it ends there, and no later line or step moves the quest or the player on. No public recording found leaves one early. A walk click does nothing in a scene (fd0123f7 t366, 236d4c27 t2307); that Escape, the run orb and the other clicks that close a box do nothing either is ours, as in the server's other quest scenes.",
+                  "No public recording found marks a real guard, unmarks one or marks a fifth. That Unmark works from three tiles off, as Mark does, is inferred.",
+                  "One of the 16 recorded marks differs: from three tiles off round the fountain's corner live marks on the same tick but still takes two steps (f5e4a7bb t8807); ours stays, because the server's line of sight is not blocked there."
+                ],
+                "audit": {
+                  "ref": "docs/quests/children-of-the-sun/README.md",
+                  "date": "2026-12-23"
+                },
+                "notes": "The delegation, the bag guard, the tail with its five 15-tick look-backs, a failed tail, the eavesdrop, the marking, the arrest, the escort, the cell and Itzla's leave run on the recorded ticks, with the recorded shots, songs, gate, house wall and walk to the window. The quest's people stand where the recordings have them at each stage. The ten guards of the marking stand or walk on their recorded tiles, are marked from up to three tiles off and stay where they are. The three cutscenes close the side tabs and the menus of NPCs and floor items."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fd0123f727c44940abd7bf4c72d526f0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 315",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion at t845."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=833&to=847"
+                  },
+                  {
+                    "id": "rsprox.com:236d4c27653e4032adaf7adf2f71e6a5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion at t2734."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/236d4c27653e4032adaf7adf2f71e6a5/?from=2722&to=2736"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion at t1055."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=1037&to=1057"
+                  },
+                  {
+                    "id": "rsprox.com:f5e4a7bbba4246a29e3d2f4bf6ca040d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 486",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion at t9238."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f5e4a7bbba4246a29e3d2f4bf6ca040d/?from=9220&to=9240"
+                  },
+                  {
+                    "id": "rsprox.com:7c77a94f713d4a9aad27d4bf83d9b55a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion at t8984."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=8966&to=8986"
+                  },
+                  {
+                    "id": "1637",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle at t8148."
+                    ],
+                    "excerptRef": "docs/quests/children-of-the-sun/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal's text is ours; no public recording found opens it.",
+                  "With the scroll live also runs script 4871, and clears disease (varp 456) and bleeding (script 5931) for a player who has neither; those are not sent."
+                ],
+                "audit": {
+                  "ref": "docs/quests/children-of-the-sun/README.md",
+                  "date": "2026-12-23"
+                },
+                "notes": "Completion sets 9632 to 24, 9645 to 2 and 9652 to 1, with jingle 152 and a scroll with a cooked chicken (item 2140, zoom 400, at 78,128), \"1 Quest Point\" and \"Access to Varlamore\". The rating box (varp 6239 at 3450), the song going silent and the recent-quests lists (quest id 137) come from the server's shared quest code, with the recorded values."
               }
             ]
           }

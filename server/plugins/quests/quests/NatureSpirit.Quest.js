@@ -34,7 +34,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     Animation, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
     ObjectManager, MapObjects, RegionManager, World, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     HitDamage, HitMask, CacheDefinitions, Graphic, Projectile, TaskManager, CountdownTask,
-    DialogueChainBuilder, ItemStatementDialogue,
+    DialogueChainBuilder, ItemStatementDialogue, MultiChatboxPrompt,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { journalLines } = require("../naturespirit/Journal.NatureSpirit");
@@ -134,6 +134,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const FILLIMAN_ITEM_VARIANT = "finding-filliman-subsequent-dialogue-with-filliman";
   const ISLAND_VARIANT = "finding-filliman-entering-filliman-s-island";
   const GROVE_VARIANT = "entering-filliman-s-grove";
+  const RETURN_VARIANT = "returning-to-filliman-s-grove";
 
   /** The lines live moves the quest on (or plays a scene) at, as the transcript words them. */
   const LINE = {
@@ -264,6 +265,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const POUCH_DELAY_TICKS = 1; // the cache effect lasts 18 client cycles
   /** Capture 364-464, 473-573, 933-1033: Filliman stays a hundred ticks after he appears or changes. */
   const SPIRIT_LIFETIME_TICKS = 100;
+  const COMPLETION_SCROLL_GROUP = 153;
 
   // Capture tick 1057: the grotto entrance lands here (and on plane 1 once the quest is done, 1614).
   const GROTTO_INTERIOR = { x: 3442, y: 9734 };
@@ -792,7 +794,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (stage >= STAGE_COMPLETE) {
       return "returning-to-filliman-s-grove-attempting-to-talk-to-him-again-before-he-disappears";
     }
-    if (stage >= STAGE_KILLED_GHAST_3) return "returning-to-filliman-s-grove";
+    if (stage >= STAGE_KILLED_GHAST_3) return RETURN_VARIANT;
     if (stage >= STAGE_BLESSED_SICKLE) return "entering-filliman-s-grove-subsequent-dialogue-with-filliman";
     if (stage >= STAGE_FULL_TRANSFORM) {
       return "entering-filliman-s-grove-talking-to-filliman-inside-his-grotto-again";
@@ -1075,8 +1077,8 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * Capture 1464-1482: the grotto becomes the altar. The spirit casts as his line closes, stars
    * fly at him two ticks on and burst a tick later, he casts again on the sixth tick and on the
-   * ninth the quest completes, the player stands on the finished grotto (plane 1) and the spirit
-   * greets them there.
+   * ninth the quest completes and the player stands on the finished grotto (plane 1). The spirit
+   * greets them there once they have closed the scroll.
    */
   function altarScene(player, spirit) {
     const at = spirit?.getLocation?.() ?? new Location(GROTTO_RETURN_TILE.x, GROTTO_RETURN_TILE.y, 0);
@@ -1093,9 +1095,48 @@ module.exports = function registerNatureSpiritQuest(api) {
     });
     later(player, 6, () => spirit?.performAnimation?.(new Animation(CAST_ANIMATION)));
     later(player, 9, () => {
-      if (quest.getStage(player) >= STAGE_KILLED_GHAST_3 && !quest.isComplete(player)) quest.complete(player);
+      if (quest.getStage(player) < STAGE_KILLED_GHAST_3 || quest.isComplete(player)) return;
+      farewells.set(player, { played: false });
+      quest.complete(player);
       summonSpirit(player, NATURE_SPIRIT_NPC_ID, ALTAR_SPIRIT_TILE);
+      later(player, 1, () => awaitScrollClose(player));
     });
+  }
+
+  /** Players who have finished the quest and not yet continued the spirit's farewell: { played }. */
+  const farewells = new WeakMap();
+
+  /**
+   * "Welcome to my Altar to Nature!" comes a tick after the scroll closes (rsprox.com b63de824 t3855-3856), wherever the
+   * player is by then (d3035462 t532: after a teleport). One who died first, or left, doesn't hear it.
+   */
+  function awaitScrollClose(player) {
+    if (player.isRegistered?.() === false || died(player)) {
+      farewells.delete(player);
+      return;
+    }
+    if (player.getInterfaceId?.() === COMPLETION_SCROLL_GROUP || player.isTeleportingReturn?.() === true) {
+      later(player, 1, () => awaitScrollClose(player));
+      return;
+    }
+    const farewell = farewells.get(player);
+    if (!farewell) return;
+    farewell.played = true;
+    const spirit = spiritOf(player);
+    if (spirit) removeSpawn(player, spirit);
+    // Another talk already has the chatbox.
+    if (player.getDialogueManager().isActive() || MultiChatboxPrompt.getPending(player)) return;
+    const greeter = inGrotto(player) ? summonSpirit(player, NATURE_SPIRIT_NPC_ID, ALTAR_SPIRIT_TILE) : null;
+    startTranscript(api, player, NATURE_SPIRIT_NPC_ID, PAGE, RETURN_VARIANT,
+      (steps) => steps.filter((step) => String(step.npc ?? "").startsWith(LINE.ALTAR_WELCOME)), greeter);
+  }
+
+  /** The reward's level-ups come once the farewell is continued (rsprox.com b63de824 t3859). */
+  function holdLevelUps(request) {
+    const farewell = request?.player ? farewells.get(request.player) : undefined;
+    if (!farewell) return;
+    if (!farewell.played || request.player.getDialogueManager?.()?.isActive?.()) request.hold = true;
+    else farewells.delete(request.player);
   }
 
   /** `before`/`after`/`pauseTicks` on the lines live moves the quest on at (NpcDialogues' line event). */
@@ -1166,6 +1207,10 @@ module.exports = function registerNatureSpiritQuest(api) {
       event.pauseTicks = 9;
     }
     if (text.startsWith(LINE.ALTAR_WELCOME)) {
+      if (farewells.get(player)?.played !== true) {
+        event.skip = true; // The scroll comes first (awaitScrollClose).
+        return;
+      }
       event.speakerId = NATURE_SPIRIT_NPC_ID;
       // Capture 1485-1487: he is gone two ticks after his farewell.
       event.after = () => {
@@ -1765,6 +1810,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     nextPouch.delete(player);
     swampGateApproach.delete(player);
     pendingReveals.delete(player);
+    farewells.delete(player);
     clearSpawns(player);
     for (const [npc, reveal] of [...visibleGhasts]) {
       if (reveal.owner !== player) continue;
@@ -1808,6 +1854,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleSpiritLine);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUps);
   api.onCustomEvent("door:toggle", handleSwampGate);
   api.onCustomEvent("swamp-decay:protect", campWardsDecay);
   api.onNpcDeath(handleGhastDeath);

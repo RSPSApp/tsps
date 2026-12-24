@@ -479,6 +479,8 @@ test("completion: the altar scene, 110 nine ticks after his line, the finished g
   tick(f);
   assert.equal(stage(f), 110);
   assert.equal(f.player.getLocation().getZ(), 1, "moved up to the finished grotto");
+  // Live shows the farewell once the scroll is closed (nature-spirit-rsprox-parity.test.cjs).
+  await dispatch(f, { type: "widget_action", groupId: 153, widgetId: (153 << 16) | 16, slot: -1, itemId: -1, opId: 1, childIndex: -1 });
   waitForChat(f, "Welcome to my Altar to Nature!");
   await finishChat(f);
   const skills = f.player.getSkillManager();

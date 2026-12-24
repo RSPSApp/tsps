@@ -19,6 +19,15 @@ Ticks below are that capture's. The plugin is `server/plugins/quests/quests/Natu
 the words come from the Wiki transcript as `osrsreboxed-db`'s capture sources correct it
 (RSPSApp/osrsreboxed-db, `data/dialogues/capture-sources.json`, entry "Nature Spirit").
 
+Ticks after an eight-character id are those of a public rsprox.com recording that plays the quest on a normal world
+(`https://rsprox.com/transcripts/<id>`):
+
+| Recording | Date | Revision |
+| --- | --- | --- |
+| b63de824bdba4e69aa92d65753388aa8 | 2026-10-16 | 241 |
+| d30354628ae147f1862ab1a8685d2e2a (from the ghasts on) | 2026-11-07 | 242 |
+| bf485a952c0e4e8f80e94685235f2e6e | 2026-12-12 | 243 |
+
 ## Stages (varp 307)
 
 Live's own values, each moved where live moves it:
@@ -84,7 +93,8 @@ All the chat closes for the scene, then the next line shows on the given tick.
 - **The altar** (1464-1482): the spirit casts as his line closes; two ticks later three stars and
   sound 1495; a tick later three 266 bursts, 1492 and two 2340; he casts again on the sixth tick;
   on the ninth 110, "You see a beautifully tended small grotto area.", the quest scroll and the
-  move to plane 1, and his "Welcome to my Altar to Nature!...".
+  move to plane 1. "Welcome to my Altar to Nature!..." comes a tick after the scroll is closed, by
+  a newly placed spirit, and the level-ups once it is continued (b63de824 3851-3861).
 
 ## Items and places
 

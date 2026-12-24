@@ -70,6 +70,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const BoatFacilities = require("../../skills/sailing/BoatFacilities.Sailing");
   const Cargo = require("../../skills/sailing/Cargo.Sailing");
   const PortTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
+  const { aboard } = require("../../world/Landing");
 
   // NPCs (cache ids; NpcIdentifiers comments).
   const WILL_NPC_ID = NpcIdentifiers.WILL; // 14959, the cached boat scene's Will
@@ -328,6 +329,8 @@ module.exports = function registerPandemoniumQuest(api) {
   const boatCrewByPlayer = new WeakMap();
   const oldGrogByPlayer = new WeakMap();
 
+  /** Alive, logged in and not on a teleport. */
+  const settled = (player) => player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !player.isTeleportingReturn?.();
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const freeSlots = (player) => player.getInventory().getFreeSlots();
   const isSteve = (npcId) => STEVE_NPC_IDS.has(npcId);
@@ -1688,7 +1691,9 @@ module.exports = function registerPandemoniumQuest(api) {
           endShipyardTutorial(player);
           return;
         }
-        teleportAfterDialogue(player, PANDEMONIUM_LANDING_TILE, () => endShipyardTutorial(player));
+        // The portal's own way back, and Jim goes on there (rsprox.com ef724086e59c45818cc3bb4adb258ec6 ticks 1220-1223).
+        event.end = true;
+        Shipyard.exitShipyard({ player });
         return;
       case OPEN_SHOP_ACTION_ID:
         if (!isSteve(npcId)) return;
@@ -1889,8 +1894,10 @@ module.exports = function registerPandemoniumQuest(api) {
   function handleShipyardExited({ player }) {
     endShipyardTutorial(player);
     if (quest.getStage(player) !== STAGE_HOLD_BUILT) return;
+    const landed = aboard(player);
     Scenes.later(player, 1, () => {
-      if (!player.isRegistered() || quest.getStage(player) !== STAGE_HOLD_BUILT || player.getDialogueManager().isActive()) return;
+      // Whoever has gone from the landing, or is dying, asks Jim on the docks: he has the same line there.
+      if (!settled(player) || !landed() || quest.getStage(player) !== STAGE_HOLD_BUILT || player.getDialogueManager().isActive()) return;
       startTranscript(api, player, JIM_NPC_ID, PAGE, JIM_SHIPYARD_RETURN_VARIANT, afterShipyardReturn);
     });
   }

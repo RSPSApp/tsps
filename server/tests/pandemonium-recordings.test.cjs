@@ -375,6 +375,121 @@ test("Ribs' whole tale", async (t) => {
   assert.deepEqual(lines.slice(7 + RECORDED.TALE.length), RECORDED.RIBS.slice(10));
 });
 
+/** At the shipyard with Jim, the cargo hold built. */
+async function inShipyard(t) {
+  const f = actor(t, { stage: 26, at: DOCK, items: [I.OLD_CUP, I.SAW, I.HAMMER] });
+  await talk(f, dockJim(f), DOCK);
+  await read(f, { quiet: 12 });
+  h.quest().setStage(f.player, 30);
+  return f;
+}
+
+// t1217-1223: Jim offers to go back, the player continues at 1220, is back on the dock beside where the visit started at
+// 1222, and only there Jim says "Okay, looks like that's you all sorted".
+test("Jim takes the player back to the docks before he goes on", async (t) => {
+  const f = await inShipyard(t);
+  await talk(f, own(f, SHIPYARD_JIM));
+  assert.match(h.shown(f).text, /^Smashing job on that cargo hold/);
+  await h.continueLine(f);
+  const away = () => tile(f)[0] < 2200;
+  let ticks = 0;
+  for (; away() && ticks < 10; ticks++) { assert.equal(h.shown(f)?.text || undefined, undefined, "no line in the shipyard"); h.tick(f); }
+  assert.ok(ticks <= 2, `on the dock ${ticks} ticks later`);
+  assert.ok(Math.abs(tile(f)[0] - DOCK[0]) <= 1 && Math.abs(tile(f)[1] - DOCK[1]) <= 1, `the dock he left from: ${tile(f)}`);
+  for (let i = 0; i < 3 && !h.shown(f)?.text; i++) h.tick(f);
+  const back = tile(f);
+  assert.deepEqual(await read(f), RECORDED.BACK.slice(1));
+  assert.deepEqual(tile(f), back, "he is moved once, not again after the talk");
+  assert.equal(h.stage(f), 34);
+});
+
+const LUMBRIDGE = [3222, 3218, 0];
+const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
+const teleport = (f, [x, y, z] = LUMBRIDGE) => core.TeleportHandler.teleport(f.player, new core.Location(x, y, z), core.TeleportType.NORMAL, false);
+const die = (f) => { f.player.setHitpoints(0); f.player.appendDeath(); };
+const minimap = (f) => f.player.getPacketSender().getVarbit(6719);
+
+// Ours: no public recording leaves in the dark.
+for (const quest of [true, false]) {
+  const who = quest ? "Jim's way back" : "the portal without the quest";
+  /** In the shipyard with a boat; stage 50 is a player done with the quest, who has only the portal. */
+  const yard = async (t) => {
+    const f = await inShipyard(t);
+    if (!quest) h.quest().setStage(f.player, 50);
+    return f;
+  };
+  /** Jim's line continued, or the portal clicked, up to the tick the screen goes dark. */
+  const leaveBy = async (f) => {
+    if (quest) {
+      await talk(f, own(f, SHIPYARD_JIM));
+      const group = f.player.getPacketSender().getChatboxGroupId();
+      await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+    } else await f.connection.dispatch([{ type: "object_option", id: core.ObjectIdentifiers.SHIPYARD_PORTAL, x: 2083, y: 2731, clickType: 1 }]);
+    for (let i = 0; i < 20 && minimap(f) !== 2; i++) h.tick(f);
+    assert.deepEqual([minimap(f), tile(f)[0] < 2200], [2, true], "dark, in the shipyard");
+  };
+  const Shipyard = () => require("../plugins/skills/sailing/Shipyard.Sailing.js");
+  for (const [name, away] of Object.entries({
+    "moved by the server": (f) => f.player.moveTo(new core.Location(...LUMBRIDGE)),
+    "teleporting by a spell": (f) => teleport(f),
+    "teleporting by a tab": (f) => core.TeleportHandler.teleport(f.player, new core.Location(...LUMBRIDGE), core.TeleportType.TELE_TAB, false),
+  })) {
+    test(`${who}: a player ${name} in the dark goes there, and not to the docks`, async (t) => {
+      const f = await yard(t);
+      let exited = 0;
+      h.PM.createApi("PandemoniumAway").onCustomEvent("sailing:shipyard-exited", ({ player }) => { if (player === f.player) exited++; });
+      await leaveBy(f);
+      away(f);
+      const been = [];
+      for (let i = 0; i < 12; i++) { h.tick(f); been.push(tile(f)); }
+      assert.ok(been.every(([x]) => x < 2200 || Math.abs(x - LUMBRIDGE[0]) < 12), JSON.stringify(been));
+      assert.ok(Math.abs(tile(f)[0] - LUMBRIDGE[0]) < 12 && Math.abs(tile(f)[1] - LUMBRIDGE[1]) < 12);
+      assert.equal(exited, 0);
+      assert.equal(h.shown(f)?.text || undefined, undefined, "and no talk");
+      assert.equal(minimap(f), 0, "and the screen is back");
+    });
+  }
+  test(`${who}: a dying player stays, and respawns with no talk`, async (t) => {
+    const f = await yard(t);
+    await leaveBy(f);
+    die(f);
+    h.tick(f);
+    assert.ok(tile(f)[0] < 2200, "still in the shipyard");
+    for (let i = 0; i < 15; i++) { h.tick(f); assert.equal(h.shown(f)?.text || undefined, undefined); }
+    assert.equal(minimap(f), 0);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(Shipyard().visitedBoat(f.player), undefined, "the respawn ends the visit");
+  });
+  test(`${who}: twice in one tick is one way out`, async (t) => {
+    const f = await yard(t);
+    let left = 0;
+    h.PM.createApi("PandemoniumExit").onCustomEvent("sailing:shipyard-exited", ({ player }) => { if (player === f.player) left++; });
+    await leaveBy(f);
+    Shipyard().exitShipyard({ player: f.player });
+    h.ticks(f, 3);
+    assert.equal(left, 1);
+    assert.ok(Math.abs(tile(f)[0] - DOCK[0]) <= 1);
+  });
+}
+for (const [name, leave] of [["a teleport", (f) => f.player.moveTo(new core.Location(...LUMBRIDGE))], ["a death", die],
+  ["a step", (f) => walk(f, [tile(f)[0], tile(f)[1] - 1])]]) {
+  test(`${name} on the landing tick: Jim says nothing until he is asked`, async (t) => {
+    const f = await inShipyard(t);
+    await talk(f, own(f, SHIPYARD_JIM));
+    await h.continueLine(f);
+    for (let i = 0; i < 4 && tile(f)[0] < 2200; i++) h.tick(f);
+    const at = tile(f);
+    await leave(f);
+    h.ticks(f, 15);
+    assert.notDeepEqual(tile(f), at);
+    assert.deepEqual(f.said.filter(({ text }) => text.startsWith("Okay, looks like that's you all sorted")), []);
+    assert.equal(h.stage(f), 30);
+    await talk(f, dockJim(f), DOCK);
+    await read(f);
+    assert.equal(h.stage(f), 34);
+  });
+}
+
 test("Jim's thanks, Old Grog and Steve's reward", async (t) => {
   const f = actor(t, { stage: 44, at: DOCK });
   await talk(f, dockJim(f), DOCK);

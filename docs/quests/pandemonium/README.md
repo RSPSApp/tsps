@@ -43,6 +43,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** Most of the recorded lines had the default chat head. All of them have live's now, from
   `server/plugins/quests/data/pandemonium-chatheads.json`. A line no public recording shows keeps the head it had: the
   default, or the one the shared `chathead-animations.json` gives its words.
+- **fixed** Jim's way back from the shipyard played the rest of his talk there, then teleported the player.
+- **fixed** The way out of any shipyard visit pulled back a player who had teleported out in the dark or was on a teleport
+  out, and Jim spoke to one who was gone from the docks or dying (ours; no public recording leaves in the dark).
 - **fixed** Jim sent a player who already had a hammer and saw to the crates.
 - **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
@@ -170,8 +173,11 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   buildable before the quest is done (script 8807) and shows Jim providing its materials
   (scripts 8828, 8839). The build takes nothing from the inventory; "Junior Jim helpfully provides
   the materials required to build the cargo hold." is a game message, then Jim's line.
-- **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724; the portal's Exit at stage 30 fades back
-  to the docks and Jim carries on from "Okay, looks like that's you all sorted, mate".
+- **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724. His first line there is "Just use the gangplank over
+  there ..." for a player with a hammer and saw, else "You'll want to grab yourself some tools ...". At stage 30 the
+  portal's Exit and Jim's "Let's get back to the Pandemonium, shall we?" both fade back to the docks, to a random tile
+  within one of where the visit started, and Jim carries on there from "Okay, looks like that's you all sorted, mate"
+  (ef724086 ticks 1217-1223).
 - **Cutscene ticks** (1001910, 1001955, 1002185, 1002482; fades are `fade_overlay` cycles):
   - boarding: 0 fade out (15), 1 aboard, 2 fade in, 3 Will speaks.
   - Deploy: 0 fade out (50), 2 the set, 3 camera, 4 fade in, 6 "Right then, let's give this a go".

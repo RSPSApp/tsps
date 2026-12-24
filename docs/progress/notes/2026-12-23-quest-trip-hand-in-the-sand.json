@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Hand in the Sand",
-  "note": "2026-12-23, branch fix/quest-trip-talks: Zavistic Rarve's teleport to Betty's shop follows the rules of the click that opened the talk, and takes the vial as it leaves; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

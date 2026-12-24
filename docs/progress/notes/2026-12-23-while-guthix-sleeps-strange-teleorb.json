@@ -1,7 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-23, branch fix/crystal-seed-teleport: the strange teleorb is a standard teleport, as in recordings 226/1698 (tick 6311) and 233/481 (tick 209): the cast, three ticks, landing at 2927,3803 west of Lucien's camp, with no message. Verified by server/tests/quest-item-teleports.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/quest-item-teleports.test.cjs"
-  ]
-}

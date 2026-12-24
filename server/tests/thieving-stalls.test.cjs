@@ -66,7 +66,7 @@ function player({ level = 99, full = false, area = null, attacker = null } = {})
         getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]), sendSound: (...args) => sounds.push(args), sendTypedMessage: (type, message) => { messages.push(message); if (type === core.ChatType.SPAM) spam.push(message); } }),
         getSkillManager: () => ({ getCurrentLevel: () => level, addExperiences: (_skill, amount) => xp.push(amount) }),
         getClickDelay: () => ({ elapsedTime: () => true, reset() {} }),
-        getCombat: () => ({ getTarget: () => null, getAttacker: () => attacker }), hitBy: (npc) => { attacker = npc; },
+        getCombat: () => ({ getTarget: () => null, getAttacker: () => attacker, ticksSinceMonsterHoldExpired: () => Infinity }), hitBy: (npc) => { attacker = npc; },
         getInventory: () => ({ isFull: () => full, getAddableAmount: (item) => full ? 0 : item.getAmount(), full: () => messages.push('full'), addItem: (item) => items.push(item) }),
         getLocation: () => new core.Location(3200, 3200), getPrivateArea: () => area,
         setPositionToFace: (at) => faced.push(at), performAnimation: (animation) => animations.push(animation), sendMessage: (message) => messages.push(message),

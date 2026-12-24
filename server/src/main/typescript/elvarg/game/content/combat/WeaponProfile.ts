@@ -496,6 +496,17 @@ export class WeaponProfiles {
             projectiles: [THROWN_PROJECTILE],
             fireSound: Sound.THROW_DART,
         });
+        // The Spine is thrown as the stake is, with the throwing knife's sound; its 4 tiles are the cache's
+        // (rsprox 4288, tick 20966: sequence 7617, sound 2707, projectile 32/+5 a tile, 163 to 146).
+        this.register({
+            itemIds: [ItemIdentifiers.SPINE],
+            attackAnimation: 7617,
+            npcAttackAnimation: 7617,
+            longRangeFightType: FightType.DART_LONGRANGE,
+            hitDelays: [STANDARD_HIT],
+            projectiles: [THROWN_PROJECTILE],
+            fireSound: Sound.THROW_KNIFE,
+        });
         // Wiki (Blackjack): 4-tick attack speed. The cache has no speed param for them, so the
         // blunt (warhammer) interface's 6 would apply.
         this.register({

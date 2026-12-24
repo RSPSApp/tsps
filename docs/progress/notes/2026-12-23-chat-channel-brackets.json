@@ -1,9 +1,0 @@
-{
-  "item": "Client & interfaces/Chat interface & filters",
-  "note": "2026-12-23, branch fix/chat-channel-brackets: < and > typed in private messages, chat-channels, clan and Group Ironman chat show as typed, as they already did in public chat, instead of being removed. The RuneLite gateway sends them unescaped, as the official client escapes them itself. Verified by server/tests/chat-channel.test.cjs, clans.test.cjs and group-ironman.test.cjs, and in a browser client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/chat-channel.test.cjs",
-    "server/tests/clans.test.cjs",
-    "server/tests/group-ironman.test.cjs"
-  ]
-}

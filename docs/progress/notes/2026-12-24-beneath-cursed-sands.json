@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Beneath Cursed Sands",
+  "note": "2026-12-24, branch fix/quests-beneath-cursed-sands: a dart in the tomb under the Ruins of Ullek hits 5 to 10 and stuns for three ticks (thirteen recorded hits, most of them in rsprox 227/00101 ticks 9552-9635); it hit 1 to 10 and stunned for four. Not checked in game. Verified by server/tests/beneath-cursed-sands-capture.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/beneathcursedsands/Tomb.BeneathCursedSands.js",
+    "server/tests/beneath-cursed-sands-capture.test.cjs"
+  ]
+}

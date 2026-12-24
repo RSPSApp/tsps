@@ -1,4 +1,0 @@
-{
-  "item": "Weapons & equipment/Powered staves",
-  "note": "2026-12-23, branch fix/powered-staves-players: where a powered staff can be used on another player is one rule (docs/powered-staves.md, On other players). Thammaron's and the accursed sceptre: anywhere. The tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal and Zorya's tome: only in Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all and a house's combat room (Wiki, Powered staff revision 15414781, Eye of Ayak revision 15414522 and Combat ring revision 14913428). The Eye of Ayak, Bone staff and Dawnbringer: nowhere. The refusal comes before a charge, energy or Shatter stacks are spent and is the same on every world. TSPS's own: the refusal's wording, Deadman, and the staves and places no page names. Verified by server/tests/powered-staves-players.test.cjs, with two players in eight places, and in the same way on a Deadman world."
-}

@@ -91,9 +91,10 @@ sends, on the same tick, the game message "Breive wants you to stick to your Sla
 assignments." and Breive's chat head (`smoke_devil_guardian`, 7654, `chatcon1`) with
 `<col=0000ff>*cough*</col> that isn't your assignment <col=0000ff>*wheeze*</col>`. The
 same refusal is used for the dungeon's smoke devils (Wiki Transcript:Breive: the line
-is his answer to attacking "monsters" without a task; uncaptured for them). As with
-Weve in the Wyvern Cave, only the player's own pending attack hears it: auto-retaliation
-and permission probes are refused silently.
+is his answer to attacking "monsters" without a task). A swing back at a smoke devil that
+hit the player gets it too (rsprox 4099, rev 237, t4794, a Leagues world: the tick after a
+hit, with no click). Then he keeps quiet for 100 ticks, as the other Slayer guards do
+(`world/GuardRefusals.js`). Permission probes are refused silently.
 
 ## The fight
 

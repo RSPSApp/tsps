@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Lord Hazeel's return plays as a scene in a copy of the hideout, with its cast, camera, animations, sounds and ticks, and the scroll goes in its own item box and takes the chest key with it, as rsprox.com d4cf049a51874054b417a1a712bddfcc (revision 243, a normal world) has them at ticks 2450-2510. Leaving it halfway loses nothing: Alomone has the scroll and starts again. Verified by server/tests/hazeel-cult-return.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hazeelcult/Return.HazeelCult.js",
-    "server/tests/hazeel-cult-return.test.cjs"
-  ]
-}

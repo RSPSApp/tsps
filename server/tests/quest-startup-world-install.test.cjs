@@ -17,8 +17,9 @@ const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager
 
 const WORLD_INSTALLER_QUESTS = [
   'AKingdomDivided', 'CurseOfArrav', 'DesertTreasureI',
-  'EnakhrasLament', 'GrimTales', 'Pandemonium', 'SwanSong',
+  'EnakhrasLament', 'GrimTales', 'Pandemonium',
 ];
+// SwanSong installs no world object: the colony's press, firebox, walls and fishing spot are the cache map's own.
 // BeneathCursedSands installs no world object: the camp, the ruins, Nardah's river and the necropolis entry are the
 // cache map's own multilocs on bcs and bcs_excavation_status, and the tomb's extra locs are placed in each copy.
 // PryingTimes installs no world object since #7518: its grog crate is sea charting's drink crate (59283, placed by

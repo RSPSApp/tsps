@@ -86,6 +86,9 @@ module.exports = function registerLostCityQuest(api) {
 
   const LEPRECHAUN_TREE_LOC_ID = ObjectIdentifiers.TREE_12;
   const DRAMEN_TREE_LOC_ID = ObjectIdentifiers.DRAMEN_TREE;
+  /** What opens the way to Zanaris when wielded: the Lunar staff is "an enhanced dramen staff" and does it too (Wiki, Lunar staff). */
+  const ZANARIS_STAFF_ITEM_IDS = new Set([DRAMEN_STAFF_ITEM_ID, ItemIdentifiers.LUNAR_STAFF]);
+  const wieldsZanarisStaff = (player) => ZANARIS_STAFF_ITEM_IDS.has(player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.());
   const ZANARIS_DOOR_LOC_ID = ObjectIdentifiers.DOOR_72;
   // Clue scroll (easy) - Dance in the shack in Lumbridge Swamp (cache row 2104).
   const SHACK_CLUE_SCROLL_ITEM_ID = ItemIdentifiers.CLUE_SCROLL_EASY__69;
@@ -543,7 +546,7 @@ module.exports = function registerLostCityQuest(api) {
         const valid = player.isRegistered?.() !== false && (player.getHitpoints?.() ?? 1) > 0
           && (player.getPrivateArea?.() ?? null) === privateArea
           && (teleportSerial === undefined || player.getTeleportSerial?.() === teleportSerial)
-          && (!requiresStaff || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID);
+          && (!requiresStaff || wieldsZanarisStaff(player));
         if (!valid) {
           this.stop();
           return;
@@ -600,7 +603,7 @@ module.exports = function registerLostCityQuest(api) {
     const { player } = event;
     // From inside the shed Open always lets the player out as an ordinary pass-through door.
     if (player.getLocation().getX() >= SHED_ENTRY_TILE.getX()) return;
-    const staffWielded = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID;
+    const staffWielded = wieldsZanarisStaff(player);
     const stage = quest.getStage(player);
     const diary = eliteLumbridgeDiary(player);
     const staffAccess = staffWielded && stage >= STAGE_STAFF_MADE;
@@ -642,7 +645,7 @@ module.exports = function registerLostCityQuest(api) {
     const z = source.z ?? source.getZ?.();
     // Inside the shed the gate keeps its own routing so Open walks the player out.
     if (x >= SHED_ENTRY_TILE.getX()) return;
-    const staffWielded = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID;
+    const staffWielded = wieldsZanarisStaff(player);
     const diary = eliteLumbridgeDiary(player);
     if (!staffWielded && !diary) return;
     event.operateBeforeMovement = z === SHED_ENTRY_TILE.getZ()

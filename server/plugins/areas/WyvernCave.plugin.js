@@ -18,7 +18,10 @@ const NORTH_CAVE = [3580, 3656, 10246, 10312];
 const ON_TASK_EVENT = "slayer:on-task";
 const WEVE_EXPRESSION = "chatang3"; // cache seq of his chat head animation (captured)
 
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+
 let api = null;
+const GUARD_KEY = "wyvern-cave";
 
 function wyvernName(npc) {
   return (npc.getCurrentDefinition?.() ?? npc.getDefinition?.())?.getName?.() ?? "";
@@ -34,6 +37,7 @@ function onTask(player, npc) {
 /** Weve's refusal: the game message, then his line over his chat head (captured, one tick together). */
 function refuse(player) {
   const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers, CacheDefinitions } = api.core;
+  noteRefusal(player, GUARD_KEY, api.core.World.getProcessCycle());
   player.sendMessage(WEVE_MESSAGE);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new NpcDialogue(0, NpcIdentifiers.WEVE, WEVE_LINE, WEVE_NAME, CacheDefinitions.getSeqId(WEVE_EXPRESSION))));
@@ -51,11 +55,11 @@ function createNorthCave(pluginApi) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       const player = attacker.getAsPlayer?.() ?? attacker;
       if (!this.refusesOffTask(player, target)) return null;
-      // Only the player's own pending attack is refused aloud: canAttack is also a permission probe
-      // (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent.
-      // Live (rsprox 3038): wyverns that attack a player Weve has stopped add no further lines.
+      // Only an attack of the player's own, a click or a swing back, is refused aloud: canAttack is also a
+      // permission probe (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent.
+      // Live (rsprox 3038): wyverns that attack a player Weve has just stopped add no further lines.
       const combat = player.getCombat?.();
-      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
+      if (combat?.getTarget?.() === target && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }

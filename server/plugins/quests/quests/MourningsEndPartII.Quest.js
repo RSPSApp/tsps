@@ -133,11 +133,13 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const ALTAR_DOOR_X = 1865;
   const ALTAR_DOOR_Y = [4638, 4639, 4640];
   const ALTAR_DOOR_OFFSET = 4;
+  const ALTAR_TUNNEL = 9977; // the way from the altar to the dwarves' camp (loc-teleports.json)
 
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
+  const VARBIT_LIGHT_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = the dwarf camp's cave (9974) shows
 
   const STAGE_STARTED = 1;
   const STAGE_TUNNEL_ACCESS = 2;
@@ -153,6 +155,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const STAGE_COMPLETE = 60; // cache DB completion value
 
   const THORGEL_LIST_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-list";
+  const LIGHT_DOOR_PASSED_ATTRIBUTE = "quest.mournings_end_part_ii.light-door-passed";
   const THORGEL_TURNED_IN_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-turned-in";
   const ELEMENTAL_WORKSHOP_KEY_BIT = 1 << 2; // elemental_workshop_key, set when the book is slashed
 
@@ -317,9 +320,25 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (stageOf(player) < STAGE_RESEALED) setStage(player, STAGE_RESEALED);
   }
 
+  /**
+   * The altar's light door, and the cave the dwarves dug to the altar from their camp in the Underground Pass: open once
+   * the player has been through the door. Speaking to Thorgel behind it proves that for saves from before the mark.
+   */
   function syncAltarDoor(player) {
     const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
     player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
+    const passed = player.getAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE) === true || stageOf(player) >= STAGE_ALTAR;
+    player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, passed ? 1 : 0);
+  }
+
+  function markLightDoorPassed(player) {
+    player.setAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE, true);
+    syncAltarDoor(player);
+  }
+
+  /** `loc-teleports:arrived`: a save from before the mark can be behind the light door, and leave by the tunnel. */
+  function leftByTunnel({ player, objectId }) {
+    if (objectId === ALTAR_TUNNEL && stageOf(player) >= STAGE_PUZZLE) markLightDoorPassed(player);
   }
 
   /**
@@ -808,6 +827,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const fromWest = player.getLocation().getX() < location.x;
     const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
     syncThorgelAppearance(player);
+    markLightDoorPassed(player);
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 
@@ -1043,6 +1063,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (event.stage === 0) {
       event.player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
       event.player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
+      event.player.setAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE, false);
     }
     syncAltarDoor(event.player);
   }
@@ -1053,6 +1074,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   api.persistAttribute(THORGEL_LIST_ATTRIBUTE);
   api.persistAttribute(THORGEL_TURNED_IN_ATTRIBUTE);
+  api.persistAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE);
 
   quest = registerQuest(api, {
     key: "mournings_end_part_ii",
@@ -1084,4 +1106,5 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
+  api.onCustomEvent("loc-teleports:arrived", leftByTunnel);
 };

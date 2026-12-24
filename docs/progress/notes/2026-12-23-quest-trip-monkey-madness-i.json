@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Monkey Madness I",
-  "note": "2026-12-23, branch fix/quest-trip-talks: Waydar's flights and Lumdo's boat follow the rules of the click that opened the talk; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

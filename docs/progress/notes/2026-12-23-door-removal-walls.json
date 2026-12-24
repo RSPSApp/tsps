@@ -1,8 +1,0 @@
-{
-  "item": "Core engine/Movement & pathfinding",
-  "note": "2026-12-23, branch fix/tutorial-mine-gate-walls: a door's removal restores the walls beside it. A tile edge has one clipping flag, shared by an open door leaf and the map wall it rests against; once the leaf is gone, the walls that still stand there keep theirs, in the shared world and in instances. Verified by server/tests/doors-keep-map-walls.test.cjs and server/tests/tutorial-island.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/entity/impl/object/ObjectManager.ts",
-    "server/tests/doors-keep-map-walls.test.cjs"
-  ]
-}

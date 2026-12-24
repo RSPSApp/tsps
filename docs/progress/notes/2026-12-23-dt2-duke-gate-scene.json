@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-23, branch fix/desert-treasure-ii-duke-gate-scene: the scene behind the Duke's gate no longer moves a player who teleported out or died while it played, and the gate plays it again on their return. Verified by server/tests/dt2-duke-gate-scene.test.cjs. Status unchanged.",
-  "implementedIn": [
-    "server/tests/dt2-duke-gate-scene.test.cjs"
-  ]
-}

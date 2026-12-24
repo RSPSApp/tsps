@@ -45,7 +45,7 @@ async function talkOut(f, npc, picks = []) {
 const LEAD = "I've found something that might be useful.", ASK = "Had any councillors stay here recently?";
 
 test("the receipt counts once it is inspected, Tomas leaves once he is misled, and Fuggy then tells of the ship", async (t) => {
-  const f = h.actor(t, { stage: 10, at: HOUSE, done: [] });
+  const f = h.actor(t, { stage: 10, at: HOUSE, done: ["the_queen_of_thieves"] });
   assert.match(await search(f), /You search the drawers and find a receipt\./);
   assert.equal(holds(f), 1);
   assert.deepEqual(flags(f), [0, 0, 2]);
@@ -67,6 +67,30 @@ test("the receipt counts once it is inspected, Tomas leaves once he is misled, a
   go(f, LODE);
   await talkOut(f, h.spawn(f, FUGGY, [1570, 3760, 0]), [ASK]);
   assert.equal(h.stage(f), 12, JSON.stringify(f.said.slice(-4)));
+});
+
+test("the player can offer Tomas a lead only after inspecting the receipt", async (t) => {
+  const f = h.actor(t, { stage: 10, at: HOUSE, items: [RECEIPT], done: ["the_queen_of_thieves"] });
+  await talkOut(f, h.spawn(f, TOMAS, [1676, 3683, 0]));
+  assert.match(h.shown(f).text, /already have some leads/);
+  assert.ok(!h.shown(f).text.includes(LEAD));
+});
+
+const REPORT = "I think I know where Councillor Hughes has gone.", PUB = "The Deeper Lode.";
+test("Fullore's pub directions require sending Tomas away even with an inspected receipt", async (t) => {
+  const f = h.actor(t, { stage: 10, at: HOUSE, items: [RECEIPT], done: ["the_queen_of_thieves"] });
+  inspect(f);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 });
+  await talkOut(f, h.spawn(f, 11118, [1676, 3683, 0]), [REPORT]);
+  assert.match(h.shown(f).text, /Farming Guild/);
+  assert.ok(!h.shown(f).text.includes(PUB));
+});
+
+test("Fullore can give directions once Tomas has left", async (t) => {
+  const f = h.actor(t, { stage: 10, at: HOUSE, done: ["the_queen_of_thieves"],
+    attributes: { "quest.a_kingdom_divided.receipt-read": 1, "quest.a_kingdom_divided.tomas-misled": 1 } });
+  await talkOut(f, h.spawn(f, 11118, [1676, 3683, 0]), [REPORT, PUB]);
+  assert.equal(h.stage(f), 11);
 });
 
 test("Fuggy is not asked about a councillor before Tomas is sent away", async (t) => {
@@ -93,6 +117,12 @@ test("a full pack or a lost receipt leaves it in the drawers", async (t) => {
 // The start, the house and the wrong way: rsprox.com 832babad1e2b4c2d95c87d16d32050e7. The Judge's death: 9405d6837b8244138374f753124a1f84 tick 4179.
 test("Tomas leaves the castle for this quest and is back there once the Judge of Yama is dead", (t) => {
   const f = h.actor(t, { at: HOUSE, done: ["the_queen_of_thieves"] });
-  const at = (stage) => { h.quest().setStage(f.player, stage); return sent(f, TOMAS_AT); };
-  assert.deepEqual([1, 10, 12, 18, 24, 60].map(at), [0, 2, 0, 0, 1, 1]);
+  const at = (stage) => {
+    h.quest().setStage(f.player, stage);
+    const here = sent(f, TOMAS_AT);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.equal(sent(f, TOMAS_AT), here, `login at stage ${stage}`);
+    return here;
+  };
+  assert.deepEqual([0, 1, 10, 12, 18, 24, 60].map(at), [1, 0, 2, 0, 0, 1, 1]);
 });

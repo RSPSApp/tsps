@@ -532,10 +532,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
     player.setAttribute(key, countAttribute(player, key) | (1 << bit));
   }
 
-  /** Tomas has been sent the wrong way, or Fullore told of the pub: live needs only the first (rsprox.com 832babad1e2b4c2d95c87d16d32050e7). */
+  function inspectedReceipt(player) {
+    return countAttribute(player, RECEIPT_READ_ATTRIBUTE) === 1;
+  }
+
+  /** Fullore's directions are optional after sending Tomas away (rsprox.com 832babad1e2b4c2d95c87d16d32050e7). */
   function knowsOfDeeperLode(player) {
     const stage = stageOf(player);
-    return stage >= STAGE_FULLORE_KINGSTOWN || (stage === STAGE_HOUSE && countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1);
+    return stage >= STAGE_FULLORE_KINGSTOWN
+      || (stage === STAGE_HOUSE && inspectedReceipt(player) && countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1);
   }
 
   function clueTaken(player, index) {
@@ -1028,7 +1033,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
         const copy = { ...step };
         if (Array.isArray(step.steps)) copy.steps = inlineConditions(player, step.steps);
         if (Array.isArray(step.options)) {
-          copy.options = step.options.map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
+          copy.options = step.options.filter((option) => {
+            if (option.text === "I've found something that might be useful.") return inspectedReceipt(player);
+            if (option.text === "The Deeper Lode.") return knowsOfDeeperLode(player);
+            return true;
+          }).map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
         }
         out.push(copy);
         continue;
@@ -1412,7 +1421,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (FULLORE_STORY_IDS.has(npcId)) {
-      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage < STAGE_FULLORE_KINGSTOWN) {
+      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage === STAGE_HOUSE && knowsOfDeeperLode(player)) {
         quest.setStage(player, STAGE_FULLORE_KINGSTOWN);
         player.sendMessage("The Deeper Lode is the pub in Lovakengj, north-west of Kingstown.");
         return;
@@ -1539,6 +1548,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         }
         return;
       case "NJKmeD": // Tomas departs for Mount Quidamortem
+        if (stage !== STAGE_HOUSE || !inspectedReceipt(player)) return;
         // Recorded: he is gone from the house as this shows, and Fuggy can be asked from here on.
         player.setAttribute(TOMAS_MISLED_ATTRIBUTE, 1);
         syncStageVarbits(player);
@@ -1809,7 +1819,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_DEAD ? 0 : tomasAfterQueen;
     sender.sendVarbit(VARBIT_TOMAS_LOCATION, tomas);
     sender.sendVarbit(VARBIT_TOMAS_LIE, misled ? 1 : 0);
-    sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || countAttribute(player, RECEIPT_READ_ATTRIBUTE) === 1 ? 1 : 0);
+    sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || inspectedReceipt(player) ? 1 : 0);
     const appearance = stage >= STAGE_HOUSES || queenStage >= 8 ? 1 : 0;
     sender.sendVarbit(VARBIT_QUEEN_VISIBLE, Math.max(sender.getVarbit(VARBIT_QUEEN_VISIBLE), appearance));
     sender.sendVarbit(VARBIT_ORSON_LOOKOUT, stage >= STAGE_MEETING && stage < STAGE_ACCORD ? 1 : 0);

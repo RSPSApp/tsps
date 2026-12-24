@@ -475,15 +475,38 @@ function refuseVisit(player, refusal) {
 }
 
 /**
+ * The owner's house for a guest. An owner who is online need not be inside: Friend's house
+ * loads it (rsprox.net 2568 ticks 1784-1785, name `07 corey`, and 2822 ticks 435-436, name
+ * `grianndn`; neither recording shows the host in the house). A wrong portal still needs the
+ * save, so the house is opened only when the visit can proceed.
+ */
+function houseForVisit(player, owner, location) {
+  if (!owner) return null;
+  const loaded = activeHouses.get(owner);
+  if (loaded && !loaded.isDestroyed()) return loaded;
+  if (!owner.getRelations().canReceivePrivateMessageFrom(player)) return null;
+  if (owner !== player && isIronman(player) && !groupMateHouse(player, owner)) return null;
+  const save = houseStateFor(owner);
+  if (save.owned === false) return null;
+  if (location != null && Estate.houseLocation(save).id !== location) return null;
+  return openHouse(owner);
+}
+
+/**
  * Why `player` can't visit `owner`'s house (at portal `location`, when given), or null.
- * Ours: the line for an owner who is online but not at home in that town.
+ * A house in another town answers "Their house is in <town>." (rsprox.net 272 tick 28,
+ * "Their house is in Rellekka."; 1579 tick 996, "Their house is in Prifddinas.").
+ * Ours: an owner who does not own a house, with no captured line for that visit.
  */
 function visitRefusal(player, owner, house, location) {
   if (!owner || !owner.getRelations().canReceivePrivateMessageFrom(player)) return VISIT_OFFLINE;
   if (owner !== player && isIronman(player) && !groupMateHouse(player, owner)) return Menu.messageBox(IRONMAN_VISIT);
-  if (!house || house.isDestroyed() || (location != null && Estate.houseLocation(house.save).id !== location)) {
-    return "That house is unavailable or its owner is not accepting guests.";
+  const save = house && !house.isDestroyed() ? house.save : houseStateFor(owner);
+  if (save.owned === false) return "That house is unavailable or its owner is not accepting guests.";
+  if (location != null && Estate.houseLocation(save).id !== location) {
+    return `Their house is in ${Estate.houseLocation(save).name}.`;
   }
+  if (!house || house.isDestroyed()) return "That house is unavailable or its owner is not accepting guests.";
   if (owner === player) return null;
   if (house.buildingMode) return `${owner.getDisplayName()} is in building mode at the moment.`;
   // Ours: "her" for a female owner.
@@ -504,7 +527,7 @@ function canVisitHouse(player, house) {
 function visitHouse(player, name, location = nearbyHouseLocation(player), diaryEntryContext = null, { loading = false } = {}) {
   const owner = World.getPlayerByName(String(name ?? "").trim().replace(/_/g, " "));
   if (owner === player) { enterAtPortal(player, false, location, diaryEntryContext); return; }
-  const house = owner && activeHouses.get(owner);
+  const house = houseForVisit(player, owner, location);
   const refusal = visitRefusal(player, owner, house, location);
   if (refusal) { refuseVisit(player, refusal); return; }
   if (houseFor(player) === house) return;
@@ -514,7 +537,7 @@ function visitHouse(player, name, location = nearbyHouseLocation(player), diaryE
   loadHouse(player, {
     1: () => {
       // The owner may have left, locked up or gone into building mode since.
-      const current = activeHouses.get(owner);
+      const current = houseForVisit(player, owner, location);
       const late = visitRefusal(player, owner, current, location);
       if (late) { hideHouseLoading(player); refuseVisit(player, late); return; }
       arriveAsGuest(player, owner, current);
@@ -1224,7 +1247,7 @@ function houseTeleportArrival({ player, name, option }) {
  */
 function groupHouse(request) {
   const { player, owner } = request;
-  const refusal = owner === player ? "That's your own house." : visitRefusal(player, owner, owner && activeHouses.get(owner), null);
+  const refusal = owner === player ? "That's your own house." : visitRefusal(player, owner, houseForVisit(player, owner, null), null);
   if (refusal) {
     request.refused = true;
     Menu.refuse(player, refusal);
@@ -1239,7 +1262,7 @@ function groupHouse(request) {
 function groupHouseArrival(player) {
   const owner = groupVisits.get(player);
   groupVisits.delete(player);
-  const house = owner && activeHouses.get(owner);
+  const house = houseForVisit(player, owner, null);
   const late = visitRefusal(player, owner, house, null);
   if (late) Menu.refuse(player, late);
   else arriveAsGuest(player, owner, house);

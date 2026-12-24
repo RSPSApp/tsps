@@ -1056,10 +1056,16 @@ name `asklg`). Neither capture records whether that player was online or what th
 chat was. A visit that is allowed starts the house load: `minimap_state` 6719 goes 0 to 2 and
 synth 984 plays (2568 tick 1784, world 368, the same name `07 corey` after the 2567 refusals;
 2822 tick 435 name `grianndn`; 2529 and 2530 name `ttoz`; 3951 name `c5`). Those successes also
-do not record the host's private-chat setting. An owner found online is refused with that same
-line when `canReceivePrivateMessageFrom` is false, which is private chat Off, and is visited
-when private chat is On. Friends-only and the ignore list use that same check; no visit capture
-covers them.
+do not record the host's private-chat setting. 2568 ticks 1785-1786 and 2822 ticks 436-437
+put the visitor in the house, and neither recording ever shows the named host as a player, so
+the owner need not be inside. An owner found online is refused with that same privacy line
+when `canReceivePrivateMessageFrom` is false, which is private chat Off, and is visited when
+private chat is On, or when it is Friends and the visitor is on the owner's friends list.
+The ignore list uses that same check; no visit capture covers Friends or the ignore list.
+A house in another town answers "Their house is in Rellekka." (272 tick 28, Yanille portal,
+name `z-kris`) or "Their house is in Prifddinas." (1579 tick 996, name `dono`). Ours, with no
+capture: an owner who does not own a house still gets "That house is unavailable or its owner
+is not accepting guests."
 
 The exit portal's Lock and Remove board advert (rsprox captures local 1001005, local 1001008 and
 248, rev 229): Lock answers on the click's tick in a message box, "Your house is now locked to all

@@ -85,21 +85,22 @@ function registerGroup(api, spec) {
   }
 
   /**
-   * Tops one withdrawn item up. Charges are never taken off. Ours: where one lot of materials gives several charges,
-   * the last lot may pass the amount asked for, but no lot is used that the item can't hold in full.
+   * Tops one withdrawn item up. Charges are never taken off. Where one lot of materials gives several charges, the
+   * last lot may pass the amount asked for, and gives only what the item has room for (the Wiki's 85,899,346
+   * ecto-tokens for a full bonecrusher are rounded up).
    */
   function topUp(player, item, target) {
     const before = spec.read(item, player);
     if (before >= target) return false;
     const step = spec.step ?? 1;
-    const wanted = Math.min(Math.ceil((target - before) / step), Math.floor((spec.max - before) / step));
+    const wanted = Math.ceil((target - before) / step);
     const materials = (typeof spec.materials === "function" ? spec.materials(item) : spec.materials)
       .map(([name, each]) => ({ id: core.ItemIdentifiers[name], each }));
     const lots = materials.reduce((most, { id, each }) =>
       Math.min(most, Math.floor(stacks(player, id).reduce((total, stack) => total + stack.amount, 0) / each)), wanted);
     if (lots > 0) {
       for (const { id, each } of materials) take(player, id, lots * each);
-      spec.write(item, before + lots * step, player, api);
+      spec.write(item, Math.min(spec.max, before + lots * step), player, api);
     }
     if (lots < wanted) {
       player.sendMessage(`<col=ff3045>You did not have enough resources to charge your ${item.getDefinition().getName()} up to ${target}.`);

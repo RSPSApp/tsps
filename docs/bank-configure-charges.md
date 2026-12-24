@@ -9,7 +9,8 @@ Tests: `server/tests/bank-configure-charges.test.cjs`.
 
 ## Wording
 
-Both lines are live's, captured for the toxic blowpipe (rsprox_transcripts/229/911020.txt, ticks 41-49):
+Both lines are live's, as [Bryophyta's staff](bryophytas-staff.md) quotes them for the toxic blowpipe (rsprox_transcripts/229/911020.txt,
+ticks 41-49, not a public recording):
 
 - `How many charges would you like the item to have on withdrawal? (0 - 16,383)`
 - `<col=ff3045>You did not have enough resources to charge your Toxic blowpipe up to 16383.`
@@ -43,8 +44,10 @@ Most charges and what a charge costs, from the Wiki's table and the item pages.
 | Circlet of water | 4343 | 500,000 | 5 water runes |
 | Celestial ring and signet | 4345 | 10,000 | 1 stardust |
 | The Wilderness weapons: Craw's bow and Webweaver bow, Viggora's and Ursine chainmace, Thammaron's and Accursed sceptre, (a) too | 4346 | 16,000 | 1 revenant ether |
+| Bracelet of ethereum | 4347 | 16,000 | 1 revenant ether |
 | Sanguinesti staff | 4348 | 20,000 | 2 blood runes |
 | Ring of suffering (r) and (ri) | 4349 | 100,000 | 1 ring of recoil per 40 |
+| Xeric's talisman | 4350 | 1,000 | 1 lizardman fang |
 | Ring of shadows | 4351 | 1,000 | 1 soul, blood, death and law rune |
 | Tonalztics of Ralos | 4353 | 20,000 | 1 sunfire splinter |
 | Dizana's quiver | 4354 | 20,000 | 1 sunfire splinter |
@@ -66,11 +69,13 @@ staff costs here.
 
 ## Ours
 
-- The items of a group share one amount. No recording shows two of them set.
+- The items of a group share one amount.
 - Charges are only ever added. An item that already holds more than the amount keeps it. 0 turns it off.
 - Where one unit buys several charges, the last one may pass the amount (10,050 up to 15,000 with crystal shards
-  gives 15,050), but none is used that the item can't hold in full.
-- An uncharged item is another item without the option, and is not topped up.
+  gives 15,050). It never passes the most an item holds: 19,950 up to 20,000 still takes a whole shard, as the
+  Wiki's 85,899,346 ecto-tokens for a bonecrusher are rounded up.
+- Where the uncharged item is another item, it doesn't have the option and is not topped up. The bonecrusher, its
+  necklace and the ash sanctifier are, from 0.
 - With several materials the one that runs out first decides, and the shortfall line follows.
 - An item or supplies from a preset neither get charged nor pay.
 - An Eye of Ayak is topped up with what it holds, tears or runes, as it can't hold both.
@@ -81,6 +86,6 @@ staff costs here.
 
 ## Not built
 
-- Xeric's talisman, the Horn of plenty and the bracelet of ethereum: they have the option, but nothing here charges
-  them yet.
-- The Obligator, Zorya's tome and the Archivist's folio (The Fractured Archive).
+- The Horn of plenty has the option, but nothing here charges it yet.
+- The Obligator, Zorya's tome and the Archivist's folio are charged here, but not from the bank yet: they belong to
+  [The Fractured Archive](fractured-archive.md), which is being worked on.

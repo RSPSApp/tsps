@@ -37,4 +37,4 @@ Test: `tests/crystal-weapons.test.cjs`.
 - The red reminder above 6,000 charges is not captured; ours sends it at every multiple of 500.
 - The message for the last charge is not captured or on the Wiki; `Your <weapon> cannot hold any more charges.` is ours.
 - Progress counts charges used only; the Wiki also counts shards added and charges held towards corruption.
-- Uncharge, Configure-Charges, singing-bowl corruption and death handling are not implemented.
+- Uncharge, singing-bowl corruption and death handling are not implemented.

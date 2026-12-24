@@ -79,6 +79,8 @@ const ITEMS = {
   GIANTSOUL_AMULET: { max: 16000, cost: { BIG_BONES: 1, LAW_RUNE: 1 }, meta: (n) => ({ 'giantsoul-amulet:charges': n }) },
   PENDANT_OF_ATES: { max: 1000, cost: { FROZEN_TEAR: 1 }, meta: (n) => ({ 'pendant-of-ates:charges': n }) },
   SAILORS_AMULET: { max: 10000, step: 10, cost: { LAW_RUNE: 1, WATER_RUNE: 10 }, meta: (n) => ({ 'sailors-amulet:charges': n }) },
+  XERICS_TALISMAN: { max: 1000, cost: { LIZARDMAN_FANG: 1 }, meta: (n) => ({ 'xerics-talisman:charges': n }) },
+  BRACELET_OF_ETHEREUM: { max: 16000, cost: { REVENANT_ETHER: 1 }, meta: (n) => ({ charges: n }) },
   COWBELL_AMULET_2: { max: 1000, cost: { AIR_RUNE: 1 }, meta: (n) => ({ 'cowbell-amulet:charges': n }) },
 };
 
@@ -130,7 +132,7 @@ test('every charged item is topped up on withdrawal, for what the Wiki says its 
   }
 });
 
-test('only the items nothing here charges leave the option without an answer', (t) => {
+test('only the Horn of plenty, which nothing here charges, and the Fractured Archive\'s items leave the option without an answer', (t) => {
   const unanswered = [];
   const player = World.player(t, [3185, 3436]);
   for (const id of Object.values(I)) {
@@ -141,8 +143,7 @@ test('only the items nothing here charges leave the option without an answer', (
     if (!event.handled) unanswered.push(id);
   }
   assert.deepEqual([...new Set(unanswered)].sort((a, b) => a - b), [
-    I.XERICS_TALISMAN, I.BRACELET_OF_ETHEREUM, I.HORN_OF_PLENTY,
-    I.OBLIGATOR, I.ARCHIVISTS_FOLIO, I.ZORYAS_TOME, // the Fractured Archive's
+    I.HORN_OF_PLENTY, I.OBLIGATOR, I.ARCHIVISTS_FOLIO, I.ZORYAS_TOME,
   ]);
 });
 
@@ -168,7 +169,7 @@ test('the items of a group share one amount, whichever plugin charges them', asy
   }
 });
 
-test('a lot of materials is used whole, and never one the item cannot hold in full', async (t) => {
+test('a lot of materials is used whole, and the last one fills the item up', async (t) => {
   const charges = (player) => held(player, I.CRYSTAL_HALBERD).getMetaValue('crystal-halberd').charges;
   const past = banker(t, I.CRYSTAL_HALBERD, ITEMS.CRYSTAL_HALBERD.meta(10050), { CRYSTAL_SHARD: 200 });
   await bankOp(past, I.CRYSTAL_HALBERD, CONFIGURE_CHARGES_OP, 15000);
@@ -178,8 +179,8 @@ test('a lot of materials is used whole, and never one the item cannot hold in fu
   const full = banker(t, I.CRYSTAL_HALBERD, ITEMS.CRYSTAL_HALBERD.meta(10050), { CRYSTAL_SHARD: 200 });
   await bankOp(full, I.CRYSTAL_HALBERD, CONFIGURE_CHARGES_OP, 99999);
   await bankOp(full, I.CRYSTAL_HALBERD, 1);
-  assert.equal(charges(full), 19950);
-  assert.equal(banked(full, 'CRYSTAL_SHARD'), 101);
+  assert.equal(charges(full), 20000);
+  assert.equal(banked(full, 'CRYSTAL_SHARD'), 100);
   assert.deepEqual(full.messages, []);
 });
 

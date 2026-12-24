@@ -187,6 +187,25 @@ test("the fight is in the player's own monastery, which waits for them while the
   assert.deepEqual([at(f), area.isDestroyed()], [OUTSIDE, true]);
 });
 
+test("the ladder from the tunnel leads to the same fight", async (t) => {
+  const f = actor(t, { stage: 18, at: [3830, 9254, 0] });
+  const climb = async (id, x, y) => {
+    const own = f.player.getPrivateArea()?.fromMap(new h.core.Location(x, y, 0));
+    await h.dispatch(f, { type: "object_option", id, x: own?.getX() ?? x, y: own?.getY() ?? y, clickType: 1 });
+    h.ticks(f, 6);
+  };
+  await climb(22372, 3831, 9254);
+  const area = f.player.getPrivateArea();
+  assert.equal(area?.usesTemplateMap(), true, "up into the instance");
+  const [migor] = queued(547, f);
+  assert.ok(migor?.getPrivateArea() === area, "Mi-Gor inside");
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: migor.getId(), stepId: "ib-nyK", handled: false });
+  await climb(22164, 3819, 2843);
+  assert.deepEqual([at(f)[1] > 9000, f.player.getPrivateArea() ?? null, area.isDestroyed()], [true, null, false]);
+  await climb(22372, 3831, 9254);
+  assert.ok(f.player.getPrivateArea() === area, "back to the same fight");
+  assert.equal(queued(600, f).length, 1);
+});
 test("a logout in the fight ends it before the door", async (t) => {
   const f = actor(t, { stage: 18 });
   await door(f);

@@ -33,7 +33,7 @@ No native playthrough recorded; natural completion pending.
   - The crate in the castle's tower is the map's own (22489, varbit 3390), and one use of a cat, or Fill, puts in all that are held, up to ten.
   - The ship's own tinderbox (7156) lights the fuse too. It lies on the deck at 3806,2873,1 (rsprox 3032); its respawn time is ours.
   - Varp 980 stays 70 until Dr Fenkenstrain has given his list on Harmony, then 80. He takes the implements as they come, with the transcript's line for each.
-  - Mi-Gor and the Barrelchest are in the player's own copy of the monastery (Wiki: an instance). The fight waits for a player who steps out, until they log out. Ours: the copy's size, and a grave before the door.
+  - Mi-Gor and the Barrelchest are in the player's own copy of the monastery (Wiki: an instance). The west door and the ladder from the tunnel both lead to it. The fight waits for a player who steps out, until they log out. Ours: the copy's size, and a grave before the door.
   - Ours: `brain_door_message` only at the end, `brain_harmless_crate` and `brain_fenk_puzzle` 5 from the shipment, and the implements' varbits back to 0 at the operation. `brain_secret_wall_state` (3404) and `brain_lamp_used` (3409) are not sent, as nothing shows when they change.
 
 ## Runs

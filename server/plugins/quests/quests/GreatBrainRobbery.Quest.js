@@ -1094,11 +1094,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
-  /**
-   * The map's multiloc reaches Ladders' named hook or the recorded stairs (LocTeleports) with its own
-   * id, so broken stairs are claimed through ladders:climb as well. Fixed stairs go on to the recorded
-   * crossing.
-   */
   /** The Wiki's item spawns, which ground-items.json is imported from, do not list it. */
   function placeShipTinderbox() {
     const { GroundItemState, Item, ItemOnGround, ItemOnGroundManager, Location } = api.core;
@@ -1106,6 +1101,11 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       new Item(ItemIdentifiers.TINDERBOX_3), false, SHIP_TINDERBOX.respawnTicks, null, true));
   }
 
+  /**
+   * The map's multiloc reaches Ladders' named hook or the recorded stairs (LocTeleports) with its own
+   * id, so broken stairs are claimed through ladders:climb as well. Fixed stairs go on to the recorded
+   * crossing.
+   */
   function claimStairsClimb(request) {
     const { object, player } = request;
     if (climbLibraryLadder(request)) return;
@@ -1130,6 +1130,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       player: event.player,
       object: event.object,
       destination: cloneLocation(up ? SECRET_ROOM_TILE : TUNNEL_LADDER_TILE),
+      // The library is in the monastery, so this way in leads to the fight as the west door does.
+      onArrival: () => { if (up && quest.getStage(event.player) === STAGE_BOSS) enterMonastery(event.player); },
     });
     return true;
   }

@@ -322,7 +322,8 @@ class PlayerHouseInstance extends PrivateArea {
     }
     // The cape on the hanger is saved beside `storage`, and would go with the gallery.
     if (furniture.mountedCape) return "Empty this storage before removing it.";
-    return require("./Menagerie.Construction").furnitureRemovalProblem(this.owner, furniture);
+    return require("./Menagerie.Construction").furnitureRemovalProblem(this.owner, furniture)
+      ?? require("./Menagerie.Construction").arenaFurnitureRemovalProblem(this.owner, furniture);
   }
 
   /** Whether there is money in the tip jars, which all show one balance (TipJar.Construction). */

@@ -24,7 +24,7 @@ covers something, this page says so.
 | `DropWarning` | The question a guest gets before dropping an item |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
-| `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
+| `Menagerie` | Pet houses, the pet list, roaming pets, the arena, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
 | `QuestList`, `Fireplaces`, `Beehive` | Achievement gallery quest list Read, fireplace Light, garden beehive Release-bees |
@@ -585,10 +585,16 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Menagerie
 
-Using a pet on menagerie furniture stores it; the pet house's View lists the stored pets (enum
+Using a pet on menagerie furniture other than the arena stores it; the pet house's View lists the stored pets (enum
 985, varps 864, 1416 and 4718, cache scripts 639-643) and takes them back, and Toggle (varbit
 2013) lets them roam the menagerie outside building mode. Stored pets count as owned
-(`pets:held-elsewhere`).
+(`pets:held-elsewhere`). Roaming unique pets spawn the cache house NPC (`poh_*`, `isFollower`
+false): a follower NPC hides every option on a client whose follower index is not that NPC
+(`WorldMenuBuilder`, `check.ts`). The Pets plugin fills a missing `houseNpcId` from the cache
+gameval (`poh_` plus the follower name, with aliases such as `core_pet` → `poh_corepet` and
+`raids_olm_pet` → `poh_olm_pet`). Verified by `server/tests/menagerie-house-npc.test.cjs`:
+Lil' Zik stored from a real pet house roams as `poh_verzik_pet` (8336), not follower
+`verzik_pet` (8337).
 
 **Extras** (pet rocks, cats, dogs, fishbowls, toy cats, broavs, spooky chairs, Humphrey Dumphrey,
 the Mayor of Catherby and Archibald; `data/menagerie-extras.json` maps each item to the `poh_*`
@@ -623,6 +629,20 @@ With no pet house built, a pet used on other menagerie furniture gets "There doe
 be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your menagerie can't
 hold more than 12 of those pets." for a 13th extra in a nature house; no recording or Wiki line
 covers it.
+
+The arena is not storage. The Wiki (Menagerie, Arena) says to use the desired pets on the
+arena; when two are inside they attack, they never kill each other, and they talk overhead.
+No public rsprox.net or rsprox.com recording of an arena fight was found (rsprox.com loc
+search for "arena" returned 0; searches for the no-house line and "Skrrr" returned 0;
+rsprox.net 2777 is the no-house refusal only). Implemented from the Wiki: using a unique pet
+or extra on the arena takes the item, places the house NPC in the arena, and with two pets
+they face each other and speak Wiki arena lines (Kraken, Lil' Zik, Dagannoth Supreme Jr. and
+the generic *slap*/Grrr set from the pet transcripts). Hitpoints stay at spawn. Ours, with no
+recording: a third pet is refused, Pick-up returns the item, the fight repeats every 4 ticks,
+and the pets do not play an attack sequence (gameplay NPC definitions fall back to seq 422,
+the human punch). Real NPC-vs-NPC combat was not added: house `canAttack` is player rings
+and dungeon only, and a shared combat-engine change is withheld. Talk-to on a roaming house
+pet is still the Pets follower path. Verified by `server/tests/menagerie-pet-arena.test.cjs`.
 
 The Pet list's Read opens `poh_petlist` (210) as rsprox captures 2581, 2777, 2782, 2793 and
 3121 send it: script 2524 (-1, -1), the modal, Examine (op10) on list slots 0 to the last slot

@@ -399,6 +399,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   const correctChest = 50866;
   transcriptCalls = [];
   assert.equal(openChest({ player: p, objectId: correctChest, definition: { id: correctChest }, object }), true);
+  h.tasks.findLast((task) => task.ticks === 1).run(); // the letter is found a tick after the chest is opened
   assert.equal(transcriptCalls.at(-1).variant, 'oh-brother-judgement-searching-the-correct-chest');
   h.action(p, 'nUVL01');
   assert.equal(h.quest.getStage(p), 26);

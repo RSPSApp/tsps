@@ -84,6 +84,10 @@ name a recording by its first eight characters.
 - **fixed** The completion plays jingle 154 (it was 238) and the scroll shows the crest at live's zoom (400) and place
   (78,128) (7c529e18 t2746). Open, shared code: on that tick live also runs the script 4871.
   What every quest's end has besides is in [quest-completion.md](../../quest-completion.md).
+- **fixed** The errands' sounds and animations: the citizen's pocket (881 with 2581, 7c529e18 t787, c01f812a t1124), the
+  crypt gate (71, 7c529e18 t423, c01f812a t730) and Velam's chest, which the player opens (536, sound 52) a tick before
+  the letter is found (sound 51), shut again two ticks later (7c529e18 t1617-1620). Ours: a player no longer beside the
+  chest on that tick gets nothing.
 
 ## Runs
 

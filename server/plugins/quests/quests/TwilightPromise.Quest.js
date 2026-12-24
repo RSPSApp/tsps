@@ -173,6 +173,17 @@ module.exports = function registerTwilightPromiseQuest(api) {
     14: "begin. Only with his demise will we see the Final Dawn.",
   };
 
+  // Taking the amulet (rsprox.com 7c529e18 tick 787): human_pickpocket and "pick".
+  const PICKPOCKET_ANIMATION = 881;
+  const PICKPOCKET_SOUND = 2581;
+  /**
+   * Velam's chest (7c529e18 ticks 1617-1620): the player opens it (human_openchest, chest_open), a tick later the letter is
+   * found and the lid's closing sound is queued, and two ticks after that it is shut.
+   */
+  const OPEN_CHEST = { animation: 536, sound: 52, delay: 10 };
+  const SHUT_CHEST = { sound: 51, delay: 45 };
+  const CRYPT_GATE_SOUND = 71;
+
   const RENU_FEED_PLAYER_ANIMATION = 10939;
   const RENU_FEED_ANIMATION = 10951;
   const RENU_FEED_TICKS = 9;
@@ -812,7 +823,10 @@ module.exports = function registerTwilightPromiseQuest(api) {
     event.handled = true;
     player.sendMessage("You attempt to pick the man's pocket.");
     Scenes.later(player, 1, () => {
+      if (held(player, AMULET_ITEM_ID) || inventoryFull(player)) return; // a second click on the same tick
       player.sendMessage("You pick the man's pocket and find the stolen amulet.");
+      player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
+      player.getPacketSender().sendSoundEffect(PICKPOCKET_SOUND, 1, 0);
       play(player, CITIZEN_NPC_ID, V.BAZAAR_PICKPOCKET, null, event.npc);
     });
     return true;
@@ -850,14 +864,25 @@ module.exports = function registerTwilightPromiseQuest(api) {
       return true;
     }
     const object = event.object;
-    if (current === STAGE_HQ && !inventoryFull(player) && object) {
-      const location = object.getLocation();
-      const sender = player.getPacketSender();
-      sender.sendObject(new GameObject(OPEN_CHEST_OBJECT_ID, location.clone(), object.getType(), object.getFace(), null));
-      Scenes.later(player, CHEST_OPEN_TICKS, () => sender.sendObject(new GameObject(id, location.clone(), object.getType(), object.getFace(), null)));
-    }
-    play(player, ENNIUS_NPC_ID, V.CHEST);
+    if (current === STAGE_HQ && !inventoryFull(player) && object) findLetter(player, object);
+    else play(player, ENNIUS_NPC_ID, V.CHEST);
     return true;
+  }
+
+  /** The chest opens, and a tick later, if the player is still at it, the letter is theirs. */
+  function findLetter(player, object) {
+    const sender = player.getPacketSender();
+    const from = player.getLocation().clone();
+    player.performAnimation(new Animation(OPEN_CHEST.animation, OPEN_CHEST.delay));
+    sender.sendSoundEffect(OPEN_CHEST.sound, 1, OPEN_CHEST.delay);
+    Scenes.later(player, 1, () => {
+      if (stage(player) !== STAGE_HQ || inventoryFull(player) || !player.getLocation().equals(from)) return;
+      const showChest = (id) => sender.sendObject(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), null));
+      showChest(OPEN_CHEST_OBJECT_ID);
+      sender.sendSoundEffect(SHUT_CHEST.sound, 1, SHUT_CHEST.delay);
+      play(player, ENNIUS_NPC_ID, V.CHEST);
+      Scenes.later(player, CHEST_OPEN_TICKS, () => showChest(object.getId()));
+    });
   }
 
   /** The letter in its paper; the first read is what the twins wait for. */
@@ -895,6 +920,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const [dx, dy] = [[-1, 0], [0, 1], [1, 0], [0, -1]][face];
     const gateway = placeGateLoc(GATEWAY_OBJECT_ID, location.getX(), location.getY(), location.getZ(), face);
     const open = placeGateLoc(GATE_OPEN_OBJECT_ID, location.getX() + dx, location.getY() + dy, location.getZ(), (face + 1) & 3);
+    player.getPacketSender().sendSoundEffect(CRYPT_GATE_SOUND, 1, 0);
     ObstacleRunner.run({ player, object }, [{ walk: [[crossing.destination.x, crossing.destination.y]] }], {
       // The gate shut two ticks after the player crossed, never two ticks after the click: a
       // route to the gate from a distance must not finish with it already closed.

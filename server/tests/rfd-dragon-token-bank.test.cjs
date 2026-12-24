@@ -364,12 +364,12 @@ test("the real pen door: the guards' leave and five rocks step the diver in and 
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
   const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
   assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x, door.y, 1)));
-  await councilSend(f, door);
+  await councilSend(f, door, 9); // the door holds the player (1172-1178, 1298-1303)
   // RFD-PiratePete tick 1172: one step in; on the sea bed.
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9515]);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
   assert.ok(f.messages.includes("With the rocks in your pocket you can quite easily land on the sea bed."));
-  await councilSend(f, door);
+  await councilSend(f, door, 9);
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9514]);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 0);
@@ -423,22 +423,28 @@ test("climbing the anchor with mudskipper hides loses them on the way up", async
   assert.ok(f.messages.includes("You return to port."));
 });
 
-// Review of #8169, finding 2: out and straight back in through the pen door; the exit's kick-off must not run inside.
-test("a quick out-and-in at the pen door keeps the weapon and sends no kick-off", async t => {
+// Review of #8169, finding 2: the exit's kick-off must not run inside the pen. Live holds the player for it (RFD-PiratePete
+// ticks 1298-1303, #8306), so a click straight back in does nothing, and one after the hold goes in without a kick-off.
+test("a quick out-and-in at the pen door kicks off outside, once, and lands inside", async t => {
   const f = diver(t, [2975, 9513, 1]);
   f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
   f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
-  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SWORD, 1));
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_SCIMITAR, 1));
   const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
-  await councilSend(f, door);
+  const kickOffs = () => f.messages.filter(text => text === "You kick off from the sea bed and begin swimming again.").length;
+  await councilSend(f, door, 9);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
   await councilSend(f, door, 1);
   await councilSend(f, door, 8);
+  assert.equal(f.p.getLocation().getY(), 9514, "the click under the hold is ignored");
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.RUNE_SCIMITAR), 1);
+  assert.equal(kickOffs(), 1);
+  await councilSend(f, door, 9);
   assert.equal(f.p.getLocation().getY(), 9515);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
-  assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.BRONZE_SWORD);
-  assert.ok(!f.messages.includes("You kick off from the sea bed and begin swimming again."), JSON.stringify(f.messages));
+  assert.equal(kickOffs(), 1);
 });
 
 // Review of #8169, finding 3 (inferred: no recording dies underwater): a death leaves the sea as a teleport does.

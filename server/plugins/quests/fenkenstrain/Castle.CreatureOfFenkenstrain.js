@@ -8,7 +8,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, box, later } = common;
   const { Skill, Animation, GameObject, Location } = api.core;
-  const { startTranscript, openBook, openLongScroll, bookPagesFromSpreads, giveReward } = require("../QuestRuntime");
+  const { startTranscript, openBook, openLongScroll, bookPagesFromSpreads, giveReward, questStartMessage } = require("../QuestRuntime");
 
   const GARDENER_PAGE = "Gardener Ghost";
   const ROLOGARTH_PAGE = "Lord Rologarth";
@@ -327,10 +327,13 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (text.startsWith("The secret compartment is empty")) return statement();
     if (text.startsWith("This book") || text.startsWith("The book is appallingly dull")) return itemBox(ITEM.JOURNAL);
     if (text.startsWith("As you wind the old clock")) return itemBox(ITEM.LETTER);
-    if (text.startsWith("The signpost has a note pinned onto it")) return statement();
+    if (text.startsWith("The signpost has a note pinned onto it")) {
+      startAtSignpost(player);
+      event.text = SIGNPOST_NOTE;
+      return statement();
+    }
     if (text.startsWith("You've started a new quest")) {
-      // Reading the signpost's note starts the quest (Wiki; not in the capture, which started it with him).
-      startQuest(player);
+      event.handled = true; // said already, as the note opened
       return;
     }
   }
@@ -350,6 +353,26 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       player.getPacketSender().sendInterfaceRemoval();
       openBook(player, SWEEPING_BOOK, bookPagesFromSpreads(SWEEPING_PAGES));
     }
+  }
+
+  /** Yes to the signpost: the quest is on the list and the note opens; the interview is still to come (062f9a69 tick 6576). */
+  function startAtSignpost(player) {
+    if (stageOf(player) !== STAGE.NOT_STARTED || state.readSignpost(player)) return;
+    state.set(player, FIELD.READ_SIGNPOST, 1);
+    quest().setStage(player, STAGE.NOT_STARTED); // the quest list follows the varbit
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  const SIGNPOST_VARIANT = "reading-the-signpost-at-the-centre-of-canifis";
+  /** The transcript has the signpost's question in a step of its own, ahead of its answers (062f9a69 tick 6573). */
+  function signpostMenu(event) {
+    if (event.playing?.variant === SIGNPOST_VARIANT) event.prompt = `Start the ${PAGE} quest?`;
+  }
+
+  /** Whoever has read the signpost isn't offered "What job?" (062f9a69 tick 6714; with it f7b90a48 713, 90c11a14 611). */
+  function interviewMenu(event) {
+    if (baseId(event.npc) !== NPC.FENKENSTRAIN || stageOf(event.player) !== STAGE.NOT_STARTED || !state.readSignpost(event.player)) return;
+    event.options = event.options.filter((option) => option.text !== "What job?");
   }
 
   function startQuest(player) {
@@ -535,6 +558,9 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // The Canifis signpost
   // ------------------------------------------------------------------------------------------
 
+  const SIGNPOST_NOTE = "The signpost has a note pinned onto it. The note says:<br>'----Braindead Butler Wanted----<br>"
+    + "Gravedigging skills essential - Hunchback advantageous<br>See Dr Fenkenstrain at the castle NE of Canifis'";
+
   function readSignpost(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.SIGNPOST) return false;
@@ -544,12 +570,12 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       box(player, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'");
       return true;
     }
-    if (stage > STAGE.NOT_STARTED) {
-      // Ours: the note as the Wiki gives it, without the start prompt.
-      box(player, "The signpost has a note pinned onto it. The note says:<br>'----Braindead Butler Wanted----<br>Gravedigging skills essential - Hunchback advantageous<br>See Dr Fenkenstrain at the castle NE of Canifis'");
+    if (stage > STAGE.NOT_STARTED || state.readSignpost(player)) {
+      // Ours: the note without the start prompt.
+      box(player, SIGNPOST_NOTE);
       return true;
     }
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "reading-the-signpost-at-the-centre-of-canifis");
+    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, SIGNPOST_VARIANT);
     return true;
   }
 
@@ -579,6 +605,8 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   api.onCustomEvent("npc-dialogue:line", present);
   api.onCustomEvent("npc-dialogue:action", act);
   api.onCustomEvent("npc-dialogue:choice", choose);
+  api.onCustomEvent("npc-dialogue:menu", signpostMenu);
+  api.onCustomEvent("npc-dialogue:menu", interviewMenu);
   api.onNpcInteraction("Dr Fenkenstrain", { Pickpocket: pickpocket });
   api.onObjectInteraction("Bookcase", { Search: searchBookcase });
   api.onObjectInteraction("Clock", { Wind: windClock });

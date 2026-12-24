@@ -46,11 +46,16 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     `${RED}${RED}creature${BLUE}.`,
   ];
   const GAVE_SEWING = "I brought Fenkenstrain a needle and 5 quantities of thread.";
+  const TO_THE_INTERVIEW = [
+    `${BLUE}I read a note on the signpost in ${RED}Canifis${BLUE}. ${RED}Dr Fenkenstrain${BLUE} is`,
+    `${BLUE}looking for a butler at the ${RED}castle${BLUE} to the north-east.`,
+  ];
   const struck = (lines) => lines.map((line) => `<str>${line}`);
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage <= STAGE.NOT_STARTED) return [];
+    // Ours: no recording opens the journal between the signpost and the interview.
+    if (stage <= STAGE.NOT_STARTED) return state.readSignpost(player) ? TO_THE_INTERVIEW : [];
     if (stage === STAGE.PARTS) {
       const part = (field, line) => (state.get(player, field) ? `<str>${line}` : line);
       return [
@@ -111,7 +116,8 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     key: KEY,
     name: "Creature of Fenkenstrain",
     varbitId: VARBIT_QUEST_LIST,
-    varbitValue: (stage) => state.questListValue(stage),
+    varbitValue: state.questListValue,
+    startedEarly: state.readSignpost,
     startedValue: STAGE.PARTS,
     completionValue: STAGE.COMPLETE,
     questPoints: 2,

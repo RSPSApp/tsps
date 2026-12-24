@@ -756,7 +756,8 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   let lines = await s.talk([1]);
   assert.equal(lines[0][0], 'options');
   assert.equal(lines.find((l) => l[0] === 'box')[2].startsWith('The signpost has a note pinned onto it.'), true);
-  assert.equal(quest.getStage(s.p), 1);
+  assert.equal(quest.isStarted(s.p), true, 'started, with the interview still to come (creature-of-fenkenstrain-signpost)');
+  assert.equal(quest.getStage(s.p), 0);
   quest.setStage(s.p, 7);
   await s.clickLoc(locId('fenk_signpost'), 3488, 3485, 1);
   s.step(2);

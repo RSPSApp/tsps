@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Roving Elves",
+  "note": "2026-12-24, branch fix/quests-roving-elves: Islwyn and Eluned wander their western camp and Ilfeen the woods to the north-east, as recorded (rsprox 237/01103, 243/923738, 243/930093, 243/970670), and varp 402 moves to 2 on the player's \"Deal, what do I need to do?\" (243/970670, 243/970874) and to 3 on accepting Eluned's task (243/970670, 243/970879), so the quest guide points at Eluned. Islwyn's place was checked in game on a local server before the rebase; the two stages were not. Verified by server/tests/qh728-q098.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RovingElves.Quest.js",
+    "server/tests/qh728-q098.test.cjs"
+  ]
+}

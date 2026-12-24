@@ -2438,13 +2438,21 @@
       "at": [2948,3679,0],
       "level": 64,
       "xp": 0,
-      "route": [2946,3678,0],
-      "steps": [
-        {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
-        {"wait":1},
-        {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
-        {"anim":-1}
-      ]
+      "between": {
+        "ends": [[2946,3678,0],[2949,3679,0]],
+        "cross": {
+          "forward": [
+            {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
+            {"wait":1},
+            {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
+            {"anim":-1}
+          ],
+          "back": [
+            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
+            {"anim":-1}
+          ]
+        }
+      }
     },
     {
       "name": "Rocks (God Wars Dungeon path, from above)",

@@ -28,6 +28,7 @@ let core, I, Progress, Tasks, next = 300;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PM.emitServerStartup({});
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
@@ -82,8 +83,8 @@ function use(f, npc, slot) {
 
 const carried = (f) => f.p.getInventory().getItems().filter((item) => item && item.getId() > 0).map((item) => item.getId());
 
-/** Continues the conversation to its end, picking `picks` in turn; what was said, and each menu's options. */
-async function play(f, picks) {
+/** Continues the conversation to its end, picking `picks` in turn; what was said, and each menu's options. `at` runs as a menu opens. */
+async function play(f, picks, at = {}) {
   const said = [], menus = [], left = [...picks];
   for (let i = 0; i < 40; i++) {
     const menu = core.MultiChatboxPrompt.getPending(f.p);
@@ -91,6 +92,7 @@ async function play(f, picks) {
     if (!menu && !line) return { said, menus };
     let choice = null;
     if (menu) {
+      at[menus.length]?.();
       menus.push([...menu.options]);
       const wanted = left.shift();
       choice = menu.options.indexOf(wanted) + 1;
@@ -228,6 +230,30 @@ test("a used helmet that is gone by the pick is not swapped for another; one onl
   assert.deepEqual(carried(moved), [I.SLAYER_HELMET, objId("slayer_helm_i_zuk")]);
 });
 
+test("a look picked once the two are no longer together changes nothing", async (t) => {
+  for (const name of ["Laidee Gnonock", "Ghommal"]) {
+    for (const part of [
+      (f, npc) => core.World.getNpcs().remove(npc),
+      (f) => f.p.setHitpoints(0),
+      (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0)),
+    ]) {
+      const usedOn = doorman(t, name);
+      const f = actor(t, GRANDMASTER, [I.SLAYER_HELMET]);
+      await useToMenu(f, usedOn);
+      part(f, usedOn);
+      assert.deepEqual((await play(f, ["Verzik Vitur"])).said, [], `${name}: ${part}`);
+      assert.deepEqual(carried(f), [I.SLAYER_HELMET], `${name}: ${part}`);
+
+      const talkedTo = doorman(t, name);
+      const g = actor(t, GRANDMASTER, [I.SLAYER_HELMET]);
+      click(g, talkedTo);
+      const talk = await play(g, [...TALK, "Verzik Vitur"], { 2: () => part(g, talkedTo) });
+      assert.equal(lastLine(talk), TALK[1], `${name}, talked to: ${part}`);
+      assert.deepEqual(carried(g), [I.SLAYER_HELMET], `${name}, talked to: ${part}`);
+    }
+  }
+});
+
 test("a tier claimed but no longer reached gives no look", async (t) => {
   const laidee = doorman(t);
   const f = actor(t, GRANDMASTER, [I.SLAYER_HELMET], 5);
@@ -297,4 +323,30 @@ test("a TzKal helmet shown to TzHaar-Ket-Keh boosts in the player's own Inferno 
   wear(imbued);
   finish(f.p, 5);
   assert.deepEqual(boosts(monster("__infernoRun")), none, "nor once the grandmaster points are gone");
+});
+
+test("TzHaar-Ket-Keh endorses nobody who is no longer with him", async (t) => {
+  const endorsed = (f) => f.p.getAttribute("inferno:ket-keh-endorsed") === true;
+  for (const [part, expected] of [
+    [() => {}, true],
+    [(f, npc) => core.World.getNpcs().remove(npc), false],
+    [(f) => f.p.setHitpoints(0), false],
+    [(f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0)), false],
+  ]) {
+    const ketKeh = core.NPC.create(7690, new core.Location(TILE[0], TILE[1] + 1, 0));
+    core.World.getNpcs().add(ketKeh);
+    t.after(() => core.World.getNpcs().remove(ketKeh));
+    const f = actor(t, GRANDMASTER, [objId("slayer_helm_i_zuk")]);
+    assert.equal(use(f, ketKeh, 0), true);
+    for (let i = 0; i < 20; i++) {
+      const line = f.p.getDialogueManager().getCurrent();
+      if (!line) break;
+      if (/^Very well\. I shall/.test([line.getText()].flat().join(" "))) part(f, ketKeh);
+      assert.equal(endorsed(f) && !expected, false, String(part));
+      const group = f.p.getPacketSender().getChatboxGroupId();
+      await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+      f.connection.processTurnPackets();
+    }
+    assert.equal(endorsed(f), expected, String(part));
+  }
 });

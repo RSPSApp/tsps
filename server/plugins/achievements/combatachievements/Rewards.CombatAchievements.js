@@ -80,14 +80,13 @@ function validPlayer(player) {
   );
 }
 function validContext(player, context) {
-  if (
-    !context ||
-    rewardSessions.get(player) !== context ||
-    !validPlayer(player)
-  )
-    return false;
-  const npc = context.npc;
+  if (!context || rewardSessions.get(player) !== context) return false;
+  return stillWith(player, context.npc);
+}
+/** Whether the player is still with the NPC they talk to: a death, a move or the NPC's leaving closes no menu. */
+function stillWith(player, npc) {
   return (
+    validPlayer(player) &&
     npc.isRegistered() &&
     npc.getHitpoints() > 0 &&
     npc.getPrivateArea() === player.getPrivateArea() &&
@@ -353,6 +352,7 @@ module.exports = function attachRewards(api) {
 };
 
 Object.assign(module.exports, {
+  stillWith,
   LAMPS,
   rewardItems,
   dialogueVariant,

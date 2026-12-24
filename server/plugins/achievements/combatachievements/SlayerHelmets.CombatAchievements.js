@@ -17,6 +17,7 @@
  */
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
+const { stillWith } = require("./Rewards.CombatAchievements");
 
 const LAIDEE = "Laidee Gnonock";
 const GHOMMAL = "Ghommal";
@@ -118,6 +119,10 @@ function pickLook(choice) {
   if (!look) return;
   const helmet = used.get(player);
   used.delete(player);
+  if (!stillWith(player, npc)) {
+    choice.end = true;
+    return;
+  }
   const request = { player, colour: look.colour, item: helmet, done: false };
   if (claimedLooks(player, definition).includes(choice.option)) api.emitCustomEvent("slayer-helmet:customise", request);
   changed.set(player, request.done);

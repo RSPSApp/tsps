@@ -15,6 +15,7 @@ const KET_KEH = "TzHaar-Ket-Keh";
 const VARIANT = "upon-using-a-tzkal-slayer-helmet-on-him";
 const ENDORSING_LINE = /^Very well\. I shall be the one to endorse/;
 const ATTR_ENDORSED = "inferno:ket-keh-endorsed";
+const TALK_DISTANCE = 5;
 const isTzkalHelmet = (item) => /^tzkal slayer helmet/i.test(item?.getDefinition?.()?.getName?.() ?? "");
 
 let api;
@@ -26,9 +27,18 @@ function showHelmet(event) {
   event.handled = request.handled;
 }
 
+/** Whether the player is still with him: a death or a move other than a walk closes no chatbox. */
+function stillWith(player, npc) {
+  return player.isRegistered() && player.getHitpoints() > 0 && npc.isRegistered() && npc.getPrivateArea() === player.getPrivateArea()
+    && player.getLocation().isWithinDistance(npc.getLocation(), TALK_DISTANCE);
+}
+
 function endorse(line) {
   if (line.playing?.variant !== VARIANT || line.playing.page !== KET_KEH || !ENDORSING_LINE.test(line.text)) return;
-  line.after = () => line.player.setAttribute(ATTR_ENDORSED, true);
+  const { player, npc } = line;
+  line.after = () => {
+    if (stillWith(player, npc)) player.setAttribute(ATTR_ENDORSED, true);
+  };
 }
 
 /** Wiki (Combat Achievements): a tier's rewards are disabled while the player no longer has its points. */

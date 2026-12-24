@@ -35,6 +35,13 @@ function setAll(api, player, amount) {
   api.emitCustomEvent(SET_ALL_EVENT, { player, amount });
 }
 
+/** The fewest lots that give `missing` charges. */
+function fewestLots(missing, step, worth) {
+  let lots = Math.ceil(missing / step);
+  while (lots > 0 && worth(lots - 1) >= missing) lots--;
+  return lots;
+}
+
 function register(api, specs) {
   for (const spec of [specs].flat()) registerGroup(api, spec);
 }
@@ -108,8 +115,7 @@ function registerGroup(api, spec) {
     if (before >= target) return false;
     const step = spec.step ?? 1;
     const worth = spec.worth ?? ((lots) => lots * step);
-    let wanted = Math.min(Math.ceil((target - before) / step), spec.whole ? Math.floor((spec.max - before) / step) : Infinity);
-    while (wanted > 0 && worth(wanted - 1) >= target - before) wanted--;
+    const wanted = Math.min(fewestLots(target - before, step, worth), spec.whole ? Math.floor((spec.max - before) / step) : Infinity);
     if (wanted === 0) return false;
     const materials = (typeof spec.materials === "function" ? spec.materials(item) : spec.materials)
       .map(([name, each]) => ({ id: core.ItemIdentifiers[name], each }));
@@ -140,4 +146,4 @@ function registerGroup(api, spec) {
   api.onCustomEvent(SET_ALL_EVENT, setTarget);
 }
 
-module.exports = { register, setAll, SET_ALL_EVENT, SHARED };
+module.exports = { register, setAll, fewestLots, SET_ALL_EVENT, SHARED };

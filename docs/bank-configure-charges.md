@@ -82,10 +82,15 @@ staff costs here.
   Wiki's 85,899,346 ecto-tokens for a bonecrusher are rounded up. The ring of suffering, the sailors' amulet and the
   alchemist's amulet refuse such a unit by hand, so the bank doesn't use one either ("the bankers can only charge items
   you'd be able to do in your inventory", [update of 5 March 2025](https://oldschool.runescape.wiki/w/Update:Game_Jam:_Charges_QoL)).
-- Where the uncharged item is another item, it doesn't have the option and is not topped up. The bonecrusher, its
-  necklace and the ash sanctifier are, from 0.
+- Where the uncharged item is another item, it doesn't have the option and is not topped up. An item that keeps the option
+  when empty is, from 0: the bonecrusher, its necklace, the ash sanctifier, echo boots, the activated Wilderness weapons
+  and a blowpipe that still holds darts.
+- A crystal bow, halberd or shield with exactly 2,500 charges, as sung, is an item of its own that the cache gives no
+  option. It isn't topped up until a charge is used. The bow and shield are recorded changing so; the halberd follows
+  them, as the cache has the same pair for it.
 - An Arclight takes the fewest shards that reach the amount: one from 1,000 up to 1,333, two up to 1,666, three up to 2,000
   ([Arclight](https://oldschool.runescape.wiki/w/Arclight): 333 charges a shard, 1,000 for three at once). With too few it takes them all.
+  By hand it is filled with the fewest shards too.
 - With several materials the one that runs out first decides, and the shortfall line follows.
 - An item or supplies from a preset neither get charged nor pay.
 - An Eye of Ayak is topped up with what it holds, tears or runes, as it can't hold both.

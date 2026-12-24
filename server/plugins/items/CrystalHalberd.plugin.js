@@ -6,6 +6,11 @@
  * cap, even while the halberd is inactive. The Sweep special attack counts as
  * one hit for degradation however many targets it strikes (Wiki: Crystal
  * halberd (historical), Degrading).
+ *
+ * At exactly 2,500 charges, as sung, it is its own id, 24125, and at any other
+ * count 23987. The bow and shield are recorded doing so (CrystalBowAndShield);
+ * the cache has the same pair for all three, with Configure-Charges (param
+ * 2257) on the used one alone.
  */
 const BankCharges = require("./BankCharges");
 
@@ -18,7 +23,6 @@ const LAST_CHARGE_CYCLE_ATTRIBUTE = "crystal-halberd:last-charge-cycle";
 let core = null;
 let api = null;
 let inactiveByActive = new Map();
-let activeByInactive = new Map();
 let chargedIds = new Set();
 
 /**
@@ -41,9 +45,21 @@ function charges(item) {
   return chargedIds.has(item?.getId?.()) ? START_CHARGES : 0;
 }
 
+/** Saves the count and gives the halberd the id for it. True when the id changed. */
+function setCharges(item, left) {
+  const { CRYSTAL_HALBERD, CRYSTAL_HALBERD_3 } = core.ItemIdentifiers;
+  const id = left === START_CHARGES ? CRYSTAL_HALBERD_3 : CRYSTAL_HALBERD;
+  item.setMetaValue(CHARGES_META_KEY, { charges: left });
+  if (item.getId() === id) return false;
+  item.setId(id);
+  return true;
+}
+
 function refresh(player) {
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
+  core.BonusManager?.update?.(player);
+  player.getUpdateFlag?.()?.flag?.(core.Flag.APPEARANCE);
 }
 
 function useCharge(player, item) {
@@ -56,12 +72,12 @@ function useCharge(player, item) {
   api?.emitCustomEvent("combat:melee-charge", consume);
   api?.emitCustomEvent("combat:consume-charge", consume);
   if (consume.skip) {
-    if (consume.extra > 0) item.setMetaValue(CHARGES_META_KEY, { charges: Math.min(MAX_CHARGES, current + consume.extra) });
+    if (consume.extra > 0 && setCharges(item, Math.min(MAX_CHARGES, current + consume.extra))) refresh(player);
     return;
   }
   const left = current - 1;
   if (left > 0) {
-    item.setMetaValue(CHARGES_META_KEY, { charges: left });
+    if (setCharges(item, left)) refresh(player);
     return;
   }
   item.setId(inactiveByActive.get(item.getId()));
@@ -107,7 +123,7 @@ function addShardCharges(event) {
   const { player } = event;
   const halberd = [event.usedItem, event.usedWithItem].find((candidate) => {
     const id = candidate?.getId?.();
-    return chargedIds.has(id) || activeByInactive.has(id);
+    return chargedIds.has(id) || id === core.ItemIdentifiers.CRYSTAL_HALBERD_INACTIVE_;
   });
   if (!halberd) {
     return;
@@ -129,10 +145,7 @@ function addShardCharges(event) {
   }
   const shards = Math.min(shardCount, Math.ceil((MAX_CHARGES - left) / SHARD_CHARGES));
   player.getInventory().deleteNumber(core.ItemIdentifiers.CRYSTAL_SHARD, shards);
-  if (activeByInactive.has(halberd.getId())) {
-    halberd.setId(activeByInactive.get(halberd.getId()));
-  }
-  halberd.setMetaValue(CHARGES_META_KEY, { charges: Math.min(MAX_CHARGES, left + shards * SHARD_CHARGES) });
+  setCharges(halberd, Math.min(MAX_CHARGES, left + shards * SHARD_CHARGES));
   refresh(player);
   player.sendMessage(`You add ${shards} crystal shard${shards === 1 ? "" : "s"} to the halberd.`);
   event.handled = true;
@@ -142,12 +155,6 @@ function attach(pluginApi) {
   core = pluginApi.core;
   api = pluginApi;
   inactiveByActive = buildIdMaps(core.ItemIdentifiers);
-  activeByInactive = new Map();
-  for (const [active, inactive] of inactiveByActive) {
-    if (!activeByInactive.has(inactive)) {
-      activeByInactive.set(inactive, active);
-    }
-  }
   chargedIds = new Set(inactiveByActive.keys());
 
   pluginApi.onItemAction("Crystal halberd", { Check: checkCharges });
@@ -160,7 +167,7 @@ function attach(pluginApi) {
 const BANK_CHARGES = {
   ...BankCharges.SHARED.CRYSTAL_BOW_HALBERD_SHIELD, max: MAX_CHARGES, step: SHARD_CHARGES, materials: [["CRYSTAL_SHARD", 1]],
   items: ["CRYSTAL_HALBERD"],
-  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+  read: charges, write: setCharges,
 };
 
 module.exports = {

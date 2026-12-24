@@ -298,6 +298,37 @@ test("a pumpkin is picked once, and only by a player who stays for it", t => {
   assert.equal(Progress.count(state(f).harvested), 1, "not by the dead");
 });
 
+test("clicking again on every tick does each thing once", async t => {
+  const f = fixture(t, { stage: STAGE.HARVESTING });
+  for (const wait of [1, 2, 3]) {
+    const index = wait - 1;
+    for (let clicks = 0; clicks < 4; clicks++) { clickAt(f, pixel(index)); tick(wait); }
+    tick(12);
+    assert.equal(Progress.count(state(f).harvested), wait, "clicked every " + wait);
+    f.player.getPacketSender().sendInterfaceRemoval();
+  }
+  assert.deepEqual(f.messages, [1, 2, 3].map(count => `You harvest a pumpkin. (${count}/16)`));
+
+  const g = fixture(t, { stage: STAGE.CARVING, harvested: ALL });
+  for (let clicks = 0; clicks < 3; clicks++) { clickAt(g, "hw24_storage_bin"); tick(); }
+  pick(g, 3);
+  assert.equal(holds(g, "hw24_pumpkin_orange"), 1);
+  give(g, "hw24_pumpkin_orange");
+  for (let clicks = 0; clicks < 3; clicks++) { clickAt(g, "hw24_carving_table_multi"); tick(); }
+  const menu = g.player.getCreationMenu(), faces = menu.getItems();
+  for (let clicks = 0; clicks < 3; clicks++) menu.execute(faces[1], 1);
+  tick(3);
+  assert.deepEqual([holds(g, "hw24_pumpkin_orange"), holds(g, CARVED)], [1, 1], "one carved");
+
+  const h = fixture(t, { stage: STAGE.PLANTING, harvested: ALL, head: 1 });
+  give(h, SEEDS);
+  for (let clicks = 0; clicks < 3; clicks++) { clickAt(h, pixel(4)); tick(); }
+  const seeds = h.player.getCreationMenu(), right = seeds.getItems()[colour(PIXELS[4].right)];
+  for (let clicks = 0; clicks < 3; clicks++) seeds.execute(right, 1);
+  assert.equal(Progress.count(state(h).planted), 1);
+  assert.deepEqual(h.messages, ["You plant a pumpkin. (1/16)"]);
+});
+
 test("each player has their own field, and only the one who throws sees the throw", t => {
   const one = fixture(t, { stage: STAGE.HARVESTING }), two = fixture(t, { stage: STAGE.HARVESTING }), shown = [];
   for (const [name, f] of Object.entries({ one, two })) for (const method of ["sendNpcAnimationSpecific", "sendProjectile"]) {

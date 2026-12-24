@@ -97,6 +97,8 @@ all six; their windows do not overlap.
 13. The bin says "You don't have enough inventory space." to a full inventory, and does nothing before stage 20.
 14. The examine texts of Postie Pete and the crow in the scenes are those of the Wiki's pages for their other ids.
 15. Leftover event items are removed outside the event.
+16. Everybody near sees Marika turn to a player who throws her a pumpkin; which way a person faces can't be sent to one
+    player alone. The throw, her catch and the bin are that player's only.
 
 Completing it also unlocks the earlier Halloween music, by the rule the other Halloween events follow
 (`HolidayUnlocks.Music.js`).

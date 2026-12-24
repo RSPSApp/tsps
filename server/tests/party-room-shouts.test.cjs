@@ -241,6 +241,7 @@ test('an NPC in a talk keeps to it, at a line or at a menu, and shouts again aft
   const visitor = arrive(t, INN);
   const emily = npcIn('Emily', INN);
   await talk(visitor, emily);
+  emily.setMobileInteraction(null); // as when she finishes a step out of his reach while the talk begins
   party();
   run(150);
   assert.ok(partyLines().some(({ name }) => name === 'Kaylee'), 'the others shout');

@@ -72,15 +72,20 @@ const gapFor = (state) => {
   return low + Math.floor(Math.random() * (high - low + 1));
 };
 
+const atLineOrMenu = (player) => player.getDialogueManager().isActive() || !!core.MultiChatboxPrompt.getPending(player);
+
 /**
  * Whether the NPC is talking to or fighting a player, dying, or hidden. An NPC goes on facing the last
- * player it talked to for as long as they stay near, so facing one counts only while a line or a menu is open.
+ * player it talked to for as long as they stay near, so facing one counts only while a line or a menu is
+ * open. One that finishes a step as the talk begins no longer faces the player, who did click it last.
  */
 function busy(npc) {
   if (npc.isDyingFunction?.() || npc.isVisible?.() === false) return true;
   const facing = npc.getInteractingMobile();
-  if (facing?.isPlayer?.() === true
-    && (facing.getDialogueManager().isActive() || core.MultiChatboxPrompt.getPending(facing))) return true;
+  if (facing?.isPlayer?.() === true && atLineOrMenu(facing)) return true;
+  for (const player of core.World.getPlayers()) {
+    if (player && player.getLastInteractedNpc() === npc && atLineOrMenu(player)) return true;
+  }
   const combat = npc.getCombat();
   return [combat.getTarget(), combat.getAttacker()].some((mobile) => mobile?.isPlayer?.() === true);
 }

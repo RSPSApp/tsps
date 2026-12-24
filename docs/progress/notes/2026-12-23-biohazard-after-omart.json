@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: Once Omart has asked for a distraction, he and Jerico speak of it at once, as the Wiki's transcript has them, where they used to wait until the bird feed was thrown. The client's biohazard_met_omart varbit is set as he names the pigeons, as a public recording shows, and that is saved with the player; an old save at stage 2 hears him again. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js",
-    "server/tests/biohazard-talks.test.cjs",
-    "docs/quests/biohazard/README.md"
-  ]
-}

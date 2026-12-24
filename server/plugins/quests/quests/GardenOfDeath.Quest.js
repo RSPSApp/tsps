@@ -404,15 +404,17 @@ module.exports = function registerGardenOfDeathQuest(api) {
     if (pending.has(player)) {
       return;
     }
-    const token = {};
+    const token = {}, cutting = new Animation(2275);
     pending.set(player, token);
-    player.performAnimation(new Animation(2275));
+    player.performAnimation(cutting);
     player.getPacketSender().sendSoundEffect(2440, 1, 0);
     later(token, 3, () => {
       if (pending.get(player) !== token) {
         return;
       }
       pending.delete(player);
+      // It ends with the line (rsprox.com 68af9cfd t7318-7321, 55232d01 t726-729, 25ba13c3 t3932-3935).
+      player.cancelOwnedAnimation(cutting);
       advance(player, 24);
       statement(player, "You cut through the vines.");
     });

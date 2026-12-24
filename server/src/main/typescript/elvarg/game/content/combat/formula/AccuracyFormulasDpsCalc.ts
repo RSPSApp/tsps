@@ -153,7 +153,7 @@ export class AccuracyFormulasDpsCalc {
      * Controlled +1. Autocasting gives no invisible bonuses (Wiki: Combat Options).
      */
     private static defenceStanceBonus(player: Player): number {
-        if (player.getCombat().getAutocastSpell() != null) {
+        if (player.getCombat().getAutocastSpell() != null && player.getEquipment().hasStaffEquipped()) {
             return 0;
         }
         const fightStyle = player.getFightType().getStyle();

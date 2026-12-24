@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: 227 lines of the quest's talks carry the chat animation its public recordings send with them; the recordings agree on every one. Verified by server/tests/mountain-daughter-chat-heads.test.cjs, which drives every talk with real packets. The recordings, what each scene shows and what is not sent are in docs/quests/mountain-daughter/README.md. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/mountain-daughter-chatheads.json",
-    "server/plugins/quests/mountaindaughter/Talks.MountainDaughter.js"
-  ]
-}

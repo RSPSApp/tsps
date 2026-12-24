@@ -31,7 +31,7 @@
  * action (`any`: any one of these names). `outputs`: item names (`makes`: how many one action makes, when more than one: amethyst tips, arrow shafts, nails; `makesMax`: the most it can make, where the number is random, `makes` then the least: ogre arrow shafts; a farming row's `harvestXp`, and `checkXp` for a tree, fruit tree or bush's health check). `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
  * sdk.data.server.npcClusters), or null when it is done from the inventory (`at.use`: the item used on the loc instead of an option; `at.jewellery`: "gold" or "silver", the furnace's jewellery interface, sdk.client.actions.craftJewelry); `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
- * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
+ * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }`, or `{ owners, guards, patrol }` (see the stall rows below);
  * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
  * `at.via`, on the essence rows, how the mine is reached: `{ npcs, option }`, a wizard's Teleport.
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
@@ -312,8 +312,9 @@ function build(core) {
   const placeRows = [];
   // `at.watch`: who catches a thief at that stall (Stalls.Thieving caughtStealing): `owners` (by name, as the cache spells them), `guards`
   // (lower case: every stall's and its own), within `radius` tiles and with a clear line to the thief (sdk.client.queries.projectileClear's rule), the
-  // owner not counted from its own tile where `safeUnderOwner`. A thief seen is attacked by a guard and the theft fails.
-  const watch = (stall) => ({ owners: [...(stall.owners ?? [])], guards: [...new Set([...Stalls.WATCH.GUARDS, ...(stall.guards ?? [])])],
+  // owner not counted from its own tile where `safeUnderOwner`. A thief seen is attacked by a guard and the theft fails. `patrol` (Port
+  // Roberts): only these guards count, and only at the stall one stands at or is on his way to; they jail the thief, wherever they see them from.
+  const watch = (stall) => stall.market ? { owners: [], guards: ["market guard"], patrol: true } : ({ owners: [...(stall.owners ?? [])], guards: [...new Set([...Stalls.WATCH.GUARDS, ...(stall.guards ?? [])])],
     radius: Stalls.WATCH.LOOKOUT_RADIUS, ...(stall.safeUnderOwner ? { safeUnderOwner: true } : {}) });
   for (const [place, table] of Stalls.LOC_STALLS_BY_PLACE ?? []) {
     const rows = [...table].map(([gameval, stall]) => ({ gameval, stall, id: core.CacheDefinitions.getLocId?.(gameval) ?? null }))
@@ -479,15 +480,23 @@ function build(core) {
   // Combination runes (Combination.Runecrafting): an elemental rune used on another element's altar (`at.use`, no Craft-rune), one pure
   // essence and one of those runes a rune made; the used rune's talisman is spent once a use (`tools`, any Magic Imbue aside). The altar is
   // entered by its own ruins (`at.entry`), as for its plain rune. Members only (combine refuses a free world). XP is a rune that binds (50%).
+  // Aether runes have no talisman, so Magic Imbue must be active (`spell`), and take a catalyst for each rune made.
   const altarRunes = Runecrafting.altars();
   const pure = itemName(core.ItemIdentifiers?.PURE_ESSENCE);
+  const bindable = { name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) };
   for (const recipe of require("../plugins/skills/runecrafting/Combination.Runecrafting").recipes?.() ?? []) {
     const entry = entryOf(entries.get(altarRunes.get(recipe.altarId)?.runeId));
-    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp, tools: [[itemName(recipe.talisman)].filter(Boolean)],
-      inputs: [{ name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) }, { name: itemName(recipe.used), count: 1 }],
+    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp,
+      tools: recipe.talisman ? [[itemName(recipe.talisman)].filter(Boolean)] : [], ...(recipe.talisman ? {} : { spell: "Magic Imbue" }),
+      inputs: [bindable, { name: itemName(recipe.used), count: 1 }, ...(recipe.catalyst ? [{ name: itemName(recipe.catalyst), count: 1 }] : [])],
       outputs: [itemName(recipe.made)].filter(Boolean), members: true,
       at: { locs: [altarName(recipe.altarId)], npcs: [], use: itemName(recipe.used), locId: recipe.altarId, ...(entry ? { entry } : {}) } });
   }
+  // Sunfire runes (Sunfire.Runecrafting): a fire rune used on any Shrine of Ralos (objectSites lists them), a splinter and an essence a rune.
+  const sunfire = require("../plugins/skills/runecrafting/Sunfire.Runecrafting").recipe(core);
+  add({ skill: "runecrafting", kind: "make", name: itemName(sunfire.made), level: sunfire.level, xp: sunfire.xp, tools: [],
+    inputs: [bindable, ...sunfire.ingredients.map((id) => ({ name: itemName(id), count: 1 }))], outputs: [itemName(sunfire.made)].filter(Boolean), members: true,
+    at: { locs: [sunfire.shrine], npcs: [], use: itemName(sunfire.used) } });
   // Elemental amulets (ElementalAmulets.Runecrafting): the element's gem used on its own altar with an amulet of magic and 100 of its runes.
   // The elemental amulet (all four, 500 of each rune) is left out: any amulet on any altar, a once-only make, not a training method.
   const Amulets = require("../plugins/skills/runecrafting/ElementalAmulets.Runecrafting");

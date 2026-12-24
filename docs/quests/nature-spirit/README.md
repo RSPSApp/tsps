@@ -202,7 +202,7 @@ nothing picked (80). The not-started line is as before.
 - Only an entrance starts the decay's timer on live: rsprox.net 1638 stands on the island from 3572 to 4236 and walks in from Fairy Ring BKR from 789 to 1004 without a strike until crossing the north gate at 1014. Here any step into the swamp without a timer starts one, as before.
 - A decay strike waits for as long as a chat stays open. The longest recorded wait is 121 ticks (872da677 1085-1206); no recording shows a limit.
 - The Wiki (Druid pouch) takes pears first, then stems, then fungi; here the pouch takes the first three in the pack. No public recording found fills it from more than three of mixed kinds.
-- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
+- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234) and 456.
 
 ## Runs
 

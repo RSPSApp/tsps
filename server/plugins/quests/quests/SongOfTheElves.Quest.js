@@ -1345,7 +1345,10 @@ module.exports = function registerSongOfTheElves(api) {
     const spot = MEILYR_DIG_SPOTS[step - 1];
     if (!spot || x !== spot.x || y !== spot.y || location?.getZ?.() !== 0) return false;
     event.handled = true;
-    player.performAnimation?.(new api.core.Animation(831));
+    const dig = new api.core.Animation(831);
+    player.performAnimation?.(dig);
+    // It digs on for over a minute by itself; live ends a clue's dig six ticks in (rsprox 370 t112-118).
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 6, () => player.cancelOwnedAnimation?.(dig)));
     const next = Math.min(4, step + 1);
     player.getInventory().deleteNumber(meilyrClueItem(player), 1);
     player.setAttribute(MEILYR_CLUE, next);

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Recipe for Disaster",
-  "note": "2026-12-24, branch fix/quests-rfd-dave-highlight: Quest Helper's Evil Dave steps list NPC 4806, the Dave in the Edgeville basement, who was not highlighted. Verified by server/tests/quest-helper-rfd.test.cjs; the client highlight was not looked at. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/questhelper/RecipeForDisaster.QuestHelper.js",
-    "server/tests/quest-helper-rfd.test.cjs"
-  ]
-}

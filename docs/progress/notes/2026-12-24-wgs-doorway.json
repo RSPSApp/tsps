@@ -1,9 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-24, branch fix/quests-wgs-doorway: the rose-tinted lens lights the snapdragon seed from Betty's doorway (3016,3259), and a click from elsewhere walks there first (rsprox 226/1698 tick 2811). Before, only a tile behind the counter worked. Not checked in game. Remains: the beam's animation, projectiles and sounds, and live's eight ticks before the seed changes. Verified by server/tests/wgs-seed-beam.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js",
-    "server/tests/wgs-seed-beam.test.cjs",
-    "server/tests/quest-plugins.test.cjs"
-  ]
-}

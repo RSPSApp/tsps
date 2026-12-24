@@ -228,7 +228,7 @@ function awardPayDirt(player, vein, now) {
   // Content may make golden nuggets commoner ("minigame:chance", a league fragment): `multiplier` times.
   const nuggets = { player, minigame: "motherlode-mine", kind: "golden-nugget", multiplier: 1 };
   api?.emitCustomEvent?.("minigame:chance", nuggets);
-  state.held.push(Mine.rollOre(Mine.miningLevel(player), Math.random, nuggets.multiplier).key);
+  state.held.push(Mine.rollOre(Mine.miningLevel(player), Math.random, nuggets.multiplier, Mine.hasEliteDiary(api, player)).key);
   Mine.save(player, state);
   // The Rock golem, per pay-dirt (Wiki, Rock golem: Motherlode Mine 247,200), before the pay-dirt as Mining's rocks
   // roll it (a winning pet takes the last backpack slot).

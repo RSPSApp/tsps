@@ -258,6 +258,7 @@ function empty({ player }) {
 function bankUse(player) {
   empty({ player });
   Storage.refreshBank(player);
+  return false;
 }
 
 /** The forestry basket's "Forestry kit" sub-options; its other sub-options stay the log basket's. */

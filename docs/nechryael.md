@@ -1,7 +1,8 @@
 # Nechryael death spawns
 
 `server/plugins/npcs/Nechryael.plugin.js` lets nechryael (8, 11) and greater nechryael (7278,
-11240) summon death spawns (10). Tests: `server/tests/nechryael.test.cjs`.
+11240) summon death spawns (10). Tests: `server/tests/nechryael.test.cjs`. Their superior, the nechryarch, calls three
+chaotic ones: [superior-slayer-monsters.md](superior-slayer-monsters.md#nechryarch).
 
 ## From rsprox captures
 

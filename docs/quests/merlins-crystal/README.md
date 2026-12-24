@@ -135,7 +135,7 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
 
 - **open** The keep's jetty crate (64, Hide-in) does nothing; no source says what it does.
 - **open** Shared gaps, not this quest's: QuestRuntime sends none of the quest-list bookkeeping
-  varbits and no quest rating; QuestScenes sends no fov clamp, area-sound or draw-distance overrides,
+  varbits; QuestScenes sends no fov clamp, area-sound or draw-distance overrides,
   hidelocops or minimap_toggle; there is no title system for "Honorary Knight of the Round Table".
 - **fixed** In the playthrough: the front doors were locked from inside too; the Lady's "Who are
   you?" ended the talk (osrsreboxed-db shared binding); the plea could close under combat and a

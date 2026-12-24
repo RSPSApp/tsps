@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Forsaken Tower",
-  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: completing the quest plays jingle 154 and shows Dinh's Hammer on the scroll at zoom 400, as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 (tick 1961) and cbed7c4d713e4d48982bcdebf46c57e0 (tick 2202), revision 243, and f99671c50f71449c8822fde429a62191 (tick 3065) and 1782b288b9004348bfb07c657de11ee6 (tick 29906), revision 242, have it (normal worlds); it played jingle 238 with the hammer at zoom 1. Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
-}

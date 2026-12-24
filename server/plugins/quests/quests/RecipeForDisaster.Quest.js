@@ -4,7 +4,7 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage, restoreAtCompletion } = require("../QuestRuntime");
   const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -2633,6 +2633,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function openRescueScroll(player, scroll) {
     const sender = player.getPacketSender();
     const uid = (child) => (153 << 16) | child;
+    restoreAtCompletion(api, player);
     sender.sendJingle(152, 0); // quest complete 1
     sender.sendInterfaceRemoval();
     sender.sendInterfaceScript(2524, [-1, -1]);

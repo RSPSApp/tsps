@@ -106,7 +106,7 @@ function player({ at = [3222, 3218], prayer = 50, maxPrayer = 70, amulet = null,
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (text) => messages.push(text),
     getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {} }),
-    getEquipment: () => ({ get: (slot) => worn[slot] }),
+    getEquipment: () => ({ get: (slot) => worn[slot], contains: (id) => worn.some((item) => item?.getId() === id) }),
     getInventory: () => ({
       contains: (id) => (items[id] ?? 0) > 0,
       getAmount: (id) => items[id] ?? 0,
@@ -553,6 +553,56 @@ test("every bone sends the same two burial messages, not its own name", () => {
   clickBury(who);
   tickBurials(1);
   assert.deepEqual(who.messages, ["You dig a hole in the ground...", "You bury the bones."]);
+});
+
+// Wiki, Zealot's robes: "a 1.25% chance per piece", 5% with all four, also when "burying bones".
+const ZEALOT_ROBES = ["shades_prayer_helm", "shades_prayer_top", "shades_prayer_bottom", "shades_prayer_boots"];
+function wearRobes(who, pieces) {
+  const ids = ZEALOT_ROBES.slice(0, pieces).map((obj) => CacheDefinitions.getObjId(obj));
+  assert.ok(ids.every((id) => id > 0));
+  who.getEquipment = () => ({ get: () => null, contains: (id) => ids.includes(id) });
+}
+
+test("each worn piece of the Zealot's robes saves 1.25% of the bones buried, with the experience and lines of any burial", (t) => {
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  for (let pieces = 0; pieces <= 4; pieces++) {
+    const chance = pieces * 0.0125;
+    for (const [value, saved] of [[chance - 0.0001, pieces > 0], [chance, false]]) {
+      roll = Math.max(0, value);
+      const who = burialPlayer([Items.DRAGON_BONES]);
+      wearRobes(who, pieces);
+      clickBury(who);
+      tickBurials(1);
+      const label = `${pieces} worn, roll ${roll}`;
+      assert.equal(who.slots[0].getId(), saved ? Items.DRAGON_BONES : -1, label);
+      assert.equal(who.xp.get(Skill.PRAYER), 72, label);
+      assert.deepEqual(who.messages, ["You dig a hole in the ground...", "You bury the bones."], label);
+    }
+  }
+});
+
+test("a bone the robes saved is buried again when one click buries them all", (t) => {
+  const rolls = [0.01, 0.9, 0.9];
+  t.mock.method(Math, "random", () => rolls.shift());
+  pluginConfig["Prayer:sequentialBurying"] = true;
+  const who = burialPlayer([Items.BONES, Items.BONES]);
+  wearRobes(who, 4);
+  clickBury(who);
+  tickBurials(8);
+  assert.equal(who.xp.get(Skill.PRAYER), 13.5, "two bones, three burials");
+  assert.equal(who.slots.some((item) => item.getId() === Items.BONES), false);
+  assert.equal(rolls.length, 0);
+});
+
+test("the Zealot's robes save no ashes scattered by hand", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const vile = CacheDefinitions.getObjId(ASHES.ashes[0].obj);
+  const who = burialPlayer([vile]);
+  wearRobes(who, 4);
+  handlers.delete("prayer:scattered");
+  assert.equal(firstActions[1]({ player: who, itemId: vile, slot: 0 }), true);
+  assert.equal(who.slots[0].getId(), -1);
 });
 
 test("by default walking away after the click does not give the bone back", () => {

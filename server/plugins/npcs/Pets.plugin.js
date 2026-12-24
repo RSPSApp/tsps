@@ -2451,6 +2451,7 @@ function fillSkillPetVariants({ ItemIdentifiers, NpcIdentifiers: Npcs }) {
   }
   SKILL_PET_VARIANTS.set(`npc:${Npcs.HERBIBOAR}`, PET_BY_NAME.get("HERBI"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.QUETZIN}`, PET_BY_NAME.get("QUETZIN"));
+  SKILL_PET_VARIANTS.set(`npc:${Npcs.WYRMSCRAIG_GOAT}`, PET_BY_NAME.get("MR_MCGROOT"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.CHINCHOMPA}`, PET_BY_NAME.get("GREY_CHINCHOMPA"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.CARNIVOROUS_CHINCHOMPA}`, PET_BY_NAME.get("RED_CHINCHOMPA"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.BLACK_CHINCHOMPA}`, PET_BY_NAME.get("BLACK_CHINCHOMPA"));
@@ -2499,6 +2500,53 @@ function addPhoenixForms({ CacheDefinitions }) {
     if (PET_BY_ID.has(pet.petId) || PET_BY_ITEM_ID.has(pet.itemId)) continue;
     PETS.push(pet); PET_BY_ID.set(pet.petId, pet); PET_BY_NAME.set(pet.enumName, pet); PET_BY_ITEM_ID.set(pet.itemId, pet);
     if (Number.isInteger(pet.houseNpcId)) PET_BY_HOUSE_ID.set(pet.houseNpcId, pet);
+  }
+}
+
+/**
+ * Roaming menagerie pets must be the cache's house NPCs (`poh_*`, isFollower false). Follower
+ * NPCs hide every option on any client whose follower index is not that NPC (the client
+ * `isFollower` menu check). Explicit houseNpcId rows stay; the rest are filled from the cache
+ * gameval, as Phoenix.Pets.js already maps `poh_phoenix_pet`.
+ */
+const HOUSE_NPC_ALIASES = {
+  venenatispet_legacy: "poh_venenatis_pet_legacy",
+  callistopet_legacy: "poh_callisto_pet_legacy",
+  core_pet: "poh_corepet",
+  corppet: "poh_corppet",
+  venenatispet: "poh_venenatis_pet",
+  callistopet: "poh_callisto_pet",
+  scorpiapet: "poh_scorpia_pet",
+  jadpet: "poh_jadpet",
+  bloodhoundpet: "poh_bloodhoundpet",
+  chompy_bird_pet: "poh_chompybird_pet",
+  raids_olm_pet: "poh_olm_pet",
+  skillpetwc: "poh_skillpetwc",
+};
+
+function fillHouseNpcIds({ CacheDefinitions }) {
+  const names = CacheDefinitions.getNpcNames();
+  for (const pet of PETS) {
+    if (Number.isInteger(pet.houseNpcId)) continue;
+    const followerName = names.get(pet.petId);
+    const candidates = [];
+    if (followerName) {
+      candidates.push("poh_" + followerName);
+      if (HOUSE_NPC_ALIASES[followerName]) candidates.push(HOUSE_NPC_ALIASES[followerName]);
+      if (followerName.startsWith("sarachnispet")) candidates.push("poh_menagerie_" + followerName);
+    }
+    let houseId = null;
+    for (const name of candidates) {
+      const id = CacheDefinitions.getNpcId(name);
+      if (Number.isInteger(id) && CacheDefinitions.getNpc(id)?.isFollower === false) {
+        houseId = id;
+        break;
+      }
+    }
+    if (houseId == null && CacheDefinitions.getNpc(pet.petId)?.isFollower === false) houseId = pet.petId;
+    if (!Number.isInteger(houseId)) continue;
+    pet.houseNpcId = houseId;
+    PET_BY_HOUSE_ID.set(houseId, pet);
   }
 }
 
@@ -2559,6 +2607,7 @@ module.exports = {
     addRockGolemForms(api.core);
     addPhoenixForms(api.core);
     addExtensionPets(api);
+    fillHouseNpcIds(api.core);
     api.persistAttribute(OWNED_ATTRIBUTE);
     api.persistAttribute(LAST_PET_ATTRIBUTE);
     api.persistAttribute(ACTIVE_PET_ATTRIBUTE, null);

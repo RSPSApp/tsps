@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer I",
-  "note": "2026-12-24, branch fix/dragon-slayer-clouds-box-rsprox-parity: on the voyage, \"Clouds surround the ship.\" stays open without a continue line from the player's continue until Jenkins speaks five ticks later, as the five rsprox.com recordings listed in docs/quests/dragon-slayer-i/README.md show (for example ad3d17b3bc2a41959eb0c3ca0f646ab4 t20055-20060). Until now the end of Ned's talk closed it on the tick it opened. Existing task statuses are unchanged."
-}

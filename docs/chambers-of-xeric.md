@@ -125,7 +125,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The party tab (500) replaces the chat-channel tab:
   - Varbits: 5423 you lead, 5424 raiders, 9540 the scale, 12285 the highest combat level, 5425 the stage (5 once complete, which stops the client's timer), 6386 the timer (sent at least every 7 ticks).
   - Scripts: 1547 the list's size, 1548 a member, 1553 who you can kick.
-- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points.
+- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points. For a raider who logs back in, Play on the welcome screen sends the game window again, without the overlay: the raid opens it once more (`showPoints`).
 
 **Points:**
 - Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified). The Vanguards' room counts the three's hitpoints.

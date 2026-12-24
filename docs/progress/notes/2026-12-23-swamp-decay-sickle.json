@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: With the blessed sickle a running swamp decay timer goes on and each strike is \"The blessed sickle prevents the swamp from decaying you.\" and the druid's shield (255) instead, as in rsprox.com d30354628ae147f1862ab1a8685d2e2a t200 and t400, e4757109cfba4f7b90d7db9c82e2833d t2033 and f2d78b6760e1404bb83717557c94b738 t11437; before, the sickle dropped the timer. The southern bridge starts it with the sickle carried. Verified by server/tests/swamp-decay-chill.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/SwampDecay.plugin.js",
-    "server/tests/swamp-decay-chill.test.cjs"
-  ]
-}

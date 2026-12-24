@@ -112,6 +112,7 @@ module.exports = {
     api.onNpcDialogueCondition(Matthias.condition);
     api.onNpcDialogueCondition(Rumours.milestoneCondition);
     api.onCustomEvent("npc-dialogue:action", Rumours.milestoneReward);
+    api.onObjectInteraction("Bookshelf", { Search: Rumours.searchLoreShelf });
     api.onCustomEvent("hunter:verity-introduction", Rumours.verityIntroduction);
     api.onCustomEvent("npc-dialogue:action", Matthias.action);
     api.onCustomEvent("npc-dialogue:action", Catching.dialogueLend);

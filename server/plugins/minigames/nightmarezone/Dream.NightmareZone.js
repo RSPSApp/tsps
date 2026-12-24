@@ -16,6 +16,7 @@
  * Potions.NightmareZone and PowerUps.NightmareZone add the potions and the power-ups.
  * Not yet: Rumble groups, spectators, Customisable dreams.
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.NightmareZone");
 const Dominic = require("./Dominic.NightmareZone");
 const Potions = require("./Potions.NightmareZone");
@@ -225,6 +226,7 @@ function start(player) {
     player.sendMessage(Common.message("notEnoughCoins", { cost: Common.commas(cost) }));
     return;
   }
+  if (Entering.refused(player)) return;
   Common.setCoffer(player, Common.coffer(player) - cost);
   Common.setPreviousDream(player, dream);
   closeOverlay(player);

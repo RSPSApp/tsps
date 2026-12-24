@@ -15,7 +15,8 @@ travel: manual
 
 Aligned with the user's whole-quest rsprox capture `FairyTale1` (revision 242.1, one account,
 start to finish, SHA-256 `a9d52c2ca369a298f03d241d649dfa57f3e375235ee80a7d91a3479db26b1735`) and
-their earlier revision 241 run (rsprox index recording 1001455). Ticks are FairyTale1's unless a
+their earlier revision 241 run (rsprox index recording 1001455, public as
+[b85fec742e26406f99241ade6214c86a](https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/) with the same ticks). Ticks are FairyTale1's unless a
 recording is named; rsprox.net recording 424 (revision 232) shows the grove after the quest. The
 plugin is `server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js` with its journal and scenes
 in `server/plugins/quests/fairytalei/`; the words come from the Wiki transcripts as
@@ -50,6 +51,12 @@ meeting, set after her "What do you do around here?" talk (1602).
   ARE failing..." (856, 957). Journal for 0-5 answers: 1001455 ticks 637-1178, 811.
 - **Martin:** the quest menu (skillcape / quest) first; his "have you noticed" menu before the start
   prompt (126-133); the returning conversation repeats at 20 (1084).
+- **Said aloud:** "Anything I can help with?" and "Where's the Fairy Queen?" are the player's lines before the
+  answers (1001455 ticks 605, 1470); the Wiki's transcript leaves them out.
+- **Warning:** a box right before Martin's offer: "...one or more of your skill levels are lower than recommended."
+  under the recommended 30 Farming
+  ([e0026b10](https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=425&to=445#t433) tick 433; 6b502198734e43458c1b37e78a9d117d tick 2520), the
+  Wiki's words when the combat level is under 50 too, and its first sentence for that alone (Ours).
 - **Godfather:** Slim Louie answers for him from 30 (1374); after the quest a chat message
   "The Godfather is ignoring you." (4201).
 - **Zandar:** his own page outside stage 40; "the hard way" moves the player to 3217,3176 with synth
@@ -60,7 +67,8 @@ meeting, set after her "What do you do around here?" talk (1602).
   rotation 1) there, the player as desert_treasure_invisible_npc (716), synth 907, a held "MMMmmph!";
   twelve ticks later spotanim 78 again, the loc goes, synth 908, the chat closes. After the quest: his
   three-option menu with no greeting (4455), until Swan Song reaches him (its stage 110). The blessing and
-  the mushroom keep their own time, so a click during either cannot leave the player blocked.
+  the mushroom keep their own time, so a click during either cannot leave the player blocked; a player moved
+  away or killed during them, or during the squeeze into the grove, is let go on the next tick with nothing done (Ours).
 - **Blessing (3265-3271):** on the continue past "Then let us begin...": human_fairy_kneel_and_offer
   (3256), the spirit's human_fairy_take_and_hold_up (3257) and spotanim fairy_flower_enchant (568) at
   height 100, cam_moveto 6 east/4 south of the spirit and cam_lookat the spirit (height 375, rates
@@ -75,22 +83,41 @@ meeting, set after her "What do you do around here?" talk (1602).
 - **Tanglefoot:** only magic secateurs deal damage; a melee swing with anything else sends "I can't
   deal any damage..." and lands a 0 (1001455 ticks 3033, 3037; a baby: 424 tick 18688); a Wind Blast
   lands a 0 with no message (1001455 tick 3064). Its drop is announced "Untradeable drop: Queen's
-  secateurs" (3994).
-- **Completion (4181):** the scroll shows the Queen's secateurs and "Some Magic Secateurs".
+  secateurs" (3994). The secateurs stab with human_sword_stab (386), slash with human_sword_slash (390), and
+  swing with synth ft_secateurs (1106) in both (1001455 ticks 2876-2940).
+- **The babies as the Tanglefoot goes:** on the tick it is removed, two after its death animation starts, all of
+  them stop and turn to the tile the player stands on. One loses its menu and dies 0 to 2 ticks later (sound area
+  826, radius 10), and the nearest other one attacks:
+  [b85fec74](https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=3095&to=3120#t3102) tick 3102,
+  [e0026b10](https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=3490&to=3515#t3498) tick 3498,
+  [39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=225&to=250#t232) tick 232,
+  [cb8f268e](https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=10870&to=10895#t10879) tick 10879. The
+  one that dies was 2, 13, 1 and 2 tiles away and died 0, 1, 2 and 0 ticks later; ours is drawn at random. In the
+  last a second baby comes up to the player; ours does one time in four (Ours).
+- **Completion (4181):** the scroll shows the Queen's secateurs (zoom 400, at 78,128) and "Some Magic
+  Secateurs", with jingle 154, quest complete 3
+  ([39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=400&to=411#t408) tick 408).
+- **Chat heads:** every line a public recording shows has its head (`data/fairytale-i-chatheads.json`, 276 lines, and MMMmmph! in the scene). The
+  five read, which agree: 1001455 (b85fec74), cb8f268e2ce7447ab66be3701d09505d,
+  e0026b105b1d48278e5baae56c8e26da, 6b502198734e43458c1b37e78a9d117d and 39e3bdf7192f4aca8656d74c4aab3351,
+  and rsprox.net 424, 466, 469 and 3131 for the NPCs outside the quest.
+  The head follows the rows the line fills, so lines with a name or an item in them are worked out as they show;
+  Martin's line about the swamps fills two boxes, 613 and 610.
 - **Dig (2216):** the player says "I can't believe I'm about to do this!" as the dig starts.
 
 ## Recorded differences and not covered
 
 - **Ours:** Martin at stages 30-80 replays the stage-20 conversation (no source); Nuff at stage 20
   (before the Godfather) is her own page.
-- **Ours:** the 25 nature-item names the captures do not show (the six they do are live's); the recipe
+- **Ours:** the 15 nature-item names no source shows; 13 are live's (rows 3-5: e0026b10 tick 2024;
+  11-13: 1001455; 14-16: 6b502198734e43458c1b37e78a9d117d tick 4069; 17: cb8f268e2ce7447ab66be3701d09505d tick
+  9602; 18-20) and 27-29 are from a note in the Wiki's transcript. The recipe
   sentence wraps at 435 pixels of the chat font, a width fitted to the two captured recipes.
 - **Ours:** the Tanglefoot and babies' spawn tiles are where each first shows in the copy, wandering 3.
 - Not covered: the gardener pages the dump leaves empty (Elstan, Frizzy Skernip, Heskel, Dreven,
   Vasquen) answer their quest=No options with nothing; Nuff's healing for gems is not implemented;
   "No reason, really." to the Nature Spirit has no captured answer; the Wiki's Tanglefoot damage
   formula (Farming and Strength) is still the normal melee roll.
-- The quest-complete scroll opens a tick after the completion, as QuestRuntime does for every quest.
 
 ## Runs
 

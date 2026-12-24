@@ -42,6 +42,7 @@ const Loadouts = require("./Loadouts.DuelArena");
 const Battle = require("./Battle.DuelArena");
 const Rank = require("./Rank.DuelArena");
 const Group = require("./Group.DuelArena");
+const Entering = require("../../combat/EnteringInCombat");
 
 const GROUPING_GROUP = 76;
 const OPEN_CHILD = 2;
@@ -203,7 +204,7 @@ class Match {
 
   /** Up the steps (or the side panel's world hop): the pair's staging area. */
   arrive(player, landing) {
-    if (this.arrived.has(player) || this.state !== "invited") return;
+    if (this.arrived.has(player) || this.state !== "invited" || Entering.refused(player)) return;
     if (!this.area) this.area = new (stagingClass())(this);
     this.arrived.add(player);
     Group.leave(player);

@@ -114,8 +114,11 @@ Its messages:
 - Check: "Your Trident of the seas has N charges."
 - After a cast leaves a multiple of 100 (2,400 and 2,200 seen): "Your Trident of the seas has N charges left."
 
-The swamp trident isn't captured. It casts the same way with `toxic_tots_casting` / `_projectile` /
-`_impact` (665 / 1040 / 1042), and its messages say "Trident of the swamp".
+- Check on an empty one uses the item's name: "Your Uncharged toxic trident has no charges."
+  (rsprox.com `c3e724855b63454b9477ec92b5ecc275` t6011).
+
+The swamp trident casts the same way with `toxic_tots_casting` / `_projectile` / `_impact`
+(665 / 1040 / 1042), and its messages say "Trident of the Swamp" (the same recording, t7165 and t8694-t8702).
 
 The (o) ornament versions aren't handled yet.
 

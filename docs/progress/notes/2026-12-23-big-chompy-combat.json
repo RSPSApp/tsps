@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Big Chompy Bird Hunting",
-  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: a player in combat can no longer inflate a swamp toad. Source: OSRS Wiki, Ogre bellows and Bloated toad, Changes, 25 February 2016 (\"It is no longer possible to make bloated toads with ogre bellows while in combat.\"); no public recording shows the refusal, so its words are ours. Verified by server/tests/big-chompy-recordings.test.cjs. Existing task statuses are unchanged."
-}

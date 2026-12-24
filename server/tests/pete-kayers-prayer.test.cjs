@@ -159,6 +159,25 @@ test("Pete's Challenges opens the menu, and Start does nothing without it or on 
   assert.equal(inChallenge(f), false, "the final challenge is locked");
 });
 
+test("Start pressed twice at once, and on every tick after, starts one challenge", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  await openMenu(t, f);
+  const widgetId = D().getComponentId(START_BUTTON);
+  const press = { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, opId: 1, slot: PRAYER_INDEX, itemId: -1 };
+  await f.c.dispatch([press, { ...press }]);
+  f.c.processTurnPackets();
+  const session = Session.sessionOf(f.p);
+  assert.equal(session !== null, true);
+  for (let i = 0; i < 4; i++) {
+    ticks();
+    await send(f, { ...press });
+    assert.equal(Session.sessionOf(f.p) === session, true);
+  }
+  Session.end(f.p);
+  assert.deepEqual([f.inv.getAmount(core.ItemIdentifiers.COAL), inChallenge(f)], [3, false]);
+});
+
 test("a challenge holds the player's things and stats, and gives them back at Pete's side", async (t) => {
   const f = actor(t);
   const { Skill, Item, ItemIdentifiers, Equipment } = core;
@@ -335,7 +354,18 @@ function plain(p) {
   return save;
 }
 
+/** Holds the clock still: the antifire and Vengeance timers run on real seconds, and a busy machine takes some. */
+function holdClock(t) {
+  for (const clock of [performance, Date]) {
+    const at = clock.now();
+    const own = Object.getOwnPropertyDescriptor(clock, "now");
+    clock.now = () => at;
+    t.after(() => (own ? Object.defineProperty(clock, "now", own) : delete clock.now));
+  }
+}
+
 test("a save made in a challenge is the one made just before it, but for the tile", async (t) => {
+  holdClock(t);
   const f = actor(t);
   const { Item, ItemIdentifiers: Ids, Skill, WeaponInterfaceManager } = core;
   const skills = f.p.getSkillManager();

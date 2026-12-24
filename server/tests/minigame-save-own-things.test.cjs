@@ -60,8 +60,10 @@ function ownThings(player) {
 const inLmsLobby = (player) => lms("Common").inBox(player.getLocation(), lms("Common").data.lobby.bounds);
 const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
 
-async function lmsGame(t) {
+/** Three players in the waiting area; `ready` is done with each before they go in. */
+async function lmsGame(t, ready = () => {}) {
   const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  fs.forEach((f) => ready(f.player));
   for (const f of fs) {
     f.player.setAttribute(lms("Common").ATTRIBUTES.tutorial, true);
     await f.connection.dispatch([{ type: "object_option", id: lms("Common").locId("br_casual_entrance"), x: 3141, y: 3638, clickType: 1 }]);
@@ -122,6 +124,33 @@ test("Last Man Standing: a save in a game holds no poison or venom from it, and 
     assert.deepEqual([back.getPoisonDamage(), back.isVenomed()], [0, false]);
   }
   assert.equal(player.isVenomed(), true, "the live player still has it");
+});
+
+test("Last Man Standing: a combat style picked in a game stays in it, in a save made there and after it", async (t) => {
+  const { Item, ItemIdentifiers, Equipment, WeaponInterfaceManager } = h.core;
+  const STYLES = "combat:style-by-category";
+  const fs = await lmsGame(t, (player) => {
+    WeaponInterfaceManager.assign(player);
+    WeaponInterfaceManager.changeCombatStyle(player, 1);
+  });
+  const [f] = fs;
+  const { player } = f;
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(f, 3);
+  player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.ABYSSAL_WHIP, 1));
+  WeaponInterfaceManager.assign(player);
+  const whip = player.getWeapon().getCategory();
+  assert.ok(WeaponInterfaceManager.changeCombatStyle(player, 3));
+  assert.equal(player.getAttribute(STYLES)[whip], 3);
+
+  const back = load(t, saved(player)).player;
+  assert.equal(back.getAttribute(STYLES)[whip], 1, "a save made there");
+  assert.equal(player.getAttribute(STYLES)[whip], 3, "the live player still has it");
+  game.forfeit(player);
+  h.ticks(f, 8);
+  assert.equal(player.getAttribute(STYLES)[whip], 1);
+  assert.equal(player.getFightType().getChildId(), 1, "their own whip is on their own style");
 });
 
 test("Last Man Standing: an older save that still holds them put aside gives them back at login", async (t) => {

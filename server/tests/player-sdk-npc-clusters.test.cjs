@@ -43,6 +43,18 @@ test("a multi-NPC's spawn is found by every named form a player could see, not u
   assert.equal(parent.length, 1);
 });
 
+test("a spawn that several of the asked ids name is one NPC", async (t) => {
+  const s = await scenario(t, { at: [3204, 3415, 0] });
+  const world = worldWith(s.core, [[534, 3204, 3417], [2880, 3206, 3420]]);
+  const at = { x: 3204, y: 3417, z: 0 };
+  const ids = (keys) => nearestClusters(npcClustersFor(world, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), keys, at).map((c) => [c.x, c.y, c.count]);
+  assert.deepEqual(ids([10477]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([10477, 10478]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([534, 10477, 10478]), [[3204, 3417, 1]]);
+  assert.deepEqual(ids([534, 10477, 10478, 2880]), [[3205, 3419, 2]], "each spawn weighs the same");
+  assert.deepEqual(Object.keys(nearestClusters(npcClustersFor(world, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), [534], at)[0]).sort(), ["count", "distance", "key", "x", "y", "z"]);
+});
+
 test("the fighting kinds count a multi-NPC by the form a fresh account sees, not a quest boss (review of #8290: Elvarg)", async (t) => {
   const s = await scenario(t, { at: [3222, 3218, 0] });
   // Elvarg 816: transforms [-1, 8033 x8, -1], the Dragon Slayer I boss only in its quest stage; 6708: a guard hidden until one stage.

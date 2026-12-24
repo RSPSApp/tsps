@@ -195,13 +195,35 @@ function unclickableSites(key) {
   return sites;
 }
 
+/**
+ * The sites of the asked ids that no clickable loc covers (the Cauldron of Thunder's 2142), as [lower name, sites] like `byName`'s
+ * entries: one walk of the map for all of them, kept per id.
+ */
+function unclickableById(ids) {
+  built.clickableIds ??= new Set([...built.byName.values()].flatMap((sites) => sites.map((site) => site.id)));
+  built.namesOfId ??= [...built.optionless].reduce((map, [key, set]) => { for (const id of set) if (!map.has(id)) map.set(id, key); return map; }, new Map());
+  built.sitesOfId ??= new Map();
+  const asked = [...new Set(ids)].filter((id) => !built.clickableIds.has(id) && built.namesOfId.has(id));
+  const missing = new Map(asked.filter((id) => !built.sitesOfId.has(id)).map((id) => [id, []]));
+  if (missing.size) {
+    eachLoc(built.source, (id, x, y, z) => missing.get(id)?.push({ id, x, y, z }));
+    for (const [id, sites] of missing) built.sitesOfId.set(id, sites);
+  }
+  return asked.map((id) => {
+    const key = built.namesOfId.get(id);
+    if (!built.names.has(key)) built.names.set(key, displayName(id, key, new Map()));
+    return [key, built.sitesOfId.get(id)];
+  });
+}
+
 function objectSites(query = {}) {
   if (!built) return [];
   // A script's RegExp comes from another realm, so `instanceof` fails for it.
   const pattern = Object.prototype.toString.call(query.name) === "[object RegExp]" ? query.name : null;
   const wanted = pattern ? null : lower(query.name);
   const out = [];
-  const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
+  const entries = query.id != null ? [...built.byName, ...unclickableById([query.id].flat())]
+    : pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
   for (const [key, sites] of entries) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted && (wanted || query.id == null)) continue; // an id needs no name
     const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };

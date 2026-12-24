@@ -100,4 +100,13 @@ test("objectSites: by object id, however many others share its name (the mayor's
   assert.deepEqual(sites({ name: "Staircase", id: [STAIRS] }), [AT], "with the name");
   assert.deepEqual(sites({ id: STAIRS, near: { x: 3222, y: 3218 }, radius: 20 }), [], "with a place");
   assert.deepEqual(sites({ id: 1e6 }), []);
+  // A loc with no option to click, that a player uses items on: by its id as by its name.
+  const CAULDRON = 2142, IT = [CAULDRON, 2893, 9831, 0];
+  assert.deepEqual(sites({ id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: "Cauldron of Thunder", id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: /thunder/i, id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: "Staircase", id: CAULDRON }), [], "not under another name");
+  assert.deepEqual(sites({ id: [STAIRS, CAULDRON] }).sort((a, b) => b[0] - a[0]), [AT, IT]);
+  assert.equal(bot.sdk.data.cache.objectSites({ id: CAULDRON })[0].name, "Cauldron of Thunder");
+  assert.deepEqual(sites({ name: /thunder/i }), [], "a RegExp alone still finds clickable ones only");
 });

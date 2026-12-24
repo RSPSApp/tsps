@@ -57,7 +57,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Area,
     Boundary,
     GameObject,
+    DialogueChainBuilder,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectDefinition,
@@ -65,6 +67,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ObjectManager,
     RegionManager,
     Skill,
+    Sound,
+    Sounds,
     Task,
     TaskManager,
   } = api.core;
@@ -297,6 +301,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
+  const GATE_UNLOCK_SOUND = 2419;
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
   // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
@@ -942,6 +947,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (hasBit(player, bit)) {
       // A chest key kept from before the chest took it goes now: the guide sends whoever holds one back here.
       if (key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID)) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
+      // A key lost before it was used is in its chest again: without it there is no way on.
+      const lostKey = key === KEY_CHEST && !hasBit(player, CHEST_BITS[GOLDEN_CHEST]) ? CHEST_KEY_ITEM_ID
+        : key === GOLDEN_CHEST && !hasBit(player, BIT_GATE) ? STRONGROOM_KEY_ITEM_ID : null;
+      if (lostKey && !ownsAnywhere(player, lostKey)) {
+        if (player.getInventory().getFreeSlots() < 1) {
+          player.sendMessage("You need more inventory space.");
+          return true;
+        }
+        player.getInventory().adds(lostKey, 1);
+        player.sendMessage("You search the chest and find some old elven artefacts.");
+        return true;
+      }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
       if (key === GOLDEN_CHEST &&
           !ownsAnywhere(player, CRYSTAL_CHIME_SEED_ITEM_ID) &&
@@ -964,7 +981,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const loot = CHEST_LOOT.get(key);
     // The golden chest is unlocked with the chest key, which is used up: the strongroom key comes in its slot
     // (rsprox 1694 t3010: slot 21, 28573 -> 28574).
-    const keyUsed = key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID);
+    const keyUsed = key === GOLDEN_CHEST;
+    if (keyUsed && !held(player, CHEST_KEY_ITEM_ID)) {
+      player.sendMessage("The chest is locked; you need a key."); // ours: no recording has it
+      return true;
+    }
     if (player.getInventory().getFreeSlots() + (keyUsed ? 1 : 0) < loot.length) {
       player.sendMessage("You need more inventory space.");
       return true;
@@ -976,6 +997,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
+  const KEY_CHEST = "2785,4261";
   const GOLDEN_CHEST = "2789,4258";
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
@@ -989,24 +1011,35 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   ]);
 
   /**
-   * Whether the player may pass: those inside leave freely, those outside with the key once the monoliths are out of the
-   * way, which the gate remembers. It opens for them and shuts again (Doors.plugin), so the next player unlocks it too.
+   * Whether the player may pass: those inside leave freely, those outside once they have unlocked it. It opens for them and
+   * shuts again (Doors.plugin), so the next player unlocks it too.
    */
   function mayPassGate(player) {
-    if (hasBit(player, BIT_GATE)) return true;
-    const inside = player.getLocation().getX() < GATE_TILE.getX();
+    if (hasBit(player, BIT_GATE) || player.getLocation().getX() < GATE_TILE.getX()) return true;
+    unlockGate(player);
+    return false;
+  }
+
+  /**
+   * The first click, or the key used on the gate, unlocks it and uses the key up; the next Open goes through (rsprox 1694
+   * t3047: 12 to 14, slot 21 emptied, the box and the sound; t3051: the second Open).
+   */
+  function unlockGate(player) {
     if (!held(player, STRONGROOM_KEY_ITEM_ID)) {
-      if (!inside) player.sendMessage("The gate is locked; you need a key.");
-      return inside;
+      player.sendMessage("The gate is locked; you need a key.");
+      return;
     }
     if (monolithProgress(player) < MONOLITH_STEPS.length) {
-      if (!inside) player.sendMessage("The way to the gate is still blocked by a monolith.");
-      return inside;
+      player.sendMessage("The way to the gate is still blocked by a monolith.");
+      return;
     }
+    player.getInventory().deleteNumber(STRONGROOM_KEY_ITEM_ID, 1);
     setBit(player, BIT_GATE);
     sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
     if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    return true;
+    Sounds.sendSound(player, new Sound(GATE_UNLOCK_SOUND, 1, 0, 0));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate.")));
   }
 
   function handleGateToggle(event) {

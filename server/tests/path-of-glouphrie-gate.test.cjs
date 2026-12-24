@@ -10,6 +10,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const GATE = 49657, GATE_AT = [2782, 4255];
 const STRONGROOM_KEY = 28574;
+const UNLOCKED = "You use the key to unlock the gate.";
 const LOCKED = "The gate is locked; you need a key.";
 const BITS = "quest.the_path_of_glouphrie.bits", GATE_OPENED = 1 << 2;
 const PUSHED = JSON.stringify([[2788, 4246], [2787, 4254], [2789, 4253], [2787, 4256], [2791, 4256]]);
@@ -36,6 +37,10 @@ test("each player unlocks the gate for themselves, and it is shut again after th
     const f = player(t);
     assert.ok(gate(), `${name}: shut before`);
     await open(f);
+    // The first click unlocks it and uses the key up; it does not open (rsprox 1694 t3047).
+    assert.deepEqual([tile(f)[0], stageOf(f), f.player.getInventory().getAmount(STRONGROOM_KEY)], [2782, 14, 0], name);
+    assert.ok(f.messages.some((m) => m.text === UNLOCKED) || JSON.stringify(f.calls).includes(UNLOCKED), `${name}: told so`);
+    await open(f);
     assert.ok(tile(f)[0] < 2782, `${name}: through it, at ${tile(f)}`);
     assert.equal(stageOf(f), 14, name);
     assert.ok(gate(), `${name}: shut behind`);
@@ -43,12 +48,13 @@ test("each player unlocks the gate for themselves, and it is shut again after th
   }
 });
 
-test("using the key on the gate opens it too", async (t) => {
+test("using the key on the gate unlocks it, and the next Open goes through", async (t) => {
   const f = player(t);
   await h.dispatch(f, { type: "item_on_object", itemId: STRONGROOM_KEY, slot: 0, objectId: GATE, x: GATE_AT[0], y: GATE_AT[1], widgetId: (149 << 16) });
   h.ticks(f, 6);
+  assert.deepEqual([tile(f)[0], stageOf(f), f.player.getInventory().getAmount(STRONGROOM_KEY)], [2782, 14, 0]);
+  await open(f);
   assert.ok(tile(f)[0] < 2782, String(tile(f)));
-  assert.equal(stageOf(f), 14);
 });
 
 test("without the key, or with a monolith in the way, it stays shut", async (t) => {

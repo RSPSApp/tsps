@@ -92,9 +92,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   ]);
 
   const COOKING_POT_OBJECT_ID = ObjectIdentifiers.COOKING_POT; // 3662, Death Plateau
-  // The Troll Stronghold roof herb patch (cache name "null"; farming-data id 18816,
-  // varbit 4771). No generated identifier exists for it.
-  const ROOF_PATCH_OBJECT_ID = 18816;
+  // My Arm's own soil patch (cache myarm_fakefarmingpatch, varbit 2799), at 2830,3695 beside the
+  // ordinary herb patch (18816 at 2826,3694), which stays Farming's: rsprox 243/923067, 242/920247.
+  const SOIL_PATCH_OBJECT_ID = 18867;
 
   const BUCKET_ITEM_ID = ItemIdentifiers.BUCKET; // 1925
   const GOUTWEEDY_LUMP_ITEM_ID = ItemIdentifiers.GOUTWEEDY_LUMP; // 9901
@@ -544,7 +544,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       }
       return;
     }
-    if (!isRoofPatch(objectId, location)) return;
+    if (objectId !== SOIL_PATCH_OBJECT_ID) return;
     const stage = quest.getStage(player);
     if (stage !== STAGE_PATCH) return;
     event.handled = true;
@@ -872,18 +872,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         : -1;
       return index === -1 ? steps : steps.slice(index);
     };
-  }
-
-  function isRoofPatch(objectId, location) {
-    if (objectId === ROOF_PATCH_OBJECT_ID) return true;
-    return Boolean(
-      location &&
-        location.z === 0 &&
-        location.x >= 2826 &&
-        location.x <= 2827 &&
-        location.y >= 3694 &&
-        location.y <= 3695
-    );
   }
 
   function isNoted(itemId) {

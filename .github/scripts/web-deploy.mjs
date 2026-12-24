@@ -193,11 +193,12 @@ export function publishProgress(source, root) {
     if (!Array.isArray(categories) || !categories.length || !categories.every(category => Array.isArray(category.items))) throw Error('Invalid progress file');
     const pages = [`public/${PROGRESS}`, PROGRESS].filter(name => fs.existsSync(path.join(root, name)));
     if (!pages.length) throw Error(`The progress page's file is not under ${root}`);
-    // One of the two names can be a link to the other's folder: then only the real one is written.
-    const real = pages.filter(name => fs.realpathSync(path.join(root, name)) === path.join(fs.realpathSync(root), name));
+    // One of the two names can be a link to the other: then only the real one is written. A link to anywhere else is refused below.
+    const real = name => fs.realpathSync(path.join(root, name)), own = name => path.join(fs.realpathSync(root), name);
+    const copies = pages.filter(name => !pages.some(other => other !== name && real(name) === own(other)));
     // Each copy is replaced on its own: one that fails keeps its old file, and the other is still updated.
     const failed = [];
-    for (const name of real.length ? real : pages) {
+    for (const name of copies) {
         try {
             console.log(replacePage(destinationPath(root, name), bytes) ? `Updated ${name}` : `${name} is up to date`);
         } catch (error) {

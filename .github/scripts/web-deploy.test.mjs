@@ -125,6 +125,14 @@ for (const [blocked, updated] of [['', 'public/'], ['public/', '']]) test(`the o
     assert.equal(fs.readFileSync(page(blocked), 'utf8'), progressText);
     assert.deepEqual(lines.slice(1).sort(), [`Updated ${blocked}${progressPage}`, `${updated}${progressPage} is up to date`].sort());
 });
+for (const [linked, updated] of [['', 'public/'], ['public/', '']]) test(`the page file under ${linked}assets that links out of the site is named, and the other copy is updated`, t => {
+    const f = progressFixture(t), page = web => path.join(f.live, web, progressPage), other = path.join(f.dir, 'other');
+    f.write(page('public'), '{"updated":"old"}');
+    fs.renameSync(page(linked), other); fs.symlinkSync(other, page(linked));
+    assert.throws(() => publishProgress(f.source, f.live), error => error.message.startsWith(`${linked}${progressPage} was not updated: Unsafe destination`) && !error.message.includes('\n'));
+    assert.equal(fs.readFileSync(page(updated), 'utf8'), progressText);
+    assert.equal(fs.readFileSync(other, 'utf8'), '{"updated":"old"}');
+});
 for (const [web, link, to] of [['public/', 'assets', 'public/assets'], ['', 'public/assets', '../assets'], ['', 'public', '.']]) {
     test(`the real file is updated when ${link} is a link to ${to}`, t => {
         const f = progressFixture(t, web);

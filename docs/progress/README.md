@@ -102,10 +102,10 @@ Every deploy of main copies this file, unchanged, over the one rsps.app/progress
 (`publishProgress` in `.github/scripts/web-deploy.mjs`), so a merged status shows there
 after the next deploy. The page's own code still does the scoring and rendering. If the
 copy fails, the previous file stays and the Deploy log says so; where the site has two
-copies, each is replaced on its own and the log names the one that failed. Don't edit the
-website's copy: the next deploy replaces it. Do not overwrite repository assessments with
-an older website snapshot; reconcile changes with their source evidence, preserving newer
-repository deliveries.
+copies, each is replaced on its own, the log names the one that failed, and the two differ
+until the next deploy that works. Don't edit the website's copy: the next deploy replaces
+it. Do not overwrite repository assessments with an older website snapshot; reconcile
+changes with their source evidence, preserving newer repository deliveries.
 
 ## Post-import deliveries to reconcile
 

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Forsaken Tower",
-  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: the tower's west staircase lands on live's tiles, (1377, 3826, 1) up and (1378, 3823, 0) down, whichever side it is climbed from, as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 (ticks 1090 and 1698) and cbed7c4d713e4d48982bcdebf46c57e0 (ticks 1218 and 1859) have it (revision 243, normal worlds); it landed on a tile that depended on where the player stood. Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
-}

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-24, branch feat/party-room-shouts: while the Party Room chest holds 50,000 coins' worth (76,000 on a members' world) Falador's guards, bankers, three men, Norman, Emily, Kaylee, Tina and the drunken man call out one of their transcripts' five overhead lines, and one of the other five once the lever is pulled, until the last balloon is gone; the drunken man has his two party conversations. The lines are read from the generated transcripts. How often they shout is ours (22-57 ticks, 11-28 during a drop): the Wiki gives no interval and none of the 305 recordings round Falador that were read has the lines. Verified by server/tests/party-room-shouts.test.cjs. Party Pete removing cheap items stays undone: neither the threshold nor the moment has a source. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/partyroom/Shouts.PartyRoom.js",
-    "server/plugins/minigames/partyroom/Npcs.PartyRoom.js",
-    "server/tests/party-room-shouts.test.cjs"
-  ]
-}

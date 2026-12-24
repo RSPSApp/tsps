@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Swan Song",
-  "note": "2026-12-24, Swan Song's varbit moves from 50 (beat the sea trolls) to 55 (go in to Herman) as the eighth troll dies, and at login for a player who left between, so the client's guide no longer stays on the finished battle. The values follow Quest Helper's steps; no recording has the quest being played. Verified by server/tests/swan-song-native-stages.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SwanSong.Quest.js",
-    "server/tests/swan-song-native-stages.test.cjs"
-  ]
-}

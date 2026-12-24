@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-24, branch cursor/poh-integration-ace1: pets used on the menagerie arena stand on the two poh_menagerie_combatring_mat tiles inside the ring. They had been placed on the arena furniture entries, whose first tiles are the ring corner and edge, so the pets appeared outside the ropes. No public arena-fight recording gives the tiles; the mats are the cache floor of the built arena. Verified by server/tests/menagerie-pet-arena.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/Menagerie.Construction.js",
-    "server/tests/menagerie-pet-arena.test.cjs"
-  ]
-}

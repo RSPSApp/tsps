@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-24, branch fix/poh-trophy-heads: skill hall head and fish displays enable Mount/Examine on poh_trophy_side and Display/Examine on poh_trophy_menu so a stuffed trophy click reaches the server, and Mount reads the inventory slot the side panel copied. Jagex Game Jam: POH Improvements (26 Feb 2025) and Wiki Head trophy space / Teak display (head trophy); cache CS2 7850/7851/7854. No public rsprox capture of the menu was found. Verified by server/tests/construction-trophy-heads.test.cjs and docs/construction.md. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/Trophies.Construction.js",
-    "server/tests/construction-trophy-heads.test.cjs"
-  ]
-}

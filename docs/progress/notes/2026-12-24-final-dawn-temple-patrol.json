@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-24, the guard of the temple's basement corridor walks his patrol (a tile a tick, a rest at each end and after he throws somebody out: rsprox 3128 and 1162) where he was placed anew each tick, which no client was ever sent, so players were thrown out by a guard they could not see. Verified by server/tests/final-dawn-temple-patrol.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-temple-patrol.test.cjs"
-  ]
-}

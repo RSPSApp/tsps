@@ -1,8 +1,0 @@
-{
-  "item": "Raids/Tombs of Amascut",
-  "note": "2026-12-24, branch toa-tablet-message: the Path of Scabaras addition tablet's line is now live's colour tag, \"The number @mes_hl_red@31</col> has been hastily chipped into the stone.\" (two revision-243 live raids), where it carried an old <col=ff3045> id. The RuneLite Tombs of Amascut plugin reads the goal from that tag, so its addition helper now draws the solution. Verified by server/tests/tombs-of-amascut.test.cjs and in the web client and RuneLite (the number shows red, the helper draws); documented in docs/tombs-of-amascut.md. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/toa/Scabaras.TombsOfAmascut.js",
-    "server/tests/tombs-of-amascut.test.cjs"
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Land of the Goblins",
-  "note": "2026-12-24, branch fix/aggie-fines-in-quests: while the quest has its own talk with Aggie, \"You mad old witch, you can't help me.\" costs 5 coins, 20 coins or a pot of flour, by what the player carries, gone as she first answers (rsprox 232/03198), as in her ordinary talk; before, everybody was told they were five coins poorer and lost nothing. Verified by server/tests/dialogue-handouts.test.cjs, dialogue-handouts-talk.test.cjs and dialogue-conditions-answered.test.cjs.",
-  "implementedIn": [
-    "server/plugins/npcs/DialogueHandouts.plugin.js"
-  ]
-}

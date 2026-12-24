@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Fishing",
-  "note": "2026-12-24, branch fix/wyrmscraig-fishing-spots: Wyrmscraig's four fishing spots have their own types (16335 and 16336) and move, on the tiles of a contributor's recording of revision 243 (issue #10202). 347 of our 482 fishing spots move now. Verified by server/tests/fishing-spot-relocation.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/data/fishing-spot-sites.json",
-    "server/data/definitions/npc-spawns.json",
-    "server/tests/fishing-spot-relocation.test.cjs"
-  ]
-}

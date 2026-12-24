@@ -1,9 +1,0 @@
-{
-  "item": "Economy, trading & banking/Loot tables",
-  "note": "2026-12-24, branch fix/drop-tables-one-roll: 17 tables follow the Wiki's rates more closely. Cave goblin guards, sea snakes, the Sepulchre's zombies, Chaos Fanatic, the Crazy archaeologist, mithril dragons and the top-floor cyclopes held more than one roll, so all their drops were too rare (up to 14%). Half slots are kept (a drake's raw shark is 1.5/93, not 2/93). Items the Wiki drops together come together, and each cave goblin guard drops its own weapon only. The Sepulchre zombies' curved bone is 1/5013, not 1/5. Verified by server/tests/npc-drops-main-pool.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/npc-drops.json",
-    "server/plugins/npcs/NpcDrops.plugin.js",
-    "server/tests/npc-drops-main-pool.test.cjs"
-  ]
-}

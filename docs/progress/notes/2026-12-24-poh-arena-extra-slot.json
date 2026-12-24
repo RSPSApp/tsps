@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-24, branch fix/poh-house-fixes: taking back one menagerie extra leaves another extra of the same item on its arena mat. Each arena pet keeps the pet-house list slot it was given, including after that other extra's slot is reused and the house is loaded again. Verified by server/tests/menagerie-pet-arena.test.cjs. No recording places two cats of the same type. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/Menagerie.Construction.js",
-    "server/tests/menagerie-pet-arena.test.cjs",
-    "docs/construction.md"
-  ]
-}

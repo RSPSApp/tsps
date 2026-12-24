@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Gemstone Crab",
-  "note": "2026-12-24, branch feat/gemstone-crab-hits: hits are never cut to the crab's time left, so its last ticks pay full experience (rsprox.com rev 243 d11b068d9a934c94a4bed969462eb4f9@2402-2404); ruby bolts (e) count it as 300 hitpoints (Wiki), its constant hitpoints, and its bar alone shows the time; from the burrow's tick on nothing lands and it can't be attacked (rev 243 0140ef66bb58423ea93b44a7535be2a7@2707-2712); players still under it as its shell's blocker comes down are moved out with the Wiki's message, and so is someone who logs back in under the shell (ours); and logging out after the burrow loses the shell (Wiki). Verified by server/tests/gemstone-crab-hits.test.cjs and gemstone-crab.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/GemstoneCrab.plugin.js",
-    "server/tests/gemstone-crab-hits.test.cjs"
-  ]
-}

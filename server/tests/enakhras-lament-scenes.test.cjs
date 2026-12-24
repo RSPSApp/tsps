@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
+const temple = require('./enakhras-lament-temple.cjs');
 
 const BITS = 'quest.enakhras_lament.bits', CHOICE = 'quest.enakhras_lament.head-choice', MADE = 'quest.enakhras_lament.head-made';
 const STATUE = [3191, 2925, 0], ARRIVAL = [3128, 9326, 0], PEDESTAL = [3104, 9312], AT_PEDESTAL = [3103, 9312, 1];
@@ -16,6 +17,7 @@ const HEAD_PLACED = 1 << 12, FREED = 1 << 29;
 before(async () => {
   h.key = 'enakhras_lament';
   await h.setup([[3191, 2925], [3128, 9326], [3104, 9312], [3104, 9292]], { definitions: true });
+  temple.spawnTemple();
 });
 after(() => h.teardown());
 
@@ -28,12 +30,11 @@ function said(f) {
 }
 const held = (f) => f.player.getMovementQueue().blockMovement;
 const sent = (f, id) => f.player.getPacketSender().getVarbit(id);
-/** The statue's Lazim; the harness spawns no NPCs of its own. */
+/** The statue's Lazim. */
 const lazim = () => [...h.core.World.getNpcs()].find((npc) => npc.getId() === LAZIM_AT_STATUE);
 
 /** Every head animation, sound and animation of player and Lazim by tick. */
 function listen(t, f) {
-  if (!lazim()) h.spawn(f, LAZIM_AT_STATUE, [3191, 2926, 0]);
   const log = { heads: [], sounds: [], lazim: [] };
   const sender = f.player.getPacketSender();
   const head = sender.sendInterfaceAnimation.bind(sender), sound = sender.sendSoundEffect.bind(sender);
@@ -195,7 +196,7 @@ test('a pedestal scene that is not seen to its end leaves the head with the play
   }
 });
 
-const akthanakos = (f, id = 3578) => [...h.core.World.getNpcs()].find((npc) => npc.getId() === id && npc.getOwner?.() === f.player);
+const akthanakos = (f, id = 3578) => temple.shownAs(f, id);
 const LAST = { [BITS]: FREED, 'quest.enakhras_lament.wall-taken': 3 };
 
 async function startEnding(t, items = []) {
@@ -257,7 +258,6 @@ test('after a relog with the wall built, the one the player still has to talk to
   for (const [bits, id] of [[0, 3577], [FREED, 3578]]) {
     const f = h.actor(t, { stage: 19, at: BY_AKTHANAKOS, attributes: { ...LAST, [BITS]: bits } });
     h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-    assert.equal(akthanakos(f, id), undefined);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
     assert.ok(akthanakos(f, id), `NPC ${id}`);
   }

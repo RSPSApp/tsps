@@ -43,6 +43,11 @@ who dies is held until the respawn.
 The completion scroll's lines, the Camulet's zoom of 400 and its place (77,128) are those of 545344de, 4366, and
 7471478c, 5465. Its jingle is 152 (the same ticks; 83712eb7, 2765; 835c79e4, 3910; 83b96692, 12117).
 
+Varbit 1604 says where Lazim is: by the statue (0), beside its wreck from the fall on (545344de, 3435; 7471478c, 4217),
+at the pedestal once its head is fitted (3949; 4866), and on the top floor from the second boneguard's third blow on
+(4147; 5181). Everyone in the temple is one of the world's multi NPCs; no recording read shows the top floor's Lazim,
+whose tile is the world's own spawn row.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

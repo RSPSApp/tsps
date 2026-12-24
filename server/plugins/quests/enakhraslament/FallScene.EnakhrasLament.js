@@ -20,6 +20,7 @@ const FALL_ANIMATION = 3094; // enakh_fall_hole
 const GET_UP_ANIMATION = 3103; // enakh_player_get_up
 const ATTACH_SOUND = 1550; // enak_attach
 const COLLAPSE_SOUND = 1387; // roof_collapse2
+const BESIDE_THE_WRECK = 1; // enakh_where_is_lazim
 const EVENTS = [
   [0, "ground", 1], [0, "lazim"], [0, "sound", ATTACH_SOUND],
   [2, "ground", 2],
@@ -27,7 +28,7 @@ const EVENTS = [
   [5, "faceStatue"],
   [7, "closeChat"], [7, "lazim"],
   [8, "anim", FALL_ANIMATION], [8, "sound", COLLAPSE_SOUND],
-  [11, "dark"], [11, "sound", 518], [11, "say", 1, 571],
+  [11, "dark"], [11, "lazimGone"], [11, "sound", 518], [11, "say", 1, 571],
   [13, "sound", 520], [13, "say", 2, 571],
   [15, "sound", 522], [15, "say", 3, 571],
   [17, "closeChat"],
@@ -45,6 +46,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
   const { loadTranscripts } = require("../QuestRuntime");
   const Scenes = createQuestScenes(api);
   const busyVarbit = () => api.core.CacheDefinitions.getVarbitId("busy");
+  const whereIsLazim = () => api.core.CacheDefinitions.getVarbitId("enakh_where_is_lazim");
   const playing = new Map();
 
   const lines = () => (loadTranscripts(api)?.[PAGE]?.variants?.[VARIANT] ?? [])
@@ -75,6 +77,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
       case "anim": return player.performAnimation(new Animation(args[0]));
       case "faceStatue": return player.setPositionToFace(new Location(...statue));
       case "closeChat": return closeChat(player);
+      case "lazimGone": return player.getPacketSender().sendVarbit(whereIsLazim(), BESIDE_THE_WRECK);
       case "dark": return Scenes.fade(player, true);
       case "say": {
         const line = new PlayerDialogue(0, state.lines[args[0]], args[1]);

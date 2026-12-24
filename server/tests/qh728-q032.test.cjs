@@ -1130,7 +1130,7 @@ test('spell puzzles resolve at projectile impact, and a Boneguard splash can be 
     'the spell being cast is the spell context used by the standard accuracy formula');
   assert.equal(h.quest.getStage(h.player), 16, 'the cast does not free the guard before impact');
   assert.equal(h.pendingTasks.length, 1);
-  assert.equal(h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false).handled, false,
+  assert.equal(h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', miss.npc, false).handled, false,
     'a second cast cannot overlap the unresolved projectile');
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 16, 'a splash leaves the guard and quest unchanged');
@@ -1144,25 +1144,22 @@ test('spell puzzles resolve at projectile impact, and a Boneguard splash can be 
   assert.equal(h.quest.getStage(h.player), 16);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 17, 'the accurate impact frees the guard');
-  assert.equal(h.removed.filter((npc) => npc.id === N.BONEGUARD).length, 1);
   assert.equal(h.graphics.length, 2, 'the successful cast shows its spell end graphic');
   assert.equal(h.sounds.length, 2, 'and its impact sound, which the old spell.impactSound() lookup never found');
   assert.deepEqual([h.sounds[1].area, h.sounds[1].radius, h.sounds[1].sound.getId()], [true, 10, 124],
     'Crumble Undead (spell 1171) lands as the table sound 124 at range 10');
 });
 
-test('a player logout before impact cancels quest effects and removes owner NPCs', () => {
+test('a player logout before impact cancels quest effects', () => {
   const h = setup();
   const N = PluginManager.getCoreApi().NpcIdentifiers;
   h.quest.setStage(h.player, 16);
   h.action('AdRB_B', N.BONEGUARD);
   h.accuracyResults.push(true);
   const cast = h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  const target = h.spawned.findLast((npc) => npc.id === N.BONEGUARD);
   const transcriptsBeforeImpact = h.transcripts.length;
   assert.equal(cast.handled, true);
   h.logout();
-  assert.ok(h.removed.includes(target), 'the owner-scoped NPC is queued for removal at logout');
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 16, 'the delayed impact cannot advance a logged-out player');
   assert.equal(h.transcripts.length, transcriptsBeforeImpact, 'logout does not start an impact transcript');
@@ -1318,24 +1315,12 @@ test('a dropped sandstone block is handed back by Lazim', () => {
   assert.equal(kept.startRequests.length, 0, 'no recovery branch for a block the player has');
 });
 
-test('the temple NPCs are owner-scoped, so one player cannot take them away', () => {
+test('the quest spawns no temple NPC of its own: the world\'s multi NPCs follow each player\'s varbits', () => {
   const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  const spawned = h.spawned.filter((npc) => npc.ownerOnly === true);
-  assert.ok(spawned.length > 0, 'the temple NPCs are spawned for the player');
-  for (const npc of spawned) {
-    assert.equal(npc.owner, h.player, `${npc.id} belongs to the player`);
+  for (const stage of [10, 14, 16, 17, 18, 19, 20]) {
+    h.quest.setStage(h.player, stage);
+    assert.equal(h.spawned.length, 0, `stage ${stage}`);
   }
-  const ids = spawned.map((npc) => npc.id);
-  assert.ok(ids.includes(N.BONEGUARD), 'the first boneguard is the player\'s own');
-  assert.ok(ids.includes(N.FURNACE_GRATE), 'the furnace grate is the player\'s own');
-
-  // Freeing the boneguard takes away that player's copy only.
-  h.action('AdRB_B', N.BONEGUARD);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
-  assert.equal(h.quest.getStage(h.player), 17);
-  assert.equal(h.removed.filter((npc) => npc.id === N.BONEGUARD).length, 1, 'only the player\'s boneguard is removed');
 });
 
 test('the finished cutscene cannot be replayed', () => {

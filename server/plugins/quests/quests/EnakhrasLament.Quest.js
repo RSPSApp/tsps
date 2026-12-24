@@ -28,11 +28,10 @@
  *     (3114-3118 x 9306/9309), the Furnace grate NPC 3574, Crust of ice NPC 3573
  *     over the fountain, the rubble (3108,9295), the wall multilocs
  *     (3100/3105,9291) and the four secret-entrance sand piles (10950).
- *   - NPCs: the cache surface Lazim spawn 6150 (3191,2926; varbit 1604
- *     transforms it to 3580), the owner-scoped temple Lazim (3131,9320),
- *     Boneguard 3570 (3104,9307,2) and 3577 (3105,9297,1), Enakhra 3575
- *     (3104,9286,1), Akthanakos 3578 (3105,9297,1) and the two puzzle NPCs;
- *     every temple NPC is owner-scoped, Pentyn 3568 already spawns.
+ *   - NPCs: the world's own multi NPCs (Lazim 6150-6153 by varbit 1604, the
+ *     boneguards 6144 and 12396, Enakhra 6147, Akthanakos 6148, the ice 6145 and
+ *     the furnace grate 6146), each showing the form its player's varbits pick;
+ *     Pentyn 3568. The quest spawns none of its own.
  *
  * Source: https://oldschool.runescape.wiki/w/Enakhra%27s_Lament and
  * https://oldschool.runescape.wiki/w/Transcript:Enakhra%27s_Lament
@@ -55,9 +54,8 @@
  *     each pairing follows the room and surface coordinates and the ladder tile.
  *     Tunnel climb-down landings are the recorded loc-teleports tiles; climbing a
  *     sand pile surfaces one tile south of its hole.
- *   - The temple Lazim stays in the starting room instead of following the
- *     player. The magic barrier is solid in the map, so its Pass-through walks
- *     the player over it.
+ *   - The magic barrier is solid in the map, so its Pass-through walks the player
+ *     over it.
  *   - Recording 7471478c (rev 243) lights the candle brazier with an unlit candle;
  *     the Wiki lists a lit one. Both work here.
  *   - On live the furnace, ice and Crumble Undead results come with the cast; ours
@@ -180,6 +178,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_PEDESTAL_HEAD = 1580;
   const VARBIT_SEEN_PEDESTAL = 1618;
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
+  const VARBIT_WHERE_IS_LAZIM = 1604;
   const VARBIT_ENAKHRA_FORM = 1605;
   const VARBIT_AKTHANAKOS_FORM = 1606;
   /** The wall's varbit: the stones laid, then what the last scene leaves of it. */
@@ -498,7 +497,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [ObjectIdentifiers.PEDESTAL_22, K_SIGIL], // 11063 enakh_pedestal_sigil_k
   ]);
 
-  const LAZIM_TEMPLE_TILE = { x: 3131, y: 9320, z: 0 };
   const TEMPLE_ARRIVAL_TILE = [3128, 9326, 0];
   const STATUE_TILE = [3190, 2925, 0];
   const LAZIM_STATUE_NPC_ID = 6150; // the cache's multi NPC beside the statue
@@ -513,11 +511,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     "Well, it wouldn't fool a camel, but it's close enough for the statue.",
   ]);
   const BONEGUARD1_TILE = { x: 3104, y: 9307, z: 2 };
-  const BONEGUARD2_TILE = { x: 3105, y: 9297, z: 1 };
-  const AKTHANAKOS_TILE = { x: 3105, y: 9297, z: 1 };
-  const ENAKHRA_TILE = { x: 3104, y: 9286, z: 1 };
-  const CRUST_TILE = { x: 3092, y: 9308, z: 1 };
-  const FURNACE_GRATE_TILE = { x: 3116, y: 9323, z: 1 };
   /**
    * The four secret entrances. The cache places four unnamed hole objects
    * (11045-11048) at the surface ends of the four tunnels. The room-to-hole
@@ -562,8 +555,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const SAND_PILE_EXITS = new Map(SECRET_ENTRANCES.map((entrance) => [entrance.pile, entrance]));
 
   let quest;
-  /** Owner-scoped temple NPCs, one set per player. */
-  const playerNpcs = new WeakMap();
   /** Per-player open quest doors: player -> Map(viewKey -> state). */
   const playerDoorStates = new WeakMap();
   /** Transient food/brazier context per player, never persisted. */
@@ -664,6 +655,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_RIGHT_LEG_TAKEN, (bitfield & BIT_RIGHT_LEG) !== 0 ? 1 : 0],
       [VARBIT_LARGEWALL_MULTIVAR, stage >= STAGE_COMPLETE ? WALL_FALLEN
         : attrNumber(player, ATTR_WALL_TAKEN) >= 3 ? 4 : attrNumber(player, ATTR_WALL_TAKEN)],
+      [VARBIT_WHERE_IS_LAZIM, lazimPlace(stage)],
       [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
       [VARBIT_AKTHANAKOS_FORM, stage >= STAGE_COMPLETE ? 3 : hasBit(player, BIT_AKTHANAKOS_FREED) ? 1 : 0],
       [VARBIT_LEFT_ARMLOCK, (bitfield & BIT_DOOR_LEFT_ARM) !== 0 ? 1 : 0],
@@ -681,6 +673,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_STATUE_MULTIVAR, statueMultivar],
     ];
     for (const [id, value] of values) sender.sendVarbit(id, value | 0);
+  }
+
+  /** 0 by the statue, 1 beside its wreck, 2 at the pedestal, 3 on the top floor (545344de, 3435, 3949 and 4147). */
+  function lazimPlace(stage) {
+    if (stage >= STAGE_WALL_AGREED) return 3;
+    if (stage >= STAGE_PEDESTAL_DONE) return 2;
+    return stage >= STAGE_IN_TEMPLE ? 1 : 0;
   }
 
   /**
@@ -720,7 +719,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function sendAuxOnStageChanged({ player }) {
     if (!player) return;
     sendAuxVarbits(player);
-    ensureTempleNpcs(player);
   }
 
   function sendAuxOnBootstrap({ player }) {
@@ -1526,17 +1524,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function landInTemple(player) {
     advanceTo(player, STAGE_IN_TEMPLE);
-    ensureTempleNpcs(player);
   }
 
   /** Akthanakos and Enakhra have left for the north. */
   function finishQuest(player) {
     if (!player.isRegistered() || quest.getStage(player) < STAGE_WALL_BUILT || quest.isComplete(player)) return;
     // One who died in these two ticks has the scene again from Akthanakos.
-    if (died(player)) return sendQuestVarbit(player);
-    quest.complete(player);
-    removeQuestNpc(player, AKTHANAKOS_NPC_ID);
-    removeQuestNpc(player, ENAKHRA_NPC_ID);
+    if (died(player)) sendQuestVarbit(player);
+    else quest.complete(player);
   }
 
   /** The last scene has its own value of the quest's varbit; one who leaves it early has their stage's again. */
@@ -1844,11 +1839,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const delay = api.core.MagicCombatMethod.hitDelay(player, npc, event.spell);
     api.core.TaskManager.submit(new api.core.CountdownTask(npc, delay, () => {
       pending.delete(npc);
-      if (!player.isRegistered() || !npc.isRegistered() || npc.getOwner() !== player ||
+      if (!player.isRegistered() || !npc.isRegistered() ||
           quest.getStage(player) < STAGE_INNER_OPEN ||
-          (action === "boneguard" && (!hasBit(player, BIT_BONEGUARD_MET) || npc.getId() !== BONEGUARD_NPC_ID)) ||
+          (action === "boneguard" && !hasBit(player, BIT_BONEGUARD_MET)) ||
           (action === "furnace" && hasBit(player, BIT_SMOKE)) ||
-          (action === "ice" && (hasBit(player, BIT_ICE) || npc.getId() !== CRUST_OF_ICE_NPC_ID))) return;
+          (action === "ice" && hasBit(player, BIT_ICE))) return;
       if (!accurate) {
         npc.performGraphic(api.core.MagicCombatMethod.SPLASH_GRAPHIC);
         api.core.Sounds.playAreaSoundAt(npc, api.core.Sound.SPELL_FAIL_SPLASH, api.core.MagicCombatMethod.IMPACT_SOUND_RADIUS);
@@ -1859,7 +1854,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       const impactSound = api.core.MagicCombatMethod.impactSoundFor(event.spell);
       if (impactSound) api.core.Sounds.playAreaSoundAt(npc, impactSound, api.core.MagicCombatMethod.IMPACT_SOUND_RADIUS);
       if (action === "boneguard") {
-        removeQuestNpc(player, BONEGUARD_NPC_ID);
         advanceTo(player, STAGE_BONEGUARD1);
         dropFreedSpiritBones(player);
         // t5093: the sigh comes with the spirit's thanks.
@@ -1870,7 +1864,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-wind-bolt-blast-wave-or-surge-on-furnace-grate");
       } else {
         setBit(player, BIT_ICE);
-        removeQuestNpc(player, CRUST_OF_ICE_NPC_ID);
         checkGlobes(player);
         startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-cast-fire-bolt-blast-wave-or-surge-on-crust-of-ice");
       }
@@ -2146,47 +2139,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // World state
   // ==========================================================================
 
-  /**
-   * The temple's NPCs are owner-scoped: core hides an owner-only NPC from
-   * everybody else, so freeing a boneguard or melting the ice for one player
-   * no longer takes the puzzle away from the others.
-   */
-  function ensureQuestNpc(player, id, tile, wanderRadius = 0) {
-    const map = playerNpcs.get(player) ?? new Map();
-    playerNpcs.set(player, map);
-    const existing = map.get(id);
-    if (existing && !existing.isRemoved?.()) return existing;
-    const npc = api.spawnNpc({
-      id, x: tile.x, y: tile.y, z: tile.z ?? 0, wanderRadius, owner: player, ownerOnly: true,
-    });
-    map.set(id, npc);
-    return npc;
-  }
-
-  function removeQuestNpc(player, id) {
-    const map = playerNpcs.get(player);
-    const npc = map?.get(id);
-    if (!npc) return;
-    api.removeNpc(npc);
-    map.delete(id);
-  }
-
-  /** The NPCs this player's temple holds right now. */
-  function ensureTempleNpcs(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_IN_TEMPLE) return;
-    if (stage >= STAGE_COMPLETE) return;
-    ensureQuestNpc(player, LAZIM_NPC_ID, LAZIM_TEMPLE_TILE);
-    ensureQuestNpc(player, ENAKHRA_NPC_ID, ENAKHRA_TILE);
-    if (stage < STAGE_BONEGUARD1) ensureQuestNpc(player, BONEGUARD_NPC_ID, BONEGUARD1_TILE);
-    if (hasBit(player, BIT_AKTHANAKOS_FREED)) ensureQuestNpc(player, AKTHANAKOS_NPC_ID, AKTHANAKOS_TILE);
-    else ensureQuestNpc(player, BONEGUARD2_NPC_ID, BONEGUARD2_TILE);
-    if (stage >= STAGE_INNER_OPEN) {
-      if (!hasBit(player, BIT_ICE)) ensureQuestNpc(player, CRUST_OF_ICE_NPC_ID, CRUST_TILE);
-      if (!hasBit(player, BIT_SMOKE)) ensureQuestNpc(player, FURNACE_GRATE_NPC_ID, FURNACE_GRATE_TILE);
-    }
-  }
-
   /** Capture 105537: five single big bones at the boneguard's tile, the player's drop. */
   function dropFreedSpiritBones(player) {
     const at = new Location(BONEGUARD1_TILE.x, BONEGUARD1_TILE.y, BONEGUARD1_TILE.z);
@@ -2197,14 +2149,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function transformBoneguard(player) {
     setBit(player, BIT_AKTHANAKOS_FREED);
-    removeQuestNpc(player, BONEGUARD2_NPC_ID);
-    ensureQuestNpc(player, AKTHANAKOS_NPC_ID, AKTHANAKOS_TILE);
   }
 
   function handleLogin({ player }) {
     // The head is fitted and the fall was not seen to its end.
     if (hasBit(player, BIT_HEAD_PLACED) && quest.getStage(player) < STAGE_IN_TEMPLE) fallScene.wakeUp(player);
-    ensureTempleNpcs(player);
     sendAuxVarbits(player);
     refreshQuestList(player);
   }
@@ -2214,11 +2163,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     fallScene.loggedOut(player);
     closeAllDoorsForPlayer(player, true);
     pendingSpellTargets.delete(player);
-    const npcs = playerNpcs.get(player);
-    if (!npcs) return;
-    for (const npc of npcs.values()) api.removeNpc(npc);
-    npcs.clear();
-    playerNpcs.delete(player);
   }
 
   function grantReward(player) {

@@ -118,8 +118,11 @@ is and walks on from there (`fd0123f7` t532-537, `7c77a94f` t8611). Ours: that U
   first tick (t367-372). The shot from outside the window starts a tick into the scene, the one inside the room
   comes with "You're late.", the first again with the player's last line, and the camera goes back as the player does. The house's
   south wall is cut away with the shot inside (t377) until the scene ends, on this player's screen only. In all five recordings the song stops 23 ticks into the scene and starts again two ticks later.
+- **The delegation** (t135-204): two ticks into its fade the player is put at (3225, 3427), beside Alina and Noah, wherever they talked
+  (t137; from another tile in `f5e4a7bb` t8367 and `7c77a94f` t8028).
 - **The cell** (t657-778): three ticks in, the gate opens with sound 71 and Itzla is put at (3205, 3471), a tick later at
-  (3204, 3470); the gate closes at seven with sound 70. The one shot holds until the player is back on the roof, and the area's
+  (3204, 3470). The player follows him in, a tile a tick: (3205, 3472), (3205, 3471), (3204, 3471) (t661-663, the same ticks of the scene in
+  all five recordings). The gate closes behind them at seven with sound 70. The one shot holds until the player is back on the roof, and the area's
   song comes with the fade in (t781).
 - **The screen:** the delegation, the eavesdrop and the cell are cutscenes. The side tabs and the NPC and floor item menus go on the
   scene's first dark tick (t137, t367, t657) and come back two ticks into the fade that ends it (t204, t419, t778). The arrest, the escort
@@ -129,6 +132,9 @@ is and walks on from there (`fd0123f7` t532-537, `7c77a94f` t8611). Ours: that U
   clicks that close a box do nothing either while a scene holds the player, from its fade to the tick it lets go, as in the server's
   other quest scenes (`holdSceneClicks`). Also ours: a death, a teleport, a logout, or anything else on the server that closes the box ends the scene there: the player
   has everything back and stays where that took them, no later step runs, and the talk does not come back.
+  A scene goes on only with its own talk or box up: another talk, a menu or a box that takes the chatbox ends it too, and stays up. One who
+  is in the cell when its scene ends early, or logs in on one of its four tiles at stage 18 or 20, is put at the landing (3203, 3474, 2); one
+  whom something else has moved, however near, is not.
 - **Taken away in a talk** (no public recording): a player whom a death or a teleport has, or whom anything else has put on another
   tile, has left the talk and its scene. The next line, option or box of it closes the chat and does nothing else: no stage, no move, no
   completion. The death or teleport keeps its own hold on them until it is done, and a tail that was only beginning is started again by

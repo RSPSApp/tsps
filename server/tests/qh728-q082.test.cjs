@@ -100,6 +100,7 @@ function makePlayer() {
     }),
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
+      addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 20,
       getCurrentLevel: () => prayer,
       getMaxLevel: () => 50,
@@ -214,6 +215,8 @@ function harness({ nativeActors = false, player = makePlayer() } = {}) {
     onGroundItemPickup: (handler) => groundPickups.push(handler),
     onPlayerLogin: (handler) => logins.push(handler),
     onPlayerLogout: (handler) => logouts.push(handler),
+    // The death's animation comes first, then the death itself (NPCDeathTask).
+    onNpcDeathAnimation: (handler) => deaths.unshift(handler),
     onNpcDeath: (handler) => deaths.push(handler),
     onCustomEvent(key, handler) {
       const handlers = custom.get(key) ?? [];

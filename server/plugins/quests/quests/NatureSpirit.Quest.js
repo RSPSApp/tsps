@@ -216,6 +216,9 @@ module.exports = function registerNatureSpiritQuest(api) {
     revealGraphic: 269, // druidpouch_impact, delay 90, height 124 on the ghast (capture 1257, 1310, 1350, 1706)
     revealProjectile: 268, // druid_shooting_star from the player to the ghast
     revealTicks: 2, // the visible form two ticks after the reveal
+    deathGraphic: 265, // ghast_spotdeath
+    prayerExperience: 30,
+    prayerDistance: 3,
   };
 
   /** What casting Bloom on each rotting plant grows. */
@@ -463,6 +466,10 @@ module.exports = function registerNatureSpiritQuest(api) {
   /** The visible form this player already sees for an invisible ghast, if any. */
   function visibleGhastFor(player, source) {
     for (const [npc, reveal] of visibleGhasts) {
+      if (npc.isRegistered?.() === false) {
+        visibleGhasts.delete(npc);
+        continue;
+      }
       if (reveal.source === source && reveal.owner === player) return npc;
     }
     return null;
@@ -1604,12 +1611,24 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (revealGhast(player, event.target)) nextPouch.set(player, World.getProcessCycle() + POUCH_DELAY_TICKS);
   }
 
-  /** Each revealed ghast that dies counts toward the three. */
-  function handleGhastDeath(event) {
+  /**
+   * A revealed ghast's death, all on the tick its animation starts (rsprox.com b63de824 t3721, t3757, t3801, d3035462 t136,
+   * t292, t438): the burst, its owner's 30 Prayer experience, during the quest and after it, and the count toward the three.
+   * Wiki (Ghast): no experience for one more than 3 tiles away.
+   */
+  function ghastDying(event) {
     const reveal = visibleGhasts.get(event.npc);
-    if (!reveal) return;
-    visibleGhasts.delete(event.npc);
-    const player = event.killer ?? reveal.owner;
+    const player = reveal?.owner;
+    if (!player || reveal.dying || player.isRegistered?.() === false) return;
+    reveal.dying = true;
+    // A kill nobody is credited with (ring of recoil, Vengeance, poison) has no onNpcDeath.
+    later(player, (event.npc.getCurrentDefinition?.()?.getDeathTicks?.() ?? 2) + 2, () => {
+      visibleGhasts.delete(event.npc);
+    });
+    event.npc.performGraphic(new Graphic(GHAST.deathGraphic));
+    if (player.getLocation().isWithinDistance(event.npc.getLocation(), GHAST.prayerDistance)) {
+      player.getSkillManager().addExperience(Skill.PRAYER, GHAST.prayerExperience);
+    }
     const stage = quest.getStage(player);
     if (stage < STAGE_FILLED_POUCH || stage >= STAGE_KILLED_GHAST_3) return;
     const next = stage >= STAGE_KILLED_GHAST_2 ? STAGE_KILLED_GHAST_3 : stage >= STAGE_KILLED_GHAST_1 ? STAGE_KILLED_GHAST_2 : STAGE_KILLED_GHAST_1;
@@ -1619,6 +1638,11 @@ module.exports = function registerNatureSpiritQuest(api) {
         : next === STAGE_KILLED_GHAST_2 ? "That's two Ghasts, 1 more to kill."
         : "That's all three Ghasts!"
     );
+  }
+
+  /** The revealed form is gone: its source can be revealed again. */
+  function handleGhastDeath(event) {
+    visibleGhasts.delete(event.npc);
   }
 
   /**
@@ -1980,6 +2004,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("skill-level-up:hold", holdLevelUps);
   api.onCustomEvent("door:toggle", handleSwampGate);
   api.onCustomEvent("swamp-decay:protect", campWardsDecay);
+  api.onNpcDeathAnimation(ghastDying);
   api.onNpcDeath(handleGhastDeath);
   api.onItemOnNpc(handleMirrorOnFilliman);
   api.onItemOnNpc(handleJournalOnFilliman);

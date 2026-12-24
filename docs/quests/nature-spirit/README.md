@@ -160,7 +160,9 @@ altar's middle star is always 106.
   aura turns it away ("The aura of Fillimans camp protects you from the swamp.", 255). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,
   a star at the ghast and sound 432; the level 30 ghast two ticks later. The last charge adds "You
-  have nothing left in your druid pouch!" (b63de824 3768, d3035462 342).
+  have nothing left in your druid pouch!" (b63de824 3768, d3035462 342). As it starts to fall (1089, sound 434): the burst 265,
+  30 Prayer experience for its owner, within 3 tiles of it (Wiki), and during the quest the count and its line (b63de824 3721,
+  3757, 3801, d3035462 136, 292, 438).
 - **Altar of nature** (1494, 1516): "You recharge your prayer points at the altar of nature." up
   to two above the level, then "You have already boosted your prayer points.".
 

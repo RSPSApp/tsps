@@ -39,3 +39,55 @@ test("the pouch's last charge: the ghast's line, then that nothing is left (b63d
   assert.deepEqual(lines(), [REVEALED, REVEALED, EMPTY]);
   assert.deepEqual([held(f, I.DRUID_POUCH_2), held(f, I.DRUID_POUCH)], [0, 1]);
 });
+
+test("a ghast's death: its burst, 30 Prayer experience and the count come as it starts to fall, after the quest too (b63de824 t3721, t3757, t3801, d3035462 t136, t292, t438)", async (t) => {
+  const { core } = h;
+  const kill = async (stage, away = 0) => {
+    const f = actor(t, { stage, at: [3412, 3357, 0] });
+    f.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 9), false);
+    const source = h.spawn(f, N.GHAST, [3413, 3357, 0]);
+    f.player.getLocalNpcs().push(source);
+    await useOn(f, source, I.DRUID_POUCH_2);
+    h.ticks(f, 3);
+    const [ghast] = npcs(f, [N.GHAST_2]);
+    const seen = [];
+    const animate = ghast.performAnimation.bind(ghast), graphic = ghast.performGraphic.bind(ghast);
+    ghast.performAnimation = (animation) => { if (animation.getId() === 1089) seen.push([f.tick, "falls"]); return animate(animation); };
+    ghast.performGraphic = (burst) => { seen.push([f.tick, burst.getId()]); return graphic(burst); };
+    const skills = f.player.getSkillManager(), before = skills.getExperience(core.Skill.PRAYER);
+    if (away) f.player.setLocation(new core.Location(3413 + away, 3357, 0));
+    ghast.getCombat().addDamage(f.player, ghast.getHitpoints());
+    ghast.setHitpoints(0);
+    for (let i = 0; i < 6 && !seen.length; i++) h.tick(f);
+    const fell = seen[0]?.[0];
+    assert.deepEqual(seen, [[fell, "falls"], [fell, 265]]);
+    const lines = f.messages.filter(({ text }) => /Ghasts?(, \d more to kill\.|!)$/.test(text));
+    return { xp: skills.getExperience(core.Skill.PRAYER) - before, stage: h.stage(f), lines: lines.map(({ tick, text }) => [tick - fell, text]) };
+  };
+  const rate = await kill(90);
+  assert.ok(rate.xp > 0);
+  assert.deepEqual([rate.stage, rate.lines], [95, [[0, "That's one Ghast, 2 more to kill."]]]);
+  assert.deepEqual(await kill(95), { xp: rate.xp, stage: 100, lines: [[0, "That's two Ghasts, 1 more to kill."]] });
+  assert.deepEqual(await kill(100), { xp: rate.xp, stage: 105, lines: [[0, "That's all three Ghasts!"]] });
+  assert.deepEqual(await kill(110), { xp: rate.xp, stage: 110, lines: [] });
+  assert.deepEqual(await kill(110, 3), { xp: rate.xp, stage: 110, lines: [] });
+  assert.deepEqual(await kill(110, 4), { xp: 0, stage: 110, lines: [] });
+
+  const recoil = actor(t, { stage: 90, at: [3412, 3357, 0] });
+  recoil.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 3), false);
+  const source = h.spawn(recoil, N.GHAST, [3413, 3357, 0]);
+  recoil.player.getLocalNpcs().push(source);
+  await useOn(recoil, source, I.DRUID_POUCH_2);
+  h.ticks(recoil, 3);
+  const [vis] = npcs(recoil, [N.GHAST_2]);
+  const xpBefore = recoil.player.getSkillManager().getExperience(core.Skill.PRAYER);
+  vis.setHitpoints(0); // no addDamage credit (recoil, Vengeance or poison)
+  h.ticks(recoil, 8);
+  for (const queue = core.World.getRemoveNPCQueue(); queue.length;) core.World.getNpcs().remove(queue.shift()); // as the world's own cycle does
+  assert.equal(vis.isRegistered(), false);
+  assert.equal(recoil.player.getSkillManager().getExperience(core.Skill.PRAYER) - xpBefore, rate.xp);
+  assert.equal(h.stage(recoil), 95);
+  await useOn(recoil, source, I.DRUID_POUCH_2);
+  h.ticks(recoil, 3);
+  assert.equal(npcs(recoil, [N.GHAST_2]).length, 1, "the same invisible source can be revealed again after a killerless death");
+});

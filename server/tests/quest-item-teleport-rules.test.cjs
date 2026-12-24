@@ -89,7 +89,7 @@ const worn = (f, option, clickType) => PM.emitItemAction({
 const prompt = (f) => core.MultiChatboxPrompt.getPending(f.p).options.filter((o) => o !== "Cancel").map((o) => o.replace(/\.$/, ""));
 
 test("Drakan's medallion lists only the destinations the player has, and lands where live OSRS does", async (t) => {
-  // Recordings 396, 403, 1429 (Ver Sinhaza), 396, 411, 1636, 1637 (Darkmeyer), 4269 (Slepe).
+  // Recordings 396, 403, 1429 (Ver Sinhaza), 396, 411, 1636, 1637 (Darkmeyer). Slepe: the Wiki's map pin.
   const f = actor(t, WILDERNESS, MEDALLION());
   use(f, MEDALLION(), "Teleport");
   assert.deepEqual(prompt(f), ["Ver Sinhaza"], "Ver Sinhaza needs no quest; Darkmeyer and Slepe are locked");
@@ -121,13 +121,13 @@ test("a Slepey tablet used on the medallion is used up and unlocks Slepe", async
   assert.deepEqual(prompt(f), ["Ver Sinhaza", "Slepe"]);
   await choose(f, /^Slepe/);
   settle();
-  assert.deepEqual(xy(f), [3166, 7711]);
+  assert.deepEqual([...xy(f), f.p.getLocation().getZ()], [3808, 9700, 1], "the Sanctuary is on plane 1");
 });
 
 test("every medallion landing is a walkable tile", () => {
-  for (const [x, y] of [[3649, 3230], [3592, 3337], [3166, 7711]]) {
+  for (const [x, y, z] of [[3649, 3230, 0], [3592, 3337, 0], [3808, 9700, 1]]) {
     core.RegionManager.loadMapFiles(x, y);
-    assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `${x},${y}`);
+    assert.equal(core.RegionManager.blocked(new core.Location(x, y, z), null), false, `${x},${y},${z}`);
   }
 });
 

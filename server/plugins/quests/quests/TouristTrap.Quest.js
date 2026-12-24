@@ -1,6 +1,7 @@
 const { createCamp } = require("../touristtrap/Camp.TouristTrap");
 const { createAna } = require("../touristtrap/Ana.TouristTrap");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
+const { createCaptain } = require("../touristtrap/Captain.TouristTrap");
 const { createSlave, MALE_SLAVE_NPC_IDS } = require("../touristtrap/Slave.TouristTrap");
 const { createDart } = require("../touristtrap/Dart.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
@@ -51,8 +52,6 @@ function handleDriverAgreement(stageOf, advance, driverId, coinsId, event) {
 
 module.exports = function registerTouristTrapQuest(api) {
   const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
-  const CAPTAIN_KEY_LINE = "The mercenary captain drops a metal key on the floor. You quickly grab the key and add it to your inventory.";
-  const CAPTAIN_KEY_BOX = "The mercenary captain drops a metal key on the floor.<br>You quickly grab the key and add it to your inventory.";
   const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
 
   const IRENA_NPC_IDS = new Set([
@@ -78,7 +77,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const FEMALE_SLAVE_SPOKEN_VARIANT = "overhead-dialogue-when-spoken-to";
   const MINE_GUARD_NPC_IDS = new Set([4660, 4661, 4662, 4663, 4664, 4665, 4666, 4667, 4668, 4669, 4678]);
   const MERCENARY_CAPTAIN_NPC_ID = NpcIdentifiers.MERCENARY_CAPTAIN;
-  const CAPTAIN_ATTACK_ACTION_ID = "elFnbt";
   const MERCENARY_GUARD_NPC_IDS = new Set([4656, 4657, 4658, 4659]);
   const CAPTAIN_SIAD_NPC_ID = NpcIdentifiers.CAPTAIN_SIAD;
   const AL_SHABIM_NPC_ID = NpcIdentifiers.AL_SHABIM;
@@ -563,15 +561,6 @@ module.exports = function registerTouristTrapQuest(api) {
       crossTentDoor(event, event.playing.variant === TENT_EXIT_VARIANT);
       return;
     }
-    if (stepId === CAPTAIN_ATTACK_ACTION_ID) {
-      if (npcId !== MERCENARY_CAPTAIN_NPC_ID || stageOf(player) < Stage.STARTED
-        || !event.npc?.isRegistered?.()) return;
-      event.handled = true;
-      event.end = true;
-      player.getPacketSender().sendInterfaceRemoval();
-      event.npc.getCombat().attack(player);
-      return;
-    }
     if (stepId === GIVE_KEY_MESSAGE_ID) {
       if (!IRENA_NPC_IDS.has(npcId)) return;
       // Ana is out of the barrel and off, which leaves her slot for the key.
@@ -660,22 +649,6 @@ module.exports = function registerTouristTrapQuest(api) {
     return true;
   }
 
-  // Own the automatic reward so its shared drop-table row cannot also leave a ground key.
-  function handleDropContext({ player, npcId, context }) {
-    if (npcId !== MERCENARY_CAPTAIN_NPC_ID || !player || stageOf(player) < Stage.STARTED
-      || !context?.handledItemIds) return;
-    if (held(player, METAL_KEY_ITEM_ID)) {
-      context.handledItemIds.add(METAL_KEY_ITEM_ID);
-    } else if (giveItem(player, METAL_KEY_ITEM_ID)) {
-      context.handledItemIds.add(METAL_KEY_ITEM_ID);
-      // rsprox 235/03792.txt tick 14948 (and the Wiki's Mercenary Captain): the line in chat, then
-      // the same line in an item box (objectbox, 193) showing the key.
-      player.sendMessage(CAPTAIN_KEY_LINE);
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        new ItemStatementDialogue(0, METAL_KEY_ITEM_ID, CAPTAIN_KEY_BOX)));
-    }
-  }
-
   function handleNpcDeath(event) {
     const killer = event?.killer?.isPlayer?.() ? event.killer : null;
     if (!killer) return;
@@ -688,9 +661,6 @@ module.exports = function registerTouristTrapQuest(api) {
       killer.sendMessage("The guard drops a metal key. You pick it up.");
       return;
     }
-    if (event.npcId !== MERCENARY_CAPTAIN_NPC_ID) return;
-    if (stageOf(killer) < Stage.STARTED) return;
-    advance(killer, Stage.METAL_KEY);
   }
 
   const spot = ({ x, y, z }) => [x, y, z];
@@ -1033,6 +1003,7 @@ module.exports = function registerTouristTrapQuest(api) {
     enteredCamp: (player) => { if (stageOf(player) < Stage.SHABIM_TASK) advance(player, Stage.ENTERED_CAMP); },
   });
 
+  const captain = createCaptain(api, { stageOf, advance });
   const slave = createSlave(api, {
     startTranscript, stageOf, advance, succeeds, guards: camp.guards,
     setEscaping: (player, escaping) => { player.setAttribute(ESCAPING_SLAVE_ATTRIBUTE, !escaping); applyVarbits(player); },
@@ -1057,6 +1028,7 @@ module.exports = function registerTouristTrapQuest(api) {
 
   camp.attach();
   ana.attach();
+  captain.attach();
   slave.attach();
   mineDoor.attach();
   dart.attach();
@@ -1075,7 +1047,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDriverAgreement.bind(null, stageOf, advance, MINE_CART_DRIVER_NPC_ID, COINS_ITEM_ID));
   api.onNpcDeath(handleNpcDeath);
-  api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
   api.onObjectInteraction("Bookcase", { Search: searchBookcase });
   api.onObjectInteraction("Chest", { Open: openChest });

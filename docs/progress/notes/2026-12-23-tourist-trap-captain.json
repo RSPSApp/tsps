@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the Mercenary Captain's stage directions are boxes, and his key and stage come as he falls, also for a ring of recoil's kill (rsprox.com recording c4d5249a (rev 243) ticks 14595-14734; the Wiki's quest page). Verified by server/tests/tourist-trap-captain-key.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Captain.TouristTrap.js",
+    "server/tests/tourist-trap-captain-key.test.cjs"
+  ]
+}

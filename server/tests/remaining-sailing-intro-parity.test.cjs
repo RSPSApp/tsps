@@ -394,13 +394,17 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     const ship = StaticShips.all()[0];
     const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
       step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
-    briefing.before(); briefing.after();
+    briefing.before();
     assert.equal(quest.getStage(h.player), 8);
-    assert.deepEqual(steps(), [1], 'helm step after the briefing');
+    assert.deepEqual(steps(), []);
+    h.tickOnce();
+    assert.deepEqual(steps(), [1], 'the helm step a tick after the line shows (rsprox 243 ticks 609-610)');
     assert.deepEqual(h.hints.at(-1), [new h.core.Location(ship.boat.deckBaseX + 4, ship.boat.deckBaseY + 5, 0), 3, 70, 0], 'arrow west of the helm');
     clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
     assert.equal(quest.getStage(h.player), 10);
-    assert.deepEqual(says(), ['Anne|We need to be going south.']);
+    assert.deepEqual(says(), [], 'not on the tick the wheel is taken');
+    h.tickOnce();
+    assert.deepEqual(says(), ['Anne|We need to be going south.'], 'a tick later (rsprox 243 ticks 615-616)');
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.deepEqual(steps(), [1, 2, 3], 'heading, then stop-the-boat once the sails are set');
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
@@ -417,7 +421,8 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     assert.equal(quest.getStage(h.player), 10, 'still sailing until the player stops');
     h.api.emitCustomEvent('sailing:set-supplied-sails', { player: h.player, boat: ship.boat, mode: 'stop', accepted: false });
     assert.equal(quest.getStage(h.player), 12, 'live arrives six tiles short of the wreck root, on the stop');
-    assert.equal(steps().at(-1), 0);
+    h.tickOnce();
+    assert.equal(steps().at(-1), 0, 'the step goes a tick after the stop (rsprox 243 ticks 729-730)');
     h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: '*sigh*', pages: [{ page: 'Pandemonium', variants: ['reaching-the-salvaging-point'] }] }).before?.();
     assert.equal(quest.getStage(h.player), 14);
     assert.equal(steps().at(-1), 7, 'the hook step');
@@ -436,8 +441,9 @@ function underWay(h, quest) {
   const ship = StaticShips.all()[0];
   const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
     step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
-  briefing.before(); briefing.after();
+  briefing.before();
   clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
+  h.tickOnce(); // the crew's heading and its step
   clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
   assert.equal(quest.getStage(h.player), 10);
   return ship;
@@ -1517,6 +1523,7 @@ test('Pandemonium arrives however the ship stops beside the wreck', () => {
       stop(h);
       assert.equal(quest.getStage(h.player), 12, name);
       assert.ok(lines.includes(ARRIVAL_LINE), `${name}: the crew explain the salvaging`);
+      h.tickOnce();
       assert.equal(steps().at(-1), 0, name);
       assert.equal(h.varbits.get(18315), 1, name);
     } finally {
@@ -1537,6 +1544,7 @@ test('Pandemonium letting go of the helm short of the wreck points back at it, a
     assert.equal(steps().at(-1), 1, 'the helm step');
     clickHelm(h);
     assert.equal(ship.boat.helmPlayerId, h.player.getIndex());
+    h.tickOnce();
     assert.equal(steps().at(-1), 2);
     clickSails(h, 'Set');
     sailTo(ship, 3030, 3047);

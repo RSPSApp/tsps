@@ -856,6 +856,14 @@ module.exports = function registerPandemoniumQuest(api) {
     return tutorialScenes.get(player) ?? null;
   }
 
+  /** Still on this ship: what a timer aboard asks before it does anything. */
+  function onShip(player, scene) {
+    const at = player.getLocation();
+    // The deck lets go of someone moved off it only later in the tick, so their tile answers.
+    return tutorialScene(player) === scene && settled(player) && StaticShips.isAboard(player, scene.staticShip)
+      && scene.boat.containsDeckTile(at.getX(), at.getY());
+  }
+
   function tutorialPartIds(scene, part) {
     const spec = scene && BoatManager.getSpec(scene.boat);
     return new Set((spec?.locs ?? []).filter((loc) => loc.part === part).map((loc) => loc.id));
@@ -1131,6 +1139,11 @@ module.exports = function registerPandemoniumQuest(api) {
         && event.text.endsWith(BOARDING_DONE_LINE)
         && pages.some(({ page, variants }) => page === PAGE && variants?.includes(WILL_ABOARD_VARIANT))) {
         quest.setStage(player, STAGE_SAILING);
+        // The step comes while the line still shows (rsprox.com ef724086e59c45818cc3bb4adb258ec6 ticks 609-610).
+        Scenes.later(player, 1, () => {
+          if (!onShip(player, scene) || scene.atHelm || quest.getStage(player) !== STAGE_SAILING) return;
+          introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
+        });
       }
     };
   }
@@ -1455,15 +1468,6 @@ module.exports = function registerPandemoniumQuest(api) {
     });
     if ((npcId === WILL_NPC_ID || npcId === ANNE_NPC_ID) && text.includes(INTERVIEW_DONE_LINE)) {
       advance([STAGE_STARTED], STAGE_INTERVIEW_DONE);
-    } else if (speaker === "Anne" && text.endsWith(BOARDING_DONE_LINE) && variants.includes(WILL_ABOARD_VARIANT)) {
-      const previous = event.after;
-      event.after = () => {
-        previous?.();
-        const scene = tutorialScene(player);
-        if (scene && quest.getStage(player) === STAGE_SAILING && !scene.atHelm) {
-          introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
-        }
-      };
     } else if (text === SIGH_LINE && stage === STAGE_ARRIVED && variants.includes(WILL_ARRIVAL_VARIANT)) {
       advance([STAGE_ARRIVED], STAGE_SALVAGE_READY, () => {
         const scene = tutorialScene(player);
@@ -1988,8 +1992,13 @@ module.exports = function registerPandemoniumQuest(api) {
     if (stage === STAGE_SAILING) quest.setStage(player, STAGE_SAIL_ACCEPTED);
     Scenes.cancel(player);
     Scenes.closeFade(player);
-    sayHeading(player, scene);
-    introHint(player, HINT.HEADING);
+    // The crew speak up a tick after the wheel is taken (rsprox.com ef724086e59c45818cc3bb4adb258ec6 ticks 615-616).
+    Scenes.later(player, 1, () => {
+      if (!onShip(player, scene) || scene.boat.helmPlayerId !== player.getIndex() || scene.arrived) return;
+      sayHeading(player, scene);
+      // Sails set in the same tick have shown their own step already.
+      if (scene.boat.moveMode === sailingContent.MOVE_MODE.STOPPED) introHint(player, HINT.HEADING);
+    });
   }
 
   /** Observe an accepted canonical mode change; repeated inputs never restart a voyage. */
@@ -2085,7 +2094,10 @@ module.exports = function registerPandemoniumQuest(api) {
     scene.boat.velocity = 0;
     quest.setStage(player, STAGE_ARRIVED);
     player.getPacketSender().sendVarbit(VARBIT_REACHED_WRECK, 1);
-    introHint(player, HINT.HIDDEN);
+    // Ticks 729-730.
+    Scenes.later(player, 1, () => {
+      if (onShip(player, scene) && quest.getStage(player) === STAGE_ARRIVED) introHint(player, HINT.HIDDEN);
+    });
     explainSalvaging(player);
   }
 

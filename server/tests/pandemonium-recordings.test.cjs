@@ -684,3 +684,103 @@ test("the crew's ship plays its own songs, on into the salvage", async (t) => {
   h.ticks(g, 2);
   assert.ok(["Honkytonky Sea Shanty 2", "Yo Ho Ho!"].includes(Music.tracks().find((track) => track.id === g.songs[2][1]).name));
 });
+
+// t609-612: stage 8 with Anne's last line, the helm step (627, 1) a tick later, before the player continues at 612.
+test("the helm step comes a tick after the briefing's last line shows", async (t) => {
+  const f = actor(t, { stage: 6 });
+  const steps = introSteps(f);
+  await talk(f, own(f, ABOARD_WILL));
+  await read(f, { done: () => h.stage(f) === 8 });
+  const shown = f.tick;
+  assert.deepEqual(steps, []);
+  h.tick(f);
+  assert.deepEqual(steps, [[shown + 1, 1]]);
+  assert.match(h.shown(f).text, /Take the helm when ready\.$/);
+});
+
+// t615-616: the stage at once, Will's or Anne's line and the HUD's next step (script 627, 2) a tick later.
+// t729-730: the stage at once, the HUD's step 0 a tick later.
+test("the crew's heading and the HUD come a tick after the helm is taken, and the HUD goes a tick after the stop", async (t) => {
+  const f = actor(t, { stage: 8 });
+  const steps = introSteps(f);
+  const { boat, spec } = ship(f);
+  const operate = async (part, option) => {
+    const loc = spec.locs.find((entry) => entry.part === part);
+    const clickType = core.ObjectDefinition.forPlayer(loc.id, f.player).getActions().indexOf(option) + 1;
+    await h.dispatch(f, { type: "object_option", id: loc.id, x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, clickType });
+  };
+  await operate("helm", "Navigate");
+  for (let i = 0; i < 10 && h.stage(f) !== 10; i++) h.tick(f);
+  const taken = f.tick;
+  const crew = () => f.messages.filter(({ text }) => /going|head|wreck should/.test(text));
+  assert.deepEqual([h.stage(f), crew().length], [10, 0]);
+  h.tick(f);
+  assert.deepEqual(crew().map(({ tick }) => tick), [taken + 1]);
+  assert.deepEqual(steps.at(-1), [taken + 1, 2]);
+
+  const sail = () => { h.tick(f); core.BoatManager.tick(); };
+  await operate("sails", "Set");
+  for (let i = 0; i < 8; i++) sail();
+  assert.equal(boat.moveMode, 2);
+  boat.fineX = 3032 * 128; boat.fineY = 3039 * 128 + 96; // one of the recordings' stops
+  boat.moveMode = 0;
+  for (let i = 0; i < 5 && h.stage(f) !== 12; i++) sail();
+  const stopped = f.tick;
+  assert.equal(h.stage(f), 12);
+  assert.notEqual(steps.at(-1)[1], 0);
+  sail();
+  assert.deepEqual(steps.at(-1), [stopped + 1, 0]);
+});
+
+/** Operates a part of the tutorial ship as the client does, up to the tick it is accepted. */
+async function operate(f, part, option) {
+  const { boat, spec } = ship(f), loc = spec.locs.find((entry) => entry.part === part);
+  const clickType = core.ObjectDefinition.forPlayer(loc.id, f.player).getActions().indexOf(option) + 1;
+  await f.connection.dispatch([{ type: "object_option", id: loc.id, x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, clickType }]);
+}
+const crewCalls = (f) => f.messages.filter(({ text }) => /We need to be going|You need to head|The wreck should be/.test(text)).length;
+
+// Ours: no public recording leaves the ship or the helm on these ticks.
+for (const [name, leave, calls, step] of [
+  ["sails set in the same tick", (f) => h.PM.emitCustomEvent("sailing:set-supplied-sails", { player: f.player, boat: ship(f).boat, mode: "full" }), 1, 3],
+  ["the helm let go", (f) => h.PM.emitCustomEvent("sailing:leave-helm", { player: f.player, boat: ship(f).boat }), 0, null],
+  ["a death", (f) => die(f), 0, null],
+  ["a teleport", (f) => f.player.moveTo(new core.Location(...LUMBRIDGE)), 0, null],
+]) {
+  test(`${name} on the tick the helm is taken: no stale step and no call`, async (t) => {
+    const f = actor(t, { stage: 8 });
+    const steps = introSteps(f);
+    await operate(f, "helm", "Navigate");
+    for (let i = 0; i < 10 && h.stage(f) !== 10; i++) h.tick(f);
+    const before = crewCalls(f), from = steps.length;
+    leave(f);
+    h.tick(f);
+    assert.equal(crewCalls(f) - before, calls);
+    assert.deepEqual(steps.slice(from).map(([, shown]) => shown), step === null ? [] : [step]);
+  });
+}
+for (const [name, leave] of [["a death", (f) => die(f)], ["a teleport", (f) => f.player.moveTo(new core.Location(...LUMBRIDGE))]]) {
+  test(`${name} on the tick of the briefing's last line, or of the stop: no step after it`, async (t) => {
+    const f = actor(t, { stage: 6 });
+    const steps = introSteps(f);
+    await talk(f, own(f, ABOARD_WILL));
+    await read(f, { done: () => h.stage(f) === 8 });
+    leave(f);
+    h.tick(f);
+    assert.deepEqual(steps, []);
+
+    const g = actor(t, { stage: 10 });
+    await operate(g, "helm", "Navigate");
+    for (let i = 0; i < 5; i++) h.tick(g);
+    h.PM.emitCustomEvent("sailing:set-supplied-sails", { player: g.player, boat: ship(g).boat, mode: "full" });
+    const { boat } = ship(g), shown = introSteps(g);
+    boat.fineX = 3032 * 128; boat.fineY = 3039 * 128 + 96;
+    boat.moveMode = 0;
+    for (let i = 0; i < 5 && h.stage(g) !== 12; i++) { h.tick(g); core.BoatManager.tick(); }
+    assert.equal(h.stage(g), 12);
+    shown.length = 0;
+    leave(g);
+    h.tick(g);
+    assert.deepEqual(shown, []);
+  });
+}

@@ -52,6 +52,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The docking-point box had no camera.
 - **fixed** Jim sent a player who already had a hammer and saw to the crates.
 - **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
+- **fixed** The helm step waited for the player to continue, and the crew's first heading and two HUD steps came a tick
+  early. None of them comes any more to a player who has left the helm or the ship, or is dying (ours; no public
+  recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
@@ -145,8 +148,9 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   some salvaging".
 - **Older decks**: rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
 - **Intro HUD**: interface 345 on overlay_hud, opened on boarding (and at the shipyard), closed at
-  Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm, 2 heading, 3 stop
-  (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 at arrival,
+  Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm (a tick after the
+  briefing's last line shows), 2 heading (with the crew's first line, a tick after the helm is taken), 3 stop
+  (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 a tick after the arrival,
   7 hook, then at the shipyard 8 saws, 9 hammers, 10 gangplank, 11 hotspot, -1 once built.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,

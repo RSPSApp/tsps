@@ -33,7 +33,8 @@ async function inspectReturn(f) {
   assert.equal(busy(f), 1);
 }
 
-const busy = (f) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 12393).at(-1)?.args[1];
+const varbit = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).at(-1)?.args[1];
+const busy = (f) => varbit(f, 12393);
 const tile = (at) => [at.getX(), at.getY()];
 
 test("after the research notes the crates lead straight to Fullore", async (t) => {
@@ -55,10 +56,44 @@ test("after the research notes the crates lead straight to Fullore", async (t) =
   assert.equal(h.stage(f), 106);
   assert.deepEqual(descentMessages(f), [[h.core.ChatType.SPAM, "You climb through the hidden trapdoor."]]);
   assert.deepEqual(h.shown(f), { who: "Commander Fullore", text: "You're back.", npcId: 10923 });
-  await h.converse(f, async () => {});
+  await reachFuneral(f);
+  for (let i = 0; i < 40 && h.shown(f)?.text !== "You too."; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "You too.");
+  assert.equal(varbit(f, 542), 1);
+  assert.equal(busy(f), 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  await h.continueLine(f);
+  if (h.stage(f) === 108) h.tick(f);
   assert.equal(h.stage(f), 110);
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f.player.getLocation()), [1273, 3760]);
+  assert.equal(varbit(f, 542), 0);
+  assert.equal(busy(f), 1);
+  h.ticks(f, 3);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(busy(f), 0);
+});
+
+async function reachFuneral(f) {
+  for (let i = 0; i < 50 && h.stage(f) === 106; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 108);
+  h.ticks(f, 2);
+  assert.deepEqual(tile(f.player.getLocation()), [1274, 3760]);
+  h.ticks(f, 34);
+  assert.match(h.shown(f)?.text, /^Back when I was a girl/);
+}
+
+test("interrupting the funeral leaves the return available", async (t) => {
+  const f = actor(t, 106);
+  await inspectReturn(f);
+  h.ticks(f, 10);
+  await reachFuneral(f);
+  f.player.getDialogueManager().reset();
+  h.ticks(f, 6);
+  assert.equal(h.stage(f), 108);
+  assert.equal(busy(f), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual(tile(f.player.getLocation()), [1274, 3760]);
 });
 
 test("leaving the return scene cancels the walk and restores controls", async (t) => {

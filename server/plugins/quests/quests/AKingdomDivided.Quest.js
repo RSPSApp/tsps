@@ -106,9 +106,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
-  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { cinematicState, createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   const VARBIT_BUSY = 12393;
+  const FUNERAL_ACTION = "WVk15p";
+  const FUNERAL_END = "tWEgbY";
   const FULLORE_RETURN = "fullore-return";
   const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
 
@@ -180,6 +182,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_KNOCKED_OUT = 102;
   const STAGE_TABLE = 104;
   const STAGE_NOTES_READ = 106;
+  const STAGE_FUNERAL = 108;
   const STAGE_HOUSES = 110;
   const STAGE_LOOKOUT = 119;
   const STAGE_MEETING = 122;
@@ -1588,7 +1591,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
           give(player, RESEARCH_NOTES_ITEM_ID, 1, "You take a research note from the table.");
         }
         return;
-      case "WVk15p": // funeral cutscene begins
+      case FUNERAL_END:
+      case FUNERAL_ACTION: // funeral cutscene begins
+        if (returningToFullore(player)) {
+          Scenes.get(player).completedAction = stepId;
+          return;
+        }
+        if (stepId === FUNERAL_END) return;
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
         quest.setStage(player, STAGE_HOUSES);
         player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
@@ -2012,12 +2021,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
         Scenes.closeFade(player);
         const sender = player.getPacketSender();
         sender.sendVarbit(VARBIT_BUSY, 0);
-        // The funeral continues the same transcript. Only close the chat on interruption.
-        if (stageOf(player) < STAGE_HOUSES) {
-          const chat = sender.getChatboxGroupId();
-          if (chat >= 0) sender.closeInterface(chat);
-          player.getDialogueManager().reset();
-        }
+        const chat = sender.getChatboxGroupId();
+        if (chat >= 0) sender.closeInterface(chat);
+        player.getDialogueManager().reset();
       },
     });
     player.getPacketSender().sendVarbit(VARBIT_BUSY, 1).sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
@@ -2043,14 +2049,63 @@ module.exports = function registerAKingdomDividedQuest(api) {
       queue.reset().setBlockMovement(true);
       Scenes.face(player, [1188, 10263]);
     });
-    Scenes.later(scene, 10, () => {
-      play(player, fullore, variant);
-      function waitForFuneral() {
-        if (stageOf(player) >= STAGE_HOUSES || !Scenes.chatOpen(player)) Scenes.end(player, false);
-        else Scenes.later(scene, 1, waitForFuneral);
+    // Keep the two halves of the transcript on their own maps. The player chooses when to continue.
+    function talk(outside, next) {
+      const endAction = outside ? FUNERAL_END : FUNERAL_ACTION;
+      const started = play(player, fullore, variant, PAGE, (steps) => {
+        const at = steps.findIndex((step) => step.id === FUNERAL_ACTION);
+        if (at < 0) return [];
+        return outside ? steps.slice(at + 1) : steps.slice(0, at + 1);
+      });
+      if (!started) return Scenes.end(player, false);
+      const manager = player.getDialogueManager();
+      const owner = manager.getOwner();
+      function waitForClose() {
+        if (scene.completedAction === endAction) next();
+        else if (manager.isActive() && manager.getOwner() === owner) Scenes.later(scene, 1, waitForClose);
+        else Scenes.end(player, false);
       }
-      Scenes.later(scene, 1, waitForFuneral);
-    });
+      Scenes.later(scene, 1, waitForClose);
+    }
+    Scenes.later(scene, 10, () => talk(false, funeral));
+
+    // The grave is outside the shack. Both face it until the conversation ends (ticks 8523-8656).
+    function funeral() {
+      quest.setStage(player, STAGE_FUNERAL);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        Scenes.place(player, [1274, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        Scenes.actor(scene, fullore, [1272, 3760, 0], [1273, 3762]);
+      });
+      Scenes.later(scene, 3, () => {
+        Scenes.camera(player, [1273, 3763, 230], [1273, 3774, 130]);
+        Scenes.camera(player, [1273, 3756, 230], [1273, 3774, 130], { rate: 1, rate2: 0 });
+      });
+      Scenes.later(scene, 7, () => Scenes.fade(player, false, 110));
+      Scenes.later(scene, 36, () => talk(true, leave));
+    }
+
+    // The last Continue starts the fade. Two ticks to the exit and another three to release (8656-8661).
+    function leave() {
+      player.setAttribute(FUNERAL_ATTRIBUTE, 1);
+      quest.setStage(player, STAGE_HOUSES);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        cinematicState(player, false);
+        Scenes.place(player, [1273, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        player.getPacketSender().sendCameraReset();
+      });
+      Scenes.later(scene, 5, () => {
+        Scenes.end(player, false);
+        Scenes.fade(player, false);
+      });
+    }
   }
 
   function openTempleDoor(player) {

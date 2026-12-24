@@ -614,6 +614,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SwampDecay` | SwampDecay | areas | yes | Mort Myre's swamp decay: every two minutes in the swamp, 1-3 damage unless a blessed sickle or the Rod of Ivandis wards it off. (members only) |
 | `TaskOnlySlayerRooms` | TaskOnlySlayerRooms | areas | yes | Stops anyone without the right Slayer task from attacking the kurasks, skeletal wyverns and metal dragons kept for tasks, with each room's guard warning them off. (members only) |
 | `TaverleyDungeon` | TaverleyDungeon | areas | yes | Taverley Dungeon's key doors, dusty key, animated suits of armour and Slieve's task-only black-dragon lair. (members only) |
+| `TempleOfLight` | TempleOfLight | areas | yes | The Temple of Light: the beam across its entrance walks players through. (members only) |
 | `TempleOfMarimbo` | TempleOfMarimbo | areas | yes | The Temple of Marimbo Dungeon's locked room: its bamboo door lets players who have completed the hard Western Provinces Diary in, and everyone out. (members only) |
 | `Trollheim` | Trollheim | areas | yes | Holds Trollheim's thrower trolls in place while they throw rocks at players passing below their ledge. (members only) |
 | `TutorialIsland` | TutorialIsland | areas | yes | The Tutorial Island onboarding for new players: guided steps, starter items and the route to Lumbridge. |

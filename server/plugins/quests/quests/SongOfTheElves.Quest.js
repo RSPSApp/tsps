@@ -2100,7 +2100,9 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.stepId === "H43Lmv") return wearingDisguise(event.player);
     if (event.stepId === "H5jIPU") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) >= 5;
     if (event.stepId === "bQLjI3") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 5;
-    if (event.stepId === "kiR0oJ") return hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    if (event.stepId === "kiR0oJ") {
+      return event.player.getAttribute(TABARD_PAID) === true || hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    }
     if (event.stepId === "Ne_wSN") {
       return event.player.getInventory().getAmount(ItemIdentifiers.CLEAR_LIQUID) > 0 ||
         event.player.getInventory().getAmount(SULPHURIC_ACID) > 0;

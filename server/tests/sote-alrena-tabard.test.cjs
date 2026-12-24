@@ -132,17 +132,33 @@ test('progress changes as each disguise line appears, even when closed there (rs
   assert.ok(PlayerSave.persistentAttributeKeys.has(TABARD_PROGRESS), 'kept over a logout');
 });
 
-test('an owed tabard survives a full inventory and is delivered once a slot is free', async (t) => {
+async function payForTabard(t) {
   const I = c.ItemIdentifiers;
-  const f = fixture(t, { [I.SILK]: 14, [I.PURPLE_DYE]: 14 });
+  const f = fixture(t, { [I.SILK]: 1, [I.PURPLE_DYE]: 1 });
   f.player.setAttribute('quest.song_of_the_elves.stage', 20);
   f.player.setAttribute(BRIEFED, true);
   assert.equal(startTranscript(api, f.player, alrena, 'Song of the Elves', 'making-a-knightly-disguise-talking-to-alrena'), true);
   for (let n = 0; n < 15 && !text(f)?.includes('Here you go, one tabard'); n++) await resume(f);
   assert.match(text(f), /Here you go, one tabard/);
   assert.equal(f.player.getAttribute(TABARD_PROGRESS), 14);
-  f.player.getInventory().adds(I.SILK, 1);
-  f.player.getInventory().adds(I.PURPLE_DYE, 1);
+  assert.equal(f.player.getAttribute(TABARD_PAID), true);
+  assert.equal(f.player.getInventory().getFreeSlots(), 28);
+  return f;
+}
+
+test('closing after paying with the last silk and dye still allows collection', async (t) => {
+  const f = await payForTabard(t);
+  f.player.closeInterruptibleInterfaces();
+  await talk(f);
+  assert.equal(tabards(f), 1);
+  assert.equal(f.player.getAttribute(TABARD_PAID), false);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 16);
+});
+
+test('an owed tabard survives a full inventory and is delivered once a slot is free', async (t) => {
+  const I = c.ItemIdentifiers;
+  const f = await payForTabard(t);
+  f.player.getInventory().adds(I.SILK, 28);
   await resume(f);
   assert.equal(tabards(f), 0);
   assert.equal(f.player.getAttribute(TABARD_PAID), true);
@@ -156,8 +172,7 @@ test('an owed tabard survives a full inventory and is delivered once a slot is f
   f.player.getInventory().deleteNumber(I.SILK, 1);
   await talk(f);
   assert.equal(tabards(f), 1);
-  assert.equal(f.player.getInventory().getAmount(I.SILK), 13);
-  assert.equal(f.player.getInventory().getAmount(I.PURPLE_DYE), 14);
+  assert.equal(f.player.getInventory().getAmount(I.SILK), 27);
   assert.equal(f.player.getAttribute(TABARD_PAID), false);
   assert.equal(f.player.getAttribute(TABARD_PROGRESS), 16);
 });

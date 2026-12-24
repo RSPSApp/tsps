@@ -80,8 +80,8 @@ function interactObjectName(event) {
  * Staircases are walked, not climbed: live sends no animation for any of them, only the
  * teleport, on the tick a ladder would start its climb animation (rsprox captures: Varrock,
  * Falador, Civitas, Keldagrim, Paterdomus and Dark Wizards' Tower staircases, e.g. local
- * 1001607, 1001580, 1002048, 1002089). Steps are walked too (rsprox 3013, 3250, 331 and 75).
- * Ladders, trapdoors and ropes keep the climb.
+ * 1001607, 1001580, 1002048, 1002089). Steps are walked too (rsprox 3013, 3250 and 331, and 75
+ * from a Leagues V world). Ladders, trapdoors and ropes keep the climb.
  */
 function isStaircase(name) {
   return typeof name === "string" && /stair|^steps$/i.test(name);

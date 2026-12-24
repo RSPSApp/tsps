@@ -45913,10 +45913,10 @@
         {
           "name": "Clan Wars",
           "tasks": [
-            "in-progress",
-            "in-progress",
-            "in-progress",
-            "in-progress"
+            "done",
+            "done",
+            "done",
+            "done"
           ],
           "plugin": {
             "name": "ClanWars",
@@ -46014,7 +46014,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Clan Wars core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record one team battle through the Challenge portal in RSProx, from the challenge to the lobby again: every chat message, where both sides land and are jailed, a King of the Hill hill with its rate, watching by portal, and ammunition, skull and charges before and after."
               ]
             },
             "aspects": [

@@ -976,7 +976,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ToxicStaffOfTheDead` | ToxicStaffOfTheDead | items | yes | Charges the Toxic staff of the dead with Zulrah's scales, drains scales in combat and gives its hits a chance to envenom the target. (members only) |
 | `TransformationRings` | TransformationRings | items | yes | Lets the Easter, Crate, Snowman and Ring of 3rd Age style rings morph the wearer into NPC forms, with an Unmorph option and choice menus. |
 | `Trident` | Trident | items | yes | Adds the tridents of the seas and the swamp, with charging, uncharging, powered-staff casting and the swamp trident's chance to venom. (members only) |
-| `TumekensShadow` | TumekensShadow | items | yes | Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and cannot be used on players. (members only) |
+| `TumekensShadow` | TumekensShadow | items | yes | Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames. (members only) |
 | `TwinflameStaff` | TwinflameStaff | items | yes | Twinflame staff: casts at speed 6, autocasts the spell of the target's elemental weakness instead, and fires a second spell for 40% of each elemental spell's damage. (members only) |
 | `TwistedBow` | TwistedBow | items | yes | Gives the twisted bow its accuracy and damage scaling from the target's Magic level, with a higher cap inside Chambers of Xeric. (members only) |
 | `TwistedRelicHunterCane` | TwistedRelicHunterCane | items | yes | The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn, and refused in combat. (members only) |
@@ -1183,7 +1183,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Altars` | Altars | objects | yes | Altar actions: pray to restore Prayer points, switch spellbooks at Ancient, Lunar and Dark altars, the Chaos, Nature, Guthix and Occult altars, and the Darkmeyer statue's blood sacrifice. |
 | `BananaTree` | BananaTree | objects | yes | Wild banana trees on Musa Point and Ape Atoll: Pick takes a banana and empties the tree stage by stage, regrowing after five minutes. |
 | `BankBooths` | BankBooths | objects | yes | Opens the bank from bank booths, bank chests and Banker NPCs, and handles the bank tab and settings buttons. |
-| `BankDepositBooth` | BankDepositBooth | objects | yes | Opens the bank deposit box from the Deposit option and handles its deposit buttons and items used on it. |
+| `BankDepositBooth` | BankDepositBooth | objects | yes | Opens the bank deposit box from the Deposit option of a deposit box, Zul-Andra's chest and the Trahaearn mine's cart, and handles its deposit buttons and items used on it. |
 | `BeautifulScenery` | BeautifulScenery | objects | yes | Lets players admire the Auburn Valley's beautiful scenery (sitting down to it). (members only) |
 | `BerryBushes` | BerryBushes | objects | yes | Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and bushes regrow one berry at a time. |
 | `BirdBath` | BirdBath | objects | yes | Lets players drink from Civitas illa Fortis' bird baths, with the transcript's four random outcomes. (members only) |
@@ -1267,7 +1267,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TreasureTrails` | TreasureTrails | treasuretrails | yes | Clue scroll treasure trails: clue steps, caskets, STASH units, puzzle boxes, skill and light clues, Falo, hot-cold devices and Watson. (members only) |
 | `AldarinNest` | AldarinNest | world | yes | The nice nest on top of the Aldarin windmill: leave one item in it, and some are swapped on logout. (members only) |
 | `ArceuusLibrary` | ArceuusLibrary | world | yes | Arceuus Library: customers Sam, Professor Gracklebone and Villia request books, shelves are searched for the rotating layout, and the book is handed in. (members only) |
-| `AttackDummies` | AttackDummies | world | yes | Lets players Attack training dummies: plays the hit and defend animations and gives Attack XP up to level 7, with a message on ranged attacks. |
+| `AttackDummies` | AttackDummies | world | yes | Lets players Attack training dummies: plays the hit and defend animations and gives Attack XP up to level 7, or for the first six hits at the Combat Training Camp, with a message on ranged attacks. |
 | `BalloonTransport` | BalloonTransport | world | yes | Balloon transport after Enlightened Journey: Auguste's balloon map, trips between Entrana, Taverley, Varrock, Castle Wars and others, and shared log storage. (members only) |
 | `BarnabyFerry` | BarnabyFerry | world | yes | Captain Barnaby's ferry from the Ardougne, Brimhaven and Rimmington docks, with his dialogue and a fade between ports. (members only) |
 | `Bellshroom` | Bellshroom | world | yes | Fossil Island's Tar Swamp Bellshroom: Investigate, and breadcrumbs used on it swallow the player into Charles Charlington's clearing, where searching Charles gives the Archaeologist's diary. (members only) |

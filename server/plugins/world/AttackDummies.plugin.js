@@ -1,7 +1,8 @@
 /**
  * The dummies you Attack (data/attack-dummies.json; Wiki Dummy): a hit with the weapon's attack
  * animation and the dummy's defend, as recordings 237/01098 and 230/02965 play Civitas's. Up to
- * level 7 a hit gives the dummy's Attack experience; from 8 there is nothing more to learn.
+ * level 7 a hit gives the dummy's Attack experience; from 8 there is nothing more to learn. The Combat
+ * Training Camp's teach with six hits in all instead; the message after them is ours, the others'.
  */
 const fs = require("fs");
 const path = require("path");
@@ -9,6 +10,8 @@ const path = require("path");
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, "data", "attack-dummies.json"), "utf8"));
 /** The tick a player last hit a dummy: one hit per `hitTicks` however fast the clicks come. */
 const lastHit = new WeakMap();
+/** How many of the Combat Training Camp's hits that teach a player has made (saved). */
+const CAMP_HITS_ATTRIBUTE = "attack-dummies:camp-hits";
 /** Players near enough to see the dummy move. */
 const VIEW_DISTANCE = 15;
 
@@ -41,21 +44,24 @@ function hit({ player, object, objectId }) {
     }
   });
   if (!(dummy.experience > 0)) return true;
-  if (player.getSkillManager().getMaxLevel(Skill.ATTACK) > data.maxLevel) {
+  const campHits = Number(player.getAttribute(CAMP_HITS_ATTRIBUTE)) || 0;
+  if (dummy.hits ? campHits >= dummy.hits : player.getSkillManager().getMaxLevel(Skill.ATTACK) > data.maxLevel) {
     player.sendMessage(data.messages.learned);
     return true;
   }
+  if (dummy.hits) player.setAttribute(CAMP_HITS_ATTRIBUTE, campHits + 1);
   player.getSkillManager().addExperiences(Skill.ATTACK, dummy.experience);
   return true;
 }
 
 module.exports = {
   name: "AttackDummies",
-  description: "Lets players Attack training dummies: plays the hit and defend animations and gives Attack XP up to level 7, with a message on ranged attacks.",
+  description: "Lets players Attack training dummies: plays the hit and defend animations and gives Attack XP up to level 7, or for the first six hits at the Combat Training Camp, with a message on ranged attacks.",
   register(api) {
     core = api.core;
     pluginApi = api;
-    api.onObjectInteraction("Dummy", { Attack: hit });
+    api.persistAttribute(CAMP_HITS_ATTRIBUTE, 0);
+    api.onObjectInteraction("Dummy", { Attack: hit, Hit: hit });
   },
 };
 

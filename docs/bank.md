@@ -67,6 +67,12 @@ Not in the captures, so these follow the Wiki transcript or are guesses:
 - The capture also raises `tracking_coins_lost` (varp 4513) by the price. This server doesn't
   track that, so it isn't sent.
 
+## Deposit boxes with another name
+
+Zul-Andra's chest (`snakeboss_bankchest`, 2196,3051; Wiki, oldid=14703191) and the Trahaearn mine's mine cart
+(`prif_mine_wall_deposit`, 3308,12442; Wiki, oldid=15330048) work as a bank deposit box: Deposit opens it, and an item can be used on
+them (`server/plugins/objects/BankDepositBooth.plugin.js`). I found neither on rsprox.net or rsprox.com (searched for the objects).
+
 ## The Bank PIN's rules
 
 `plugins/interface/bankpin/`, tests in `server/tests/bank-pin.test.cjs`:

@@ -7,6 +7,9 @@ let pluginApi;
 /** The can-bank check's source for a deposit box (the Bank PIN, for one, lets these through). */
 const DEPOSIT_BOX_SOURCE = "deposit-box";
 
+/** Deposit boxes that aren't called one: Zul-Andra's chest and the Trahaearn mine's cart (Wiki, oldid=14703191 and 15330048). */
+const OTHER_BOXES = ["snakeboss_bankchest", "prif_mine_wall_deposit"];
+
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
 const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
 const MAIN_MODAL = (161 << 16) | 16;
@@ -165,7 +168,16 @@ function handleDepositButton(player, button) {
   return false;
 }
 
+function isOtherBox(objectId) {
+  return OTHER_BOXES.some((name) => pluginApi.core.CacheDefinitions.getLocId(name) === objectId);
+}
+
+function openOtherBox(event) {
+  return isOtherBox(event.objectId) ? openDepositBox(event) : false;
+}
+
 function isDepositBooth(event) {
+  if (isOtherBox(event.object?.getId?.())) return true;
   const name = event.object?.getDefinition?.()?.getName?.();
   return typeof name === "string" && name.trim().toLowerCase() === "bank deposit box";
 }
@@ -200,11 +212,13 @@ function openDepositBox({ player, source }) {
 
 module.exports = {
   name: "BankDepositBooth",
-  description: "Opens the bank deposit box from the Deposit option and handles its deposit buttons and items used on it.",
+  description: "Opens the bank deposit box from the Deposit option of a deposit box, Zul-Andra's chest and the Trahaearn mine's cart, and handles its deposit buttons and items used on it.",
   register(api) {
     pluginApi = api;
     api.onObjectInteraction("Bank deposit box", { Deposit: openDepositBox });
     api.onObjectInteraction("Bank Deposit Box", { Deposit: openDepositBox });
+    api.onObjectInteraction("Chest", { Deposit: openOtherBox });
+    api.onObjectInteraction("Mine cart", { Deposit: openOtherBox });
     // Quest-owned deposit boxes can open the same native bank-deposit modal
     // after validating their own scene and progression gates.
     api.onCustomEvent("bank:open-deposit-box", openDepositBox);

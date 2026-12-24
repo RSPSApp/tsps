@@ -17,7 +17,7 @@ event sends `events:record-completion` when its own progress already shows the c
 `COMPLETE` and `tradeableClaimed`). A rolled-back progress save therefore still cannot claim
 twice, and nobody loses a claim. A window that repeats an event reuses its key, as the events
 themselves never reset per year. Christmas 2025 is not repeated in 2026: live runs only A Change
-of Claus then ([source](../server/docs/christmas-2026-source.md)).
+of Claus then ([source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md)).
 
 ## Configuration and contract
 

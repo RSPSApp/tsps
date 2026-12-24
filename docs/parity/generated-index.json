@@ -1212,7 +1212,7 @@
       }
     },
     "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Ribbiting_Tale_of_a_Lily_Pad_Labour_Dispute",
         "revid": 15270097,
@@ -1220,7 +1220,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:The Ribbiting Tale of a Lily Pad Labour Dispute",
+        "query": "varp:4152 OR varbit:9844",
         "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1695",

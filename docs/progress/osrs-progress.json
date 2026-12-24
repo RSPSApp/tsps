@@ -14168,66 +14168,305 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:The Ribbiting Tale of a Lily Pad Labour Dispute"
+              "varp:4152",
+              "varbit:9844"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Ribbiting Tale of a Lily Pad Labour Dispute core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Marcellus for the quest without Children of the Sun or 15 Woodcutting; decline it; talk to every frog and Marcellus again between steps.",
+                "Talk to Cuthbert, Dave and Jane out of order. Chop the orange tree without an axe, and take one from the logs.",
+                "Click the lily pad, the tree, the chest and the dung from right beside them.",
+                "Search Marcellus's bed and read the love letter; enter a wrong code at the chest; plant the letter, and plant with nothing.",
+                "During Cuthbert's fight teleport away, log out, and die to him.",
+                "Walk off while Marcellus checks the dung. Talk to everybody after the quest; open the journal at every stage; complete with a full inventory."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 9844: 2 with \"You've started a new quest\" (t400), 4 (t541), 6 (t626), 8 (t742), 10 (t800), 12 with the tree felled (t812), 14 at the lily pad (t821), 16 as the hop-off ends (t906), 18 (t973), 20 (t1039), 22 (t1099), 24 with the chest (t1178), 26 with the plushy planted (t1242), 28 at Cuthbert's end (t1272), 30 (t1304), 32 (t1368)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=400&to=1368"
+                  },
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, 2 at t240 to 32 at t1306."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=240&to=1306"
+                  },
+                  {
+                    "id": "rsprox.com:ebad4536d9a847b387ba6cc5a537950c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, 2 at t4484 to 32 at t5516."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ebad4536d9a847b387ba6cc5a537950c/?from=4484&to=5516"
+                  },
+                  {
+                    "id": "rsprox.com:1cd8a386473d4f2b84efdddabdd26aea",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same stages, 2 at t6993 to 32 at t8705."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1cd8a386473d4f2b84efdddabdd26aea/?from=6993&to=8705"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A refused or declined start, and a logout between steps: no public recording found.",
+                  "Live sends varp 6230 (last_quest_id) as 0 and then 193 at every change of stage; main does not."
+                ],
+                "notes": "The stages, their lines and the start message on main are the recorded ones.",
+                "audit": {
+                  "ref": "docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk on the route: 191 different lines over the four recordings, each with its head animation."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=370&to=1368"
+                  },
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same route; \"Marcellus goes to check on the dung...\" with the fade out, his return and the continue four ticks later (t1215-t1231)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=240&to=1306"
+                  },
+                  {
+                    "id": "rsprox.com:ebad4536d9a847b387ba6cc5a537950c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; clicks on Marcellus while he is gone do nothing (t5432, t5433)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ebad4536d9a847b387ba6cc5a537950c/?from=4484&to=5516"
+                  },
+                  {
+                    "id": "rsprox.com:1cd8a386473d4f2b84efdddabdd26aea",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1cd8a386473d4f2b84efdddabdd26aea/?from=6993&to=8705"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Lines no public recording shows keep the default chat animation (589) on main.",
+                  "While Marcellus is gone main ignores every click (#9805, #9823); the recordings show only clicks on Marcellus being ignored.",
+                  "Live keeps the player busy (varbit 12393) through every talk (named in 00f9e47a, t370-t1307); main sends it for the tree, the lily pad, the chest and the dung, and for no talk.",
+                  "Cuthbert, Dave and Jane out of order, the love letter, repeat talks and talks after the quest: no public recording found."
+                ],
+                "notes": "The words, their order and the menus on main are the recorded ones, and the 191 recorded lines have live's chat animations (#9804). While Marcellus checks the dung the box, the fade and the continue four ticks later are as recorded, and the talk waits for the player (00f9e47a t1294-1307, 5c233a3a t1215-1231, ebad4536 t5430-5445, 1cd8a386 from t8573; #9805).",
+                "audit": {
+                  "ref": "docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tree (t807-t812), the lily pad (t816-t825), the hop-off (t859-t912), the chest (t1132-t1184), the dung (t1236-t1245), Cuthbert (t1245-t1280)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=807&to=1280"
+                  },
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes; the hop-off's cutscene state from t821 to t872, Cuthbert from t1187 to t1203."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=743&to=1203"
+                  },
+                  {
+                    "id": "rsprox.com:ebad4536d9a847b387ba6cc5a537950c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the hop-off's cutscene state from t5029 to t5079, Cuthbert from t5405 to t5421."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ebad4536d9a847b387ba6cc5a537950c/?from=4947&to=5421"
+                  },
+                  {
+                    "id": "rsprox.com:1cd8a386473d4f2b84efdddabdd26aea",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the hop-off's cutscene state from t7830 to t7914, Cuthbert from t8535 to t8555."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1cd8a386473d4f2b84efdddabdd26aea/?from=7748&to=8555"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hop-off: the player turns west on landing and to Gary to question him, Gary turns back to answer, and the frogs' hops (t9104-9127)."
+                    ],
+                    "excerptRef": "docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Clicked from right beside them, the chest and the dung act at once on main: inferred, as every recorded player walked up.",
+                  "The hop-off plays on the real map on main; live plays it in a copy of the map with flies in it, and also hides the scenery menus.",
+                  "A Cuthbert killed by nobody's own blow (a ring of recoil, Vengeance, poison) ends the fight too on main: ours, no public recording shows one.",
+                  "The light after the hop-off comes 4 ticks into the dark in 00f9e47a and 1cd8a386 and 7 in the other two; main has 4.",
+                  "The bed, the love letter as read, a wrong code and an axe from the logs: no public recording found."
+                ],
+                "notes": "As recorded since #9849: a player who walks up swings at the tree and acts at the chest and the dung two ticks after the last step, and throws the stone one tick after it; the lily pad's box waits for the player; the minimap stays; the chest unlocks with two sounds; the hop-off is a cutscene for the client from two ticks into the fade out to two ticks into the closing one (t861-908, t821-872, t5029-5079, t7830-7914); Cuthbert has his health bar from the tick he appears, his sounds (842, 844, 843), and the area's song returns as he goes.",
+                "audit": {
+                  "ref": "docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:00f9e47ab3884a55b2c1fd82c66653b4",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "1 quest point, 2,000 Woodcutting XP, jingle 154, the scroll with an orange at zoom 400, at 78,128, and its four reward lines (t1368); the rating prompt as the scroll closes (t1377)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/00f9e47ab3884a55b2c1fd82c66653b4/?from=1368&to=1377"
+                  },
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the rating prompt comes with the scroll (t1306)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=1306&to=1306"
+                  },
+                  {
+                    "id": "rsprox.com:ebad4536d9a847b387ba6cc5a537950c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the rating prompt comes with the scroll (t5516)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ebad4536d9a847b387ba6cc5a537950c/?from=5516&to=5516"
+                  },
+                  {
+                    "id": "rsprox.com:1cd8a386473d4f2b84efdddabdd26aea",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, without a rating prompt in the 55 ticks after it."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1cd8a386473d4f2b84efdddabdd26aea/?from=8705&to=8705"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest rating prompt (interface 983) is not sent on main by any quest.",
+                  "The journal and a completion with a full inventory: no public recording found."
+                ],
+                "notes": "The scroll plays jingle 154 and shows the orange at zoom 400, at 78,128, over live's four lines (#9803; four recordings).",
+                "audit": {
+                  "ref": "docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md",
+                  "date": "2026-12-23"
+                }
               }
             ]
           }

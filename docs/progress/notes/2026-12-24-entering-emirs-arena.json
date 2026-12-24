@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Emir's Arena (Duel Arena)",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat: an unranked duel, a Legacy Duel and a ranked duel's staging area are refused during combat with another player, until 16 ticks after their last attack; a duel that is over leaves no wait. Ours: live's answer there isn't recorded. Verified by server/tests/entering-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/EnteringInCombat.js",
+    "server/tests/entering-during-combat.test.cjs"
+  ]
+}

@@ -763,15 +763,22 @@ function mayStillEnter(player, party) {
   return Shared.inVerSinhaza(player.getLocation()) && Parties.partyOf(player) === party && !party.raid?.isInside(player);
 }
 
+/** `tob:enter` { player, refused }: a game mode can refuse the way in, and says why itself (Deadman). */
+function shut(player) {
+  const request = { player, refused: false };
+  Shared.api().emitCustomEvent("tob:enter", request);
+  return request.refused;
+}
+
 function enterTheatre(player, party) {
-  if (!mayStillEnter(player, party)) return;
+  if (!mayStillEnter(player, party) || shut(player)) return;
   if (party.raid) {
     party.raid.enter(player);
     return;
   }
   Shared.options(player, `Is your party ready? Members: ${party.members.length}. Mode: ${Shared.MODES[party.mode].name}.`,
     "Yes, let's go!", () => {
-      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player)) return;
+      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player) || shut(player)) return;
       if (party.mode === "hard" && !party.members.every(Stats.canPlayHard)) {
         player.sendMessage(HARD_LOCKED);
         return;

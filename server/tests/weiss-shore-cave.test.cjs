@@ -26,6 +26,33 @@ test("the cleared cave takes the player from the shore to the fence, and the fen
   assert.deepEqual(tile(f), [2865, 3938, 0]);
 });
 
+test("the cleared passage returns through the town hole with the recorded fades", async (t) => {
+  const f = h.actor(t, { stage: 200, at: SHORE, done: [] });
+  const sender = f.player.getPacketSender();
+  const send = sender.mountSubInterface.bind(sender);
+  const fades = [];
+  sender.mountSubInterface = (...args) => {
+    for (const script of args[3]?.postScripts ?? []) if (script.scriptId === 948) fades.push(script.args);
+    return send(...args);
+  };
+  await h.dispatch(f, { type: "object_option", id: CAVE, x: 2858, y: 3966, clickType: 1 });
+  const arrival = new h.core.Location(...ABOVE);
+  for (let i = 0; i < 16 && !f.player.getLocation().equals(arrival); i++) h.tick(f);
+  assert.deepEqual(tile(f), ABOVE);
+  await h.clickObject(f, 33227, [2853, 3943]);
+  assert.deepEqual(tile(f), [2859, 3968, 0]);
+  const crossing = [[0, 255, 0, 0, 15], [0, 0, 0, 255, 50]];
+  assert.deepEqual(fades, [...crossing, ...crossing]);
+});
+
+test("both town approaches lead to the shore once mined and the quest cave beforehand", async (t) => {
+  for (const [x, stage, to] of [[2853, 76, [2859, 3968, 0]], [2855, 200, [2859, 3968, 0]], [2854, 50, [2705, 5795, 0]]]) {
+    const f = h.actor(t, { stage, at: [x, 3941, 0], done: [] });
+    await h.clickObject(f, 33227, [2853, 3943]);
+    assert.deepEqual(tile(f), to);
+  }
+});
+
 test("the cave is no way through while it is blocked", async (t) => {
   const f = h.actor(t, { stage: 45, at: SHORE, done: [] });
   await h.clickObject(f, CAVE, [2858, 3966]);

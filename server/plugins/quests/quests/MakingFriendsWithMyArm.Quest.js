@@ -244,6 +244,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const CAVE_LOCATION = new Location(2705, 5795, 0);
   const WATER_WEST_LOCATION = new Location(2714, 5781, 0);
   const WATER_EAST_LOCATION = new Location(2733, 5781, 0);
+  const CAVE_SHORE_LOCATION = new Location(2859, 3968, 0);
   const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
   const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
   const WEISS_TOWN_LOCATION = new Location(2870, 3936, 0);
@@ -1011,7 +1012,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.sendMessage("You slip through the gap in the fence and creep along the edge of Weiss.");
   }
 
+  // RSProx 226/01634 and 232/03154 approach the hole from the ledge two tiles south.
+  function approachHole(event) {
+    if (event.objectId !== HOLE_OBJECT_ID || event.itemId !== undefined) return;
+    const x = Math.max(2853, Math.min(2855, event.sourceLocation.x));
+    event.destination = { x, y: 3941, z: 0 };
+  }
+
   function descendHole(player) {
+    if (quest.getStage(player) >= STAGE_MINED) {
+      walkThroughCave(player, CAVE_SHORE_LOCATION);
+      return;
+    }
     if (quest.getStage(player) < STAGE_SNEAK) return;
     advanceTo(player, STAGE_CAVE);
     player.moveTo(CAVE_LOCATION);
@@ -1045,7 +1057,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
    * The cleared cave comes out above the shore, by the town's fence. Recordings 91, 554, 1751 and 1767: two ticks at the entrance,
    * the screen fades, the far side on the next tick, and the fade back on the one after.
    */
-  function walkThroughCave(player) {
+  function walkThroughCave(player, destination) {
     if (inCave.has(player)) return;
     inCave.add(player);
     const from = player.getLocation().clone();
@@ -1054,10 +1066,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     Scenes.controls(player, true);
     Scenes.later(player, 1, () => {
       faded = waiting();
-      if (faded) Scenes.fade(player, true);
+      if (faded) Scenes.fade(player, true, 15);
     });
     Scenes.later(player, 2, () => {
-      if (waiting()) player.moveTo(CAVE_FAR_SIDE_LOCATION.clone());
+      if (waiting()) player.moveTo(destination.clone());
       Scenes.controls(player, false);
       inCave.delete(player);
     });
@@ -1066,7 +1078,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   function mineCaveEntrance(player) {
     if (quest.getStage(player) >= STAGE_MINED) {
-      walkThroughCave(player);
+      walkThroughCave(player, CAVE_FAR_SIDE_LOCATION);
       return;
     }
     play(player, "troll-diplomacy-talking-to-my-arm-attempting-to-mine-cave-entrance");
@@ -1583,6 +1595,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcInteraction("Wise Old Man", { "Talk-to": talkToWiseOldMan });
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
+  api.onObjectRoute(approachHole);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });

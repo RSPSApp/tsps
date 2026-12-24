@@ -328,8 +328,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const CELL_TOBYN_ID = 12649; // enhanced roof variant
   const CELL_ITZLA_ID = 12651;
   const CELL_PLAYER_TILE = { x: 3204, y: 3473 };
+  /** They follow Itzla in, a tile a tick from the tick after he goes through the gate (fd0123f7 t661-663, the same in all five recordings). */
+  const CELL_PLAYER_WALK = [{ x: 3205, y: 3472 }, { x: 3205, y: 3471 }, { x: 3204, y: 3471 }];
   /** Where a logout in the cell can leave its player. */
-  const CELL_PLAYER_TILES = [CELL_PLAYER_TILE];
+  const CELL_PLAYER_TILES = [CELL_PLAYER_TILE, ...CELL_PLAYER_WALK];
   const CELL_BANDIT_TILE = { x: 3201, y: 3470 };
   const CELL_TOBYN_TILE = { x: 3203, y: 3473 };
   const CELL_ITZLA_TILE = { x: 3205, y: 3473 };
@@ -1065,7 +1067,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function walkScene(mobile, tiles) {
     const queue = mobile.getMovementQueue();
-    for (const tile of tiles) queue.addCheckpoint(new Location(tile.x, tile.y, 0));
+    for (const tile of tiles) queue.addCheckpoint(new Location(tile.x, tile.y, mobile.getLocation().getZ()));
   }
 
   function enterCellScene(player) {
@@ -1074,8 +1076,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const objects = new Map();
     cellScenery.set(player, objects);
     for (const placement of CELL_SCENERY) setCellScenery(player, objects, placement);
-    const inCell = (ticks, step) => later(player, ticks, () => { if (cellScenery.get(player) === objects) step(); });
-    // The gate opens for Itzla, who steps in, and closes behind him (fd0123f7 t657-664).
+    const generation = sceneGenerations.get(player);
+    const inCell = (ticks, step) => sceneLater(player, generation, ticks, step);
+    // The gate opens for Itzla, who steps in with the player after him, and closes behind them (fd0123f7 t657-664).
     inCell(CELL_GATE_OPENS, () => {
       setCellScenery(player, objects, [CELL_CUTAWAY_OBJECT_ID, 3205, 3471, 0, 1]);
       setCellScenery(player, objects, [CELL_GATE_OBJECT_ID, 3205, 3472, 0, 2]);
@@ -1084,7 +1087,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     });
     inCell(CELL_GATE_OPENS + 1, () => itzla?.moveTo?.(new Location(CELL_ITZLA_BARS.x, CELL_ITZLA_BARS.y, 2)));
     inCell(CELL_GATE_OPENS + 2, () => itzla?.setPositionToFace?.(new Location(CELL_BANDIT_TILE.x, CELL_BANDIT_TILE.y, 2)));
+    CELL_PLAYER_WALK.forEach((tile, step) => inCell(CELL_GATE_OPENS + 1 + step, () => {
+      player.getMovementQueue().reset().setBlockMovement(false);
+      walkScene(player, [tile]);
+    }));
     inCell(CELL_GATE_CLOSES, () => {
+      player.getMovementQueue().reset().setBlockMovement(true);
       setCellScenery(player, objects, [CELL_CUTAWAY_OBJECT_ID, 3205, 3472, 0, 2]);
       setCellScenery(player, objects, [CELL_GATE_OBJECT_ID, 3205, 3471, 0, 1]);
       player.getPacketSender().sendSoundEffect(CELL_GATE_CLOSE_SOUND, 1, 0);

@@ -114,7 +114,7 @@ test("its song breaks off for two ticks, and not once the talk is over", async (
   }
 });
 
-test("in the cell the gate opens for Itzla and closes behind him, and the shot holds to the end", async (t) => {
+test("in the cell the gate opens for Itzla, the player follows him in, it closes behind them, and the shot holds to the end", async (t) => {
   const f = actor(t, 16, ROOF);
   await h.talk(f, own(f).find((npc) => npc.getId() === N.PRINCE_ITZLA_ARKAN));
   await readTo(f, "Excellent! Let's get started then.");
@@ -125,14 +125,17 @@ test("in the cell the gate opens for Itzla and closes behind him, and the shot h
   const gates = () => [3472, 3471].map((y) => f.sent.filter(([, what, object]) => what === "sendObject"
     && object.getLocation().getX() === 3205 && object.getLocation().getY() === y && object.getType() === 0).at(-1)?.[2].getId());
   const GATE = 50053, CUTAWAY = 44066;
-  const walk = [];
+  const walk = [], player = [];
   for (let i = 0; i <= 8; i++) {
     walk.push(`${itzla().getLocation().getX()},${itzla().getLocation().getY()}`);
+    player.push(String(f.player.getLocation()));
     if (i === 3) assert.deepEqual(gates(), [GATE, CUTAWAY], "the gate stands open");
     if (i === 7) assert.deepEqual(gates(), [CUTAWAY, GATE], "and is closed again");
     tick(f);
   }
   assert.deepEqual(walk.slice(0, 6), ["3205,3473", "3205,3473", "3205,3473", "3205,3471", "3204,3470", "3204,3470"]);
+  const [outside, ...inside] = IN_CELL.map((tile) => `[${tile.join(", ")}, 2]`);
+  assert.deepEqual(player, [outside, outside, outside, outside, ...inside, inside[2], inside[2]], "t657-665");
   assert.deepEqual(only(f, "sendSoundEffect").map(([at, , id]) => [at - scene, id]), [[3, 71], [7, 70]]);
   const end = await readTo(f, `Well I think we're done here. Come, ${f.player.getUsername()}.`, 2);
   assert.ok(end - scene > 40);
@@ -351,7 +354,7 @@ for (const [click, press] of Object.entries(CLICKS)) {
     for (const [scene, hold] of Object.entries(HOLDS)) {
       const whole = await played(hold, hold[0] + 6);
       // A click is the player's own on the tick that lets them go, when the scene's step is already done.
-      const walking = scene === "the eavesdrop starts" ? 8 : 0; // the scene's own walk to the window
+      const walking = { "the eavesdrop starts": 8, "into the cell": 10 }[scene] ?? 0; // the scene's own walk to the window, or in at the gate
       const heldFor = whole.map(([held], i) => i < walking || (held && whole[i + 1]?.[0] === true));
       assert.ok(heldFor.filter(Boolean).length >= hold[0] - 1, `${scene}: ${heldFor}`);
       const pressed = await played(hold, hold[0] + 6, press, heldFor);
@@ -432,7 +435,7 @@ test("the escort does not go on behind another talk, nor the eavesdrop over it",
 });
 
 /** The tiles the cell's scene has its player on. */
-const IN_CELL = [[3204, 3473]];
+const IN_CELL = [[3204, 3473], [3205, 3472], [3205, 3471], [3204, 3471]];
 const HOME = [3222, 3218, 0], HOME_TILE = "[3222, 3218, 0]";
 const tailGuard = (f) => own(f).some((npc) => npc.getId() === N.GUARD_185);
 /** From now on: every fade, shout, box and menu the client is sent, and how often anything has put the player on another tile. */

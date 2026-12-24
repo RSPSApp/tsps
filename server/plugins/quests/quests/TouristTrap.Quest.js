@@ -2,6 +2,7 @@ const { createCamp } = require("../touristtrap/Camp.TouristTrap");
 const { createAna } = require("../touristtrap/Ana.TouristTrap");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { createSlave, MALE_SLAVE_NPC_IDS } = require("../touristtrap/Slave.TouristTrap");
+const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
@@ -151,7 +152,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const DART_FLETCHING_XP = 10;
   const FEATHERS_REQUIRED = 10;
 
-  const MINE_DOOR_IDS = new Set([2675, 2676, 2690, 2691]);
   const MINE_CAVE_IDS = new Set([ObjectIdentifiers.MINE_CAVE, ObjectIdentifiers.MINE_CAVE_2]);
   const MINE_CAVE_DIVIDER_X = 3282;
   const BOOKCASE_OBJECT_ID = 2678;
@@ -199,12 +199,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const CAMP_CART_OBJECT_IDS = new Set([2682, 18958, 18959]);
 
   const GUARDS_SEARCH = "The guards search you thoroughly as you go through the gates.";
-  const MINE_SURFACE_TILE = { x: 3301, y: 3036, z: 0 };
-  /** Under the inner doors, which open for the player to step north through them (rsprox.com 8292afa5 t5161-5169, 002fadcb t4070-4077). */
-  const MINE_DOOR_TILE = { x: 3278, y: 9426, z: 0 };
-  /** The inner doors: closed loc, its tile, and the open loc with its face, one tile north. */
-  const INNER_DOORS = [[2690, 3278, 1527, 0], [2691, 3279, 1528, 2]];
-  const [MINE_DOOR_SOUND, CAVE_IN_SOUND, CAVE_OUT_SOUND] = [46, 3215, 3219]; // bigdoor_open, tt_down_stairs, tt_up_stairs
+  const [CAVE_IN_SOUND, CAVE_OUT_SOUND] = [3215, 3219]; // tt_down_stairs, tt_up_stairs
   // Both cave IDs appear on both sides of the divider. The landings are from capture 1003211.
   const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
   const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
@@ -766,45 +761,7 @@ module.exports = function registerTouristTrapQuest(api) {
     advance(killer, Stage.METAL_KEY);
   }
 
-  /** Both inner doors, for everybody near, for two ticks. */
-  function openInnerDoors() {
-    const { GameObject, MapObjects, TaskManager, TimedObjectReplacementTask } = api.core;
-    for (const [closedId, x, openId, face] of INNER_DOORS) {
-      const closed = MapObjects.get(closedId, new Location(x, MINE_DOOR_TILE.y, 0), null);
-      if (!closed) continue;
-      const open = new GameObject(openId, new Location(x, MINE_DOOR_TILE.y + 1, 0), closed.getType(), face, null);
-      TaskManager.submit(new TimedObjectReplacementTask(closed, open, 2, true));
-    }
-  }
-
   const spot = ({ x, y, z }) => [x, y, z];
-
-  function openMineDoor(event) {
-    const { player, objectId } = event;
-    if (!MINE_DOOR_IDS.has(objectId)) return false;
-    event.handled = true;
-    if (ObstacleRunner.isBusy(player)) return;
-    const passesAsSlave = wearingSlaveClothes(player) || quest.isComplete(player);
-    if (!passesAsSlave) {
-      // Transcript: opening the doors, either way, without the slave clothes gets the player caught.
-      camp.guards.callOutClothes(player);
-      return;
-    }
-    if (objectId === 2690 || objectId === 2691) {
-      if (ana.stopsAtMineDoor(player)) return;
-      ObstacleRunner.run({ player }, [
-        { run: openInnerDoors }, { sound: MINE_DOOR_SOUND }, { wait: 1 }, { tele: spot(MINE_SURFACE_TILE) },
-      ]);
-      return;
-    }
-    // The clothes may have been traded for before Irena asked for help.
-    advance(player, Stage.SLAVE_CLOTHES);
-    ObstacleRunner.run({ player }, [
-      { msg: ["The doors open with some effort!", GUARDS_SEARCH] },
-      { sound: MINE_DOOR_SOUND }, { tele: spot(MINE_DOOR_TILE) }, { wait: 5 },
-      { run: openInnerDoors }, { sound: MINE_DOOR_SOUND }, { walk: [[MINE_DOOR_TILE.x, MINE_DOOR_TILE.y + 1]] },
-    ]);
-  }
 
   function enterDeepMine(event) {
     const { player, objectId } = event;
@@ -1240,6 +1197,11 @@ module.exports = function registerTouristTrapQuest(api) {
     startTranscript, stageOf, advance, succeeds, guards: camp.guards,
     setEscaping: (player, escaping) => { player.setAttribute(ESCAPING_SLAVE_ATTRIBUTE, !escaping); applyVarbits(player); },
   });
+  const mineDoor = createMineDoor(api, {
+    stageOf, advance, guards: camp.guards,
+    passesAsSlave: (player) => wearingSlaveClothes(player) || quest.isComplete(player),
+    stopsWithAna: ana.stopsAtMineDoor,
+  });
 
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
   // PlayerSave restores registered keys only; retain this input until old saves migrate.
@@ -1255,6 +1217,7 @@ module.exports = function registerTouristTrapQuest(api) {
   camp.attach();
   ana.attach();
   slave.attach();
+  mineDoor.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
   api.onServerStartup(configureQuestActors);
@@ -1272,7 +1235,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDriverAgreement.bind(null, stageOf, advance, MINE_CART_DRIVER_NPC_ID, COINS_ITEM_ID));
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:context", handleDropContext);
-  api.onObjectInteraction("Mine door entrance", { Open: openMineDoor });
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
   api.onObjectInteraction("Bookcase", { Search: searchBookcase });
   api.onObjectInteraction("Chest", { Open: openChest });

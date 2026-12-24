@@ -205,7 +205,7 @@ test("The Tourist Trap: from stage 23 the cave returns to where the door and the
   const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283 && settled(f));
   assert.ok(back, `the cave lets the player back: ${at(f)} ${f.messages}`);
   await walk(f, ...NORTH_OF_DOOR);
-  const up = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000);
+  const up = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000 && settled(f));
   assert.ok(up, `the door works from where the cave leaves the player: ${at(f)} ${f.messages}`);
   const options = core.ObjectDefinition.forPlayer(18888, f.p).getInteractions();
   const done = await send(f, click(18888, 3279, 3017, options.indexOf("Operate") + 1), () => stage() >= 24);

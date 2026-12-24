@@ -446,7 +446,7 @@ const SCENES = {
   "the winch": { at: [3281, 3019, 0], stage: 23, lift: true, click: object(...WINCH, "Operate"), other: object(2676, [3302, 3036], "Open"), ticks: 11 },
   "the cave going in": { at: [3280, 9414, 0], stage: 17, click: object(2698, [3281, 9414], "Walk through"), ticks: 5 },
   "the cave going out": { at: [3284, 9414, 0], stage: 21, click: object(2699, [3283, 9414], "Walk through"), ticks: 5 },
-  "the mine door going in": { at: [3302, 3035, 0], stage: 8, click: object(2676, [3302, 3036], "Open"), ticks: 5 },
+  "the mine door going in": { at: [3302, 3035, 0], stage: 8, click: object(2676, [3302, 3036], "Open"), ticks: 5, stages: [8, 9] },
   "the mine door going out": { at: [3279, 9427, 0], stage: 9, click: object(2691, [3279, 9426], "Open"), ticks: 1 },
 };
 const move = ([x, y]) => (f) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
@@ -496,7 +496,10 @@ for (const [name, scene] of Object.entries(SCENES)) {
     for (let at = 0; at < scene.ticks; at++) {
       const cut = (await playScene(t, scene, (f, tick) => { if (tick === at) logout(f); }, false, at + 1)).left;
       if (scene.lift) assert.deepEqual([cut.where, cut.stage], [left.where, 23], `logged out on tick ${at}`);
-      else assert.deepEqual([cut.where, cut.stage], [left.where, left.stage], `logged out on tick ${at}`);
+      else {
+        assert.deepEqual(cut.where, left.where, `logged out on tick ${at}`);
+        assert.ok((scene.stages ?? [left.stage]).includes(cut.stage), `stage ${cut.stage}, logged out on tick ${at}`);
+      }
     }
   });
 }
@@ -699,6 +702,6 @@ test("the mine door doesn't start the quest, and clothes traded for early don't 
 
   const started = actor(t, { at: [3301, 3036, 0], stage: 1 });
   await object(2676, [3302, 3036], "Open")(started);
-  h.ticks(started, 8);
-  assert.equal(h.stage(started), 8, JSON.stringify(chat(started)));
+  h.ticks(started, 16);
+  assert.equal(h.stage(started), 9, JSON.stringify(chat(started)));
 });

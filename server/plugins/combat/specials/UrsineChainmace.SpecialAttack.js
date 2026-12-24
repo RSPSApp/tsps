@@ -52,8 +52,13 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
     return query.immune;
   }
 
+  /** Whether the hit queue would still land the blow: it drops one whose attacker is dead or gone, or whose target can't be hit. */
+  function willLand(attacker, target) {
+    return [attacker, target].every((one) => one.isRegistered() && one.getHitpoints() > 0) && !target.isUntargetable();
+  }
+
   /** Running stops the tick before the blow lands, unless by then the blow was dropped or can do nothing. */
-  function stopRunningAhead(target) {
+  function stopRunningAhead(attacker, target) {
     const queue = target.getCombat().getHitQueue(), generation = queue.getIncomingGeneration();
     TaskManager.submit(new (class extends Task {
       constructor() {
@@ -63,7 +68,7 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
       execute() {
         this.stop();
         if (queue.getIncomingGeneration() !== generation || immune(target)) return;
-        if (target.isRegistered() && target.getHitpoints() > 0) stopRunning(target);
+        if (willLand(attacker, target)) stopRunning(target);
       }
     })());
   }
@@ -179,7 +184,7 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
       if (target.getBlockAnim() >= 0 && !target.getCombat().isHeldStall()) {
         target.performAnimation(new Animation(target.getBlockAnim(), BLOCK_DELAY));
       }
-      if (hit.isAccurate() && target.isPlayer()) stopRunningAhead(target);
+      if (hit.isAccurate() && target.isPlayer()) stopRunningAhead(character, target);
       return [hit];
     }
 

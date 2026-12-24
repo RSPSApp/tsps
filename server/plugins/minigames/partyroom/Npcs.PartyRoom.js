@@ -68,9 +68,9 @@ function partyState() {
   return chestHoldsParty() ? "planned" : null;
 }
 
-/** The drunken man's conversation while a party is on; his usual one otherwise. */
+/** The drunken man's conversation while the chest holds a party's worth, the lever pulled or not; his usual one otherwise. */
 function drunkenManNews({ npcId }) {
-  if (npcId !== core.NpcIdentifiers.DRUNKEN_MAN) return undefined;
+  if (npcId !== core.NpcIdentifiers.DRUNKEN_MAN || !chestHoldsParty()) return undefined;
   return DRUNKEN_MAN_NEWS[partyState()];
 }
 

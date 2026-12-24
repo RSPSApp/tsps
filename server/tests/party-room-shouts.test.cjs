@@ -141,7 +141,7 @@ test('nobody says a word about the party room while the chest is empty, or a coi
 test('an item counts at the price its examine gives, not at what the market asks for it', (t) => {
   crowd(t);
   const { IRON_LONGSWORD } = core.ItemIdentifiers;
-  assert.ok(core.ItemDefinition.forId(IRON_LONGSWORD).getGrandExchangeValue() >= MEMBERS_VALUE, 'asked for');
+  t.mock.method(core.ItemDefinition.forId(IRON_LONGSWORD), 'getGrandExchangeValue', () => 1_000_000); // what one odd sale made of it
   assert.ok(core.ItemDefinition.forId(IRON_LONGSWORD).getGuidePrice() < 1000, 'guide price');
   fill(IRON_LONGSWORD, 1);
   run(80);
@@ -282,4 +282,7 @@ test('the drunken man has news of the party, and other news once the lever is pu
   assert.equal(await hear(), page('if-the-lever-has-not-been-pulled').join(' '));
   await pullLever(t);
   assert.equal(await hear(), page('if-the-lever-has-been-pulled').join(' '));
+  assert.equal(Store.take(() => 0).id, core.ItemIdentifiers.ABYSSAL_WHIP);
+  assert.ok(Room.dropping());
+  assert.ok((await hear()).includes('hairy cabbages'), 'nothing valuable is left to tell of');
 });

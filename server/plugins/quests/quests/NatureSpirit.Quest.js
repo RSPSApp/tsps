@@ -613,11 +613,12 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * A filled pouch spent to make a ghast visible (capture 1257, 1310): the line, the player's
-   * block, the impact on the player, a star at the ghast and its appearing sound; the attackable
-   * form two ticks later.
+   * A filled pouch spent to make a ghast visible (capture 1257, 1310): the line, the impact, a star at the ghast and its
+   * appearing sound; the attackable form two ticks later. The player blocks. A ghast whose attack
+   * the pouch answers (`struck`) strikes (d3035462 t27, t186, t342, rsprox 1635 t1055-1347); one the player uses the pouch on
+   * stands still, and the player turns to it (b63de824 t3683, t3734, t3768).
    */
-  function revealGhast(player, ghast) {
+  function revealGhast(player, ghast, struck = false) {
     // Already visible (or on its way) to this player: spending a charge would reveal nothing new.
     if (visibleGhastFor(player, ghast) || revealPending(player, ghast)) return true;
     if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
@@ -633,7 +634,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     const block = player.getBlockAnim?.();
     if (Number.isInteger(block) && block >= 0) player.performAnimation(new Animation(block));
     ghast.performGraphic?.(new Graphic(GHAST.revealGraphic, 90, 124));
-    ghast.performAnimation?.(new Animation(GHAST.attackAnimation));
+    if (struck) ghast.performAnimation?.(new Animation(GHAST.attackAnimation));
+    else player.setPositionToFace?.(ghast.getLocation());
     const projectile = new Projectile(player.getLocation(), ghast.getLocation(), ghast, GHAST.revealProjectile,
       51, 90, 172 / 4, 124 / 4, null).withAngle(16).withProgress(64);
     projectile.sendProjectile();
@@ -774,7 +776,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     // The filled pouch is the defence the Wiki documents: it spends a charge to reveal the
     // ghast, which costs neither food nor health. revealGhast() spends nothing when the
     // source is already visible to this player, so repeat attacks cannot burn charges.
-    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast)) {
+    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast, true)) {
       ghastNextAttack.set(player, cycle + GHAST_REVEAL_DELAY);
       return;
     }

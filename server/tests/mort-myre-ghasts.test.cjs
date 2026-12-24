@@ -232,3 +232,26 @@ test("a ghast's reach is from the tile the player was on a tick ago, but not fro
   h.tick(shortTele);
   assert.deepEqual(sent(shortTele, MISS), [], "a short moveTo teleport must not measure from the pre-teleport tile");
 });
+
+test("a reveal: a ghast the pouch answers strikes, one it is used on stands still (b63de824 t3683, t3734, t3768, d3035462 t27, t186, t342)", async (t) => {
+  const reveal = async (used) => {
+    const f = actor(t, { stage: 90, at: [3412, 3357, 0] });
+    f.player.getInventory().add(new h.core.Item(I.DRUID_POUCH_2, 2), false);
+    const ghast = h.spawn(f, N.GHAST, [3413, 3357, 0]);
+    f.player.getLocalNpcs().push(ghast);
+    const struck = [];
+    const animate = ghast.performAnimation.bind(ghast);
+    ghast.performAnimation = (animation) => { struck.push(animation.getId()); return animate(animation); };
+    const random = Math.random;
+    Math.random = () => 0;
+    try {
+      if (used) await useOn(f, ghast, I.DRUID_POUCH_2);
+      for (let i = 0; i < 40 && !sent(f, "The druid pouch makes the Ghast visible.").length; i++) h.tick(f);
+    } finally { Math.random = random; }
+    const [at] = sent(f, "The druid pouch makes the Ghast visible.");
+    return [f.animations.filter(({ tick }) => tick === at).map(({ id }) => id), struck, f.player.getBlockAnim()];
+  };
+  const [used, still, block] = await reveal(true);
+  assert.deepEqual([used, still], [[block], []]);
+  assert.deepEqual((await reveal(false)).slice(0, 2), [[block], [1093]]);
+});

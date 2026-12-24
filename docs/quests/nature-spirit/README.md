@@ -165,7 +165,9 @@ altar's middle star is always 106.
   island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
   decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,
-  a star at the ghast and sound 432; the level 30 ghast two ticks later. The last charge adds "You
+  a star at the ghast and sound 432; the level 30 ghast two ticks later. A ghast whose attack
+  the pouch answers strikes too (1093; d3035462 27, 186, 342, rsprox.net 1635 1055-1347); one the player uses the pouch on stands
+  still (b63de824 3683, 3734, 3768). With the first, 1635 shows the player's block and d3035462 the player's animation cleared. The last charge adds "You
   have nothing left in your druid pouch!" (b63de824 3768, d3035462 342). As it starts to fall (1089, sound 434): the burst 265,
   30 Prayer experience for its owner, within 3 tiles of it (Wiki), and during the quest the count and its line (b63de824 3721,
   3757, 3801, d3035462 136, 292, 438).

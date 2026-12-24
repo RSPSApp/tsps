@@ -12,6 +12,7 @@ const { test, before, after } = require("node:test");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("dark-mage-pouch-repair");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -123,7 +124,7 @@ test("he repairs nothing and hands out no pouch once the two are parted", async 
     for (const part of [
       null,
       () => npcs.remove(mage),
-      (h) => h.player.setHitpoints(0),
+      (h) => { h.player.getHitpoints = () => 0; }, // on the very tick of the click: a turn later the chatbox is closed
       (h) => h.player.moveTo(new core.Location(AT[0], AT[1] + 20, 0)),
     ]) {
       const h = harness(t);

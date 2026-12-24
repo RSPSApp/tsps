@@ -332,7 +332,8 @@ function during(t, f, text, change) {
 
 test("nothing is handed over by magic to a player who has died or left meanwhile", async (t) => {
   const { SMALL_POUCH, MEDIUM_POUCH_2 } = core.ItemIdentifiers;
-  const cuts = [(f) => f.player.setHitpoints(0), (f) => f.player.setRegistered(false)];
+  // Dead on the very tick of the click: a turn later the death has closed the chatbox.
+  const cuts = [(f) => { f.player.getHitpoints = () => 0; }, (f) => f.player.setRegistered(false)];
   const cases = [
     [CONTACT.BERT, [], "Could you hand some sand into my bank?", (f) => bankedSand(f) === 0 && !f.player.getAttribute(SAND_DAY)],
     [CONTACT.DARK_MAGE, [REPAIR], REPAIR, (f) => f.player.getInventory().getAmount(MEDIUM_POUCH_2) === 1],

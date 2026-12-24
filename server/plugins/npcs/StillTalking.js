@@ -2,8 +2,8 @@
 const TALK_DISTANCE = 5;
 
 /**
- * Whether a talk can still hand the player something: a death, a teleport or the NPC's leaving closes no chatbox. Someone
- * spoken to by NPC Contact is no NPC here, and only the player counts.
+ * Whether a talk can still hand the player something. The chatbox stays open through the tick a player dies in, a move that
+ * is no teleport, and the NPC's leaving. Someone spoken to by NPC Contact is no NPC here, and only the player counts.
  */
 function stillTalking(player, npc = null) {
   if (!player.isRegistered() || player.getHitpoints() <= 0) return false;

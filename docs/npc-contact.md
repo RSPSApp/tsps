@@ -89,8 +89,8 @@ Bert's line when there is sand to send, and Advisor Ghrim's goodbye.
 11. Bert's own page's words for a full bank, and its menu for a player who has turned the deliveries off.
 12. The words when the kingdom's window, opened by the spell, refuses to deposit or withdraw.
 13. Amy repeats a contract still in hand, as her Contract option does.
-14. The sand, a repair, a new pouch or book and a contract are given only to a player who is still alive and in the game as
-    they are handed over; by the Dark Mage in person also only within 5 tiles of him (`npcs/StillTalking.js`).
+14. The sand by the spell, a repair, a new pouch or book and a contract are given only to a player who is still alive and in
+    the game as they are handed over; by the Dark Mage in person also only within 5 tiles of him (`npcs/StillTalking.js`).
 
 ## Not covered
 

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Fallen From Grace",
-  "note": "2026-12-24, branch fix/quests-ffion-wyrmscraig: varbit 15771 (wyrmscraig_entry) is set and saved as Ffion says \"Well... I can't stop you, I suppose.\", also before the quest (rsprox 241/930064); it was set only on sailing into the cavern. Not checked in game. Verified by server/tests/fallen-from-grace-captured-flow.test.cjs. Existing task statuses unchanged.",
+  "note": "2026-12-24, branch fix/quests-ffion-wyrmscraig: varbit 15771 (wyrmscraig_entry) is set and saved as Ffion says \"Well... I can't stop you, I suppose.\", also before the quest (as recorded); it was set only on sailing into the cavern. Not checked in game. Verified by server/tests/fallen-from-grace-captured-flow.test.cjs. Existing task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/FallenFromGrace.Quest.js",
     "server/tests/fallen-from-grace-captured-flow.test.cjs"

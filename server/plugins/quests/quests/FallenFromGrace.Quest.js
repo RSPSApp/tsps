@@ -542,7 +542,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const { player } = event;
     if (!player) return;
     const stage = quest.getStage(player);
-    // Ffion lets the player onto the island as this line opens, before the quest (rsprox 241/930064).
+    // Ffion lets the player onto the island as this line opens, before the quest (as recorded).
     if (event.npcId === FFION_NPC_ID && String(event.text ?? "").startsWith("Well... I can't stop you, I suppose.")) {
       beforeLine(event, () => setFlag(player, FLAG_WYRMS_ENTRY));
       return;

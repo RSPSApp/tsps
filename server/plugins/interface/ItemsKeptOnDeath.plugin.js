@@ -120,7 +120,10 @@ function toGrave(player, item, settings) {
   return query.makesGrave === true;
 }
 
-/** Whether a death to no player leaves this unprotected item with its owner, broken or as it was (`gravestones:pvm-stays`: a Dizana's quiver). */
+/**
+ * Whether a death to no player leaves this unprotected item with its owner, broken or as it was (`gravestones:pvm-stays`: a
+ * Dizana's quiver), but for a mode whose grave takes every untradeable: there it lies broken.
+ */
 function staysOnPvmDeath(player, item, settings) {
   if (settings.playerKill || item.isLostOnDeath()) return false;
   const query = { player, item, wildernessLevel: settings.monsterLevel, stays: false };
@@ -158,11 +161,11 @@ function leftState(player, item, parts, settings) {
   return parts.length > 0 || breakCost(item, settings) != null ? DOWNGRADED_ITEM_STATE : KEPT_ITEM_STATE;
 }
 
-/** `left`: the marker of an item the death does not take; `parts`: what it comes apart into. */
-function itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings) {
+/** `left`: the marker of an item the death does not take; `parts`: what it comes apart into; `breaking`: the settings it breaks by. */
+function itemState(player, item, { lostOnDeath, makesGrave, left, parts, breaking }, settings) {
   if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item, settings)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
   if (!lostOnDeath) return { itemId: left, quantity: 1 };
-  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item, parts, settings) };
+  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item, parts, breaking) };
   return { itemId: LOST_ITEM_STATE, quantity: 1 };
 }
 
@@ -227,7 +230,8 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
     }
     // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
     const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
-    const stays = !protectedItems.has(item) && !grave.everyUntradeable && staysOnPvmDeath(player, item, settings);
+    const pvmBreaks = !protectedItems.has(item) && staysOnPvmDeath(player, item, settings);
+    const stays = pvmBreaks && !grave.everyUntradeable;
     if (lostToKiller || stays) makesGrave = false;
     // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
     const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
@@ -241,9 +245,9 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
     // What an unprotected item comes apart into on a PvP death (an ornamented item: the plain one and its kit), or nothing.
     const unprotected = settings.playerKill && !protectedItems.has(item);
     const parts = unprotected ? core.PlayerDeathTask.deathComponents(player, null, item) : [];
-    const breaking = stays ? { playerKill: true, wildernessLevel: settings.monsterLevel } : settings;
+    const breaking = pvmBreaks ? { playerKill: true, wildernessLevel: settings.monsterLevel } : settings;
     const left = unprotected || stays ? leftState(player, item, parts, breaking) : KEPT_ITEM_STATE;
-    const state = itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings);
+    const state = itemState(player, item, { lostOnDeath, makesGrave, left, parts, breaking }, settings);
     states.push({ slot: states.length, ...state });
 
     const broken = breakCost(item, breaking);

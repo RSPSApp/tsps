@@ -317,7 +317,7 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'EVIL_DAVE') {
         const state=number('evil-dave-state');
-        const dave=()=>npc([N.EVIL_DAVE,N.EVIL_DAVE_2,N.EVIL_DAVE_3]);
+        const dave=()=>npc([N.EVIL_DAVE_4,N.EVIL_DAVE_5,N.EVIL_DAVE,N.EVIL_DAVE_2,N.EVIL_DAVE_3]);
         if(!(state&1))return step('dave-talk','Talk to Evil Dave in the Edgeville basement and ask what he ate at the secret council meeting.',[dave()],['What did you eat at the secret council meeting?']);
         if(!(state&2))return step('dave-doris','Talk to Doris upstairs after learning what Dave ate. Then bring a non-overgrown cat to catch hell-rats for spices.',[npc([N.DORIS])]);
         const doses=attr('evil-dave-stew')?.doses;

@@ -56,6 +56,13 @@ test('renderer only reads its whitelist and is restart-safe; hidden Dave recipe 
  assert.ok(a.reads.every(k=>OWNED_ATTRIBUTES.includes(k)),a.reads.join(','));assert.ok(!a.reads.includes('recipe-for-disaster:evil-dave-recipe'));
  assert.throws(()=>createRfdRenderer({core:{...core,ItemIdentifiers:{}},getQuests:()=>[]}),/identifier/i);
 });
+test('the Evil Dave steps highlight the Dave who stands in the Edgeville basement',()=>{
+ const spawn=require('../data/definitions/npc-spawns.json').find(row=>row.name==='Evil Dave'&&row.y===9890);
+ for(const [state,inventory] of [[0,{}],[3,{}],[3,{SPICY_STEW:1}]]){
+  const {id,targets}=step({attrs:{'evil-dave-state':state},inventory},'EVIL_DAVE');
+  assert.ok(targets.some(target=>target.kind==='npc'&&(target.ids??[target.id]).includes(spawn.id)),id);
+ }
+});
 test('opening ingredients and dirty blast use actual item-on-item progression',()=>{
  assert.match(step({stage:1,inventory:{FRUIT_BLAST:1,ASHES:1}},'START').id,/dirty-blast/);
  assert.match(step({stage:1,inventory:{DIRTY_BLAST:1,EYE_OF_NEWT:1,GREENMANS_ALE:1,ROTTEN_TOMATO:1}},'START').id,/handover/);

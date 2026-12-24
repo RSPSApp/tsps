@@ -1236,6 +1236,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     Scenes.walk(mobile, tile);
   }
 
+  /** From the player's continue: 3250b988 ticks 17121-17139 and 38f9b57f ticks 2239-2257. */
   function stopSurok(player, fight, zaff, magis) {
     const { scene, surok } = fight;
     const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
@@ -1252,14 +1253,14 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       face(surok, fight.zaff);
     });
     later(8, () => face(fight.zaff, surok));
-    later(9, () => {
+    later(10, () => {
       player.sendMessage("Surok looks like he's trying to teleport away.");
       gfx(surok, 108, 92);
       animate(surok, 1084);
       say(surok, "Mirra din namus!!");
       sound(player, 3538);
     });
-    later(11, () => {
+    later(12, () => {
       face(surok, fight.zaff);
       gfx(surok, 345, 124, 80);
       gfx(fight.zaff, 108, 92);
@@ -1270,12 +1271,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       sound(player, 202);
       sound(player, 203, 80);
     });
-    later(13, () => {
+    later(14, () => {
       animate(surok, 6098);
       say(surok, "Noooooooo!!");
       sound(player, 3536);
     });
-    later(17, () => {
+    later(18, () => {
       face(player, fight.zaff);
       cutsceneLine(player, fight, zaff,
         "Your teleport spell has been corrupted, Surok! I have placed a magic block on this room. You will remain here, under guard, in the library from now on.", 616,

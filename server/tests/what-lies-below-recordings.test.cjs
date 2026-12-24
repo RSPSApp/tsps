@@ -354,3 +354,38 @@ test("the King shouts on through Zaff's cure, 25 ticks after his last shout (4a6
   while (f.tick < line + 80) h.tick(f);
   assert.deepEqual(f.shouts.map((tick) => tick - line), [25, 50, ring + 10 - line], "25, 50 and his \"Wh...!\"; none once he is gone");
 });
+
+const WEAK = 3, INVENTORY_WIDGET = 149 << 16;
+
+/** Plays the fight to its end: the King at `WEAK` hitpoints and the ring operated. */
+async function ringForZaff(f) {
+  const { BEACON_RING } = h.core.ItemIdentifiers;
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  f.king.setHitpoints(WEAK);
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: INVENTORY_WIDGET, option: "Operate", itemId: BEACON_RING,
+    slot: f.player.getInventory().getSlotForItemId(BEACON_RING) }]);
+}
+
+/** Every overhead line of the fight's actors from here on, as [ticks since `from`, text]. */
+function listen(f, from) {
+  const said = [];
+  for (const npc of h.core.World.getNpcs()) {
+    if (!npc || npc.getPrivateArea() !== f.player.getPrivateArea()) continue;
+    const say = npc.forceChat.bind(npc);
+    npc.forceChat = (text) => { said.push([f.tick - from, text]); return say(text); };
+  }
+  return said;
+}
+
+test("Surok tries to teleport away 10 ticks after Zaff's threat is continued (3250b988 ticks 17121-17139, 38f9b57f 2239-2257)", async (t) => {
+  const f = await facingTheKing(t);
+  await ringForZaff(f);
+  await play(f, [], ({ text }) => text === "You will not escape justice this time, Surok!");
+  await h.continueLine(f);
+  const from = f.tick, said = listen(f, from);
+  while (f.tick < from + 18) h.tick(f);
+  assert.deepEqual(said, [[10, "Mirra din namus!!"], [12, "Stop!!"], [14, "Noooooooo!!"]]);
+  assert.match(h.shown(f).text, /^Your teleport spell has been corrupted, Surok!/);
+  assert.equal(f.messages.find(({ text }) => text === "Surok looks like he's trying to teleport away.").tick - from, 10);
+});

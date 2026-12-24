@@ -4218,12 +4218,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const queue = player.getMovementQueue();
     const [x, y] = RED_BANANA_TREE_PULL_TILE;
     AWOWOGEI_PICKING.add(player);
-    queue.reset().setBlockMovement(true);
+    // Released only while the hold is still ours: a death or another scene may have taken its own since.
+    const hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
     const serial = player.getTeleportSerial();
     const stays = () => player.isRegistered() && player.getHitpoints() > 0 && player.getTeleportSerial() === serial;
     const letGo = () => {
       AWOWOGEI_PICKING.delete(player);
-      queue.setBlockMovement(false);
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
       syncAwowogeiQuestVarbits(player);
     };
     TaskManager.submit(new CountdownTask(player, 1, () => {
@@ -4235,7 +4236,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.performAnimation(new Animation(3479));
       player.getPacketSender().sendObjectAnimation(tree, new Animation(3478)).sendSound(1032, 1, 0);
       TaskManager.submit(new CountdownTask(player, 3, () => {
-        if (stays() && hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
+        if (stays() && equippedMonkey(player, GORILLA_GREEGREE_IDS) && hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
           player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
           player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
         }
@@ -4287,9 +4288,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const objectLocation = event.object?.getLocation?.();
     if (!objectLocation) return;
     if (isBananaTree) {
-      // Only the two tiles south of it are walkable: live ends on the nearer one, 2697,2784 from the east.
+      // Only the two tiles south of it are walkable. Live ends on 2697,2784 from the east and from the north
+      // (545344de ticks 1455-1458), and uses the pull tile itself from there (RFD-KingAwowogei tick 4096).
       const [x, y] = RED_BANANA_TREE_PULL_TILE;
-      event.destination = { x: playerLocation.getX() <= x ? x : x + 1, y, z: 0 };
+      const south = playerLocation.getX() <= x && playerLocation.getY() <= y;
+      event.destination = { x: south ? x : x + 1, y, z: 0 };
       return;
     }
     const definition = event.object.getDefinition?.();

@@ -59,9 +59,8 @@ test("the bearded guards can't be walked through, the plain Monkey Guard can", a
   }
 });
 
-test("the entrance guard still lets a monkey with Kruk's word through himself, both ways", async (t) => {
+test("the entrance guard lets a monkey who has finished Monkey Madness I through himself, both ways", async (t) => {
   const f = await player(t, [2801, 2756, 0], { speak: true });
-  f.player.setAttribute("monkey-madness-i:kruk-permission", true);
   const guard = h.spawn(f, GUARD.entrance, [2801, 2757, 0]);
   guard.getMovementQueue().setBlockMovement(true);
   for (const row of [2759, 2756]) {
@@ -118,13 +117,14 @@ const useRope = (f) => f.connection.dispatch([{ type: "item_on_object", itemId: 
 
 test("the red banana tree bends with the gorilla, who gets the banana three ticks later", async (t) => {
   // Live's way there from the east (local 1003229 tick 4079), and from the pull tile itself (tick 4096).
-  for (const from of [[2703, 2784, 0], [2696, 2784, 0]]) {
+  // And from the north (rsprox.com 2004023 tick 1455), which also ends beside the tree first.
+  for (const from of [[2703, 2784, 0], [2696, 2788, 0], [2696, 2784, 0]]) {
     const f = await player(t, from, { items: [ROPE] });
     const pull = recordPull(t, f);
     await useRope(f);
     const arrived = [];
     for (let i = 0; i < 20 && pull.at() === null; i++) { arrived.push(tile(f).join()); h.tick(f); }
-    if (from[0] > 2700) assert.equal(arrived.at(-1), "2697,2784,0", "beside the tree first");
+    if (from[0] > 2700 || from[1] > 2784) assert.equal(arrived.at(-1), "2697,2784,0", "beside the tree first");
     h.ticks(f, 1);
     assert.deepEqual(tile(f), [2696, 2784, 0], "then to its south-west, under the rope");
     assert.equal(has(f, RED_BANANA), 0);
@@ -159,6 +159,19 @@ test("a player taken away while the tree bends gets no banana and is let go", as
   }
 });
 
+test("the pull keeps to its own hold, and the banana to a gorilla", async (t) => {
+  const f = await player(t, [2697, 2784, 0], { items: [ROPE] });
+  const pull = recordPull(t, f);
+  await useRope(f);
+  for (let i = 0; i < 20 && pull.at() === null; i++) h.tick(f);
+  f.player.getMovementQueue().setBlockMovement(true); // another owner's hold
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(-1, 0));
+  h.ticks(f, 6);
+  assert.equal(has(f, RED_BANANA), 0, "no gorilla any more");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "not ours to release");
+  f.player.getMovementQueue().setBlockMovement(false);
+});
+
 test("the stuffed snake asks before it is eaten", async (t) => {
   const f = await player(t, [2802, 2756, 0], { items: [STUFFED_SNAKE], human: true, stage: 40 });
   const { core } = h;
@@ -176,6 +189,9 @@ test("the stuffed snake asks before it is eaten", async (t) => {
   h.ticks(f, 3);
   assert.deepEqual([h.shown(f), has(f, STUFFED_SNAKE), hitpoints()], [null, 1, 10], "No keeps it");
   await eat();
+  // Moved while the question is open: still eaten.
+  const from = slotOf(f, STUFFED_SNAKE), items = f.player.getInventory().getItems();
+  [items[from], items[20]] = [items[20], items[from]];
   await h.choose(f, menu.text.split("|")[YES]);
   h.ticks(f, 3);
   assert.deepEqual([has(f, STUFFED_SNAKE), hitpoints()], [0, 30], "Yes eats it");

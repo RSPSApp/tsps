@@ -351,11 +351,11 @@ function menuClosed({ player, interfaceId }) {
   player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
 }
 
-/** The bank's Empty (side panel op 9): every herb goes into the bank, unnoted and silently, as far as it has room. */
+/** The bank's and the deposit box's Empty (op 9): every herb goes into the bank, unnoted and silently, as far as it has room. */
 function bankEmpty(event) {
   if (event.handled || event.op !== BANK_EMPTY_OP || event.item?.getId?.() !== pouchId()) return;
   const { player } = event;
-  if (!core.Bank.isOpen(player)) return;
+  if (!(event.depositBox || core.Bank.isOpen(player))) return;
   event.handled = true;
   const pouch = event.item;
   const contents = stored(player);
@@ -370,10 +370,12 @@ function bankEmpty(event) {
     const amount = bank.getAddableAmount(item);
     if (amount <= 0) continue;
     bank.add(item.setAmount(amount), false);
+    event.deposited = true;
     contents[id] -= amount;
     if (contents[id] <= 0) delete contents[id];
   }
   save(player, contents);
+  if (event.depositBox) return;
   // A bank search shows the search results, not the tab.
   if (player.isSearchingBank()) player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
   else player.getBank(player.getCurrentBankTab()).refreshItems();

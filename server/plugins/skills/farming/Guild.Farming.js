@@ -175,11 +175,11 @@ function containerKind(item) {
 }
 function bankStorageOp(event) {
     const { player } = event;
-    if (event.handled || event.op !== BANK_STORAGE_OP || !core.Bank.isOpen(player)) return;
+    if (event.handled || event.op !== BANK_STORAGE_OP || !(event.depositBox || core.Bank.isOpen(player))) return;
     const inventory = player.getInventory(), container = inventory.forSlot(event.slot);
     if (container !== event.item || !containerKind(container)) return;
     event.handled = true;
-    bankStored(player, container, false);
+    event.deposited = bankStored(player, container, false);
 }
 function bankEmptyContainers({ player }) {
     if (!core.Bank.isOpen(player)) return;
@@ -193,7 +193,8 @@ function bankEmptyContainers({ player }) {
 function bankStored(player, container, bulk) {
     const stored = container.getMetaValue("farming:stored") ?? {}, seeds = containerKind(container) === "seed";
     const initial = Object.keys(stored).length;
-    if (bulk && !initial) return;
+    if (bulk && !initial) return false;
+    let moved = false;
     if (!initial) player.sendMessage(seeds ? "Your seed box is already empty." : herbSackEmpty(container));
     for (const [key, count] of seeds ? SeedBox.entriesOf(container) : Object.entries(stored)) {
         const id = Number(key);
@@ -203,14 +204,16 @@ function bankStored(player, container, bulk) {
         const bank = player.getBank(core.Bank.getTabForItem(player, id)), amount = bank.getAddableAmount(item);
         if (amount <= 0) continue;
         bank.add(item.setAmount(amount), false);
+        moved = true;
         stored[key] -= amount;
         if (!stored[key]) delete stored[key];
     }
     container.setMetaValue("farming:stored", stored);
     if (seeds) SeedBox.arrange(container);
     if (seeds && Object.keys(stored).length === 0 && initial) Patches.spam(player, "Your seed box is now empty."); // spam, as recorded
-    player.getBank(player.getCurrentBankTab()).refreshItems();
+    if (core.Bank.isOpen(player)) player.getBank(player.getCurrentBankTab()).refreshItems();
     player.getInventory().refreshItems();
+    return moved;
 }
 /**
  * A death that empties the herb sack or seed box (the storage items' death hook decides when)

@@ -149,6 +149,7 @@ function bankEmpty(event) {
   const moved = Math.min(eggs, bank.getAddableAmount(new core.Item(eggsId, eggs)));
   if (moved <= 0) return;
   bank.add(new core.Item(eggsId, moved), false);
+  event.deposited = true;
   const inventory = player.getInventory();
   setLeft(inventory, slot, eggs - moved);
   inventory.refreshItems();

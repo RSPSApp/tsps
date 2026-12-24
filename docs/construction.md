@@ -684,14 +684,18 @@ face each other, speak and play their attack sequences, and each pet acts again 
 (6948); the squirrel, rift guardian and phoenix play 7311, 7308 and 6811. Chompy chick, beaver,
 Lil' Zik and the pet rock send sequence -1. Overhead lines in those recordings include
 Supreme's `Skrrr!` set, K'ril's Zamorak lines, the squirrel's nut lines, the rift guardian's
-altar lines, Lil' Zik's Theatre lines and the rock's `!` and `:-#`. No hitsplat is sent.
+altar lines, Lil' Zik's Theatre lines and the rock's `!` and `:-#`. The rock's Wiki transcript
+also lists `?` and `:-(`, and the other pets' arena lines are those transcripts' "Battling
+another pet in the arena" sections, including the thermonuclear smoke devil's `Skrrr!` set.
+A pet whose transcript lists only `*slap*`, `Grrr!`, `Grrrr!` and `Grarrr!` uses that set.
+No hitsplat is sent.
 Pick-up returns the item on the tick and the other pet stops facing (2779 ticks 585-586, 2781
 ticks 2938-2941). With roaming off, the arena answers "You can't spawn pets unless they're
 permitted to roam the house." (2781 ticks 29 and 977). With no pet house, 2777 ticks 3172-3173
 still refuse the pet. Loading the house again puts arena pets back on the mats; no recording
 reloads a house with pets still in the arena. A third pet is refused with "There are already
-two pets in the arena."; no recording uses a third. Kraken, cat, fox and pheasant lines stay
-the Wiki pet transcripts. Talk-to on a roaming house pet is still the Pets follower path.
+two pets in the arena."; no recording uses a third. Talk-to on a roaming house pet is still
+the Pets follower path.
 Verified by `server/tests/menagerie-pet-arena.test.cjs`.
 
 The Pet list's Read opens `poh_petlist` (210) as rsprox captures 2581, 2777, 2782, 2793 and

@@ -115,6 +115,34 @@ test('two pets used on the arena fight, stay alive, and are not stored in the pe
   assert.ok(['Grrrr!', 'Skrrr!', 'Kssss!', 'Hissss!', '*slap*'].includes(supremeNpc.getForcedChat()));
 });
 
+test('arena pets speak the Wiki overhead lines for their house form', async t => {
+  const f = arenaHouse(t);
+  // 0.3 picks index 0 of a 3-line set and index 1 of a 4- or 5-line set.
+  t.mock.method(Math, 'random', () => 0.3);
+  await use(f, 'hell_pet');
+  await use(f, 'bloodhound_pet');
+  const spoken = Object.fromEntries(f.h.getNpcs().filter(n => n.isRegistered())
+    .map(npc => [core.CacheDefinitions.getNpc(npc.getId()).name, npc.getForcedChat()]));
+  assert.equal(spoken.Hellpuppy, 'Rawr');
+  assert.equal(spoken.Bloodhound, 'Interesting!');
+
+  const smoke = arenaHouse(t);
+  t.mock.method(Math, 'random', () => 0.3);
+  await use(smoke, 'smokepet');
+  await use(smoke, 'krakenpet');
+  const smokeSpoken = Object.fromEntries(smoke.h.getNpcs().filter(n => n.isRegistered())
+    .map(npc => [npc.getId(), npc.getForcedChat()]));
+  assert.equal(smokeSpoken[core.CacheDefinitions.getNpcId('poh_smoke_pet')], 'Skrrr!');
+  assert.equal(smokeSpoken[core.CacheDefinitions.getNpcId('poh_kraken_pet')], 'Glug glug glug!');
+
+  const regular = arenaHouse(t);
+  t.mock.method(Math, 'random', () => 0.3);
+  await use(regular, 'smokepet_old');
+  await use(regular, 'krakenpet');
+  const regularDevil = regular.h.getNpcs().find(npc => npc.getId() === core.CacheDefinitions.getNpcId('poh_smoke_pet_old'));
+  assert.equal(regularDevil.getForcedChat(), 'Grrr!');
+});
+
 test('a pet used on a mat stands on that mat, and roaming off refuses the arena', async t => {
   const f = arenaHouse(t);
   const mats = f.h.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))

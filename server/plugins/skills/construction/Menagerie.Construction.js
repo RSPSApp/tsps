@@ -42,23 +42,85 @@ const ARENA_FURNITURE = /ARENA$/;
 const ARENA_MAT = Ids.loc("poh_menagerie_combatring_mat");
 // Arena (rsprox 2779, 2780 and 2781, rev 229): a pet used on a mat or the ring stands on that
 // mat. The next tick both face, speak and swing, then each pet acts on its own every 4-6 ticks.
-// No hitsplat. Pick-up returns the item on the tick. Kraken, cat, fox and pheasant lines are
-// the Wiki pet transcripts; those pets are not in the arena recordings.
+// No hitsplat. Pick-up returns the item on the tick. Lines missing from the arena recordings
+// are the Wiki pet transcripts' "Battling another pet in the arena" sections. A name with no
+// special set uses the generic growls those transcripts give Olmlet, Heron, Phoenix and others.
 const ARENA_ATTRIBUTE = "construction:menagerie-arena";
 const ARENA_SOUND_SUPREME = 1075;
 const GENERIC_ARENA_LINES = ["*slap*", "Grrr!", "Grrrr!", "Grarrr!"];
+// Both smoke-devil house NPCs are named Smoke Devil. poh_smoke_pet is the thermonuclear form.
+const THERMONUCLEAR_SMOKE_DEVIL = Ids.npc("poh_smoke_pet");
+const THERMONUCLEAR_SMOKE_LINES = ["Grrrr!", "Skrrr!", "Kssss!", "Hissss!", "*slap*"];
 const ARENA_LINES = {
-  "Kraken": ["*splash*", "Glug glug glug!", "Slosh!", "Splishy splishy!"],
-  "Lil' Zik": ["I'll get you!", "This is the end of you!", "Today, you die in THIS Theatre."],
+  "Abyssal orphan": ["*chitter*", "Krsss!", "Scscs!", "Sgss!"],
+  "Abyssal protector": ["*chitter*", "Krsss!", "Scscs!", "Sgss!"],
+  "Aggy": ["...", "...!"],
+  "Akkhito": ["All will be ashes.", "Fight back, coward.", "From one prison, to another."],
+  "Babi": ["Hand over all the bananas, and no one will get hurt."],
+  "Baby Chinchompa": ["Squeee", "Squeak"],
+  "Baron": ["Bleugh!", "Chomp!", "Grrrr!"],
+  "Beef": ["moo moo moo.", "moo!", "moooooo."],
+  "Bloodhound": ["Interesting!", "I will eliminate the impossible.", "Elementary!"],
+  "Bran": ["I squish!", "You burn!"],
+  "Broav": ["*squeal*", "*snuffle*"],
+  "Chaos Elemental Jr.": ["Ssss!", "Glub glub!", "Swshh!", "Whhhhh!"],
+  "Clockwork cat": ["*snap*", "Click!", "Click click!", "Whirrr!"],
+  "Corporeal Critter": ["Blargle!", "Flarg!", "Rawrrr!"],
+  "Corrupted Youngllef": ["Grrrrrr!", "Hoooooooooowl!"],
+  "Dagannoth Prime Jr.": ["Grrrr!", "Hissss!", "Kssss!", "Skrrr!"],
   "Dagannoth Supreme Jr.": ["Grrrr!", "Skrrr!", "Kssss!", "Hissss!", "*slap*"],
-  "K'ril Tsutsaroth Jr.": ["*slap*", "Cower before my evil might!", "For Zamorak!", "Zamorak will show you no mercy!"],
-  "Giant Squirrel": ["Face my squirrely wrath!.", "Give me your nuts!", "Hide your nuts!"],
-  "Rift guardian": ["Feel my wrath!", "Feel the power of my rift!", "Get out of my altar!", "I'll convert your very essence into runes."],
-  "Pet rock": ["!", ":-#"],
-  "Cat": ["Grrr!", "Grrrr!", "Grarrr!", "*slap*"],
-  "Beaver": ["Grrr!", "Grrrr!", "Grarrr!", "*slap*"],
+  "Dom": ["Grrrrr!", "Extinction for you!", "If I could burrow, I'd end you."],
+  "Elidinis' Guardian": ["*Brrrrrrr*", "Even a single one of her tears could grow an oasis.", "Her river flows within me."],
+  "Fishbowl": ["?", "!", ":-#", ":-("],
   "Fox": ["Grrrr!", "Rowr!"],
+  "General Graardor Jr.": ["*crunch*", "For Bandos!", "I eat your corpse!", "I grind your bones!", "You die, puny foe!"],
+  "Giant Squirrel": ["Face my squirrely wrath!.", "Give me your nuts!", "Hide your nuts!"],
+  "Gull": ["Chirp!", "Chirp chirp!"],
+  "Gulliver": ["Caw!", "Ca-caw!"],
+  "Hellpuppy": ["Rawr", "Wooooof", "Grrrrrr!"],
+  "Herbi": ["Oink!", "THEY CALL ME MR. PIIIG!", "I'll show you a bacon salad!"],
+  "Huberte": ["Caw!", "Hiss!"],
+  "Humphrey Dumphrey": ["..."],
+  "Jal-Nib-Rek": ["Kl-NibNib!", "Nib Jal!"],
+  "JalRek-Jad": ["KlMej-Hej!", "KlJad-Rek"],
+  "K'ril Tsutsaroth Jr.": ["Cower before my evil might!", "Zamorak will show you no mercy!", "For Zamorak!", "*slap*"],
+  "Kephriti": ["...", "Bzzzzz!"],
+  "Kraken": ["*splash*", "Glug glug glug!", "Slosh!", "Splishy splishy!"],
+  "Kree'arra Jr.": ["Armadyl's law rules!", "The bird's the word!", "For Armadyl!", "SQUAWK!"],
+  "Lil' Bloat": ["Brrrrr!", "Hrrrrrnnngh!", "Hungry...."],
+  "Lil' Creator": ["Feel the power of creation!", "I will crush you into the dirt!", "You will be created anew!"],
+  "Lil' Destructor": ["Face destruction!", "I will destroy you!", "Meet your destruction!"],
+  "Lil' Maiden": ["You'll suffer a terrible fate!", "You will never leave THIS Theatre again."],
+  "Lil' Zik": ["I'll get you!", "This is the end of you!", "Today, you die in THIS Theatre."],
+  "Little Nightmare": ["Face me!", "Face your nightmare!", "There are no sweet dreams here!"],
+  "Maggot marquess": ["Reeeeeeeeeeee!", "Bleugh.", "Ree!"],
+  "Mayor of Catherby": ["?", "!", ":-#", ":-("],
+  "Moxi": ["Euat!", "Ami!"],
+  "Mr McGroot": ["Baaah!", "Bwaah!", "Baaah!?!"],
+  "Muphin": ["Bleugh!", "Hisssss!", "Sssssssss!"],
+  "Nexling": ["Fill my soul with smoke!", "Darken my shadow!", "Flood my lungs with blood!", "Infuse me with the power of ice!"],
+  "Pet rock": ["?", "!", ":-#", ":-("],
   "Pheasant": ["Bwak!", "Bwaak bwak!", "*Peck*"],
+  "Quetzin": ["Eeeep!", "*Whistle*"],
+  "Ric": ["I squish!", "You freeze!"],
+  "Rift guardian": ["Feel my wrath!", "Get out of my altar!", "Feel the power of my rift!", "I'll convert your very essence into runes."],
+  "Rocky": ["Get robbed mate.", "Watch your pockets!", "Watch out! Rocky coming at ya!"],
+  "Skotos": ["Darkness take ye.", "Rest in darkness.", "Let the darkness come forth."],
+  "Smol Heredit": ["Gah", "Ha!", "Hng!"],
+  "Smolcano": ["Eat stone!", "Bow down to me.", "Let the pain run through you."],
+  "Snakeling": ["*slither*", "Hisssss!", "Specs!", "Sssssssss!"],
+  "Soup": ["Oww!", "Ow ow! Owwww!"],
+  "Spooky chair": ["?", "!", ":-#", ":-("],
+  "Tangleroot": ["Grrrr", "Tangleeeee!", "I am Tangleroot!"],
+  "Tiny Tempor": ["Blub blub blub!", "Splish, splash!", "Stay hydrated adventurer, or else..."],
+  "Tumeken's Guardian": ["*Brrrrrrr*", "Even the tiniest grain of sand is illuminated by his light.", "His light still burns within me."],
+  "TzRek-Jad": ["KlMej-Hej!", "KlJad-Rek"],
+  "TzRek-Zuk": ["Kal-Zuk!", "Zukkkkkk!"],
+  "Vorki": ["Grrrr!", "Bleugh!", "Rawrrr!"],
+  "Yami": ["I could incinerate you if I wanted.", "I'm holding back because this house is actually habitable."],
+  "Youngllef": ["Grrrrrr!", "Hoooooooooowl!"],
+  "Zebo": ["I will devour you!", "Where food?"],
+  "Zilyana Jr.": ["*slap*", "Evildoers get ragged!", "Find the godsword!", "For Saradomin!", "My faith pwns your faith!"],
 };
 // 2781: with roaming off, a pet used on the arena is refused and the item stays.
 const ARENA_ROAM_CLOSED = "You can't spawn pets unless they're permitted to roam the house.";
@@ -686,6 +748,7 @@ function refreshArena(house) {
 }
 
 function arenaLines(npc) {
+  if (npc.getId() === THERMONUCLEAR_SMOKE_DEVIL) return THERMONUCLEAR_SMOKE_LINES;
   const name = CacheDefinitions.getNpc(npc.getId())?.name;
   return ARENA_LINES[name] ?? GENERIC_ARENA_LINES;
 }

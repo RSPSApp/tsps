@@ -142,7 +142,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const DEMO_SPEAK_TICKS = 6;
   const DEMO_SHOOT_TICKS = 2;
   const DEMO_MISS_TICKS = 3;
-  /** The clearing's hint arrow lasts 50 ticks (786-836). */
+  /** The clearing's hint arrow lasts 50 ticks (786-836), or until a talk open by then closes. */
   const BAIT_HINT_TICKS = 50;
   /** The tick after a toad is put down: the player steps off it and the quest moves to 30. */
   const STEP_OFF_TICKS = 1;
@@ -1048,11 +1048,18 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     sender.sendPositionalHint(new Location(BAIT_HINT_TILE.x, BAIT_HINT_TILE.y, BAIT_HINT_TILE.z), 2, BAIT_HINT_TILE.height);
     const shown = {};
     baitHints.set(player, shown);
-    later(player, BAIT_HINT_TICKS, () => {
-      if (baitHints.get(player) !== shown) return;
-      baitHints.delete(player);
-      hint(player, false);
-    });
+    later(player, BAIT_HINT_TICKS, () => clearBaitHint(player, shown));
+  }
+
+  /** The arrow's 50 ticks are up; a talk still open keeps it until the chat closes (README, "The clearing's arrow"). */
+  function clearBaitHint(player, shown) {
+    if (baitHints.get(player) !== shown) return;
+    if (player.getDialogueManager().getCurrent?.()) {
+      later(player, 1, () => clearBaitHint(player, shown));
+      return;
+    }
+    baitHints.delete(player);
+    hint(player, false);
   }
   const baitHints = new WeakMap();
 

@@ -105,6 +105,11 @@ Counted from the tick the toad appears:
 "You're hit by bits of exploding toad!" is a spam message, with a hit of 1 or 2, for the player on the next tile
 (`60044141` 2098, `4fe63981` 5162, 5308, 5460 and 5631). Ours: a player who can't step west takes the east, south or north side.
 
+### The clearing's arrow
+
+It goes 50 ticks after it is drawn (`f918e129` 694 to 744, `60044141` 1290 to 1340, `4fe63981` 5049 to 5099). A talk open at
+that moment keeps it until the chat closes, on the same tick (`02541b7d` 760 to 817, `b165e47c` 971 to 1022).
+
 ### Bellows on the bubbles
 
 Ogre bellows used on swamp bubbles (684) fill the tick after the click just as Suck fills them: "You collect some gas from the
@@ -119,8 +124,6 @@ with one empty pair in the pack. Ours: with several pairs only the one used is f
   ("...for a hat. ~ Rantz flashes fingers at you, you think he means 30. ~" for "...for a hat: ~ Rantz flashes
   his fingers. You think he means 30. ~"). Of the transcript's two "What are the hats like?" answers, the one
   live plays (colons) is used.
-- The capture's hint arrow went at tick 836, 50 ticks after it was drawn and a tick after the player started to
-  walk. We clear it on the 50-tick timer; the capture can't tell the two apart.
 
 ### Ours (no source)
 

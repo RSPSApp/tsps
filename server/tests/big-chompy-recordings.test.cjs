@@ -235,3 +235,29 @@ test("an ignored bait bursts 99 ticks after it is placed, the toad goes a tick l
   h.tick(f);
   assert.equal(toad.isRegistered(), false);
 });
+
+test("the clearing's arrow goes after 50 ticks, but not before a talk open by then has closed", async (t) => {
+  const HINT = 14192;
+  const shown = (f) => f.player.getPacketSender().getVarbit(HINT);
+  for (const talking of [false, true]) {
+    const f = actor(t, { stage: 25 });
+    const rantz = h.spawn(f, RANTZ, RANTZ_AT);
+    await h.talk(f, rantz);
+    await h.continueLine(f);
+    const drawn = f.tick;
+    assert.equal(shown(f), 7);
+    while (h.shown(f)) await h.continueLine(f);
+    if (talking) await h.talk(f, rantz);
+    h.ticks(f, drawn + 49 - f.tick);
+    assert.equal(shown(f), 7);
+    h.tick(f);
+    assert.equal(shown(f), talking ? 7 : 0);
+    if (!talking) continue;
+    h.ticks(f, 5);
+    assert.equal(shown(f), 7);
+    // Walking away closes the chat.
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 1);
+    assert.equal(shown(f), 0);
+  }
+});

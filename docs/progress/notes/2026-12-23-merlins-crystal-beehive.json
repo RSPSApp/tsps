@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Merlin's Crystal",
+  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: the bees' sound (819, delay 10) with the repellent and with the bucket, and the filling animation (832), as rsprox.com 6334ae12 (t849-866) and 80cba5f1 (t957). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
+  ]
+}

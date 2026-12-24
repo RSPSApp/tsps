@@ -804,17 +804,23 @@ test("t2185: Merlin's workshop door won't open after the quest with Holy Grail n
 
 test("the beehive: stung without repellent; repellent then the bucket fills it, the repellent kept", async (t) => {
   const f = actor(t, { stage: S.MORGAN, tile: [2763, 3443, 0], items: [[I.BUCKET, 1], [I.INSECT_REPELLENT, 1]] });
+  const sounds = [];
+  const sendSound = f.player.getPacketSender().sendSound.bind(f.player.getPacketSender());
+  f.player.getPacketSender().sendSound = (...args) => { sounds.push(args); return sendSound(...args); };
   f.player.setAttribute("admin:infinite-health", true);
   await useOnObject(f, LOC.HIVE, [2762, 3443], I.BUCKET);
   assert.deepEqual(texts(f), ["Bees fly out of the hive and sting you!", "Maybe you can find something to drive them away briefly."]);
   clear(f);
   await useOnObject(f, LOC.HIVE, [2762, 3443], I.INSECT_REPELLENT);
   assert.equal(h.shown(f)?.text, "You pour insect repellent on the beehive. You see bees leaving the hive.");
+  assert.deepEqual(sounds, [[819, 0, 10]], "the bees leaving");
   await h.continueLine(f);
   const bucketSlot = slotOf(f, I.BUCKET);
   const said = await play(f, () => useOnObject(f, LOC.HIVE, [2762, 3443], I.BUCKET));
   assert.deepEqual(said, ["ItemStatementDialogue: You try to get some wax from the beehive...",
     "ItemStatementDialogue: You succeed in filling your bucket! Meanwhile, the bees fly back to the hive as the repellent wears off."]);
+  assert.deepEqual(sounds, [[819, 0, 10], [819, 0, 10]], "and coming back");
+  assert.deepEqual(f.animations.map((a) => a.id), [832], "as the bucket fills");
   assert.equal(count(f, I.BUCKET_OF_WAX), 1);
   assert.equal(slotOf(f, I.BUCKET_OF_WAX), bucketSlot, "the wax in the bucket's slot");
   assert.equal(count(f, I.INSECT_REPELLENT), 1);

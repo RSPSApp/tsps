@@ -214,6 +214,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const HIVE_STING = "Bees fly out of the hive and sting you!";
   const HIVE_STING_HINT = "Maybe you can find something to drive them away briefly.";
   const HIVE_STING_DAMAGE = 2;
+  const SOUND_BEES = 819; // as the repellent is poured and as the bucket fills
+  const SOUND_BEES_DELAY = 10;
+  const SEQ_FILL_BUCKET = 832; // human_pickuptable
 
   let quest;
   const Scenes = createQuestScenes(api, { onEnd: crateRideEnded, recoveryAttribute: CRATE_EXIT_ATTRIBUTE });
@@ -1316,6 +1319,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
         return;
       }
       fillBucket(player);
+      player.performAnimation(new Animation(SEQ_FILL_BUCKET));
+      player.getPacketSender().sendSound(SOUND_BEES, 0, SOUND_BEES_DELAY);
       player.setAttribute(HIVE_REPELLED_ATTRIBUTE, false);
       itemBox(player, BUCKET_OF_WAX_ITEM_ID, HIVE_FILLED_BOX);
     });
@@ -1336,6 +1341,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     const { player } = event;
     const again = player.getAttribute(HIVE_REPELLED_ATTRIBUTE) === true;
     player.setAttribute(HIVE_REPELLED_ATTRIBUTE, true);
+    player.getPacketSender().sendSound(SOUND_BEES, 0, SOUND_BEES_DELAY);
     itemBox(player, INSECT_REPELLENT_ITEM_ID, again ? HIVE_REPELLENT_AGAIN_BOX : HIVE_REPELLENT_BOX);
     return true;
   }

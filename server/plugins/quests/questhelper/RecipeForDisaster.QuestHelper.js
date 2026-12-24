@@ -219,7 +219,7 @@ function createRfdRenderer({core, getQuests}) {
         }
         // He puts it on his table, not in the player's hands.
         const cake = (request.snapshot?.groundItems || []).find(i => i.id === I.DWARVEN_ROCK_CAKE && i.quantity > 0 && i.plane === plane);
-        if (cake) return step('dwarf-take', 'Wear ice gloves and take the hot rock cake from the table.', [{kind: 'item', id: cake.id, x: cake.x, y: cake.y, plane: cake.plane}]);
+        if (cake) return step('dwarf-take', `Wear ice gloves and take the hot rock cake from ${cake.x === 2867 && cake.y === 9875 ? 'the table' : 'the ground'}.`, [{kind: 'item', id: cake.id, x: cake.x, y: cake.y, plane: cake.plane}]);
         if (state & 0x800) {
           [['Bowl of water', I.BOWL_OF_WATER], ['Egg', I.EGG], ['Pot of flour', I.POT_OF_FLOUR], ['Bucket of milk', I.BUCKET_OF_MILK]].forEach(([name,id]) => ingredient(name,id));
           return step('dwarf-cake', 'Bring Rohak another bowl of water, egg, flour and milk to replace the lost hot rock cake. Then cool the cake with ice gloves or an icefiend.', [rohak()]);

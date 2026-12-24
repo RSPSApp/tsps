@@ -133,10 +133,19 @@ test('finale follows actual persisted checkpoints and all six combat waves',()=>
  assert.equal(step({flags:255,attrs:{'culinaromancer-defeated':true}},'FINALE').id,'final-claim');
 });
 test('Rohak\'s cake is taken from his table before another is asked for',()=>{
+ const cake={id:I.DWARVEN_ROCK_CAKE,quantity:1,x:2867,y:9875,plane:0};
+ const s=step({attrs:{'dwarf-state':0x800},snapshot:{groundItems:[cake]}},'DWARF');
+ assert.equal(s.id,'dwarf-take');
+ assert.deepEqual(s.targets[0],{kind:'item',id:cake.id,x:2867,y:9875,plane:0});
+ assert.match(s.text.join(' '),/from the table/);
+});
+test('a cake dropped at the player\'s feet is taken from the ground, not the table',()=>{
  const cake={id:I.DWARVEN_ROCK_CAKE,quantity:1,x:2865,y:9875,plane:0};
  const s=step({attrs:{'dwarf-state':0x800},snapshot:{groundItems:[cake]}},'DWARF');
  assert.equal(s.id,'dwarf-take');
  assert.deepEqual(s.targets[0],{kind:'item',id:cake.id,x:2865,y:9875,plane:0});
+ assert.match(s.text.join(' '),/from the ground/);
+ assert.doesNotMatch(s.text.join(' '),/table/);
 });
 test('cooling uses the real server item-on-dwarf interaction with ice gloves',()=>{
  const s=step({inventory:{DWARVEN_ROCK_CAKE:1},equipment:{9:'ICE_GLOVES'},location:[1867,5348,0]},'DWARF');

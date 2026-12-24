@@ -163,9 +163,11 @@ for (const [name, interrupt] of Object.entries(INTERRUPTIONS)) {
         const f = await fly(takeOff(t, "taverley"), moves);
         if (moves === "R2") await click(f, "zep_btn_close");
         h.ticks(f, ticks);
-        // Auguste's words at the crash site may be up already: they stay on screen.
+        // Auguste's words at the crash site may be up already: they stay on screen until the click that ends them.
         const line = h.shown(f);
         left(f, interrupt, `${name} ${ticks} ticks after ${moves}`, line);
+        if (h.shown(f)) await h.continueLine(f);
+        assert.equal(h.shown(f), null, `${name} ${ticks} ticks after ${moves}: the talk goes on`);
         advanced(f, "taverley", false, name);
       });
     }

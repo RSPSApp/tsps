@@ -197,6 +197,11 @@ function createScenes(api, ctx) {
     return playing.has(player);
   }
 
+  /** For a line of the talk: null outside a scene, else whether the scene still has its player. */
+  function sceneGoesOn(player) {
+    return playing.has(player) ? goesOn(player, playing.get(player)) : null;
+  }
+
   /** The copy of Entrana a test balloon goes up in: the player on the launch spot, the cutscene Auguste beside them. */
   function openCopy(player, state) {
     const at = player.getLocation();
@@ -394,7 +399,7 @@ function createScenes(api, ctx) {
     if (state && !state.scene) finish(player, state);
   }
 
-  return { isPlaying, firstExperiment, firstExperimentEnds, secondExperiment, secondExperimentEnds, basket, logout, Scenes };
+  return { isPlaying, goesOn: sceneGoesOn, firstExperiment, firstExperimentEnds, secondExperiment, secondExperimentEnds, basket, logout, Scenes };
 }
 
 module.exports = { createScenes, NPC };

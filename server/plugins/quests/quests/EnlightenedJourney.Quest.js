@@ -24,10 +24,11 @@
  * - Ours: the words of the Crafting and Firemaking refusals for a balloon (no source has them); a sandbag's Empty has no message.
  * - Auguste's sapling is planted by the Farming plugin and grows into an ordinary willow tree (Wiki: Auguste's sapling),
  *   its branches cut as any willow's; the capture bought its branches, so the planting is Wiki-only.
- * - The crash sites past Entrana are calibrated (no recording crashes there).
+ * - The crash sites past Entrana are calibrated (no public recording read crashes there).
  */
 module.exports = function registerEnlightenedJourneyQuest(api) {
   const { giveReward } = require("../QuestRuntime");
+  const { taken } = require("../../world/Landing");
   const {
     Animation,
     ChatType,
@@ -46,6 +47,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     require("../QuestRuntime");
   const CHATHEADS = require("../data/enlightened-journey-chatheads.json");
   const { createScenes } = require("../enlightenedjourney/Scenes.EnlightenedJourney");
+  const { createTalkGuard } = require("../enlightenedjourney/Talk.EnlightenedJourney");
 
   const PAGE = "Enlightened Journey";
   const AUGUSTE_PAGE = "Auguste";
@@ -752,8 +754,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   // Dialogue side effects
   // --------------------------------------------------------------------------
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!AUGUSTE_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || hook !== START_HOOK || Talk.endsAt(event)) return;
     if (stageOf(player) !== STAGE.NONE || !meetsRequirements(player)) return;
     // A started-from-scratch run after ::quest reset must not inherit the old
     // hand-ins or a planted sapling from a previous playthrough.
@@ -936,7 +939,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   /** The last click of Auguste's talk: a flight from beside him, by the ferries' rules for a talk's trip. */
-  function flyBeside({ player, npc, startedOn }, source) {
+  function flyBeside(event, source) {
+    if (Talk.lost(event)) return;
+    const { player, npc, startedOn } = event;
     const request = { player, npc, startedOn, stay: true, action: () => startFlight(player, source), handled: undefined };
     api.emitCustomEvent("ferries:beside", request);
     if (request.handled === undefined) request.action();
@@ -1018,8 +1023,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
 
   /** Stage directions and messages on the Enlightened Journey and Auguste pages. */
   function handleAction(event) {
-    const { player, npc, npcId, stepId } = event;
-    if (!AUGUSTE_NPC_IDS.has(npcId)) return;
+    const { player, npcId, stepId } = event;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || Talk.endsAt(event)) return;
     switch (stepId) {
       case "0rJowj": // open the balloon construction diagram
       case "2FO9r5": // the same on the Auguste page
@@ -1034,7 +1039,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         // The source by the preference (or "Use logs from inventory / storage" when both can pay), a tick on as
         // live asks it (capture ticks 1996-1997, 1638-1640).
         TaskManager.submit(new CountdownTask(player, 1, () => {
-          if (player.isRegistered?.() === false) return;
+          if (player.isRegistered?.() === false || Talk.lost(event)) return;
           api.emitCustomEvent("balloon-transport:choose-source", {
             player, station: FLIGHT_STATION, logs: FLIGHT_LOGS, go: (source) => flyBeside(event, source),
           });
@@ -1070,10 +1075,12 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       case "o9tHqW": // fade out to the player climbing back onto land (Entrana, per the Wiki's plank)
         event.handled = true;
         player.moveTo(ENTRANA_ARRIVAL);
+        Talk.carried(event);
         return;
       case "NWvWY2": // fade out to the player outside Falador's eastern wall
         event.handled = true;
         player.moveTo(FALADOR_EAST);
+        Talk.carried(event);
         return;
       case "kV2c6g": // Quest complete!
         event.handled = true;
@@ -1134,20 +1141,24 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
    * of wool."). The transcript's option only jumps "above" to the Returning section's differently worded option, which
    * the runner cannot find, so the words are played here, as that section has them.
    */
-  function sayLostItems(player) {
-    const { DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+  function sayLostItems(event) {
+    const { player } = event;
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+    const manager = player.getDialogueManager();
     const line = materialCheckLine(player);
     const chain = new DialogueChainBuilder();
     chain.add(new PlayerDialogue(0, LOST_ITEMS));
     const words = line ? [line] : [MATERIAL_CHECK_FIRST_LINE, MATERIAL_CHECK_SECOND_LINE];
-    words.forEach((words, index) => chain.add(new NpcDialogue(index + 1, NpcIdentifiers.AUGUSTE, words)));
-    player.getDialogueManager().startDialogues(chain);
+    words.forEach((words, i) => chain
+      .add(new ActionDialogue(2 * i + 1, { execute: () => Talk.goOn(event, () => manager.advance()) }))
+      .add(new NpcDialogue(2 * i + 2, NpcIdentifiers.AUGUSTE, words)));
+    manager.startDialogues(chain);
   }
 
   /** The origami balloon menu's two options (zep_quest 20), and the cap and goggles. */
   function handleChoice(event) {
     const { player, npcId } = event;
-    if (!AUGUSTE_NPC_IDS.has(npcId)) return;
+    if (!AUGUSTE_NPC_IDS.has(npcId) || Talk.endsAt(event)) return;
     if (stageOf(player) === STAGE.MATERIALS && (event.option === HOW_TO_MAKE || event.option === LOST_ITEMS)) {
       event.end = true;
       // The player's line and his three (capture ticks 470-473), as the Returning section words them.
@@ -1155,7 +1166,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         startTranscript(api, player, NpcIdentifiers.AUGUSTE, PAGE,
           "returning-to-auguste-talking-to-auguste-with-the-required-materials-before-making-an-origami-balloon");
       } else {
-        sayLostItems(player);
+        sayLostItems(event);
       }
       return;
     }
@@ -1283,8 +1294,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     const at = player.getLocation();
     const from = new Location(at.getX(), at.getY() - 2, at.getZ());
     const to = new Location(at.getX(), at.getY() - 8, at.getZ());
+    const serial = player.getTeleportSerial?.();
     TaskManager.submit(new CountdownTask(player, 3, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || taken(player) || player.getTeleportSerial?.() !== serial) return;
       // map_projanim_v2 (capture tick 2586): heights printed four times the packet's.
       player.getPacketSender().sendProjectile(from, to, 0, 300, onFire, 0, 100 / 4, null, 0, 3, 98);
     }));
@@ -1582,6 +1594,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     onBasketBuilt: buildBasket,
     sync: (player) => sendWorldVarbits({ player }),
   });
+  const Talk = createTalkGuard({ pages: new Set([PAGE, AUGUSTE_PAGE]), inScene: Scenes.goesOn });
 
   quest = registerQuest(api, {
     key: QUEST_KEY,
@@ -1619,6 +1632,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject("Empty sack", "Sand pit", fillSandbagAtPit, { noted: false });

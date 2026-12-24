@@ -168,6 +168,10 @@ just refused included (765).
 
 Auguste's list of materials has one on each line of its box (bcc1c3e9 tick 1463).
 
+A talk ends when a teleport, a death or any other move takes the player out of it: a continue or an option clicked after
+that gives nothing, moves nothing on and opens nothing (`enlightenedjourney/Talk.EnlightenedJourney.js`). Ours: no public
+recording continues such a line.
+
 The chat heads of 104 lines are the recorded ones (server/plugins/quests/data/enlightened-journey-chatheads.json): the
 opening from f25e2442 ticks 21844-21916, the rest of the quest from bcc1c3e9 ticks 1180-2708, Auguste's talks after it
 from rsprox.net submission 3225 ticks 17775-17868, looked up by the line's words on its page. The other lines keep the default head.
@@ -181,6 +185,8 @@ from rsprox.net submission 3225 ticks 17775-17868, looked up by the line's words
 - Crashes past Entrana (the sea and the woods sites are calibrated tiles).
 - Filling a sack at a sand pit without the quest, and moving sand between a bucket and a sack: the Wiki alone (Sand pit's
   recipe names no quest, Sandbag has the bucket); no public recording read shows either.
+- A flight, a scene or a talk broken off by a death, a teleport, another move or a logout: ours, no public recording read
+  shows one.
 
 ## Recorded differences
 

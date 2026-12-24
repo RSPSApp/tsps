@@ -598,8 +598,19 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
   }
 
+  /** The chat heads the recordings show, by speaker and words (docs/quests/temple-of-ikov/README.md, "Chat heads"). */
+  const CHATHEADS = require("../data/temple-of-ikov-chatheads.json");
+
+  function setRecordedHead(event) {
+    const { playing: talk, step, definition } = event;
+    if (talk?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text] ?? event.expression;
+  }
+
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
   function handleDialogueLine(event) {
+    setRecordedHead(event);
     const baseId = event.npc?.getId?.();
     if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID)
       && ((event.step?.type === "line" && event.step.speaker === "Lucien") || event.step?.npc !== undefined)) {

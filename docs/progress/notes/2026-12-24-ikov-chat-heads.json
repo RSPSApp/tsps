@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: the recorded lines of Lucien, Winelda, the Guardians, the Fire Warrior and the player have their recorded chat heads; all had the default one (rsprox.com a147ceb3, fd848627, 20d69018, 7746f46d). Verified by server/tests/temple-of-ikov-chat-heads.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "server/plugins/quests/data/temple-of-ikov-chatheads.json"
+  ]
+}

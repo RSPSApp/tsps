@@ -74,6 +74,14 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
 - **The completion scroll (rsprox.com fd848627 t3143):** a yew longbow at zoom 400, placed at 78,128,
   with jingle 153.
 
+## Chat heads
+
+`server/plugins/quests/data/temple-of-ikov-chatheads.json` has the head animation of every line the six
+public rsprox.com recordings show (a147ceb3 t179-253 and t2048-2213, fd848627 t2904-3138, 20d69018
+t303-1815, 7746f46d t2175 and t3014-3033); where two have a line they agree. Lines in none of them (Winelda's
+introduction, the Guardians' other answers, the Fire Warrior's talk, Lucien's refusals) keep the default
+head.
+
 ## Findings
 
 - **open** Live sends the Fire Warrior scene's first camera packets one tick before he appears;

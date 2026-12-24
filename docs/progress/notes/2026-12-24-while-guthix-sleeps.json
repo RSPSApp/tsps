@@ -11,6 +11,7 @@
     "server/plugins/skills/hunter/Broavs.Hunter.js",
     "server/tests/qh728-q126.test.cjs",
     "server/tests/quest-plugins.test.cjs",
+    "server/tests/wgs-movario-base-native.test.cjs",
     "server/tests/wgs-silif-follower.test.cjs"
   ]
 }

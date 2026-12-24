@@ -819,27 +819,27 @@ test('Fellowship seed enrichment requires the seed on Betty’s counter and the 
   assert.equal(player.varbits.get(1537), 3);
 });
 
-test('Movario rune door checks the symbol and real carried weight before consuming a rune', () => {
+test('Movario rune door checks the symbol, takes its rune and then opens to a click by real carried weight', () => {
   const { api, handlers, player, attributes, removed, hits } = movarioFixture();
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   attributes.set('while-guthix-sleeps:door-rune', 1);
+  player.position = null;
   handlers.items.find(h => h.name === 'Earth rune').handler({ player, itemId: 557, objectId: 53901 });
   assert.equal(hits.length, 1);
   assert.equal(removed.length, 0);
   handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
-  assert.equal(removed.length, 0, 'empty slots must not contribute their bogus weight');
+  assert.deepEqual(removed, [[556, 1]]);
+  assert.equal(player.position, null, 'the rune is in; the next click opens the door');
+  const click = () => { player.position = null; handlers.objects.find(h => h.name === 'Old battered door').options.Open({ player, objectId: 53903 }); };
+  click();
+  assert.equal(player.position, null, 'empty slots must not contribute their bogus weight');
   player.items.push({ getId: () => 995, getAmount: () => 100_000 });
-  handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
-  assert.equal(removed.length, 0, 'coins weigh nothing');
+  click();
+  assert.equal(player.position, null, 'coins weigh nothing');
   // Rune platebody, 9.9 kg.
   player.items.push({ getId: () => 1127, getAmount: () => 1 });
-  handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
-  assert.deepEqual(removed, [[556, 1]]);
-  assert.deepEqual(player.position, [4181, 4964, 0]);
-  // Its rune stays in, so the door opens to a click from then on.
-  player.position = null;
-  assert.equal(handlers.objects.find(h => h.name === 'Old battered door').options.Inspect({ player, objectId: 53901 }), true);
+  click();
   assert.deepEqual(player.position, [4181, 4964, 0]);
   assert.equal(removed.length, 1);
 });
@@ -958,7 +958,7 @@ function movarioFixture() {
     removeAttribute: key => attributes.delete(key), sendMessage() {},
     getPrivateArea() { return this.area; },
     getInventory() { return { getItems: () => this.items, deleteNumber: (id, amount) => removed.push([id, amount]) }; },
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [] }), getDialogueManager: () => ({ startDialogues() {} }),
     moveTo(location) { this.position = [location.getX(), location.getY(), location.getZ()]; },
     getCarriedWeightGrams: require('../dist/game/entity/impl/player/Player').Player.prototype.getCarriedWeightGrams,
     opened: null, strings: new Map(),

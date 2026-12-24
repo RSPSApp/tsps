@@ -544,7 +544,7 @@ test('the client is sent live\'s stages, not the saved ones (rsprox 226/01698, 2
   const seen = [
     at(h, p, 10), at(h, p, 30), at(h, p, 40), at(h, p, 40, { 'broav-bait': 1 }), at(h, p, 40, { 'broav-trained': 1 }),
     at(h, p, 40, { 'broav-trail': 1 }), at(h, p, 40, { 'broav-trail': 3 }), at(h, p, 100), at(h, p, 100, { 'door-rune': 5 }),
-    at(h, p, 100, { 'door-passed': 1 }), at(h, p, 100, { wires: 7 }), at(h, p, 100, { 'stairs-safe': 1 }),
+    at(h, p, 100, { 'door-passed': 1 }), at(h, p, 100, { 'door-passed': 2 }), at(h, p, 100, { wires: 7 }), at(h, p, 100, { 'stairs-safe': 1 }),
     at(h, p, 100, { 'bookcase-open': 1 }), at(h, p, 100, { 'bed-chest': 1 }), at(h, p, 100, { 'bed-chest': 2 }),
     at(h, p, 100, { 'bed-chest': 4 }), at(h, p, 100, { 'bed-chest': 5 }), at(h, p, 200), at(h, p, 210), at(h, p, 220),
     at(h, p, 230), at(h, p, 240), at(h, p, 250), at(h, p, 250, { 'seed-on-counter': 1 }), at(h, p, 250, { 'seed-on-counter': 2 }),
@@ -553,13 +553,13 @@ test('the client is sent live\'s stages, not the saved ones (rsprox 226/01698, 2
     at(h, p, 400, { 'catacomb-open': 1 }), at(h, p, 490), at(h, p, 520), at(h, p, 560), at(h, p, 597), at(h, p, 620), at(h, p, 650),
     at(h, p, 700), at(h, p, 710), at(h, p, 720), at(h, p, 760), at(h, p, 800), at(h, p, 805), at(h, p, 820), at(h, p, 850), at(h, p, 880),
   ];
-  assert.deepEqual(seen, [2, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16, 18, 19, 20, 21, 23, 25, 26, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42,
+  assert.deepEqual(seen, [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 23, 25, 26, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42,
     44, 420, 440, 450, 465, 470, 480, 490, 520, 570, 597, 620, 670, 690, 710, 740, 760, 780, 800, 840, 880, 890]);
 });
 
 test('the lit floor wire is the next bookcase, and goes out when its lever is pulled', () => {
   const h = harness(), p = makePlayer();
-  at(h, p, 100, { 'door-passed': 1 });
+  at(h, p, 100, { 'door-passed': 2 });
   assert.deepEqual([wire(p, 10763), wire(p, 10764), wire(p, 10797)], [1, 0, 0]);
   at(h, p, 100, { wires: 1 });
   h.events['quest:stage-changed'].forEach(fn => fn({ player: p, key: 'while_guthix_sleeps' }));

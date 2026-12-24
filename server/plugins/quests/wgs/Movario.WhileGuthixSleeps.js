@@ -20,7 +20,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   const BASE_ATTRIBUTE='while-guthix-sleeps:in-base';
   ATTRIBUTES.push(RESOURCES_ATTRIBUTE,RUNE_ATTRIBUTE,WIRES_ATTRIBUTE,STAIRS_ATTRIBUTE,BOOKCASE_ATTRIBUTE,BED_ATTRIBUTE,READ_ATTRIBUTE,PAINTING_ATTRIBUTE,GAUGE_ATTRIBUTE,WEIGHTS_ATTRIBUTE,TRIES_ATTRIBUTE,BASE_ATTRIBUTE);
   const NOTES=[29525,29526], KEY=29523, BASKET=29522, PRESSURE_NOTES=29524;
-  const RUNES=[556,557,554,555,558], WEIGHTS=[29527,29528,29529], KILOS=[1,2,5];
+  const RUNES=[556,557,554,555,558], RUNE_NAMES=['air','earth','fire','water','mind'], WEIGHTS=[29527,29528,29529], KILOS=[1,2,5];
   const ENTRY_LADDER=53892, DOWN_STAIRS=53895, UP_STAIRS=53896, RUNE_CHEST=54117;
   const RUNEDOOR=53901, BACK_DOOR=53902, RUNE_DOORS=[53903,53904,53905,53906,53907];
   const BOOKCASES=[53914,53915,53916,53917,53918,53919,53920];
@@ -101,7 +101,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   }
   function passDoor(player){
     if(weight(player)<2){player.sendMessage('You are too light to depress the floor. You must weigh at least 2 kg.');return true;}
-    mark(player,DOOR_ATTRIBUTE,1);player.moveTo(new Location(4181,4964,0));return true;
+    mark(player,DOOR_ATTRIBUTE,2);player.moveTo(new Location(4181,4964,0));return true;
   }
   function runeDoor({player,objectId,itemId}){
     objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
@@ -109,8 +109,10 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
     if(!RUNES.includes(itemId))return false;
     if(!val(player,RUNE_ATTRIBUTE))inspectDoor({player,objectId});
     if(itemId!==RUNES[val(player,RUNE_ATTRIBUTE)-1]){hit(player,20+Math.floor(Math.random()*10));player.sendMessage('The incorrect rune triggers a blast of magic.');return true;}
-    if(weight(player)>=2&&!val(player,DOOR_ATTRIBUTE))player.getInventory().deleteNumber(itemId,1);
-    return passDoor(player);
+    if(val(player,DOOR_ATTRIBUTE))return passDoor(player);
+    // rsprox 226/01698: the rune goes in with a box (stage 12), and the next click opens the door (13).
+    player.getInventory().deleteNumber(itemId,1);mark(player,DOOR_ATTRIBUTE,1);
+    itemBox(player,itemId,`You slide the ${RUNE_NAMES[RUNES.indexOf(itemId)]} rune into a slot on the front of the door and it clicks into place.`);return true;
   }
   function bookcase({player,objectId,definition}){objectId=definition?.id??objectId;
     if(!active(player)||!BOOKCASES.includes(objectId))return false;
@@ -170,13 +172,13 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
     const sum=Number(kept)||0;return [sum%5%2,Math.floor(sum%5/2),Math.floor(sum/5)];
   }
   const statueWeight=(player)=>onStatue(player).reduce((sum,count,i)=>sum+count*KILOS[i],0);
-  /** The door's weight is there on entering (rsprox 226/01698: 10936=51 a tick after the arrival); 10935 follows the pile's look. */
+  /** The door's weight is there on entering (rsprox 226/01698: 10936=51 a tick after the arrival; that it is random, and 5 the least, is ours); 10935 follows the pile's look. */
   function weightVars(player){
-    if(!val(player,GAUGE_ATTRIBUTE))player.setAttribute(GAUGE_ATTRIBUTE,5+Math.floor(Math.random()*36));
+    if(!val(player,GAUGE_ATTRIBUTE))player.setAttribute(GAUGE_ATTRIBUTE,5+Math.floor(Math.random()*47));
     const sender=player.getPacketSender();
     sender.sendVarbit(10936,val(player,GAUGE_ATTRIBUTE));
     sender.sendVarbit(10935,Math.min(STATUES.length-1,onStatue(player).reduce((sum,count)=>sum+count,0)));
-    sender.sendVarbit(10937,statueWeight(player));
+    sender.sendVarbit(10937,Math.min(1023,statueWeight(player))); // ten bits, and the client reads more as none
   }
   /** One item and a line, which the box also writes to the chat. */
   function itemBox(player,id,text){
@@ -211,13 +213,13 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
     objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
     if(!active(player)||!STATUES.includes(objectId))return false;
     const {DialogueChainBuilder,StatementDialogue,ActionDialogue}=api.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,STATUE_TEXT)).add(new ActionDialogue(1,()=>{
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,STATUE_TEXT)).add(new ActionDialogue(1,{execute:()=>{
       const carried=(i)=>player.getInventory().contains(WEIGHTS[i]),options=[];
       if(KILOS.some((_,i)=>carried(i)))options.push('Add a weight to the statue.',()=>chooseWeight(player,'What weight would you like to add?',carried,placeWeight));
       if(statueWeight(player))options.push('Remove a weight from the statue.',()=>chooseWeight(player,'What weight would you like to remove?',(i)=>onStatue(player)[i],removeWeight));
       if(options.length)api.sendMultiChatboxPrompt(player,'Select an option',...options,'Leave it.',()=>{});
       else player.getPacketSender().sendInterfaceRemoval();
-    })));return true;
+    }})));return true;
   }
   function statue({player,itemId,objectId}){
     objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
@@ -251,7 +253,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   api.onObjectInteraction('Ladder',{Climb:ladder});
   api.onObjectInteraction('Stairs',{'Climb-down':stairs,'Climb-up':stairs});
   api.onObjectInteraction('Spiral staircase',{'Climb-up':stairs,'Climb-down':stairs,Search:search});
-  api.onObjectInteraction('Old battered door',{Inspect:inspectDoor,Open:backDoor});
+  api.onObjectInteraction('Old battered door',{Inspect:inspectDoor,Open:(event)=>backDoor(event)||inspectDoor(event)});
   api.onObjectInteraction('Bookcase',{Search:bookcase});
   api.onObjectInteraction('Bookcase',{Search:search});
   api.onObjectInteraction('Gate',{Open:gate});

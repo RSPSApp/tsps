@@ -22,7 +22,7 @@ const SELL_REPLY = "That depends on whether I have it to sell. What is it that y
 
 let N;
 before(async () => {
-  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318], [1684, 2974]]);
+  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318], [1684, 2974], [1736, 3556]]);
   // The game builder's shops, which the harness does not load: shops.json and the plugins' own.
   new ShopDefinitionLoader().load();
   ShopManager.initialize();
@@ -224,6 +224,25 @@ test("Elstan's Pay (north-west) and Pay (south-east) are about the allotment the
   await pay(f, elstan, option("north-west"));
   assert.deepEqual([!!north.protected, !!south.protected], [true, true]);
   assert.equal(f.player.getInventory().getAmount(payment), 0);
+});
+
+test("Marisi, wandered to where only one allotment is within ten tiles, still protects the one named", async (t) => {
+  const spawn = [1736, 3556, 0];
+  const f = h.actor(t, { at: [1736, 3555, 0], stage: 100 });
+  const marisi = h.spawn(f, N.MARISI, spawn);
+  const option = marisi.getDefinition().getActions().findIndex((action) => action?.toLowerCase() === "pay (south-west)") + 1;
+  const near = (p, [x, y], range = 10) => p.type === "ALLOTMENT" && Math.abs(p.x - x) <= range && Math.abs(p.y - y) <= range;
+  const [northEast, southWest] = Data.CACHE.patches.filter((p) => near(p, spawn)).sort((a, b) => b.y - a.y);
+  const away = [spawn[0] + 2, spawn[1] + 5, 0];
+  assert.deepEqual([near(northEast, away), near(southWest, away)], [true, false], "a tile that leaves the south-west one out of reach");
+  const [north, south] = [northEast, southWest].map((p) => Object.assign(Patches.stateFor(f.player, p), { crop: "POTATO", status: "growing", stage: 1 }));
+  const [[payment, amount]] = Data.CROPS.get("POTATO").payment;
+  f.player.getInventory().add(new h.core.Item(payment, amount), false);
+  marisi.moveTo(new h.core.Location(...away));
+  f.player.moveTo(new h.core.Location(away[0], away[1] - 1, 0));
+  h.ticks(f, 2);
+  await pay(f, marisi, option);
+  assert.deepEqual([!!north.protected, !!south.protected], [false, true]);
 });
 
 test("a grown tree and a patch still to protect: both questions, as Alexandra's Wiki menu has them", () => {

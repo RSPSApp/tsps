@@ -742,15 +742,13 @@ function farmingNpc(event) {
         return;
     }
     if (!isGardenerPayment(action) && action !== "pay-fare" && action !== "talk-to") return;
-    const pos = npc.getLocation();
-    const range = rangeOf(npc, definition);
-    const patches = Data.CACHE.patches.filter(p => p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range);
+    const patches = Data.CACHE.patches.filter(p => withinRange(npc, p, definition));
     // A "Pay" option alone does not make an NPC a gardener: Bonzo (contest fee), Saniboch
     // (Brimhaven entrance) and the Blast Furnace foreman all advertise Pay. A gardener only
     // exists where a patch does, so never claim an NPC with no patch nearby.
     if (!patches.length) return;
     const gardened = gardenedPatches(player, npc, definition);
-    const named = directedPatches(npc, gardened, definition, action);
+    const named = event.anyPatch ? [] : directedPatches(npc, gardened, definition, action);
     const relevant = (named.length ? named : gardened).filter(p => {
         const s = Patches.farmFor(player).patches[Data.patchKey(p)];
         const c = s?.crop && Data.CROPS.get(s.crop);
@@ -799,8 +797,10 @@ function namedPatchTypes(npc, definition) {
         .map(action => PAY_PATCH_TYPES[/^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()]).filter(Boolean)
         .concat(reachOf(npc, definition)?.types ?? []);
 }
+/** Where a gardener belongs: the spawn tile, so one who has wandered off still looks after all of their own patches. */
+const postOf = npc => npc.getSpawnPosition?.() ?? npc.getLocation();
 const withinRange = (npc, p, definition) => {
-    const pos = npc.getLocation();
+    const pos = postOf(npc);
     const range = rangeOf(npc, definition);
     return p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range;
 };
@@ -810,7 +810,7 @@ function couldGarden(npc, p, definition) {
     const named = namedPatchTypes(npc, definition);
     return !named.length || named.includes(p.type);
 }
-const distance = (npc, p) => Math.hypot(p.x - npc.getLocation().getX(), p.y - npc.getLocation().getY());
+const distance = (npc, p) => Math.hypot(p.x - postOf(npc).getX(), p.y - postOf(npc).getY());
 /**
  * The patches `npc` looks after. The Farming Guild and Fossil Island gardeners stand within reach of each other's
  * patches, so a patch is the gardener's only if its Pay option names that patch type or, with none named, no other
@@ -935,11 +935,12 @@ function gardenerTalkAction(event) {
     Gardeners.play(player, npc, event.definition, [{ npc: reachOf(npc, event.definition)?.which ?? "I might - which one were you thinking of?" }, { type: "choice",
         options: patchLabels(npc, ask, event.definition).map(([text, p]) => ({ text, steps: [{ type: "action", action: LOOK_AFTER_ACTION, target: Data.patchKey(p) }] })) }]);
 }
+/** The talk's "Would you look after my crops for me?" during Fairytale I: the first Pay option, about any of their patches. */
 function gardenerProtection(event) {
     if (event.action !== "farming:gardener-protect" || !event.npc) return;
     const pay = event.definition?.getActions()?.findIndex(isGardenerPayment);
     if (!(pay >= 0)) return;
-    const request = { ...event, clickType: pay + 1, handled: false };
+    const request = { ...event, clickType: pay + 1, anyPatch: true, handled: false };
     farmingNpc(request);
     event.handled = request.handled;
 }

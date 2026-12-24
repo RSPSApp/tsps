@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-23, branch fix/reopen-quest-dungeons: the Crabclaw Caves stay open after the quest, and only the Sand Snake's chamber is shut, with the player's \"I don't really want to go down there again.\" (Wiki, Crabclaw Caves, revision 15356301). The cave refused everyone who had finished the quest. Verified by server/tests/quest-dungeons-reopen.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-dungeons-reopen.test.cjs"
+  ]
+}

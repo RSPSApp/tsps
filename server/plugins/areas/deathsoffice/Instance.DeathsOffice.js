@@ -127,6 +127,11 @@ function inOffice(player) {
   return sessionOf(player) != null;
 }
 
+/** Whether the player is in the office, or left the world in there: their next login builds a new copy around them. */
+function savedInOffice(player) {
+  return player.getAttribute(INSIDE_ATTRIBUTE) === true;
+}
+
 /** The player's Death, when they are in their office. */
 function deathOf(player) {
   return sessionOf(player)?.death ?? null;
@@ -279,4 +284,4 @@ function attach(api) {
   api.onCustomEvent("deaths-office:enter", enterRequest);
 }
 
-module.exports = { attach, enter, leave, approachDesk, throughPortal, inOffice, deathOf, tileOf, onGreet, onLeave };
+module.exports = { attach, enter, leave, approachDesk, throughPortal, inOffice, savedInOffice, deathOf, tileOf, onGreet, onLeave };

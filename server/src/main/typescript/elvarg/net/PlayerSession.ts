@@ -320,6 +320,11 @@ export class PlayerSession {
     return this.channel;
   }
 
+  /** The south-west tile of the scene whose loc changes this client has, or null before its first. */
+  public getReplayedSceneBase(): { x: number; y: number } | null {
+    return this.hasReplayedScene ? { x: this.replayedSceneBaseX, y: this.replayedSceneBaseY } : null;
+  }
+
   public isTileInScene(x: number, y: number, level: number): boolean {
     if (!this.hasReplayedScene
       || x < this.replayedSceneBaseX || x >= this.replayedSceneBaseX + 104

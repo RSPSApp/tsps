@@ -42,7 +42,7 @@
   - **below min(A, B):** the main table (198 weights);
   - **otherwise:** coins (1 to `1 + 25⌊√combat⌋`).
 - **Separate rolls:**
-  - **unique table:** `1/(A × 26.667)`; skulled `/0.55`; on a Slayer task `×5` (via `slayer:on-task`). Avarice 2/5, each weapon 1/5.
+  - **unique table:** `1/(A × 26.667)`; skulled `/0.55`; on a Slayer task `×5` (via `slayer:on-task`), except a Ghosts task, which revenants count for without this boost (Wiki, Revenants). Avarice 2/5, each weapon 1/5.
   - **blighted secondary:** `100/(250 − combat)`;
   - **looting bag**, and the imp, goblin and hobgoblin champion scrolls (1/5000).
 - **Ether:** always, 2 to `(⌊√combat⌋ + 1) × 2`, in even amounts.

@@ -10,6 +10,7 @@ module.exports = {
   members: true,
   register(api) {
     require("./wintertodt/Doors.Wintertodt")(api);
+    require("./wintertodt/Warmth.Wintertodt").attach(api);
     require("./wintertodt/Braziers.Wintertodt")(api);
     require("./wintertodt/Supplies.Wintertodt")(api);
     require("./wintertodt/Pyromancers.Wintertodt")(api);

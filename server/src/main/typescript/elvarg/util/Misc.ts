@@ -136,7 +136,6 @@ export class Misc {
     ".net",
     ".org",
     "<img",
-    "@cr",
     "<img=",
     ":tradereq:",
     ":duelreq:",
@@ -313,6 +312,23 @@ export class Misc {
       out += ch;
     }
     return out;
+  }
+
+  /**
+   * What a player typed, as every chat and ::yell takes it in: a chat line stays one line (a control
+   * character becomes a space), trimmed, then cut to `maxLength` characters.
+   */
+  public static typedText(value: unknown, maxLength: number): string {
+    // eslint-disable-next-line no-control-regex
+    return String(value ?? "").replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, maxLength);
+  }
+
+  /**
+   * Typed text shows as typed: "<", ">" and "@" as the fonts draw them literally. Escape text a
+   * player typed once, last, after it is cut, filtered and sentence-cased.
+   */
+  public static escapeTags(text: string): string {
+    return text.replace(/[<>@]/g, (char) => (char === "<" ? "<lt>" : char === ">" ? "<gt>" : "<at>"));
   }
 
   public static ucFirst(str: string): string {

@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-23, branch fix/yanille-trapdoor-altar: praying at the Yanille Agility Dungeon's chaos altar drops the player to the lower level for up to 15 damage (OSRS Wiki, revisions 15333851 and 15440117), and the staircase that is the only way back up (23562) works. Not captured: the least damage (1) and the fall coming on the click with no message, animation or sound are ours. Verified by server/tests/yanille-trapdoor-altar.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Altars.plugin.js",
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/yanille-trapdoor-altar.test.cjs"
+  ]
+}

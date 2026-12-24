@@ -15,7 +15,9 @@ let cycle = 1000;
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   core = PluginManager.getCoreApi();
-  require("../plugins/combat/Teleother.plugin").register(PluginManager.createApi("TeleotherTest"));
+  const api = PluginManager.createApi("TeleotherTest");
+  require("../plugins/combat/Teleother.plugin").register(api);
+  api.onCustomEvent("player:can-answer", require("../plugins/bots/Spawn.Bots").answerForBot);
   mock.method(core.World, "getProcessCycle", () => cycle);
 });
 

@@ -905,7 +905,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     startTranscript(api, player, GATEKEEPER_NPC_ID, PAGE, variant);
   }
 
-  /** The Queen's secateurs are the kill's proof: stage 80 once they are taken (3997), by hand or Telekinetic Grab. */
+  /** The Queen's secateurs are the kill's proof: stage 80 once they are taken (3997), by hand only (Wiki). */
   function handleItemTaken({ player, itemId, amount }) {
     if (itemId !== QUEENS_SECATEURS_ITEM_ID || !(amount > 0)) return;
     if (quest.getStage(player) !== STAGE_HAS_MAGIC_SECATEURS) return;

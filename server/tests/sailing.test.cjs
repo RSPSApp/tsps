@@ -752,6 +752,7 @@ ItemDefinition.forId = (id) => ({
   getName: () => ITEM_NAMES[id] ?? "Coins",
   isStackable: () => STACKABLE.has(id),
   isNoted: () => false,
+  unNote: () => id,
   getExamine: () => `It's a ${ITEM_NAMES[id]}.`,
 });
 

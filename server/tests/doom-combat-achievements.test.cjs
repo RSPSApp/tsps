@@ -36,7 +36,10 @@ before(async () => {
   Run = require("../plugins/bosses/doom/Run.DoomOfMokhaiotl");
   Shared = require("../plugins/bosses/doom/Shared.DoomOfMokhaiotl");
   Commands = require("../plugins/bosses/doom/Commands.DoomOfMokhaiotl");
-  PM.createApi("doom-ca-landed").onCustomEvent("combat:damage-applied", (event) => landed.push(event));
+  const api = PM.createApi("doom-ca-landed");
+  api.onCustomEvent("combat:damage-applied", (event) => landed.push(event));
+  // The dragonfire shield needs Dragon Slayer I started.
+  api.onCustomEvent("quest:is-started", (event) => { if (event.name === "Dragon Slayer I") event.started = true; });
 });
 after(() => PM.emitServerShutdown({}));
 

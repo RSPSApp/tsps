@@ -172,6 +172,8 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    /** Cycle the latest death began (`isInputHeldByDeath`). */
+    private deathBeganCycle = 0;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -435,7 +437,7 @@ export class Player extends Mobile {
         // combat or for a death, can.
         if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -449,9 +451,11 @@ export class Player extends Mobile {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
             this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
+            this.deathBeganCycle = World.getProcessCycle();
         }
     }
 
@@ -931,6 +935,17 @@ export class Player extends Mobile {
     }
 
     /**
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the tick after the hitpoints reach 0
+     * until the respawn. A click on the tick they reach 0 is still answered, as live's is (rsprox 237/01148, 237/01161),
+     * since a tick's input comes before its hits. A death that never ends lets go after DEATH_HOLD_TICKS.
+     */
+    isInputHeldByDeath(): boolean {
+        if (!this.isDying || !this.isFinishingDeath()) return false;
+        const since = World.getProcessCycle() - this.deathBeganCycle;
+        return since > 0 && since <= Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
      * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
      * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
      * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
@@ -1246,6 +1261,8 @@ export class Player extends Mobile {
      * drops the attack with the rest (docs/weapon-switching.md).
      */
     clearPendingAction(): void {
+        // As walkToReset: a cast still waiting for the cooldown ends with the attack, or the next one would be that spell.
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
@@ -1269,6 +1286,7 @@ export class Player extends Mobile {
      * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         // As a walk click (MovementQueue.walkToReset): every task keyed to the player ends, the
         // walk-to route and a make-X loop (fletching, herblore) with it.

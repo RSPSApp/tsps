@@ -220,7 +220,7 @@ function chat(event) {
   // filters (script 5501) and RuneLite file such a line under the group, so a clan's never has one.
   const text = FriendsChatManager.cleanMessage(packet.text, MAX_MESSAGE_LENGTH)?.replace(/^[|\s]+/, "");
   if (!text || !FriendsChatManager.allowChat(player, text)) return;
-  const line = (type) => core.encodeChatMessage("clan", text, player.getUsername(), channel.clan.name, player.getIndex(), type);
+  const line = (type) => core.encodeChatMessage("clan", core.Misc.escapeTags(text), player.getUsername(), channel.clan.name, player.getIndex(), type);
   const forMembers = line(CLAN_CHAT_MESSAGE_TYPE);
   const forGuests = line(GUEST_CHAT_MESSAGE_TYPE);
   for (const user of channel.users) {
@@ -335,8 +335,7 @@ function recruitClanMember(player, target) {
     player.sendMessage(`${target.getDisplayName()} is already in a clan.`);
     return;
   }
-  // A bot can't answer the invitation.
-  if (target.getAttribute("accept-aid") === false || target.isPlayerBot?.() === true) {
+  if (target.getAttribute("accept-aid") === false || !Formation.canAnswer(target)) {
     player.sendMessage(`${target.getDisplayName()} is not accepting aid.`);
     return;
   }

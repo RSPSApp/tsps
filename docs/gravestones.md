@@ -29,12 +29,13 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before, and so does a death to a monster in the Revenant Caves, which counts as one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **A death to a player** drops the tradeable items for the killer and puts the untradeable ones that neither break nor come apart in the grave ([items kept on death](items-kept-on-death.md#a-players-kill-untradeables-in-the-grave)).
+- **No grave:** a death to a monster in the Revenant Caves, which counts as a PvP one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)), a death in Bounty Hunter's arena, Ultimate Ironmen's deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
-- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener both are false and nothing above changes.
+- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener `tradeablesToFloor` is false and `untradeablesToGrave` null, and nothing above changes. Bounty Hunter's arena answers `untradeablesToGrave` false: no grave.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
 - **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point. The spots are [below](#deaths-in-an-instance).
@@ -246,6 +247,8 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - `deaths-office:exit` { player, destination } can change where the portal leads, and
     `deaths-office:left` { player, destination } follows once it has.
   - Hardcore Worlds use all six ([hardcore-worlds.md](hardcore-worlds.md)).
+- `deaths-office:outside` { player, tile } answers the portal's tile for a player who is in the office or
+  logged out in it: a boss's loot for one who has lost connection lies there (Nex, the Nightmare).
 
 ## Death's Coffer (captured)
 - **Sacrifice** opens `death_coffer` (670) with `death_coffer_side` (671) over the inventory (`interface_inv_init`, "Select"), the display blank.
@@ -299,7 +302,7 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
-- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) still predicts untradeables as kept, and shows no grave fees.
+- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) marks each item as the death treats it, with its grave fee ([interface](items-kept-on-death.md)).
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;

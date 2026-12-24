@@ -18,7 +18,7 @@ const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const Records = require("../plugins/minigames/tempoross/Records.Tempoross");
 const { Cove } = require("../plugins/minigames/tempoross/Cove.Tempoross");
 const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
-const { attachAttacks } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
+const { attachAttacks, loseItems } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
 const { attachCannons } = require("../plugins/minigames/tempoross/Cannons.Tempoross");
 const { attachSupplies } = require("../plugins/minigames/tempoross/Supplies.Tempoross");
 const { attachTethers } = require("../plugins/minigames/tempoross/Tethers.Tempoross");
@@ -164,6 +164,38 @@ test("filling a cannon and a bucket are spam", (t) => {
   tick(3);
   assert.equal(player.getInventory().getAmount(ITEM.BUCKET_OF_WATER), 2);
   assert.deepEqual(lines(chat, /bucket/), Array(2).fill(["spam", "You fill the bucket with water."]));
+});
+
+test("an ammunition crate without harpoonfish to load is refused in a message box (33c7506e t3530)", (t) => {
+  const { player, chat, fight } = atSea(t, "tempo-empty");
+  const chains = [];
+  t.mock.method(player.getDialogueManager(), "startDialogues", (chain) => chains.push(chain));
+  options.get("<col=00ffff>Ammunition crate</col>").Fill({ player, npc: fight.cannons.crates[0].npc });
+  assert.deepEqual(chat, []);
+  assert.deepEqual(chains.map((chain) => chain.getDialogues().get(0).text), ["You need to catch some harpoonfish first."]);
+});
+
+// rsprox 242/911784 t7343-7344 and seven more: each time a fire took the loader's last fish.
+test("a loader whose last fish the fire takes is told the cannon is full; loading the last one says nothing", (t) => {
+  const { player, fight } = atSea(t, "tempo-burnt");
+  const boxes = [];
+  t.mock.method(player.getDialogueManager(), "startDialogues", (chain) => boxes.push(chain.getDialogues().get(0).text));
+  const [crate] = fight.cannons.crates;
+  const { Fill } = options.get("<col=00ffff>Ammunition crate</col>");
+  player.getInventory().adds(ITEM.RAW, 2);
+  Fill({ player, npc: crate.npc });
+  tick(8);
+  assert.deepEqual([crate.queue.length, boxes], [2, []]);
+
+  player.getInventory().adds(ITEM.RAW, 2);
+  Fill({ player, npc: crate.npc });
+  tick(1);
+  assert.equal(player.getInventory().getAmount(ITEM.RAW), 1);
+  t.mock.method(Shared, "randomInt", () => 3);
+  loseItems(player, "fire");
+  assert.deepEqual(boxes, [], "only as the next one should go in");
+  tick(8);
+  assert.deepEqual([crate.queue.length, boxes], [3, ["The cannon is full."]]);
 });
 
 test("cooking at the shrine is spam, a line a fish; having none to cook is a game message", (t) => {

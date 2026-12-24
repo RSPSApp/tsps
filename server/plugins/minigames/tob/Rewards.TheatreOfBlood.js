@@ -497,7 +497,7 @@ function takeAll(player, destination) {
 }
 
 function clickBankAll({ player }) {
-  if (lootOf(player).length === 0) return;
+  if (lootOf(player).length === 0 || !Shared.core().Bank.takesDeliveries(player)) return;
   takeAll(player, "bank");
 }
 

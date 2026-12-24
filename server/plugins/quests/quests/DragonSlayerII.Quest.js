@@ -2026,6 +2026,8 @@ module.exports = function registerDragonSlayerII(api) {
   ];
   const CRYPT_PUZZLE_PLANE = 1;
   const CRYPT_ENTRANCE = { x: 1483, y: 3548, z: 0 };
+  // The ladder out, in the quest's copy; on the real map it is a row of loc-teleports.json with the same landing.
+  const CRYPT_EXIT = { id: O.LADDER_376, x: 1483, y: 9950, z: 3, to: [1483, 3549, 0] };
   const CRYPT_STAIRS = new Map([
     [O.LADDER_370, [{ x: 1479, y: 9950, z: 2, to: [1479, 9950, 1] }, { x: 1528, y: 9950, z: 2, to: [1528, 9950, 1] }]],
     [O.LADDER_371, [{ x: 1479, y: 9950, z: 1, to: [1479, 9950, 2] }, { x: 1528, y: 9950, z: 1, to: [1528, 9950, 2] }]],
@@ -2100,10 +2102,9 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function enterKourendCrypt({ player: p, objectId, location }) {
     if (objectId !== O.CRYPT_ENTRANCE || location.x !== CRYPT_ENTRANCE.x || location.y !== CRYPT_ENTRANCE.y) return false;
-    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY)) {
-      p.sendMessage("You should find out what Camorra's clues say before entering the crypt.");
-      return true;
-    }
+    // Outside Camorra's step the click is LocTeleports': the real crypt is open to everyone (Wiki, Shayzien Crypts).
+    // The step ends with his key piece in hand; a lost one is taken from the copy's tomb again.
+    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY) || has(p, KEY_PARTS[3])) return false;
     leaveArea(p);
     const area = new KourendCryptArea(p.getUsername?.());
     area.enter(p);
@@ -2145,6 +2146,11 @@ module.exports = function registerDragonSlayerII(api) {
     const visibleObjectId = event.definition?.id ?? objectId;
     const sourceX = CRYPT_SOURCE.x + location.x - area.getBaseX();
     const sourceY = CRYPT_SOURCE.y + location.y - area.getBaseY();
+    if (objectId === CRYPT_EXIT.id && sourceX === CRYPT_EXIT.x && sourceY === CRYPT_EXIT.y && location.z === CRYPT_EXIT.z) {
+      leaveArea(p);
+      p.moveTo(new Location(...CRYPT_EXIT.to));
+      return true;
+    }
     const stair = CRYPT_STAIRS.get(visibleObjectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z)
       ?? CRYPT_STAIRS.get(objectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z);
     if (stair) {
@@ -3031,6 +3037,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onObjectFirstClick([
     CRYPT_TOMB.id, O.TOMB_6, O.TOMB_7,
     ...CRYPT_BUSTS.flatMap((bust) => [bust.templateObject, bust.object]),
+    CRYPT_EXIT.id,
     ...CRYPT_STAIRS.keys(),
   ], handleCryptObject);
   api.onObjectFirstClick([O.PLINTH_16, O.PLINTH_17, O.PLINTH_18], handleKaramjaPlinth);

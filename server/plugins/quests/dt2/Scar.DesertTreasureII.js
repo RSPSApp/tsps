@@ -6,12 +6,10 @@
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
-const { died, landing } = require("../../world/Landing");
+const { died, landing, onTheWay } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
-const LEVIATHAN_DATA = require("../../bosses/data/leviathan.json");
-const { inAura: inLeviathanAura, key: tileKey } = require("../../bosses/leviathan/Model.Leviathan");
 
 /** Chat lines rsprox 1703 sends for each level of disturbance (type 0, with sound 2655). */
 const DISTURBED = {
@@ -248,17 +246,6 @@ const LEVIATHAN_LAIR = {
   boatNoop: 49216,
   killsVarp: 3968,
 };
-/*
- * The enraged Leviathan's abyssal pathfinder (12220, 3x3), rsprox 1703:161087-162422: with "The
- * Leviathan focuses on you intensely..." it appears north-west of the boss on 2074,6377 with seq
- * 10296 facing east, takes its first step three ticks later, then one tile a tick clockwise round the
- * boss (east along 6377, south along 2086, west along 6365: the Wiki's "spawns north-west and moves
- * clockwise"); it goes as the boss starts to die. The corners (3x3 centres) and timings are the boss
- * plugin's (bosses/data/leviathan.json), as is its aura.
- */
-const LEVIATHAN_PATHFINDER = 12220;
-const LEVIATHAN_PATHFINDER_SPAWN_SEQ = 10296;
-const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /** rsprox 1703:163925-164083: the second hop's box (no continue) and fade, Persten on 2098,6374, the box again. */
 const PERSTEN_ROWS_OUT = {
   text: "As you cross the stepping stones, Persten rows out to join you.",
@@ -280,6 +267,10 @@ module.exports = function createScar(api, ctx) {
       constructor() { super(ticks, p); }
       execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
     })());
+  }
+  /** A scene the player left (a teleport, a death) stops short of its fade in: the screen opens all the same, unless other content has taken the overlay. */
+  function reopen(p) {
+    if (p.getPacketSender().getSubInterfaceAt?.((161 << 16) | 1)?.groupId === 174) Scenes.fade(p, false);
   }
   function animate(p, id) { p.performAnimation?.(new Animation(id)); }
   function sound(p, id, delay = 0) { p.getPacketSender().sendSound(id, 0, delay); }
@@ -402,6 +393,7 @@ module.exports = function createScar(api, ctx) {
     p.getInventory().deleteNumber(GUNPOWDER_2, 1);
     p.setAttribute(passage.burned, true);
     p.setAttribute(ctx.SCAR_SHIP_BURNING, true);
+    const stillComing = onTheWay(p);
     animate(p, SHIP_BURN_ANIM);
     ctx.setScarVarbit(p, passage.value);
     CHALLENGE_VARBITS.forEach((id) => p.getPacketSender().sendVarbit(id, 0));
@@ -423,13 +415,18 @@ module.exports = function createScar(api, ctx) {
       }
       p.setAttribute(passage.area, null);
       passage.leave?.(p);
+      p.getMovementQueue?.().setBlockMovement?.(false);
+      // Teleported out or dead meanwhile: the Scar does not spit them out, and they keep the key.
+      if (!stillComing()) {
+        reopen(p);
+        return void p.getPacketSender().sendVarbit(6719, 0);
+      }
+      Scenes.fade(p, false);
       const camp = ctx.enterScar(p);
       p.moveTo(camp.tile(43, 36, 0));
-      p.getMovementQueue?.().setBlockMovement?.(false);
       if (ctx.has(p, SLIMY_KEY)) p.getInventory().deleteNumber(SLIMY_KEY, 1);
       animate(p, EJECT_LANDING_ANIM);
       sound(p, EJECT_LANDING_SOUND);
-      Scenes.fade(p, false);
       p.getPacketSender().sendVarbit(6719, 0);
     });
     return true;
@@ -522,45 +519,6 @@ module.exports = function createScar(api, ctx) {
     return npc;
   }
 
-  function spawnLeviathanPathfinder(p, area) {
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    const [cx, cy] = corners[0];
-    const npc = spawnOwned(p, area, LEVIATHAN_PATHFINDER, lairTile(area, [cx - 1, cy - 1]), true);
-    npc.setFlag?.(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
-    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
-    npc.performAnimation?.(new Animation(LEVIATHAN_PATHFINDER_SPAWN_SEQ));
-    npc.setPositionToFace?.(lairTile(area, corners[1]));
-    npc.__dt2LeviathanPath = {
-      centre: [cx, cy], destination: 1,
-      next: api.core.World.getProcessCycle() + LEVIATHAN_DATA.pathfinder.spawnDelayTicks,
-    };
-    return npc;
-  }
-  /** One tile a tick along the corners, clockwise, through anything in the way (the boss plugin's walk). */
-  function stepLeviathanPathfinder(area, npc) {
-    const path = npc?.__dt2LeviathanPath;
-    if (!path || npc.isRegistered?.() === false) return;
-    const cycle = api.core.World.getProcessCycle();
-    if (cycle < path.next) return;
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    if (tileKey(path.centre) === tileKey(corners[path.destination])) path.destination = (path.destination + 1) % corners.length;
-    const target = corners[path.destination];
-    path.centre = [path.centre[0] + Math.sign(target[0] - path.centre[0]), path.centre[1] + Math.sign(target[1] - path.centre[1])];
-    const movement = npc.getMovementQueue?.();
-    movement?.reset?.();
-    movement?.addSteps?.(lairTile(area, [path.centre[0] - 1, path.centre[1] - 1]));
-    path.next = cycle + LEVIATHAN_DATA.pathfinder.stepTicks;
-  }
-  /** The pathfinder's aura round where it actually stands (the boss plugin's, unawakened); same plane assumed. */
-  function inLeviathanPathfinderAura(npc, location) {
-    const at = npc?.isRegistered?.() ? npc.getLocation?.() : null;
-    if (!at || !location) return false;
-    return inLeviathanAura([at.getX() + 1, at.getY() + 1], [location.getX(), location.getY()], false);
-  }
-  function removeLeviathanPathfinder(area, npc) {
-    if (npc) despawn(area, npc);
-  }
-
   /**
    * Crossing the stones after the kill: on the second hop the box (no continue) and a fade; Persten
    * (`arrive`) comes on 2098,6374 three ticks later; then the fade in and the box to continue. The
@@ -587,18 +545,22 @@ module.exports = function createScar(api, ctx) {
    * 1913,6426 with the room's dry passages (49419) in place, then the partial disturbance.
    */
   function finishMemoryRoom(p, { area, exit, passages, done }) {
+    const stillComing = onTheWay(p);
     sound(p, 2195);
     Scenes.fade(p, true);
     later(p, 4, () => {
+      // Teleported out or dead meanwhile: the room isn't left, the growths can be touched again, and the screen opens.
+      if (!stillComing()) return reopen(p);
       p.moveTo(exit);
       for (const passage of passages) {
         area?.add?.(passage);
         p.getPacketSender().sendObject(passage);
       }
       Scenes.fade(p, false);
+      const inRoom = onTheWay(p);
       later(p, 2, () => {
         done();
-        disturb(p, "partial");
+        if (inRoom()) disturb(p, "partial");
       });
     });
   }
@@ -734,6 +696,7 @@ module.exports = function createScar(api, ctx) {
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
+    const stillComing = onTheWay(p);
     // 1703:5960-5966: the message, spotanim 560, seq 3170 and sound 577; seq 836; the fade; back at
     // 2196,6452 saying "Ouch!" as the orbs reset; then the hit (7 in the capture; the Wiki's 5-10).
     p.sendMessage(KNOCKED_OUT);
@@ -743,18 +706,22 @@ module.exports = function createScar(api, ctx) {
     later(p, 1, () => animate(p, 836));
     later(p, 3, () => Scenes.fade(p, true, 25));
     later(p, 5, () => {
+      p.getMovementQueue?.()?.setBlockMovement?.(false);
+      state.knockout = false;
+      // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
+      if (!stillComing()) return reopen(p);
+      Scenes.fade(p, false);
       if (!area.isDestroyed?.()) {
         p.moveTo(mazeOneTile(area, ...KNOCKOUT_LANDING));
         spawnNeuronOrbs(p, area);
       }
       p.forceChat?.("Ouch!");
-      Scenes.fade(p, false);
-      p.getMovementQueue?.()?.setBlockMovement?.(false);
-      state.knockout = false;
+      // Asked anew: the room's own move above is not the player leaving.
+      const stillHere = onTheWay(p);
+      later(p, 1, () => stillHere() && p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
+        new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
+      ]));
     });
-    later(p, 6, () => p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
-      new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
-    ]));
   }
   /** One tick of the room, from the passage's area process: the orbs move, the rings follow, the floor bites. */
   function neuronTick(p, area) {
@@ -996,13 +963,13 @@ module.exports = function createScar(api, ctx) {
   return {
     DISTURBED, SHIP_BURNED, SMOKE_WARNING, SMOKE, TABLET_LINES, CHALLENGE_VARBITS,
     PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
-    LEVIATHAN_PATHFINDER, PERSTEN_ROWS_OUT,
-    setLairBoat, escapeLair, spawnRestingLeviathan, spawnLeviathanPathfinder, stepLeviathanPathfinder,
-    inLeviathanPathfinderAura, removeLeviathanPathfinder, perstenRowsOut,
+    PERSTEN_ROWS_OUT,
+    setLairBoat, escapeLair, spawnRestingLeviathan, perstenRowsOut,
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
     openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
     fade: (p, out) => Scenes.fade(p, out),
+    reopen,
   };
 };

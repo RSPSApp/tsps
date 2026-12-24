@@ -117,6 +117,10 @@ const CAPTURE_CONFIRMED_UNIDENTIFIED = new Map([
   // The cabbage in the Salvager Overlook's east tower (CAPTURE_CONFIRMED_TILES).
   ["Cabbage:1645:3285:0", { id:1965, respawn:100 }],
 ]);
+// Rows the Wiki gives no timer because the item is never taken: a hook refuses it. They get 100, as UNTIMED_SPAWN_RESPAWNS does, which
+// nothing uses. The Summer Shore's keepsakes (SummerShoreKeepsakes.plugin.js): recordings show the first three on these tiles
+// (rsprox 235/00939, 235/03456); the tankard is the Wiki's alone.
+const NEVER_TAKEN = new Set(["31251:3172:2428:0", "31252:3167:2423:0", "31253:3168:2399:0", "31254:3133:2413:1"]);
 // Rows the Wiki lists on an item's ordinary page where recordings show a look-alike of it with its own id, on every one of
 // these tiles and never the ordinary item. The row and the legacy definition both take the recorded id.
 // Meiyerditch's buckets, which can't be taken (MeiyerditchBuckets.plugin.js): 4 to 75 recordings a tile, rsprox 243/923787 has all.
@@ -367,8 +371,11 @@ export async function loadProjectedMapAreas() {
   }));
 }
 
-/** A row whose version recordings settle, with that version's id and timer; any other row, or one held for more, as it is. */
+/** A row whose version recordings settle, or whose item is never taken, with that version's id and timer; any other row, or one held for more, as it is. */
 function withConfirmedVersion(row) {
+  if (NEVER_TAKEN.has(rowKey(row)) && row.unresolved_reasons.join() === "missing-positive-infobox-respawn") {
+    return { ...row, infobox_respawn_ticks: 100, unresolved_reasons: [] };
+  }
   if (!row.unresolved_reasons.includes("ambiguous-item-id")) return row;
   const key = [row.page,row.x,row.y,row.plane].join(":");
   const unidentified = CAPTURE_CONFIRMED_UNIDENTIFIED.get(key);

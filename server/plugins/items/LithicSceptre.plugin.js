@@ -169,6 +169,7 @@ function defineSceptre() {
   const I = core.ItemIdentifiers;
   return definePoweredStaff(api, {
     name: "Lithic sceptre",
+    called: "the lithic sceptre",
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [[I.LITHIC_SCEPTRE, I.LITHIC_SCEPTRE_UNCHARGED_]],

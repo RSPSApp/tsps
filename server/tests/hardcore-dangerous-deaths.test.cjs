@@ -309,11 +309,11 @@ test("a death in the Chambers of Xeric leaves Hardcore status alone", (t) => {
 test("a death in the Knight Waves leaves a Hardcore Ironman's status alone, and costs a Hardcore group a life", (t) => {
   const Waves = require("../plugins/minigames/knightwaves/Common.KnightWaves");
   t.mock.method(Waves, "kingsRansomComplete", () => true);
-  const inside = Waves.SPAWN;
+  const Room = require("../plugins/minigames/knightwaves/Room.KnightWaves");
   const record = hardcoreGroup(t);
   for (const [mode, lives] of [["hardcore", 2], ["group-hardcore", 1]]) {
-    const who = hardcore(t, [inside.x, inside.y, Waves.ROOM.z], mode);
-    assert.ok(Waves.inRoom(who.player), "in the room");
+    const who = hardcore(t, Waves.OUTSIDE, mode);
+    assert.ok(Room.enterRoom(who.player), "in the room");
     const event = die(who);
     assert.equal(event.itemsLost, false);
     assert.equal(modeOf(who.player), mode);

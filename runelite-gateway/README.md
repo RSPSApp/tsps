@@ -41,7 +41,8 @@ thresholds and tutorial pages ([`ContentPatches`](src/main/kotlin/gateway/cache/
 It reads them from tsps's `/api/league-content` when a client starts loading the cache, so a tsps
 restart into another league needs no gateway restart; overrides that match the cache (Demonic
 Pacts) change nothing. It also serves the definitions a seasonal event installs from an older
-cache (the Christmas Dinner's Blue Moon Inn scenery and guests), read from tsps's
+cache (the Christmas Dinner's Blue Moon Inn scenery and guests) and the files a newer cache added
+(the 2026 Christmas event's people and items), read from tsps's
 `/api/definition-archives` the same way ([`ArchivedDefinitions`](src/main/kotlin/gateway/cache/ArchivedDefinitions.kt),
 [server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
 each change print a `JS5:` line with what was patched.

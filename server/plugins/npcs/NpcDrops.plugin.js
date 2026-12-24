@@ -354,9 +354,14 @@ function withoutOtherLocations(table, npc) {
   const rows = (field) => (table[field] || []).filter((entry) => inRequiredLocation(entry, npc));
   const entries = rows("entries");
   const tertiary = rows("tertiary");
+  // An exclusive group states each row's own chance, so a row left out for another place leaves the rest as they are
+  // (the ancient zygomite's fossils are the island's only).
+  const groups = (table.tertiary_groups || []).map((group) => ({ ...group, entries: (group.entries || []).filter((entry) => inRequiredLocation(entry, npc)) }));
+  const groupRows = (list) => list.reduce((sum, group) => sum + (group.entries || []).length, 0);
   return entries.length === (table.entries || []).length && tertiary.length === (table.tertiary || []).length
+    && groupRows(groups) === groupRows(table.tertiary_groups || [])
     ? table
-    : { ...table, entries, tertiary };
+    : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
 }
 
 function applyWikiCorrections(tableById) {
@@ -611,6 +616,7 @@ function loadDrops() {
       } else if (Number.isInteger(entry.item_id)) {
         entries.push({
           itemId: entry.item_id,
+          sourceName: entry.name,
           quantity: parseQuantityRaw(entry.quantity_raw) || [1, 1],
           noted: isNotedQuantity(entry.quantity_raw),
           weight: rarity.weight,
@@ -887,7 +893,19 @@ function locationTalisman(player) {
 }
 
 /** `ringOfWealth: false` rolls the full pool even with a ring of wealth worn. */
-function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatLevel = null, sourceEntity = null } = {}) {
+/**
+ * A shared-table row can carry the amounts one monster takes from it: `quantity_multiplier` [min, max] times
+ * every item's own amount (the Wiki's `multiplier=2-3`), and `quantity_overrides` { item name: [min, max] },
+ * which state an item's whole amount (`OverrideWatermelonQuantity=30-45`).
+ */
+function sharedQuantity(entry, scale) {
+  const [min, max] = entry.quantity;
+  const override = scale?.overrides?.[entry.sourceName];
+  if (Array.isArray(override)) return override;
+  return Array.isArray(scale?.multiplier) ? [min * scale.multiplier[0], max * scale.multiplier[1]] : [min, max];
+}
+
+function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatLevel = null, sourceEntity = null, scale = null } = {}) {
   // Shared tables reference each other (rare -> gem -> mega-rare), so cap the chain.
   if (depth > 4) {
     return [];
@@ -921,9 +939,9 @@ function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatL
         if (name === GEM_TABLE && entry.ref === MEGA_RARE_TABLE && !legendsQuestComplete(player)) {
           return [{ itemId: locationTalisman(sourceEntity ?? player), amount: 1, noted: false }];
         }
-        return rollSharedTable(entry.ref, player, depth + 1, { ringOfWealth, combatLevel, sourceEntity });
+        return rollSharedTable(entry.ref, player, depth + 1, { ringOfWealth, combatLevel, sourceEntity, scale });
       }
-      const [min, max] = entry.quantity;
+      const [min, max] = sharedQuantity(entry, scale);
       return [{
         itemId: entry.itemId,
         amount: min + randomInt(Math.max(1, max - min + 1)),
@@ -942,7 +960,9 @@ function resolveEntry(entry, player, context = null) {
     // A row the Wiki gives several rolls of its shared table (the spectres' herb roll) rolls it that many times.
     const drops = [];
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
-      drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
+      const scale = entry.quantity_multiplier || entry.quantity_overrides
+        ? { multiplier: entry.quantity_multiplier, overrides: entry.quantity_overrides } : null;
+      drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null, scale }));
     }
     pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
       player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
@@ -1433,16 +1453,15 @@ function diedWithRequest(query) {
 }
 
 /**
- * Loot of an NPC the player died with, whose instance is gone: it is lost with it, as what already lay in it is
- * ({@link instanceClosing}). A listener answers the open world as its `area` then, or `lostWithDeath` at any time.
+ * Loot of an NPC the player died with is lost with it: when its instance is gone (a listener answers the open world as
+ * its `area`), and at the Desert Treasure II bosses (an `exit`), Zulrah and the Phantom Muspah (`lostWithDeath`) whenever
+ * it falls once the player's last hitpoint is gone, the room still open or not: the respawn is some ticks after, so it
+ * would otherwise go into a dead player's pack and from there into their grave.
  */
-function lostInDeath({ player, npc, area, lostWithDeath }) {
+function lostInDeath({ player, npc, area, exit, lostWithDeath }) {
   const room = diedWith.get(player);
   if (!npc || !room?.has(npc)) return false;
-  if (area === null) return true;
-  // The room can close on the respawn tick a moment before its player is moved out of it.
-  const current = player.getPrivateArea?.();
-  return lostWithDeath === true && (!room.has(current) || current.isDestroyed());
+  return area === null || lostWithDeath === true || exit != null;
 }
 
 /** The kills' loot lying in `area` that fell in the EXIT_TICKS before `cycle`, or later. */
@@ -1524,7 +1543,7 @@ function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, 
   const landed = [];
   const killed = npcId ?? npc?.getId?.();
   if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area });
-  if (!lostInDeath({ player, npc, area, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
+  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
   markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
@@ -1637,7 +1656,7 @@ module.exports = {
 
     api.log("registered", { lazy: true });
   },
-  _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest },
+  _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
   __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },

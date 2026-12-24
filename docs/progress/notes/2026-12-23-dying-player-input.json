@@ -1,0 +1,10 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/dying-player-input: input from a player who has died waits for the respawn. Clicks on the tick the hitpoints reach 0 are still answered and later ones are not (rsprox 237/01148, 237/01161, 237/01168); prayer clicks act on the tick after the respawn (rsprox 227/00086). Chat, logging out, examining, closing a window, the side tabs and the settings tab's own choices work as before; its buttons that open a window do not. What the client changed by itself is sent back. Ours: the side tabs and settings, and keeping the quick-prayer orb as the prayers are. Verified by server/tests/dying-player-input.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
+    "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
+    "server/tests/dying-player-input.test.cjs",
+    "docs/items-kept-on-death.md"
+  ]
+}

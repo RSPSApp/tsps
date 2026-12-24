@@ -10,12 +10,13 @@ const {MultiChatboxPrompt}=require('../dist/game/model/menu/MultiChatboxPrompt')
 const Progress=require('../plugins/world/seasonal/Progress.ChristmasDinner');
 const Dialogue=require('../plugins/world/seasonal/Dialogue.ChristmasDinner');
 const source=require('../plugins/world/seasonal/data/christmas-2025-archive.json');
+const {appended}=require('./helpers/archive-bundle.cjs');
 let api,cook,platter,index=2900;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,'..'));api=PM.createApi('ChristmasDinner');
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
   require('../plugins/npcs/NpcDialogues.plugin').register(PM.createApi('NpcDialogues'));
-  const request={bundles:[source.bundle]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
+  const request={bundles:[appended(api.core,source.bundle)]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
   // Production loads BirthdayAnniversary before ChristmasDinner. Its condition hook used to
   // answer the cook's Christmas "inventory space" line because that NPC also speaks the anniversary page.
   require('../plugins/world/BirthdayAnniversary.plugin').register(PM.createApi('BirthdayAnniversaryEvents'));

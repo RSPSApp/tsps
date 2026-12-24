@@ -3,7 +3,11 @@
 const { before, after, test } = require("node:test");
 const { h, assert, RAT, LIBRARY, SHOP, STATUE, TUNNEL, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
 
-before(setup);
+let PendingHit;
+before(async () => {
+  await setup();
+  ({ PendingHit } = require("../dist/game/content/combat/hit/PendingHit"));
+});
 after(h.teardown);
 
 const LETTER_GIVEN = 30, LETTER_BURNT = 40, SECRET = 45, BRIEFED = 50, ARREST = 110, FIGHT = 120, COMPLETE = 150;
@@ -366,6 +370,127 @@ async function ringForZaff(f) {
   await f.connection.dispatch([{ type: "inventory_action", widgetId: INVENTORY_WIDGET, option: "Operate", itemId: BEACON_RING,
     slot: f.player.getInventory().getSlotForItemId(BEACON_RING) }]);
 }
+
+const SUMMON = "Now would be a good time to summon Zaff!", HIT_DELAY = 3;
+
+/** The fight under way, the King at `hitpoints` and only the test's own hits on him. */
+async function fighting(t, hitpoints) {
+  const f = await facingTheKing(t);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  f.king.setHitpoints(hitpoints);
+  f.hints = [];
+  const send = f.player.sendMessage.bind(f.player);
+  f.player.sendMessage = (text) => { if (text === SUMMON) f.hints.push(f.tick); return send(text); };
+  return f;
+}
+
+/** A player's attack for `damage` this tick, landing HIT_DELAY ticks and an NPC's one later; returns the hit. */
+function strike(f, damage) {
+  const { CombatFactory } = h.core;
+  const hit = new PendingHit(f.player, f.king, CombatFactory.MELEE_COMBAT, { delay: HIT_DELAY, damage, rollAccuracy: false });
+  CombatFactory.addPendingHit(hit);
+  return hit;
+}
+
+/** Ticks on until such a hit has landed; the King's turn runs his hit queue, as World.process does. */
+function land(f) {
+  for (let i = 0; i < HIT_DELAY + 2; i++) {
+    h.tick(f);
+    f.king.getCombat().getHitQueue().process(h.core.World.getProcessCycle());
+  }
+}
+
+test("the summon message comes with the attack that leaves the King on 1, before it lands (38f9b57f ticks 2202-2209, 3250b988 17084-17091)", async (t) => {
+  const f = await fighting(t, 13);
+  strike(f, 10);
+  land(f);
+  assert.equal(f.king.getHitpoints(), 3);
+  assert.deepEqual(f.hints, [], "a hit that leaves him 3 brings no message");
+  const attack = f.tick;
+  strike(f, 9);
+  assert.deepEqual(f.hints, [attack]);
+  assert.equal(f.king.getHitpoints(), 3, "the hit is still on its way");
+  land(f);
+  assert.equal(f.king.getHitpoints(), 1);
+  strike(f, 9);
+  land(f);
+  assert.deepEqual(f.hints, [attack], "one message for the whole fight");
+});
+
+test("the ring works on the tick of the summon message, while the hit that brought it is on its way (71635062 ticks 2247-2248)", async (t) => {
+  const f = await fighting(t, 13);
+  const { BEACON_RING } = h.core.ItemIdentifiers;
+  strike(f, 12);
+  assert.deepEqual(f.hints, [f.tick]);
+  assert.equal(f.king.getHitpoints(), 13, "the hit is still on its way");
+  const from = f.tick, said = listen(f, from);
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: INVENTORY_WIDGET, option: "Operate", itemId: BEACON_RING,
+    slot: f.player.getInventory().getSlotForItemId(BEACON_RING) }]);
+  land(f);
+  assert.equal(f.king.getHitpoints(), 13, "no blow lands during the cure");
+  const lines = await play(f, [], ({ text }) => text.startsWith("The king's mind"));
+  assert.match(lines.at(-1)?.text ?? "", /^The king's mind has been restored to him/);
+  assert.equal(Number(f.player.getAttribute("what-lies-below:failed")) || 0, 0, "the call was not too soon");
+  assert.equal(h.stage(f), FIGHT);
+  assert.ok(said.some(([, text]) => text === "Wh...!"));
+});
+
+const THRALL = 10880, THRALL_ATTACK = 11101; // the greater ghostly thrall
+const BOOK_OF_THE_DEAD = 25818;
+
+/** One tick with the King's turn, which runs his hit queue. */
+function turn(f) {
+  h.tick(f);
+  f.king.getCombat().getHitQueue().process(h.core.World.getProcessCycle());
+}
+
+/** The fight with a greater ghostly thrall, cast by the player, that has hit the King and has its next shot in the air. */
+async function thrallShooting(t) {
+  const f = await fighting(t, 70);
+  const { ArceuusSpells, Item, ItemIdentifiers, MagicSpellbook, Skill, World } = h.core;
+  f.player.setSpellbook(MagicSpellbook.ARCEUUS);
+  for (const skill of [Skill.MAGIC, Skill.PRAYER]) {
+    f.player.getSkillManager().setMaxLevels(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99, false);
+  }
+  for (const [id, amount] of [[BOOK_OF_THE_DEAD, 1], [ItemIdentifiers.BLOOD_RUNE, 5], [ItemIdentifiers.FIRE_RUNE, 10], [ItemIdentifiers.COSMIC_RUNE, 1]]) {
+    f.player.getInventory().add(new Item(id, amount), false);
+  }
+  h.quest("a_kingdom_divided").setStage(f.player, h.quest("a_kingdom_divided").completionValue);
+  ArceuusSpells.handleSpell(f.player, "resurrect greater ghost");
+  const queue = World.getAddNPCQueue(), at = queue.findIndex((npc) => npc.getId() === THRALL);
+  assert.ok(at >= 0, `the thrall rises: ${f.messages.at(-1)?.text}`);
+  const [thrall] = queue.splice(at, 1);
+  World.getNpcs().add(thrall);
+  f.npcs.push(thrall);
+  f.thrall = { attacks: [], hits: [] };
+  const animate = thrall.performAnimation.bind(thrall), hitQueue = f.king.getCombat().getHitQueue(), add = hitQueue.addPendingDamage.bind(hitQueue);
+  thrall.performAnimation = (animation) => { if (animation.getId() === THRALL_ATTACK) f.thrall.attacks.push(f.tick); return animate(animation); };
+  hitQueue.addPendingDamage = (hits) => { f.thrall.hits.push(...hits.filter((hit) => hit.getOrigin?.() === "thrall").map(() => f.tick)); return add(hits); };
+  strike(f, 2);
+  for (let i = 0; i < 20 && !(f.thrall.hits.length && f.thrall.attacks.at(-1) === f.tick); i++) turn(f);
+  assert.ok(f.thrall.hits.length && f.thrall.attacks.at(-1) === f.tick, "it has hit him, and shoots again on this tick");
+  return f;
+}
+
+const operateRing = (f) => f.connection.dispatch([{ type: "inventory_action", widgetId: INVENTORY_WIDGET, option: "Operate",
+  itemId: h.core.ItemIdentifiers.BEACON_RING, slot: f.player.getInventory().getSlotForItemId(h.core.ItemIdentifiers.BEACON_RING) }]);
+
+test("a summoned thrall does not hurt the King once the ring is operated, neither in the cure nor when it is too soon", async (t) => {
+  for (const [name, hitpoints, failed] of [["the cure", 4, 0], ["too soon", 60, 1]]) {
+    const f = await thrallShooting(t);
+    f.king.setHitpoints(hitpoints);
+    const before = { attacks: [...f.thrall.attacks], hits: [...f.thrall.hits] };
+    await operateRing(f);
+    for (let i = 0; i < 10; i++) {
+      turn(f);
+      assert.equal(f.king.getHitpoints(), hitpoints, `${name}: ${i + 1} ticks after the ring`);
+    }
+    assert.deepEqual(f.thrall, before, `${name}: no shot lands and none follows`);
+    assert.equal(Number(f.player.getAttribute("what-lies-below:failed")) || 0, failed, name);
+  }
+});
 
 /** Every overhead line of the fight's actors from here on, as [ticks since `from`, text]. */
 function listen(f, from) {

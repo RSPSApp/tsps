@@ -154,7 +154,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARROCK_CENTRE = { x: 3212, y: 3425 };
   const RING_ZAFF_RANGE = 9;
   const RING_FAR_BLOCKS = 100;
-  const LOW_KING_HITPOINTS = 5; // transcript: "less than 5 hitpoints" (message and ring); quick guide: 2 or less
+  const LOW_KING_HITPOINTS = 5; // the ring works below this. Transcript: "less than 5 hitpoints"; quick guide: 2 or less
+  const KING_LAST_HITPOINT = 1; // no hit takes him below it
   const SUMMON_ZAFF_MESSAGE = "Now would be a good time to summon Zaff!";
   const RAT_PAPER_DROP_MESSAGE = "<col=ef1020>Untradeable drop: Rat's paper</col>";
   const BATTLESTAFF_MESSAGE = "Zaff will now sell you battlestaves in his store, as a thank you for your help.";
@@ -1162,8 +1163,11 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   function cureKing(player, fight) {
     const { scene, king, surok } = fight;
     fight.phase = "cure";
-    king.getCombat().reset();
-    player.getCombat?.().reset();
+    king.setUntargetable(true); // stops an active Arceuus thrall and any thrall shot in flight
+    for (const mobile of [king, player]) {
+      mobile.getCombat().getHitQueue().clearIncoming(); // no blow lands in the middle of the cure
+      mobile.getCombat().reset();
+    }
     const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
     later(1, () => {
       Scenes.controls(player, true, true);
@@ -1348,6 +1352,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   /** Ring operated while the King can still fight: Zaff pulls both out (Wiki; not captured). */
   function retreat(player, fight) {
     fight.phase = "retreat";
+    fight.king?.setUntargetable?.(true);
     fight.king?.getCombat?.().reset();
     player.getCombat?.().reset();
     player.setAttribute(FAILED_ATTRIBUTE, 1);
@@ -1420,15 +1425,28 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const owned = fightOwnerOf(event.npc);
     if (!owned) return;
     event.preventDeath = true;
-    event.npc.setHitpoints(1);
+    event.npc.setHitpoints(KING_LAST_HITPOINT);
     hintSummon(owned.player, owned.fight);
   }
 
-  function handleNpcHitModify(event) {
-    const owned = fightOwnerOf(event.npc);
+  /**
+   * The message comes with the attack that will leave the King on his last hitpoint, before its hit lands (recordings
+   * 3250b988 tick 17089, 38f9b57f 2207, e091c3bf 1750, fe9462fb 5995, 4a6117eb 2290; a hit that left him 3 had none).
+   */
+  function hintOnLastHit(king, hit) {
+    const owned = fightOwnerOf(king);
     if (!owned) return;
-    const damage = event.hit?.getTotalDamage?.() ?? 0;
-    if (event.npc.getHitpoints() - damage < LOW_KING_HITPOINTS) hintSummon(owned.player, owned.fight);
+    if (king.getHitpoints() - hit.getTotalDamage() <= KING_LAST_HITPOINT) hintSummon(owned.player, owned.fight);
+  }
+
+  /** "combat:hit-queued": a player's hit on the attack's tick. */
+  function handleHitQueued({ target, hit }) {
+    hintOnLastHit(target, hit);
+  }
+
+  /** The landing, for hits that were on their way together. */
+  function handleNpcHitModify({ npc, hit }) {
+    if (hit) hintOnLastHit(npc, hit);
   }
 
   // ==========================================================================
@@ -1571,7 +1589,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const fight = fights.get(player);
     if (fight) {
       if (fight.phase !== "combat" || !fight.king) return;
-      if (fight.king.getHitpoints() < LOW_KING_HITPOINTS) cureKing(player, fight);
+      // From the message on, though the hit that leaves him on 1 may still be on its way (71635062 ticks 2247-2248).
+      if (fight.hinted || fight.king.getHitpoints() < LOW_KING_HITPOINTS) cureKing(player, fight);
       else retreat(player, fight);
       return;
     }
@@ -1913,6 +1932,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcHitModify(handleNpcHitModify);
+  api.onCustomEvent("combat:hit-queued", handleHitQueued);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);

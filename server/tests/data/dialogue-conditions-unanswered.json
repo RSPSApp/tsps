@@ -1260,11 +1260,6 @@
    }
   },
   "Dark Mage (Abyss)": {
-   "refused": {
-    "If the player already has a Colossal pouch:": 1,
-    "If the player does not have a free inventory space:": 1,
-    "If the player has a free inventory space:": 1
-   },
    "scene": {
     "When given a reward casket:": 1,
     "When given another clue scroll:": 1,

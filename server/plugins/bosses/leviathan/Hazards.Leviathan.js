@@ -64,7 +64,7 @@ class Hazards {
     Common.tileGraphic(this.fight.player, this.session.area, target, `roarRubble${rotation}`, Common.data.roar.graphicDelayCycles);
     this.fight.at(Common.data.roar.flightTicks, () => {
       if (!this.fight.alive()) return;
-      if (this.fight.quest) this.rockSounds(target);
+      this.rockSounds(target);
       if (Model.key(this.playerTile()) === Model.key(target))
         Common.damage(this.fight, Common.random(0, Common.data.damage.debris), true, "You took damage from the falling rubble.");
       this.place(target, rotation);
@@ -82,21 +82,21 @@ class Hazards {
     for (let n = Common.random(min, max); n > 0 && tiles.length; n--) {
       const [key] = tiles.splice(Common.random(0, tiles.length - 1), 1), delay = Common.pick(delays);
       Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), `fallingBreak${Common.random(0, 1)}`, delay);
-      if (this.fight.quest) this.breakOver(key, delay);
+      this.breakOver(key, delay);
     }
   }
-  /** Every rock's landing in the quest's fight (rsprox 1703, 222 of 222). */
+  /** Every rock that lands while the boss lives is heard (rsprox 1703, 222 of 222; the boss after the quest: six recordings, 12,065). */
   rockSounds(tile) {
     for (const name of ["rockLandRumble", "rockLand"])
       Common.areaSound(this.fight.player, this.session.area, tile, name, Common.data.sounds.rockLandRadius);
   }
-  /** A shattering rock's landing: seven ticks for the recorded delay of 50, a tick either way for the other two. */
+  /** A shattering rock's landing: seven ticks for the recorded delay of 50, a tick either way for the other two. Only the quest's hurt. */
   breakOver(key, delay) {
     const { flightTicks, graphicDelayCycles } = Common.data.roar;
     this.fight.at(flightTicks + Math.round((delay - graphicDelayCycles) / 30), () => {
       if (!this.fight.alive()) return;
       this.rockSounds(key.split(',').map(Number));
-      if (Model.key(this.playerTile()) !== key) return;
+      if (!this.fight.quest || Model.key(this.playerTile()) !== key) return;
       Common.sound(this.fight.player, "rubbleImpact", Common.data.sounds.rubbleImpactDelay);
       Common.damage(this.fight, Common.random(0, Common.data.damage.debris));
     });
@@ -105,7 +105,11 @@ class Hazards {
     const tile = this.playerTile();
     const staying = new Set([Model.key(tile)]);
     this.dropRoar(tile);
-    if (this.fight.awakened) for (const [dx, dy] of ADJACENT.slice(0, 4)) this.dropRoar([tile[0] + dx, tile[1] + dy]);
+    // A side that already holds a rock gets no second one (rsprox 00100 and 01751, 7 of 7).
+    if (this.fight.awakened) for (const [dx, dy] of ADJACENT.slice(0, 4)) {
+      const side = [tile[0] + dx, tile[1] + dy];
+      if (this.open(side)) this.dropRoar(side);
+    }
     // The first roar's side debris previews which alternating special comes first.
     if (this.firstRoar) {
       this.firstRoar = false;

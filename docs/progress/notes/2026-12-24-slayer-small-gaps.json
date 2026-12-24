@@ -1,12 +1,14 @@
 {
   "item": "Skills/Slayer",
-  "note": "2026-12-24, branch fix/slayer-small-gaps: Zogres, Skogres, Slash Bash and the zombie with the ruined backpack can disease a player (OSRS Wiki, Disease: 10, Slash Bash 15; the varp's scale from rsprox.com e56637e7af85445dae01523129a7e314 tick 1824), and a fever spider's hit without Slayer gloves does (rsprox.net 3034 tick 64). Ours: the chance of one landed attack in 8 for the first four. Killing a wall beast brings the other dead ones back, and entering the Lumbridge Swamp Caves the one by the entrance (Wiki, Wall beast). A Radiant slayer helmet can be taken apart, giving the demonic quill back but not the aether runes (Wiki), and the Soul Wars and Emir's Arena imbued Oathplate helmets take the Purifying sigil as the others do. A death spawn's hits already left a home teleport alone (Wiki, Death spawn); a test now holds it. Verified by server/tests/slayer-small-gaps.test.cjs, slayer-helmet-disassemble.test.cjs and ornament-kit-items.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch fix/slayer-small-gaps: Zogres, Skogres, Slash Bash and the zombie with the ruined backpack can disease a player (OSRS Wiki, Disease: 10, Slash Bash 15; the varp's scale from rsprox.com e56637e7af85445dae01523129a7e314 tick 1824), and a fever spider's hit without Slayer gloves does (rsprox.net 3034 tick 64). Ours: the chance of one landed attack in 8 for the first four, and that a new infection leaves the 30-tick drain running. A Sanfew serum dose that leaves some of Slash Bash's 75 says \"You feel slightly better.\" and the next one cures (the same recording, ticks 1829 and 1836), from the chugging barrel too. Killing a wall beast brings the other dead ones back, and entering the Lumbridge Swamp Caves the one by the entrance (Wiki, Wall beast). A Radiant slayer helmet can be taken apart, giving the demonic quill back but not the aether runes (Wiki), and the Soul Wars and Emir's Arena imbued Oathplate helmets take the Purifying sigil as the others do; on Oathplate armour the sigil shows its message (Wiki). A death spawn's hits already left a home teleport alone (Wiki, Death spawn); a test now holds it. Verified by server/tests/slayer-small-gaps.test.cjs, slayer-helmet-disassemble.test.cjs and ornament-kit-items.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/Zogres.plugin.js",
     "server/plugins/skills/slayer/Equipment.Slayer.js",
     "server/plugins/skills/slayer/WallBeast.Slayer.js",
     "server/plugins/items/SlayerHelmet.plugin.js",
     "server/plugins/items/data/ornament-kits.json",
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/items/ChuggingBarrel.plugin.js",
     "server/tests/slayer-small-gaps.test.cjs"
   ]
 }

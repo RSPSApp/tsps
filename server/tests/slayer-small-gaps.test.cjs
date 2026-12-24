@@ -98,6 +98,32 @@ test("with Slayer gloves a fever spider doesn't disease", (t) => {
   assert.equal(disease(player), 0);
 });
 
+test("two zogres' infections leave the 30-tick drain running", (t) => {
+  t.mock.method(core.Misc, "getRandom", () => 0); // every landed attack infects
+  const player = world.player(t, [...ROOM]);
+  attacked(t, player, N.ZOGRE, 1);
+  attacked(t, player, N.ZOGRE, -2);
+  assert.ok(world.until(() => { heal(player); return disease(player) > 0; }, 20));
+  // An attack on the same tick puts the value straight back up, so count the varp's steps to 49.
+  let drops = 0;
+  const sender = player.getPacketSender();
+  const send = sender.sendConfig.bind(sender);
+  sender.sendConfig = (id, value, ...rest) => { if (id === core.CacheDefinitions.getVarpId("disease") && value === 49) drops++; return send(id, value, ...rest); };
+  world.tick(95, () => { heal(player); });
+  assert.equal(drops, 3, "one step each 30 ticks");
+});
+
+test("a Sanfew serum on Slash Bash's disease: slightly better, then cured", async (t) => {
+  const player = world.player(t, [...ROOM]);
+  api.emitCustomEvent("disease:inflict", { player, value: 75 });
+  player.getInventory().adds(I.SANFEW_SERUM_4_, 1);
+  const sip = async (dose) => { player.messages.length = 0; await world.clickItem(player, dose, "Drink"); world.tick(5); return player.messages.slice(0, 3); };
+  assert.deepEqual(await sip(I.SANFEW_SERUM_4_), ["You're temporarily immunised against poison.", "You feel slightly better.", "You drink some of your Sanfew Serum."]);
+  assert.equal(disease(player), 25);
+  assert.deepEqual(await sip(I.SANFEW_SERUM_3_), ["You're temporarily immunised against poison.", "You're cured from disease.", "You've become immunised against disease."]);
+  assert.equal(disease(player), -50);
+});
+
 // ------------------------------------------------------------------ wall beasts
 const HOLES = [[3161, 9547], [3162, 9574], [3164, 9556]];
 function holes(t) {
@@ -190,5 +216,24 @@ test("a death spawn's hits don't stop a home teleport; another monster's do", as
     assert.equal(player.getLocation().getY() < 3400, lands, `lands: ${lands}`);
     for (const npc of world.npcs((each) => each.getId() === N.DEATH_SPAWN)) api.removeNpc(npc);
     world.tick(1);
+  }
+});
+
+// ------------------------------------------------------------------ Purifying sigil
+test("the Purifying sigil on Oathplate armour shows its message (Wiki, Purifying sigil)", async (t) => {
+  for (const [base, made] of [[30750, 30777], [30753, 30779], [30756, 30781]]) {
+    const player = world.player(t, [...ROOM]);
+    const boxes = [];
+    const manager = player.getDialogueManager();
+    const start = manager.startDialogues.bind(manager);
+    manager.startDialogues = (builder) => { for (const dialogue of builder.getDialogues().values()) boxes.push(dialogue.text); return start(builder); };
+    const inventory = player.getInventory();
+    inventory.adds(I.PURIFYING_SIGIL, 1);
+    inventory.adds(base, 1);
+    inventory.adds(I.AETHER_RUNE, 2500);
+    await world.send(player, { type: "inventory_use_on", slot: 0, itemId: I.PURIFYING_SIGIL, target: { kind: "inventory", slot: 1, itemId: base } });
+    world.tick(2);
+    assert.ok(inventory.contains(made));
+    assert.match(boxes.at(-1), /^The sigil violently draws power from the runes, /);
   }
 });

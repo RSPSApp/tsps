@@ -365,8 +365,12 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
   allowing a black mask to be used").
 - **Coming back early** (Wiki): killing one brings back every other that is dead, as it leaves the
   world; the one by the entrance (3162, 9574) comes back when a player enters the caves, by the rope or a
-  teleport. The rest wait out their ordinary respawn.
-- **Not built:** the `level_change` (combat level 49) update the transformation sends; the 5-tick wait before the second grab in
+  teleport. The rest wait out their ordinary respawn, the killed one included. A league world did it differently:
+  in rsprox.net 75 (Leagues V, revision 227) one beast is killed five times and is back on the very tick it is
+  removed each time (11848, 11899, 11949, 11992, 12035). No recording of a kill in the main game was found, so
+  the main game's rule is kept, and a league world here gives its usual faster respawn.
+- **Not built:** the Wiki's other way back, an uninterruptible animation begun while the beast dies, after which it
+  "will respawn instantly"; the `level_change` (combat level 49) update the transformation sends; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
 

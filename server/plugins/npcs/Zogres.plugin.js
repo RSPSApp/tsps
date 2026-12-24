@@ -12,7 +12,8 @@
  * Their own attacks can disease (Wiki, Disease: initial hitsplat 10, Slash Bash's 15), as the zombie
  * with the ruined backpack's can. The varp is five times the hitsplat: rsprox.com
  * e56637e7af85445dae01523129a7e314 tick 1824 sets 75 with Slash Bash's hit, a 0 through Protect from
- * Missiles (Wiki, Slash Bash: "though he may still disease the player").
+ * Missiles (Wiki, Slash Bash: "though he may still disease the player"). Ours: a new infection puts the value back up
+ * without starting the 30-tick drain over (`keepClock`), or several zogres would drain less than one.
  */
 const ZOGRE_NAMES = new Set(["Zogre", "Skogre", "Slash Bash"]);
 const NORMAL_DIVISOR = 4;
@@ -72,7 +73,7 @@ function maybeDisease({ attacker, target }) {
   if (!attacker?.isNpc?.() || !target?.isPlayer?.() || target.getHitpoints() <= 0) return;
   const value = diseaseOf(attacker);
   if (value > 0 && core.Misc.getRandom(DISEASE_ONE_IN - 1) === 0) {
-    core.PluginManager.emitCustomEvent("disease:inflict", { player: target, value });
+    core.PluginManager.emitCustomEvent("disease:inflict", { player: target, value, keepClock: true });
   }
 }
 

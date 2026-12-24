@@ -1744,7 +1744,8 @@
    "result": 30777,
    "name": "Purifying sigil",
    "consumeKit": false,
-   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }],
+   "attached": "The sigil violently draws power from the runes, sending a burst of blue flame out and peeling back the old darkened metal."
   },
   {
    "kit": 30793,
@@ -1752,7 +1753,8 @@
    "result": 30779,
    "name": "Purifying sigil",
    "consumeKit": false,
-   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }],
+   "attached": "The sigil violently draws power from the runes, sending a burst of blue flame out and peeling back the old darkened metal."
   },
   {
    "kit": 30793,
@@ -1760,7 +1762,8 @@
    "result": 30781,
    "name": "Purifying sigil",
    "consumeKit": false,
-   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }],
+   "attached": "The sigil violently draws power from the runes, sending a burst of blue flame out and peeling back the old darkened metal."
   },
   {
    "kit": 30793,

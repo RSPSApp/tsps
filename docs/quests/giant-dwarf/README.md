@@ -24,7 +24,34 @@ No native playthrough recorded; natural completion pending.
 - **fixed** The company secretaries and directors talk at every stage. Outside the company part the secretaries have their own page's talk without "Is there anything I can help you with?", which leads into the quest's tasks. A director brushes off anyone who has not done enough for them, greets their own member with one of the four "joined the company" lines and a supporter who promised to speak up without joining with one of the seven "completed enough tasks" lines, and after the quest has the "But..." talk for anyone else. The Red Axe's two have their one line. Sources: [the quest's transcript](https://oldschool.runescape.wiki/w/Transcript:The_Giant_Dwarf) and the [secretaries'](https://oldschool.runescape.wiki/w/Transcript:Blue_Opal_Secretary) and [directors'](https://oldschool.runescape.wiki/w/Transcript:Blue_Opal_Director) own pages. Ours: before the quest and in its earlier parts the directors use the "not completed enough tasks" lines, as no page names that time.
 - **fixed** The secretaries answer "Who are you?", "Where am I?" and "I have to go!" in the quest's menu too, from their own pages. The quest's transcript leaves the three without lines. "Where am I?" has one of three answers, drawn at random.
 - **fixed** The journal had one line per item for the whole of the gathering stage, and none of the words Quest Helper looks for, so its guide stayed at "Talk to Vermundi ... open the Quest Journal to re-sync" until the item itself was carried. It now has the whole journal, with a line for each part-step. See [Journal](#journal).
+- **fixed** The opening's cameras were made up, the boat stood still until its dialogue was over, and the map with the boat sat in a small window with the city behind it. The whole scene now follows the recordings: see [Opening](#opening). [#8323](https://github.com/RSPSApp/tsps/issues/8323).
+- **open** The Consortium's meeting plays as dialogue only, without the room, the directors, the cat, the titles or the statue at the end. The Wiki's transcript has the order of events, but no source has the cameras, where anyone stands or walks, or the timing: all nine recordings take the minutes instead. A recording that picks "I want to see the meeting." would settle it.
 - **open** The bar tasks a member's director gives for coins after the quest. The Wiki has the talk but not the pay.
+
+## Opening
+
+Nine recordings on normal worlds play it from start to finish: rsprox local 1001573, 1001613 (revision 241), 1001788, 1002149, 1002180, 1002207, 1002693 (242), 1003123 and 1003143 (243). Seven agree on every tick and two run a tick or two off in places. Ticks count from the quest's start (1003123 tick 383); `server/plugins/quests/giantdwarf/Opening.GiantDwarf.js` has every camera, line and layer.
+
+| Tick | What happens |
+| --- | --- |
+| 0 | The chat closes, the music stops, the screen fades out |
+| 4 | The palace (2866,10198, plane 1), the side tabs closed, Crest of a Wave |
+| 6 | The camera and the fade in |
+| 9-20 | "Keldagrim, Grand Capital of the Dwarven realm" (152 on the HUD overlay) |
+| 23-77 | The nine story lines (151 as the main modal), each shown and hidden on its own tick |
+| 80-107 | The camera pans over Keldagrim-West and round to the statue |
+| 110-123 | "Rise of the Red Axe, Part 1" |
+| 126-147 | The camera moves in front of the statue; "The Giant Dwarf" from 132 |
+| 147 | The map with the boat (172) on the full-screen overlay. It plays its own animation (2138): no recording sends one |
+| 148-179 | Five lines (148, 155, 162, 166, 171) that advance by themselves; steamship (1153) at 155, the crash (1154) with "Aaargh!" at 171, which both shout in one box (interface 60) |
+| 183-184 | The dock (2888,10225): the statue is gone, two guards on 2890,10226 and 2890,10224, the fade in, Land of the Dwarves from 181 |
+| 185-186 | Each guard shouts "Halt!" |
+| 187-211 | Three more lines (187, 195, 202), then the fade out |
+| 214 | The Black Guard's headquarters (2827,10216) |
+| 216 | The cutscene comes off, the fade in |
+| 219 | Commander Veldaban speaks |
+
+Ours: live plays it on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. A click or Escape does nothing while it plays. A logout, a death or another interface over it ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
 
 ## Journal
 

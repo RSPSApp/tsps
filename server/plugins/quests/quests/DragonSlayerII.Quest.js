@@ -1174,10 +1174,17 @@ module.exports = function registerDragonSlayerII(api) {
     if (leaders & LEADER.SENT_TO_ROALD) return 155;
     return player.getAttribute(ATTR_VAULT_SCENE_COMPLETE) ? 150 : 140;
   }
+  /** Bob's cache spawns show by the Sphinx from 95, by the Oneiromancer from 100 and by the brazier from 105. */
+  function dreamNativeStage(player) {
+    const step = flags(player, ATTR_DREAM_PROGRESS);
+    if (step >= DREAM.INSIDE) return DREAM_NATIVE_STAGE[step];
+    if (step < DREAM.ONEIROMANCER) return step === DREAM.SPHINX ? 95 : 90;
+    return has(player, I.DREAM_POTION) || holdsDreamVial(player) ? 105 : 100;
+  }
   function nativeStage(value, player) {
     if (player?.getAttribute) {
       if (value === S.MAP) return player.getAttribute(ATTR_MAP_PUZZLE_READY) ? 45 : player.getAttribute(ATTR_MAP_INTRODUCED) ? 40 : 35;
-      if (value === S.DREAM) return DREAM_NATIVE_STAGE[flags(player, ATTR_DREAM_PROGRESS)] ?? 90;
+      if (value === S.DREAM) return dreamNativeStage(player);
       if (value === S.LEADERS) return leadersNativeStage(player);
     }
     if (value === S.FLEET) {
@@ -1193,7 +1200,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function syncFleetNativeStage({ player: p }) {
     const value = stage(p);
-    if (value !== S.FLEET && value !== S.GALVEK) return;
+    if (value !== S.DREAM && value !== S.FLEET && value !== S.GALVEK) return;
     const sender = p.getPacketSender?.();
     const desired = nativeStage(value, p);
     if (sender?.getVarbit?.(6104) !== desired) sender?.sendVarbit?.(6104, desired);

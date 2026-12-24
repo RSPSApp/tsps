@@ -327,6 +327,25 @@ test('rejects evidence: not a list of aspects, or a dead implementedIn path on t
   }, /2026-12-21-b\.json: .*referenced file does not exist/);
 });
 
+test('warns, without failing, about a recording cited only in the text', () => {
+  const warns = (text, { parity, aspect } = {}) => {
+    let warned;
+    withFixture({ '2026-12-20-a.json': { ...NOTE, note: `2026-12-20, ${text}`, parity } }, ({ checkContent }) => {
+      const result = checkContent();
+      assert.equal(result.status, 0, result.stderr);
+      warned = /WARNING: 2026-12-20-a\.json cites a recording/.test(result.stderr);
+    }, { aspect });
+    return warned;
+  };
+  const cited = 'as recorded (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t915).';
+  for (const text of [cited, 'as live does (rsprox 239/04288).', 'as live does (82ae8a2e t915).']) assert.equal(warns(text), true, text);
+  assert.equal(warns(cited, { parity: evidence({ rsprox: [RECORDING] }).parity }), false);
+  assert.equal(warns(cited, { aspect: KNOWN }), false);
+  for (const text of ['branch fix/sea-slug-rsprox-parity: 2 rewards.', 'I found no recording on rsprox.net or rsprox.com.']) {
+    assert.equal(warns(text), false, text);
+  }
+});
+
 test('the notes waiting in this repository are valid', () => {
   const result = spawnSync(process.execPath, [path.join(__dirname, 'collect-progress-notes.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);

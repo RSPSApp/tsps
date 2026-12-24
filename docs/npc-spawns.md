@@ -166,8 +166,54 @@ yarn sync:npc-spawns --box 1024,2752,1919,3455 --write
 
 - **Left out by the decisions:** Tempoross and its props (ammunition crates, spirit pools), the Soul Wars Avatar of Creation, the Wiki's Void Knight and squire on Pest Control's island (the plugin spawns its own), and The Node, the Group Ironman starting island.
 - **Left for later:** Lucien's camp (its skeletons and undead mages look quest-related) and the "Meaty Aura Logist" rows.
-- **Lantern fishing spots (#7936):** the Wiki's Fishing spot (lantern) page places all 18 with a LocLine, which carries no version, so the sync gave every island 15074. The cache names each id by its map square (`0_46_35_lanternfish` and so on), so each island now has its own: 15074 the Onyx Crest, 15078 Wintumber Island, 15081 Laguna Aurorae, 15085 Buccaneers' Haven. A rerun adds nothing (it matches by name).
-- **Boat fishing spots (#7936):** 16338 (Bay of Sarim), 16339 (Rimmington Strait), 16340 (Catherby Bay) and 16341 (Mudskipper Sound) lie in map squares that already had spawns, where the second run added only sea creatures. They were added by hand at their Wiki pages' map pins, as the sync placed 16342 and 16343. No recording has them, and a pin may mark the 5×5 spot's centre rather than its south-west tile.
+- **Lantern fishing spots (#7936):** the Wiki's Fishing spot (lantern) page places all 18 with a LocLine, which carries no version, so the sync gave every island 15074. The cache names each id by its map square (`0_46_35_lanternfish` and so on), so each island now has its own: 15074 the Onyx Crest, 15078 Wintumber Island, 15081 Laguna Aurorae, 15085 Buccaneers' Haven. Recordings since cut three of them to the live number, below.
+- **Boat fishing spots (#7936):** 16338 (Bay of Sarim), 16339 (Rimmington Strait), 16340 (Catherby Bay) and 16341 (Mudskipper Sound) lie in map squares that already had spawns, where the second run added only sea creatures. They were added by hand at their Wiki pages' map pins, as the sync placed 16342 and 16343. A pin can lie inside the 5x5 spot: rsprox.com recordings have 16340 at (2826, 3412) and 16341 at (2890, 3132), one and two tiles south-west of theirs, so both were moved. 16338, 16339 and 16342 stand on their pins there too; no recording has 16343.
+
+## Fishing spots
+
+The Wiki pins every tile a spot was ever seen on, not one pin a spot, and its LocLines carry no id. So the sync had filled whole shores with spots, all of a mainland type (1510, 1530, 3418, 4476). 572 rsprox.net and rsprox.com recordings settle both for most places. `npc-spawn-sync.json` now skips the Wiki's fishing spot pages: a rerun would have put 81 spots back.
+
+- **Type:** the cache names each fishing spot after its map square (`0_38_42_memberfish`), and every recording has that type there. Options, tools and fish stay the same; a spot now moves on its own place's tiles ([fishing.md](fishing.md), "Spot movement").
+- **Number:** the most spots seen at once with every recorded tile and every pin in view. A spawn keeps its tile if it is a recorded one, else it takes one that was. `source` names the recording for a moved or new row.
+
+| Place | Before | Now |
+|---|---|---|
+| Aldarin, west | 1530 x2 | 14041 x2 |
+| Aldarin, north-east | 1530 x2 | 14040 x2 |
+| Anglers' Retreat | 1510 x5, 4476 x5 | 15076 x2, 15077 x2 |
+| Buccaneers' Haven | 15085 x2 | 15085 |
+| Chinchompa Island | 4476 x4 | 15083 |
+| Custodia Pass | 3418 x2 | 14526 x2 |
+| Dognose Island | 4476 x3 | 15067 |
+| Drumstick Isle | 1510 x5, 4476 x5 | 15086 x2, 15087 x3 |
+| Farming Guild, west of it | 8525 x2 | 8525 x4 |
+| Great Conch, rivers | 3418 x8 | 15073 x2, 15072 |
+| Great Conch, east and north shores | 4476 x8, 1510 x16 | 15069 x3, 15071 x3, 15070 x3 |
+| Iorwerth Camp's rivers | 3417 x4, 3418 x5 | 3417 x8, 3418 x11 |
+| Isle of Souls | 10513 x2, 10514 x2, 10515 x2 | 4 of each |
+| Karamja, karambwan | 4712, 4713 | 4712 x2, 4713 |
+| Kastori | 1530 x3 | 14524 x3 |
+| Laguna Aurorae, Big Net | 4476 x4 | 15082 |
+| Lledrith Island | 1510 x7 | 15084 x3 |
+| Mistrock | 1510 x2 | 14039 x2 |
+| Nemus Retreat | 3418 x3 | 14527 x3 |
+| Onyx Crest | 15074 x5 | 15074 x2 |
+| Ortus, west and east | 3418 x2, 3418 x2 | 12774 x2, 14036 x2 |
+| Pandemonium | none | 15066 |
+| Prifddinas's coast (2165, 3267) | 3419 x3 | 3419 x6 |
+| River at (1447, 3331) | none | 14528 x2 |
+| Shimmering Atoll | 1510 x7, 4476 x7 | 15079 x3, 15080 x3 |
+| Shipwreck Cove | 4476 x2, 1530 x2 | 14037, 14038 x2 |
+| Stonecutter Outpost | 4476 x2, 1530 x2 | 12776 x2, 12778 x2 |
+| Summer Shore | 4476 x7 | 15068 x3 |
+| Sunset Coast | 4476 x3, 1510 x3 | 12775 x3, 12777 x3 |
+| Tlati Rainforest | 3418 x2 | 14521 |
+| Vatrachos Island | 1510 x4 | 15075 |
+| Wintumber Island | 15078 x5 | 15078 x2 |
+
+- **Tiles only:** spots at Land's End, Hosidius, Corsair Cove, Piscatoris, the Fishing Guild, the Fishing Platform, Burgh de Rott and Camdozaal (one each), Rellekka (two), Shilo Village (three) and Port Piscarilius (five) stood where no recording has one, and took recorded tiles.
+- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
+- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan, the Stalker Den and Wyrmscraig, whose cache names give them types of their own (14523, 14522, 16335 and 16336); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
 
 ## Varlamore's underground
 

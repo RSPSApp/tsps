@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-24, in the battle of West Ardougne the Mourner Headquarters' doors open for the player, who had no way to the trapdoor without a full mourner's outfit: the guard who turns people away stands in the town, not in the battle's private copy of it (Wiki: head downstairs via the trapdoor). Verified by server/tests/song-of-the-elves-battle-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js",
+    "server/tests/song-of-the-elves-battle-door.test.cjs"
+  ]
+}

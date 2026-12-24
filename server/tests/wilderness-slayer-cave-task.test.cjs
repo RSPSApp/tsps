@@ -20,6 +20,7 @@ let task = null;
 before(() => {
   plugin.register({
     core: {
+      World: { getProcessCycle: () => 1000 },
       Equipment, ItemIdentifiers, NpcIdentifiers,
       DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
       NpcDialogue: class { constructor(index, npcId, line, name) { Object.assign(this, { npcId, line, name }); } },

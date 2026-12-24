@@ -3,6 +3,7 @@
  * armour guarding the Cauldron of Thunder's prison door.
  */
 const { hasKey, ownsStoredKey } = require("../items/KeyAvailability");
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
 const DOORS = [
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9690, 0], inside: [2931, 9689, 0], freeExit: true },
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9694, 0], inside: [2931, 9695, 0], freeExit: true },
@@ -228,7 +229,9 @@ function createBlackDragonArea(api) {
       if (!this.refusesOffTask(attacker, target)) return null;
       const combat = attacker.getCombat();
       // Permission probes and auto-retaliation must not keep reopening the guardian's dialogue.
-      if (combat.getTarget() === target && !combat.isAutoRetaliating()) {
+      const cycle = api.core.World.getProcessCycle();
+      if (combat.getTarget() === target && !combat.isAutoRetaliating() && !toldLately(attacker, "taverley-black-dragons", cycle)) {
+        noteRefusal(attacker, "taverley-black-dragons", cycle);
         attacker.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
           new NpcDialogue(0, NpcIdentifiers.SLIEVE,
             "Hey, go and train somewhere else! I'm not having people mess with my dragons unless a Slayer Master's told them to do it.", "Slieve")));

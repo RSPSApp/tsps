@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-24, branch fix/task-room-guards: every Slayer guard that turns a player away from a task-only monster (Nieve and Steve, Weve, Kelmo, Buggie, Peeve, Slieve and the guards of the task-only rooms) now keeps quiet for 100 ticks after a refusal, to a click or a swing back, as recordings show for repeat clicks 1-11 ticks later. The attack stays refused. Verified by server/tests/guard-refusals.test.cjs and the guard tests. Task statuses unchanged."
+  ,"implementedIn": [
+    "server/plugins/world/GuardRefusals.js",
+    "server/tests/guard-refusals.test.cjs"
+  ]
+}

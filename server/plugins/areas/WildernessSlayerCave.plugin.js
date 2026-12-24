@@ -25,7 +25,10 @@ const REFUSAL_MESSAGE = "Peeve wants you to stick to your Slayer assignments.";
 const PEEVE_LINE = "Sneaky one! Don't touch these unless you have a Slayer task to kill them.";
 const GHOSTLY_LINE = "wooooo ooo woo-woo";
 
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+
 let api = null;
+const GUARD_KEY = "wilderness-slayer-cave";
 let taskOnlyIds = new Set();
 
 /** Whether the player's Slayer task (or content counting every Slayer monster) covers this NPC. */
@@ -48,6 +51,7 @@ function wearsGhostspeak(player) {
 /** The refusal as the guardians give it: the game message, then the line over the chat head. */
 function refuse(player) {
   const { DialogueChainBuilder, NpcDialogue } = api.core;
+  noteRefusal(player, GUARD_KEY, api.core.World.getProcessCycle());
   player.sendMessage(REFUSAL_MESSAGE);
   const line = wearsGhostspeak(player) ? PEEVE_LINE : GHOSTLY_LINE;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, PEEVE, line, PEEVE_NAME)));
@@ -69,7 +73,7 @@ function refuseOffTask(event) {
   // a permission probe (the dwarf cannon, splash targets, the agent MCP) and a probe stays silent, as
   // does hitting back at one still attacking them. Not event.message, which would follow the dialogue.
   const combat = player.getCombat?.();
-  if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
+  if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
 }
 
 function attach(pluginApi) {

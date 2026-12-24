@@ -62,10 +62,8 @@ test("the northern cave is an Area that covers its wyverns and none of the south
 });
 
 test("an attack on a wyvern without a task is refused with Weve's message and line (captured)", () => {
-  const player = fakePlayer();
   for (const name of ["Spitting Wyvern", "Taloned Wyvern", "Long-tailed Wyvern", "Ancient Wyvern"]) {
-    player.messages.length = 0;
-    player.chains.length = 0;
+    const player = fakePlayer();
     const npc = fakeNpc(name);
     player.target = npc;
     assert.equal(area.canAttack(player, npc), false, name);
@@ -105,5 +103,23 @@ test("a permission probe (no target, or another target) is false and silent", ()
     assert.equal(area.canAttack(player, wyvern), false);
     assert.deepEqual(player.messages, []);
     assert.equal(player.chains.length, 0);
+  }
+});
+
+test("a second click on a wyvern is refused in silence until the guard has been quiet long enough", () => {
+  const player = fakePlayer();
+  const npc = fakeNpc("Spitting Wyvern");
+  player.target = npc;
+  const start = core.World.processCycle;
+  try {
+    assert.equal(area.canAttack(player, npc), false);
+    core.World.processCycle = start + 11;
+    assert.equal(area.canAttack(player, npc), false, "the attack stays refused");
+    assert.deepEqual(player.messages, [T.WEVE_MESSAGE], "no second line");
+    core.World.processCycle = start + require("../plugins/world/GuardRefusals").QUIET_TICKS;
+    area.canAttack(player, npc);
+    assert.equal(player.messages.length, 2);
+  } finally {
+    core.World.processCycle = start;
   }
 });

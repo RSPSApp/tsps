@@ -13,7 +13,10 @@ const GRYPHON_NAMES = new Set(["Gryphon", "Dire gryphon"]);
 const SOUTH_EAST_CAVE = [3201, 3263, 8832, 8895];
 const ON_TASK_EVENT = "slayer:on-task";
 
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+
 let api = null;
+const GUARD_KEY = "gryphon-caves";
 
 /** Whether the player's Slayer task (or content counting every Slayer monster) covers this gryphon. */
 function onTask(player, npc) {
@@ -25,6 +28,7 @@ function onTask(player, npc) {
 /** Kelmo's refusal (Transcript:Elder Kelmo): the game message, then his line. */
 function refuse(player) {
   const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
+  noteRefusal(player, GUARD_KEY, api.core.World.getProcessCycle());
   player.sendMessage(KELMO_MESSAGE);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new NpcDialogue(0, NpcIdentifiers.ELDER_KELMO, KELMO_LINE, KELMO_NAME)));
@@ -46,7 +50,7 @@ function createSouthEastCave() {
       // Only the player's own attack is refused aloud, as the other guardians do it: canAttack is
       // also a permission probe (the dwarf cannon, target scans), and a probe must stay silent.
       const combat = player.getCombat();
-      if (combat.getTarget() === target && !combat.isAutoRetaliating()) refuse(player);
+      if (combat.getTarget() === target && !combat.isAutoRetaliating() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }

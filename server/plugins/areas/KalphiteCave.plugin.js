@@ -20,7 +20,10 @@ const CAVE = Object.freeze([3267, 3340, 9474, 9542]);
 const ON_TASK_EVENT = "slayer:on-task";
 const DIALOGUE_EVENT = "npc-dialogue:start";
 
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+
 let api = null;
+const GUARD_KEY = "kalphite-cave";
 
 /** Whether the player's Slayer task (or content counting every Slayer monster) covers this NPC. */
 function onTask(player, npc) {
@@ -41,6 +44,7 @@ function wearsGhostspeak(player) {
 
 /** Buggie's refusal: the game message, then his line (Wiki: Entomologist; Transcript:Entomologist). */
 function refuse(player) {
+  noteRefusal(player, GUARD_KEY, api.core.World.getProcessCycle());
   player.sendMessage(BUGGIE_MESSAGE);
   const variant = wearsGhostspeak(player) ? BUGGIE_VARIANTS.understood : BUGGIE_VARIANTS.ghostly;
   api.emitCustomEvent(DIALOGUE_EVENT, {
@@ -129,7 +133,7 @@ function createCave(pluginApi) {
       // (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent, and
       // a kalphite attacking a player Buggie stopped must not repeat his line on every hit.
       const combat = player.getCombat?.();
-      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
+      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }

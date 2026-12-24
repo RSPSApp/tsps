@@ -45,10 +45,10 @@ test("hit without a task: refused aloud the tick after the first hit, then quiet
   assert.equal(hound.getHitpoints(), full, "never hit back");
 });
 
-test("an Attack click without a task is refused once, and again on the next click", async (t) => {
+test("an Attack click without a task is refused aloud once, and the next click is refused in silence", async (t) => {
   const { f, hound } = setup(t);
   f.player.setAutoRetaliate(false);
-  for (const total of [1, 2]) {
+  for (const total of [1, 1]) {
     await f.connection.dispatch([{ type: "npc_option", index: hound.getIndex(), clickType: 2 }]);
     turn(f);
     turn(f);

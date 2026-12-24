@@ -146,6 +146,17 @@ inventory while it holds planks and otherwise empties into the bank (Wiki). Sinc
 its label follows: script 2576 shows "Fill" for every slot whose bit is set in varp 264 (`if4`),
 which the plugin sets on each `bank:refreshed` (emitted by `Bank.refreshItems`).
 
+**Coal bag** (bank and deposit box alike, open or closed): with coal in the inventory op9 is Fill, and it says what
+the bag then contains (395 times in the recordings, e.g. 243/923607 t6412). Without coal it is Empty: the coal goes
+into the bank and "The coal bag is now empty." (bank: 227/910554 t20422 and seven more; deposit box: 227/910554 t296,
+t326, t1304, t1324). Ours, as no recording shows them: "The coal bag is empty." for an empty bag (recorded from the
+inventory only), "still contains" when the bank has no room for all of it, and one of those two lines from the Empty containers
+button when a bag gave up coal.
+
+The deposit box emits `bank:deposit-box-refreshed` `{ player }` before its items redraw and `bank:deposit-box-op`
+`{ player, item, slot, handled, deposited }` for op9. A family with `depositBox: true` answers both; the coal bag is
+the only one so far.
+
 The client used to send any item op named "Empty", "Fill", "Check" and so on as a plain
 inventory option, even from the bank panel; it now leaves the bank panel's ops to the bank.
 
@@ -363,7 +374,7 @@ rev 238; the pouch has no league rule of its own).
 
 ## Not done
 
-- The deposit box's container options; the Ultimate Ironman bank-booth emptying of the fish
+- The deposit box's container options, except the coal bag's; the Ultimate Ironman bank-booth emptying of the fish
   barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 

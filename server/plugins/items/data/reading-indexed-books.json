@@ -1,5 +1,5 @@
 {
-  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens. The Security book (sos_security_book, 'Account Security') is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 166-190); its text is kept as sent, stray colour tags included. Gianne's cook book is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 778-1026); its text is kept as sent. The Brewin' guide is from rsprox recording 1849 (rev 227, ticks 438 and 761-885), its text kept as sent; pages 19-20 and 25-28 were not turned to there and follow the Wiki's transcript and its pictures of those pages.",
+  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens. The Security book (sos_security_book, 'Account Security') is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 166-190); its text is kept as sent, stray colour tags included. Gianne's cook book is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 778-1026); its text is kept as sent. The Brewin' guide is from rsprox recording 1849 (rev 227, ticks 438 and 761-885), its text kept as sent; pages 19-20 and 25-28 were not turned to there and follow the Wiki's transcript and its pictures of those pages. The Mount karuulm diary follows the Wiki's transcript (oldid=14330263) and its pictures of all seven spreads.",
   "Cocktail guide": {
     "title": "The Blurberry Cocktail Guide",
     "index": {
@@ -1671,5 +1671,285 @@
         ]
       ]
     ]
+  },
+  "Mount karuulm diary": {
+    "title": "Mount Karuulm Diary",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "I"
+          },
+          {
+            "index": "II"
+          },
+          {
+            "index": "III"
+          },
+          {
+            "index": "IV"
+          },
+          {
+            "index": "V"
+          },
+          {
+            "index": "VI"
+          },
+          {
+            "index": "VII"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Alone. An entire land",
+          "untouched by the war of the",
+          "gods. This will be the perfect",
+          "place to begin again. On my",
+          "own, the work will be slow,",
+          "but it will be free from the",
+          "interruptions of the others.",
+          "Many of the materials I've",
+          "used previously can't be",
+          "found here. However, the",
+          "benefits of this place may well",
+          "outweigh the negatives, for it",
+          "features a selection of",
+          "resources I have never",
+          "encountered. Maybe one of"
+        ]
+      ],
+      [
+        [
+          "these resources will be key to",
+          "our salvation.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "While dragons are the most",
+          "abundant of our creations,",
+          "they have never been the",
+          "most dangerous. That",
+          "distinction belongs to the",
+          "wyrms. They are deadly",
+          "creatures, a single one",
+          "capable of obliterating an",
+          "entire city. Perhaps for the",
+          "best, they have been driven",
+          "pretty much to extinction by",
+          "the God Wars. However,",
+          "while we quickly abandoned",
+          "the wyrm project, I still",
+          "believe it may hold some"
+        ]
+      ],
+      [
+        [
+          "promise. By using some of",
+          "the new resources I've found",
+          "here, I may be able to create",
+          "ones which achieve the aims",
+          "of the original project.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "The wyrm project was an",
+          "unfortunate failure. While",
+          "I'm disappointed, I do not",
+          "intend to dwell on it. Many",
+          "years ago, I proposed a",
+          "potential idea to Kerapac for",
+          "a creation I call the drake.",
+          "He showed no interest in it,",
+          "preferring to focus on his",
+          "dragons instead. Back then,",
+          "what Kerapac said was law,",
+          "but that is not the case here.",
+          "Here, I am alone and free to",
+          "pursue whatever project I",
+          "desire."
+        ]
+      ],
+      [
+        [
+          "Another day, another failure.",
+          "While the drakes showed far",
+          "greater promise than the",
+          "wyrms, it was not enough. As",
+          "such, I have made the",
+          "decision to end that project",
+          "and move on to another. In",
+          "one way or another, the ideas",
+          "I had for wyrms and drakes",
+          "came with me when I first",
+          "travelled to this place. I now",
+          "realise that I need to dream",
+          "a little bigger if I am to have",
+          "success here. As such, my",
+          "next project is a brand new"
+        ],
+        [
+          "one, not based on any prior",
+          "work done by my kind.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "So far so good, my new",
+          "project is showing far more",
+          "promise than any I have",
+          "worked on before. Zorgoth,",
+          "Kerapac and the others",
+          "never cared for my ideas,",
+          "but if they could see my",
+          "hydras, they might just",
+          "reconsider their doubts. Now",
+          "that the initial creatures have",
+          "been made, my next steps",
+          "are to refine them. The new",
+          "chemicals I have discovered",
+          "here should be of great use",
+          "in this."
+        ],
+        [
+          "Not one, but two setbacks",
+          "have befallen my work. First,",
+          "the hydra project has stalled.",
+          "While the enhanced creation",
+          "showed promise, I have been",
+          "unable to replicate it. As",
+          "such, I intend to bring the",
+          "project to an end. However,",
+          "all future projects may be",
+          "jeopardised by the second",
+          "setback, a new arrival to this",
+          "land. I always knew this place",
+          "would not remain empty",
+          "forever, an empty landmass",
+          "of this size was always going"
+        ]
+      ],
+      [
+        [
+          "to be too tempting. However,",
+          "I had hoped I would have",
+          "more time before company",
+          "arrived.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "While powerful, I am but",
+          "one. Because of this, I have",
+          "kept my distance from the",
+          "new arrival, observing from a",
+          "distance rather than making",
+          "my presence known. The",
+          "arrival seems to be a demon",
+          "of Zamorak, one in possession",
+          "of an artefact I have never",
+          "encountered. While the",
+          "demon arrived alone, he has",
+          "used this artefact to call upon",
+          "a variety of creatures to his",
+          "side. As tempting as it is to",
+          "try and obtain the artefact"
+        ]
+      ],
+      [
+        [
+          "for myself, to do so would be",
+          "folly. Instead, I intend to",
+          "relocate to a mountain to the",
+          "south. There's a lizard species",
+          "there that may well be key to",
+          "my next project.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "I": 0,
+      "II": 1,
+      "III": 2,
+      "IV": 3,
+      "V": 4,
+      "VI": 4,
+      "VII": 5
+    }
   }
 }

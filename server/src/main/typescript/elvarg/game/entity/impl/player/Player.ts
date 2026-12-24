@@ -74,6 +74,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** The cache's wearpos for the beard: a helm with it as its second or third hides the face. */
+const JAW_WEAR_POS = 11;
 /** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
 const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
@@ -241,6 +243,8 @@ export class Player extends Mobile {
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
     private displayedEquipment: Map<number, number> | null = null;
     private displayedKits: Map<number, number> | null = null;
+    /** Items shown in the beard's place: `shown`, or `covered` while a helm hides the face. */
+    private displayedJaw: { shown: number; covered: number } | null = null;
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
@@ -1770,6 +1774,25 @@ export class Player extends Mobile {
         const shown = look.slice();
         for (const [slot, kit] of this.displayedKits) shown[slot] = kit;
         return shown;
+    }
+
+    /**
+     * Shows an item in the beard's place, as live shows a Clan wars cape (its cache wearpos is the jaw): `shown`, or
+     * `covered` while a helm hides the face. Nothing is worn; null shows the player's own beard again.
+     */
+    public setDisplayedJaw(items: { shown: number; covered: number } | null): Player {
+        this.displayedJaw = items;
+        this.getUpdateFlag().flag(Flag.APPEARANCE);
+        return this;
+    }
+
+    /** The item id shown in the beard's place, or -1 for the player's own beard. */
+    public getAppearanceJawItem(): number {
+        if (!this.displayedJaw) return -1;
+        const head = this.getAppearanceEquipmentIds()[Equipment.HEAD_SLOT];
+        const helm = head >= 0 ? CacheDefinitions.getItem(head) : null;
+        const covered = helm?.wearPos2 === JAW_WEAR_POS || helm?.wearPos3 === JAW_WEAR_POS;
+        return covered ? this.displayedJaw.covered : this.displayedJaw.shown;
     }
 
     /** The item id each equipment slot shows in the appearance. */

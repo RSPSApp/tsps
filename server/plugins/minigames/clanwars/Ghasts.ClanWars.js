@@ -1,5 +1,6 @@
 /** Ghastly's shared initial hazards. See docs/clan-wars.md for the bounded TSPS policy. */
 const C = require("./Common.ClanWars");
+const Restrictions = require("./Restrictions.ClanWars");
 const GHAST_GAMEVAL = "templetrek_ghast_vis_2";
 const SPAWNS = Object.freeze([[3410, 4936, 0], [3438, 4983, 0]].map(Object.freeze));
 const MORTAL_ATTRIBUTE = "dev:mortal"; // Mobile's existing developer-immunity setting.
@@ -10,27 +11,20 @@ const attacks = new WeakMap();
 const impacts = new WeakMap();
 
 function applies(game) { return game.layout.hazard === "ghasts"; }
-function fighter(game, player) {
-  return player?.isPlayer?.() === true && player.isRegistered() && player.getHitpoints() > 0
-    && !player.isDyingReturn() && !player.isUntargetable() && C.matches.get(player) === game
-    && game.fighters.has(player) && !game.jailed.has(player) && !game.viewers.has(player)
-    && player.getArea() === game.area;
-}
 function current(game, npc) {
   return owners.get(npc) === game && !retired.has(npc) && npc.isRegistered()
     && npc.getHitpoints() > 0 && npc.getArea() === game.area && !game.area.isDestroyed()
     && game.ghasts?.ready === true && game.phase === "combat" && !game.expired();
 }
-function pair(game, npc, player) { return current(game, npc) && fighter(game, player); }
+function pair(game, npc, player) { return current(game, npc) && C.fighting(game, player); }
 function canAttack(game, attacker, target, method) {
   if (!applies(game)) return false;
   const npc = attacker.isNpc() ? attacker : target.isNpc() ? target : null;
   const player = attacker.isPlayer() ? attacker : target.isPlayer() ? target : null;
   if (!npc || !player || !pair(game, npc, player)) return false;
-  if (attacker.isPlayer() && game.rules.specialattacks === 2 && attacker.isSpecialActivated()) return false;
-  // The negotiated restriction governs new player attacks, not the arena hazard.
-  return method == null || method.type() === C.core.CombatType.MELEE
-    && (!attacker.isPlayer() || game.rules.melee === 0);
+  // The terms restrict the players, not the arena's own hazard, which only claws.
+  if (attacker.isPlayer()) return Restrictions.canAttack(attacker, target, method, game.rules);
+  return method == null || method.type() === C.core.CombatType.MELEE;
 }
 function aggression(game, player, npc) { return applies(game) ? pair(game, npc, player) : null; }
 

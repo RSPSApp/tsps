@@ -440,7 +440,8 @@ function track(player, World) {
   }
   setVar(state, "varbits", core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827, ruinous);
   const book = player.getSpellbook?.();
-  setVar(state, "varbits", 4070, book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0);
+  const { ANCIENT, LUNAR, ARCEUUS } = core?.MagicSpellbook ?? {};
+  setVar(state, "varbits", 4070, book ? Math.max(0, [null, ANCIENT, LUNAR, ARCEUUS].indexOf(book)) : 0);
   const cast = player.getCombat?.()?.getAutocastSpell?.() ?? null;
   setVar(state, "varbits", 275, cast ? 1 : 0);
   setVar(state, "varbits", 276, cast ? core?.Autocasting?.resolveAutocastIndex?.(cast) ?? 0 : 0);

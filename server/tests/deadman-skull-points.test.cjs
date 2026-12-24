@@ -38,6 +38,8 @@ function actor(t) {
   player.setLocation(new core.Location(3234, 3222, 0));
   player.needsPlacement = false;
   PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false, profile: "deadman" });
+  // The two diary tasks of a first login pay 30 (deadman-completed-quests.test.cjs); these tests count from zero.
+  player.setAttribute("deadman:skull-points-earned", 0);
   t.after(() => player.setRegistered(false));
   const balance = () => { const q = { player, balance: null }; PluginManager.emitCustomEvent("deadman:skull-points-balance", q); return q.balance; };
   return { player, balance };

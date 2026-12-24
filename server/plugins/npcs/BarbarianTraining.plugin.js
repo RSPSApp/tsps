@@ -868,14 +868,19 @@ function madePotion({ player, itemId } = {}) {
     .add(new core.StatementDialogue(0, LEARNED)).add(new core.EndDialogue(1)));
 }
 
-/** ::quest all (`quest:complete-all-miniquests`): every section told to Otto. No item rewards. */
+/** ::quest all (`quest:complete-all-miniquests`) and Deadman's start (`barbarian-training:complete`): every section told to Otto. No item rewards. */
 function completeForCommand(request) {
   const { player } = request;
   if (!player) return;
   const current = state(player);
   const open = Object.keys(VARBITS).filter((section) => current[section] !== TOLD);
-  if (!open.length) return;
+  const farming = farmingState(player);
+  const openFarming = ["planting", "smashing"].filter((section) => farming[section] !== TOLD);
+  if (!open.length && !openFarming.length) return;
   for (const section of open) setStage(player, section, TOLD);
+  for (const section of openFarming) farmingServices().setBarbarianStage(player, section, TOLD);
+  // As learning it does (236/03915: brut_smash_pots_automatically 1).
+  if (openFarming.includes("smashing") && !farming.smashing) farmingServices().setAutoSmashPots(player, true);
   request.completed.push("Barbarian Training");
 }
 
@@ -903,6 +908,7 @@ function attach(pluginApi) {
   api.persistAttribute(STATE_ATTRIBUTE, {});
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
   api.onCustomEvent("quest:complete-all-miniquests", completeForCommand);
+  api.onCustomEvent("barbarian-training:complete", completeForCommand);
   api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
   api.onCustomEvent("barbarian-training:sections-complete", sectionsComplete);
   api.onCustomEvent("barbarian-training:farming-stage", farmingStage);

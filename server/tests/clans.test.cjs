@@ -369,6 +369,7 @@ beforeEach(() => {
     emitCustomEvent: (name, payload) => {
       hooks.emitted.push([name, payload]);
       if (name === 'ironman:mode') payload.mode = payload.player.ironman ?? 'none';
+      if (name === 'player:can-answer' && !hooks.noBots) require('../plugins/bots/Spawn.Bots').answerForBot(payload);
       if (name === 'bank-pin:guard' && payload.player.pinLocked) payload.locked = true;
       if (name === 'collection-log:kill-count') payload.count = hooks.killCounts?.[payload.category] ?? 0;
       // SideChannels mounting the panel at once, as it does when the tab is up.
@@ -766,6 +767,10 @@ test('a bot is not asked to join or to found a clan: nothing opens on it', () =>
   hooks.playerOption({ player: founder, target: bot, option: 5 });
   assert.equal(founder.messages.at(-1), 'Roamer is busy at the moment.');
   assert.equal(bot.dialogue, undefined);
+  hooks.noBots = true; // without the bots plugin nobody is refused
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Inviting Roamer to found your clan...');
+  assert.ok(bot.dialogue);
 });
 
 test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor written', () => {

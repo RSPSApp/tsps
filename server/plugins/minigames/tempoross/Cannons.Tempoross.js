@@ -268,7 +268,12 @@ function fill(event) {
     if (fight.result || fight.cannons.disabled(crate)) return false;
     if (ticks % DATA.ticks.load !== 1) return true;
     const fishId = nextFish(player);
-    if (fishId === null) return false;
+    if (fishId === null) {
+      // Live's line to a loader whose last fish a fire took (rsprox 242/911784 t7343-7344 and seven more); loading the
+      // last one says nothing.
+      Shared.statement(player, "The cannon is full.");
+      return false;
+    }
     load(player, fight, crate, fishId);
     return nextFish(player) !== null;
   });

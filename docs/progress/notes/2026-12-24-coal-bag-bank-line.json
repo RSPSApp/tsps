@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Mining",
+  "note": "2026-12-24, branch fix/falcon-and-coal-bag-leftovers: emptying a coal bag at a bank says \"The coal bag is now empty.\", and its option works in a deposit box too, as recorded (rsprox 227/910554 t20422, t296). With coal in the inventory the option is Fill. Verified by server/tests/coal-bag-bank.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/storage/CoalBag.StorageItems.js",
+    "server/plugins/items/storage/Events.StorageItems.js",
+    "server/plugins/objects/BankDepositBooth.plugin.js",
+    "server/tests/coal-bag-bank.test.cjs"
+  ]
+}

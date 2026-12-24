@@ -1,0 +1,12 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-23, branch fix/legends-quest-anvil-spells-seeds: declining the golden bowl opens the anvil for other bars; Confuse, Weaken and Curse on Ungadulu play the Wiki's scene; a Yommi seed can fail to grow, with the Wiki's chance and words. Sources are in docs/quests/legends-quest/README.md. Verified by server/tests/legends-bowl-anvil.test.cjs, server/tests/legends-quest-talk-caves.test.cjs, server/tests/legends-quest-yommi.test.cjs, server/tests/spell-on-npc.test.cjs and a replay with fresh accounts. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/Caves.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/TalkCaves.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/Yommi.LegendsQuest.js",
+    "server/src/main/typescript/elvarg/net/packet/impl/NPCOptionPacketListener.ts",
+    "server/tests/legends-quest-talk-caves.test.cjs",
+    "server/tests/legends-quest-yommi.test.cjs"
+  ]
+}

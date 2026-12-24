@@ -43,12 +43,16 @@ function tick() {
  * player who died stays in `H.players`.
  */
 function cleanup(event) {
-  C.cancel(event.player); Traps.cleanup(event); Catching.cleanup(event); Tracking.clear(event); Pitfalls.clear(event); Aerial.cleanup(event); Herbiboar.clear(event); Crabs.cleanup(event); DriftNets.cleanup(event); Dungeon.cleanup(event); Broavs.cleanup(event);
+  endHunts(event); Catching.cleanup(event);
+}
+
+function endHunts(event) {
+  C.cancel(event.player); Traps.cleanup(event); Tracking.clear(event); Pitfalls.clear(event); Aerial.cleanup(event); Herbiboar.clear(event); Crabs.cleanup(event); DriftNets.cleanup(event); Dungeon.cleanup(event); Broavs.cleanup(event);
 }
 
 /** The player has left the world. */
 function leave(event) {
-  cleanup(event);
+  endHunts(event); Catching.logout(event);
   H.players.delete(event.player);
 }
 

@@ -1469,13 +1469,10 @@ test('Fremennik Trials: Olaf can offer his own trial during the merchant errand'
   const variant = h.hooks.variants[0]({ player: h.player, npcId: N.OLAF_THE_BARD_2 });
   assert.match(variant, /finding-the-unique-flower/);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Olaf’s own trial');
-  h.tick(1);
-  assert.ok(h.player.getDialogueManager().getCurrent(), 'the trial transcript opens');
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Olaf’s own trial');
   h.choice(N.OLAF_THE_BARD_2, 'Yes');
   assert.equal(trial(h, 1), 1);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  h.tick(1);
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /writing this epic/);
 });
 
@@ -1487,8 +1484,7 @@ test('Fremennik Trials: Askeladden hands out the pet rock during the merchant er
   assert.equal(trial(h, 1), 1);
   assert.match(h.hooks.variants[0]({ player: h.player, npcId: N.ASKELADDEN }), /finding-the-unique-flower/);
   h.choice(N.ASKELADDEN, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Askeladden’s pet rock talk');
-  h.tick(1);
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Askeladden’s pet rock talk');
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /golden wool from Lalli/);
 });
 

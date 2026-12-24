@@ -20,6 +20,8 @@ function createFremennikTrialsState(api) {
   const { ItemIdentifiers, NpcIdentifiers, Location, Skill } = api.core;
   const QuestRuntime = require("../QuestRuntime");
   const { startTranscript } = QuestRuntime;
+  const { taken } = require("../../world/Landing");
+  const { staying } = require("./Talk.FremennikTrials");
 
   const PAGE = "The Fremennik Trials";
   const VARP = 347;
@@ -205,6 +207,30 @@ function createFremennikTrialsState(api) {
     }));
   }
 
+  /** The same, unless a death, a teleport or any other move has taken the player meanwhile. A walk is no matter. */
+  function laterStaying(player, ticks, callback) {
+    const here = staying(player);
+    later(player, ticks, () => { if (here()) callback(); });
+  }
+
+  /** The same, for a step that ends when the player leaves the tile too. */
+  function laterHere(player, ticks, callback) {
+    const from = player.getLocation().clone();
+    laterStaying(player, ticks, () => { if (from.equals(player.getLocation())) callback(); });
+  }
+
+  /** Lets go of a player a scene held. A death or a teleport under way holds them itself, and lets go itself. */
+  function release(player) {
+    if (!taken(player)) player.getMovementQueue().setBlockMovement(false);
+  }
+
+  /** Runs `fn` every tick until it answers false, or the player leaves the game. */
+  function everyTick(player, fn) {
+    const task = new api.core.Task(1, false);
+    task.execute = () => { if (player.isRegistered?.() === false || fn() === false) task.stop(); };
+    api.core.TaskManager.submit(task);
+  }
+
   const registry = {
     chain: [],
     variants: [],
@@ -239,6 +265,7 @@ function createFremennikTrialsState(api) {
     setQuest(value) { quest = value; },
     held, owns, give, giveReward, take, skill, freeSlots, swapInSlot, readAttribute, trialState, setTrialState, flag, setFlag,
     votesFor, nativeProgress, completeTrial, inBox, inRellekka, carryingAnything, play, stepsById, later,
+    staying, laterStaying, laterHere, release, everyTick,
     registry,
     chainVariant(fn) { registry.chain.push(fn); },
     variant(npcIds, fn) {

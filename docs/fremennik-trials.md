@@ -24,6 +24,9 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
   message: each trial's own line says it, where live says it.
 - Every council member on Sigmund's trading chain opens with "Ask about the Merchant's trial | Ask about becoming a
   Fremennik" while it runs. The second option replays that member's own trial offer (the dump lost its jump).
+- Ours: a talk, menu, message box or lock left behind (the player died, is teleporting, was moved, or closed it) does
+  nothing when its line is continued or its option picked: nothing starts, passes, is handed out, traded, sold or banked
+  (`Talk.FremennikTrials.js`). Every timed step looks again at the player, the tile and the items on the tick it lands.
 
 ## Completion and the Fremennik name
 

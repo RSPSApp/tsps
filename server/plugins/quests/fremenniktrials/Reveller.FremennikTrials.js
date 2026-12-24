@@ -249,7 +249,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     winMenu.delete(player);
     if (text !== "no") return;
     event.end = true;
-    ctx.later(player, 1, () => ctx.play(player, npcId, V.again, noOption));
+    ctx.play(player, npcId, V.again, noOption);
   }
 
   /** The again talk's "No" branch, from its player line. */

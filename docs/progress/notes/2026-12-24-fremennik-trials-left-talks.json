@@ -1,0 +1,15 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A line, menu, message box or lock still on screen after a death, a teleport or a move went on when it was continued: trials started and passed, items were handed out, traded and sold, and Peer's bank and house were reached from afar. Ours: each now ends with the player gone. \"Ask about becoming a Fremennik\" also opens the talk it stands for at once, without a wrong line for a tick.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Talk.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/State.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Seer.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/plugins/quests/quests/FremennikTrials.Quest.js",
+    "server/plugins/world/Landing.js",
+    "server/tests/fremennik-trials-stale-council.test.cjs",
+    "server/tests/fremennik-trials-stale-chain.test.cjs",
+    "server/tests/fremennik-trials-stale-places.test.cjs"
+  ]
+}

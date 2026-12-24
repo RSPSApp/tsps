@@ -19,6 +19,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const { Location, Animation, Graphic, GameObject, Skill } = api.core;
   const { ObjectIdentifiers, NpcIdentifiers } = api.core;
   const { died, onTheWay } = require("../../world/Landing");
+  const { endTalk } = require("./Talk.FremennikTrials");
   const { startTranscript, loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
   /** Bard-only progress bits: Lalli's plan heard, Askeladden's rock handed over. */
@@ -489,18 +490,23 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     return true;
   }
 
-  /** A short chat of our own lines; `done` runs on the last continue. */
-  function startLines(player, lines, done) {
+  /** A short chat of our own lines; `done` runs on the last continue. It ends once `goesOn()` is false. */
+  function startLines(player, lines, done, goesOn = ctx.staying(player)) {
     const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = api.core;
     const builder = new DialogueChainBuilder();
-    lines.forEach((line, index) => builder.add(line.player !== undefined
-      ? new PlayerDialogue(index, line.player)
-      : new NpcDialogue(index, line.npcId, line.text, line.name, line.expression)));
-    builder.add(new ActionDialogue(lines.length, { execute: () => {
-      player.getPacketSender().sendInterfaceRemoval();
-      done?.();
-    } }));
-    player.getDialogueManager().startDialogues(builder);
+    const manager = player.getDialogueManager();
+    lines.forEach((line, index) => {
+      builder.add(line.player !== undefined
+        ? new PlayerDialogue(index * 2, line.player)
+        : new NpcDialogue(index * 2, line.npcId, line.text, line.name, line.expression));
+      builder.add(new ActionDialogue(index * 2 + 1, { execute: () => {
+        if (!goesOn()) return endTalk(player);
+        if (index < lines.length - 1) return manager.advance();
+        player.getPacketSender().sendInterfaceRemoval();
+        done?.();
+      } }));
+    });
+    manager.startDialogues(builder);
   }
 
   // --------------------------------------------------------------------------------------------------------------

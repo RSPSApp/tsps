@@ -20,9 +20,13 @@ module.exports = function registerFremennikTrialsQuest(api) {
   const { Skill } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const { createFremennikTrialsState } = require("../fremenniktrials/State.FremennikTrials");
+  const { createTalkGuard } = require("../fremenniktrials/Talk.FremennikTrials");
 
   const ctx = createFremennikTrialsState(api);
   const { NPC, T, STAGE_STARTED, STAGE_COMPLETE, VOTES_REQUIRED } = ctx;
+  /** The quest's own page and those of its two helpers; the townsfolk's pages are Townsfolk.FremennikTrials.js's. */
+  const TALK_PAGES = new Set([ctx.PAGE, "Fossegrimen", "Council workman"]);
+  const talk = createTalkGuard((page) => TALK_PAGES.has(page));
 
   const START_HOOK = "quest:the-fremennik-trials:start";
   const BRUNDT_PROGRESS = "the-council-members-talking-to-brundt";
@@ -118,8 +122,9 @@ module.exports = function registerFremennikTrialsQuest(api) {
     return null;
   }
 
-  function handleHook({ player, npcId, hook }) {
-    if (!NPC.BRUNDT.has(npcId) || hook !== START_HOOK) return;
+  function handleHook(event) {
+    const { player, npcId, hook } = event;
+    if (!NPC.BRUNDT.has(npcId) || hook !== START_HOOK || talk.endsHook(event)) return;
     if (ctx.quest.getStage(player) >= STAGE_STARTED) return;
     ctx.quest.setStage(player, STAGE_STARTED);
     // Live sends it with varp 0 -> 1 as "Yes." is chosen, before the player's line (1002236 t3169).
@@ -133,13 +138,16 @@ module.exports = function registerFremennikTrialsQuest(api) {
   }
 
   function handleChoice(event) {
+    if (talk.endsAt(event)) return;
     const { player, npcId, option } = event;
     if (!ctx.quest || ctx.quest.getStage(player) < STAGE_STARTED) return;
     const text = String(option ?? "").trim().toLowerCase();
     if (text.startsWith("ask about becoming a fremennik")) {
       const offer = offerFor(player, npcId);
-      // The dump lost this option's {{tact|above}}: let its dead branch close the chatbox, then replay.
-      if (offer) ctx.later(player, 1, () => ctx.play(player, npcId, offer.variant ?? offer, offer.select));
+      if (!offer) return;
+      // The dump lost this option's {{tact|above}}: the talk it stands for plays instead of its dead branch.
+      event.end = true;
+      ctx.play(player, npcId, offer.variant ?? offer, offer.select);
       return;
     }
     for (const fn of ctx.registry.choices) fn(event, text);
@@ -147,12 +155,12 @@ module.exports = function registerFremennikTrialsQuest(api) {
 
   function handleConditionStep(event) {
     const fn = ctx.registry.conditionSteps.get(event.stepId);
-    if (fn && event.player) fn(event);
+    if (fn && event.player && !talk.lost(event)) fn(event);
   }
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player) return;
+    if (!player || talk.endsAt(event)) return;
     if (stepId === ACCEPT_STEP) {
       if (ctx.votesFor(player) >= VOTES_REQUIRED && !ctx.quest.isComplete(player)) ctx.quest.complete(player);
       event.handled = true;
@@ -164,11 +172,13 @@ module.exports = function registerFremennikTrialsQuest(api) {
   }
 
   function handleLine(event) {
+    if (talk.skips(event)) return;
     // "I only have [2-6] votes so far.": the transcript's blank for the count.
     if (NPC.BRUNDT.has(event.npcId) && event.player && String(event.text ?? "").includes("[2-6]")) {
       event.text = event.text.split("[2-6]").join(String(ctx.votesFor(event.player)));
     }
     for (const fn of ctx.registry.lines) fn(event);
+    talk.holdLine(event);
   }
 
   function handleNpcInteraction(event) {
@@ -233,6 +243,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
+  api.onCustomEvent("npc-dialogue:menu", talk.holdMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);

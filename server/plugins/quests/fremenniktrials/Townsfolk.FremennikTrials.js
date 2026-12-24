@@ -13,6 +13,7 @@
  * Fremennik Exiles, Dragon Slayer II ...) answers first; this is only the fallback.
  */
 const QuestRuntime = require("../QuestRuntime");
+const { createTalkGuard } = require("./Talk.FremennikTrials");
 
 const QUEST_KEY = "fremennik_trials";
 const QUEST_PAGE = "The Fremennik Trials";
@@ -56,6 +57,11 @@ const AFTER = new Map([
   ["Lalli", "after-the-fremennik-trials"],
   ["Longhall Bouncer", "after-completing-the-bard-s-trial"],
 ]);
+
+const talk = createTalkGuard((page) => AFTER.has(page));
+/** What follows their last line is the ferries', which hold that click to where the talk was had themselves. */
+const FERRYMEN = new Set(["Jarvald", "Haskell", "Torfinn"]);
+const holdLine = (event) => FERRYMEN.has(event.playing?.page) ? talk.checkLine(event) : talk.holdLine(event);
 
 function questDone(player, key) {
   const request = { player, key, complete: false };
@@ -301,6 +307,7 @@ const SELL_ONE_KEG = new Set(["8XXesy", "p60THq"]);
 
 function handleAction(event) {
   ensurePages();
+  if (!FERRYMEN.has(event.playing?.page) && talk.endsAt(event)) return;
   if (event.kind === "message" && SELL_ONE_KEG.has(event.stepId) && event.player && questComplete(event.player)) {
     sellKegs(event.player, 1);
     return;
@@ -387,5 +394,9 @@ module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api.onCustomEvent("npc-dialogue:action", brundtBox);
   api.onCustomEvent("npc-dialogue:menu", brundtMenu);
   api.onCustomEvent("npc-dialogue:line", torfinnTrip);
+  api.onCustomEvent("npc-dialogue:choice", talk.endsAt);
+  api.onCustomEvent("npc-dialogue:line", talk.skips);
+  api.onCustomEvent("npc-dialogue:line", holdLine);
+  api.onCustomEvent("npc-dialogue:menu", talk.holdMenu);
   api.onCustomEvent("npc-dialogue:menu", ownPageOptions);
 };

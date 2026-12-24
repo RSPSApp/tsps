@@ -17,6 +17,7 @@
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const { died } = require("../../world/Landing");
+const { endTalk } = require("./Talk.FremennikTrials");
 
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
@@ -78,7 +79,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
       "My whole helps to make bread, let birds fly and boats sail.<br>What am I?",
     ] },
   ];
-  /** The wheels of each player's open lock, as letter indexes (0 is A). */
+  /** Each player's open lock: its `wheels`, as letter indexes (0 is A), and `atDoor()`, whether they still stand where it opened. */
   const seerLocks = new WeakMap();
 
   // ---- the house ---------------------------------------------------------------------------------
@@ -335,13 +336,25 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   // ---- message boxes ------------------------------------------------------------------------------
 
-  /** Message boxes one after another, then `then` once the last is continued. */
+  /**
+   * Message boxes one after another, then `then` once the last is continued. A player taken away meanwhile (a
+   * teleport, a death, any other move) reads no further, and `then` never runs.
+   */
   function mesboxes(player, pages, then = () => {}) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder();
-    pages.forEach((text, index) => chain.add(new StatementDialogue(index, text)));
-    chain.add(new ActionDialogue(pages.length, { execute() { player.getDialogueManager().reset(); then(); } }));
-    player.getDialogueManager().startDialogues(chain);
+    const manager = player.getDialogueManager();
+    const here = ctx.staying(player);
+    pages.forEach((text, page) => {
+      chain.add(new StatementDialogue(page * 2, text));
+      chain.add(new ActionDialogue(page * 2 + 1, { execute() {
+        if (!here()) return endTalk(player);
+        if (page < pages.length - 1) return manager.advance();
+        manager.reset();
+        then();
+      } }));
+    });
+    manager.startDialogues(chain);
   }
 
   // ---- the entrance lock ---------------------------------------------------------------------------
@@ -361,23 +374,29 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   /** The plaque's message box and its menu (rsprox 1001646 ticks 2931-2941). */
   function showSeerLock(player) {
-    const door = at(player);
-    const stillAtDoor = () => trialState(player, T.SEER) === 1 && at(player).equals(door);
+    const stillAtDoor = atDoor(player);
     mesboxes(player, [SEER_LOCK_TEXT], () => {
       if (!stillAtDoor()) return;
       api.sendMultiChatboxPrompt(player, "What would you like to do?",
-        "Read the riddle", () => mesboxes(player, seerRiddle(player).pages, () => {
-          if (stillAtDoor()) openSeerLock(player);
-        }),
+        "Read the riddle", () => {
+          if (stillAtDoor()) mesboxes(player, seerRiddle(player).pages, () => { if (stillAtDoor()) openSeerLock(player); });
+        },
         "Solve the riddle", () => { if (stillAtDoor()) openSeerLock(player); },
-        "Forget it", () => player.sendMessage("You leave the riddle for later."));
+        "Forget it", () => { if (stillAtDoor()) player.sendMessage("You leave the riddle for later."); });
     });
+  }
+
+  /** Whether the player still stands where they are now, with the trial on. */
+  function atDoor(player) {
+    const door = at(player).clone();
+    const here = ctx.staying(player);
+    return () => trialState(player, T.SEER) === 1 && here() && at(player).equals(door);
   }
 
   /** Opens the combination lock with every wheel on A. */
   function openSeerLock(player) {
     const wheels = [0, 0, 0, 0];
-    seerLocks.set(player, wheels);
+    seerLocks.set(player, { wheels, atDoor: atDoor(player) });
     const sender = player.getPacketSender();
     SEER_LOCK_LETTERS.forEach((child, index) => sender.sendString(seerLetter(wheels[index]), (SEER_LOCK_GROUP << 16) | child));
     sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
@@ -390,8 +409,14 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     const { player, buttonId } = event;
     if ((buttonId >>> 16) !== SEER_LOCK_GROUP) return;
     event.handled = true;
-    const wheels = seerLocks.get(player);
-    if (!wheels || player.getInterfaceId() !== SEER_LOCK_GROUP) return;
+    const lock = seerLocks.get(player);
+    if (!lock || player.getInterfaceId() !== SEER_LOCK_GROUP) return;
+    const { wheels } = lock;
+    if (!lock.atDoor()) {
+      seerLocks.delete(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      return;
+    }
     const child = buttonId & 0xffff;
     const arrow = SEER_LOCK_ARROWS.get(child);
     if (arrow) {

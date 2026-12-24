@@ -18,6 +18,19 @@ A fresh account played the whole quest, 0 to 50, against a full revision 242 RSP
 were checked: the capture's (below The Heart of Darkness's requirements) natively, the Wiki's
 (meeting them) from a stage 48 checkpoint.
 
+## Recordings
+
+Public recordings of the quest, all normal worlds. The first is on rsprox.net, the others on rsprox.com; the ticks below
+name a recording by its first eight characters.
+
+| Recording | Date | Revision | Started | Completed |
+| --- | --- | --- | --- | --- |
+| 1695 | 2024-10-30 | 226 | t485 | t2411 |
+| 5cf2495e74c0457eb4f75c17825d697f | 2026-10-26 | 241 | before it begins | t14569 |
+| 7c529e18b1744143a8164121b6fd38dc | 2026-12-10 | 243 | t247 | t2746 |
+| c01f812a6820446b8548e7fba08ddf07 | 2026-12-13 | 243 | t547 | t3175 |
+| f767aa458f0b47af80738e5efb4eedd6 | 2026-12-21 | 243 | t7589 | t10288 |
+
 ## What live does (RSProx capture, revision 242, 2026-11-09)
 
 - **Stages** are `vmq2` 9649, 0 to 50 in steps of 2, on the ticks the plugin keys them to; the
@@ -66,6 +79,8 @@ were checked: the capture's (below The Heart of Darkness's requirements) nativel
 - **fixed** The scenes played as private areas on the real map; they are instances.
 - **fixed** The crypt gate played and unlocked "A Matter of Intrigue"; the judgement does, and
   each scene plays its captured track (QuestScenes `rules.musicTrack` through `getMusicTrack`).
+- **fixed** The first talk moves the stage from 2 to 4 with the player's "Okay. Guess I should get going then.", not with
+  Furia's directions before it (7c529e18 t275-277, c01f812a t577-581).
 
 ## Runs
 

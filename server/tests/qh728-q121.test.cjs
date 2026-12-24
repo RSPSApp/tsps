@@ -324,7 +324,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   assert.equal(h.variants[0]({ player: p, npcId: 12892 }), 'with-friends-like-these-talking-to-either-ennius-or-furia-tullus-talking-to-either-again-after-starting-the-quest');
 
   // 2 -> 4 -> 6 -> 8 -> 10 -> 12: the temple, Metzli, crypt and Prince lines.
-  h.line(p, 'On the other side of the bazaar, south of here.', 12892).before();
+  h.line(p, 'Okay. Guess I should get going then.', 12892).before();
   assert.equal(h.quest.getStage(p), 4);
   assert.equal(h.variants[0]({ player: p, npcId: 12894, npc: { getLocation: () => new core.Location(1698, 3088, 0) } }), 'with-friends-like-these-talking-to-metzli-teokan-of-ranul');
   h.line(p, 'Yes. As Teokan of Ranul, I lead the Sect of Ranul. My counterpart, Servius, leads the Church of Ralos.', 12894).before();

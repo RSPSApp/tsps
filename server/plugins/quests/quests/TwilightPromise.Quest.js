@@ -305,7 +305,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   // Lines that move the quest on as they appear (the capture's varbit ticks).
   const LINES = {
-    TEMPLE: "On the other side of the bazaar, south of here.",
+    // Moves with the player's own answer, not with Furia's directions (rsprox.com 7c529e18 tick 277).
+    TEMPLE: "Okay. Guess I should get going then.",
     METZLI_MET: "Yes. As Teokan of Ranul, I lead the Sect of Ranul. My counterpart, Servius, leads the Church of Ralos.",
     CRYPT: "Yes you are. He is speaking with Servius, down in the crypt. Not a place you'd normally find the Teokan of Ralos, but the Prince desired the privacy only Ranul can offer.",
     MET_PRINCE: "You're quite right, of course. But anyway, shall we get down to business?",

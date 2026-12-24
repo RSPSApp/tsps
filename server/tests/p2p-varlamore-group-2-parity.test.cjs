@@ -870,7 +870,8 @@ test('TP: the twins start it (2) and point to the temple (4); Metzli moves it to
   h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   assert.ok(p.messages.includes("You've started a new quest: <col=081190>Twilight's Promise</col>"));
   h.continueUntil(p, () => p.text === 'Where do I find this temple?'); assert.equal(h.quest.getStage(p), 2);
-  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 4);
+  p.manager.advance(); assert.equal(p.text, 'On the other side of the bazaar, south of here.'); assert.equal(h.quest.getStage(p), 2);
+  p.manager.advance(); assert.equal(p.text, 'Okay. Guess I should get going then.'); assert.equal(h.quest.getStage(p), 4);
   finish(h, p);
   const metzli = mockNpc(13376, 1698, 3088);
   tpTalk(h, p, N.METZLI_TEOKAN_OF_RANUL, metzli);

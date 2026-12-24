@@ -1,14 +1,14 @@
 ---
 quest: King's Ransom
 key: kings_ransom
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed-with-issues
+tested: 2026-12-24
+tester: agent
+model: claude-opus-5-6
+commit: 963c8bbd91
+cache: osrs-243
+start: fresh
+travel: travel_to
 ---
 
 # King's Ransom
@@ -53,14 +53,15 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
   interface 588: four tumblers of six heights (0-5). Each guess fills a row of its chart with a pick per tumbler: green for
   the right height, blue for a height that is another tumbler's, red for neither (t2509, t2543).
 - **Keep.** Stairs, ladder, Mordred, and nine boxes (interface 390): 1, 4 and 7 are empty, 3 and 6 hold junk, 8 is the
-  Grail, and 2, 5 and 9 throw the player to 2589,3231 for five damage.
+  Grail, and 2, 5 and 9 throw the player to 2589,3231 for five damage and a quarter of one skill's current level (73 to 55,
+  58 to 44, 59 to 45, 46 to 35).
 - **King.** The fortress wall opens inwards only for full black armour. The scene costs the scroll, the Grail and one piece of granite.
 
 ## Not in the recording
 
 - From the Wiki: the wall's refusals, "Why would you want to go back to jail?" on the keep's ladder, a ring of stone
   in place of the granite, trimmed and elite black armour, Kay's pockets, and a scroll in the bank not being doubled.
-- **Ours:** the gardener in court only answers for the thread; a trapped box drains five levels; "The tumbler can't go any
+- **Ours:** the gardener in court only answers for the thread; "The tumbler can't go any
   higher."; the messages for a second hair clip and a full pack; the lock's
   chart redrawn when it is opened again, and started over after ten guesses; the journal at values 0, 30, 45, 50, 80 and 85.
 - **Open:** a guilty verdict. Neither source has one, so three bad answers change nothing but the jury.
@@ -80,3 +81,20 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q064).
+- **fixed** The first run below found: no picks in the lock's chart, the first witness of a trial unseen, no start message, the
+  riddle open before it was asked for, the mansion's gate (26130) letting a hunted player in, the fortress guards without
+  their news, Kay's thanks one stage late, and Louisa's and Donovan's questions split over several menus.
+- **open** The gardener has no name and occupation to give in court; no source has his testimony.
+
+## Runs
+
+### 2026-12-24 · agent · claude-opus-5-6
+
+- **Start:** fresh account by the mansion, its skills and five finished quests from setup; nothing set after Gossip.
+- **Route:** mansion, Gossip and Anna, the trial (left once and started over), the statue, the cell, the vent, the lock, the keep,
+  Cromperty, the fortress, Camelot.
+- **Result:** every stage in order to 90. One quest point, 33,000 Defence and 5,000 Magic XP and the lamp, once; the same
+  after a relog. Relogs at 10, 45, 65 and 75 and in the middle of the lock kept their place.
+- **Afterwards:** the lock's chart, the first witness, the boxes, the mansion's gate and the knights' entrances were looked at again
+  on the fixed code. The lock itself was solved in the run from its varbits, before the chart was there.
+- **Not checked:** the ring of stone, trimmed and elite armour, dying to Mordred, junk with a full pack, the gate at 75 and 80.

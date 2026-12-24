@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/raid-panel-after-login.test.cjs
-// A raider who logs back in has the raid's panel again (the party, the timer, the health bar), and a dead one still has
-// no inventory or worn items tab. The login's game window closes every window opened before it and has every side tab, and
+// A raider who logs back in has the raid's panel again (the party, the timer, the health bar), and a dead one is still
+// without the two side tabs the dead don't have. Whoever logs in in a raid's lobby has its overlay. The login's game window closes every window opened before it and has every side tab, and
 // it is sent again as they press Play on the welcome screen (a phone and a resumed connection have no such screen). So what
 // counts here is the client's side: the packets, in the order they are sent.
 // Real engine: every plugin loaded, real logins and logouts through the connection, and World ticks.
@@ -26,15 +26,27 @@ const TombsShared = require("../plugins/minigames/toa/Shared.TombsOfAmascut");
 const Theatre = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
 const TheatreParties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
 const TheatreShared = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
+const Archive = require("../plugins/minigames/tfa/RaidState.FracturedArchive");
+const ArchiveParties = require("../plugins/minigames/tfa/Parties.FracturedArchive");
+const ArchiveShared = require("../plugins/minigames/tfa/Shared.FracturedArchive");
+const Chambers = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+const ChambersParties = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+const ChambersShared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
 
-/** hud_container_front, where both raids have their panel. */
+/** hud_container_front, where the raids have their panel; the lobbies of the Tombs and the Archive have theirs on overlay_hud. */
 const PANEL_SLOT = (161 << 16) | 1;
+const OVERLAY_HUD_SLOT = (161 << 16) | 8;
 const THEATRE_PANEL = 28;
 const TOMBS_PANEL = 481;
+const ARCHIVE_PANEL = 974;
+const CHAMBERS_POINTS = 513;
+const QUIDAMORTEM = { x: 1233, y: 3567 };
 const WELCOME_SCREEN = 378;
 const PLAY = 72;
-/** The dead have neither tab: [slot, interface] of the inventory and the worn items. */
-const TABS = [[(161 << 16) | 79, 149], [(161 << 16) | 80, 387]];
+/** Side tabs: [slot, interface]. */
+const COMBAT = [(161 << 16) | 76, 593];
+const INVENTORY = [(161 << 16) | 79, 149];
+const WORN_ITEMS = [(161 << 16) | 80, 387];
 let core;
 let next = 0;
 
@@ -59,7 +71,7 @@ PlayerSession.prototype.sendClientPacket = function (frame) {
 };
 const opened = ({ player }, slot) => windows.get(player.getSession())?.get(slot) ?? null;
 const panelOf = (client) => opened(client, PANEL_SLOT);
-const tabsOf = (client) => TABS.filter(([slot, group]) => opened(client, slot) === group).length;
+const open = (client, tabs) => tabs.filter(([slot, group]) => opened(client, slot) === group).length;
 
 /** session -> the client scripts its client ran with a raid's panel open: the others have nothing to draw on. */
 const scripts = new WeakMap();
@@ -67,7 +79,7 @@ const sendClientScript = PacketSender.prototype.sendClientScript;
 PacketSender.prototype.sendClientScript = function (id, ...args) {
   const session = this.player.getSession();
   const ran = scripts.get(session) ?? [];
-  if ([THEATRE_PANEL, TOMBS_PANEL].includes(windows.get(session)?.get(PANEL_SLOT))) ran.push({ id, args });
+  if ([THEATRE_PANEL, TOMBS_PANEL, ARCHIVE_PANEL].includes(windows.get(session)?.get(PANEL_SLOT))) ran.push({ id, args });
   scripts.set(session, ran);
   return sendClientScript.call(this, id, ...args);
 };
@@ -80,7 +92,7 @@ before(async () => {
   require("./helpers/without-tutorial-island.cjs")();
   core = PM.getCoreApi();
   core.RegionManager.init();
-  for (const { x, y } of [TombsShared.LOBBY_RETURN, TheatreShared.OUTSIDE]) core.RegionManager.loadMapFiles(x, y, true);
+  for (const { x, y } of [TombsShared.LOBBY_RETURN, TheatreShared.OUTSIDE, ArchiveShared.TILE.LOBBY_ARRIVAL, QUIDAMORTEM]) core.RegionManager.loadMapFiles(x, y, true);
   PM.emitServerStartup({});
 });
 
@@ -138,11 +150,11 @@ async function clients(size, prefix, tile) {
   return party;
 }
 
-function endAfter(t, raid) {
+function endAfter(t, end) {
   t.after(() => {
     for (const player of World.getPlayers()) if (player) { player.getForcedLogoutTimer().start(0); player.requestLogout(); }
     ticks(3);
-    raid.dispose();
+    end();
   });
 }
 
@@ -151,7 +163,7 @@ async function theatre(t, size, room = "MAIDEN") {
   const group = TheatreParties.create(party[0].player);
   for (const { player } of party.slice(1)) { group.apply(player); group.accept(player); }
   const raid = Theatre.begin(party[0].player);
-  endAfter(t, raid);
+  endAfter(t, () => raid.dispose());
   raid.buildRoom(room);
   for (const { player } of party) raid.enter(player);
   ticks(8);
@@ -163,9 +175,36 @@ async function tombs(t, size) {
   const lobby = TombsParties.createParty(party[0].player);
   for (const { player } of party.slice(1)) lobby.addPlayer(player);
   const raid = Tombs.begin(party[0].player);
-  endAfter(t, raid);
+  endAfter(t, () => raid.dispose());
   for (const { player } of party) raid.enterRoom(player, "MAIN_HALL", { leaderOnly: false });
   ticks(8);
+  return { raid, party };
+}
+
+async function archive(t, size) {
+  const party = await clients(size, "panelf", ArchiveShared.TILE.LOBBY_ARRIVAL);
+  const group = ArchiveParties.create(party[0].player);
+  group.members.push(...party.slice(1).map(({ player }) => player));
+  const raid = Archive.begin(party[0].player);
+  endAfter(t, () => raid.dispose());
+  for (const { player } of party) raid.enter(player);
+  ticks(10);
+  return { raid, party };
+}
+
+async function chambers(t, size) {
+  const party = await clients(size, "panelx", QUIDAMORTEM);
+  const key = `#panel-${party[0].name}`;
+  PM.emitCustomEvent("friends-chat:system-channel", { key, channel: { ownerName: key, channelName: "Raid" } });
+  for (const { player } of party) PM.emitCustomEvent("friends-chat:join", { player, owner: key });
+  ticks(1);
+  const group = ChambersParties.create(party[0].player, { key });
+  const raid = group.raid = new Chambers.Raid(group);
+  endAfter(t, () => { ChambersParties.disband(group); ticks(6); });
+  for (const { player } of party) raid.enter(player);
+  until(() => party.every(({ player }) => raid.players.has(player) && raid.map.contains(player.getLocation())));
+  raid.start();
+  ticks(1);
   return { raid, party };
 }
 
@@ -192,13 +231,15 @@ async function relog(client, how) {
   if (onWelcomeScreen(back)) await play(back);
   return back;
 }
-const until = (done) => { for (let i = 0; i < 20 && !done(); i++) ticks(1); assert.ok(done()); };
+const until = (done) => { for (let i = 0; i < 30 && !done(); i++) ticks(1); assert.ok(done()); };
 
-/** Both raids alike: a party inside, a fight begun with everyone in it, and whether a member is among the dead. */
+/** The raids with a panel for the party, alike: a party inside, a fight begun with everyone in it, and whether a member is among the dead. */
 const RAIDS = [
   {
     name: "Theatre of Blood", panel: THEATRE_PANEL, names: TheatreShared.SCRIPT.HUD_NAMES, outside: TheatreShared.OUTSIDE,
+    tabs: [INVENTORY, WORN_ITEMS],
     enter: theatre,
+    inside: (raid, { player }) => player.getArea() === raid.area,
     fight(raid, party) {
       raid.buildRoom("VERZIK");
       for (const { player } of party) raid.arrive(player, raid.room);
@@ -209,7 +250,9 @@ const RAIDS = [
   },
   {
     name: "Tombs of Amascut", panel: TOMBS_PANEL, names: TombsShared.SCRIPT.HUD_PLAYER_NAMES, outside: TombsShared.LOBBY_RETURN,
+    tabs: [INVENTORY, WORN_ITEMS],
     enter: tombs,
+    inside: (raid, { player }) => player.getArea() === raid.area,
     fight(raid, party) {
       for (const { player } of party) raid.enterRoom(player, "APMEKEN_BOSS", { leaderOnly: false });
       ticks(8);
@@ -219,14 +262,28 @@ const RAIDS = [
     dead: (raid, { player }) => raid.member(player).ghost,
     staysAfterWipe: true,
   },
+  {
+    name: "The Fractured Archive", panel: ARCHIVE_PANEL, names: ArchiveShared.SCRIPT.HUD_NAMES, outside: ArchiveShared.TILE.LOBBY_ARRIVAL,
+    tabs: [INVENTORY, COMBAT],
+    enter: archive,
+    inside: (raid, { player }) => raid.ownsArea(player.getArea()),
+    fight(raid, party) {
+      raid.room.start();
+      assert.ok(party.every(({ player }) => raid.member(player).fighting));
+    },
+    dead: (raid, { player }) => raid.member(player).dead === true,
+    staysAfterWipe: false,
+  },
 ];
 
-for (const { name, panel, names, outside, enter, fight, dead, staysAfterWipe } of RAIDS) {
+for (const { name, panel, names, outside, tabs, enter, inside, fight, dead, staysAfterWipe } of RAIDS) {
+  const tabsOf = (client) => open(client, tabs);
+
   test(`${name}: a member who logs back in has the panel, with everyone's name on it, and both tabs`, async (t) => {
     const { raid, party: [leader, member] } = await enter(t, 2);
     assert.equal(panelOf(member), panel, "inside, before the logout");
     const back = await relog(member);
-    assert.equal(back.player.getArea(), raid.area, "back in the raid");
+    assert.equal(inside(raid, back), true, "back in the raid");
     assert.equal(panelOf(back), panel);
     assert.equal(tabsOf(back), 2);
     for (const client of [leader, back]) assert.deepEqual(namesOf(client, names).sort(), [leader.name, member.name].sort());
@@ -254,8 +311,9 @@ for (const { name, panel, names, outside, enter, fight, dead, staysAfterWipe } o
     party[0].player.setHitpoints(0);
     ticks(24);
     await play(back);
-    assert.equal(back.player.getArea() === raid.area, staysAfterWipe);
-    assert.deepEqual([panelOf(back) === panel, tabsOf(back)], [staysAfterWipe, 2]);
+    assert.equal(inside(raid, back), staysAfterWipe);
+    assert.equal(namesOf(back, names).length > 0, staysAfterWipe);
+    assert.equal(tabsOf(back), 2);
   });
 
   test(`${name}: every member who logs back in has the panel, the leader and a second time too`, async (t) => {
@@ -292,8 +350,8 @@ for (const { name, panel, names, outside, enter, fight, dead, staysAfterWipe } o
     const { raid } = await enter(t, 1);
     const [stranger] = await clients(1, "panelc", outside);
     const back = await relog(stranger);
-    assert.notEqual(back.player.getArea(), raid.area);
-    assert.notEqual(panelOf(back), panel);
+    assert.equal(inside(raid, back), false);
+    assert.deepEqual(namesOf(back, names), []); // Ver Sinhaza has the Theatre's panel too, with nobody's name
     assert.equal(tabsOf(back), 2);
   });
 }
@@ -306,3 +364,41 @@ test("Theatre of Blood: the return's fade is drawn on the panel, once", async (t
   ticks(20);
   assert.equal(told(back), 1);
 });
+
+const LOGINS = [["with the welcome screen", {}], ["on a phone", { phone: true }], ["by a resumed connection", { reconnect: true }]];
+
+for (const [how, options] of LOGINS) {
+  test(`Chambers of Xeric: a raider who logs back in ${how} has the points overlay, with the raid's points`, async (t) => {
+    const { raid, party: [, member] } = await chambers(t, 2);
+    assert.equal(panelOf(member), CHAMBERS_POINTS, "inside, before the logout");
+    raid.addPoints(member.player, 1234);
+    const back = await relog(member, options);
+    until(() => raid.players.has(back.player) && raid.map.contains(back.player.getLocation()));
+    ticks(4);
+    assert.equal(panelOf(back), CHAMBERS_POINTS);
+    assert.equal(back.player.getPacketSender().getVarbit(ChambersShared.VARBIT.TOTAL_POINTS), raid.totalPoints);
+    raid.leave(back.player);
+    ticks(6);
+    assert.equal(panelOf(back), null, "gone with the raid");
+  });
+}
+
+for (const [name, slot, overlay, tile] of [
+  ["Ver Sinhaza", PANEL_SLOT, THEATRE_PANEL, TheatreShared.OUTSIDE],
+  ["the lobby of the Tombs", OVERLAY_HUD_SLOT, 773, TombsShared.LOBBY_RETURN],
+  ["the lobby of the Archive", OVERLAY_HUD_SLOT, 975, ArchiveShared.TILE.LOBBY_ARRIVAL],
+]) {
+  test(`${name}: whoever logs in there has the party overlay`, async (t) => {
+    endAfter(t, () => {});
+    let [client] = await clients(1, "panell", tile);
+    assert.equal(opened(client, slot), overlay, "before the logout");
+    for (const [how, options] of LOGINS) {
+      client = await relog(client, options);
+      assert.equal(opened(client, slot), overlay, how);
+    }
+    placed(client, { x: 3222, y: 3218 });
+    assert.equal(opened(client, slot), null, "and nobody elsewhere");
+    client = await relog(client);
+    assert.equal(opened(client, slot), null, "nor by logging in there");
+  });
+}

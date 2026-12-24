@@ -378,6 +378,11 @@ function enterLobby({ player }) {
   else Parties.sendEmptyPartyOverlay(player);
 }
 
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the party overlay. */
+function showAfterPlay({ player }) {
+  if (Shared.inLobby(player.getLocation())) enterLobby({ player });
+}
+
 /**
  * Leaving the lobby's rectangle: the overlay (773) closes and the player drops their party. A raider
  * already in the tombs keeps both - the overlay is the lobby's HUD and `goInside` closes it on the
@@ -1011,6 +1016,7 @@ module.exports = function registerTombsLobby(api) {
   api.persistAttribute(Raid.ATTR_STATS);
   api.onZoneEnter(Shared.LOBBY, enterLobby);
   api.onZoneExit(Shared.LOBBY, leaveLobby);
+  api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onPlayerLogout(forgetOnLogout);
   api.onPlayerLogin(sendPresetsOnLogin);
   api.onInterfaceActionButton(OVERVIEW_BUTTONS_UID, clickOverviewButton);

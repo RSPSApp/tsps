@@ -101,6 +101,11 @@ function enterVerSinhaza({ player }) {
   Shared.fade(player, 200);
 }
 
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the party panel. */
+function showAfterPlay({ player }) {
+  if (Shared.inVerSinhaza(player.getLocation()) && !Raid.raidOf(player)) refreshHud(player);
+}
+
 /** In a raid, inside or on the way in; a member still outside has the lobby's ways out of the party. */
 function isRaiding(player) {
   return Raid.raidOf(player)?.isInside(player) ?? false;
@@ -810,6 +815,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onNpcInteraction("Mysterious Stranger", { "Talk-to": talkToStranger });
   api.onZoneEnter(Shared.VER_SINHAZA, enterVerSinhaza);
   api.onZoneExit(Shared.VER_SINHAZA, leaveVerSinhaza);
+  api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onPlayerLogout(logoutFromLobby);
   api.onCustomEvent("tob:let-go", letGo);
   api.onPlayerLogin(syncNoticeBoardFlag);

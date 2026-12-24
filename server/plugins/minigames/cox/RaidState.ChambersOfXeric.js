@@ -430,8 +430,12 @@ class Raid {
         this.refreshTab(player);
       },
     });
-    sender.sendSubInterface(Shared.OVERLAY_UID, Shared.INTERFACE.OVERLAY, 1);
     sender.sendVarbit(Shared.VARBIT.TAB_ICON, 1).sendVarbit(Shared.VARBIT.TAB_ICON_2, 2);
+    this.showPoints(player);
+  }
+
+  showPoints(player) {
+    player.getPacketSender().sendSubInterface(Shared.OVERLAY_UID, Shared.INTERFACE.OVERLAY, 1);
     this.refreshPoints(player);
   }
 

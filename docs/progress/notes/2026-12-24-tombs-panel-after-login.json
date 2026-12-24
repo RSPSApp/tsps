@@ -1,6 +1,6 @@
 {
   "item": "Raids/Tombs of Amascut",
-  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in has the raid's panel again (the party, the timer, the raid level): the login's game window, sent once more as Play is pressed on the welcome screen, closed it. A ghost still has no inventory or worn items tab. I found no recording of a login back into the Tombs on rsprox.net or rsprox.com. Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in has the raid's panel again (the party, the timer, the raid level): the login's game window, sent once more as Play is pressed on the welcome screen, closed it. A ghost still has no inventory or worn items tab. I found no recording of a login back into the Tombs on rsprox.net or rsprox.com. The lobby's party overlay is there after Play as well. Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/raid-panel-after-login.test.cjs"
   ]

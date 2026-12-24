@@ -696,15 +696,12 @@ test('the journal names the pebble once it is held and the scroll matches the ca
   assert.equal(q.quest.scrollTitle, 'You have completed the Waterfall Quest!');
 });
 
-test('closing the downstream message without Continue releases the movement lock', () => {
+test('the downstream message leaves the player free to move', () => {
   const q = register(), p = player({ holdDialogue: true });
   q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476));
   q.tick(8);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)));
-  assert.equal(p.isMovementBlocked(), true, 'the arrival message still holds the player');
-  p.getDialogueManager().reset();
-  q.tick(1);
-  assert.equal(p.isMovementBlocked(), false, 'dismissing the message unlocks movement');
+  assert.equal(p.isMovementBlocked(), false, 'the arrival message does not hold the player');
 });
 
 test('the key still gates the Baxtorian door when Doors handles it first', () => {
@@ -1139,25 +1136,24 @@ test('statue travel completes through the real 229 messagebox resume handler', (
     player: p, objectId: ID.statue, itemId: ID.amulet, itemSlot: 0, handled: false,
   })[0];
   assert.equal(handled, true);
-  assert.equal(p.isMovementBlocked(), true, 'travel holds movement until the messagebox continue');
+  assert.equal(p.isMovementBlocked(), true, 'travel holds movement until the player lands');
   q.tick(3);
   assert.equal(q.quest.getStage(p), STAGE.amuletPlaced);
   assert.ok(manager.getCurrent() instanceof core.StatementDialogue, 'the follow-up messagebox is managed');
-  assert.equal(p.isMovementBlocked(), true);
+  assert.equal(p.isMovementBlocked(), false);
   assert.equal(manager.handleResume(153 << 16, -1), false, 'interface 153 is not the messagebox control');
-  assert.equal(p.isMovementBlocked(), true);
   const { decodeClientPacket } = require('../dist/net/protocol/ClientProtocol');
   const { ClientPacketId } = require('../dist/net/protocol/NativeClientPackets');
   // Native RESUME_PAUSEBUTTON: opcode 62, childIndex shortAddLE (-1), widgetId int (229 << 16).
   const packet = decodeClientPacket(Buffer.from([ClientPacketId.RESUME_PAUSEBUTTON, 0xff, 0x7f, 0x00, 0xe5, 0x00, 0x00]));
   assert.deepEqual(packet, { type: 'dialogue_continue', childIndex: 0xffff, widgetId: 229 << 16 });
   assert.equal(manager.handleResume(packet.widgetId, packet.childIndex), true, 'real RESUME_PAUSEBUTTON handler on group 229');
-  assert.equal(p.isMovementBlocked(), false, 'normal continue unlocks movement');
+  assert.equal(manager.isActive(), false, 'continue closes the messagebox');
   assert.equal(q.quest.getStage(p), STAGE.amuletPlaced, 'no automatic stage change');
   assert.equal(p.count(ID.amulet), 0, 'the amulet was consumed once');
 });
 
-test('raft travel locks movement until continue and a logout clears the lock', () => {
+test('raft travel locks movement and a logout clears the lock', () => {
   const q = register(), p = player();
   q.quest.setStage(p, STAGE.started);
   q.call('onObjectInteraction', objectEvent(p, ID.raft, 2509, 3493));

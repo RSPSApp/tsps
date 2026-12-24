@@ -159,8 +159,6 @@ module.exports = function registerWaterfallQuest(api) {
   const WASH_DAMAGE = 8;
   const STATUE_SHAKE_AXES = [0, 1, 2];
   const STATUE_SHAKE_AMPLITUDE = 6;
-  /** The arrival message closes itself after this long. */
-  const ARRIVAL_BOX_TICKS = 3;
   // How long the chest stays open: open at least 110 ticks in 105429; the exact time is a guess.
   const CHEST_OPEN_TICKS = 200;
 
@@ -533,25 +531,16 @@ module.exports = function registerWaterfallQuest(api) {
       player.getDialogueManager().reset();
       player.getPacketSender().sendInterfaceRemoval();
     }
-    token.onArrive?.();
-  }
-
-  /** While the arrival message is up, a dismissed chatbox still ends the sequence. */
-  function watchTravel(player, token) {
-    sceneStep(player, token, 1, () => {
-      if (!player.getDialogueManager().isActive()) finishTravel(player, token);
-      else watchTravel(player, token);
-    });
   }
 
   /**
    * Captured travel beat: the first message with no continue and the screen fading out
    * (overlay 174/script 948), the teleport `ticks` later, then the fade back in and the second
-   * message a tick after that. It closes itself three ticks later if not continued.
+   * message a tick after that. That one waits for Continue, which `onArrive` follows; the player is
+   * free to walk by then, and walking closes it.
    */
   function travel(player, beat) {
     const { first, second = first, to, ticks = 2, token = startScene(player), onWay = onTheWay(player) } = beat;
-    token.onArrive = beat.onArrive;
     StatementDialogue.send(player, first, false);
     Scenes.fade(player, true);
     playSound(player, beat.sound);
@@ -568,12 +557,8 @@ module.exports = function registerWaterfallQuest(api) {
       sceneStep(player, token, 1, () => {
         Scenes.fade(player, false);
         playSound(player, beat.arriveSound);
-        showStatement(player, second, () => finishTravel(player, token));
-        // A mock that runs the continue action immediately has already finished.
-        if (travelLocks.get(player) !== token) return;
-        token.arrived = true;
-        watchTravel(player, token);
-        sceneStep(player, token, ARRIVAL_BOX_TICKS, () => finishTravel(player, token));
+        endScene(player, token);
+        showStatement(player, second, beat.onArrive);
       });
     });
   }
@@ -746,17 +731,9 @@ module.exports = function registerWaterfallQuest(api) {
     Scenes.later(player, 1, () => pollCrossingMove(player, token, path.length + 6));
   }
 
-  /**
-   * True while the water, a fade or a crossing has the player, so a click does nothing. A click
-   * on the arrival message ends it first and goes ahead.
-   */
+  /** True while the water, a fade or a crossing has the player, so a click does nothing. */
   function scripted(player) {
-    const token = travelLocks.get(player);
-    if (token?.arrived) {
-      finishTravel(player, token);
-      return false;
-    }
-    return Boolean(token) || crossingMoves.has(player);
+    return travelLocks.has(player) || crossingMoves.has(player);
   }
 
   /** The player chose something else: drop a thrown rope whose crossing hasn't started yet. */

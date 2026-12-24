@@ -1,0 +1,106 @@
+// Run after `yarn build`: node --test tests/waterfall-quest-rsprox-parity.test.cjs
+// Waterfall Quest against public rsprox.com recordings, all normal worlds: 885e3d5b (rev 243), 262164b0 (243) and
+// e5579b81 (241). The harness has the real player, plugins, cache and map; talks, clicks and walks are packets.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+h.key = "waterfall_quest";
+
+const I = { book: 292, golrieKey: 293, pebble: 294, amulet: 295, urn: 296 };
+const NPC = { hadley: 4179, gerald: 4180, almera: 4181, hudon: 4182, golrie: 4183 };
+const RAFT = [1987, [2509, 3493]], BARREL = [2022, [2512, 3463]], TOMBSTONE = [1992, 2558, 3444];
+const VARP = 65;
+const GERALD_CHAT = 9108, GOLRIE_CHAT = 9110;
+// A save made since the quest's stages were renumbered, so no migration runs.
+const SAVED = { "waterfall-quest:version": 1 };
+
+before(() => h.setup([
+  [2512, 3481], [2527, 3413], [2557, 3444], [2555, 9844], [2603, 9910], [2515, 9580],
+], { definitions: true }));
+after(() => h.teardown());
+
+const actor = (t, options) => {
+  const f = h.actor(t, { done: [], ...options, attributes: { ...SAVED, ...options.attributes } });
+  h.ticks(f, 3); // the zone's own first-tick sends
+  f.calls.length = 0;
+  return f;
+};
+const tile = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+const click = (f, [id, [x, y]], clickType = 1) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
+const useOn = (f, itemId, [objectId, x, y]) => f.connection.dispatch([{
+  type: "item_on_object", itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, objectId, x, y,
+}]);
+const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
+const held = (f, id) => f.player.getInventory().getAmount(id);
+const sent = (f, name, id) => f.calls.filter((call) => call.name === name && call.args[0] === id).map((call) => call.args[1]);
+/** Ticks until the chatbox shows `text`. */
+function until(f, text, limit = 12) {
+  for (let i = 0; i < limit; i++) {
+    h.tick(f);
+    if (h.shown(f)?.text === text) return;
+  }
+  assert.fail(`never shown: ${text}; shown: ${JSON.stringify(f.said)}`);
+}
+
+// 1. The arrival message waits for Continue.
+const ASHORE = "...you crash into a small island.";
+const DOWNRIVER = "You climb into the barrel and push off the edge. You are carried down the river.";
+const INTO_TOMB = "You place the pebble in the gravestone's small indent. The stone slab slides back revealing a ladder. You climb down it.";
+
+test("the raft's arrival message stays until it is continued, and Hudon's talk follows (885e3d5b t2613-2620)", async (t) => {
+  const f = actor(t, { stage: 1, at: [2510, 3494, 0] });
+  await click(f, RAFT);
+  until(f, ASHORE);
+  assert.deepEqual(tile(f), [2512, 3481, 0]);
+  h.ticks(f, 10);
+  assert.equal(h.shown(f)?.text, ASHORE, "still up ten ticks later");
+  await h.continueLine(f);
+  assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["PLAYER", "Hello son, are you okay? You need help?"]);
+});
+
+test("the barrel's arrival message is continued into Gerald's talk (885e3d5b t2685-2693)", async (t) => {
+  const f = actor(t, { stage: 2, at: [2511, 3463, 0] });
+  await click(f, BARREL);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), [2527, 3413, 0]);
+  h.ticks(f, 6);
+  assert.equal(h.shown(f)?.text, DOWNRIVER, "live's was up for five ticks");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.who, "Gerald");
+});
+
+test("the player can walk off under the arrival message, which closes it (885e3d5b t3463-3465)", async (t) => {
+  const f = actor(t, { stage: 3, at: [2559, 3446, 0], items: [I.pebble] });
+  await useOn(f, I.pebble, TOMBSTONE);
+  until(f, INTO_TOMB);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), [2555, 9844, 0]);
+  assert.equal(h.shown(f)?.text, INTO_TOMB);
+  await walk(f, [2548, 9844]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f), null, "the walk closes the message");
+  assert.ok(tile(f)[0] < 2555, `walking: ${tile(f)}`);
+});
+
+test("the player is held until the arrival message, and a click then does nothing", async (t) => {
+  const f = actor(t, { stage: 2, at: [2511, 3463, 0] });
+  await click(f, BARREL);
+  h.tick(f);
+  await walk(f, [2511, 3463]);
+  await click(f, [2010, [2511, 3464]]);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), [2527, 3413, 0]);
+  assert.equal(h.shown(f)?.text, DOWNRIVER);
+});
+
+test("walking off the barrel's message leaves Gerald's talk for later", async (t) => {
+  const f = actor(t, { stage: 2, at: [2511, 3463, 0] });
+  await click(f, BARREL);
+  h.ticks(f, 5);
+  await walk(f, [2530, 3416]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null);
+  assert.notDeepEqual(tile(f), [2527, 3413, 0]);
+  await h.talk(f, h.spawn(f, NPC.gerald, [2531, 3416, 0]));
+  assert.match(h.shown(f)?.text ?? "", /^Blimey!/);
+});

@@ -92,8 +92,8 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
   Access", with the Daconia rock at zoom 400 and position 78,128, and jingle 153: so in five public rsprox.com
   recordings on normal worlds (6f2576e1aa094a54a3d02ad6234cccfc tick 12894, 9fc75a7e293e46fba628daa8d19911e8 4936,
   3c2b27edff574d7d80fbd9f9d85d1f32 8218, e8be92291af84c4582362643002b3f38 3554, 84756ca9ddc540208c9cf60b7f5ebcb2 4938).
-  On that tick live also fills the run energy, starts a buff-bar entry (script 5931, struct 4499), sets varp 6239 to 66
-  (revision 243) and has the busy varbit (12393) on; ours does none of these.
+  On that tick live also has the busy varbit (12393) on; ours doesn't. The run energy, script 5931 and varp 6239 are every
+  quest's: [quest completion](../../quest-completion.md).
 
 **Recorded differences** (the Wiki's transcript wins on wording): live says "Traveller, Can I speak to you...",
 "Do this carefully!", Errdo's "Okay! You're the boss! Hold on tight, it'll be a rough ride!" and the player's "Take me

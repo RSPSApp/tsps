@@ -1587,16 +1587,6 @@
     "During The Giant Dwarf:": 1
    }
   },
-  "Dwarven Boatman (ore hauler)": {
-   "items": {
-    "If the player has 1 gold ore:": 1,
-    "If the player has no gold ore:": 1,
-    "If the player is wearing the Ring of Charos(a):": 1
-   },
-   "account": {
-    "If the player does not have sufficient bank space or is an Ultimate Ironman:": 1
-   }
-  },
   "Dwarven Ferryman": {
    "scene": {
     "If the player has fewer than 2 coins:": 1
@@ -2942,18 +2932,12 @@
    }
   },
   "Laidee Gnonock": {
-   "refused": {
-    "With a Slayer helmet:": 1,
-    "Without a Slayer helmet:": 1
-   },
    "scene": {
     "If the player does not have free inventory space:": 1,
     "If the player has one free inventory space:": 1
    },
    "state": {
-    "If the player has claimed the elite, master, or grandmaster rewards:": 1,
-    "If the player has claimed the rewards for any combat tier:": 1,
-    "If the player has unclaimed rewards:": 1
+    "If the player has claimed the rewards for any combat tier:": 1
    }
   },
   "Lammy Langle": {

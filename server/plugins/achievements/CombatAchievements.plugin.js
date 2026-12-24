@@ -49,6 +49,7 @@ const Kills = require("./combatachievements/Kills.CombatAchievements");
 const Lines = require("./combatachievements/Lines.CombatAchievements");
 const Interface = require("./combatachievements/Interface.CombatAchievements");
 const Rewards = require("./combatachievements/Rewards.CombatAchievements");
+const SlayerHelmets = require("./combatachievements/SlayerHelmets.CombatAchievements");
 const Fights = require("./combatachievements/Fights.CombatAchievements");
 const KillingHit = require("./combatachievements/KillingHit.CombatAchievements");
 const Spoiled = require("./combatachievements/Spoiled.CombatAchievements");
@@ -168,6 +169,7 @@ module.exports = {
     Spoiled(api);
     Interface(api);
     Rewards(api);
+    SlayerHelmets(api);
     // One file per content's tasks (<Unit>.CombatAchievements.js).
     require("./combatachievements/tasks/Barrows.CombatAchievements")(api, Fights);
     require("./combatachievements/tasks/GiantLairs.CombatAchievements")(api, Fights);

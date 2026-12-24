@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-24, branch feat/slayer-wiki-gaps: four Slayer monsters fight as the Wiki and the recordings show. Drakes breathe volcanic fire after seven attacks, the Guardian Drake superior also stuns with a blow beside the player, zygomites strike with spores from up to five tiles away, and a cave horror's scream reaches players beside it who aren't fighting it (cave abominations too). Finishing a Boss task gives the Wiki's 5,000 Slayer XP, to a Slayer partner only with a boss kill of their own. Details and what is ours: docs/drakes.md, docs/dormant-npcs.md and docs/slayer.md. Verified by server/tests/slayer-monster-attacks.test.cjs and slayer-partners-kills.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Drakes.plugin.js",
+    "server/plugins/npcs/Zygomites.plugin.js",
+    "server/plugins/skills/slayer/CaveHorror.Slayer.js",
+    "server/plugins/skills/slayer/Tasks.Slayer.js",
+    "server/tests/slayer-monster-attacks.test.cjs"
+  ]
+}

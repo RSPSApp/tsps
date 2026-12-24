@@ -19,6 +19,8 @@
  */
 const DATA = require("./data/bones.json");
 const ASHES = require("./data/ashes.json");
+/** The Zealot's robes' pieces and chance, shared with the bone altars (Wiki: 1.25% a piece). */
+const ZEALOT = require("./data/bone-altars.json").zealot;
 const { pauseForLevelUp, actionExperience, scaledTicks } = require("./SkillActions");
 const BURY_WITHOUT_ASKING_ATTRIBUTE = "giant-lairs:bury-without-asking";
 
@@ -242,11 +244,24 @@ function stillBurying(player, location) {
     player.getForceMovement() == null;
 }
 
-/** Takes the bone at `slot` with the dig message and its experience; false when it is no longer there. */
+/**
+ * Wiki, Zealot's robes: 1.25% a worn piece that a bone buried by hand stays in the inventory. The bonecrusher's
+ * bones and scattered ashes don't come through here, and the Wiki leaves both out.
+ */
+function robesSaveBone(player) {
+  const worn = player.getEquipment();
+  const pieces = ZEALOT.pieces.filter((obj) => worn.contains(api.core.CacheDefinitions.getObjId(obj))).length;
+  return pieces > 0 && Math.random() < pieces * ZEALOT.chancePerPiece;
+}
+
+/**
+ * Takes the bone at `slot`, unless the Zealot's robes save it, with the dig message and its experience; false when
+ * it is no longer there.
+ */
 function consumeBone(player, itemId, slot, bone) {
   const inventory = player.getInventory();
   if (inventory.get(slot)?.getId() !== itemId) return false;
-  inventory.deleteAtSlot(slot, 1);
+  if (!robesSaveBone(player)) inventory.deleteAtSlot(slot, 1);
   spam(player, DIG_MESSAGE);
   const bonus = { player, scale: 1 };
   api.emitCustomEvent("barbarian-pyre:burial-bonus", bonus);

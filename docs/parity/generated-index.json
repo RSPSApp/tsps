@@ -852,7 +852,7 @@
       }
     },
     "Quests/Fishing Contest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fishing_Contest",
         "revid": 15421950,
@@ -860,9 +860,9 @@
         "latestChangeDate": "2006-04-10"
       },
       "publicArchive": {
-        "query": "text:Fishing Contest",
-        "totalHits": 3,
-        "qualifyingHits": 3,
+        "query": "varp:11 OR npc:4069 OR text:Fishing Contest",
+        "totalHits": 7,
+        "qualifyingHits": 7,
         "newestQualifyingId": "3198",
         "newestQualifyingDate": "2025-08-28",
         "newestQualifyingRevision": 232,
@@ -906,7 +906,7 @@
       }
     },
     "Quests/Hazeel Cult": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Hazeel_Cult",
         "revid": 15328196,
@@ -914,8 +914,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Hazeel Cult",
-        "totalHits": 2,
+        "query": "varp:223 OR varbit:14769 OR varbit:14770 OR varbit:14776 OR npc:11972 OR npc:11977 OR text:Hazeel Cult",
+        "totalHits": 4,
         "qualifyingHits": 2,
         "newestQualifyingId": "1703",
         "newestQualifyingDate": "2024-10-31",
@@ -1086,7 +1086,7 @@
       }
     },
     "Quests/Plague City": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Plague_City",
         "revid": 15421949,
@@ -1094,8 +1094,8 @@
         "latestChangeDate": "2006-02-20"
       },
       "publicArchive": {
-        "query": "text:Plague City",
-        "totalHits": 0,
+        "query": "varp:165 OR varbit:1787 OR text:Plague City",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -1122,7 +1122,7 @@
       }
     },
     "Quests/Priest in Peril": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Priest_in_Peril",
         "revid": 15430313,
@@ -1130,13 +1130,13 @@
         "latestChangeDate": "2026-06-30"
       },
       "publicArchive": {
-        "query": "text:Priest in Peril",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:302 OR npc:3487 OR npc:3486 OR npc:9804 OR npc:9805",
+        "totalHits": 12,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Prince Ali Rescue": {
@@ -1446,7 +1446,7 @@
       }
     },
     "Quests/Big Chompy Bird Hunting": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Big_Chompy_Bird_Hunting",
         "revid": 15411096,
@@ -1454,13 +1454,13 @@
         "latestChangeDate": "2022-11-09"
       },
       "publicArchive": {
-        "query": "text:Big Chompy Bird Hunting",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:293 OR npc:1470 OR npc:1474 OR npc:1475 OR text:Big Chompy Bird Hunting",
+        "totalHits": 5,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "948",
+        "newestQualifyingDate": "2025-12-01",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Black Knights' Fortress": {
@@ -1680,7 +1680,7 @@
       }
     },
     "Quests/The Eyes of Glouphrie": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Eyes_of_Glouphrie",
         "revid": 15292355,
@@ -1688,13 +1688,13 @@
         "latestChangeDate": "2020-11-25"
       },
       "publicArchive": {
-        "query": "text:The Eyes of Glouphrie",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:The Eyes of Glouphrie OR varbit:2497 OR varbit:2502 OR varbit:2504 OR npc:1239 OR npc:4914 OR loc:17282",
+        "totalHits": 29,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "4263",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Fairytale I - Growing Pains": {
@@ -1842,7 +1842,7 @@
       }
     },
     "Quests/Getting Ahead": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Getting_Ahead",
         "revid": 15408298,
@@ -1850,7 +1850,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Getting Ahead",
+        "query": "varp:2851 OR npc:10506 OR text:Getting Ahead",
         "totalHits": 2,
         "qualifyingHits": 2,
         "newestQualifyingId": "1692",
@@ -2112,7 +2112,7 @@
       }
     },
     "Quests/Merlin's Crystal": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Merlin%27s_Crystal",
         "revid": 15393586,
@@ -2120,13 +2120,13 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Merlin's Crystal",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:14 OR npc:3530 OR text:Merlin's Crystal",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3249",
+        "newestQualifyingDate": "2025-09-15",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Mountain Daughter": {
@@ -2166,7 +2166,7 @@
       }
     },
     "Quests/Observatory Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Observatory_Quest",
         "revid": 15437719,
@@ -2174,12 +2174,12 @@
         "latestChangeDate": "2023-03-31"
       },
       "publicArchive": {
-        "query": "text:Observatory Quest",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "2597",
-        "newestQualifyingDate": "2025-03-15",
-        "newestQualifyingRevision": 229,
+        "query": "varp:112 OR npc:5365 OR npc:6403 OR npc:6404 OR message:You look through the telescope.",
+        "totalHits": 6,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "4259",
+        "newestQualifyingDate": "2026-06-24",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },

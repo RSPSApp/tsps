@@ -194,7 +194,7 @@ test("a sea snake's herb and seed slots are 44 coins, except to a player on its 
   const under = new Location(3222, 3218, 0), beside = new Location(3221, 3218, 0), above = new Location(3222, 3218, 1);
   for (const [id, coins] of SEA_SNAKES) {
     const table = tableOf(id), npc = npcAt(LUMBRIDGE);
-    assert.equal(slots(withSouthWestTile(table, at(under), npc)), 128, id);
+    assert.equal(slots(withSouthWestTile(table, at(under), npc.getLocation())), 128, id);
     for (const [tile, expected] of [[under, [coins - 19, 5, 14]], [beside, [coins, 0, 0]], [above, [coins, 0, 0]]]) {
       const seen = [0, 0, 0];
       for (let kill = 0; kill < kills; kill++) {

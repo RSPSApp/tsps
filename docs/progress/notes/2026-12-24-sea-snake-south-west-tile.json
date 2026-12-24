@@ -6,6 +6,7 @@
     "server/plugins/npcs/NpcDrops.plugin.js",
     "server/plugins/interface/monsterexamine/Drops.MonsterExamine.js",
     "server/tests/sea-snake-south-west-tile.test.cjs",
-    "tools/content-builders/cache.ts"
+    "tools/content-builders/cache.ts",
+    "tools/content-builders/runtime.cjs"
   ]
 }

@@ -292,17 +292,27 @@ module.exports = function registerNatureSpiritQuest(api) {
   /** The three ritual stones and Filliman's faith stone (capture 1040). */
   const RITUAL_STONE_TILES = [[3440, 3334], [3442, 3336], [3438, 3336]];
   /** Capture 1073: the stars that change Filliman, from the grotto's edges. */
-  const TRANSFORM_STARS = [
-    [3444, 9742, 116], [3444, 9738, 86], [3444, 9736, 96], [3438, 9742, 126],
-    [3439, 9736, 116], [3439, 9738, 116], [3442, 9735, 106],
+  const TRANSFORM_STARS = [[3444, 9742], [3444, 9738], [3444, 9736], [3438, 9742], [3439, 9736], [3439, 9738], [3442, 9735]];
+  /** Capture 1115: the stars that bless the sickle, from the grotto water: from where, and where its flight is timed from. */
+  const SICKLE_STARS = [
+    [[3441, 9741], [3441, 9741]], [[3442, 9741], [3442, 9741]],
+    [[3441, 9740], [3441, 9741]], // as sent, both in the capture and in rsprox.com b63de824 t3591
+    [[3442, 9740], [3442, 9740]],
   ];
-  /** Capture 1115: the stars that bless the sickle, from the grotto water. */
-  const SICKLE_STARS = [[3441, 9741, 130], [3442, 9741, 130], [3441, 9740, 130], [3442, 9740, 120]];
   /**
-   * Capture 1467: the stars that make the grotto an altar. The middle one lands at 106 in both grotto
-   * recordings (241/911432.txt:60887, 242/911884.txt), as do the bursts after it.
+   * Capture 1467: the stars that make the grotto an altar. The middle one lands at 106 wherever he stands: from one tile away
+   * (241/911432.txt:60887, 242/911884.txt) as from three (rsprox.com b63de824 t3844, d3035462 t493).
    */
-  const ALTAR_STARS = [[3444, 9742, 136], [3442, 9737, 106], [3438, 9742, 136]];
+  const ALTAR_STARS = [[[3444, 9742]], [[3442, 9737], 106], [[3438, 9742]]];
+  /**
+   * A star lands ten client cycles later for each tile it flies, on the spirit and on the player alike: rsprox.com b63de824
+   * t3578 (one to six tiles, 86-136), t3591, t3844, d3035462 t493 (eight tiles, 156), and the capture's own.
+   */
+  const STAR_CYCLES_PER_TILE = 10;
+  const SPIRIT_STAR_END = 76;
+  const SICKLE_STAR_END = 110;
+  /** The player's bloom as the sickle's furthest star is due: 90 at two tiles (capture 1115), 110 at four (b63de824 t3591). */
+  const SICKLE_BLOOM_DELAY = 70;
   /** The altar's three bursts, each at delay 106 (241/911432.txt:60898-60900, 242/911884.txt:8150-8152). */
   const ALTAR_BURST_DELAYS = [106, 106, 106];
   /**
@@ -342,6 +352,9 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (angle !== undefined) projectile.withAngle(angle);
     projectile.sendProjectile();
   }
+  /** When a star from [x, y] to `to` lands, or an effect as far behind it, in client cycles. */
+  const starEnd = ([x, y], to, base) =>
+    base + STAR_CYCLES_PER_TILE * Math.max(Math.abs(to.getX() - x), Math.abs(to.getY() - y));
   /** Three druidicspirit_effect bursts on a tile (capture 1042, 1074, 1468). */
   function spiritBursts(player, at, delays) {
     const heights = [128, 64, 0];
@@ -1047,7 +1060,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     later(player, 1, () => {
       const at = filliman?.getLocation?.() ?? new Location(GROTTO_SPIRIT_TILE.x, GROTTO_SPIRIT_TILE.y, 0);
       filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 5));
-      for (const [x, y, end] of TRANSFORM_STARS) star(new Location(x, y, 0), at, null, 30, end, 0, 128);
+      for (const from of TRANSFORM_STARS) star(tile(from, 0), at, null, 30, starEnd(from, at, SPIRIT_STAR_END), 0, 128);
       sound(player, SPIRIT_TRANSFORM_SOUND, 1, 30);
     });
     later(player, 2, () => {
@@ -1070,9 +1083,11 @@ module.exports = function registerNatureSpiritQuest(api) {
    * later, the sickle is blessed (75) on the next and the box shows six ticks after the continue.
    */
   function sickleScene(player, spirit) {
-    player.performGraphic(new Graphic(BLOOM_PLAYER_GRAPHIC, 90, 200));
+    const at = player.getLocation();
+    const bloomDelay = Math.max(...SICKLE_STARS.map(([, timedFrom]) => starEnd(timedFrom, at, SICKLE_BLOOM_DELAY)));
+    player.performGraphic(new Graphic(BLOOM_PLAYER_GRAPHIC, bloomDelay, 200));
     spirit?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
-    for (const [x, y, end] of SICKLE_STARS) star(new Location(x, y, 0), player.getLocation(), player, 30, end, 0, 168);
+    for (const [from, timedFrom] of SICKLE_STARS) star(tile(from, 0), at, player, 30, starEnd(timedFrom, at, SICKLE_STAR_END), 0, 168);
     sound(player, PRAYER_RECHARGE_SOUND, 1, 30);
     later(player, 1, () => player.performAnimation(new Animation(SICKLE_BLOOM_ANIMATION, 30)));
     later(player, 2, () => {
@@ -1090,7 +1105,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     const at = spirit?.getLocation?.() ?? new Location(GROTTO_RETURN_TILE.x, GROTTO_RETURN_TILE.y, 0);
     spirit?.performAnimation?.(new Animation(CAST_ANIMATION));
     later(player, 2, () => {
-      for (const [x, y, end] of ALTAR_STARS) star(new Location(x, y, 0), at, null, 30, end, 0, 168);
+      for (const [from, end] of ALTAR_STARS) star(tile(from, 0), at, null, 30, end ?? starEnd(from, at, SPIRIT_STAR_END), 0, 168);
       sound(player, SPIRIT_TRANSFORM_START_SOUND, 1, 30);
     });
     later(player, 3, () => {

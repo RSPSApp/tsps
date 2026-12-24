@@ -74,6 +74,10 @@ Live's own values, each moved where live moves it:
 
 All the chat closes for the scene, then the next line shows on the given tick.
 
+A star lands ten client cycles later for each tile it flies: 76 plus ten a tile at the spirit, 110 plus ten a tile at the player for
+the sickle, whose 264 is delayed 70 plus ten for each tile of the furthest star (b63de824 3578, 3591, 3844, d3035462 493). The
+altar's middle star is always 106.
+
 - **Drezel's blessing** (746-750): on the continue the player kneels (645), Drezel casts (811)
   and chants "Ashustru, blessidium, adverturasi, fidum!" overhead; a tick later a star (268)
   from Drezel to the player and sound 2674; a tick later spotanim 259 on the player; a tick

@@ -177,3 +177,44 @@ test("the swamp gate's warning: No and a teleport keep the player out, turned of
   assert.deepEqual([off.player.getInterfaceId(), tileOf(off.player)], [-1, [3444, 3458, 0]]);
   assert.equal(sent(off, "You skip gladly out of murky Mort Myre.").length, 1);
 });
+
+/** The Filliman or Nature Spirit this player sees, moved to where a recording has him. */
+function standAt(f, tile) {
+  const [spirit] = npcs(f, [N.FILLIMAN_TARLOCK, N.NATURE_SPIRIT]);
+  spirit.setLocation(new h.core.Location(...tile));
+  return spirit;
+}
+
+test("the stars land ten cycles later for each tile they fly: the transformation, the sickle and the altar (b63de824 t3578, t3591, t3844, d3035462 t493)", async (t) => {
+  const f = actor(t, { stage: 65, items: [I.SILVER_SICKLE] });
+  await h.clickObject(f, O.GROTTO_2, WATER);
+  standAt(f, [3441, 9736, 0]);
+  await until(f, "I must complete the transformation now.");
+  const stars = recordStars(t);
+  await h.continueLine(f);
+  h.ticks(f, 1);
+  assert.deepEqual(stars.splice(0), [[3444, 9742, 136], [3444, 9738, 106], [3444, 9736, 106], [3438, 9742, 136], [3439, 9736, 96], [3439, 9738, 96], [3442, 9735, 86]]);
+  await until(f, "Ok, thanks.");
+  await h.choose(f, "Ok, thanks.");
+  while (h.shown(f)) await h.continueLine(f);
+  await h.talk(f, npcs(f, [N.FILLIMAN_TARLOCK, N.NATURE_SPIRIT])[0]);
+  await until(f, "My friend, I will bless it for you");
+  f.player.setLocation(new h.core.Location(3441, 9737, 0));
+  const blooms = [];
+  const graphic = f.player.performGraphic.bind(f.player);
+  f.player.performGraphic = (g) => { blooms.push([g.getId(), g.getDelay()]); return graphic(g); };
+  await h.continueLine(f);
+  h.ticks(f, 1);
+  assert.deepEqual(stars.splice(0), [[3441, 9741, 150], [3442, 9741, 150], [3441, 9740, 150], [3442, 9740, 140]]);
+  assert.deepEqual(blooms, [[264, 110]]);
+
+  for (const [tile, ends] of [[[3439, 9736, 0], [136, 106, 136]], [[3441, 9734, 0], [156, 106, 156]]]) {
+    const done = actor(t, { stage: 105 });
+    await h.clickObject(done, O.GROTTO_2, WATER);
+    standAt(done, tile);
+    await until(done, "Many thanks my friend, you have completed your quest!");
+    await h.continueLine(done);
+    h.ticks(done, 2);
+    assert.deepEqual(stars.splice(0), [[3444, 9742], [3442, 9737], [3438, 9742]].map((from, i) => [...from, ends[i]]));
+  }
+});

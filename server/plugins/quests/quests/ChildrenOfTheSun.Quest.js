@@ -20,8 +20,8 @@
  * through the marks; the arrest after Tobyn checks four marks sets 14, the four
  * bandits go to 0 and the real six stay at 3; from 16 all are 0. The four bandits
  * posing as guards are the first four: outside Aris's tent (3208,3422), south-east
- * of Benny's news stand (3221,3430), the mace north-west of the east bank
- * (3246,3429) and the one leaning on Lowe's north wall (3237,3427). The other six
+ * of Benny's news stand (3222,3430), the mace north-west of the east bank
+ * (3244,3429) and the one leaning on Lowe's north wall (3237,3427). The other six
  * are real guards; marking any of them is what Tobyn's "incorrectly marked" branch
  * answers. The ten posts use the cache's plain 12670+3i, Mark 12668+3i and Unmark 12669+3i ids.
  *
@@ -36,6 +36,8 @@
  * the bag guard are waiting inside the house while the player listens outside its window.
  * The eavesdrop starts on its own once the guard is in (the door is not clicked live).
  * Alina and Noah leave the square once the tail is done (stage 8).
+ * Sergeant Tobyn stands in the square at stages 6-14 only and on the palace roof from 16 on, also after the quest,
+ * with one of the bandits in the cell beside him: the cache's own transforms of 6780, 6781 and 6791 on varbit 9632.
  *
  * Scenes follow the capture's timing: a fade out (overlay 174) with controls and the
  * minimap off, the scene set two ticks later, the fade in two ticks after that, and
@@ -171,21 +173,20 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const GUARD_MARKABLE_IDS = new Set([...GUARD_UNMARKED_IDS, ...GUARD_MARKED_IDS]);
   const CORRECT_GUARD_COUNT = 4;
 
-  // Posts 1-4 are the disguised bandits, 5-10 the real guards. Positions and
-  // facings are the live spawns in RSProx 1637 (guard ids 6923/6924/6925/7083):
-  // east of the tent, south-east of Benny's stand, the east bank road, and the
-  // guard leaning on Lowe's north wall. The six real guards wander their posts.
+  // Posts 1-4 are the disguised bandits, 5-10 the real guards. The first and the fourth stand still; each of the others
+  // walks the five by five tiles round its post, in every recording in docs/quests/children-of-the-sun/README.md.
+  const GUARD_WANDER = 2;
   const GUARD_POSTS = [
-    { x: 3208, y: 3422, face: 4, wanderRadius: 2 },
-    { x: 3221, y: 3430, face: 7, wanderRadius: 2 },
-    { x: 3245, y: 3429, face: 0, wanderRadius: 2 },
-    { x: 3237, y: 3427, face: 6, wanderRadius: 0 }, // facing south, away from Lowe's wall
-    { x: 3227, y: 3424, face: 6, wanderRadius: 3 },
-    { x: 3218, y: 3424, face: 6, wanderRadius: 3 },
-    { x: 3230, y: 3430, face: 4, wanderRadius: 3 },
-    { x: 3206, y: 3431, face: 4, wanderRadius: 3 },
-    { x: 3239, y: 3433, face: 3, wanderRadius: 3 },
-    { x: 3218, y: 3433, face: 3, wanderRadius: 3 },
+    { x: 3208, y: 3422, face: 4, wanderRadius: 0 }, // facing east (fd0123f7 t445)
+    { x: 3222, y: 3430, face: 7, wanderRadius: GUARD_WANDER },
+    { x: 3244, y: 3429, face: 0, wanderRadius: GUARD_WANDER },
+    { x: 3237, y: 3427, face: 1, wanderRadius: 0 }, // against Lowe's wall, facing north (fd0123f7 t530)
+    { x: 3227, y: 3426, face: 6, wanderRadius: GUARD_WANDER },
+    { x: 3218, y: 3425, face: 6, wanderRadius: GUARD_WANDER },
+    { x: 3232, y: 3430, face: 4, wanderRadius: GUARD_WANDER },
+    { x: 3207, y: 3432, face: 4, wanderRadius: GUARD_WANDER },
+    { x: 3239, y: 3433, face: 3, wanderRadius: GUARD_WANDER },
+    { x: 3217, y: 3433, face: 3, wanderRadius: GUARD_WANDER },
   ];
 
   // The suspicious guard's route (RSProx 1637, ticks 7806-7964), with the
@@ -226,10 +227,14 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const BANDIT_DOOR_TILE = { x: 3259, y: 3400 };
   const ROOF_LANDING = { x: 3203, y: 3474, z: 2 };
   const TOBYN_ROOF_TILE = { x: 3202, y: 3473 };
+  /** The arrested bandit walks about the roof cell: npc 6791, which the cache shows as 12666 from stage 16 on. */
+  const ROOF_BANDIT_ID = NpcIdentifiers.BANDIT_19; // 12666
+  const ROOF_BANDIT_TILE = { x: 3201, y: 3470 };
+  const ROOF_BANDIT_WANDER = 3;
   const ITZLA_ROOF_TILE = { x: 3204, y: 3473 };
 
   const ALINA_TILE = { x: 3225, y: 3426 };
-  const NOAH_TILE = { x: 3228, y: 3427 };
+  const NOAH_TILE = { x: 3224, y: 3427 };
   const TOBYN_TILE = { x: 3211, y: 3437 };
 
   // The delegation walks west into the square (RSProx 1637, ticks 7761-7777).
@@ -247,16 +252,26 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     { key: "delegation-knight-6", id: NpcIdentifiers.KNIGHT_OF_VARLAMORE_8, from: { x: 3236, y: 3429 }, to: { x: 3221, y: 3429 } },
   ];
 
+  // King Roald's party, waiting for the delegation in the middle of the square, facing east.
+  const KINGS_PARTY = [
+    { key: "party-guard-1", id: NpcIdentifiers.GUARD_216, x: 3217, y: 3428 },
+    { key: "party-aeonisig", id: NpcIdentifiers.AEONISIG_RAISPHER_4, x: 3217, y: 3429 },
+    { key: "party-king", id: NpcIdentifiers.KING_ROALD_8, x: 3217, y: 3430 },
+    { key: "party-guard-2", id: NpcIdentifiers.GUARD_207, x: 3217, y: 3431 },
+  ];
+  // Spawn facings (Direction ids).
+  const FACE_NORTH = 1, FACE_WEST = 3, FACE_EAST = 4, FACE_SOUTH = 6;
+
   // The bandits waiting inside the house (RSProx 1637, tick 7968), mapped
   // from the capture's instance back onto the real house.
   const EAVESDROP_BAG_GUARD_ID = NpcIdentifiers.GUARD_186; // 12662, the visible sibling
   const EAVESDROP_BANDIT_IDS = [NpcIdentifiers.BANDIT_16, NpcIdentifiers.BANDIT_17, NpcIdentifiers.BANDIT_18, NpcIdentifiers.BANDIT_19];
   const EAVESDROP_SPAWNS = [
-    { key: "eavesdrop-guard", id: EAVESDROP_BAG_GUARD_ID, x: 3260, y: 3400 },
-    { key: "eavesdrop-bandit-1", id: EAVESDROP_BANDIT_IDS[0], x: 3261, y: 3398 },
-    { key: "eavesdrop-bandit-2", id: EAVESDROP_BANDIT_IDS[1], x: 3263, y: 3399 },
-    { key: "eavesdrop-bandit-3", id: EAVESDROP_BANDIT_IDS[2], x: 3263, y: 3401 },
-    { key: "eavesdrop-bandit-4", id: EAVESDROP_BANDIT_IDS[3], x: 3261, y: 3402 },
+    { key: "eavesdrop-guard", id: EAVESDROP_BAG_GUARD_ID, x: 3260, y: 3400, face: FACE_EAST },
+    { key: "eavesdrop-bandit-1", id: EAVESDROP_BANDIT_IDS[0], x: 3261, y: 3398, face: FACE_NORTH },
+    { key: "eavesdrop-bandit-2", id: EAVESDROP_BANDIT_IDS[1], x: 3263, y: 3399, face: FACE_WEST },
+    { key: "eavesdrop-bandit-3", id: EAVESDROP_BANDIT_IDS[2], x: 3263, y: 3401, face: FACE_WEST },
+    { key: "eavesdrop-bandit-4", id: EAVESDROP_BANDIT_IDS[3], x: 3261, y: 3402, face: FACE_SOUTH },
   ];
   const EAVESDROP_PLAYER_TILE = { x: 3259, y: 3398 };
   // The capture's scene opens with the player five steps back, then walks them to the window (ticks 7968-7973).
@@ -265,6 +280,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   // The bag guard in the delegation scene (RSProx 1637 ticks 7783-7805, mapped from the
   // instance by -4448/+416): out of the castle gate to Sergeant Tobyn, then past Alina and Noah.
   const SCENE_GUARD_ID = NpcIdentifiers.GUARD_186; // 12662
+  const SCENE_TOBYN_ID = NpcIdentifiers.SERGEANT_TOBYN_2; // 12649, without a Talk-to
   const SCENE_GUARD_GATE = { x: 3212, y: 3442 };
   const SCENE_GUARD_AT_TOBYN = { x: 3212, y: 3437 };
   const SCENE_GUARD_PASS = [{ x: 3216, y: 3433 }];
@@ -281,6 +297,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     ["Bandit (bearded)", { id: NpcIdentifiers.BANDIT_19, name: "Bandit" }],
     ["Bandit", { id: NpcIdentifiers.BANDIT_20, name: "Bandit" }],
   ]);
+  const ROOF_KEYS = ["tobyn-roof", "roof-bandit", "itzla"];
   const EAVESDROP_KEYS = EAVESDROP_SPAWNS.map((spawn) => spawn.key);
 
   // Captured cell scene: the roof is dressed as a cell, the bandit and the
@@ -353,6 +370,22 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     [1, [3207, 3471, 311], [3197, 3469, 300]],
     [34, null],
   ];
+
+  // His talk after the quest is shorter for one who has been to Varlamore (rsprox.net 3220 t11691-11695).
+  const TOBYN_PAGE = "Sergeant Tobyn";
+  const VARLAMORE_VISITED_VARBIT = 9650;
+  const TOBYN_ASKS = "Glad to hear it. Did you end up travelling to Varlamore?";
+  const TOBYN_GLAD = "Glad to hear it.";
+  const TOBYN_NOT_BEEN = new Set([
+    "Not yet.",
+    "Prince Itzla said that one of his people would meet you just outside the eastern gates. Might be worth heading over there.",
+    "I might just do that. Thanks!",
+  ]);
+  const TOBYN_AFTER_HEADS = new Map([
+    ["Good to see you, adventurer. Hope everything is going well for you out there.", 568],
+    ["Not bad, thanks.", 567],
+    [TOBYN_GLAD, 567],
+  ]);
 
   const V_MEET = "delegation-talking-to-noah-or-alina";
   const V_BEFORE_START = "delegation-subsequent-dialogues-before-starting-the-quest";
@@ -523,6 +556,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     Scenes.closeFade(player);
     Scenes.controls(player, false);
     resetCamera(player);
+    removeTracked(player, "scene-guard");
+    removeTracked(player, "scene-tobyn");
     // An eavesdrop closed early leaves no actors behind, so the house door can replay it.
     if (quest.getStage(player) === STAGE_TAILED) {
       removeDoorGuard(player);
@@ -579,22 +614,31 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   /**
    * Alina and Noah leave the square once the suspicious guard reaches the house (OSRS Wiki "Alina"),
-   * so from stage 8, and after the quest, there is nobody to offer the start again.
+   * so from stage 8, and after the quest, there is nobody to offer the start again. Tobyn is there for stages 6-14, and
+   * after a failed tail, which puts our stage back to 2.
    */
   function ensureGroundNpcs(player) {
     if (quest.getStage(player) < STAGE_TAILED) {
-      spawnTracked(player, "alina", { id: ALINA_NPC_ID, ...ALINA_TILE, z: 0, wanderRadius: 0 });
-      spawnTracked(player, "noah", { id: NOAH_NPC_ID, ...NOAH_TILE, z: 0, wanderRadius: 0 });
+      spawnTracked(player, "alina", { id: ALINA_NPC_ID, ...ALINA_TILE, z: 0, face: FACE_NORTH, wanderRadius: 0 });
+      spawnTracked(player, "noah", { id: NOAH_NPC_ID, ...NOAH_TILE, z: 0, face: FACE_EAST, wanderRadius: 0 });
     } else {
       removeTracked(player, "alina");
       removeTracked(player, "noah");
     }
-    spawnTracked(player, "tobyn", { id: TOBYN_NPC_ID, ...TOBYN_TILE, z: 0, wanderRadius: 0 });
+    if (tobynInSquare(player)) spawnTracked(player, "tobyn", { id: TOBYN_NPC_ID, ...TOBYN_TILE, z: 0, face: FACE_SOUTH, wanderRadius: 0 });
+    else removeTracked(player, "tobyn");
+  }
+
+  function tobynInSquare(player) {
+    const stage = quest.getStage(player);
+    return (stage >= STAGE_TAILING && stage < STAGE_ROOF) || (stage >= STAGE_STARTED && stage < STAGE_TAILING && tailFailReason(player) !== 0);
   }
 
   function ensureRoofNpcs(player) {
-    spawnTracked(player, "tobyn-roof", { id: TOBYN_NPC_ID, ...TOBYN_ROOF_TILE, z: 2, wanderRadius: 0 });
-    spawnTracked(player, "itzla", { id: ITZLA_NPC_ID, ...ITZLA_ROOF_TILE, z: 2, wanderRadius: 0 });
+    spawnTracked(player, "tobyn-roof", { id: TOBYN_NPC_ID, ...TOBYN_ROOF_TILE, z: 2, face: FACE_EAST, wanderRadius: 0 });
+    spawnTracked(player, "roof-bandit", { id: ROOF_BANDIT_ID, ...ROOF_BANDIT_TILE, z: 2, face: FACE_WEST, wanderRadius: ROOF_BANDIT_WANDER });
+    // Itzla goes at stage 22.
+    if (quest.getStage(player) < STAGE_ITZLA_LEFT) spawnTracked(player, "itzla", { id: ITZLA_NPC_ID, ...ITZLA_ROOF_TILE, z: 2, face: FACE_WEST, wanderRadius: 0 });
   }
 
   /** Brings the ten posts in line with the stage: plain, markable/marked, the real six, or nobody. */
@@ -699,6 +743,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function removeDelegation(player) {
     for (const spawn of DELEGATION_SPAWNS) removeTracked(player, spawn.key);
+    for (const spawn of KINGS_PARTY) removeTracked(player, spawn.key);
   }
 
   /**
@@ -706,6 +751,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
    * is already in formation, so `arriving` is only set by the scene step.
    */
   function ensureDelegation(player, arriving) {
+    for (const { key, id, x, y } of KINGS_PARTY) spawnTracked(player, key, { id, x, y, z: 0, face: FACE_EAST, wanderRadius: 0 });
     for (const spawn of DELEGATION_SPAWNS) {
       const npc = spawnTracked(player, spawn.key, {
         id: spawn.id,
@@ -743,6 +789,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         x: spawn.x,
         y: spawn.y,
         z: 0,
+        face: spawn.face,
         wanderRadius: 0,
         owner: player,
         ownerOnly: true,
@@ -752,16 +799,17 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     player.moveTo(new Location(at.x, at.y, 0));
   }
 
-  /** The bag guard walks out of the castle gate and stops at Sergeant Tobyn, who turns to him. */
+  /** The bag guard walks out of the castle gate and stops at Sergeant Tobyn, who is there for the scene and turns to him. */
   function guardLeavesCastle(player) {
     removeTracked(player, "scene-guard");
+    spawnTracked(player, "scene-tobyn", { id: SCENE_TOBYN_ID, ...TOBYN_TILE, z: 0, face: FACE_SOUTH, wanderRadius: 0 });
     const guard = spawnTracked(player, "scene-guard", { id: SCENE_GUARD_ID, ...SCENE_GUARD_GATE, z: 0, face: 6, wanderRadius: 0 });
     if (!guard) return;
     guard.setScriptedMovement?.(true);
     walkScene(guard, [SCENE_GUARD_AT_TOBYN]);
     const generation = sceneGenerations.get(player);
     sceneLater(player, generation, 6, () => {
-      const tobyn = trackedNpcs.get(player)?.get("tobyn");
+      const tobyn = trackedNpcs.get(player)?.get("scene-tobyn");
       guard.setPositionToFace?.(new Location(SCENE_GUARD_AT_TOBYN.x - 10, SCENE_GUARD_AT_TOBYN.y, 0));
       tobyn?.setPositionToFace?.(new Location(TOBYN_TILE.x + 10, TOBYN_TILE.y, 0));
     });
@@ -785,8 +833,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function enterCellScene(player) {
-    removeTracked(player, "tobyn-roof");
-    removeTracked(player, "itzla");
+    for (const key of ROOF_KEYS) removeTracked(player, key);
     removeCellScene(player);
     const objects = new Map();
     cellScenery.set(player, objects);
@@ -796,7 +843,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       setCellScenery(player, objects, [CELL_CUTAWAY_OBJECT_ID, 3205, 3471, 0, 1]);
       setCellScenery(player, objects, [CELL_GATE_OBJECT_ID, 3205, 3472, 0, 2]);
     });
-    spawnTracked(player, "cell-bandit", { id: CELL_BANDIT_ID, ...CELL_BANDIT_TILE, z: 2, wanderRadius: 0 });
+    spawnTracked(player, "cell-bandit", { id: CELL_BANDIT_ID, ...CELL_BANDIT_TILE, z: 2, face: FACE_EAST, wanderRadius: 0 });
     spawnTracked(player, "cell-tobyn", { id: CELL_TOBYN_ID, ...CELL_TOBYN_TILE, z: 2, wanderRadius: 0 });
     const itzla = spawnTracked(player, "cell-itzla", { id: CELL_ITZLA_ID, ...CELL_ITZLA_TILE, z: 2, wanderRadius: 0 });
     player.moveTo(new Location(CELL_PLAYER_TILE.x, CELL_PLAYER_TILE.y, 2));
@@ -823,10 +870,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (stage >= STAGE_REPORT && stage < STAGE_ROOF) ensureGuards(player);
     else removeGuards(player);
     if (stage === STAGE_CELL) { recoverCellScene(player); return; }
-    if (stage >= STAGE_ROOF && !quest.isComplete(player)) {
-      ensureRoofNpcs(player);
-      if (stage >= STAGE_ITZLA_LEFT) removeTracked(player, "itzla");
-    }
+    if (stage >= STAGE_ROOF) ensureRoofNpcs(player);
     if (stage === STAGE_TAILING) startTail(player);
   }
 
@@ -1066,6 +1110,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     syncGuardVarbits(player);
     player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
     ensureRoofNpcs(player);
+    ensureGroundNpcs(player);
   }
 
   // ==========================================================================
@@ -1104,7 +1149,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function selectTobynVariant(player) {
     const stage = quest.getStage(player);
     const onRoof = player.getLocation().getZ() === 2;
-    if (quest.isComplete(player)) return onRoof ? V_INTERROGATION_DONE_TOBYN : null;
+    if (quest.isComplete(player)) return null; // his own page, "Transcript:Sergeant Tobyn", has the talk after the quest
     if (stage >= STAGE_ROOF) return onRoof ? roofVariant(player) : V_TOBYN_TURNED_IN;
     if (stage >= STAGE_ARRESTED) return V_TOBYN_TURNED_IN;
     if (stage >= STAGE_MARKING) {
@@ -1112,8 +1157,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       return markedGuardCount(player) >= CORRECT_GUARD_COUNT ? V_TOBYN_MARKED : V_TOBYN_REMIND;
     }
     if (stage >= STAGE_REPORT) return V_TOBYN_REPORT;
-    if (stage >= STAGE_TAILING) return V_TOBYN_MOVE_ALONG;
-    return null; // "Transcript:Sergeant Tobyn" standard dialogue
+    return V_TOBYN_MOVE_ALONG;
   }
 
   /**
@@ -1172,6 +1216,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
    * records the meeting; Tobyn's briefing opens the marking.
    */
   function handleDialogueLine(event) {
+    if (event.pages?.some?.((page) => page?.page === TOBYN_PAGE) && quest.isComplete(event.player)) tobynAfterQuest(event);
     const { player, npcId, text } = event;
     const head = isQuestPage(event.pages) ? SPEAKER_HEADS.get(event.step?.speaker) : undefined;
     if (head) {
@@ -1191,6 +1236,14 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       syncGuardVarbits(player);
       ensureGuards(player);
     }
+  }
+
+  function tobynAfterQuest(event) {
+    if (event.player.getPacketSender().getVarbit(VARLAMORE_VISITED_VARBIT) === 1) {
+      if (event.text === TOBYN_ASKS) event.text = TOBYN_GLAD;
+      else if (TOBYN_NOT_BEEN.has(event.text)) event.skip = true;
+    }
+    event.expression = TOBYN_AFTER_HEADS.get(event.text) ?? event.expression;
   }
 
   /** A statement box held without its continue while the screen is dark (live's fades in the roof talk). */
@@ -1241,7 +1294,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         startTail(player, 5);
         sceneLater(player, generation, 2, () => {
           removeTracked(player, "scene-guard");
+          removeTracked(player, "scene-tobyn");
           removeDelegation(player);
+          ensureGroundNpcs(player);
           resetCamera(player);
         });
         sceneLater(player, generation, 3, () => playSceneSong(player, MUSIC_PLOTS_AND_PLANS));

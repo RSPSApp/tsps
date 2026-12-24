@@ -44,6 +44,41 @@ done. Rewards, a repeat talk and a relog held, as did a logout in the fade after
   at completion. They now unlock and play at the delegation, the tail and the cell.
 - **open** Itzla's word is spelled "Kuaini" as the Wiki has it; recording 1637 shows "Kuani".
 
+## Recordings
+
+Public recordings of the whole quest, all revision 243, normal worlds. The tick is the quest's start message.
+
+| Recording | Date | Quest starts | Completed |
+| --- | --- | --- | --- |
+| [fd0123f7](https://rsprox.com/recordings/fd0123f727c44940abd7bf4c72d526f0/?from=60&to=259#t110) | 2026-12-07 | 110 | 845 |
+| [236d4c27](https://rsprox.com/recordings/236d4c27653e4032adaf7adf2f71e6a5/?from=2010&to=2209#t2060) | 2026-12-08 | 2060 | 2734 |
+| [077a870d](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=130&to=329#t179) | 2026-12-08 | 179 | 1055 |
+| [f5e4a7bb](https://rsprox.com/recordings/f5e4a7bbba4246a29e3d2f4bf6ca040d/?from=8290&to=8489#t8342) | 2026-12-01 | 8342 | 9238 |
+| [7c77a94f](https://rsprox.com/recordings/7c77a94f713d4a9aad27d4bf83d9b55a/?from=7950&to=8149#t8004) | 2026-12-14 | 8004 | 8984 |
+
+### Who stands where
+
+| NPC | Tile | Quest stages |
+| --- | --- | --- |
+| Alina, Noah | (3225, 3426), (3224, 3427) | 0-6 |
+| Sergeant Tobyn | (3211, 3437) | 6-14 |
+| Sergeant Tobyn | (3202, 3473, 2) | from 16, also after the quest |
+| Prince Itzla | (3204, 3473, 2) | 16-20 |
+| A bandit in the roof cell | (3201, 3470, 2), walking about | from 16, also after the quest |
+
+The stages are the cache's: NPCs 6770, 6772, 6780, 6781, 6782 and 6791 change with varbit 9632. King Roald, Aeonisig
+Raispher and two guards stand at x 3217 for the delegation's scene, and Tobyn stands at his post for the bag guard's.
+After the quest he is on the roof in rsprox.net 3220 (t11691-11695), where one who has been to Varlamore gets three lines, ending
+at "Glad to hear it."; that varbit 9650 decides this is inferred.
+
+The ten guards of the marking, stages 10 to 14. Two stand still; each of the others walks the five by five tiles round its post, as in
+all five recordings.
+
+| Guard | Post | |
+| --- | --- | --- |
+| Bandits 1 to 4 | (3208, 3422), (3222, 3430), (3244, 3429), (3237, 3427) | 1 stands facing east, 4 facing north |
+| Guards 5 to 10 | (3227, 3426), (3218, 3425), (3232, 3430), (3207, 3432), (3239, 3433), (3217, 3433) | all walk |
+
 ## Runs
 
 ### 2026-12-09 · agent · claude-opus-5-5

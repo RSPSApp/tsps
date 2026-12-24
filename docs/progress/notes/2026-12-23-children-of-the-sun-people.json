@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: the quest's people stand where and when live has them. Noah is beside Alina at (3224, 3427), King Roald, Aeonisig Raispher and two guards meet the delegation, Sergeant Tobyn is in the square at stages 6-14 only and on the palace roof from 16 on (also after the quest, with the talk of his own Wiki page, which is three lines for one who has been to Varlamore), a bandit walks about the roof cell, and the ten guards of the marking stand and walk on their recorded tiles. Sources: the public recordings in docs/quests/children-of-the-sun/README.md, rsprox.net 3220 and the cache's transforms on varbit 9632. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/children-of-the-sun-people.test.cjs"]
+}

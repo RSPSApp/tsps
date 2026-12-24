@@ -1914,7 +1914,10 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.action(p, N.ALINA_2, 'wltzqo');
   assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
   h.tick(2); // 1637: the fade at 7759, the delegation at 7761
-  const spawned = h.npcs.slice(before);
+  const arrived = h.npcs.slice(before);
+  // rsprox.com fd0123f7 t137: King Roald's party of four waits at x 3217.
+  const spawned = arrived.filter(npc => npc.x !== 3217);
+  assert.equal(arrived.length - spawned.length, 4, 'the king, Aeonisig Raispher and two guards wait for it');
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
   const origins = [
@@ -1972,10 +1975,10 @@ test('COTS guards use the captured posts, facings and wander paths', () => {
   const posts = new Map(guards.map(npc => [npc.getId(), npc]));
   const leaning = posts.get(N.GUARD_196); // 12677, the guard on Lowe's north wall
   assert.deepEqual([leaning.getLocation().getX(), leaning.getLocation().getY()], [3237, 3427]);
-  assert.equal(leaning.face, 6, 'leaning guard faces south, away from the wall');
+  assert.equal(leaning.face, 1, 'leaning guard faces north (rsprox.com fd0123f7 t530)');
   assert.equal(leaning.wanderRadius, 0, 'the leaning guard stays put');
   const patrol = posts.get(N.GUARD_199);
-  assert.ok(patrol.wanderRadius >= 3, 'real guards have a path to walk');
+  assert.equal(patrol.wanderRadius, 2, 'a real guard walks the tiles round his post');
   assert.equal(posts.get(N.GUARD_187).face, 4, 'bandit outside the tent faces east');
   assert.equal(posts.get(N.GUARD_190).face, 7, 'bandit by the news stand faces south-east');
 });

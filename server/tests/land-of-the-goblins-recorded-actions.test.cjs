@@ -175,6 +175,10 @@ test("the potion: each goblin type has its own effect", async (t) => {
     assert.deepEqual(f.calls.filter((call) => call.name === "sendSoundEffect").map(({ args: [id, , delay] }) => [id, delay]),
       [[2266, 0], [2401, 0], [5323, 80]]);
     assert.deepEqual([varbit(f, FORM_VARBIT), varbit(f, TYPE_VARBIT), h.stage(f)], [1, index + 1, GOBLIN_STAGE]);
+    h.ticks(f, 5);
+    assert.equal(effects.length, 2);
+    h.tick(f); // 1694 tick 957, 1702 tick 4535
+    assert.deepEqual(effects.slice(2), [["animation", core.Animation.DEFAULT_RESET_ANIMATION.getId(), 0]]);
   }
 });
 

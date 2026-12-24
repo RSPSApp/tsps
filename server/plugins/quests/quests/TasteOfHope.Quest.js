@@ -1432,6 +1432,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     if (stage < STAGE_HARPERT_PAID) {
+      // Being turned back is what sends the player to Harpert (Quest Helper's 20 -> 30), met mercenaries or not.
+      if (stage < STAGE_MERCS_SPOKEN) quest.setStage(player, STAGE_MERCS_SPOKEN);
       startTranscript(api, player, VYREWATCH_GUARD_NPC_ID, PAGE, "vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank");
       return;
     }

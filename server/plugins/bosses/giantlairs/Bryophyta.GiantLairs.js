@@ -10,6 +10,7 @@
  *   hurt but never killed;
  * - the logs in her lair give a bronze axe to a player without one, and grow it back.
  */
+const { reachableTiles } = require("../Reachable.Bosses");
 const Common = require("./Common.GiantLairs");
 const Lair = require("./Lair.GiantLairs");
 const CombatAchievements = require("./CombatAchievements.GiantLairs");
@@ -56,32 +57,13 @@ function distanceFrom(npc, target) {
   return Math.max(dx, dy);
 }
 
-/** canMoveIsBlocked's directions for a straight step (true: the step can be taken). */
-const STEPS = [[0, 1, 1], [-1, 0, 3], [1, 0, 4], [0, -1, 6]];
-
-/**
- * The tiles around her a growthling can come up on: those walked to from where she stands. The void behind her
- * lair's walls is not blocked, but nobody could reach a growthling there, and she takes no damage while it lives.
- */
+/** The tiles around her a growthling can come up on: she takes no damage while one lives, so each must be in reach. */
 function tilesNear(npc, session) {
-  const { Location, RegionManager } = core;
   const { radius } = DATA.growthlings;
   const centre = npc.getLocation();
   const { minX, maxX, minY, maxY } = LAIR.area;
-  const near = (x, y) => x >= minX && x <= maxX && y >= minY && y <= maxY
-    && Math.max(Math.abs(x - centre.getX() - 1), Math.abs(y - centre.getY() - 1)) <= radius;
-  const tiles = [centre];
-  const seen = new Set([`${centre.getX()},${centre.getY()}`]);
-  for (const from of tiles) {
-    for (const [dx, dy, direction] of STEPS) {
-      const x = from.getX() + dx;
-      const y = from.getY() + dy;
-      if (seen.has(`${x},${y}`) || !near(x, y) || !RegionManager.canMoveIsBlocked(from, direction, session.area)) continue;
-      seen.add(`${x},${y}`);
-      tiles.push(new Location(x, y, 0));
-    }
-  }
-  return tiles;
+  return reachableTiles(core, centre, (x, y) => x >= minX && x <= maxX && y >= minY && y <= maxY
+    && Math.max(Math.abs(x - centre.getX() - 1), Math.abs(y - centre.getY() - 1)) <= radius, session.area);
 }
 
 /** The Wiki: after she has lost ~25% of her hitpoints, each attack (or hit on her) may summon. */

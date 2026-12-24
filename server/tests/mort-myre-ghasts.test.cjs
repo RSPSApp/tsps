@@ -127,3 +127,108 @@ test("a ghast with no food to rot: the line, the lunge and the shout, then the w
   const sounds = f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ tick, args }) => [tick, args[0], args[2]]);
   assert.deepEqual(sounds, [[at, 433, 0], [at + 1, 521, 20]]);
 });
+
+test("the ghasts' attempts: from within 2 tiles, 26 ticks after a miss, 52 after harm, none during a fight (rsprox.net 1635 t1367-2381, 1638 t1044-1524)", async (t) => {
+  const { core } = h;
+  const MISS = "An attacking Ghast just misses you.";
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const attempts = async (roll, { away = 1, ticks = 140, text = MISS, items = [] } = {}) => {
+    const f = actor(t, { stage: 20, at: [3412, 3357, 0], items });
+    f.player.getLocalNpcs().push(h.spawn(f, N.GHAST, [3412 + away, 3357, 0]));
+    Math.random = () => roll;
+    h.ticks(f, ticks);
+    Math.random = random;
+    const at = sent(f, text);
+    return at.slice(1).map((tick, i) => tick - at[i]);
+  };
+  assert.deepEqual(await attempts(0), [26, 26, 26, 26]);
+  assert.deepEqual(await attempts(0.69), [26, 26, 26, 26]);
+  assert.equal((await attempts(0, { away: 2 })).length, 4);
+  assert.equal((await attempts(0, { away: 3 })).length, 0);
+  assert.deepEqual(await attempts(0.9, { text: "A supernatural force draws energy from you." }), [52, 52]);
+  assert.deepEqual(await attempts(0.9, { items: [I.MEAT_PIE, I.MEAT_PIE, I.MEAT_PIE],
+    text: "You feel something attacking your backpack, and smell a terrible stench." }), [52, 52]);
+  const quiet = actor(t, { stage: 20, at: [3412, 3357, 0] });
+  quiet.player.getLocalNpcs().push(h.spawn(quiet, N.GHAST, [3413, 3357, 0]));
+  const inCombat = core.CombatFactory.inCombat;
+  t.after(() => { core.CombatFactory.inCombat = inCombat; });
+  core.CombatFactory.inCombat = (mobile) => mobile === quiet.player;
+  Math.random = () => 0;
+  h.ticks(quiet, 60);
+  assert.deepEqual(sent(quiet, MISS), []);
+  core.CombatFactory.inCombat = inCombat;
+  h.ticks(quiet, 20);
+  assert.equal(sent(quiet, MISS).length, 1, "and again after it");
+
+  const pouch = actor(t, { stage: 90, at: [3412, 3357, 0] });
+  pouch.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 3), false);
+  for (const x of [3411, 3413]) pouch.player.getLocalNpcs().push(h.spawn(pouch, N.GHAST, [x, 3357, 0]));
+  Math.random = () => 0;
+  h.ticks(pouch, 60);
+  Math.random = random;
+  const rev = sent(pouch, "The druid pouch makes the Ghast visible.");
+  assert.equal(rev[1] - rev[0], 20, "20 ticks after a pouch reveal (rsprox.net 1635 t1099-1179)");
+});
+
+test("the next attempt comes 50 ticks after a revealed ghast's death (d3035462 t136-186, t292-342)", async (t) => {
+  const { core } = h;
+  const f = actor(t, { stage: 110, at: [3412, 3357, 0], items: [I.DRUID_POUCH_2] });
+  for (const x of [3411, 3413]) f.player.getLocalNpcs().push(h.spawn(f, N.GHAST, [x, 3357, 0]));
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0;
+  let ghast;
+  for (let i = 0; i < 30 && !ghast; i++) { h.tick(f); [ghast] = npcs(f, [N.GHAST_2]); }
+  let fell;
+  const graphic = ghast.performGraphic.bind(ghast);
+  ghast.performGraphic = (burst) => { if (burst.getId() === 265) fell = f.tick; return graphic(burst); };
+  h.ticks(f, 17);
+  ghast.getCombat().addDamage(f.player, ghast.getHitpoints());
+  ghast.setHitpoints(0);
+  h.ticks(f, 70);
+  assert.equal(sent(f, "An attacking Ghast just misses you.")[0] - fell, 50);
+});
+
+test("a ghast's reach is from the tile the player was on a tick ago, but not from one they teleported off", (t) => {
+  const { core } = h;
+  const MISS = "An attacking Ghast just misses you.";
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0;
+  /** Whether a ghast `away` tiles east attacks on the tick its attempt is due, the player stepping to `to` on that tick. */
+  const attacked = (away, to, due) => {
+    const f = actor(t, { stage: 20, at: [3412, 3357, 0] });
+    f.player.getLocalNpcs().push(h.spawn(f, N.GHAST, [3412 + away, 3357, 0]));
+    const start = f.tick;
+    if (due === undefined) {
+      for (let i = 0; i < 30 && !sent(f, MISS).length; i++) h.tick(f);
+      return sent(f, MISS)[0] - start;
+    }
+    h.ticks(f, due - 1);
+    assert.deepEqual(sent(f, MISS), []);
+    f.player.setLocation(new core.Location(to, 3357, 0));
+    h.tick(f);
+    return sent(f, MISS).length === 1;
+  };
+  const due = attacked(1);
+  assert.equal(attacked(2, 3410, due), true, "a running step away: four tiles off now, two before it");
+  assert.equal(attacked(3, 3414, due), false, "a running step nearer: three tiles off before it");
+  assert.equal(attacked(1, 3400, due), false, "a teleport away");
+
+  const returned = actor(t, { stage: 20, at: [3467, 3431, 0] });
+  h.ticks(returned, due - 1);
+  returned.player.setLocation(new core.Location(3222, 3218, 0));
+  h.ticks(returned, 2); // leaves Mort Myre (clears ghastVictimTile)
+  returned.player.getLocalNpcs().push(h.spawn(returned, N.GHAST, [3465, 3431, 0]));
+  returned.player.setLocation(new core.Location(3469, 3431, 0)); // 2 tiles from old tile, 4 from ghast; tests postLeave without needsPlacement
+  h.tick(returned);
+  assert.deepEqual(sent(returned, MISS), [], "a stale tile from before leaving Mort Myre must not count on return");
+
+  const shortTele = actor(t, { stage: 20, at: [3412, 3357, 0] });
+  shortTele.player.getLocalNpcs().push(h.spawn(shortTele, N.GHAST, [3414, 3357, 0]));
+  h.ticks(shortTele, due - 1);
+  shortTele.player.moveTo(new core.Location(3410, 3357, 0)); // 2-tile teleport sets needsPlacement
+  h.tick(shortTele);
+  assert.deepEqual(sent(shortTele, MISS), [], "a short moveTo teleport must not measure from the pre-teleport tile");
+});

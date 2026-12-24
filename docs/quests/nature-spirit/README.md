@@ -158,7 +158,10 @@ altar's middle star is always 106.
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,
   a pie leaving its dish in its slot and the rotten food in a free one.
   With no food, "A supernatural force draws energy from you." (spam), the block, 1093, "OOooooohhh" and 433, and a tick later the
-  wound, 1 to 3, with one of the sounds 518-521 (rsprox.net 1635 1731, 1783, 1638 1226, 1278). One that drifts over to the
+  wound, 1 to 3, with one of the sounds 518-521 (rsprox.net 1635 1731, 1783, 1638 1226, 1278). A ghast attacks from 1 or 2 tiles off the
+  tile the player was on a tick ago (ignoring teleports), in all 103 recorded attacks. The next comes 26 ticks after a miss, 52 after a rot or a wound
+  (once 27, b63de824 3631, once 42, 872da677 870), 20 after a pouch reveal (1635 1099-1179, 1267-1367) and usually 50 after a revealed ghast's
+  death (eight of thirteen: d3035462 136, 292, e4757109 1937, 7be30aa0 8386, 59a6ff70 1893, f2d78b67 11380, 1635 1217, 1638 4422; 30 to 34 in five of thirteen, unexplained). None comes during a fight. One that drifts over to the
   island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
   decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,

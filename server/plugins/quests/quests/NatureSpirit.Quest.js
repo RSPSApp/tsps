@@ -32,7 +32,7 @@ const CHATHEADS = require("../data/nature-spirit-chatheads.json");
 
 module.exports = function registerNatureSpiritQuest(api) {
   const {
-    Animation, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
+    Animation, CombatFactory, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
     ObjectManager, MapObjects, RegionManager, World, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     HitDamage, HitMask, CacheDefinitions, Graphic, Projectile, TaskManager, CountdownTask,
     DialogueChainBuilder, ItemStatementDialogue, MultiChatboxPrompt,
@@ -192,10 +192,20 @@ module.exports = function registerNatureSpiritQuest(api) {
     NpcIdentifiers.GHAST_4,
     NpcIdentifiers.GHAST_5,
   ]);
-  const GHAST_ATTACK_RANGE = 8;
-  /** Not in the Wiki: how often one player may be attacked, in game ticks (the capture's are 26-29 apart). */
-  const GHAST_ATTACK_MIN_DELAY = 12;
-  const GHAST_ATTACK_MAX_DELAY = 30;
+  /** How far a ghast stands from the tile its victim was on a tick ago: 1 or 2 in all 103 recorded attacks. */
+  const GHAST_ATTACK_RANGE = 2;
+  /** How far a revealed ghast may stray. */
+  const GHAST_WANDER_RADIUS = 8;
+  /** The first attempt, in ticks from coming into the swamp. */
+  const GHAST_FIRST_DELAY = 12;
+  /** One player's next attempt after a miss, in ticks, whatever the ghast (rsprox 1635 t1367-2381, 1638 t1044-1524). */
+  const GHAST_ATTACK_DELAY = 26;
+  /** After one that rots food or hurts (rsprox 1635 t1419-1471, t1731-1783, 1638 t1226-1278; 27 and 42 seen once each). */
+  const GHAST_HARM_DELAY = 52;
+  /** After one the pouch answers (rsprox 1635 t1099-1179, t1267-1367). */
+  const GHAST_REVEAL_DELAY = 20;
+  /** After a revealed ghast's death (rsprox.com d3035462 t136-186, t292-342, 7be30aa0 t8386-8436, rsprox.net 1635 t1217-1267, 1638 t4422-4472; 30 to 34 in five of thirteen). */
+  const GHAST_KILL_DELAY = 50;
   /** Wiki: ghasts have a 7/10 chance of missing completely. */
   const GHAST_MISS_CHANCE = 0.7;
   /** Wiki: the easy Morytania diary gives a 50% chance the ghast ignores the player. */
@@ -483,6 +493,9 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   /** The game cycle each player's next ghast attack may happen on. */
   const ghastNextAttack = new WeakMap();
+  /** Where each player in the swamp stood a tick ago: a ghast's reach is measured from there. */
+  const ghastVictimTile = new WeakMap();
+  const RUN_STEP = 2;
 
   /** Swap a scenery object for another id in place (the reference's loc change). */
   function replaceObject(object, newId) {
@@ -587,7 +600,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       x: location.getX(),
       y: location.getY(),
       z: location.getZ(),
-      wanderRadius: GHAST_ATTACK_RANGE,
+      wanderRadius: GHAST_WANDER_RADIUS,
       owner: player,
       ownerOnly: true,
     });
@@ -643,22 +656,27 @@ module.exports = function registerNatureSpiritQuest(api) {
     return request.complete === true;
   }
 
-  function nearestInvisibleGhast(player) {
-    const location = player.getLocation();
-    let nearest = null;
-    let nearestDistance = GHAST_ATTACK_RANGE + 1;
+  /** The tile the player was on a tick ago; the one they are on now after a teleport or a jump farther than a step. */
+  function tileATickAgo(player) {
+    const now = player.getLocation();
+    const before = ghastVictimTile.get(player);
+    ghastVictimTile.set(player, now.clone());
+    return before && !player.needsPlacement && before.getZ() === now.getZ()
+      && Math.max(Math.abs(before.getX() - now.getX()), Math.abs(before.getY() - now.getY())) <= RUN_STEP ? before : now;
+  }
+
+  /** Any one of the ghasts in reach, not always the nearest (rsprox.com b63de824 t3455, t3658, 59a6ff70 t778). */
+  function attackingGhast(player, location) {
+    const near = [];
     for (const npc of player.getLocalNpcs?.() ?? []) {
       if (!INVISIBLE_GHAST_IDS.has(npc?.getId?.())) continue;
       if (visibleGhastFor(player, npc) || revealPending(player, npc)) continue;
       const at = npc.getLocation?.();
       if (!at || at.getZ() !== location.getZ()) continue;
       const distance = Math.max(Math.abs(at.getX() - location.getX()), Math.abs(at.getY() - location.getY()));
-      if (distance < nearestDistance) {
-        nearest = npc;
-        nearestDistance = distance;
-      }
+      if (distance <= GHAST_ATTACK_RANGE) near.push(npc);
     }
-    return nearest;
+    return near[Math.floor(Math.random() * near.length)] ?? null;
   }
 
   /** Food is what the cache gives an Eat action; potions and raw/inedible items stay put. */
@@ -738,31 +756,36 @@ module.exports = function registerNatureSpiritQuest(api) {
    * A ghast's attack, on Filliman's island too when one drifts over to it (rsprox.com f2d78b67 t10406, t10462: his camp's
    * aura turns the swamp's decay away, not them); a filled druid pouch spends a charge to reveal the attacker instead
    * (so no food is rotted and no damage is taken), else 7/10 miss, else rot one food item or hit
-   * 1-3 when there is none. Only a filled pouch reveals an attackable form. The Wiki gives the
-   * roll but neither the interval nor the exact retreat, so one player sees an attempt every
-   * 12-30 ticks. Once revealed, the visible form owns ordinary combat; its invisible source must
+   * 1-3 when there is none. Only a filled pouch reveals an attackable form. The next attempt
+   * comes 26 ticks after a miss, 52 after harm, 20 after a reveal and 50 after a kill; one that comes during a fight passes.
+   * Once revealed, the visible form owns ordinary combat; its invisible source must
    * not keep rotting food or applying a second attack alongside it. The Fire of Dehumidification
    * stops the attack before any of that (rsprox 226/01639). Temple Trekking ghasts use their own swing.
    */
   function ghastAttack(player, ghast) {
     const cycle = World.getProcessCycle();
-    ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY
-      + Math.floor(Math.random() * (GHAST_ATTACK_MAX_DELAY - GHAST_ATTACK_MIN_DELAY + 1)));
+    ghastNextAttack.set(player, cycle + GHAST_ATTACK_DELAY);
     const ward = { player, protected: false };
     api.emitCustomEvent("fire-of-dehumidification:protect", ward);
     if (ward.protected) return;
+    if (CombatFactory.inCombat(player)) return;
+    const roll = Math.random();
     if (easyMorytaniaDiary(player) && Math.random() < GHAST_DIARY_IGNORE_CHANCE) return;
     // The filled pouch is the defence the Wiki documents: it spends a charge to reveal the
     // ghast, which costs neither food nor health. revealGhast() spends nothing when the
     // source is already visible to this player, so repeat attacks cannot burn charges.
-    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast)) return;
-    if (Math.random() < GHAST_MISS_CHANCE) {
+    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast)) {
+      ghastNextAttack.set(player, cycle + GHAST_REVEAL_DELAY);
+      return;
+    }
+    if (roll < GHAST_MISS_CHANCE) {
       spam(player, GHAST.missMessage);
       ghastLunge(player, ghast, GHAST.missShout);
       return;
     }
     // Wiki (Morytania legs 4): worn, they completely block the attack that turns food rotten.
     if (wearsMorytaniaLegs4(player) && hasFood(player)) return;
+    ghastNextAttack.set(player, cycle + GHAST_HARM_DELAY);
     const rotted = rotFood(player);
     if (rotted) {
       // Live (rsprox 237/01149 tick 2203) prints a task completed by this event before the attack message.
@@ -1624,6 +1647,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     const player = reveal?.owner;
     if (!player || reveal.dying || player.isRegistered?.() === false) return;
     reveal.dying = true;
+    ghastNextAttack.set(player, World.getProcessCycle() + GHAST_KILL_DELAY);
     // A kill nobody is credited with (ring of recoil, Vengeance, poison) has no onNpcDeath.
     later(player, (event.npc.getCurrentDefinition?.()?.getDeathTicks?.() ?? 2) + 2, () => {
       visibleGhasts.delete(event.npc);
@@ -1662,6 +1686,11 @@ module.exports = function registerNatureSpiritQuest(api) {
         api.emitCustomEvent("mort-myre:entered", { player });
       }
 
+      postLeave(mobile) {
+        if (!mobile?.isPlayer?.()) return;
+        ghastVictimTile.delete(mobile.getAsPlayer());
+      }
+
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
@@ -1669,14 +1698,15 @@ module.exports = function registerNatureSpiritQuest(api) {
         api.emitCustomEvent("mort-myre:process", { player });
         checkSwampGateCrossing(player);
         leaveIsland(player);
+        const stood = tileATickAgo(player);
         const cycle = World.getProcessCycle();
         const next = ghastNextAttack.get(player);
         if (next === undefined) {
-          ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY);
+          ghastNextAttack.set(player, cycle + GHAST_FIRST_DELAY);
           return;
         }
         if (cycle < next) return;
-        const ghast = nearestInvisibleGhast(player);
+        const ghast = attackingGhast(player, stood);
         if (!ghast) return;
         ghastAttack(player, ghast);
       }

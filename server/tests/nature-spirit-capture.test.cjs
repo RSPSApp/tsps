@@ -442,7 +442,7 @@ test("ghasts: a miss, a pie rotting to its dish and rotten food, and a filled po
   const graphic = ghast.performGraphic.bind(ghast);
   ghast.performGraphic = (g) => { impacts.push(g.getId()); return graphic(g); };
   let revealed;
-  for (let i = 0; i < 40 && !revealed; i++) { tick(f); revealed = f.messages.find((m) => m.text === "The druid pouch makes the Ghast visible."); }
+  for (let i = 0; i < 60 && !revealed; i++) { tick(f); revealed = f.messages.find((m) => m.text === "The druid pouch makes the Ghast visible."); }
   assert.ok(revealed);
   assert.deepEqual(impacts, [269], "druidpouch_impact on the ghast (1257, 1310)");
   assert.equal(f.player.getInventory().getAmount(I.DRUID_POUCH_2), 2);

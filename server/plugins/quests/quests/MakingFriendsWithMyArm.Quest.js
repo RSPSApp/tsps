@@ -19,7 +19,7 @@
  *   45    spoken to Boulder
  *   50    squeezed through the broken fence
  *   60    descended the hole into the cave
- *   65/70 crossed the water / stepping stone path made
+ *   65/70 past the narrow gap / stepping stone path made
  *   76    cave exit mined (the entrance loc transform turns clear at 76+)
  *   80    met Mother and heard the tribe out
  *   85    learned the Wise Old Man plan from My Arm outside
@@ -242,9 +242,17 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   ]);
   const ABOVE_WEISS_LOCATION = new Location(2858, 3952, 0);
   const SNEAK_LOCATION = new Location(2887, 3935, 0);
-  const CAVE_LOCATION = new Location(2705, 5795, 0);
-  const WATER_WEST_LOCATION = new Location(2714, 5781, 0);
-  const WATER_EAST_LOCATION = new Location(2733, 5781, 0);
+  const CAVE_LOCATION = new Location(2703, 5797, 0);
+  // Ours (no recording of the cave): its floor is six pieces, joined only by the gap and the water's edges. Each leads to the piece on
+  // its other side, by the axis it lies across: `near` is below or west of it, `far` above or east, from `farFrom` on
+  // (some of the edges are stood on themselves).
+  const CAVE_CROSSINGS = [
+    { axis: "y", line: 5794, farFrom: 5795, near: [2704, 5793], far: [2704, 5795] }, // the narrow gap
+    { axis: "x", line: 2710, farFrom: 2710, near: [2708, 5782], far: [2714, 5781] }, // the western shore
+    { axis: "x", line: 2730, farFrom: 2731, near: [2729, 5781], far: [2733, 5781] }, // the eastern shore
+    { axis: "y", line: 5792, farFrom: 5792, near: [2734, 5791], far: [2734, 5793] }, // the way on through the water
+    { axis: "y", line: 5808, farFrom: 5809, near: [2737, 5807], far: [2737, 5810] }, // the northern shore, by the cave exit
+  ];
   const CAVE_SHORE_LOCATION = new Location(2859, 3968, 0);
   const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
   const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
@@ -1058,25 +1066,24 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, "troll-diplomacy-home-invasion-descending-hole-after-evading-all-the-trolls");
   }
 
-  function crossWater(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CAVE) return;
-    const crossings = waterCrossings(player);
-    if (crossings === 0) {
+  /** The narrow gap or a water's edge: to the piece of floor on its other side, with what the quest makes of getting there. */
+  function crossCave(player, object) {
+    if (quest.getStage(player) < STAGE_CAVE) return;
+    const at = object.getLocation(), from = player.getLocation();
+    const crossing = CAVE_CROSSINGS.find(({ axis, line }) => (axis === "x" ? at.getX() : at.getY()) === line);
+    if (!crossing) return;
+    const [x, y] = (crossing.axis === "x" ? from.getX() : from.getY()) >= crossing.farFrom ? crossing.near : crossing.far;
+    player.moveTo(new Location(x, y, 0));
+    // Quest Helper has 60 for the cave's first part only, and goes on past the gap at 65.
+    advanceTo(player, STAGE_WATER);
+    if (crossing.line === 5792 && y > 5792 && waterCrossings(player) === 0) {
       setWaterCrossings(player, 1);
-      advanceTo(player, STAGE_WATER);
-      player.moveTo(WATER_WEST_LOCATION);
       play(player, "troll-diplomacy-home-invasion-upon-walking-close-enough-to-the-cave-exit");
-      return;
     }
-    if (crossings === 1) {
-      setWaterCrossings(player, 2);
+    if (crossing.line === 5808 && y > 5808 && quest.getStage(player) < STAGE_STONES) {
       advanceTo(player, STAGE_STONES);
-      player.moveTo(WATER_EAST_LOCATION);
       play(player, "troll-diplomacy-home-invasion-upon-creating-a-long-enough-stepping-stone-path");
-      return;
     }
-    player.moveTo(player.getLocation().getX() > WATER_WEST_LOCATION.getX() + 10 ? WATER_WEST_LOCATION : WATER_EAST_LOCATION);
   }
 
   const inCave = new WeakSet();
@@ -1314,14 +1321,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       descendHole(player);
       return;
     }
-    if (objectId === NARROW_GAP_OBJECT_ID) {
+    if (objectId === NARROW_GAP_OBJECT_ID || WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
       event.handled = true;
-      player.moveTo(CAVE_LOCATION);
-      return;
-    }
-    if (WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
-      event.handled = true;
-      crossWater(player);
+      crossCave(player, event.object);
       return;
     }
     if (objectId === CAVE_EXIT_BLOCKED_OBJECT_ID) {

@@ -8,9 +8,10 @@ const h = require("./quest-capture-harness.cjs");
 h.key = "making_friends_with_my_arm";
 const CAVE = 33329, FENCE = 46815, SHORE = [2849, 3968, 0], ABOVE = [2854, 3941, 0];
 
-before(() => h.setup([[2858, 3966], [2866, 3938]], { definitions: true }));
+before(() => h.setup([[2858, 3966], [2866, 3938], [2704, 5796], [2737, 5812]], { definitions: true }));
 after(() => h.teardown());
 
+const finishTalk = async (f) => { for (let i = 0; i < 40 && h.shown(f); i++) await h.continueLine(f); };
 const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
 
 test("the cleared cave takes the player from the shore to the fence, and the fence into Weiss and back", async (t) => {
@@ -46,11 +47,49 @@ test("the cleared passage returns through the town hole with the recorded fades"
 });
 
 test("both town approaches lead to the shore once mined and the quest cave beforehand", async (t) => {
-  for (const [x, stage, to] of [[2853, 76, [2859, 3968, 0]], [2855, 200, [2859, 3968, 0]], [2854, 50, [2705, 5795, 0]]]) {
+  for (const [x, stage, to] of [[2853, 76, [2859, 3968, 0]], [2855, 200, [2859, 3968, 0]], [2854, 50, [2703, 5797, 0]]]) {
     const f = h.actor(t, { stage, at: [x, 3941, 0], done: [] });
     await h.clickObject(f, 33227, [2853, 3943]);
     assert.deepEqual(tile(f), to);
   }
+});
+
+// The cave's floor is six pieces, joined only by what is clicked between them. Each click is made from where the last one left the
+// player, by walking: a landing in the rock or on the wrong side ends the quest there.
+const CAVE_WAY = [
+  ["the narrow gap", 33237, [2703, 5794], [2704, 5793]],
+  ["into the water", 33238, [2710, 5782], [2714, 5781]],
+  ["out of it on the east shore", 33238, [2730, 5781], [2733, 5781]],
+  ["into the northern water", 33331, [2734, 5792], [2734, 5793]],
+  ["out of it on the north shore", 33331, [2737, 5808], [2737, 5810]],
+];
+
+test("the quest's cave can be crossed from the hole to its exit", async (t) => {
+  const f = h.actor(t, { stage: 50, at: [2853, 3941, 0], done: [], items: [1265] });
+  await h.clickObject(f, 33227, [2853, 3943]);
+  await finishTalk(f);
+  for (const [what, id, at, to] of CAVE_WAY) {
+    await h.clickObject(f, id, at);
+    h.ticks(f, 3);
+    await finishTalk(f);
+    assert.deepEqual(tile(f), [...to, 0], what);
+  }
+  await h.clickObject(f, 33247, [2736, 5817]);
+  h.ticks(f, 3);
+  assert.equal(h.stage(f), 76, "the exit is mined");
+});
+
+test("each crossing of the quest's cave leads back as well", async (t) => {
+  const f = h.actor(t, { stage: 70, at: [2737, 5810, 0], done: [] });
+  const back = [[33331, [2737, 5808], [2737, 5807]], [33331, [2734, 5792], [2734, 5791]], [33238, [2730, 5781], [2729, 5781]],
+    [33238, [2710, 5782], [2708, 5782]], [33237, [2703, 5794], [2704, 5795]]];
+  for (const [id, at, to] of back) {
+    await h.clickObject(f, id, at);
+    h.ticks(f, 15); // some of these are a long walk from the last one
+    await finishTalk(f);
+    assert.deepEqual(tile(f), [...to, 0], `${id} at ${at}`);
+  }
+  assert.equal(h.stage(f), 70);
 });
 
 test("the cave is no way through while it is blocked", async (t) => {

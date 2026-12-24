@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-24, The cave under Weiss can be crossed: the hole, the narrow gap and each water's edge lead to the floor on their other side. The hole left the player on a tile inside the rock, and the edge before the cave exit led back to the western water, so the exit could not be reached. Sneaking, swimming and the thrown stones are still not simulated, and no recording of the cave was found. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js",
+    "server/tests/weiss-shore-cave.test.cjs"
+  ]
+}

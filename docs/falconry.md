@@ -37,7 +37,7 @@ unretrieved expiry. The rest follows the OSRS Wiki, fetched for this change:
 | Case | Behaviour |
 | --- | --- |
 | Retrieve with a full inventory | The falcon is retrieved and the Hunter XP is given; items that don't fit are discarded, nothing lands on the floor |
-| Hunter level too low for the kebbit | "You need a Hunter level of at least 43 to catch this creature." ([73aacf94 tick 4111](https://rsprox.com/recordings/73aacf949fc4414b89f65d72ec2c1e3d/?from=4106&to=4121#t4111)) |
+| Hunter level too low for the kebbit | "You need a Hunter level of at least 57 to catch this creature." for a dark kebbit ([73aacf94 tick 4111](https://rsprox.com/recordings/73aacf949fc4414b89f65d72ec2c1e3d/?from=4106&to=4121#t4111)) |
 | Dashing kebbit | Bones, dashing kebbit fur and a raw dashing kebbit |
 | Spotted and dark kebbit | Bones and fur |
 | Bonecrusher | The bones go through `npc-drops:generated` like a kill's, so an active, charged bonecrusher crushes them for Prayer XP and they never reach the inventory |

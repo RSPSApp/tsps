@@ -62,12 +62,20 @@ test("the Ides of Milk bull takes no spell (fd23b00f t33)", async (t) => {
   assert.equal(f.player.getInventory().getAmount(I.MIND_RUNE), 1, "no rune spent");
 });
 
+test("Brutus, the same NPC once the quest is done, doesn't get the bull's line", async (t) => {
+  const f = actor(t, { at: [3260, 3297, 0], items: [I.AIR_RUNE, I.MIND_RUNE] });
+  const brutus = h.spawn(f, 15624, [3262, 3297, 0]);
+  brutus.getContentId = () => 15626;
+  await castOn(f, "spell_on_npc", brutus);
+  assert.ok(!texts(f).includes("You cannot attack this NPC right now."), JSON.stringify(texts(f)));
+});
+
 const NOT_HIGH = "You are not a high enough level to use this item.<br>You need to have ";
 for (const [name, item, levels, line] of [
   ["fire battlestaff, two skills (7cdbbe6c t352)", "FIRE_BATTLESTAFF", {}, `${NOT_HIGH}a Magic level of 30 and an Attack level of 30.`],
   ["wizard boots, one skill (7cdbbe6c t429)", "WIZARD_BOOTS", {}, `${NOT_HIGH}a Magic level of 20.`],
   ["serpentine helm, its own line (c3e72485 t5541)", "SERPENTINE_HELM", {}, "You need a Defence level of 75 to wear the serpentine helm."],
-  ["max cape: only a missing level (ours)", "MAX_CAPE", { ATTACK: 98 }, `${NOT_HIGH}an Attack level of 99.`],
+  ["max cape: only the first missing level (ours)", "MAX_CAPE", { ATTACK: 98 }, `${NOT_HIGH}an Attack level of 99.`],
 ]) {
   test(`equipping above your level: ${name}`, async (t) => {
     const f = actor(t, { items: [I[item]], levels });
@@ -146,9 +154,9 @@ test("Hunter creatures above your level: kyatt, rabbits and kebbits (b92586b8 t1
   h.ticks(rabbits, 4);
   assert.deepEqual(texts(rabbits), ["You need a Hunter level of at least 27 to catch rabbits."]);
 
-  const falconer = actor(t, { at: [2370, 3589, 0], levels: { HUNTER: 42 } });
+  const falconer = actor(t, { at: [2370, 3589, 0], levels: { HUNTER: 56 } });
   falconer.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.FALCONERS_GLOVE_2, 1));
-  await h.dispatch(falconer, { type: "npc_option", index: h.spawn(falconer, 5531, [2370, 3587, 0]).getIndex(), clickType: 1 });
+  await h.dispatch(falconer, { type: "npc_option", index: h.spawn(falconer, 5532, [2370, 3587, 0]).getIndex(), clickType: 1 });
   h.ticks(falconer, 3);
-  assert.deepEqual(texts(falconer), ["You need a Hunter level of at least 43 to catch this creature."]);
+  assert.deepEqual(texts(falconer), ["You need a Hunter level of at least 57 to catch this creature."]);
 });

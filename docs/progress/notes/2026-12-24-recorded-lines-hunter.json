@@ -1,6 +1,6 @@
 {
   "item": "Skills/Hunter",
-  "note": "2026-12-24, branch fix/recorded-chat-lines: Kebbits, pitfall creatures and rabbits above the player's level are refused with \"You need a Hunter level of at least N to catch ...\" (rsprox b92586b8 t1422, 73e60179 t2664, 73aacf94 t4111). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch fix/recorded-chat-lines: Kebbits, pitfall creatures and rabbits above the player's level are refused with \"You need a Hunter level of at least N to catch ...\" (rsprox b92586b8 t1422, 73e60179 t2664, 73aacf94 t4111). Of the pitfall creatures only teasing the kyatt is recorded; the others and the refusal at the jump use the same line. Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/hunter/Context.Hunter.js",
     "server/plugins/skills/hunter/Pitfalls.Hunter.js",

@@ -467,7 +467,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   return true;
 }
 
-/** rsprox d197c6b7 t2109: oak logs on a tinderbox at too low a level. */
+/** rsprox d197c6b7 t2109: oak logs on a tinderbox at too low a level. Ours: the same line for a bow and for tending. */
 function levelMessage(log, level) {
   return `You need a Firemaking level of ${level} to burn ${pluginApi.core.ItemDefinition.forId(log.itemId).getName()}.`;
 }

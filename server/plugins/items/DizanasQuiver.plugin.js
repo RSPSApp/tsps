@@ -507,7 +507,7 @@ function canWear(player, ammo) {
   const item = new (core().Item)(ammo.id, ammo.amount);
   const unmet = EquipmentRequirements.getUnmet(player, item.getDefinition());
   if (unmet != null) {
-    player.sendMessage(EquipmentRequirements.message(unmet, `your ${name(ammo.id)}`));
+    player.sendMessage(EquipmentRequirements.refusal(player, item.getDefinition(), unmet));
     return false;
   }
   askingEquipRules = true;

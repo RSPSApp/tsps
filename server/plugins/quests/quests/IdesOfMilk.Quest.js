@@ -135,9 +135,9 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
   }
 
-  /** The field's own bull takes no spells (rsprox fd23b00f t33). */
+  /** The field's own bull takes no spells (rsprox fd23b00f t33). Brutus, its form after the quest, isn't recorded. */
   function refuseSpellOnBull(event) {
-    if (event.npc.getId() !== MAPPED_BULL_NPC_ID) return;
+    if (event.npc.getId() !== MAPPED_BULL_NPC_ID || event.npc.getContentId(event.player) !== BULL_NPC_ID) return;
     event.player.sendMessage("You cannot attack this NPC right now.");
     event.handled = true;
   }

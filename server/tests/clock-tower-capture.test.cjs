@@ -405,7 +405,7 @@ test('the poisoned trough: four game messages, the rats walk over, die and come 
   f.place(2580, 9656, 0);
   await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
   f.step(3);
-  assert.deepEqual(f.read(), ['box', null, 'The death throes of the rats seem to have shaken the door loose its hinges. You pick it up and go through.']);
+  assert.deepEqual(f.read(), ['box', null, 'The death throes of the rats seem to have shaken the door loose of its hinges. You pick it up and go through.']);
   const through = f.tick();
   await f.cont();
   f.step();

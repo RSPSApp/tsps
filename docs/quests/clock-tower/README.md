@@ -95,8 +95,8 @@ Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) s
 
 ## Recorded differences
 
-- The gate's box: the recording says "loose of its hinges", the transcript "loose its hinges"; tsps
-  shows the transcript's (the Wiki wins on stated text).
+- The gate's box: all eight recordings say "loose of its hinges", the transcript "loose its hinges"; tsps
+  shows the recorded words.
 - The white cog lies at 2577,9655 in the recording (rsprox 242/912009 tick 10872, 912116, 912233) and 2578,9655 on the Wiki; the recording wins, through `CAPTURE_CONFIRMED_TILES` in `server/scripts/import-osrs-ground-spawns.mjs`.
 
 ## Findings

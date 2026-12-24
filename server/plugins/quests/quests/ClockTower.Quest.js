@@ -156,6 +156,8 @@ module.exports = function registerClockTowerQuest(api) {
   const RED_HOT_MESSAGE_ID = "rBR-bF";
   const POUR_WATER_MESSAGE_ID = "mqrwyA";
   const UNHINGED_MESSAGE_ID = "MW9aBv";
+  // The box's words in all eight recordings (rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 tick 715); the transcript leaves out "of".
+  const UNHINGED_TEXT = "The death throes of the rats seem to have shaken the door loose of its hinges. You pick it up and go through.";
   const BOX_MESSAGE_IDS = new Set([RED_HOT_MESSAGE_ID, POUR_WATER_MESSAGE_ID, UNHINGED_MESSAGE_ID]);
   // "Brother Kojo has given you a watch." (capture 2597, tick 2744): an item box (193) showing the
   // watch, which is in the pack the tick the box opens.
@@ -406,6 +408,7 @@ module.exports = function registerClockTowerQuest(api) {
     if (event.npcId === KOJO_NPC_ID && event.kind === "message" && BOX_MESSAGE_IDS.has(stepId)) {
       event.box = { statement: true };
       if (stepId === UNHINGED_MESSAGE_ID) {
+        event.text = UNHINGED_TEXT;
         // The gate swings and the player walks through as the box is continued (tick 11467).
         const gate = ratGate.get(player);
         ratGate.delete(player);

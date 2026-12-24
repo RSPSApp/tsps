@@ -22702,60 +22702,376 @@
             "searchHints": [
               "text:Enlightened Journey"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3c5964a2a950cf102154519e96260b50720074e8",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Enlightened Journey core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Auguste with materials missing at each hand-in, with a note, with a dyed origami balloon and with an unfired bowl.",
+                "Make and light an origami balloon before Auguste asks for one, below 36 Crafting and below 20 Firemaking.",
+                "Lose Auguste's sapling and buy another, with and without 30,000 coins and inventory space; plant it and grow it.",
+                "Let Auguste explain the flight, then crash or bail past Entrana, by the sea and by the woods.",
+                "Teleport, die, log out and press Escape during each experiment, the basket scene and the landing.",
+                "Open the journal at every step, after the landing and after the quest.",
+                "After the quest, walk out of Taverley, ask to replace the bomber jacket and cap while owning them and with a full inventory, and combine the cap and goggles carried and worn."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f25e24421fd04274975bcbc9cc9dfa95",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-01",
+                    "worldActivity": "normal world 355",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start on Yes (t21896-21902): varbit 2866 to 5, then 6 with the balloon diagram (t21919)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f25e24421fd04274975bcbc9cc9dfa95/?from=21840&to=21925"
+                  },
+                  {
+                    "id": "rsprox.com:881cd386948d45808997ad331d843b1b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start on revision 243 (t720-745)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/881cd386948d45808997ad331d843b1b/?from=670&to=750"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start on revision 243 (t4054-4076)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=4000&to=4080"
+                  },
+                  {
+                    "id": "rsprox.com:bcc1c3e98acf4e3ebfe2ab5190bfe919",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole quest from the start (t1193) to the completion (t2712), each value of varbit 2866."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/?from=1180&to=2780"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 242: varbit 2866 from 10 (t1113) to 200 (t2214). The landing: varbits 2866 to 100 and 2868 to 1 a tick after the controls close, three before the arrival (t2190-2194)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=1110&to=2260"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The words that refuse the first flight or an origami balloon below 20 Firemaking, or a balloon below 36 Crafting, are ours: no public recording shows a refusal.",
+                  "What live says when an origami balloon is made before Auguste asks for one is not recorded; ours does nothing.",
+                  "The recent-quests varps 6230-6236 sent at the start (bcc1c3e9 t1193, 881cd386 t726, 3c2b27ed t4061) and varbit 12393 (busy) are not sent."
+                ],
+                "notes": "Varbit 2866 takes the recorded values 5, 6, 10, 20, 40, 60, 70, 80, 90, 100 and 200. Level 20 Firemaking, boostable, is checked for an origami balloon's fire and the first flight (Wiki). Balloons are made from stage 20 on (Wiki: Origami balloon).",
+                "audit": {
+                  "ref": "docs/quests/enlightened-journey/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bcc1c3e98acf4e3ebfe2ab5190bfe919",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of one run without mistakes, with its chat heads; the material list on four lines (t1463)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/?from=1180&to=2710"
+                  },
+                  {
+                    "id": "rsprox.com:f25e24421fd04274975bcbc9cc9dfa95",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-01",
+                    "worldActivity": "normal world 355",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk and its heads (t21844-21916)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f25e24421fd04274975bcbc9cc9dfa95/?from=21840&to=21925"
+                  },
+                  {
+                    "id": "rsprox.com:881cd386948d45808997ad331d843b1b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk with the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/881cd386948d45808997ad331d843b1b/?from=670&to=745"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk with the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=4000&to=4080"
+                  },
+                  {
+                    "id": "rsprox.com:36c98a27a4b94de0876a59342c1129e2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 421",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk with the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=6910&to=6990"
+                  },
+                  {
+                    "id": "rsprox.com:e9dd5383904d442da6cd8707833f5ef2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-15",
+                    "worldActivity": "normal world 331",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk with the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e9dd5383904d442da6cd8707833f5ef2/?from=13885&to=13965"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A second run without mistakes, from the materials to the landing, with the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=1110&to=2215"
+                  },
+                  {
+                    "id": "rsprox.com:ff1f4e0fce944221ab9598fbc6456fa5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-19",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The basket, take-off and landing talks with the same heads (t7162-7377)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ff1f4e0fce944221ab9598fbc6456fa5/?from=7150&to=7385"
+                  },
+                  {
+                    "id": "3225",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-02",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Auguste after the quest: the balloon offer with Yes (t17768) and No (t17779), the origami balloon (t17796-17801), the lost cap and jacket (t17867-17868), with his chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3225"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The hand-in refusals, the sapling's replacement, the flight explanation, the crash talks and the cap-and-goggles combination, carried or worn: words from the Wiki transcript, no public recording read shows them, and they keep the default chat head. So do his talk about what motivates him and the first one after the quest.",
+                  "Live sends the third landing line with the head of NPC 4715 where the two before have 4728 (bcc1c3e9 t2708, ff1f4e0f t7377); ours keeps the NPC talked to."
+                ],
+                "notes": "The recorded lines of the quest's page have their recorded chat heads. After the quest, Yes to his balloon offer opens the map and No ends the talk. Asked to combine a worn cap or goggles, Auguste refuses (Wiki transcript).",
+                "audit": {
+                  "ref": "docs/quests/enlightened-journey/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bcc1c3e98acf4e3ebfe2ab5190bfe919",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both experiments and the basket scene with song 147 under jingle 116 (t1337, t1398, t2192), Entrana's music back as the overlay closes (t1374, t1427), and Assistant Stan on the tick of a teleport out of Taverley (t2750)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/?from=1180&to=2780"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both experiments with the same silence, jingle and music (t1173, t1204, t1239, t1266); the landing's fade and music (t2190-2198); Assistant Stan after a teleport away (t2243)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=1110&to=2260"
+                  },
+                  {
+                    "id": "rsprox.com:0dd7e0e5fbf24f18a22b3bb0311fafce",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The landing's music with the overlay's close (t1642, t1647); the same step of varp 912 on a teleport away (t1713)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0dd7e0e5fbf24f18a22b3bb0311fafce/?from=1640&to=1730"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The landing's music with the overlay's close (t12079, t12086); the same step of varp 912 on a teleport away (t12138)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=12060&to=12150"
+                  },
+                  {
+                    "id": "rsprox.com:ff1f4e0fce944221ab9598fbc6456fa5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-19",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The landing's music with the overlay's close (t7361, t7366)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ff1f4e0fce944221ab9598fbc6456fa5/?from=7200&to=7385"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The fades back in wait for the client's map on live (one to four ticks after the landing); ours run on fixed ticks. Entrana's music then returns without fades on live, with the usual fades here.",
+                  "Whether Assistant Stan also comes when the player leaves Taverley on foot is not recorded.",
+                  "Filling a sack from a sand pile is not built. That a bucket of sand and a sack swap without a message, keeping the emptied container, is our choice.",
+                  "Planting, growing and cutting Auguste's sapling, and the two crash sites past Entrana, follow the Wiki: no public recording read shows them.",
+                  "How a teleport, a death, another move or a logout ends a scene, a flight or a talk is our choice: no public recording read shows one. A flight broken off keeps what its landing gave a tick after the controls closed (stage 100, or the route and its 2,000 Firemaking XP) and gives nothing before that; a scene gives no outcome; a line left on screen goes on to nothing.",
+                  "Filling a sack at a sand pit without the quest, and moving sand between a bucket and a sack, rest on the Wiki alone (Sand pit's recipe names no quest; Sandbag): no public recording read shows either.",
+                  "Varps 5588 and 5589 around the basket scene and the flight (ff1f4e0f t7173, t7220) are not sent."
+                ],
+                "notes": "A bucket of sand fills a sack, a bucket empties a sandbag, and every sand pit fills a sack, with or without the quest (Wiki: Sandbag, Sand pit). While a scene or a flight holds the player, Escape, world clicks, the run orb and the side tabs do nothing. Taverley's music after the quest flight starts as the fade's overlay closes; the routes flown after the quest share that landing and were not compared.",
+                "audit": {
+                  "ref": "docs/quests/enlightened-journey/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bcc1c3e98acf4e3ebfe2ab5190bfe919",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion (t2712): the scroll's bomber cap at zoom 400 on 76,128, jingle 152, the cap before the jacket, the XP."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/?from=2700&to=2780"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle on revision 242 (t2214)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=2205&to=2220"
+                  },
+                  {
+                    "id": "rsprox.com:0dd7e0e5fbf24f18a22b3bb0311fafce",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 615",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t1683)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0dd7e0e5fbf24f18a22b3bb0311fafce/?from=1675&to=1690"
+                  },
+                  {
+                    "id": "rsprox.com:077a870d54774c10ab03f6426de8bc2b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t12102)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=12095&to=12110"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal's first, landed and completed pages are ours: no public recording read shows them.",
+                  "Varps 6230 and up, varp 456, the run energy refill, scripts 5931, 917 and 4871, the quest rating prompt (interface 983) and song 147 under the completion jingle are not sent."
+                ],
+                "notes": "The completion scroll, its jingle, the order of the rewards and the XP are as recorded.",
+                "audit": {
+                  "ref": "docs/quests/enlightened-journey/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }

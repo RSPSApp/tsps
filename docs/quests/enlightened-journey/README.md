@@ -176,12 +176,30 @@ The chat heads of 104 lines are the recorded ones (server/plugins/quests/data/en
 opening from f25e2442 ticks 21844-21916, the rest of the quest from bcc1c3e9 ticks 1180-2708, Auguste's talks after it
 from rsprox.net submission 3225 ticks 17775-17868, looked up by the line's words on its page. The other lines keep the default head.
 
+## Public recordings
+
+All on normal worlds. bcc1c3e9 plays the whole quest and 55eb9510 most of it; the others show parts.
+
+| Recording | Revision | Shows |
+| --- | --- | --- |
+| [bcc1c3e98acf4e3ebfe2ab5190bfe919](https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/) | 243 | the whole quest, 1180-2780 |
+| [55eb951085de40f1bdfe8a34ded7649e](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/) | 242 | from the materials to the end, 1110-2260 |
+| [0dd7e0e5fbf24f18a22b3bb0311fafce](https://rsprox.com/recordings/0dd7e0e5fbf24f18a22b3bb0311fafce/) | 243 | the landing and the completion, 1640-1730 |
+| [077a870d54774c10ab03f6426de8bc2b](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/) | 243 | the landing and the completion, 12060-12150 |
+| [ff1f4e0fce944221ab9598fbc6456fa5](https://rsprox.com/recordings/ff1f4e0fce944221ab9598fbc6456fa5/) | 242 | the basket, the flight and the completion, 7160-7385 |
+| [f25e24421fd04274975bcbc9cc9dfa95](https://rsprox.com/recordings/f25e24421fd04274975bcbc9cc9dfa95/) | 241 | the start, 21840-21925 |
+| [881cd386948d45808997ad331d843b1b](https://rsprox.com/recordings/881cd386948d45808997ad331d843b1b/) | 243 | the start, 670-750 |
+| [3c2b27edff574d7d80fbd9f9d85d1f32](https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/) | 243 | the start, 4000-4080 |
+| [36c98a27a4b94de0876a59342c1129e2](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/) | 243 | the start, 6910-6990 |
+| [e9dd5383904d442da6cd8707833f5ef2](https://rsprox.com/recordings/e9dd5383904d442da6cd8707833f5ef2/) | 242 | the start, 13885-13965 |
+| [rsprox.net 3225](https://rsprox.net/download/3225) | 232 | Auguste's talks after the quest, 16500-17900 |
+
 ## Not capture-verified
 
 - The seven other dye colours' message words; the plain balloon's release.
 - The sapling's planting, growth and cutting (the capture bought its branches); the 30,000-coin replacement was
   refused for lack of coins and "already have one".
-- The bomber jacket and cap replacements and the cap-and-goggles combination (Auguste page; Wiki: Bomber cap).
+- The cap-and-goggles combination (Auguste page; Wiki: Bomber cap).
 - Crashes past Entrana (the sea and the woods sites are calibrated tiles).
 - Filling a sack at a sand pit without the quest, and moving sand between a bucket and a sack: the Wiki alone (Sand pit's
   recipe names no quest, Sandbag has the bucket); no public recording read shows either.

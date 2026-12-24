@@ -16,10 +16,26 @@ travel: travel_to
 Rebuilt from a whole run of the quest on live, the user's RSProx capture `MerlinsCrystal.bin`
 (revision 242, SHA-256 `ad1b5def…c771bbbe`), with two other players' revision 242 runs up to the
 Lady of the Lake's test from the local index (1001800: bread on the first visit; 1001994: the wrong
-incantation). Ticks below are the capture's unless a recording id is given. The test is
+incantation), and the public recordings listed next. Ticks below are the capture's unless a recording is given. The test is
 `server/tests/merlins-crystal-capture.test.cjs`; the dialogue additions are RSPSApp/osrsreboxed-db
 (capture-sources and structure annotations for "Merlin's Crystal", and a parser fix for a menu option
 guarded by `{{tcond}}`).
+
+## Public recordings
+
+All on normal worlds. rsprox.com, but for the last two, which are rsprox.net submissions.
+
+| Short | Recording | Revision, date | Shows |
+| --- | --- | --- | --- |
+| P1 | 6334ae12517943c69ffd415ba3ae8c9f | 243, 2026-12-16 | the quest from the knights to the reward |
+| P2 | 80cba5f127af4c4386b941ff3c5959b6 | 243, 2026-12-15 | the same |
+| P3 | d61678ec178543938e7709e258ebda14 | 243, 2026-11-25 | the crystal and the reward (11173-11212) |
+| P4 | 6d4a6c71eb1e46059b4e37fb1d7676bd | 243, 2026-12-19 | the crystal and the reward (11807-11844) |
+| P5 | f85aaa85afff45959d6ac159a6dc4ca5 | 242, 2026-11-08 | local 1001994: the wrong incantation, the candle maker |
+| P6 | 8fd9be94da2142159ab9018bb7c331c7 | 242, 2026-11-05 | local 1001800: bread on the first visit, the candle maker |
+| P7 | da9e4dcf8a2040388b5ddd5f90ba1af8 | 243, 2026-12-21 | King Arthur after the quest (185-228) |
+| N1 | 3249 | 233, 2025-09-15 | the Lady after the quest (972-1689) |
+| N2 | 2774 | 229, 2025-03-30 | the Lady after the quest (814-859) |
 
 ## Capture facts
 
@@ -38,8 +54,10 @@ guarded by `{{tcond}}`).
   line. At stage 4 the Excalibur and bat bones lines are struck while carried.
 - **The crate (854-971):** Hide-in (op 2) on 63 at 2801,3442; "Yes." plays the climb (827, delay
   10) and the fade out; two ticks later a one-chunk copy of 2776,9848 (rebuild_region), the minimap
-  and cutscene_status on, the tabs closed and the fade in; the boxes are continued at the player's
-  pace; "No." to getting out waits and asks again; "Yes." fades out over 15 cycles, the keep
+  and cutscene_status on and the tabs closed. The screen stays dark and the box has no Continue until the
+  client has built the map: 3 ticks after the copy in P2 (708, 710, 713), 5 in P1 (576, 578, 583); ours takes
+  P2's 3, having no word from the client. "And wait..." comes twice before the voices (P1 587, 589; P2 715, 718).
+  "No." to getting out waits and asks again; "Yes." fades out over 15 cycles, the keep
   (2778,3401,0) a tick later, and five ticks after the Yes the box "You climb out of the crate." with
   the minimap, camera, tabs and fade back.
 - **The keep:** stairs land on 2769,3407,1 / 2769,3401,2 up and 2769,3397,1 / 2769,3403,0 down

@@ -134,7 +134,11 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const CRATE_RIDE_BOUNDS = [[2776, 2783, 9848, 9855, 0]];
   const CRATE_START_TILE = [2801, 3443, 0]; // where the player climbed in (tick 928)
   const KEEP_ARRIVAL_TILE = new Location(2778, 3401, 0); // tick 966
-  const CRATE_FADE_IN_TICKS = 2; // the copy and the fade in, two ticks after Yes (926 -> 928)
+  const CRATE_COPY_TICKS = 2; // the copy, two ticks after Yes (926 -> 928)
+  // Live keeps the screen dark, and the box without its Continue, until the client has built the map
+  // (map_build_complete), which this server is not told: the quicker of the two recorded rides (three ticks after
+  // the copy; the other took five).
+  const CRATE_FADE_IN_TICKS = 5;
   const CRATE_OUT_FADE_CYCLES = 15; // the fade before the keep (tick 965)
   const CRATE_OUT_MOVE_TICKS = 1; // the move to the keep (966)
   const CRATE_OUT_BOX_TICKS = 5; // "You climb out of the crate." with everything back (971)
@@ -160,6 +164,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   // --- Dialogue keys (text, not step ids: the dumper's ids follow the page) -----------------------
   const HIDE_PROMPT = "Would you like to hide inside the crate?";
   const CLIMB_OUT_PROMPT = "Would you like to get back out of the crate?";
+  const CLIMB_IN_TEXT = "You climb inside the crate and wait.";
+  const WAIT_TEXT = "And wait...";
   const CLIMB_OUT_TEXT = "You climb out of the crate.";
   const MORGAN_APPEARS_TEXT = "Morgan Le Faye appears.";
   const MORGAN_VANISHES_TEXT = "Morgan Le Faye vanishes.";
@@ -658,6 +664,18 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function messageStep(event, text) {
     const { player } = event;
     switch (text) {
+      case CLIMB_IN_TEXT:
+        // The box gains its Continue as the screen fades in.
+        event.box.holdTicks = CRATE_FADE_IN_TICKS;
+        return;
+      case WAIT_TEXT: {
+        // Twice before the voices (the page writes it once), once in the hold.
+        const scene = Scenes.get(player);
+        if (!scene || scene.waited) return;
+        scene.waited = true;
+        event.steps = [event.step, event.step];
+        return;
+      }
       case CLIMB_OUT_TEXT:
         // Everything is back as the box shows, five ticks after Yes (965 -> 971).
         event.box.delayTicks = CRATE_OUT_BOX_TICKS;
@@ -705,12 +723,12 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     return true;
   }
 
-  /** Yes: the climb and the fade out, then the crate (a copy of an empty chunk) two ticks later. */
+  /** Yes: the climb and the fade out, the crate (a copy of an empty chunk) two ticks later, then the fade in. */
   function climbIntoCrate(player) {
     player.performAnimation(new Animation(SEQ_CLIMB_INTO_CRATE, 10));
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, CRATE_FADE_IN_TICKS, () => {
+    Scenes.later(player, CRATE_COPY_TICKS, () => {
       Scenes.open(player, "crate", CRATE_RIDE_BOUNDS, { process: () => crateGuard(player) }, {
         instance: CRATE_INSTANCE,
         at: CRATE_RIDE_TILE,
@@ -719,7 +737,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       // cutscene_status, the minimap and the hidden menus (tick 928).
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
-      Scenes.fade(player, false);
+      const scene = Scenes.get(player);
+      Scenes.later(player, CRATE_FADE_IN_TICKS - CRATE_COPY_TICKS, () => {
+        if (scene && Scenes.get(player) === scene) Scenes.fade(player, false);
+      });
     });
   }
 

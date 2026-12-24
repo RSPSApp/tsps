@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Merlin's Crystal",
+  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: inside the crate the screen stays dark and the box without its Continue until five ticks after Yes, then \"And wait...\" comes twice, as rsprox.com 80cba5f1 (t708-718) and 6334ae12 (t576-589) have it. Ours: the ticks, since live waits for the client's map. Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
+  ]
+}

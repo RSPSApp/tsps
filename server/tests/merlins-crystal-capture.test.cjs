@@ -341,13 +341,16 @@ test("t854-971: the crate ride: the fade, the copy with no minimap or tabs, the 
   assert.deepEqual(h.shown(f)?.text, "The crate is empty. It's just about big enough to hide inside.");
   await h.continueLine(f);
   await h.choose(f, "Yes.");
-  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.");
+  const boxText = () => f.calls.filter((c) => c.name === "sendString" && c.args[1] === ((229 << 16) | 3)).at(-1)?.args[0];
+  assert.equal(boxText(), "You climb inside the crate and wait.");
   assert.deepEqual(f.animations.map((a) => a.id), [827]);
   const fades = () => f.calls.filter((c) => c.name === "mountSubInterface" && c.args[1] === 174)
     .map((c) => c.args[3]?.postScripts?.[0]?.args);
   assert.deepEqual(fades(), [[0, 255, 0, 0, 50]], "the fade out with Yes (tick 926)");
+  const CONTINUE = (229 << 16) | 4;
+  const continueText = () => f.calls.filter((c) => c.name === "sendString" && c.args[1] === CONTINUE).at(-1)?.args[0];
+  assert.equal(continueText(), "", "no Continue while the screen is dark");
   h.ticks(f, 2);
-  assert.deepEqual(fades().at(-1), [0, 0, 0, 255, 50], "the fade in with the copy (928)");
   assert.ok(f.calls.some((c) => c.name === "sendHideNpcOps" && c.args[0] === true), "NPC menus hidden (928)");
   // The copy of 2776,9848, the minimap off and cutscene_status on.
   const inside = f.player.getLocation();
@@ -361,13 +364,28 @@ test("t854-971: the crate ride: the fade, the copy with no minimap or tabs, the 
   }
   assert.equal(varbit(f, MINIMAP_STATE), 2);
   assert.equal(varbit(f, CUTSCENE_STATUS), 1);
-  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.", "the box is still up after the copy");
+  // A continue in the dark is not taken.
+  await h.continueLine(f);
+  assert.equal(boxText(), "You climb inside the crate and wait.");
+  for (let i = 0; i < 10 && fades().length === 1; i++) {
+    assert.equal(continueText(), "");
+    h.tick(f);
+  }
+  const fadeTicks = f.calls.filter((c) => c.name === "mountSubInterface" && c.args[1] === 174).map((c) => c.tick);
+  assert.equal(fadeTicks[1] - fadeTicks[0], 5, "five ticks of dark");
+  assert.deepEqual(fades().at(-1), [0, 0, 0, 255, 50], "the fade in, five ticks after Yes");
+  assert.equal(continueText(), "Click here to continue", "and the box can be continued");
+  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "And wait...");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "And wait...", "twice before the voices");
   const said = await play(f, null, ["No.", "Yes."], { pace: 1 });
-  assert.deepEqual(said.slice(0, 3), ["StatementDialogue: And wait...",
-    "StatementDialogue: You hear voices outside the crate. Is this your crate, Arhein?",
+  assert.deepEqual(said.slice(0, 2), ["StatementDialogue: You hear voices outside the crate. Is this your crate, Arhein?",
     "StatementDialogue: Yeah, I think so. Pack it aboard soon as you can. I'm on a tight schedule for deliveries!"]);
   assert.ok(said.includes("MENU[Would you like to get back out of the crate?]: Yes.|No."), said.join("\n"));
   assert.ok(said.includes("StatementDialogue: You wait."), said.join("\n"));
+  assert.equal(said.filter((line) => line === "StatementDialogue: And wait...").length, 2, "once in the hold, once after No");
   assert.equal(said.at(-1), "StatementDialogue: You climb out of the crate.");
   assert.deepEqual(at(f), [2778, 3401, 0]);
   assert.deepEqual(fades().slice(-2), [[0, 255, 0, 0, 15], [0, 0, 0, 255, 50]], "the quick fade out, then in with the box (965, 971)");

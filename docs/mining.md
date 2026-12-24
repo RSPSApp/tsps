@@ -402,8 +402,8 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 
 ## Not done
 
-- Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
-  members' area shortens a respawn so far.
+- Runite rocks in the Wilderness: the Wiki disagrees with itself. Runite rocks' info box gives 6 minutes there as in the
+  Mining Guild; its own text, Runite ore and Lava Maze runite mine give 12, which is ours. A recording would settle it.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick

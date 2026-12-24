@@ -9,7 +9,7 @@ h.key = "making_friends_with_my_arm";
 const STATUS = 6528, ROOF = 8412, BY_BOAT = 8413, MY_ARM = 742, BOAT = 21176, LARRY = 828;
 const DONE = ["cold_war", "my_arms_big_adventure", "swan_song"];
 
-before(() => h.setup([[2830, 3698], [2708, 3732]], { definitions: true }));
+before(() => h.setup([[2830, 3698], [2708, 3732], [2855, 3963]], { definitions: true }));
 after(() => h.teardown());
 
 /** The last my2arm_status sent, and the form each My Arm placeholder has at it. */
@@ -60,4 +60,31 @@ test("cancel Larry at the menu and the boat still goes to the iceberg", async (t
   h.ticks(f, 5);
   const at = f.player.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ(), h.stage(f)], [2660, 3989, 1, 20]);
+});
+
+// The cache's Tree at the ledge (33327) shows its rope from my2arm_status 45, and Quest Helper sends the player to Boulder at 45
+// and 46, and to the broken fence from 50.
+test("the tied rope shows on the tree, and Boulder's talk moves the client on to the fence", (t) => {
+  const f = h.actor(t, { stage: 40, at: [2853, 3961, 0], done: DONE });
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { transforms } = CacheDefinitions.getObject(33327);
+  const sent = () => f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === STATUS).at(-1).args[1];
+  const TREE = 33186, ROPED = 33187;
+  h.quest().setStage(f.player, 40);
+  assert.deepEqual([sent(), transforms[sent()]], [40, TREE]);
+  h.quest().setStage(f.player, 41);
+  assert.deepEqual([sent(), transforms[sent()]], [45, ROPED]);
+  h.quest().setStage(f.player, 45);
+  assert.equal(sent(), 50);
+});
+
+test("a player back on the shore climbs by the rope already tied, and without one it is still wanted", async (t) => {
+  const f = h.actor(t, { stage: 41, at: [2855, 3964, 0], done: DONE });
+  const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+  const ROPE_TRAIL = 33328;
+  await h.clickObject(f, ROPE_TRAIL, [2854, 3962]);
+  assert.deepEqual(at(), [2855, 3964, 0], "no rope on the tree yet");
+  f.player.setAttribute("making-friends-with-my-arm:rope-tied", true);
+  await h.clickObject(f, ROPE_TRAIL, [2854, 3962]);
+  assert.deepEqual(at(), [2853, 3961, 0]);
 });

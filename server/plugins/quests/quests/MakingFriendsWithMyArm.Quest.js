@@ -323,9 +323,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_COMPLETE = 200;
   // What the client is sent where OSRS's value is not the stage's own. 5 is still the talk with Burntmeat, 10 My Arm on the roof,
   // 20 Larry, 25 Larry again, 30 his boat: the cache stands My Arm on the roof (8412) for 5-24 and by the boat (8413) for 25-34.
-  // Snowflake stands by her mother from 80, not 76.
+  // The cache's Tree by the ledge (33327) shows the rope from 45, where Quest Helper sends the player to Boulder; it has the broken
+  // fence from 50. Snowflake stands by her mother from 80, not 76.
   const SENT_STAGES = Object.freeze({
-    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30, [STAGE_MINED]: 80,
+    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30,
+    [STAGE_ROPED]: 45, [STAGE_BOULDER]: 50, [STAGE_MINED]: 80,
   });
 
   // Persisted sub-state.
@@ -966,7 +968,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   /** The cliff path in either direction: the far end of the climb from where the player stands. */
   function climbCliff(event) {
     const { player, objectId } = event;
-    if (!CLIFF_CLIMBS.has(objectId) || quest.getStage(player) < STAGE_MINED) return false;
+    // The rope stays on the tree: a player who came back to the shore climbs by it again.
+    const roped = ropeTied(player) && (objectId === ROPETRAIL_MULTI_OBJECT_ID || objectId === ROPE_TREE_MULTI_OBJECT_ID);
+    if (!CLIFF_CLIMBS.has(objectId) || (quest.getStage(player) < STAGE_MINED && !roped)) return false;
     event.handled = true;
     const [near, far] = CLIFF_CLIMBS.get(objectId);
     const at = player.getLocation();

@@ -24,8 +24,7 @@ const ASK_FOR_CROWN = "Can I have a flower crown?";
 const HANDS_OVER_BOTH = "Gilbert hands you a flower crown and rainbow scarf.";
 const HANDS_OVER_CROWN = "Gilbert hands you a rainbow flower crown.";
 /**
- * Ticks 1762-1767. The Wiki's page only says "same as above" here. Ours: the player asks aloud first, as with every
- * other question on that page.
+ * Ticks 1762-1767. The Wiki's page only says "same as above" here. The player asks aloud first.
  */
 const CROWN_AND_SCARF = [
   { player: ASK_FOR_CROWN },
@@ -93,10 +92,11 @@ module.exports = function registerGilbert(api, { unlockAtDiango, owns, stored, g
     const { player } = event;
     if (event.kind === "message" && event.text === HANDS_OVER_BOTH) {
       event.handled = true;
+      // The scarf first, in the lines and in the box (tick 1764).
       // Ours: a player who already has the scarf gets the crown, with the Wiki's box for the crown alone.
       const crownOnly = owns(player, SCARF);
-      if (give(player, [FLOWER_CROWN, SCARF], true) !== "given") event.end = true;
-      else event.box = { items: (crownOnly ? [FLOWER_CROWN] : [FLOWER_CROWN, SCARF]).map(itemId) };
+      if (give(player, [SCARF, FLOWER_CROWN], true) !== "given") event.end = true;
+      else event.box = { items: (crownOnly ? [FLOWER_CROWN] : [SCARF, FLOWER_CROWN]).map(itemId) };
       if (crownOnly) event.text = HANDS_OVER_CROWN;
       return;
     }

@@ -140,9 +140,9 @@ Gilbert's or of the banana hat.
     `You've unlocked a holiday item: <col=ef1020>Rainbow cape</col> - collect it from Diango.` It happens as "Absolutely! ..." is
     continued and the item menu opens (240/911378, ticks 1776-1778: crown shirt, cape, love crossbow, poet's jacket, jumper). That
     player already had the crown and scarf, so their place after those is our choice.
-  - **"Can I have a flower crown?"** gives the crown and the scarf, with `You've received a holiday item: ` and the name for each,
-    and a box showing both (240/911378, ticks 1762-1767). Ours: the player says the question aloud first, as with the
-    page's other questions; a player who has the scarf gets the crown alone; and one who lost the crown can ask again.
+  - **"Can I have a flower crown?"** gives the scarf and the crown, in that order, with `You've received a holiday item: ` and the name for
+    each, and a box showing both (240/911378, ticks 1762-1767). The player says the question aloud first. Ours: a player who has
+    the scarf gets the crown alone; and one who lost the crown can ask again.
   - **Ours, as no recording found shows them:** without room he gives what fits, the rest waits at Diango and the usual full-inventory
     message shows; and an item picked from his menu comes with its box alone, since the menu has just announced it.
 - **Diango offers the banana hat** (`BananaHat.HolidayRewards.js`) before his usual talk until the player takes it, as in his

@@ -7,7 +7,9 @@
 // - Wiki, Wilderness God Wars Dungeon: "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to
 //   any player unless they have equipped at least one item that is devoted to their god. The entire area counts as
 //   the Wilderness." and "The large cavern in which the followers fight is a multi-way combat zone" (rsprox 1463 too).
-// - Wiki, Aviansie: "immune to being directly targeted by melee attacks except for salamanders and halberds".
+// - Wiki, Aviansie: "immune to being directly targeted by melee attacks except for salamanders and halberds". Kree'arra: "This
+//   restriction includes Magic-based special attacks from melee weapons, such as the Voidwaker."
+// - Wiki, Spiritual warrior, ranger and mage, changes of 25 June 2025: Armadyl's "can now be hit with all melee attacks".
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -19,6 +21,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
+const { FightType } = require("../dist/game/content/combat/FightType");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const Common = require("../plugins/bosses/godwars/Common.GodWars");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
@@ -58,6 +61,7 @@ function visitor(t, at, worn = []) {
   t.mock.method(player, "sendMessage", (text) => { messages.push(String(text)); return send(text); });
   PM.emitPlayerLogin({ player, username: player.getUsername() });
   player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 99, false).setCurrentLevel(core.Skill.SLAYER, 99, false);
   player.setAutoRetaliate(false);
   for (const id of worn) player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1));
   AreaManager.process(player);
@@ -176,13 +180,74 @@ test("the cavern is multi-way combat: two followers fight one player", (t) => {
   assert.ok(hunting(), "both at once");
 });
 
-test("an aviansie there can't be hit in melee, but a halberd reaches it", (t) => {
-  const { player, messages } = visitor(t, CAVERN);
-  const { id } = FOLLOWERS.find((spawn) => Common.factionForNpc(spawn.id).key === "armadyl");
-  const npc = api.spawnNpc({ id, x: CAVERN[0] - 1, y: CAVERN[1], z: 0, wanderRadius: 0 });
+/** Armadyl's, by name (cache): who flies, and the three kinds that don't (Wiki, each page's changes, 25 June 2025). */
+const FLYING = [3162, 3163, 3164, 3165, 3169, 3170, 3171, 3172, 3173, 3174, 3175, 3176, 3177, 3178, 3179, 3180, 3181, 3182, 3183];
+const GROUNDED = [3166, 3167, 3168];
+const TOO_HIGH = (name) => `${name} is flying too high for you to attack using melee.`;
+const PLACES = [["the Wilderness cavern", CAVERN], ["the main dungeon", MAIN]];
+
+/** Whether the player may hit the monster with what they hold, and what the refusal says. */
+function meleeAt(t, id, at, weapon, { special = false, tar } = {}) {
+  const { player, messages } = visitor(t, at, [core.ItemIdentifiers[weapon]]);
+  const npc = api.spawnNpc({ id, x: at[0] - 1, y: at[1], z: at[2], wanderRadius: 0 });
+  if (special) {
+    player.setSpecialPercentage(100);
+    player.setSpecialActivated(true);
+  }
+  if (tar) {
+    player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.ItemIdentifiers[tar], 10));
+    player.setFightType(FightType.SALAMANDER_SCORCH);
+  }
+  const method = CombatFactory.getMethod(player);
+  assert.equal(method.type(), core.CombatType.MELEE, weapon);
+  const allowed = CombatFactory.canAttack(player, method, npc) === CanAttackResponse.CAN_ATTACK;
+  api.removeNpc(npc);
+  return { allowed, name: npc.getCurrentDefinition().getName(), lines: messages.filter((text) => /flying/.test(text)) };
+}
+
+for (const [place, at] of PLACES) {
+  test(`${place}: Armadyl's flying monsters can't be hit in melee, his spiritual ones can`, (t) => {
+    for (const id of FLYING) {
+      const { allowed, name, lines } = meleeAt(t, id, at, "ABYSSAL_WHIP");
+      assert.equal(allowed, false, `${id} ${name}`);
+      assert.deepEqual(lines, [TOO_HIGH(id >= 3169 ? "The Aviansie" : name)], `${id}`);
+    }
+    for (const id of GROUNDED) {
+      const { allowed, name, lines } = meleeAt(t, id, at, "ABYSSAL_WHIP");
+      assert.match(name, /^Spiritual (warrior|ranger|mage)$/);
+      assert.deepEqual([allowed, lines], [true, []], `${id} ${name}`);
+    }
+  });
+
+  test(`${place}: halberds and salamanders reach a flying monster; the Voidwaker's special doesn't`, (t) => {
+    for (const [weapon, tar] of [["RUNE_HALBERD"], ["BLACK_SALAMANDER", "HARRALANDER_TAR"], ["SWAMP_LIZARD", "GUAM_TAR"]]) {
+      assert.deepEqual(meleeAt(t, 3169, at, weapon, { tar }), { allowed: true, name: "Aviansie", lines: [] }, weapon);
+    }
+    for (const id of [3162, 3169]) assert.equal(meleeAt(t, id, at, "VOIDWAKER", { special: true }).allowed, false, `${id}`);
+    assert.equal(meleeAt(t, 3166, at, "VOIDWAKER", { special: true }).allowed, true);
+  });
+}
+
+/** Attack clicks with a whip, one a tick, at the monster on its own spawn tile in the cavern. */
+function clicks(t, find, count) {
+  const { id, x, y } = FOLLOWERS.find(({ id }) => find.includes(id));
+  const npc = api.spawnNpc({ id, x, y, z: 0, wanderRadius: 0 });
   t.after(() => api.removeNpc(npc));
-  assert.notEqual(CombatFactory.canAttack(player, CombatFactory.getMethod(player), npc), CanAttackResponse.CAN_ATTACK);
-  assert.ok(messages.some((text) => /flying too high/.test(text)), messages.join(" | "));
-  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_HALBERD, 1));
-  assert.equal(CombatFactory.canAttack(player, CombatFactory.getMethod(player), npc), CanAttackResponse.CAN_ATTACK);
+  const { player, messages } = visitor(t, beside(x, y, 0, npc.getSize()), [core.ItemIdentifiers.ABYSSAL_WHIP]);
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
+  const full = npc.getHitpoints();
+  for (let i = 0; i < count && npc.getHitpoints() === full; i++) {
+    player.getCombat().attack(npc);
+    player.setHitpoints(99);
+    core.World.process();
+  }
+  return { wounded: npc.getHitpoints() < full, messages };
+}
+
+test("a whip wounds each of Armadyl's spiritual monsters in the cavern", (t) => {
+  for (const id of GROUNDED) assert.deepEqual(clicks(t, [id], 200), { wounded: true, messages: [] }, `${id}`);
+});
+
+test("an aviansie in the cavern refuses each click with one line", (t) => {
+  assert.deepEqual(clicks(t, FLYING, 3), { wounded: false, messages: Array(3).fill(TOO_HIGH("The Aviansie")) });
 });

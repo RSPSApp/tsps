@@ -12,7 +12,7 @@ The God Wars Dungeon and its four generals (General Graardor, Kree'arra, Command
 | `Wilderness.GodWars.js` | The Wilderness God Wars Dungeon's cavern as an Area of its own: the followers' aggression on top of the Wilderness's rules. |
 | `Chambers.GodWars.js` | The boss doors, the private chambers and the altars. |
 | `Crossings.GodWars.js` | The way into each stronghold. |
-| `Combat.GodWars.js` | Attacks built from captured specs, the chamber's "attack on sight", Armadyl's melee rule. |
+| `Combat.GodWars.js` | Attacks built from captured specs, the chamber's "attack on sight", the flying monsters' melee rule. |
 | `Bandos/Armadyl/Saradomin/Zamorak.GodWars.js` | Each general's and bodyguards' attacks. |
 | `CombatAchievements.GodWars.js` | The generals' Combat Achievements that the fight decides. |
 
@@ -37,7 +37,15 @@ A chamber is a scripted public arena, so `Combat.engage` gives its general and b
 
 ### The Wilderness dungeon
 
-The followers of the Wilderness God Wars Dungeon attack by the same rule (`Common.followerAggression`): "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to any player unless they have equipped at least one item that is devoted to their god. The entire area counts as the Wilderness." ([Wiki](https://oldschool.runescape.wiki/w/Wilderness_God_Wars_Dungeon)). Its large cavern (3008-3071, 10112-10175, plane 0) is an area of its own that runs the Wilderness plugin's rules (`wilderness:rules`) for everything else. It is multi-way combat (Wiki; rsprox 1463 has the multi-way varbit 4605 on there), and Armadyl's followers can't be hit in melee without a halberd or salamander, as in the main dungeon. It isn't part of the main dungeon: no essence, overlay or `godwars:kill`.
+The followers of the Wilderness God Wars Dungeon attack by the same rule (`Common.followerAggression`): "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to any player unless they have equipped at least one item that is devoted to their god. The entire area counts as the Wilderness." ([Wiki](https://oldschool.runescape.wiki/w/Wilderness_God_Wars_Dungeon)). Its large cavern (3008-3071, 10112-10175, plane 0) is an area of its own that runs the Wilderness plugin's rules (`wilderness:rules`) for everything else. It is multi-way combat (Wiki; rsprox 1463 has the multi-way varbit 4605 on there), and the aviansies can't be hit in melee without a halberd or salamander, as in the main dungeon ("Flying monsters" below). It isn't part of the main dungeon: no essence, overlay or `godwars:kill`.
+
+### Flying monsters
+
+Kree'arra, his three bodyguards and the aviansies fly (`flying` in the data file; the Wiki's "flying" attribute, 94 in the cache's param 50). In melee only a halberd or a salamander reaches them, the swamp lizard included, in both dungeons (`Combat.deniesMelee`). That goes for a special attack that deals magic damage too, as the Voidwaker's ([Kree'arra](https://oldschool.runescape.wiki/w/Kree%27arra)). Armadyl's spiritual warriors, rangers and mages don't fly (attribute 89, spectral): each one's Wiki page says, under its changes of 25 June 2025, that they "can now be hit with all melee attacks".
+
+The refusal is "The Aviansie is flying too high for you to attack using melee." (rsprox 227/910288, and the Wiki's [Aviansie](https://oldschool.runescape.wiki/w/Aviansie)). Kree'arra and his bodyguards have names of their own, so theirs has no "The". This page always gave "Kree'arra is flying ..." as captured, but not where; Dawn's shows it too ("Dawn is flying too high for you to attack using melee.", rsprox 1863 t11392). By April 2026 Dawn's line had become "It's flying too high to hit using melee." (rsprox 1143, revision 237); no recording found shows an aviansie's since.
+
+Not done: the Wiki says the Eldritch nightmare staff's special reaches a flying monster only with an autocast spell chosen, and that a refused melee attack makes an aviansie attack the player.
 
 ### God items
 
@@ -110,7 +118,7 @@ Animations, spot animations, projectiles and sounds are from the captures. Proje
 | General Graardor | 2/3 melee (7018, sound 3871, 60); 1/3 a ground slam (7021, spot 1203, projectile 1202) on everyone in the chamber, 15-35, only in melee range (Wiki). |
 | Sergeants | Strongstack melee (6154, sound 469); Steelwill magic (7071, spot 1216, projectile 1217, sound 3868); Grimspike ranged (7073, spot 1219, projectile 1220, sound 3841). |
 | Kree'arra | One animation (6980, sound 3870) throwing a ranged tornado (1199, 69) or a magic blast (1200, 21, against Ranged defence) at everyone in the chamber; the captures show them equally often. |
-| Flock | Skree magic (6955, spot 1194, projectile 1201, impact 1195); Geerin ranged (6956, projectile 1192); Kilisa melee (6957). Melee only reaches Armadyl's followers with a halberd or salamander: "Kree'arra is flying too high for you to attack using melee." (captured wording). |
+| Flock | Skree magic (6955, spot 1194, projectile 1201, impact 1195); Geerin ranged (6956, projectile 1192); Kilisa melee (6957). Melee only reaches them with a halberd or salamander: see "Flying monsters" below. |
 | Commander Zilyana | Melee range only; half melee (6967, sound 2503, 27), half a magic strike (6970, sound 3856, target spot 1221) for 10-20 (Wiki). |
 | Her bodyguards | Starlight melee (6376, sound 3888); Growler magic (7037, spot 1182, projectile 1183); Bree ranged (7026, spot 1185, projectile 1190). |
 | K'ril Tsutsaroth | 2/3 melee (6948, sound 3866, 46), 1/3 magic (6950, spot 1224, projectile 1225, 10-30). Against Protect from Melee, one melee attack in nine is "YARRRRRRR!": 35-49 through the prayer, half the Prayer points drained (Wiki). |

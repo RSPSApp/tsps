@@ -19,12 +19,17 @@ const QUEST_COMPLETE_VARBIT = 451;
 const QUEST_COMPLETE = 2;
 /**
  * tog_juna_stories. Live sets it 0 -> 1 when Juna's first introduction ends ("Then you can drink of
- * the power of balance ...", rsprox local 1001964 tick 19407, 1002071 tick 5719), and every
- * recorded login after the quest sends 1 or 2. Ours: the count of her own stories she has told
- * rides on it, never below 1 once she has introduced herself.
+ * the power of balance ...", rsprox local 1001964 tick 19407, 1002071 tick 5719), and 1 -> 3 as her story of the
+ * light creatures begins (effb0007 t20358). Every recorded login after the quest sends 1 or 2. Inferred: it is one
+ * more than the last of her stories heard, in the order the Wiki gives them (the Tears, the light creatures, the
+ * cave goblins), so 2 and 4 are ours.
  */
 const STORIES_VARBIT = 452;
+/** How many of them the player has heard, 0-3. */
 const STORIES_ATTRIBUTE = "tears-of-guthix:stories";
+const LIGHT_CREATURES_TOLD = 2;
+const GOBLINS_TOLD = 3;
+const LIGHT_CREATURES_LINE = "I will tell you the story of the light-creatures.";
 /** Juna has introduced herself, so her opening menu shows (the first Talk-to goes straight to "A story?"). */
 const INTRO_ATTRIBUTE = "tears-of-guthix:heard-intro";
 /**
@@ -82,7 +87,7 @@ const stories = (player) => Number(player.getAttribute(STORIES_ATTRIBUTE)) || 0;
 /** A save from before the flag existed that has started the quest has met her too. */
 const introHeard = (player) => player.getAttribute(INTRO_ATTRIBUTE) === true ||
   require("../../quests/QuestRuntime").getRegisteredQuests().some((quest) => quest.key === "tears_of_guthix" && quest.isStarted(player));
-const storiesVarbit = (player) => Math.max(stories(player), introHeard(player) ? 1 : 0);
+const storiesVarbit = (player) => (introHeard(player) ? stories(player) + 1 : 0);
 
 function questDone(player) {
   return sender(player).getVarbit(QUEST_COMPLETE_VARBIT) >= QUEST_COMPLETE;
@@ -158,11 +163,17 @@ function markIntroHeard(player) {
   sender(player).sendVarbit(STORIES_VARBIT, storiesVarbit(player));
 }
 
+/** Her story of the light creatures is heard, in the quest or after it, as the player continues past its first line. */
+function markLightCreaturesHeard(player) {
+  if (stories(player) < LIGHT_CREATURES_TOLD) setStories(player, LIGHT_CREATURES_TOLD);
+}
+
 function onChoice(event) {
   if (!isJuna(event) || Talk.endsAt(event)) return;
-  const { player, option } = event;
+  const { player, option, playing } = event;
   if (option === OKAY_OPTION) player.setAttribute(VIA_STORY_ATTRIBUTE, false);
-  else if (option === NEW_STORY_OPTION) setStories(player, Math.min(3, stories(player) + 1));
+  // Before the quest the same words get "I have already told you my story"; the light creatures count from their own line.
+  else if (option === NEW_STORY_OPTION && playing?.page !== Talk.QUEST_PAGE && stories(player) >= LIGHT_CREATURES_TOLD) setStories(player, GOBLINS_TOLD);
   else if (option === REMINDERS_ON_OPTION) player.setAttribute(REMINDERS_OFF_ATTRIBUTE, false);
   else if (option === REMINDERS_OFF_OPTION) player.setAttribute(REMINDERS_OFF_ATTRIBUTE, true);
 }
@@ -293,5 +304,7 @@ module.exports = function registerJuna(pluginApi) {
 module.exports.INTRO_ATTRIBUTE = INTRO_ATTRIBUTE;
 module.exports.introHeard = introHeard;
 module.exports.markIntroHeard = markIntroHeard;
+module.exports.markLightCreaturesHeard = markLightCreaturesHeard;
+module.exports.LIGHT_CREATURES_LINE = LIGHT_CREATURES_LINE;
 module.exports.wake = wake;
 module.exports._test = { eligibility, answerCondition, verdictSteps, setApi: (value) => { api = value; junaNpcId = value.core.NpcIdentifiers.JUNA; } };

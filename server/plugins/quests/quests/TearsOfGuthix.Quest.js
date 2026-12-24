@@ -433,14 +433,16 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   }
 
   /**
-   * Juna's lines: her introduction's last line marks it heard, and the quest's last start line
-   * gives the camera back once the player continues past it.
+   * Juna's lines: her introduction's last line marks it heard, so does the first of her story of the light
+   * creatures, and the quest's last start line gives the camera back, each once the player continues past it.
    */
   function handleJunaLine(request) {
     if (request.npcId !== JUNA_NPC_ID) return;
     const { player } = request;
     if (request.text === INTRO_LAST_LINE && !Juna.introHeard(player)) {
       request.after = () => Juna.markIntroHeard(player);
+    } else if (request.text === Juna.LIGHT_CREATURES_LINE) {
+      request.after = () => Juna.markLightCreaturesHeard(player);
     } else if (request.text === LAST_START_LINE) {
       request.after = () => resetCamera(player);
     }

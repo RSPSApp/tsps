@@ -35,6 +35,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   climb, and the dead are carried no further. On the way across, Escape, the run orb, an emote and the side tabs
   do nothing (ours; no public recording breaks any of them off). One who dies on the way and logs out is saved where
   the respawn puts them.
+- **fixed** Juna's story of the light creatures, told in the quest, sends varbit 452 as 3 and is not a new story
+  after it.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after this quest but before
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
@@ -51,14 +53,15 @@ the completion scroll: **local 1001964** (ticks 19326-19683) and **local 1002071
 unless marked; 1002071 agrees except where noted.
 
 Both are on rsprox.com, as [`162a4e1e`](https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19326&to=19525) and
-[`55eb9510`](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5669&to=5868), with five more normal-world runs of the
+[`55eb9510`](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5669&to=5868), with six more normal-world runs of the
 quest: [`38b2f7d2`](https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4139&to=4338) (rev 242), and at rev 243
 [`100229f7`](https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=378&to=577),
 [`117ff6dd`](https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=15941&to=16092) (left before the bowl),
+[`effb0007`](https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20327&to=20598) (2026-12-22, from the climb before the bowl),
 [`97d9f5be`](https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=495&to=694) and
 [`e03768d8`](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13040&to=13239). They agree with the steps below.
 In 100229f7 (t428) and 97d9f5be (t541) the start pan also sends `cam_lookat` 3228,9495 height 500, rates 5/3;
-the other five send none, so ours stays without it.
+the five others that show the start send none, so ours stays without it.
 
 ### Juna
 
@@ -67,6 +70,10 @@ the other five send none, so ours stays without it.
   balance ...") is continued past, varbit 452 `tog_juna_stories` goes 0 -> 1 with the "Okay... /
   What are the Tears of Guthix? / Not now" menu (19407; 1002071 5719). Every recorded post-quest
   login sends 452 as 1 or 2.
+- "But I don't know how to reach the cave!", asked before the bowl, gets her story of the light creatures. As its first
+  line is continued 452 goes 1 -> 3 (`effb0007` t20358). Inferred from those values: 452 is one more than the last of her
+  stories heard (the Tears 2, the light creatures 3, the cave goblins 4), and here one heard in the quest is not offered
+  as new after it. That the 2 and the 4 are sent as those stories begin is ours.
 - "Okay..." then "Start the Tears of Guthix quest?" (Yes. / No.). "Yes." opens a statement box,
   "You tell Juna some stories of your adventures." (messagebox 229, with its continue; 19414), then
   the random story (19420). 1002071's story (Desert Treasure) has Juna's own reply after it.

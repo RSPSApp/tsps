@@ -364,7 +364,7 @@ test("Juna's introduction keeps tog_juna_stories at 1 or more across a relog", (
   assert.equal(varbit(), 1, "login replays it");
   player.setAttribute("tears-of-guthix:stories", 2);
   login({ player });
-  assert.equal(varbit(), 2, "her own stories still count above it");
+  assert.equal(varbit(), 3, "one more than the last of her stories heard (effb0007 t20358)");
 });
 
 test("the walk in and out goes past Juna's tail (3253,9516), never through her body (#8247)", (t) => {

@@ -1,6 +1,7 @@
 // From server/: node --test tests/region-reload-borders.test.cjs (after yarn build).
 // Reloading a region (a map edit, a scene's map put back) clears its clipping, and with it what the objects of the
-// regions next to it put on its border tiles. Those come back, and the region's own clipping is what it was.
+// regions next to it put on its border tiles. Those come back, and the region's own clipping is what it was. An object
+// that is gone after the reload takes its flags off the neighbours' tiles too.
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
 const path = require('node:path');
@@ -49,4 +50,35 @@ test('and the border tiles are not flagged more than before', () => {
     RegionManager.reloadRegion(id);
     for (const [tile, clip] of borderClips(id)) assert.equal(clip & ~before.get(tile), 0, `region ${id}, tile ${tile}`);
   }
+});
+/** The regions around `id` that are loaded, and the clipping of all their tiles. */
+const neighbours = (id) => [-257, -256, -255, -1, 1, 255, 256, 257].map((step) => id + step).filter((next) => RegionManager.getRegionid(next)?.isLoaded());
+const clipsOf = (ids) => new Map(ids.map((id) => [id, Array.from(RegionManager.getRegionid(id).clips ?? [])]));
+/** The tiles whose flags differ, by region: [index, was, is]. */
+const differences = (was, is) => [...was].flatMap(([id, clips]) => clips.flatMap((clip, index) => (clip === is.get(id)[index] ? [] : [[id, index, clip, is.get(id)[index]]])));
+
+test('objects that are gone after a reload leave the neighbours\' tiles, and come back with the map', () => {
+  const { MapRegionReplacementManager } = require('../dist/game/collision/MapRegionReplacementManager');
+  const { CacheMaps } = require('../dist/game/cache/CacheMaps');
+  let cleared = 0;
+  // Two regions around, so that reloading a neighbour loads nothing new beside it.
+  for (const id of REGIONS) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) RegionManager.loadMapFiles(((id >> 8) + dx) * 64, ((id & 0xff) + dy) * 64);
+  for (const id of REGIONS) {
+    const around = neighbours(id);
+    const before = clipsOf(around);
+    MapRegionReplacementManager.replaceMapRegionData(id, CacheMaps.getRegion(id).terrainData, Buffer.from([0]), 'border test');
+    try {
+      assert.equal(RegionManager.reloadRegion(id), true);
+      const emptied = clipsOf(around);
+      cleared += differences(before, emptied).length;
+      // Reloading a neighbour builds its clipping afresh from what stands there and around it.
+      for (const next of around) RegionManager.reloadRegion(next);
+      assert.deepEqual(differences(emptied, clipsOf(around)).slice(0, 5), [], `region ${id} emptied`);
+    } finally {
+      MapRegionReplacementManager.removeMapRegion(id);
+    }
+    RegionManager.reloadRegion(id);
+    assert.deepEqual(differences(before, clipsOf(around)).slice(0, 5), [], `region ${id} back`);
+  }
+  assert.ok(cleared > 0, 'the emptied regions had flagged tiles outside them');
 });

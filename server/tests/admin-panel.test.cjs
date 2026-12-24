@@ -758,7 +758,7 @@ test("the canonical source providers describe all implemented teleport families 
     "Jewellery/Ring of the elements": 4, "Jewellery/Ring of shadows": 5,
     "Jewellery/Drakan's medallion": 4, "Items/Icy basalt": 1, "Items/Stony basalt": 2,
     "Jewellery/Xeric's talisman": 5, "Items/Kharedst's memoirs": 5, "Items/Book of the dead": 5,
-    "Items/Royal seed pod": 1, "Items/Teleport crystal": 1, "Items/Ectophial": 1,
+    "Items/Royal seed pod": 1, "Items/Teleport crystal": 2, "Items/Ectophial": 1,
     "Items/Skull sceptre": 1, "Items/Skull sceptre (i)": 1, "Items/Mythical cape": 1,
     "Items/Calcified moth": 1, "Jewellery/Giantsoul amulet": 3, "Jewellery/Pendant of Ates": 6,
     "Jewellery/Amulet of glory (t)": 4, "Jewellery/Amulet of eternal glory": 4, "Jewellery/Slayer ring (eternal)": 6,
@@ -773,7 +773,7 @@ test("the canonical source providers describe all implemented teleport families 
   place("Jewellery/Drakan's medallion", "Darkmeyer", [3592, 3337, 0]);
   place("Jewellery/Drakan's medallion", "Castle Drakan", [3167, 7707, 0]);
   place("Items/Goblin village sphere", "Goblin Village (Another Slice of H.A.M. route)", [2955, 3507, 0]);
-  place("Items/Teleport crystal", "Lletya", [2352, 3170, 0]);
+  place("Items/Teleport crystal", "Lletya", [2328, 3170, 0]);
   place("Items/Eternal teleport crystal", "Lletya", [2328, 3170, 0]);
   place("Items/Teleport tablets", "Ape atoll teleport", [2770, 9100, 0]);
   place("Items/Teleport tablets", "Varrock teleport: Grand Exchange", [3163, 3478, 0]);

@@ -43,8 +43,8 @@ const IMPACT_HEIGHT = 92;
 const SPLASH_HEIGHT = 124;
 const PROJECTILE = { START: 51, BASE: 46, PER_TILE: 10, START_HEIGHT: 92, END_HEIGHT: 60, ANGLE: 16, PROGRESS: 64 };
 
-const SEAS_LOOK = { name: "Trident of the seas", casting: 1251, projectile: 1252, impact: 1253 }; // slayer_tots_*
-const SWAMP_LOOK = { name: "Trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
+const SEAS_LOOK = { name: "Trident of the seas", called: "the trident of the seas", casting: 1251, projectile: 1252, impact: 1253 }; // slayer_tots_*
+const SWAMP_LOOK = { name: "Trident of the swamp", called: "the trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
 
 let core = null;
 let api = null;
@@ -166,21 +166,10 @@ function chargeUsed(recipe) {
   };
 }
 
-/** Wiki: built-in charges work in safe minigames, but not dangerous PvP. */
-function canAttack(player, target) {
-  if (target?.isPlayer?.() && (core.Wilderness.isIn(player) || core.Wilderness.isIn(target))) {
-    const context = { attacker: player, target, safe: false };
-    api.emitCustomEvent("combat:safe-pvp", context);
-    if (context.safe === true) return true;
-    player.sendMessage("You can't use your trident's built-in spell in dangerous PvP.");
-    return false;
-  }
-  return true;
-}
-
 function staffConfig(recipe) {
   return {
     name: recipe.look.name,
+    called: recipe.look.called,
     chargesKey: TRIDENT_CHARGE_META_KEY,
     maxCharges: recipe.maxCharges,
     pairs: recipe.pairs,
@@ -188,7 +177,6 @@ function staffConfig(recipe) {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     levelRequired: recipe.levelRequired,
-    canAttack,
     spell: look(recipe),
     hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact: impact(recipe),

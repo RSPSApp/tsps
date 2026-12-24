@@ -15,8 +15,10 @@ let core;
 let queued = [];
 /** The next game tick: the tasks due run. */
 const nextTick = () => { const due = queued; queued = []; for (const task of due) task.execute(); };
-/** Answers "<area>:protect", as a worn ward would. */
+/** Answers "swamp-decay:warded" / "chill:protect", as a worn ward or Fire of Dehumidification would. */
 let shielded = false;
+/** Answers "swamp-decay:protect", as Filliman's camp aura does. */
+let campProtected = false;
 
 before(async () => {
   await CachePipeline.initialize();
@@ -26,13 +28,21 @@ before(async () => {
       core,
       onServerStartup: (handler) => { if (handler.name === "defineWards") handler(); },
       onPlayerLogin() {}, onPlayerMapSquareChange() {}, onPlayerLogout() {}, onCustomEvent() {},
-      emitCustomEvent: (name, request) => { request.protected = shielded; },
+      emitCustomEvent: (name, request) => {
+        if (name === SwampDecay.PROTECT_EVENT && campProtected) {
+          request.protected = true;
+          request.player.sendMessage("The aura of Fillimans camp protects you from the swamp.");
+          return;
+        }
+        request.protected = shielded;
+      },
     });
   }
 });
 
 beforeEach(() => {
   shielded = false;
+  campProtected = false;
   queued = [];
   for (const plugin of [SwampDecay, Chill]) plugin._test.timers.clear();
 });
@@ -46,7 +56,8 @@ function fakePlayer(x, y) {
     isRegistered: () => true,
     sounds: [],
     sendMessage: (message) => player.messages.push(message),
-    performGraphic() {}, performAnimation() {},
+    graphics: [],
+    performGraphic: (graphic) => player.graphics.push([graphic.getId(), graphic.getDelay()]), performAnimation() {},
     busy: () => false,
     isLocked: () => player.locked === true,
     hasBlockingInterface: () => player.interfaceOpen,
@@ -243,6 +254,28 @@ test("the timer comes round in Filliman's grotto, and does not start there", () 
   const inside = fakePlayer(3442, 9734);
   decay(inside);
   assert.equal(timers.has(inside), false);
+});
+
+test("with the blessed sickle a running timer goes on, each strike a line instead; Filliman's aura comes first (rsprox.com d3035462 t200, t400, e4757109 t1650, t2033)", () => {
+  const { decay } = SwampDecay._test;
+  const LINE = "The blessed sickle prevents the swamp from decaying you.";
+  const running = fakePlayer(3440, 3340);
+  repeat(100, () => decay(running));
+  running.carried.add(core.ItemIdentifiers.SILVER_SICKLE_B_);
+  repeat(101, () => decay(running));
+  assert.deepEqual(running.messages, [LINE]);
+  repeat(200, () => decay(running));
+  nextTick();
+  assert.deepEqual([running.messages, running.hits, running.sounds, running.graphics], [[LINE, LINE], [], [], [[255, 30], [255, 30]]]);
+  const bridge = fakePlayer(3428, 3331);
+  bridge.carried.add(core.ItemIdentifiers.SILVER_SICKLE_B_);
+  repeat(202, () => decay(bridge));
+  assert.deepEqual(bridge.messages, [LINE], "the bridge starts it with the sickle carried");
+  campProtected = true;
+  const camp = fakePlayer(3428, 3331);
+  camp.carried.add(core.ItemIdentifiers.SILVER_SICKLE_B_);
+  repeat(202, () => decay(camp));
+  assert.deepEqual(camp.messages, ["The aura of Fillimans camp protects you from the swamp."], "Filliman's aura comes before the blessed sickle line (e4757109 t1650)");
 });
 
 test("the cold drains every skill by 1 each ten ticks, never below 1, empties run first and special every time, and hits 1 a tick on", () => {

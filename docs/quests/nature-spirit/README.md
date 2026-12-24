@@ -159,6 +159,8 @@ altar's middle star is always 106.
   4476, 1638 1014-1214). A strike due during a talk or the jump comes the tick it ends
   (b63de824 3309-3317, bf485a95 1773-1801, e4757109 972-1041, 1616-1650, 7be30aa0 7432-7510, f2d78b67 10579-10637, 11188-11207,
   1638 2909-2913), and the next two minutes count from there. The grotto is under the camp's aura too (246a7568 4962, e4757109 1650).
+  With the blessed sickle the timer runs on and each strike is "The blessed sickle prevents the swamp from decaying you." and the shield 255 (1400;
+  d3035462 200, 400, e4757109 2033, f2d78b67 11437).
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,
@@ -192,8 +194,6 @@ nothing picked (80). The not-started line is as before.
 
 ## Not covered
 
-- "The blessed sickle prevents the swamp from decaying you." (1400) and "The swamp decay effect is
-  now over." (1635): their trigger is not clear from one capture.
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
 - Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
 

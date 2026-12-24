@@ -7,9 +7,10 @@
  * effect is over. Coming into the map zone by the southern bridge, from the swamp too, starts it, or starts it again: the
  * strike is 201 ticks on (rsprox 1635 t26-227, 1638 t2108-2309, t4388-4589, rsprox.com f2d78b67 t11236-11437, e4757109
  * t1832-2033). The north gate does so too, for a player who left by teleport, 200 ticks on (rsprox.com bf485a95 t1923,
- * 246a7568 t4476, rsprox 1638 t1014-1214). A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
- * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }:
- * Filliman's camp, the Thousand-dragon ward).
+ * 246a7568 t4476, rsprox 1638 t1014-1214). A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer from
+ * starting (Wiki), but the sickle not by the southern bridge, and a timer runs on with it: each strike is then a line and the
+ * shield instead (rsprox.com d3035462 t200, t400, e4757109 t2033, f2d78b67 t11437). No public recording found shows the Rod's.
+ * Content may protect against a strike ("swamp-decay:protect" { player, protected }: Filliman's camp, the Thousand-dragon ward).
  *
  * A strike due while the player is busy, a chat or a window up or a jump under way, comes the tick that ends (rsprox.com
  * bf485a95 t1773-1801, e4757109 t972-1041, t1616-1650, 7be30aa0 t7432-7510, f2d78b67 t10579-10637, t11188-11207, rsprox 1638
@@ -26,6 +27,8 @@
  */
 const TIMER_TICKS = 200;
 const CLOUD_GRAPHIC = 267;
+/** The druid's shield, as at Filliman's camp. */
+const SHIELD_GRAPHIC = 255;
 const FLINCH_ANIMATION = 8017;
 const EFFECT_DELAY = 30;
 /** The human hit sounds 518-521; rsprox 1635 and 1638 play each of them on a strike. */
@@ -35,6 +38,7 @@ const MIN_DAMAGE = 1;
 const MAX_DAMAGE = 3;
 const PROTECT_EVENT = "swamp-decay:protect";
 const STRIKE_MESSAGE = "The swamp decays you!";
+const SICKLE_MESSAGE = "The blessed sickle prevents the swamp from decaying you.";
 const OVER_MESSAGE = "The swamp decay effect is now over.";
 
 /** The swamp itself (Wiki map: x 3392-3518, y from 3329), south of the Canifis gate (plane 0). */
@@ -49,8 +53,10 @@ const BRIDGE_ZONE = { x: 3424 >> 3, y: 3328 >> 3 };
 
 let core;
 let pluginApi;
-/** Silver sickle (b) and the Rod of Ivandis at any charge. */
-let WARDS = [];
+/** Silver sickle (b). */
+let SICKLE = -1;
+/** The Rod of Ivandis at any charge. */
+let RODS = [];
 
 /** Players standing in one of the decay area's map squares. */
 const nearSwamp = new Set();
@@ -91,8 +97,10 @@ function enteredByBridge(player, location) {
   return entered;
 }
 
+const has = (player, id) => player.getInventory().contains(id) || player.getEquipment().contains(id);
+
 function warded(player) {
-  if (WARDS.some((id) => player.getInventory().contains(id) || player.getEquipment().contains(id))) return true;
+  if (RODS.some((id) => has(player, id))) return true;
   const request = { player, protected: false };
   pluginApi.emitCustomEvent("swamp-decay:warded", request);
   return request.protected === true;
@@ -102,6 +110,11 @@ function strike(player) {
   const request = { player, protected: false };
   pluginApi.emitCustomEvent(PROTECT_EVENT, request);
   if (request.protected) return;
+  if (has(player, SICKLE)) {
+    player.sendMessage(SICKLE_MESSAGE);
+    player.performGraphic(core.Graphic.delayed(SHIELD_GRAPHIC, EFFECT_DELAY));
+    return;
+  }
   player.sendMessage(STRIKE_MESSAGE);
   player.performGraphic(core.Graphic.delayed(CLOUD_GRAPHIC, EFFECT_DELAY));
   player.performAnimation(new core.Animation(FLINCH_ANIMATION, EFFECT_DELAY));
@@ -140,7 +153,7 @@ function decay(player) {
   }
   const state = timers.get(player);
   if (!state) {
-    if (inSwamp(location)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
+    if (inSwamp(location) && !has(player, SICKLE)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
     return;
   }
   if (leftByGate(state, location)) {
@@ -148,7 +161,7 @@ function decay(player) {
     return;
   }
   // Coming in by the gate starts a running timer again too (rsprox.com bf485a95 t1923, 246a7568 t4476).
-  if (enteredByGate(state, location)) {
+  if (enteredByGate(state, location) && !has(player, SICKLE)) {
     timers.set(player, { left: TIMER_TICKS, y: location.getY() });
     return;
   }
@@ -195,7 +208,8 @@ function logout({ player }) {
 
 function defineWards() {
   const { ItemIdentifiers: Items } = core;
-  WARDS = [Items.SILVER_SICKLE_B_, ...Array.from({ length: 10 }, (_, n) => Items[`ROD_OF_IVANDIS_${n + 1}_`])];
+  SICKLE = Items.SILVER_SICKLE_B_;
+  RODS = Array.from({ length: 10 }, (_, n) => Items[`ROD_OF_IVANDIS_${n + 1}_`]);
 }
 
 module.exports = {

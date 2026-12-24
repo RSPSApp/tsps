@@ -25,18 +25,19 @@
  * quest:is-complete; Magic is the transcript's own mind-link condition.
  *
  * Gaps/approximations:
- * - the lock and control-panel numbers are fixed (4; 16 with one slot, 30 with two,
- *   48 with three) rather than randomised. The panel previews inventory slots and
- *   consumes the six discs on activation; the unlocking disc remains in inventory.
- *   Retail unlocking-disc disposition and relog behaviour are not established.
+ * - the first look at the machine, the varbit values and the machine's three forms follow
+ *   docs/quests/eyes-of-glouphrie-stages.md.
+ * - the panels follow docs/quests/eyes-of-glouphrie-panel.md. How live draws the lock's and
+ *   the panel's numbers is not established: here each is the value of discs drawn at random.
  * - all four activation controls validate the complete six-disc puzzle; retail
  *   per-row button behaviour is not established.
  * - Exchanger offers follow the recorded draw (exchangeOffer); the exact retail script is
  *   inferred from 180 recorded exchanges, not read.
- * - the six spies are spawned per player (ownerOnly) when the machine activates, at
- *   fixed tiles; the cute-creature models, the Brimstail-kills-his-creature case and
- *   the entrance re-spawn are not simulated.
- * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only.
+ * - the six creatures follow docs/quests/eyes-of-glouphrie-creatures.md; the
+ *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
+ *   not simulated.
+ * - the cutscenes follow docs/quests/eyes-of-glouphrie-mind-link.md, -battle.md, -banishment.md,
+ *   -sabotage.md and -activation.md.
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -47,6 +48,19 @@
  *   (varbit 2514) are not tracked, and extracting sap from the pine tree is not.
  */
 const Saws = require("../../items/Saws");
+const { createRepair } = require("../eyesofglouphrie/Repair.EyesOfGlouphrie");
+const { createCreatures, CUTE, EVIL, GONE } = require("../eyesofglouphrie/Creatures.EyesOfGlouphrie");
+/**
+ * The chat animation live sends with each line, by speaker and words (one a page where a line takes two): five public
+ * rsprox.com recordings, which agree on every line they share (docs/quests/eyes-of-glouphrie-chat-heads.md).
+ */
+const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
+const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie");
+const { createActivation } = require("../eyesofglouphrie/Activation.EyesOfGlouphrie");
+const { createMindLink } = require("../eyesofglouphrie/MindLink.EyesOfGlouphrie");
+const { createBattle } = require("../eyesofglouphrie/Battle.EyesOfGlouphrie");
+const { createBanishment } = require("../eyesofglouphrie/Banishment.EyesOfGlouphrie");
+const { createStory } = require("../eyesofglouphrie/Story.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -58,6 +72,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "The Eyes of Glouphrie";
+  const BRIMSTAIL_PAGE = "Brimstail"; // what he says when the quest has nothing for the player
   const START_HOOK = "quest:the-eyes-of-glouphrie:start";
 
   const VARP_EYEGLO = 844; // "eyeglo_var1"
@@ -78,6 +93,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const STAGE_OPERATIONAL = 10;
   const STAGE_SPIES_DEFEATED = 11;
   const STAGE_COMPLETE = 12;
+
+  const COMPLETION_JINGLE = 152; // "quest complete 1"
 
   const CONSTRUCTION_REQUIREMENT = 5;
   const MAGIC_REQUIREMENT = 46;
@@ -111,7 +128,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   const MACHINE_MAP_OBJECT_ID = 17282; // Transforms to the locked/broken/fixed machine by varbit 2502.
   const EXCHANGER_MAP_OBJECT_ID = 17283; // Transforms by varbit 2502 alongside the machine.
-  const VARBIT_MACHINE_STATE = 2502; // eyeglo_machine_broken: 0 locked, 1 broken, 2 repaired.
+  const VARBIT_MACHINE_STATE = 2502; // eyeglo_machine_broken: 0 locked (Unlock), 1 broken (Repair), 2 unlocked (Operate).
   const MACHINE_PANEL_OBJECT_ID = ObjectIdentifiers.MACHINE_PANEL; // 17272, Inspect
   const SINGING_BOWL_OBJECT_ID = ObjectIdentifiers.SINGING_BOWL; // 17239, Inspect / Sing-crystal
   const SINGING_BOWL_INSPECT_RANGE = 3;
@@ -151,55 +168,105 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const SMALL_EXCHANGE_DISCS = [null, ItemIdentifiers.RED_CIRCLE, ItemIdentifiers.ORANGE_CIRCLE,
     ItemIdentifiers.RED_TRIANGLE, ItemIdentifiers.GREEN_CIRCLE];
 
-  const UNLOCK_VALUE = 4; // red square
   const OPERATE_SLOTS = [1, 2, 3];
-  const OPERATE_VALUES = [16, 30, 48]; // green square; blue triangle + yellow pentagon; red square + yellow triangle + violet pentagon
+  /** The lock's number, then the panel's three, six bits each as in eyeglo_coin_value_1 to _4; 0 while there are none. */
+  const NUMBERS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.numbers";
+  const NUMBER_VARBITS = [2510, 2511, 2512, 2513];
+  const NUMBER_DISCS = [1, ...OPERATE_SLOTS];
+  const NUMBER_BITS = 6;
+  const NUMBER_MAX = (1 << NUMBER_BITS) - 1;
 
-  /** Only one evil-creature kill per slot needs tracking. */
-  const SPY_SPAWNS = [
-    { id: NpcIdentifiers.EVIL_CREATURE, x: 2406, y: 9817, z: 0 }, // by Brimstail
-    { id: NpcIdentifiers.EVIL_CREATURE_2, x: 2465, y: 3496, z: 0 }, // by King Narnode
-    { id: NpcIdentifiers.EVIL_CREATURE_3, x: 2466, y: 3497, z: 3 }, // top of the Grand Tree
-    { id: NpcIdentifiers.EVIL_CREATURE_4, x: 2413, y: 3528, z: 0 }, // tortoise pen
-    { id: NpcIdentifiers.EVIL_CREATURE_5, x: 2459, y: 3446, z: 0 }, // Stronghold spirit tree
-    { id: NpcIdentifiers.EVIL_CREATURE_6, x: 2461, y: 3386, z: 0 }, // Stronghold entrance
-  ];
+  const creatures = createCreatures(api.core);
 
   const BITS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.bits";
   const BIT_BOWL_SEEN = 1 << 0;
-  const BIT_PANEL_SEEN = 1 << 1;
+  const BIT_MACHINE_SEEN = 1 << 1;
   const BIT_FIXED_DISCS = 1 << 2;
   const BIT_EXTRA_DISCS = 1 << 3;
   const BIT_SPOKE_NARNODE = 1 << 4;
   const BIT_SPOKE_AFTER_ACTIVATION = 1 << 5;
-  const SPY_BITS = SPY_SPAWNS.map((_, index) => 1 << (6 + index));
+  /** One a creature, in the order Creatures.EyesOfGlouphrie.js lists them. */
+  const SPY_BITS = Array.from({ length: creatures.count }, (_, index) => 1 << (6 + index));
+  const VARBIT_ALL_REVEALED = 2503; // varp 844 bit 12: set with the other five creatures
+  /** Hazelmere has linked minds with the player, so his story starts from there if it is broken off. */
+  const BIT_MIND_LINKED = 1 << 12;
 
   // Transcript variant keys used directly by game actions.
   const TRANSCRIPT_INSPECT_BROKEN = "the-anti-illusion-machine-inspecting-the-broken-machine";
   const TRANSCRIPT_INSPECT_BROKEN_AGAIN = "the-anti-illusion-machine-inspecting-the-broken-machine-again";
   const TRANSCRIPT_MAKE_GLUE = "the-anti-illusion-machine-making-magic-glue";
-  const TRANSCRIPT_REPAIRING = "the-anti-illusion-machine-repairing-the-machine";
   const TRANSCRIPT_PANEL = "the-anti-illusion-machine-inspecting-the-machine-panel";
   const TRANSCRIPT_NOT_OPERATIONAL = "the-anti-illusion-machine-using-the-machine-attempting-to-activate-the-machine-without-the-correct-discs";
   const TRANSCRIPT_ALREADY_WORKING = "the-anti-illusion-machine-attempting-to-operate-the-machine-after-it-activates";
   const TRANSCRIPT_WRONG_UNLOCK = "the-anti-illusion-machine-using-the-machine-attempting-to-unlock-the-machine-without-the-correct-disc";
   const TRANSCRIPT_UNLOCKED_PANEL = "the-anti-illusion-machine-using-the-machine-unlocking-the-machine-s-front-panel";
   const TRANSCRIPT_EXCHANGER_NO_DISC = "the-anti-illusion-machine-using-the-machine-attempting-to-accept-an-exchange-without-a-disc-in-the-exchanger";
-  const TRANSCRIPT_ACTIVATION = "the-anti-illusion-machine-unlocking-the-machine";
   const TRANSCRIPT_ALL_SPIES_DEAD = "assassination-killing-all-evil-creatures";
 
   /**
    * Wiki export markers that would end the branch; the conversation continues after
    * them (the Hazelmere magic-level conditions sit behind one).
    */
-  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV", "B-nJgN", "Lhdq1_"]);
+  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV"]);
+
+  const VARIANT_HAZELMERE = "discussion-with-hazelmere-speaking-with-hazelmere";
+  const VARIANT_HAZELMERE_AGAIN = "discussion-with-hazelmere-speaking-with-hazelmere-again-if-his-dialogue-is-interrupted";
+  /** "The mage starts to speak but all you hear is:", in each of his three talks. */
+  const MUMBLE_STEP_IDS = new Set(["hxD1-o", "I65ozU", "n_3cQk"]);
+  /** The transcript's "casts a mind spell on the player's head", in each of them. */
+  const LINK_AGAIN_STEP_ID = "5egMPQ";
+  const MIND_LINK_STEP_IDS = new Set(["llTT30", LINK_AGAIN_STEP_ID, "TaVt6i"]);
+  const STORY_ONCE_LINKED_STEP_ID = "nEEScV";
+  /** Boxes the transcript marks as missing, by the step that marks them. */
+  const MISSING_BOX_IDS = { "B-nJgN": "eyes-of-glouphrie:linked", Lhdq1_: "eyes-of-glouphrie:voice" };
+  const WEIRD = "Weird! How are you doing this Hazelmere?";
+
+  /** The damage is told in boxes, unlike the page's other messages. */
+  const DAMAGE_BOX_STEP_IDS = new Set(["EL4wxK", "RBl2oW", "eWHbkg"]);
+  /** The sixth creature is dead: a box too, where the first five are a message. */
+  const CREATURES_DEAD_STEP_ID = "iK5VWi";
+  const REPAIR_BEGINS = "You start repairing the machine.";
+  const REPAIR_FIXED = "You've fixed it! It seems to be working now, though it does appear to be locked.";
+  const GRIND_ANIMATION = 364; // human_herbing_grind
+  const GRIND_SOUND = 2608; // grind
+  const MIX_SOUND = 2611; // vial_mix
+
+  const VARBIT_IZZIE = 2504; // eyeglo_killed_eye_1: 0 cute, 1 evil, 2 gone
+  const PROGRESS_STARTING = 35; // eyeglo_quest while the machine starts; it is 36 once the scene is over
+  const MACHINE_STARTS = "The machine is now fully operational. Congratulations!";
+
+  /** eyeglo_quest as Hazelmere begins his story, as he comes to Argento, and once Glouphrie is banished. */
+  const PROGRESS_BATTLE_TOLD = 10, PROGRESS_ARGENTO = 11, PROGRESS_BANISHED = 12;
+  /** The lines live counts them on. None is kept, so a login shows the stage's own value again. */
+  const COUNTED_LINES = [["Let us travel back in time", PROGRESS_BATTLE_TOLD], ["There was once a very special Spirit Tree", PROGRESS_ARGENTO],
+    ["So where's this Arposandra place", PROGRESS_BANISHED]];
 
   let quest;
-  const spiesByPlayer = new Map();
+  const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
+  const sabotage = createSabotage(api, {
+    breaks: (player) => player.getPacketSender().sendVarbit(VARBIT_MACHINE_STATE, machineStateForStage(STAGE_SABOTAGED)),
+    finish: (player) => quest.setStage(player, STAGE_SABOTAGED),
+    cut: (player) => syncMachineState(player),
+  });
+  const activation = createActivation(api, { reveals: showIzzie, finish: machineStarted, cut: machineStarted });
+  const mindLink = createMindLink(api);
+  const { battleMap, battle } = createBattle(api);
+  const { argento, council } = createBanishment(api);
+  const story = createStory({ page: PAGE, isNarrator: (npcId) => HAZELMERE_NPC_IDS.has(npcId), scenes: [
+    { begin: "3TpRCR", play: battleMap }, // "A map appears showing armies..."
+    { begin: "_3J5PV", end: "koSQGc", play: battle }, // "A flashback begins..." to its end
+    { begin: "4ZeKMa", end: "0UmpSQ", play: argento }, // "Another flashback about Argento..." to its end
+    { begin: "XoAOGC", end: "wVHN2j", play: council }, // "A final flashback..." to its end
+  ] });
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
   const EXCHANGE_INPUT_SCRIPT = 3797, EXCHANGE_OUTPUT_SCRIPT = 3798;
+  const BACKGROUND_SCRIPT = 917; // toplevel_mainmodal_background
+  const MACHINE_BACKGROUND = [2760198, 0], EXCHANGER_BACKGROUND = [-1, -1];
+  const VARBIT_HAND = 9629; // eyeglo_hand: the skin colour of the hand at the controls
+  const REACH_ANIMATION = 4581; // eyeglo_reaching_for_machine_controls
+  const LEVER_SOUND = 2400, COIN_SOUND = 10, COINS_OUT_SOUND = 2114, UNLOCK_SOUND = 2419;
   const DISC_INVENTORY = 440, INVENTORY_INIT_SCRIPT = 149;
   const SIDE_MODAL_UID = (161 << 16) | 74;
   const DISC_SIDE_UID = DISC_SIDE_INTERFACE << 16;
@@ -230,15 +297,47 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     return (bits(player) & bit) !== 0;
   }
 
-  function needsExtraDiscs(player) {
-    // Until the fixed panel is randomised, low rolls must remain eligible for another bundle.
-    const value = [...DISC_VALUE_BY_ITEM].reduce((total, [id, points]) =>
-      total + player.getInventory().getAmount(id) * points, 0);
-    return value < OPERATE_VALUES.reduce((total, points) => total + points, 0);
+  /** The lock's number and the panel's three. */
+  function numbers(player) {
+    const packed = Number(player.getAttribute(NUMBERS_ATTRIBUTE)) || 0;
+    return NUMBER_VARBITS.map((_, i) => (packed >>> (i * NUMBER_BITS)) & NUMBER_MAX);
+  }
+
+  /** The value of `count` discs drawn from those a player can have, within what the number's varbit holds. */
+  function drawNumber(count) {
+    for (;;) {
+      let total = 0;
+      for (let i = 0; i < count; i++) total += DISC_VALUE_BY_ITEM.get(EXCHANGE_DISCS[api.core.Misc.getRandom(EXCHANGE_DISCS.length - 1)]);
+      if (total <= NUMBER_MAX) return total;
+    }
+  }
+
+  /** Each player's own numbers: drawn as the repair ends, gone with the quest. An older save draws them when it comes in. */
+  function syncNumbers(player, stage) {
+    const wanted = stage >= STAGE_REPAIRED && stage < STAGE_COMPLETE;
+    if (wanted !== numbers(player)[0] > 0) {
+      player.setAttribute(NUMBERS_ATTRIBUTE, wanted
+        ? NUMBER_DISCS.reduce((packed, count, i) => packed | (drawNumber(count) << (i * NUMBER_BITS)), 0) : 0);
+    }
+    numbers(player).forEach((value, i) => player.getPacketSender().sendVarbit(NUMBER_VARBITS[i], value));
   }
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+  }
+
+  /** The bowl and the machine: what Brimstail asks the player to look at. */
+  function lookedAround(player) {
+    return hasBit(player, BIT_BOWL_SEEN) && hasBit(player, BIT_MACHINE_SEEN);
+  }
+
+  /** Marks one of the two as seen; the second one also moves eyeglo_quest from 1 to 2. */
+  function look(player, bit, varbit) {
+    setBit(player, bit);
+    player.getPacketSender().sendVarbit(varbit, 1);
+    if (quest.getStage(player) === STAGE_STARTED) {
+      player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(STAGE_STARTED, player));
+    }
   }
 
   function killCount(player) {
@@ -319,7 +418,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function ensureExtraDiscs(player) {
-    if (hasBit(player, BIT_EXTRA_DISCS) && !needsExtraDiscs(player)) return;
     if (player.getInventory().getFreeSlots() < 3) {
       player.sendMessage("You need three free inventory slots.");
       return;
@@ -421,9 +519,30 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       return { page: PAGE, variant: "discussion-with-hazelmere-talking-to-hazelmere-again-before-going-back-to-brimstail" };
     }
     if (stage >= STAGE_SENT_TO_HAZELMERE) {
-      return { page: PAGE, variant: "discussion-with-hazelmere-speaking-with-hazelmere" };
+      return { page: PAGE, variant: hasBit(player, BIT_MIND_LINKED) ? VARIANT_HAZELMERE_AGAIN : VARIANT_HAZELMERE };
     }
     return null;
+  }
+
+  const VARIANT_DISCS = "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
+  const MORE_DISCS_STEP_ID = "r8Ly0u";
+  const SAW_TALK_STEP_ID = "oVKeof"; // the transcript's own condition for it comes after a branch that ends the talk
+
+  function findStep(steps, id) {
+    for (const step of steps ?? []) {
+      if (step.id === id) return step;
+      const inside = findStep(step.steps, id) ?? findStep(step.options, id);
+      if (inside) return inside;
+    }
+    return undefined;
+  }
+
+  /** After the control panel's talk Brimstail adds the discs of the talk before it, which the transcript leaves out. */
+  function handleMoreDiscs(request) {
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (!request.text.startsWith("There seems to be more than one slot.")) return;
+    request.after = () => startTranscript(api, request.player, request.npcId, PAGE, VARIANT_DISCS,
+      (steps) => findStep(steps, MORE_DISCS_STEP_ID).steps, request.npc);
   }
 
   function brimstailVariant(player) {
@@ -432,21 +551,17 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       return "assassination-talking-to-brimstail-after-killing-all-evil-creatures";
     }
     if (stage >= STAGE_OPERATIONAL) {
-      if (hasBit(player, SPY_BITS[0])) {
-        return "assassination-talking-to-brimstail-after-killing-his-evil-creature";
-      }
-      return hasBit(player, BIT_SPOKE_AFTER_ACTIVATION)
-        ? "assassination-talking-to-brimstail-again"
-        : "assassination-talking-to-brimstail-after-activating-the-machine";
+      // This talk first, whatever became of Izzie: it is what gives the others away.
+      if (!hasBit(player, BIT_SPOKE_AFTER_ACTIVATION)) return "assassination-talking-to-brimstail-after-activating-the-machine";
+      return hasBit(player, SPY_BITS[0])
+        ? "assassination-talking-to-brimstail-after-killing-his-evil-creature"
+        : "assassination-talking-to-brimstail-again";
     }
     if (stage >= STAGE_PANEL_UNLOCKED) {
-      if (needsExtraDiscs(player)) {
-        return "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
-      }
       return "the-anti-illusion-machine-talking-to-brimstail-after-unlocking-the-machine-s-front-panel";
     }
     if (stage >= STAGE_REPAIR_REPORTED) {
-      return "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
+      return VARIANT_DISCS;
     }
     if (stage >= STAGE_REPAIRED) {
       return "the-anti-illusion-machine-after-repairing-the-machine";
@@ -467,7 +582,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       return "investigating-the-next-room-talking-to-brimstail-again-before-going-to-hazelmere";
     }
     if (stage >= STAGE_STARTED) {
-      return hasBit(player, BIT_BOWL_SEEN) && hasBit(player, BIT_PANEL_SEEN)
+      return lookedAround(player)
         ? "investigating-the-next-room-after-looking-at-the-room"
         : "investigating-the-next-room-talking-to-brimstail-again-before-looking-at-the-room";
     }
@@ -523,7 +638,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       case "HXYWYK": // has a bucket of sap
         return held(player, BUCKET_OF_SAP_ITEM_ID);
       case "r8Ly0u": // has not received the three extra discs
-        return !hasBit(player, BIT_EXTRA_DISCS) || needsExtraDiscs(player);
+        return true; // he finds three more each time he is asked (docs/quests/eyes-of-glouphrie-panel.md)
       case "cHfg5Y": // progressed far enough into Monkey Madness I
         return false;
       case "b8Zhn0": // hasn't progressed far enough into Monkey Madness I
@@ -571,28 +686,18 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (!isBrimstail(npcId)) return;
     const choice = normalise(option);
     const stage = quest.getStage(player);
-    if (choice === "ive had a look in the other room now") {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_SENT_TO_HAZELMERE);
-      return;
-    }
-    if (choice === "ive visited hazelmere he told me all sorts of interesting things") {
-      if (stage === STAGE_MET_HAZELMERE) quest.setStage(player, STAGE_SABOTAGED);
+    if (choice === "of course id love to") {
+      if (stage === STAGE_STARTED && lookedAround(player)) quest.setStage(player, STAGE_SENT_TO_HAZELMERE);
       return;
     }
     if (choice === "the machine is broken i suspect sabotage") {
       if (stage === STAGE_SABOTAGED) quest.setStage(player, STAGE_TOLD_TO_INSPECT);
       return;
     }
-    if (choice === "i think ive fixed the machine now") {
-      if (stage === STAGE_REPAIRED) {
-        quest.setStage(player, STAGE_REPAIR_REPORTED);
-        ensureFixedDiscs(player);
-      }
-      return;
-    }
     if (choice === "phew ive got that machine working now what do i need to do now") {
       setBit(player, BIT_SPOKE_AFTER_ACTIVATION);
       player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(stage, player));
+      syncCreatures(player);
     }
   }
 
@@ -602,15 +707,64 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
     if (!meetsStartRequirements(player)) {
       notifyStartRequirements(player);
-      return;
     }
-    quest.setStage(player, STAGE_STARTED);
+  }
+
+  /** The two changes live makes between lines rather than on an answer: the start, and the discs talk's end. */
+  function handleStageLine(request) {
+    const { player } = request;
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (request.text.startsWith("Well, have a careful look around at everything")) {
+      request.before = () => {
+        if (quest.getStage(player) === STAGE_NOT_STARTED && meetsStartRequirements(player)) quest.setStage(player, STAGE_STARTED);
+      };
+    } else if (request.text.startsWith("That's the spirit! This is all good training")) {
+      request.after = () => {
+        if (quest.getStage(player) === STAGE_REPAIRED && hasBit(player, BIT_FIXED_DISCS)) quest.setStage(player, STAGE_REPAIR_REPORTED);
+      };
+    }
+  }
+
+  /** Hazelmere's mind link: its boxes, the scene and where a broken-off story picks up. */
+  function handleMindLink(event) {
+    const { player, stepId } = event;
+    if (!isHazelmere(event.npcId) || event.playing?.page !== PAGE) return;
+    if (MUMBLE_STEP_IDS.has(stepId) || Object.values(MISSING_BOX_IDS).includes(stepId)) {
+      event.handled = true;
+      event.box = { statement: true };
+    } else if (MIND_LINK_STEP_IDS.has(stepId)) {
+      event.handled = true;
+      if (quest.getStage(player) === STAGE_SENT_TO_HAZELMERE && player.getSkillManager().getMaxLevel(Skill.MAGIC) >= MAGIC_REQUIREMENT) {
+        setBit(player, BIT_MIND_LINKED);
+        player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(STAGE_SENT_TO_HAZELMERE, player));
+      }
+      // A story broken off "continues above" (the transcript's jump): from the link on.
+      const story = () => startTranscript(api, player, event.npcId, PAGE, VARIANT_HAZELMERE,
+        (steps) => steps.slice(steps.findIndex((step) => step.id === STORY_ONCE_LINKED_STEP_ID) + 1), event.npc);
+      event.wait = (resume) => mindLink.play(player, event.npc, stepId === LINK_AGAIN_STEP_ID ? story : resume);
+    } else if (MISSING_BOX_IDS[stepId]) {
+      event.handled = true;
+      event.steps = [{ type: "message", id: MISSING_BOX_IDS[stepId], text: stepId === "Lhdq1_" ? mindLink.VOICE : mindLink.LINKED }];
+    }
+  }
+
+  /** What is only thought is in live's colour: all Hazelmere says over the link, and the player once they have the knack. */
+  function colourThought(request) {
+    const { player, step } = request;
+    if (!isHazelmere(request.npcId) || request.playing?.page !== PAGE || !hasBit(player, BIT_MIND_LINKED)) return;
+    const thought = typeof step.player === "string" ? step.player !== WEIRD : typeof step.styled === "string";
+    if (thought) request.text = mindLink.THOUGHT + request.text;
   }
 
   function handleAction(event) {
     const { player, stepId } = event;
     if (CONTINUE_MARKER_STEP_IDS.has(stepId)) {
       event.handled = true;
+      return;
+    }
+    if (DAMAGE_BOX_STEP_IDS.has(stepId) || stepId === CREATURES_DEAD_STEP_ID) {
+      event.handled = true;
+      event.box = { statement: true };
       return;
     }
     if (stepId === "23cJOm") { // Hazelmere gives the violet pentagon
@@ -635,6 +789,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       grantItem(player, CRYSTAL_SAW_SEED_ITEM_ID, 1);
       return;
     }
+    if (stepId === "K-ERv4") { // the seed he has found for them (rsprox.net 310 tick 1536)
+      event.handled = true;
+      event.box = { items: [CRYSTAL_SAW_SEED_ITEM_ID] };
+      return;
+    }
+    if (stepId === "jg4V_v") { // the King's seed, shown before it is given: the scroll's tick hands it over
+      event.handled = true;
+      event.box = { items: [CRYSTAL_SAW_SEED_ITEM_ID] };
+      return;
+    }
     if (stepId === "eSgfmS") { // final "Congratulations" message from King Narnode
       event.handled = true;
       event.end = true;
@@ -642,6 +806,40 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         quest.complete(player);
       }
     }
+  }
+
+  /** The recorded head of a line on this quest's page only: the same words have other heads elsewhere. */
+  function setRecordedHead(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const heads = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker];
+    request.expression = heads?.[step.player ?? step.text] ?? request.expression;
+  }
+
+  /** Brimstail's page of his own: the recorded heads, and what is said of a crystal saw the player carries. */
+  function handleBrimstailPageLine(request) {
+    const { player, step } = request;
+    if (!isBrimstail(request.npcId) || request.playing?.page !== BRIMSTAIL_PAGE) return;
+    request.expression = CHATHEADS.brimstailPage[step.player ?? step.npc] ?? request.expression;
+    if (step.npc === "How are your researches going?" && held(player, CRYSTAL_SAW_ITEM_ID)) {
+      request.after = () => startTranscript(api, player, request.npcId, BRIMSTAIL_PAGE, "standard-dialogue",
+        (steps) => findStep(steps, SAW_TALK_STEP_ID).steps, request.npc);
+    }
+  }
+
+  /** Telling Brimstail the story is a scene of its own, in place of the rest of this talk. */
+  function handleStoryLine(request) {
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (!request.text.startsWith("Right. Well it starts during the Great Migration")) return;
+    if (quest.getStage(request.player) === STAGE_MET_HAZELMERE) request.before = () => sabotage.play(request.player);
+  }
+
+  /** Live counts how far Hazelmere's story has come. */
+  function countStory(request) {
+    const { player, step } = request;
+    if (!isHazelmere(request.npcId) || request.playing?.page !== PAGE || quest.getStage(player) !== STAGE_SENT_TO_HAZELMERE) return;
+    const counted = COUNTED_LINES.find(([words]) => (step.player ?? step.text)?.startsWith(words));
+    if (counted) request.before = () => player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, counted[1]);
   }
 
   /** Fill the wiki's "[player name]" blank in Brimstail's and Hazelmere's lines. */
@@ -657,11 +855,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   // ==========================================================================
 
   function machineStateForStage(stage) {
-    // Completed-login recordings include the quest varbits but omit 2502. Treat its
-    // completed value as the zero/default state until a capture shows a transition;
-    // this is an inference from the login snapshot, not a recorded completion action.
+    // Repairing it takes it back to its locked form; unlocking the panel shows Operate, and completion clears it.
     if (stage >= STAGE_COMPLETE) return 0;
-    if (stage >= STAGE_REPAIRED) return 2;
+    if (stage >= STAGE_PANEL_UNLOCKED) return 2;
+    if (stage >= STAGE_REPAIRED) return 0;
     if (stage >= STAGE_SABOTAGED) return 1;
     return 0;
   }
@@ -671,7 +868,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function handleQuestStageChanged({ player, key, stage }) {
-    if (key === "the_eyes_of_glouphrie") syncMachineState(player, stage);
+    if (key !== "the_eyes_of_glouphrie") return;
+    syncMachineState(player, stage);
+    syncNumbers(player, stage);
+    syncCreatures(player, stage);
   }
 
   function inCave(location) {
@@ -699,26 +899,50 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to repair this machine.`);
       return;
     }
-    if (!hasRepairItems(player)) {
-      const firstInspection = stage < STAGE_INSPECTED;
-      if (firstInspection) quest.setStage(player, STAGE_INSPECTED);
-      playVariant(
-        player,
-        BRIMSTAIL_SPAWN_NPC_ID,
-        firstInspection ? TRANSCRIPT_INSPECT_BROKEN : TRANSCRIPT_INSPECT_BROKEN_AGAIN
-      );
+    // The first click only looks at the damage, whatever is carried.
+    if (stage < STAGE_INSPECTED) {
+      quest.setStage(player, STAGE_INSPECTED);
+      playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_INSPECT_BROKEN);
       return;
     }
-    player.getInventory().deleteNumber(OAK_LOGS_ITEM_ID, 1);
-    player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, 1);
-    player.getInventory().deleteNumber(MAGIC_GLUE_ITEM_ID, 1);
+    if (!hasRepairItems(player)) {
+      playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_INSPECT_BROKEN_AGAIN);
+      return;
+    }
+    repair.start(player);
+  }
+
+  /** The repair's last tick; something dropped meanwhile leaves the machine as it was. */
+  function finishRepair(player) {
+    if (quest.getStage(player) !== STAGE_INSPECTED || !hasRepairItems(player)) return;
+    for (const id of [OAK_LOGS_ITEM_ID, MAPLE_LOGS_ITEM_ID, MAGIC_GLUE_ITEM_ID]) player.getInventory().deleteNumber(id, 1);
     quest.setStage(player, STAGE_REPAIRED);
-    playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_REPAIRING);
+  }
+
+  const MACHINE_LOOK_TEXT = "You look at the machine. It's an impressive piece of work, though it<br>"
+    + "looks like it was made using a strange combination of materials.<br>"
+    + "There seem to be two parts with apparently differing functions. It is<br>"
+    + "made from maple and oak wood with crystal all stuck together with a<br>"
+    + "strange glue. You have no idea how it works or what it does.";
+
+  /** The machine before it is broken: a look, which counts once its box is continued. */
+  function lookAtMachine(player) {
+    const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, MACHINE_LOOK_TEXT))
+      .add(new ActionDialogue(1, { execute: () => {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (quest.getStage(player) >= STAGE_STARTED) look(player, BIT_MACHINE_SEEN, VARBIT_MACHINE_SEEN);
+      } })));
   }
 
   function unlockMachine(event) {
     const { player } = event;
     const stage = quest.getStage(player);
+    if (stage < STAGE_SABOTAGED) {
+      lookAtMachine(player);
+      return;
+    }
     if (stage < STAGE_REPAIRED) {
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_NOT_OPERATIONAL);
       return;
@@ -762,8 +986,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function inspectBowl(event) {
     const { player, objectId } = event;
     if (objectId !== SINGING_BOWL_OBJECT_ID) return false;
-    setBit(player, BIT_BOWL_SEEN);
-    player.getPacketSender().sendVarbit(VARBIT_BOWL_SEEN, 1);
+    look(player, BIT_BOWL_SEEN, VARBIT_BOWL_SEEN);
     // RSProx rev 230 recording 310 t1460 and t1765: a mesbox, with live's line breaks.
     const { DialogueChainBuilder, StatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SINGING_BOWL_INSPECT_TEXT)));
@@ -800,8 +1023,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function inspectPanel(event) {
     const { player, objectId, location } = event;
     if (objectId !== MACHINE_PANEL_OBJECT_ID || !inCave(location)) return false;
-    setBit(player, BIT_PANEL_SEEN);
-    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, 1);
     playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_PANEL);
   }
 
@@ -818,9 +1039,14 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   function renderPanel(player, state) {
     const sender = player.getPacketSender();
+    // The discs alone, less those already in the machine; a cell stays put when its last disc goes in.
     const inventory = player.getInventory().getItems();
-    sender.sendInventory(DISC_INVENTORY, 28, inventory.map((item) => item?.getId?.() >= 0
-      ? { id: item.getId(), amount: item.getAmount() } : null), DISC_SIDE_INTERFACE);
+    const placed = [state.lock, ...state.groups.flat(), ...state.inputs];
+    sender.sendInventory(DISC_INVENTORY, 28, state.side.map((slot) => {
+      const item = inventory[slot];
+      const amount = (item?.getAmount() ?? 0) - placed.filter((entry) => entry?.slot === slot).length;
+      return DISC_VALUE_BY_ITEM.has(item?.getId()) && amount > 0 ? { id: item.getId(), amount } : null;
+    }), DISC_SIDE_INTERFACE);
     sender.sendConfig(856, liveDisc(player, state.selected) ? state.selected.id : -1);
     if (state.group === EXCHANGER_INTERFACE) {
       sender.sendInventory(EXCHANGE_INPUT_INVENTORY, 3, state.inputs.map(({ id }) => ({ id, amount: 1 })), EXCHANGER_INTERFACE);
@@ -829,8 +1055,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       sender.sendClientScript(EXCHANGE_OUTPUT_SCRIPT, ...[8, 9, 10, 11].map((child) => (EXCHANGER_INTERFACE << 16) | child));
       return;
     }
-    sender.sendVarbit(2510, UNLOCK_VALUE);
-    OPERATE_VALUES.forEach((value, i) => sender.sendVarbit(2511 + i, value));
     sender.sendConfig(849, state.lock?.id ?? -1);
     const discs = [state.groups[0][0], state.groups[1][0], state.groups[1][1],
       state.groups[2][0], state.groups[2][1], state.groups[2][2]];
@@ -841,14 +1065,21 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function openMachinePanel(player, group) {
-    const state = { group, selected: null, lock: null, groups: [[], [], []], inputs: [], offer: [] };
+    // `side`: the inventory slot behind each cell of the side panel.
+    const side = player.getInventory().getItems().flatMap((item, slot) => (DISC_VALUE_BY_ITEM.has(item?.getId?.()) ? [slot] : []));
+    const state = { group, side, selected: null, lock: null, groups: [[], [], []], inputs: [], offer: [] };
     puzzleProgress.set(player, state);
     const sender = player.getPacketSender();
+    const { Animation, Appearance } = api.core;
+    player.performAnimation(new Animation(REACH_ANIMATION));
+    if (group === MACHINE_INTERFACE) sender.sendSound(LEVER_SOUND, 1, 0);
+    sender.sendVarbit(VARBIT_HAND, player.getAppearance().getLook()[Appearance.SKIN_COLOUR]);
+    sender.sendClientScript(BACKGROUND_SCRIPT, ...(group === EXCHANGER_INTERFACE ? EXCHANGER_BACKGROUND : MACHINE_BACKGROUND));
     sender.sendInterface(group);
     sender.sendSubInterface(SIDE_MODAL_UID, DISC_SIDE_INTERFACE, 3);
     renderPanel(player, state);
     sender.sendClientScript(INVENTORY_INIT_SCRIPT, DISC_SIDE_UID, DISC_INVENTORY, 4, 7, 0, -1,
-      "Select", "", "", "", "");
+      "Use", "", "", "", "");
     sender.sendInterfaceFlagsRange(DISC_SIDE_UID, 0, 27, 2);
   }
 
@@ -874,7 +1105,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     const group = buttonId >>> 16, child = buttonId & 0xffff;
     if (buttonId === DISC_SIDE_UID) {
       event.handled = true;
-      const selected = { slot, id: itemId };
+      const selected = { slot: state.side[slot], id: itemId };
       if (!liveDisc(player, selected)) return;
       state.selected = selected;
       renderPanel(player, state);
@@ -895,14 +1126,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       if (!liveDisc(player, state.selected)) return;
       state.lock = state.selected;
       state.selected = null;
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (group === LOCK_INTERFACE && child === 12) {
-      if (!liveDisc(player, state.lock) || DISC_VALUE_BY_ITEM.get(state.lock.id) !== UNLOCK_VALUE) {
+      if (!liveDisc(player, state.lock) || DISC_VALUE_BY_ITEM.get(state.lock.id) !== numbers(player)[0]) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_WRONG_UNLOCK);
         return;
       }
-      // The existing quest retains the unlocking disc; retail disposition is unverified.
+      player.getInventory().deleteNumber(state.lock.id, 1);
       puzzleProgress.delete(player);
       player.getPacketSender().sendInterfaceRemoval();
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
       quest.setStage(player, STAGE_PANEL_UNLOCKED);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_UNLOCKED_PANEL);
       return;
@@ -914,6 +1147,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
             player.getInventory().getItems()[state.selected.slot].getAmount()) return;
       state.groups[index].push(state.selected);
       state.selected = null;
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (group === MACHINE_INTERFACE && child === 38) {
       state.groups = [[], [], []];
       state.selected = null;
@@ -922,7 +1156,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       const reserved = new Map();
       for (const entry of entries) reserved.set(entry.slot, (reserved.get(entry.slot) ?? 0) + 1);
       if (state.groups.some((entries, i) => entries.length !== OPERATE_SLOTS[i] ||
-          entries.reduce((total, entry) => total + DISC_VALUE_BY_ITEM.get(entry.id), 0) !== OPERATE_VALUES[i]) ||
+          entries.reduce((total, entry) => total + DISC_VALUE_BY_ITEM.get(entry.id), 0) !== numbers(player)[i + 1]) ||
           entries.some((entry) => !liveDisc(player, entry)) ||
           [...reserved].some(([slot, count]) => player.getInventory().getItems()[slot].getAmount() < count)) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_NOT_OPERATIONAL);
@@ -950,6 +1184,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       puzzleProgress.delete(player);
       inventory.refreshItems();
       player.getPacketSender().sendInterfaceRemoval();
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
       return;
     }
     renderPanel(player, state);
@@ -958,8 +1193,19 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_PANEL_UNLOCKED) return;
     quest.setStage(player, STAGE_OPERATIONAL);
-    ensureSpies(player);
-    playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_ACTIVATION);
+    player.sendMessage(MACHINE_STARTS);
+    player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, PROGRESS_STARTING).sendVarbit(VARBIT_IZZIE, 0);
+    activation.play(player);
+  }
+
+  function showIzzie(player) {
+    player.getPacketSender().sendVarbit(VARBIT_IZZIE, 1);
+  }
+
+  /** The scene is over, seen or not: the discs are paid and the machine works from the moment it starts. */
+  function machineStarted(player) {
+    showIzzie(player);
+    player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(quest.getStage(player), player));
   }
 
   /**
@@ -1002,7 +1248,12 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       state.inputs.push(state.selected);
       state.selected = null;
       state.offer = [];
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (child === 15) {
+      if (state.inputs.length) {
+        player.sendMessage("The discs you put into the slot, clunk out into your hand.");
+        player.getPacketSender().sendSound(COINS_OUT_SOUND, 1, 0);
+      }
       state.inputs = [];
       state.offer = [];
       state.selected = null;
@@ -1011,6 +1262,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_EXCHANGER_NO_DISC);
         return;
       }
+      player.sendMessage("You hear the machine make some whirring noises.");
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
       state.offer = exchangeOffer(state.inputs);
     } else if (child === 17) {
       if (!state.offer.length || !state.inputs.length) return;
@@ -1035,12 +1288,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         next.add(item, false);
       }
       inventory.setItems(next.getItems());
-      state.inputs = [];
-      state.offer = [];
-      state.selected = null;
       inventory.refreshItems();
-      // This transcript message must not close the native interface between exchanges.
+      puzzleProgress.delete(player);
+      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage("The discs shown in the window clunk out of the machine into your hands.");
+      player.sendMessage("");
+      player.getPacketSender().sendSound(COINS_OUT_SOUND, 1, 0);
+      return;
     }
     renderPanel(player, state);
   }
@@ -1062,6 +1316,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
   }
 
+  /** The product takes its ingredient's slot, once that is empty. */
+  function intoSlot(inventory, slot, itemId) {
+    if (inventory.getAmount(itemId) > 0 || (inventory.getItems()[slot]?.getId() ?? -1) > 0) {
+      inventory.adds(itemId, 1);
+      return;
+    }
+    inventory.setItem(slot, new api.core.Item(itemId, 1));
+    inventory.refreshItems();
+  }
+
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const ids = new Set([usedItemId, usedWithItemId]);
@@ -1074,14 +1338,18 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         return;
       }
       inventory.deleteNumber(MUD_RUNE_ITEM_ID, 1);
-      inventory.adds(GROUND_MUD_RUNES_ITEM_ID, 1);
+      intoSlot(inventory, usedItemId === MUD_RUNE_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, GROUND_MUD_RUNES_ITEM_ID);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the mud runes into a powder.");
+      player.performAnimation(new api.core.Animation(GRIND_ANIMATION));
+      player.getPacketSender().sendSound(GRIND_SOUND, 1, 0);
       return;
     }
     if (ids.has(GROUND_MUD_RUNES_ITEM_ID) && ids.has(BUCKET_OF_SAP_ITEM_ID)) {
       event.handled = true;
       player.getInventory().deleteNumber(GROUND_MUD_RUNES_ITEM_ID, 1);
       player.getInventory().deleteNumber(BUCKET_OF_SAP_ITEM_ID, 1);
-      player.getInventory().adds(MAGIC_GLUE_ITEM_ID, 1);
+      intoSlot(player.getInventory(), usedItemId === BUCKET_OF_SAP_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, MAGIC_GLUE_ITEM_ID);
+      player.getPacketSender().sendSound(MIX_SOUND, 1, 0);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_MAKE_GLUE);
     }
   }
@@ -1090,61 +1358,28 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   // Spies
   // ==========================================================================
 
-  function ensureSpies(player) {
-    let entries = spiesByPlayer.get(player);
-    if (!entries) {
-      entries = [];
-      spiesByPlayer.set(player, entries);
-    }
-    SPY_SPAWNS.forEach((spot, index) => {
-      if (hasBit(player, SPY_BITS[index])) return;
-      if (entries.some((entry) => entry.index === index)) return;
-      const npc = api.spawnNpc({
-        id: spot.id,
-        x: spot.x,
-        y: spot.y,
-        z: spot.z,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) entries.push({ index, npc });
-    });
+  /** Izzie turns evil with the machine, the other five with Brimstail's talk about them; a killed one is gone. */
+  function syncCreatures(player, stage = quest.getStage(player)) {
+    const spoken = hasBit(player, BIT_SPOKE_AFTER_ACTIVATION);
+    creatures.sync(player, SPY_BITS.map((bit, index) => {
+      if (stage < STAGE_OPERATIONAL) return CUTE;
+      if (stage >= STAGE_SPIES_DEFEATED || hasBit(player, bit)) return GONE;
+      return index === 0 || spoken ? EVIL : CUTE;
+    }));
+    player.getPacketSender().sendVarbit(VARBIT_ALL_REVEALED, stage >= STAGE_OPERATIONAL && spoken ? 1 : 0);
   }
 
-  function despawnSpies(player) {
-    const entries = spiesByPlayer.get(player);
-    if (!entries) return;
-    spiesByPlayer.delete(player);
-    for (const entry of entries) api.removeNpc(entry.npc);
-  }
-
-  function handleNpcDeath(event) {
-    const { npc, killer } = event;
-    let owner = null;
-    if (killer?.isPlayer?.() && spiesByPlayer.get(killer)?.some((entry) => entry.npc === npc)) {
-      owner = killer;
-    } else if (npc?.getOwner?.()?.isPlayer?.()) {
-      owner = npc.getOwner();
-    }
-    if (!owner) return;
-    const entries = spiesByPlayer.get(owner);
-    if (!entries) return;
-    const position = entries.findIndex((entry) => entry.npc === npc);
-    if (position === -1) return;
-    const [{ index }] = entries.splice(position, 1);
-    const bit = SPY_BITS[index];
-    if (hasBit(owner, bit)) return;
-    setBit(owner, bit);
-    const count = killCount(owner);
-    if (count >= SPY_SPAWNS.length) {
-      if (quest.getStage(owner) >= STAGE_OPERATIONAL && !quest.isComplete(owner)) {
-        quest.setStage(owner, STAGE_SPIES_DEFEATED);
-        playVariant(owner, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_ALL_SPIES_DEAD);
-      }
+  function handleNpcDeath({ npc, killer }) {
+    if (!killer?.isPlayer?.() || !creatures.isEvilTo(killer, npc) || quest.getStage(killer) !== STAGE_OPERATIONAL) return;
+    setBit(killer, SPY_BITS[creatures.indexOf(npc)]);
+    syncCreatures(killer);
+    const count = killCount(killer);
+    if (count >= creatures.count) {
+      quest.setStage(killer, STAGE_SPIES_DEFEATED);
+      playVariant(killer, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_ALL_SPIES_DEAD);
       return;
     }
-    owner.sendMessage(`I've killed ${count} spying creatures so far, maybe there are more to find...`);
+    killer.sendMessage(`I've killed ${count} spying creatures so far, maybe there are more to find...`);
   }
 
   // ==========================================================================
@@ -1154,24 +1389,24 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     syncMachineState(player);
+    syncNumbers(player, quest.getStage(player));
+    syncCreatures(player);
     player.getPacketSender().sendVarbit(VARBIT_BOWL_SEEN, hasBit(player, BIT_BOWL_SEEN) ? 1 : 0);
-    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, hasBit(player, BIT_PANEL_SEEN) ? 1 : 0);
-    if (quest.getStage(player) >= STAGE_OPERATIONAL && !quest.isComplete(player)) {
-      ensureSpies(player);
-    }
+    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, hasBit(player, BIT_MACHINE_SEEN) ? 1 : 0);
   }
 
   function handleLogout({ player }) {
     puzzleProgress.delete(player);
-    despawnSpies(player);
   }
 
-  // QH 06da90's eyeglo_quest phases; cache DB completes at 60.
-  // Activation (36) and Brimstail's follow-up (40) share one durable stage plus its saved flag.
+  // eyeglo_quest as the recordings step it (docs/quests/eyes-of-glouphrie-stages.md); cache DB completes at 60.
+  // The look around (2), and activation (36) and Brimstail's follow-up (40), share a durable stage plus saved flags.
   function nativeProgress(stage, player) {
     stage |= 0;
+    if (stage === STAGE_STARTED && lookedAround(player)) return 2;
+    if (stage === STAGE_SENT_TO_HAZELMERE && hasBit(player, BIT_MIND_LINKED)) return 9;
     if (stage === STAGE_OPERATIONAL && hasBit(player, BIT_SPOKE_AFTER_ACTIVATION)) return 40;
-    const phases = [0, 1, 5, 15, 20, 20, 20, 25, 27, 35, 36, 50, 60];
+    const phases = [0, 1, 5, 15, 20, 20, 23, 25, 27, 30, 36, 50, 60];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
   }
 
@@ -1186,32 +1421,49 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 12000, label: "Magic" },
-      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 6000, label: "Runecraft" },
+      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 250, label: "Construction" },
     ],
     rewardItemId: CRYSTAL_SAW_SEED_ITEM_ID,
-    rewardItemLabel: "Crystal saw seed",
+    rewardItemLabel: "A Crystal Seed",
+    // The scroll as four public rsprox.com recordings show it (docs/quests/eyes-of-glouphrie-scroll.md).
+    scrollItemId: ItemIdentifiers.INDIGO_PENTAGON, // 9620
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
 
   api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(NUMBERS_ATTRIBUTE, 0);
 
   api.onNpcInteraction("Brimstail", { "Talk-to": talkToBrimstail });
   api.onNpcInteraction("King Narnode Shareen", { "Talk-to": talkToNarnode });
   api.onNpcDialogueVariant(selectHazelmereVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:line", countStory);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", handleStageLine);
+  api.onCustomEvent("npc-dialogue:line", handleMoreDiscs);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
+  api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
+  api.onCustomEvent("npc-dialogue:line", handleStoryLine);
+  api.onCustomEvent("npc-dialogue:line", colourThought);
+  api.onCustomEvent("npc-dialogue:line", story.line);
+  api.onCustomEvent("npc-dialogue:action", story.action);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", handleMindLink);
   api.onObjectInteraction("Oaknock's Machine", {
     Repair: repairMachine,
     Unlock: unlockMachine,
     Operate: operateMachine,
   });
-  api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger });
+  api.onObjectInteraction("Oaknock's machine", { Repair: repairMachine }); // the levers beside it, 17240
+  api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger, Repair: repairMachine });
   api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl, "Sing-crystal": singCrystal });
   api.onObjectRoute(routeBowlInspect);
   api.onObjectInteraction("Machine panel", { Inspect: inspectPanel });
@@ -1220,6 +1472,9 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("interface:closed", clearPanel);
   api.onItemOnItem(handleItemOnItem);
   api.onNpcDeath(handleNpcDeath);
+  api.onCanAttack(creatures.onlyWhenEvil);
+  api.onCustomEvent("combat:damage-apply", creatures.creditRebound);
+  api.onServerStartup(creatures.inheritCombat);
   api.onCustomEvent("quest:stage-changed", handleQuestStageChanged);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

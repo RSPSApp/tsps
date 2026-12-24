@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Moons of Peril",
+  "note": "2026-12-23, branch fix/moons-burn-immune: Burns take no hold of the fighting Moons any more (Wiki, Blood Moon, Blue Moon and Eclipse Moon: 'Immune to strong burns'). Before, the immunity went by a name the fighting Moon doesn't have. The Demonic Pacts' fire burn is refused on them too, and on no other monster. An incendiary burn would still take hold, as nothing is immune to it; nothing on the server starts one yet. Verified by server/tests/moons-of-peril-blue-fight.test.cjs. Task statuses unchanged."
+}

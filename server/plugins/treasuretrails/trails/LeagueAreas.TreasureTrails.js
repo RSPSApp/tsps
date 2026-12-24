@@ -1,5 +1,7 @@
 "use strict";
 
+const Withheld = require("./Withheld.TreasureTrails");
+
 /**
  * The league clue rule, for every clue tier (Wiki: Demonic Pacts League/Relics, Trailblazer Reloaded League):
  * a clue step is only given within the areas the player has unlocked. A square in a locked area is refused.
@@ -100,13 +102,15 @@ function stepRuleMet(player, step) {
 }
 
 /**
- * The steps the player may be given. A step with no location (a skill challenge, master's three-part step)
- * is always open. When no step is open, all of them are returned so a tier never rolls nothing.
+ * The steps the player may be given: those live doesn't keep from them (Withheld.TreasureTrails.js), in the
+ * areas they have unlocked. A step with no location (a skill challenge, master's three-part step) is open in
+ * every area. When no step is open, the areas are ignored so a tier never rolls nothing.
  */
 function openSteps(player, steps) {
   const unlocked = unlockedAreas(player) ?? [];
-  const allowed = steps.filter(step => stepOpen(player, step, unlocked));
-  return allowed.length ? allowed : steps;
+  const given = steps.filter(step => !Withheld.withheld(api, player, step));
+  const allowed = given.filter(step => stepOpen(player, step, unlocked));
+  return allowed.length ? allowed : given;
 }
 
 /** Whether any of the steps is open to the player: when none is, a league player is refused a new trail. */

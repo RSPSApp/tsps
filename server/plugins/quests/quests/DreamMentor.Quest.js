@@ -742,7 +742,9 @@ module.exports = function registerDreamMentorQuest(api) {
   }
 
   function answerBoothClosed(request) {
-    if (request.player && jackBoothClosed(request.player, request.object)) request.closed = true;
+    if (!request.player || !jackBoothClosed(request.player, request.object)) return;
+    request.closed = true;
+    request.message = JACK_BOOTH_EMPTY; // for an item used on it; useJackBooth answers its options
   }
 
   function useJackBooth(event) {

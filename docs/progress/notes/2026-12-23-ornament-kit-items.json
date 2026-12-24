@@ -1,0 +1,7 @@
+{
+  "item": "Armour & jewellery/Cosmetic overrides",
+  "note": "2026-12-23, branch fix/ornament-kit-items: the Bounty hunter ornament kit goes on Dragon boots (11840), which Dismantle and a death to a player give back. Every row of ornament-kits.json is checked against the cache's names and worn slots. Verified by server/tests/ornament-kit-items.test.cjs and pvp-death-parts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/ornament-kit-items.test.cjs"
+  ]
+}

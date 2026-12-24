@@ -95,6 +95,14 @@ the ground, and leagues recordings 1098, 1108, 1718, 1788, 1843 and 1846 for the
   you can't take items that other players have dropped." in one recording (1613, rev 225);
   tsps lights it.
 
+## Dynamite
+
+`firemaking/Dynamite.Firemaking.js`: a pot, saltpetre, juniper charcoal and volcanic sulphur make a
+[dynamite pot](https://oldschool.runescape.wiki/w/Dynamite_pot?oldid=15187324), and a ball of wool makes it
+[dynamite](https://oldschool.runescape.wiki/w/Dynamite?oldid=15256675), 3 ticks each. The pages list no level or XP, so there is
+none. No recording shows it. Ours: any two of the pot's four ingredients start it, the first is made after 3 ticks, the menu for more
+than one, and no message, animation or sound. The charcoal comes from the furnaces in [farming.md](farming.md#charcoal-furnaces).
+
 ## Poisoned dynamite
 
 `firemaking/PoisonDynamite.Firemaking.js`: a cave nightshade or a nightshade on a pot of dynamite makes

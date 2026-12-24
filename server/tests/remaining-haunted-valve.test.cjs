@@ -386,25 +386,25 @@ for (const kind of ['success', 'sink', 'returned']) {
       assert.deepEqual(h.packets.slice(left).filter(([type]) => type !== 'reset'), [], 'nothing after respawn either');
     });
   }
-  test(`player:dying ends a ${kind} cart run at once`, () => {
+  test(`player:death-held ends a ${kind} cart run at once`, () => {
     const h = startCartRun(kind);
     h.tick(2);
     const left = h.packets.length;
-    h.api.emitCustomEvent('player:dying', { player: h.player, killer: null });
+    h.api.emitCustomEvent('player:death-held', { player: h.player, killer: null });
     assert.ok(h.packets.slice(left).some(([type]) => type === 'reset'), 'cleaned up on the dying event');
     h.tick(30);
     assert.deepEqual(h.packets.slice(left).filter(([type]) => type !== 'reset'), []);
   });
 }
 
-test('player:dying drops a pending panel reopen after the cart-moved line', () => {
+test('player:death-held drops a pending panel reopen after the cart-moved line', () => {
   const h = startCartRun('success');
   h.player.setAttribute('quest.haunted_mine.bits', (1 << 7) | 1);
   let request = null;
   h.api.onCustomEvent('npc-dialogue:line', (line) => { if (line.after) request = line; });
   h.tick(30);
   assert.ok(request, 'the cart-moved line played');
-  h.api.emitCustomEvent('player:dying', { player: h.player, killer: null });
+  h.api.emitCustomEvent('player:death-held', { player: h.player, killer: null });
   h.setDying(true);
   const left = h.packets.length;
   request.after();

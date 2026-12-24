@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: the completion scroll shows the indigo pentagon at live's zoom and place, the reward lines in live's order and words, and jingle 152; King Narnode's seed is shown in an item box. From four public rsprox.com recordings. Verified by server/tests/eyes-of-glouphrie-scroll.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/eyes-of-glouphrie-scroll.test.cjs"
+  ]
+}

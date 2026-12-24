@@ -345,7 +345,7 @@ test("a player who kills them in the Chasm, on their way in, keeps the kill and 
   player.getCombat().addDamage(other, 99);
   const floor = new Set(core.World.getItems());
   const { grave } = die(player);
-  assert.equal(grave, null);
+  assert.ok(!grave.items.some(({ id }) => id === WHIP), "the grave has only what no player can take");
   assert.deepEqual(defeated.mock.calls.map(({ arguments: [killer, victim] }) => [killer, victim]), [[other, player]]);
   const whip = [...core.World.getItems()].find((item) => !floor.has(item) && item.getItem().getId() === WHIP);
   assert.equal(whip.getOwner(), other.getUsername());

@@ -248,8 +248,6 @@ export class ItemOnGroundManager {
         }
         const itemId = groundItem.getItem().getId();
         const position = groundItem.getPosition();
-        const x = position.getX();
-        const y = position.getY();
 
         if (player.getLocation().getZ() !== position.getZ() || !PathFinder.reachedObj(player, position)) {
             player.getMovementQueue().reset();
@@ -257,19 +255,30 @@ export class ItemOnGroundManager {
         }
 
         if (!this.canOperate(player, groundItem, this.takeOperation(itemId))) return;
-        if (PluginManager.emitGroundItemPickup({
-            player,
-            groundItem,
-            groundItemId: itemId,
-            clickType: 1,
-            location: { x, y, z: position.getZ() },
-            handled: false,
-        })) return;
+        if (this.pickupHandled(player, groundItem)) return;
 
         if (this.transferToInventory(player, groundItem) <= 0) return;
         Sounds.sendSound(player, Sound.PICK_UP_ITEM);
         this.playReachAnimation(player, position);
         player.getLastItemPickup().reset();
+    }
+
+    /**
+     * Asks content about a pickup, by hand or by Telekinetic Grab: true when it refused the item or gave it out itself.
+     * `casting` asks only what refuses the spell as it is cast.
+     */
+    public static pickupHandled(player: Player, groundItem: ItemOnGround, source: "pickup" | "telegrab" = "pickup", casting = false): boolean {
+        const position = groundItem.getPosition();
+        return PluginManager.emitGroundItemPickup({
+            player,
+            groundItem,
+            groundItemId: groundItem.getItem().getId(),
+            clickType: 1,
+            location: { x: position.getX(), y: position.getY(), z: position.getZ() },
+            handled: false,
+            source,
+            casting,
+        });
     }
 
     /**

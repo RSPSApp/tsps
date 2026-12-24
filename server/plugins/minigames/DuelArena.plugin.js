@@ -802,7 +802,7 @@ function describeSafePvp(event) {
     && !attacker.getPrivateArea() && !target.getPrivateArea()
     && ARENA.inside(attacker.getLocation()) && ARENA.inside(target.getLocation())
     && attacker.getDueling().getState() === DuelState.IN_DUEL && target.getDueling().getState() === DuelState.IN_DUEL
-    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) event.safe = true;
+    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) Object.assign(event, { safe: true, place: "PvP Arena" });
 }
 function canAttack(event) {
   const a = event.attacker.getAsPlayer?.();

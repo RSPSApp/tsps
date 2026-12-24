@@ -31,7 +31,7 @@ export class PlayerDeathTask extends Task {
     /** Everyone whose damage counted when the player died. */
     private readonly damagers: Player[];
     /**
-     * A death is judged by where it began: the five ticks it takes may see an activity end and let the player go, or one
+     * A death is judged by where it began: the seven ticks it takes may see an activity end and let the player go, or one
      * begin and take them along. So the area, whether items are lost and whom it is dangerous to are settled here.
      */
     private readonly area: Area | null;
@@ -39,6 +39,14 @@ export class PlayerDeathTask extends Task {
     private readonly dangerous: boolean;
     private readonly groupDangerous: boolean;
     private itemsToKeep: Item[] = [];
+    /**
+     * Ticks a death waits, after the task's first, before animation 836: live plays it three ticks after 0 hitpoints shows.
+     * Recorded alike on ordinary, Deadman, Last Man Standing, PvP and revision 237-238 Leagues worlds, with the respawn
+     * seven ticks after 0 hitpoints shows.
+     * A death a plugin settles as quick (onPlayerBeforeDeath `delay: 0`) skips them: the Wintertodt's cold overcoming a
+     * player does it in 1 and 5 (rsprox 233/00732).
+     */
+    public static readonly DEATH_DELAY_TICKS = 2;
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
     /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
@@ -50,8 +58,10 @@ export class PlayerDeathTask extends Task {
     private message: string;
 
 
-    constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE) {
+    constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE,
+        delay = 0) {
         super(1, false);
+        this.ticks += Math.max(0, Math.floor(delay) || 0);
         this.player = player;
         this.announce = announce;
         this.message = message;
@@ -123,12 +133,48 @@ export class PlayerDeathTask extends Task {
         return this.killer != null && (this.killer === player || this.damagers.includes(player));
     }
 
+    private lockedDown = false;
+
+    /**
+     * What the death takes from the player at once, the tick after the blow, though the animation may come later: no
+     * fight, no walking, nothing open or on offer, so the ticks before it give them nothing.
+     */
+    private lockDown(): void {
+        // Reset combat..
+        this.player.getCombat().reset();
+        this.player.getCombat().setUnderAttack(null);
+        this.player.setFollowing(null);
+        this.player.setMobileInteraction(null);
+        this.player.setPositionToFace(null);
+        this.player.setForceMovement(null);
+
+        // Reset movement queue and disable it..
+        this.player.getMovementQueue().setBlockMovement(true).reset();
+
+        // Mark us as untargetable..
+        this.player.setUntargetable(true);
+
+        // What is in an open window or on offer in a trade is the player's as the rest is.
+        PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
+
+        // Close all open interfaces..
+        this.player.getPacketSender().sendInterfaceRemoval();
+
+        // `player:death-held` { player, killer }: the death has the player, the tick after the blow, whatever the delay before
+        // its animation. Content that ends with the death (a scene, a drink, a cart run) lets go of the player here.
+        PluginManager.emitCustomEvent("player:death-held", { player: this.player, killer: this.killer ?? null });
+    }
+
     public execute() {
         if (!this.player) {
             this.stop();
             return;
         }
         try {
+            if (!this.lockedDown) {
+                this.lockedDown = true;
+                this.lockDown();
+            }
             switch (this.ticks) {
                 case 0: {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
@@ -216,6 +262,9 @@ export class PlayerDeathTask extends Task {
                             this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
+                    // `player:respawned` { player, killer }: this death's respawn is made, a death hook's own too
+                    // (`player:respawn` is not asked when a hook took the death).
+                    PluginManager.emitCustomEvent("player:respawned", { player: this.player, killer: this.killer ?? null });
                     this.respawnDone = true;
                     // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
                     PluginManager.emitCustomEvent("window-items:return", { player: this.player });
@@ -227,26 +276,6 @@ export class PlayerDeathTask extends Task {
                 }
 
                 case 4: {
-                    // Reset combat..
-                    this.player.getCombat().reset();
-                    this.player.getCombat().setUnderAttack(null);
-                    this.player.setFollowing(null);
-                    this.player.setMobileInteraction(null);
-                    this.player.setPositionToFace(null);
-                    this.player.setForceMovement(null);
-
-                    // Reset movement queue and disable it..
-                    this.player.getMovementQueue().setBlockMovement(true).reset();
-
-                    // Mark us as untargetable..
-                    this.player.setUntargetable(true);
-
-                    // What is in an open window or on offer in a trade is the player's as the rest is.
-                    PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
-
-                    // Close all open interfaces..
-                    this.player.getPacketSender().sendInterfaceRemoval();
-
                     // Perform death animation..
                     this.player.performAnimation(new Animation(836));
                     PluginManager.emitCustomEvent("player:dying", { player: this.player, killer: this.killer ?? null });
@@ -366,7 +395,7 @@ export class PlayerDeathTask extends Task {
 
         // Emitted with nothing lost too: a death still changes an existing grave.
         if (!PlayerDeathTask.keepsEverything(player)) {
-            const before = droppedItems.length + lostUntradeables.length;
+            const before = droppedItems.length;
             PluginManager.emitPlayerDeathDrops({
                 player,
                 killer: killer ?? null,
@@ -376,7 +405,8 @@ export class PlayerDeathTask extends Task {
                 extras,
                 layout,
             });
-            if (droppedItems.length + lostUntradeables.length < before) {
+            // What the victim's grave took is no loot.
+            if (droppedItems.length < before) {
                 pluginHandledDrop = true;
             }
         }

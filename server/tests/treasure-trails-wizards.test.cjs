@@ -54,11 +54,12 @@ function player() {
 test("each trail fight calls out its recorded line as it appears", () => {
   const N = real.NpcIdentifiers;
   const said = [];
-  for (const id of [N.ZAMORAK_WIZARD, N.SARADOMIN_WIZARD, N.DOUBLE_AGENT, N.DOUBLE_AGENT_2, N.DOUBLE_AGENT_3, N.MAN])
+  for (const id of [N.ZAMORAK_WIZARD, N.SARADOMIN_WIZARD, N.DOUBLE_AGENT, N.DOUBLE_AGENT_2, N.DOUBLE_AGENT_3, N.ARMADYLEAN_GUARD, N.BANDOSIAN_GUARD, N.MAN])
     Wizards.shout({ forceChat: (text) => said.push([id, text]) }, id);
   assert.deepEqual(said, [
     [N.ZAMORAK_WIZARD, "Die, human!"], [N.SARADOMIN_WIZARD, "For Saradomin!"],
     [N.DOUBLE_AGENT, "I expect you to die!"], [N.DOUBLE_AGENT_2, "I expect you to die!"], [N.DOUBLE_AGENT_3, "I expect you to die!"],
+    [N.ARMADYLEAN_GUARD, "No warning! Be gone!"], [N.BANDOSIAN_GUARD, "Gggggrrrrrrrrr!!!"],
   ]);
 });
 

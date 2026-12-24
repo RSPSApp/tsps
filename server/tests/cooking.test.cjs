@@ -82,6 +82,9 @@ test("the captured success and burn lines", () => {
   assert.equal(line(ItemIds.RAW_ANGLERFISH), "You successfully cook an anglerfish.");
   assert.equal(line(ItemIds.RAW_SHRIMPS), "You successfully cook some shrimps.");
   assert.equal(line(ItemIds.RAW_BASS), "You cook a bass.");
+  // rsprox.com d1b4ac363f014e87bfe3a96ee29a6fde, ticks 503 and 500.
+  assert.equal(line(ItemIds.RAW_LOBSTER), "You roast a lobster.");
+  assert.equal(Cooking._test.burnMessage(Cooking.COOKABLE_BY_RAW.get(ItemIds.RAW_LOBSTER)), "You accidentally burn the lobster.");
   assert.equal(line(ItemIds.RAW_TUNA), "You manage to cook a tuna.");
   assert.equal(line(ItemIds.RAW_RABBIT), "You cook the rabbit.");
   assert.equal(line(ItemIds.BREAD_DOUGH), "You successfully bake some bread.");

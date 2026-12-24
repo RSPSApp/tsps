@@ -299,7 +299,8 @@ test('the social tab mounts side_channels with the chat-channel inside it', () =
 });
 
 function panel({ members = true, emitCustomEvent } = {}) {
-  const hooks = { custom: new Map() };
+  const logins = [];
+  const hooks = { custom: new Map(), login: (event) => logins.forEach((hook) => hook(event)) };
   const plugin = require('../plugins/interface/SideChannels.plugin.js');
   plugin.register({
     core: {
@@ -308,7 +309,8 @@ function panel({ members = true, emitCustomEvent } = {}) {
       WorldDefinition: { isMembersWorld: () => members },
     },
     persistAttribute() {},
-    onPlayerLogin: (hook) => { hooks.login = hook; },
+    onPlayerLogin: (hook) => logins.push(hook),
+    onPlayerProcess() {},
     onInterfaceActionClick: (hook) => { hooks.click = hook; },
     onInterfaceActionButton: (_stones, hook) => { hooks.stone = hook; },
     onCustomEvent: (name, hook) => hooks.custom.set(name, hook),
@@ -336,7 +338,8 @@ test("Grouping's Switch world button never shows: one world, so no activity sugg
   for (const members of [true, false]) {
     const { hooks, sent, someone } = panel({ members });
     hooks.login({ player: someone });
-    assert.deepEqual(sent, [
+    // The clock (varbit 8354) has its own test: side-channels-clock.test.cjs.
+    assert.deepEqual(sent.filter(([kind, id]) => kind !== 'varbit' || id !== 8354), [
       ['content', 'grouping-tab', [{ key: 'enumOverrides', rows: [{ enumId: 850, valueType: 'I', defaultValue: -1, entries: [[1, -1], [5, -1], [7, -1]] }] }]],
       // Live's playermember (828) as the social tab mounts: script 435 then reads Castle Wars from the enum too.
       ['script', 828, members ? 1 : 0],
@@ -576,6 +579,73 @@ test('a renamed player is found by their display name or held names, not a login
   assert.match(bob.texts(), /Hi zed\. How are you/);
   assert.match(alice.texts(), /Hi zed\. How are you/);
   assert.match(alice.texts(), /Zed Two/, 'the sender sees the name the recipient shows');
+}));
+
+/** The text of the last CHAT_MESSAGE of one chat type a player was sent. */
+function lastText(who, sent, type) {
+  const texts = sent.filter(([to, packet]) => to === who && packet[0] === CHAT_MESSAGE).map(([, packet]) => {
+    const end = packet.indexOf(0, 3); // variable-short frame
+    return [packet[end + 1], packet.toString('latin1', 3, end)];
+  });
+  return texts.filter(([lineType]) => lineType === type).at(-1)?.[1];
+}
+
+// "<" and ">" go out as <lt> and <gt>, which the fonts draw literally, as in public chat.
+test('brackets in private messages and chat-channels are escaped once, not stripped, after the cut', () => withDisplayNames(() => {
+  const sent = [];
+  const alice = named('Alice', sent);
+  const bob = named('Bob', sent);
+  const typed = 'i <3 you <img=1> -> ok';
+  const text = 'I <lt>3 you <lt>img=1<gt> -<gt> ok';
+  Manager.handleAction(alice, { action: 'add_friend', name: 'Bob' });
+  assert.equal(Manager.handlePrivateMessage(alice, 'Bob', typed)?.text, typed, 'plugins hear it as typed');
+  assert.equal(lastText(bob, sent, 3), text);
+  assert.equal(lastText(alice, sent, 6), text);
+  Manager.handlePrivateMessage(alice, 'Bob', '<'.repeat(165));
+  assert.equal(lastText(bob, sent, 3), '<lt>'.repeat(160), 'cut at 160 typed characters, then escaped');
+
+  Manager.setOwnChannelName(alice, 'Blur');
+  Manager.handleAction(alice, { action: 'join', name: 'Alice' });
+  Manager.handleAction(bob, { action: 'join', name: 'Alice' });
+  runTicks(2);
+  Manager.handleChat(bob, typed);
+  assert.equal(lastText(alice, sent, 9), text);
+  assert.equal(lastText(bob, sent, 9), text);
+  Manager.handleChat(bob, '<>');
+  assert.equal(lastText(alice, sent, 9), '<lt><gt>', 'brackets alone are a message');
+
+  // The filter still reads the words without brackets: one can't split a blocked word.
+  const before = sent.length;
+  Manager.handlePrivateMessage(alice, 'Bob', 'visit site.c<o>m');
+  Manager.handleChat(bob, 'visit site.c<o>m');
+  assert.equal(sent.length, before);
+  for (const who of [alice, bob]) assert.equal(who.lines.at(-1), 'plain:Your message did not make it past the filter.');
+}));
+
+// Typed text shows as typed: the clients draw <at> as an "@".
+test('an @ typed in a private message or chat-channel is shown as typed', () => withDisplayNames(() => {
+  const sent = [];
+  const alice = named('Alice', sent);
+  const bob = named('Bob', sent);
+  const typed = 'meet @ the ge @red@ a@b @crafting guild';
+  const text = 'Meet <at> the ge <at>red<at> a<at>b <at>crafting guild';
+  Manager.handleAction(alice, { action: 'add_friend', name: 'Bob' });
+  assert.equal(Manager.handlePrivateMessage(alice, 'Bob', typed)?.text, typed, 'plugins hear it as typed');
+  assert.equal(lastText(bob, sent, 3), text);
+  assert.equal(lastText(alice, sent, 6), text);
+  Manager.handlePrivateMessage(alice, 'Bob', '@'.repeat(165));
+  assert.equal(lastText(bob, sent, 3), '<at>'.repeat(160), 'cut at 160 typed characters, then escaped');
+  Manager.setOwnChannelName(alice, 'Blur');
+  Manager.handleAction(alice, { action: 'join', name: 'Alice' });
+  Manager.handleAction(bob, { action: 'join', name: 'Alice' });
+  runTicks(2);
+  Manager.handleChat(bob, typed);
+  assert.equal(lastText(alice, sent, 9), text);
+  // A chat line stays one line.
+  Manager.handleChat(bob, 'one\ntwo\r\nthree\n');
+  assert.equal(lastText(alice, sent, 9), 'One two  three');
+  assert.equal(Manager.handlePrivateMessage(alice, 'Bob', 'one\ntwo')?.text, 'one two');
+  assert.equal(lastText(bob, sent, 3), 'One two');
 }));
 
 test('a channel shows its owner and members by display name, and is joined and kicked by it', () => withDisplayNames(() => {

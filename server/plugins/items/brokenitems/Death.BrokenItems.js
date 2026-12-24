@@ -22,6 +22,7 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
 const Common = require("./Common.BrokenItems");
 
 const DEEP_WILDERNESS_LEVEL = 20;
+const MAX_CAPE = /\bmax cape$/i;
 
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
@@ -79,6 +80,12 @@ function answerDeathCost(query) {
   else if ((deep && form.kind === "unlocked") || form.brokenId != null) query.cost = Common.repairCost(entry);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as breakOnPvpDeath, an unlocked item that could be locked is lost there. */
+function answerLostToPvpKiller(query) {
+  const found = query?.item ? breakable(query.item) : null;
+  if (found?.entry.lockable && found.form.kind === "unlocked" && Number(query.wildernessLevel) > DEEP_WILDERNESS_LEVEL) query.lost = true;
+}
+
 /**
  * `broken-items:repair-cost` { itemId, cost }: Perdu's repair cost for an intact breakable (its plain
  * or locked form), what gravestones value it at when it prices a death fee. `cost` stays null for
@@ -91,7 +98,35 @@ function answerRepairCost(query) {
   query.cost = Common.repairCost(found.entry);
 }
 
-const isLocked = (item) => Common.lookup(item.getId())?.form.kind === "locked";
+/**
+ * `gravestones:pvp-stays` { player, killer, item, preview, stays }: a broken or mangled item stays with its owner, and so
+ * does one that breaks but has no broken form (Wiki, Items Kept on Death: "the broken item will remain in the victim's
+ * inventory"). So do a locked item the death did not break (a rune pouch) and "the Max cape and cosmetic versions with no (broken) state". On the screen the item is still whole.
+ */
+function staysWithOwner(query) {
+  const { player, killer, item, preview } = query;
+  // A locked item with an ornament kit stays as the plain locked one does (Items Kept on Death, "Locked items with tradeable ornament kit").
+  if (isLocked(item)) {
+    query.stays = true;
+    return;
+  }
+  const found = Common.lookup(item.getId());
+  if (!found) {
+    if (MAX_CAPE.test(item.getDefinition().getName() ?? "")) query.stays = true;
+    return;
+  }
+  const { entry, form } = found;
+  if (form.kind !== "unlocked") query.stays = true;
+  else if (preview) query.stays = Boolean(entry.ownDeathRules || breakable(item));
+  else if (breakable(item) && PlayerDeathTask.isPvpDeath(player, killer)) query.stays = true;
+}
+
+/** A locked item, or one with an ornament kit on it: a Void knight top (l)(or) (Items Kept on Death, "Locked items with tradeable ornament kit"). */
+function isLocked(item) {
+  const query = { itemId: item.getId(), plainId: null };
+  Common.getApi().emitCustomEvent("ornament-kits:plain-form", query);
+  return Common.lookup(query.plainId ?? query.itemId)?.form.kind === "locked";
+}
 
 /** `player-death:stays-worn`: a worn locked item such a death keeps is still worn after it. */
 function stayWorn(query) {
@@ -112,6 +147,8 @@ function attach(api) {
   api.onPlayerDeathItemDrop(breakOnPvpDeath);
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
   api.onCustomEvent("broken-items:repair-cost", answerRepairCost);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+  api.onCustomEvent("gravestones:pvp-stays", staysWithOwner);
 }
 
 module.exports = attach;

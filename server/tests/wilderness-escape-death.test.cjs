@@ -404,7 +404,8 @@ test("deaths the rule says nothing about are as before", async (t) => {
     leave(late);
     ticks(WINDOW + 10);
     hit(late.killer, late.victim, 99);
-    assert.deepEqual(settle(late), { held: whole, killer: [["Abyssal whip", 1], ["Bones", 1], ["Dharok's helm", 1]], grave: [], victim: [] },
+    // Nothing breaks. The unlocked capes go to the grave, as any untradeable a player's kill leaves.
+    assert.deepEqual(settle(late), { held: [whole[2]], killer: [["Abyssal whip", 1], ["Bones", 1], ["Dharok's helm", 1]], grave: whole.slice(0, 2), victim: [] },
       `hit in the Wilderness first: ${first}`);
   }
 
@@ -601,7 +602,7 @@ test("a PvP world's ground keeps its own rule, and its safe ground follows the W
   }
 });
 
-test("a bonecrusher and an ash sanctifier, always kept on a PvM death, stay with the player", async (t) => {
+test("a bonecrusher and an ash sanctifier are always kept on a PvM death, and go to the grave on a PvP one", async (t) => {
   const always = [I.BONECRUSHER, I.ASH_SANCTIFIER];
   const death = async ({ after, out = false, type = 0 }) => {
     const f = await fight(t);
@@ -619,8 +620,8 @@ test("a bonecrusher and an ash sanctifier, always kept on a PvM death, stay with
   assert.deepEqual(await death({ after: WINDOW + 1 }), kept, "in the Wilderness");
   assert.deepEqual(await death({ after: WINDOW + 1, out: true }), kept, "after leaving it");
   assert.deepEqual(await death({ after: 0, type: 2 }), kept, "a league whose PvP deaths there are PvM ones");
-  // A PvP death goes by their other rules, as before: untradeable, with nothing to break.
-  assert.deepEqual(await death({ after: WINDOW }), { held: [...PVP.held, ...names].sort(), grave: [], killer: PVP.killer }, "a PvP death");
+  // A PvP death goes by their other rules: untradeable, with nothing to break, so they go to the grave.
+  assert.deepEqual(await death({ after: WINDOW }), { held: PVP.held, grave: [...names].sort(), killer: PVP.killer }, "a PvP death");
 });
 
 /** Puts both in a league of `type`, with the areas they fight and die in unlocked. */
@@ -784,7 +785,9 @@ for (const [name, [give, left, held = []]] of Object.entries(LOSSES)) {
   test(`it takes ${name} as a player's kill there does`, async (t) => {
     const mine = byMonster(await alone(t, { give }));
     assert.deepEqual([mine.held, mine.grave, mine.floor.map(([item]) => item).filter((item) => item !== "Bones")], [held, [], left]);
-    assert.deepEqual(mine, await byPlayer(t, { give }));
+    // A player's kill makes a grave for the untradeables that stay with the player here.
+    const graved = name === "a bonecrusher and an ash sanctifier" ? { held: [], grave: held } : {};
+    assert.deepEqual({ ...mine, ...graved }, await byPlayer(t, { give }));
   });
 }
 
@@ -856,6 +859,94 @@ test("an Ultimate Ironman's items lie there as before, and break as in a player'
     ["Abyssal whip", "Dharok's helm 0", "Fire cape (broken)", "Infernal cape (l) (mangled)"]);
 });
 
+/** The Items Kept on Death screen as the client gets it, opened from the Worn Equipment tab. */
+const MARKERS = { 323: "kept", 367: "grave", 1991: "lost", 368: "deleted" };
+async function screen(f, toggles = []) {
+  const { player, connection } = f.victim;
+  const sent = {};
+  const sender = player.getPacketSender();
+  const { sendInterfaceScript, sendString } = sender;
+  sender.sendInterfaceScript = function (id, args, varps, varbits, inventories) {
+    if (id === 972) Object.assign(sent, { args, inventories });
+    return sendInterfaceScript.apply(this, arguments);
+  };
+  sender.sendString = function (text) {
+    const risk = />([\d,]+)</.exec(text);
+    if (risk) sent.risk = Number(risk[1].replace(/,/g, ""));
+    return sendString.apply(this, arguments);
+  };
+  const [groupId, childId] = [387, 5];
+  await connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+  connection.processTurnPackets();
+  for (const slot of toggles) {
+    await connection.dispatch([{ type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex: slot }]);
+    connection.processTurnPackets();
+  }
+  Object.assign(sender, { sendInterfaceScript, sendString });
+  assert.ok(sent.args, "the screen was sent");
+  return {
+    toggles: sent.args.slice(0, 4),
+    top: sent.args.slice(6, 10).filter((id) => id > 0).map(nameOf).sort(),
+    items: Object.fromEntries(sent.inventories[584].slots.map((item, i) => [nameOf(item.itemId), MARKERS[sent.inventories[468].slots[i].itemId]])),
+    risk: sent.risk,
+  };
+}
+
+test("the Items Kept on Death screen shows that death in the caves with its toggles off", async (t) => {
+  const items = { "Fire cape": "kept", "Infernal cape (l)": "kept", "Dharok's helm": "lost", "Abyssal whip": "lost" };
+  const risks = [];
+  for (const at of [SOUTH, REVENANTS]) {
+    const f = await alone(t, { at });
+    const shown = await screen(f);
+    assert.deepEqual(shown.toggles, [1, 0, 0, 0], "skulled, and nothing else turned on");
+    assert.deepEqual(shown.items, { ...items, "Infernal cape": at === SOUTH ? "kept" : "lost" }, "the capes break and stay, or are paid for; no grave");
+    risks.push(shown.risk);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    assert.deepEqual(byMonster(f).grave, []);
+  }
+  assert.ok(risks[1] > risks[0], `the capes cost more above level 20: ${risks}`);
+
+  const f = await alone(t, { skulled: false });
+  const { top, items: rest } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(top.length, 3);
+  const { held } = byMonster(f);
+  assert.deepEqual(held.filter((name) => !/broken|mangled/.test(name)), top, "the three it shows are the three that stay");
+  assert.ok(!Object.values(rest).includes("grave"));
+});
+
+/** Untradeables such a death takes; the deep ones break and stay up to level 20. */
+const TAKEN = ["BARROWS_GLOVES", "BARRELCHEST_ANCHOR", "NEITIZNOT_FACEGUARD", "VOLATILE_NIGHTMARE_STAFF", "RUNE_POUCH", "DIVINE_RUNE_POUCH", "BLACK_MASK_I_",
+  "SARAS_BLESSED_SWORD_FULL_", "VIGGORAS_CHAINMACE", "CRAWS_BOW", "THAMMARONS_SCEPTRE", "WEBWEAVER_BOW"];
+const TAKEN_DEEP = ["INFERNAL_CAPE", "FIGHTER_TORSO", "VOID_KNIGHT_TOP", "ELITE_VOID_TOP", "DIZANAS_QUIVER"];
+
+test("the screen shows as lost the untradeables that death takes, and as kept those it leaves", async (t) => {
+  for (const [at, lost, kept] of [[SOUTH, TAKEN, TAKEN_DEEP], [REVENANTS, [...TAKEN, ...TAKEN_DEEP], []]]) {
+    const names = [...lost, ...kept, "FIRE_CAPE"];
+    const f = await alone(t, { at, give: (player) => names.forEach((name) => player.getInventory().addItem(new core.Item(I[name], 1))) });
+    const { items } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    const label = (name) => nameOf(I[name]);
+    assert.deepEqual(items, Object.fromEntries(names.map((name) => [label(name), lost.includes(name) ? "lost" : "kept"])));
+    const { held, grave } = byMonster(f);
+    // The mask's imbue comes back as its scroll.
+    assert.deepEqual(held.filter((name) => name !== "Scroll of Imbuing"), [...kept, "FIRE_CAPE"].map((name) => `${label(name)} (broken)`).sort());
+    assert.deepEqual(grave, []);
+  }
+});
+
+test("the screen shows the grave where a death makes one: elsewhere in the Wilderness, in a league and for a bot", async (t) => {
+  const elsewhere = await alone(t, { at: DEEP });
+  const inLeague = await alone(t);
+  league(inLeague, 6);
+  const bot = await alone(t);
+  bot.victim.player.isPlayerBot = () => true;
+  for (const [name, f] of Object.entries({ elsewhere, inLeague, bot })) {
+    const { items } = await screen(f);
+    assert.deepEqual([items["Abyssal whip"], items["Dharok's helm"]], ["grave", "grave"], name);
+  }
+});
+
 test("the death is judged by where it began, and the next one by its own place", async (t) => {
   const f = await alone(t);
   f.victim.player.setHitpoints(0);
@@ -867,4 +958,46 @@ test("the death is judged by where it began, and the next one by its own place",
   f.victim.player.getInventory().resetItems().addItem(new core.Item(I.ABYSSAL_WHIP, 1));
   f.victim.player.setSkullTimer(5000);
   assert.deepEqual(byMonster(f).grave, ["Abyssal whip"], "a later death elsewhere");
+});
+
+/** Destroyed by any death that does not protect them. */
+const DESTROYED = ["ENCHANTED_SYMBOL", "SHADOW_SWORD", "ANGER_SWORD", "ANGER_BATTLEAXE", "ANGER_MACE", "ANGER_SPEAR", "JAR_GENERATOR", "JUSTICIARS_HAND"];
+
+for (const mode of ["none", "ultimate"]) for (const [cause, toggles] of [["a monster", []], ["a player", [2, 3]]]) {
+  test(`the screen and a death to ${cause} agree on items with a rule of their own (mode ${mode})`, async (t) => {
+    const always = [I.BONECRUSHER, I.ASH_SANCTIFIER], head = 13447; // a fresh ensouled goblin head
+    const ids = [...DESTROYED.map((name) => I[name]), ...always, head, I.LOOT_KEY];
+    assert.ok(ids.every((id) => id > 0));
+    const f = await alone(t, { at: DEEP, give: (player) => ids.forEach((id) => player.getInventory().addItem(new core.Item(id, 1))) });
+    const { player } = f.victim;
+    player.setAttribute("ironman:mode", mode);
+    const { items } = await screen(f, toggles);
+    player.getPacketSender().sendInterfaceRemoval();
+    const pvp = cause === "a player", ultimate = mode === "ultimate";
+    const rest = (expected) => Object.fromEntries(expected.map(([id, marker]) => [nameOf(id), marker]));
+    assert.deepEqual(items, {
+      ...rest(DESTROYED.map((name) => [I[name], "deleted"])),
+      // Wiki, Ultimate Ironman Mode: "Cannot keep any items on death through any means".
+      ...rest(always.map((id) => [id, ultimate ? "lost" : pvp ? "grave" : "kept"])),
+      ...rest([[head, pvp || ultimate ? "lost" : "grave"], [I.LOOT_KEY, pvp ? "lost" : "deleted"]]),
+    });
+    if (pvp) f.killer = await enter(t, DEEP);
+    hit(pvp ? f.killer : goblin(DEEP), f.victim, 99);
+    const { held, grave } = settle(f);
+    const marked = (marker) => Object.keys(items).filter((name) => items[name] === marker).sort();
+    assert.deepEqual(held, marked("kept"));
+    assert.deepEqual(grave, marked("grave"));
+    // The key is not left there as a key.
+    assert.deepEqual(floor(f.killer.name).map((item) => nameOf(item.getId())).filter((name) => name !== "Bones").sort(),
+      marked("lost").filter((name) => name !== nameOf(I.LOOT_KEY)));
+  });
+}
+
+test("the enchanted symbol and the Shadow sword can be protected; a weapon of the rift's rack never is", async (t) => {
+  const give = (player) => ["ENCHANTED_SYMBOL", "SHADOW_SWORD", "ANGER_SWORD"].forEach((name) => carry(name)(player));
+  const f = await alone(t, { at: DEEP, skulled: false, give });
+  const { top, items } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual([top, items], [[nameOf(I.ENCHANTED_SYMBOL), nameOf(I.SHADOW_SWORD)], { [nameOf(I.ANGER_SWORD)]: "deleted" }]);
+  assert.deepEqual(byMonster(f).held, top);
 });

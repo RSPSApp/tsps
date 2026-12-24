@@ -32,8 +32,11 @@ const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core
 const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
 const robed = (f) => ROBES.forEach((id, i) => f.player.getEquipment().setItem(i, new h.core.Item(id, 1)));
 const able = (f) => [h.core.Skill.COOKING, h.core.Skill.FARMING, h.core.Skill.CRAFTING, h.core.Skill.THIEVING, h.core.Skill.MAGIC, h.core.Skill.FIREMAKING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
-/** Every roll the same, where the talk or the landing is rolled for. */
-const evenly = (f) => f.t.mock.method(Math, "random", () => 0);
+/**
+ * Every roll the same, where the talk or the landing is rolled for. Once a test, however many travellers it has: of two mocks
+ * the runner puts the first one back at the end, which would fix the rolls of every later test and keep each call.
+ */
+const evenly = (f) => Math.random.mock ?? f.t.mock.method(Math, "random", () => 0);
 const canoe = (f) => varbit(f, "canoestation_state_lumbridge", 14);
 const balloons = (f) => {
   for (const station of Balloons.data.stations) Balloons.openRoute(f.player, station);
@@ -85,6 +88,7 @@ const TRIPS = {
   "Elkoy": { npc: [6266, 2514, 3159, 0], at: [2514, 3160, 0], op: "Talk-to", picks: [/^Yes/], to: [2504, 3191, 0] },
   "Mosol Rei": { npc: [8695, 2883, 2951, 0], at: [2883, 2950, 0], op: "Talk-to", picks: [/^Yes/, /^Yes/], to: [2866, 2952, 0] },
   "Archeio": { npc: [7614, 1624, 3808, 0], at: [1624, 3807, 0], op: "Talk-to", picks: [/^Yes/], to: [1552, 10221, 0] },
+  "Pagida": { npc: [7608, 1554, 10221, 0], at: [1554, 10220, 0], op: "Talk-to", stages: { tale_of_the_righteous: 1 }, picks: ["I have a question about King Shayzien VII.", "Yes please."], to: [1588, 10199, 0] },
   "Sorceress's apprentice": { npc: [1808, 3321, 3139, 0], at: [3321, 3138, 0], op: "Talk-to", attributes: { "sorceress-s-garden:teleported": true }, picks: [/teleport|garden|yes/i, /./, /./], to: [2912, 5474, 0] },
   "Grand Exchange trapdoor": { obj: [16168, 3140, 3504], at: [3141, 3504, 0], option: "Inspect", picks: [/^Yes/] },
   "Dragontooth Island": { npc: [3005, 3703, 3487, 0], at: [3703, 3488, 0], op: "Talk-to", worn: [GHOSTSPEAK], items: Array(30).fill(ECTO_TOKEN), picks: [/25 ectotokens/], item: [ECTO_TOKEN, 25], to: [3792, 3559, 0] },

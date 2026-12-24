@@ -577,6 +577,8 @@ module.exports = function registerClockTowerQuest(api) {
       return;
     }
     if (groundItemId !== BLACK_COG_ITEM_ID || hasBit(player, BIT_COOLED)) return;
+    // Nothing against the spell when the cog can be cooled; without water or gloves it gets the hand's box at the cast.
+    if (event.casting && (wearingIceGloves(player) || waterContainer(player))) return;
     // Take with a bucket of water (or ice gloves) opens the box first; the cog is taken and the
     // bucket emptied as it is continued (ticks 11288-11293). Without either: the red-hot box.
     event.handled = true;
@@ -682,7 +684,7 @@ module.exports = function registerClockTowerQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnGroundItem(handleItemOnGroundItem);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("door:toggle", handleCageGate);
   api.onPlayerLogin(handleLogin);

@@ -141,6 +141,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // 61698 Empty mount -> 61700 Mounted shield (Search) via varbit 15526.
   const CASTLE_SHIELD_MOUNT_VARBIT = 15526;
   const CASTLE_BOOKCASE_INTERFACE = 962;
+  // The eight books (962:5, slots 0-7) only have a Drag option: each can be dragged onto another
+  // (IF_SETEVENTS_V2 0x120000 with op 1, rsprox 4288, ticks 11252 and 11331).
+  const CASTLE_BOOKS_UID = (CASTLE_BOOKCASE_INTERFACE << 16) | 5;
+  const CASTLE_BOOKS_DRAG_FLAGS = (1 << 17) | (1 << 20);
   const CASTLE_BOOK_ITEMS = Object.freeze({ gilded: 33767, vampyre: 33768, fullMoonKey: ItemIdentifiers.FULL_MOON_KEY,
     mysteryJerky: ItemIdentifiers.MYSTERIOUS_JERKY,
     halfMoonKey: ItemIdentifiers.HALF_MOON_KEY, crescentMoonKey: ItemIdentifiers.CRESCENT_MOON_KEY,
@@ -4193,7 +4197,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     syncCastleActors(player);
     const bookPuzzle = bookPuzzleState(player);
     if (stage(player) === STAGE.CASTLE && Array.isArray(bookPuzzle.positions)) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false, selected: null });
+      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false });
       writeBookPuzzlePositions(player, bookPuzzle.positions);
     }
     if (stage(player) === STAGE.CASTLE) {
@@ -4352,7 +4356,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   }
 
   function bookPuzzleState(player) {
-    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, selected: null, solved: false };
+    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, solved: false };
   }
 
   function writeBookPuzzlePositions(player, positions) {
@@ -4371,9 +4375,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // below is only used when this server has no valid initial cache values.
       state.positions = validCacheOrder ? cached : [4, 1, 7, 2, 8, 3, 5, 6];
     }
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true, selected: null });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true });
     writeBookPuzzlePositions(player, state.positions);
     player.getPacketSender().sendInterface(CASTLE_BOOKCASE_INTERFACE);
+    player.getPacketSender().sendInterfaceFlagsRange(CASTLE_BOOKS_UID, 0, CASTLE_BOOK_VARBITS.length - 1,
+      CASTLE_BOOKS_DRAG_FLAGS, 1);
   }
 
   function startCastleBookPuzzlePrompt(player) {
@@ -4386,31 +4392,24 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const player = event?.player;
     const packet = event?.packet;
     const state = bookPuzzleState(player);
-    if (!player || !packet || packet.type !== "widget_action" || packet.groupId !== CASTLE_BOOKCASE_INTERFACE ||
+    if (!player || !packet || packet.type !== "widget_drag" || packet.sourceWidgetId !== CASTLE_BOOKS_UID ||
       stage(player) !== STAGE.CASTLE || !state.open || state.solved || !Array.isArray(state.positions)) return;
-    const slot = Number.isInteger(packet.slot) && packet.slot >= 0 && packet.slot < 8
-      ? packet.slot : packet.childId;
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 8) return;
     event.handled = true;
-    if (state.selected === null) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: slot });
-      return;
-    }
-    if (state.selected === slot) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: null });
-      return;
-    }
+    const { sourceSlot: from, targetSlot: to } = packet;
+    if (packet.targetWidgetId !== CASTLE_BOOKS_UID || from === to ||
+      ![from, to].every(slot => Number.isInteger(slot) && slot >= 0 && slot < state.positions.length)) return;
+    // A book dropped on another swaps places with it (rsprox 4288, ticks 11343-11386).
     const positions = [...state.positions];
-    [positions[state.selected], positions[slot]] = [positions[slot], positions[state.selected]];
+    [positions[from], positions[to]] = [positions[to], positions[from]];
     const solved = positions.every((value, index) => value === index + 1);
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { open: !solved, positions, selected: null, solved });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: !solved, positions, solved });
     writeBookPuzzlePositions(player, positions);
     if (solved) {
       const story = castleStory(player);
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, bookPuzzleComplete: true });
       player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 2);
       player.getPacketSender().sendInterfaceRemoval();
-      player.sendMessage("You arrange the Vampyric Houses alphabetically. A secret passage opens to the south.");
+      player.sendMessage("You hear a click and a nearby bookcase moves to reveal a hidden passage.");
       syncCastleBookKey(player);
     }
   }
@@ -4843,6 +4842,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.sendMessage("The other Sanguidae are still defending the syringe barrel.");
       return;
     }
+    if (event.casting) return;
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, syringeBarrelClaimed: true });
     player.sendMessage("You take the syringe barrel left by the kitchen aranei.");
   }
@@ -5156,17 +5156,21 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       { id: CASTLE_KEY_LOC_IDS.statue4, x: 2569, y: 7380, item: CASTLE_KEY_ITEMS.mace, slot: 3, name: "mace" },
       { id: CASTLE_KEY_LOC_IDS.statue1, x: 2565, y: 7386, item: CASTLE_KEY_ITEMS.sword, slot: 0, name: "sword" },
     ];
-    const placement = statuePlacements.find(target => id === target.id && x === target.x && y === target.y && item === target.item);
+    // `definition` is the shape the player sees (an unarmed or an armed statue), so a statue is told by its own id.
+    const placement = statuePlacements.find(target => castleEventHasObjectId(event, target.id) &&
+      x === target.x && y === target.y && item === target.item);
     if (!placement) return;
     event.handled = true;
     const puzzle = [...(key.weaponPuzzle ?? [false, false, false, false])];
-    if (puzzle[placement.slot]) { player.sendMessage("That statue already holds its weapon."); return; }
+    if (puzzle[placement.slot]) { player.sendMessage("That statue already has a weapon."); return; }
     if (!inv.contains(item)) return;
     inv.deleteNumber(item, 1);
     puzzle[placement.slot] = true;
     updateCastleKeyStory(player, { weaponPuzzle: puzzle });
-    player.sendMessage(`You place the ${placement.name} on the statue.`);
-    if (puzzle.every(Boolean)) player.sendMessage("The armoury statues align and the chest unlocks.");
+    // rsprox 4288, ticks 6104-6150.
+    player.sendMessage(puzzle.every(Boolean)
+      ? `You give the statue a ${placement.name} and hear a click come from the nearby chest as you do so.`
+      : `You give the statue a ${placement.name}.`);
   }
 
   function handleVanesculaEmblemReceptacle(event) {
@@ -9079,8 +9083,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onCustomEvent("player:widget-action", handleCastleBookWidgetAction);
   api.onGroundItemPickup(handleCastleBookPickup);
   api.onItemAction(handleCastleGibbousItemAction);
-  api.onGroundItemPickup(handleCastleKeyPickup);
-  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup);
+  api.onGroundItemPickup(handleCastleKeyPickup, { atCast: true });
+  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup, { atCast: true });
   api.onObjectRoute(routeCastleDoorEnter);
   api.onObjectInteraction(handleCastleBasinPuzzle);
   api.onObjectInteraction(handleBasinAltar);

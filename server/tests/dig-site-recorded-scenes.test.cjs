@@ -18,6 +18,7 @@ const MUSEUM_TALISMAN = 3644, MUSEUM_TABLET = 3643;
 const TABLET = 699, KEY = 709, GOLD_BAR = 2357;
 const TROWEL = 676, VIAL = 229, LIQUID = 702, NITROGLYCERIN = 703, POWDER = 700, NITRATE = 701;
 const BARREL = 2547, BARREL_OPEN = "dig-site:barrel-open", BARREL_TILE = [3364, 3378], TENT = [3364, 3379, 0];
+const FOUL = 705, FOULER = 706, COMPOUND = 707, GROUND_CHARCOAL = 704, ROOT = 708, TINDERBOX = 590;
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -378,3 +379,61 @@ for (const [item, named, slot, line, tick] of [[POWDER, NITRATE, 2, "Really, you
     assert.equal(inSlot(f, slot), named);
   });
 }
+
+/** The item in one slot used on the item in another. */
+async function mix(f, slot, target) {
+  await h.dispatch(f, { type: "inventory_use_on", slot, itemId: inSlot(f, slot), widgetId: 149 << 16,
+    target: { kind: "inventory", slot: target, itemId: inSlot(f, target), widgetId: 149 << 16 } });
+  h.tick(f);
+}
+const herbloreXp = (f) => f.player.getSkillManager().getExperience(h.core.Skill.HERBLORE);
+/**
+ * The slots of each recording's reagents, the click of each mix (used, target) and where its product went, then the
+ * whole points of Herblore experience the client was sent with each, from a total with that many tenths.
+ */
+const MIXES = [
+  ["f363cd11 t3885-3905", { 4: NITROGLYCERIN, 7: NITRATE, 10: GROUND_CHARCOAL, 6: ROOT }, [[7, 4, 4], [4, 10, 4], [4, 6, 4]], [2, 3, 3], 0.5],
+  ["28086fb8 t14520-14540", { 7: NITROGLYCERIN, 2: NITRATE, 10: GROUND_CHARCOAL, 1: ROOT }, [[7, 2, 2], [2, 10, 2], [2, 1, 1]], [2, 2, 3], 0],
+  ["97746f92 t986-1012", { 2: NITROGLYCERIN, 4: NITRATE, 11: GROUND_CHARCOAL, 3: ROOT }, [[2, 4, 2], [11, 2, 2], [3, 2, 2]], [2, 2, 3], 0],
+  ["996209c9 t5800-5828", { 3: NITROGLYCERIN, 2: NITRATE, 0: GROUND_CHARCOAL, 1: ROOT }, [[3, 2, 2], [0, 2, 0], [1, 0, 0]], [2, 3, 3], 0.5],
+];
+for (const [name, reagents, clicks, gains, tenths] of MIXES) test(`each mixture takes the first free slot; the compound is made, and pays, on the Continue of its line (${name})`, async (t) => {
+  const f = actor(t, { stage: 6, items: Array.from({ length: 12 }, (_, slot) => reagents[slot] ?? 1205) });
+  f.player.getSkillManager().setExperience(h.core.Skill.HERBLORE, 1200 + tenths);
+  for (const [i, [used, target, product]] of clicks.entries()) {
+    const other = used === product ? target : used, before = herbloreXp(f), parts = [inSlot(f, used), inSlot(f, target)];
+    await mix(f, used, target);
+    if (i === 2) {
+      assert.equal(h.shown(f).text, "Excellent! This looks just right!");
+      assert.deepEqual([inSlot(f, used), inSlot(f, target), herbloreXp(f)], [...parts, before]);
+      await h.continueLine(f);
+    }
+    assert.deepEqual([inSlot(f, product), inSlot(f, other)], [[FOUL, FOULER, COMPOUND][i], -1]);
+    assert.equal(herbloreXp(f) - before, gains[i], "the whole points the client was sent");
+  }
+});
+
+test("a mixture goes to a free slot before both of its parts", async (t) => {
+  const f = actor(t, { stage: 6, items: [1205, NITRATE, NITROGLYCERIN] });
+  f.player.getInventory().deleteAtSlot(0);
+  await mix(f, 1, 2);
+  assert.deepEqual([0, 1, 2].map((slot) => inSlot(f, slot)), [FOUL, -1, -1]);
+});
+
+test("the compound asks for level 10 Herblore again on the Continue, and takes the two items clicked", async (t) => {
+  const f = actor(t, { stage: 6, items: [FOULER, FOULER, ROOT] }), { Skill } = h.core;
+  const herblore = (level) => f.player.getSkillManager().setCurrentLevel(Skill.HERBLORE, level, false);
+  await mix(f, 1, 2);
+  herblore(9);
+  const before = herbloreXp(f);
+  await h.continueLine(f);
+  assert.deepEqual([0, 1, 2].map((slot) => inSlot(f, slot)), [FOULER, FOULER, ROOT], "the boost ran out");
+  assert.equal(said(f).at(-1), "You need a Herblore level of 10 to mix these.");
+  assert.equal(herbloreXp(f), before);
+  herblore(10);
+  await mix(f, 1, 2);
+  await h.continueLine(f);
+  assert.deepEqual([0, 1, 2].map((slot) => inSlot(f, slot)), [FOULER, COMPOUND, -1]);
+  await mix(f, 0, 1);
+  assert.equal(h.shown(f), null);
+});

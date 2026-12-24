@@ -16,7 +16,6 @@ const CHEST_OPEN_ANIMATION = 536; // human_openchest
 const CHEST_OPEN_SOUND = 52; // chest_open
 /** Wiki (Chest, Chemical powder): the chest stays open for three minutes. */
 const CHEST_OPEN_TICKS = 300;
-const MIX_XP = 2.5;
 
 /** Counts openings of the one chest, so an earlier opening's timer cannot shut a later one. */
 let chestOpenings = 0;
@@ -164,6 +163,7 @@ const BARREL_OPENED_LINE = /^Great! It's opened/;
 /** Terry's last line about each: its item changes on that Continue (f363cd11 ticks 3858 and 3881). */
 const LIQUID_NAMED_LINE = /^This is a VERY dangerous liquid/;
 const POWDER_NAMED_LINE = /^Really, you do find the most unusual items/;
+const COMPOUND_MIXED_LINE = /^Excellent! This looks just right!/;
 const VIAL_FILLED_MESSAGE = "LDH6dJ";
 const LID_BACK_MESSAGE = "I7_JSu";
 
@@ -177,6 +177,7 @@ function handleOwnLine(event) {
   const { player, text } = event;
   const I = items();
   if (BARREL_OPENED_LINE.test(text)) event.after = () => S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
+  else if (COMPOUND_MIXED_LINE.test(text)) event.after = () => combineCompound(player);
   else if (LIQUID_NAMED_LINE.test(text)) event.after = () => identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
   else if (POWDER_NAMED_LINE.test(text)) event.after = () => identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
 }
@@ -209,16 +210,17 @@ const GRIND_SOUND = 2608;
 
 /**
  * Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. The lines and
- * sounds are recording 243/920849's (ticks 3885, 3893 and 3899).
+ * sounds are recording 243/920849's (ticks 3885, 3893 and 3899). The experience is the Wiki's 2, 2.5 and 3: the client is
+ * sent 2, 3 and 3 (f363cd11, 996209c9) or 2, 2 and 3 (28086fb8, 97746f92), which three times 2.5 never gives.
  */
 function mixes() {
   const I = items();
   return [
-    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, sound: SIZZLE_SOUND,
+    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, xp: 2, sound: SIZZLE_SOUND,
       lines: ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture."] },
-    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, sound: SIZZLE_SOUND,
+    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, xp: 2.5, sound: SIZZLE_SOUND,
       lines: ["You mix the charcoal into the liquid.", "It has produced an even fouler mixture."] },
-    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, sound: GRIND_SOUND,
+    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, xp: 3, sound: GRIND_SOUND,
       lines: ["You mix the root into the mixture.", "You produce a potentially explosive compound."] },
   ];
 }
@@ -229,20 +231,40 @@ function handleItemOnItem(event) {
     (a === usedItemId && b === usedWithItemId) || (a === usedWithItemId && b === usedItemId));
   if (!mix || S.stageOf(player) < STAGE.SHAFTS) return;
   event.handled = true;
-  const { Item, Skill } = S.shared.core;
-  if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < mix.level) {
-    player.sendMessage(`You need a Herblore level of ${mix.level} to mix these.`);
-    return;
-  }
-  const inventory = player.getInventory();
-  inventory.setItem(usedItemSlot, new Item(-1, 0));
-  inventory.setItem(usedWithItemSlot, new Item(mix.product, 1));
-  inventory.refreshItems();
+  if (!hasLevelFor(player, mix)) return;
   for (const line of mix.lines) player.sendMessage(line);
   player.performAnimation(new S.shared.core.Animation(MIX_ANIMATION));
   player.getPacketSender().sendSound(mix.sound, 1, 0);
-  player.getSkillManager().addExperiences(Skill.HERBLORE, MIX_XP);
-  if (mix.product === items().CHEMICAL_COMPOUND) playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
+  const clicked = { mix, slots: [[usedItemSlot, usedItemId], [usedWithItemSlot, usedWithItemId]] };
+  // The last mix is made, and pays, on the Continue of "Excellent! This looks just right!" (f363cd11 ticks 3899-3905).
+  if (mix.product !== items().CHEMICAL_COMPOUND) return combine(player, clicked);
+  lastMix.set(player, clicked);
+  playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
+}
+
+/** The compound's two items as they were clicked, until the Continue that makes it. */
+const lastMix = new WeakMap();
+
+function hasLevelFor(player, mix) {
+  if (player.getSkillManager().getCurrentLevel(S.shared.core.Skill.HERBLORE) >= mix.level) return true;
+  player.sendMessage(`You need a Herblore level of ${mix.level} to mix these.`);
+  return false;
+}
+
+/** Both go and the mixture takes the first free slot, in all twelve recorded mixes (f363cd11, 28086fb8, 97746f92, 996209c9). */
+function combine(player, { mix, slots }) {
+  const inventory = player.getInventory();
+  if (slots.some(([slot, itemId]) => inventory.forSlot(slot)?.getId() !== itemId)) return;
+  for (const [slot] of slots) inventory.deleteAtSlot(slot, 1, false);
+  inventory.adds(mix.product, 1);
+  player.getSkillManager().addExperiences(S.shared.core.Skill.HERBLORE, mix.xp);
+}
+
+/** On the Continue, so a boost that has run out since the click makes nothing. */
+function combineCompound(player) {
+  const clicked = lastMix.get(player);
+  lastMix.delete(player);
+  if (clicked && hasLevelFor(player, clicked.mix)) combine(player, clicked);
 }
 
 /** Wiki (Nitroglycerin, Chemical compound, Mixed chemicals): none of them kills. */

@@ -349,6 +349,8 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   mix(f, I.MIXED_CHEMICALS, I.GROUND_CHARCOAL);
   mix(f, I.ARCENIA_ROOT, I.MIXED_CHEMICALS_2);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0, "made on the Continue of the player's line");
+  await play(f);
   assert.equal(count(f, I.CHEMICAL_COMPOUND), 1);
   // 243/920849 ticks 3885, 3893, 3899.
   assert.deepEqual(f.messages, ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture.",

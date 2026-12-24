@@ -230,3 +230,53 @@ for (const [stage, answer, option] of [
     assert.equal(lastVarbit(f, HADLEY_CHAT), stage >= 2);
   });
 }
+
+// 6. Golrie's gate and talk (Wiki, Transcript:Golrie).
+const GOT_PEBBLE = { "waterfall-quest:got-pebble": 1 };
+const GATE = [1991, [2515, 9575]];
+for (const [stage, line] of [
+  [0, "What are you doing down here? Leave before you get yourself into trouble."],
+  [3, "Hello, are you okay?"],
+  [10, "Golrie has locked himself in."],
+]) {
+  test(`Golrie's gate without the key at stage ${stage}`, async (t) => {
+    const f = actor(t, { stage, at: [2515, 9574, 0] });
+    await h.clickObject(f, ...GATE);
+    assert.equal(h.shown(f)?.text, line);
+    assert.ok(tile(f)[1] <= 9575, "still outside");
+  });
+}
+
+for (const [name, items, last] of [
+  ["with the pebble", [I.pebble], "Well good luck."],
+  ["without the pebble", [], "You look amongst the junk on the floor and find Glarial's pebble."],
+]) {
+  for (const stage of [3, 10]) {
+    test(`Golrie's later talk ${name} at stage ${stage}`, async (t) => {
+      const f = actor(t, { stage, at: [2515, 9580, 0], items, attributes: GOT_PEBBLE });
+      await h.converse(f, () => h.talk(f, h.spawn(f, NPC.golrie, [2516, 9580, 0])));
+      assert.equal(f.said.at(-1)?.text, last);
+      assert.equal(held(f, I.pebble), 1);
+    });
+  }
+}
+
+test("the greeting at Golrie's gate has live's head (e5579b81 t681)", async (t) => {
+  const f = actor(t, { stage: 3, at: [2515, 9574, 0] });
+  const sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender), heads = [];
+  sender.sendInterfaceAnimation = (uid, animation) => {
+    heads.push([uid >> 16, animation?.getId?.() ?? animation]);
+    return animate(uid, animation);
+  };
+  await h.clickObject(f, ...GATE);
+  assert.equal(h.shown(f)?.text, "Hello, are you okay?");
+  assert.deepEqual(heads, [[217, 588]]);
+});
+
+test("Golrie's first talk, begun again with the pebble in hand, finds no second one", async (t) => {
+  const f = actor(t, { stage: 3, at: [2515, 9580, 0], items: [I.golrieKey, I.pebble] });
+  await h.converse(f, () => h.talk(f, h.spawn(f, NPC.golrie, [2516, 9580, 0])));
+  assert.equal(f.messages.some((m) => m.text.startsWith("You look amongst the junk")), false);
+  assert.equal(lastVarbit(f, GOLRIE_CHAT), true);
+  assert.deepEqual([held(f, I.pebble), held(f, I.golrieKey)], [1, 0]);
+});

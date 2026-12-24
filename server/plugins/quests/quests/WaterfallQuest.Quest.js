@@ -175,6 +175,8 @@ module.exports = function registerWaterfallQuest(api) {
   const REWARD_SLOTS = 5;
   /** The urn's zoom on the completion scroll (262164b0 t17856, e5579b81 t2188). */
   const SCROLL_URN_ZOOM = 400;
+  /** The player's head for "Hello, are you okay?" at Golrie's gate (e5579b81 t681); another quest has these words at 567. */
+  const GATE_GREETING_HEAD = 588;
 
   /** The Book on Baxtorian's four spreads (105429 ticks 342-346). */
   const BOOK_PAGES = bookPagesFromSpreads([
@@ -850,6 +852,9 @@ module.exports = function registerWaterfallQuest(api) {
 
   function golrieVariant(stage, player) {
     if (stage < STAGE_READ_BOOK) return null;
+    if (flag(player, GOT_PEBBLE_ATTRIBUTE) && hasPebble(player)) {
+      return { page: "Golrie", variant: "standard-dialogue-talking-to-golrie-with-the-pebble" };
+    }
     if (flag(player, GOT_PEBBLE_ATTRIBUTE)) return "obtaining-the-pebble-talking-to-golrie-talking-to-golrie-again-without-the-pebble";
     return "obtaining-the-pebble-talking-to-golrie";
   }
@@ -965,6 +970,7 @@ module.exports = function registerWaterfallQuest(api) {
       return;
     }
     if (GOLRIE_IDS.has(npcId)) {
+      if (text === "Hello, are you okay?") request.expression = GATE_GREETING_HEAD;
       if (text.includes("Yes, have it")) {
         request.before = () => {
           if (hasPebble(player)) meet(player, GOT_PEBBLE_ATTRIBUTE);
@@ -986,9 +992,16 @@ module.exports = function registerWaterfallQuest(api) {
       case "eYvCk_": // "...you crash into a small island."
         event.handled = true;
         break;
+      case "t0pNEH": // "Golrie has locked himself in." is a message box on the Wiki, not a chat line.
+        event.box = { statement: true };
+        break;
       case "2-d8NO": // Golrie's junk pile: first pebble
       case "rXLNXI": { // Golrie again: reclaim
-        if (stage >= STAGE_READ_BOOK && !hasPebble(player)) {
+        if (hasPebble(player)) {
+          event.handled = true; // The first talk was cut short after the find: there is no second one to find.
+          break;
+        }
+        if (stage >= STAGE_READ_BOOK) {
           if (!player.getInventory().isFull()) {
             player.getInventory().adds(GLARIALS_PEBBLE_ITEM_ID, 1);
             event.box = { items: [GLARIALS_PEBBLE_ITEM_ID] };
@@ -1138,6 +1151,17 @@ module.exports = function registerWaterfallQuest(api) {
       && location.getY() >= 9576 && location.getY() <= 9593;
   }
 
+  /** What a player without the key hears at the gate (Wiki, Transcript:Golrie and Transcript:Waterfall Quest). */
+  function lockedGateVariant(stage) {
+    if (stage < STAGE_STARTED) {
+      return { page: "Golrie", variant: "standard-dialogue-attempting-to-open-the-cell-door-before-starting-waterfall-quest" };
+    }
+    if (stage >= STAGE_COMPLETE) {
+      return { page: "Golrie", variant: "standard-dialogue-attempting-to-open-the-cell-door-without-the-key-after-waterfall-quest" };
+    }
+    return "obtaining-the-pebble-opening-door-to-golrie-from-the-outside";
+  }
+
   /**
    * Wiki Transcript:Waterfall Quest: from the inside the gate opens ("You open the gate and walk
    * through."); from the outside it takes the key every time ("You use the key to unlock the
@@ -1152,7 +1176,7 @@ module.exports = function registerWaterfallQuest(api) {
       api.emitCustomEvent("npc-dialogue:start", {
         player,
         npcId: GOLRIE_NPC_ID,
-        variant: "obtaining-the-pebble-opening-door-to-golrie-from-the-outside",
+        variant: lockedGateVariant(stageOf(player)),
       });
       return false;
     }

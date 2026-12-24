@@ -828,6 +828,38 @@ test("the scroll left another way: a walk plays her line once, a teleport leaves
   assert.equal(h.shown(dead), null, "no talk for the dead");
 });
 
+// The Wiki (Transcript:Lady Vulcana Lovakengj); no public recording loses the page.
+test("a lost memoir page is given back by Lady Lovakengj, once, and not when it is banked, on the floor or in the memoirs", async (t) => {
+  const { PAGE } = ITEM();
+  const meet = (options) => {
+    const f = midway(t, 11, {}, { tile: TILE.VULCANA, ...options });
+    return [f, spawn(f, NPC.VULCANA, [1483, 3749, 0])];
+  };
+  const greeting = "Lady Vulcana Lovakengj: Oh look, it's the human. Hello human.";
+  const gift = "Lady Vulcana Lovakengj: Apparently you need a reward or something? Here you go.";
+  const [f, vulcana] = meet();
+  let lines = await play(f, () => h.talk(f, vulcana), ["Tell me about your plans.", "Goodbye."]);
+  assert.deepEqual(lines.slice(0, 3), [greeting, gift, "MENU[Select an option]: Tell me about yourself.|Tell me about Lovakengj.|Tell me about your plans.|Goodbye."]);
+  assert.equal(count(f, PAGE), 1);
+  lines = await play(f, () => h.talk(f, vulcana), ["Goodbye."]);
+  assert.ok(!lines.includes(gift), "carried");
+  assert.equal(count(f, PAGE), 1);
+
+  const [banked, lady] = meet();
+  (banked.player.getBanks?.()?.[0] ?? banked.player.getBank?.(0)).add(new h.core.Item(PAGE, 1), false);
+  assert.ok(!(await play(banked, () => h.talk(banked, lady), ["Goodbye."])).includes(gift), "banked");
+
+  const [dropped, again] = meet();
+  h.core.ItemOnGroundManager.registerNonGlobal(dropped.player, new h.core.Item(PAGE, 1));
+  assert.ok(!(await play(dropped, () => h.talk(dropped, again), ["Goodbye."])).includes(gift), "on the floor");
+
+  const [added, once] = meet({ items: [[PAGE], [I.KHAREDSTS_MEMOIRS]] });
+  await useItems(added, PAGE, I.KHAREDSTS_MEMOIRS);
+  for (let i = 0; i < 4 && h.shown(added); i++) await cont(added);
+  assert.equal(count(added, PAGE), 0, "put in the memoirs");
+  assert.ok(!(await play(added, () => h.talk(added, once), ["Goodbye."])).includes(gift), "in the memoirs");
+});
+
 // --- Saves --------------------------------------------------------------------------------------
 
 function reload(t, f, tile) {

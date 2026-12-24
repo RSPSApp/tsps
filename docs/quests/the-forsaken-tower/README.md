@@ -118,6 +118,8 @@ The Wiki or Quest Helper gives these; nothing records them:
 - The hammer handed over in talk ("Let's talk about my quest.", "Give Dinh's Hammer to Undor?").
 - A lost hammer or crank is in the display case or the crate again (the Wiki's item pages); the notes
   are gone once the refinery is cleansed.
+- A memoir page lost before it is put in the memoirs comes back with Lady Lovakengj's "Apparently you need a
+  reward or something? Here you go." (Transcript:Lady Vulcana Lovakengj, Jewellery of Jubilation).
 - The tinderbox cupboard (33515) gives a tinderbox (the Wiki); the message is ours.
 - Reset on a pylon puts the disks back on the west pylon (the Wiki, Energy Pylon).
 - The journal lines are ours; no capture opens the journal.

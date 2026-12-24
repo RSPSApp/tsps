@@ -21,8 +21,8 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const { state, common } = ft;
   const { STAGE, VARBIT } = state;
   const { NPC, VULCANA_IDS, UNKAR_IDS, JORRA_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
-  const { Skill } = api.core;
-  const { startTranscript, loadTranscripts, completionScrollKey } = require("../QuestRuntime");
+  const { Skill, World, CacheDefinitions } = api.core;
+  const { startTranscript, loadTranscripts, completionScrollKey, giveReward } = require("../QuestRuntime");
 
   const CHATHEADS = require("../data/the-forsaken-tower-chatheads.json");
 
@@ -50,6 +50,7 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   });
   const AFTER = Object.freeze({
     VULCANA: { page: "Lady Vulcana Lovakengj", variant: "standard-dialogue-after-the-forsaken-tower" },
+    VULCANA_LOST_PAGE: { page: "Lady Vulcana Lovakengj", variant: "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir" },
     UNKAR: { page: "Councillor Unkar", variant: "after-completing-the-forsaken-tower-quest" },
     IGNISIA_FIRST: { page: "Ignisia", variant: "first-time-talking-to-her" },
   });
@@ -80,6 +81,9 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const QUEST_SCROLL = 153;
   /** Her line once the scroll closes (t29913). */
   const STILL_HERE = "Oh. The human is still here.";
+  /** The Wiki's transcript of Lady Vulcana Lovakengj gives a lost page back with this. */
+  const LOST_PAGE_LINE = "Apparently you need a reward or something? Here you go.";
+  const PAGE_ADDED_VARBIT = CacheDefinitions.getVarbitId("kourend_diary_lova_teleport"); // 7920
   const WELCOME_BACK = "Welcome back, ";
   const HOW_TO_HELP = "What can I do to help?";
   const FINE_THANKS = "I'm fine thanks.";
@@ -95,11 +99,22 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     return common.questComplete(player, REQUIREMENT_QUEST);
   }
 
+  /** The memoir page neither carried, banked nor on the floor, and never put in the memoirs (KourendTravelItems). */
+  function lostPage(player) {
+    if (!quest().isComplete(player) || common.owns(player, ITEM.MEMOIR_PAGE)) return false;
+    if (player.getPacketSender().getVarbit(PAGE_ADDED_VARBIT)) return false;
+    return !World.getItems().some((item) => !item.isPendingRemoval()
+      && item.getOwner() === player.getUsername() && item.getItem().getId() === ITEM.MEMOIR_PAGE);
+  }
+
   // --- Variants and conditions
 
   function assemblyVariant(npcId, player) {
     const current = stage(player);
-    if (current >= STAGE.COMPLETE) return VULCANA_IDS.has(npcId) ? AFTER.VULCANA : AFTER.UNKAR;
+    if (current >= STAGE.COMPLETE) {
+      if (!VULCANA_IDS.has(npcId)) return AFTER.UNKAR;
+      return lostPage(player) ? AFTER.VULCANA_LOST_PAGE : AFTER.VULCANA;
+    }
     if (current >= STAGE.HAMMER_GIVEN) return V.REWARD;
     if (current >= STAGE.STARTED) return V.ASSEMBLY_AGAIN;
     return V.ASSEMBLY;
@@ -224,9 +239,12 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   }
 
   function handleLine(request) {
+    const { player, text } = request;
     const quests = ownsPage(request.pages);
     if (quests || TALKERS.has(request.npcId)) recordedHead(request);
-    const { player, text } = request;
+    if (text === LOST_PAGE_LINE && VULCANA_IDS.has(request.npcId)) {
+      request.before = () => { if (lostPage(player)) giveReward(player, ITEM.MEMOIR_PAGE, 1); };
+    }
     if (request.npcId === NPC.IGNISIA && String(text).startsWith(WELCOME_BACK)) request.steps = ignisiaLaterMenu();
     if (!quests) return;
     if (typeof text !== "string") return;

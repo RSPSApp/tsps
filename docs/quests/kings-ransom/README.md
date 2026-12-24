@@ -77,16 +77,14 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
 - **fixed** The cell door used to open for a carried lockpick, and its puzzle was skipped. The recording shows the lock,
   and the door fades to the keep at 1696,4263.
 - **fixed** [#8835](https://github.com/RSPSApp/tsps/issues/8835): the study window, and the trial's staging, camera and testimony.
-
-## Runs
-
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q064).
 - **fixed** The first run below found: no picks in the lock's chart, the first witness of a trial unseen, no start message, the
   riddle open before it was asked for, the mansion's gate (26130) letting a hunted player in, the fortress guards without
   their news, Kay's thanks one stage late, and Louisa's and Donovan's questions split over several menus.
 - **open** The gardener has no name and occupation to give in court; no source has his testimony.
 
 ## Runs
+
+Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q064).
 
 ### 2026-12-24 · agent · claude-opus-5-6
 

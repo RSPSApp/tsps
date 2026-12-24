@@ -34627,9 +34627,7 @@
                     "excerptRef": "docs/quests/kings-ransom/README.md"
                   }
                 ],
-                "uncovered": [
-                  "How many levels a trapped box drains."
-                ]
+                "uncovered": []
               },
               {
                 "id": "cromperty",

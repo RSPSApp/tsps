@@ -109775,7 +109775,7 @@
               "steps": [
                 "Keep ownership on logout; apply the seven-day resignation/undo window and the 90-day inactivity succession rule.",
                 "Make leave/kick/disband, stale invitation and capacity handling idempotent; retain per-player Hall transaction recovery.",
-                "Complete cross-world/home-world behaviour and the documented Clan Hall theme, motif and native interaction gaps."
+                "Complete cross-world/home-world behaviour and the documented Clan Hall theme and native interaction gaps."
               ],
               "acceptanceCriteria": [
                 "Logout leaves a valid owner and live channel; succession follows resignation/inactivity rules.",

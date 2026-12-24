@@ -1,0 +1,9 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-24, branch fix/deadman-death-screen (refs https://github.com/RSPSApp/tsps/issues/6002): on permanent Deadman the Items Kept on Death screen and real deaths agree item by item. After a monster's kill the screen marks tradeable items as dropped, where it said gravestone; used Barrows pieces, imbued rings of wealth, blessed swords, bolt pouches and charged bracelets of ethereum go to the grave, where they fell to the floor; and tradeable food and potions fall to the floor in the Wilderness, where they were destroyed. After a player's kill untradeables break, or turn tradeable for the killer, outside the Wilderness too, and a broken item shows the grave fee of its broken form; the 30 seconds after leaving the Wilderness hold as before. Sources: Wiki, Deadman Mode#Death; five recorded deaths on world 345 (rsprox.com, revision 241), one of them at level 14 Wilderness with food. Verified by server/tests/deadman-death-screen.test.cjs and deadman-wilderness-escape.test.cjs. Not recorded: a player's kill, a grave, and a potion or phoenix necklace lost in the Wilderness. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Death.DeadmanMode.js",
+    "server/plugins/world/gravestones/Death.Gravestones.js",
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
+  ]
+}

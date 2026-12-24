@@ -169,6 +169,23 @@ test('the items of a group share one amount, whichever plugin charges them', asy
   }
 });
 
+test('a corrupted crystal weapon counts no charges, so the bank gives it none', async (t) => {
+  for (const [charged, corrupted, key] of [
+    ['BOW_OF_FAERDHINEN', 'BOW_OF_FAERDHINEN_C_', 'bow-of-faerdhinen:charges'],
+    ['BLADE_OF_SAELDOR', 'BLADE_OF_SAELDOR_C_', 'blade-of-saeldor:charges'],
+  ]) {
+    const player = banker(t, I[charged], ITEMS[charged].meta(100), { CRYSTAL_SHARD: 100 });
+    player.getBank(0).add(new core.Item(I[corrupted], 1), false);
+    await bankOp(player, I[charged], CONFIGURE_CHARGES_OP, 1000);
+    await bankOp(player, I[corrupted], 1);
+    assert.equal(held(player, I[corrupted]).getMetaValue(key), undefined, corrupted);
+    assert.equal(banked(player, 'CRYSTAL_SHARD'), 100, `${corrupted}: no shard is taken`);
+    await bankOp(player, I[charged], 1);
+    assert.equal(held(player, I[charged]).getMetaValue(key).charges, 1000, charged);
+    assert.equal(banked(player, 'CRYSTAL_SHARD'), 91);
+  }
+});
+
 test('a lot of materials is used whole, and the last one fills the item up', async (t) => {
   const charges = (player) => held(player, I.CRYSTAL_HALBERD).getMetaValue('crystal-halberd').charges;
   const past = banker(t, I.CRYSTAL_HALBERD, ITEMS.CRYSTAL_HALBERD.meta(10050), { CRYSTAL_SHARD: 200 });

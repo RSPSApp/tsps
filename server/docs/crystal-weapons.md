@@ -11,7 +11,8 @@ Test: `tests/crystal-weapons.test.cjs`.
 - At 0 charges the weapon becomes (after the shot or swing that spent the last charge, which still uses the charged bonuses) its inactive form (no bonuses) until it is charged again; shards may be added
   before that too.
 - Corruption progress: 1% is 2,000 charges used for the bow and 1,000 for the blade.
-- Corrupted (c) weapons are permanent and use no charges; they are not touched here.
+- Corrupted (c) weapons use no charges. A singing bowl makes them, and turns an inactive weapon back into its seed (`docs/crystal-singing.md`).
+- **Uncharge** makes a charged or corrupted weapon of any colour inactive. Its shards are lost. That a charged one keeps its progress is ours.
 
 ## Live behaviour (rsprox captures)
 
@@ -36,5 +37,6 @@ Test: `tests/crystal-weapons.test.cjs`.
 - The blade's shard prompt and red reminder are the bow's with the blade's name; no blade capture exists.
 - The red reminder above 6,000 charges is not captured; ours sends it at every multiple of 500.
 - The message for the last charge is not captured or on the Wiki; `Your <weapon> cannot hold any more charges.` is ours.
-- Progress counts charges used only; the Wiki also counts shards added and charges held towards corruption.
-- Uncharge, singing-bowl corruption and death handling are not implemented.
+- Uncharge's words are ours, on the pattern of the revenant weapons' recorded prompt (rsprox 4096): "If you uncharge this weapon, its
+  charges will be lost." and "If you uncharge this weapon, the crystal shards used to corrupt it will not be returned."
+- Death handling is not implemented.

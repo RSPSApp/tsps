@@ -16,6 +16,9 @@ const AchievementDiaries = require("../plugins/achievements/AchievementDiaries.p
 const DiaryData = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const YanilleGrappleDiary = require("../plugins/achievements/diaries/ArdougneYanilleGrappleDiary.AchievementDiaries");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 /** Runs submitted tasks on demand instead of on the game loop. */
 const tasks = [];
@@ -339,10 +342,12 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     answerForm(LAP_FORMS[course.key]);
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
+    MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
     try {
       runLap(course, player);
     } finally {
       Math.random = random;
+      MithGrapple.breakChance = 0;
       answerForm(null);
     }
 

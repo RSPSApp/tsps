@@ -1,3 +1,4 @@
+import { clanMotifRevision } from "../../common/social/ClanMotif";
 import { COSINE, SINE } from "../../rs/MathConstants";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
@@ -253,7 +254,7 @@ export class ItemIconRenderer {
         const standardSize = sw === ItemIconRenderer.OSRS_SPRITE_W && sh === ItemIconRenderer.OSRS_SPRITE_H;
         // Widgets and the plugin createSprite API share this boundary. The
         // private model loader also holds same-id models across content swaps.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}:${clanMotifRevision()}`;
         if (contentKey !== this.contentKey) {
             this.itemSpriteCache.clear();
             this.objModel.clearCache();

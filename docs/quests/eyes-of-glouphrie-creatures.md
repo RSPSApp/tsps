@@ -12,7 +12,7 @@ on a varbit of its own: 0 cute, 1 evil with Attack, 2 gone. A player sees only t
 | Stronghold spirit tree | 1254 | 2509 | 2457-2467, 3439-3449 | 2462,3444 |
 | Stronghold entrance | 1251 | 2508 | 2457-2464, 3384-3389 | 2461,3385 |
 
-1239 also stands south of the Grand Tree (2461-2471, 3474-3484) and on the floor above it (2464-2467, 3480-3481, plane 2). Both follow Izzie's
+1239 also stands south of the Grand Tree (2461-2471, 3474-3484) and on the floor above it (2464-2467, 3480-3484, plane 2). Both follow Izzie's
 varbit.
 
 From four public rsprox.com recordings on normal worlds, revision 243, whose players kill all six:

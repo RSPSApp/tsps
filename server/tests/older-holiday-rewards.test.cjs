@@ -178,6 +178,29 @@ test("Gilbert's meadow talk ends in a flower crown for someone without one, and 
   assert.equal((await choose(f, 'The meadow is looking lovely!')).at(-1), "I'll make sure not too!");
 });
 
+test('a flower crown refused for want of room can be asked for again, and one kept in the costume room was received', async (t) => {
+  const f = fixture(t), { GILBERT } = core.NpcIdentifiers, crown = RAINBOW['Flower Crown'];
+  const MEADOW = 'The meadow is looking lovely!', ASK = 'Can I have a flower crown?', RECEIVED = "I'll make sure not too!";
+  const askAbout = async () => { await talk(f, GILBERT); return choose(f, MEADOW); };
+  fillInventory(f);
+  await askAbout();
+  assert.deepEqual(await choose(f, ASK), []);
+  assert.deepEqual([f.messages, amount(f, crown)], [[NO_SPACE], 0]);
+
+  f.player.getInventory().deleteAtSlot(0, 1);
+  await askAbout();
+  assert.ok(options(f).includes(ASK), 'he has not handed it over yet');
+  assert.equal((await choose(f, ASK)).at(-1), 'Gilbert hands you a rainbow flower crown.');
+  assert.equal(amount(f, crown), 1);
+  assert.equal((await askAbout()).at(-1), RECEIVED);
+
+  const box = { hotspotKey: 'TOY_BOX', storage: { [id(crown)]: 1 } };
+  f.player.getInventory().deleteNumber(id(crown), 1);
+  f.player.setAttribute(HOUSE_ATTRIBUTE, { rooms: [[[{ furnitureByLocation: { box } }]]] });
+  assert.equal((await askAbout()).at(-1), RECEIVED);
+  assert.deepEqual([amount(f, crown), box.storage[id(crown)]], [0, 1], 'and it stays in the costume room');
+});
+
 test('Sir Kit Breaker introduces himself to a player who never knighted him', async (t) => {
   const f = fixture(t);
   const lines = await talk(f, core.NpcIdentifiers.SIR_KIT_BREAKER);

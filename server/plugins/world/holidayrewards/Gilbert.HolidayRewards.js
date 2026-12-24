@@ -40,19 +40,22 @@ const EVERYTHING_MISSING = "the rainbow items that the player does not have";
 const KIT = { page: "Kit Breaker", variant: "standard-dialogue-if-the-player-did-not-complete-the-2024-pride-event" };
 
 /**
- * `unlocked(player, name)`, `unlock(player, name, announce)`, `owns(player, name)`, `give(player, names)` ("given",
- * "full", "locked" or null) and `itemId(name)` are HolidayRewards' own.
+ * `unlocked(player, name)`, `unlock(player, name, announce)`, `owns(player, name)`, `stored(player, name)` (in the
+ * costume room), `give(player, names)` ("given", "full", "locked" or null) and `itemId(name)` are HolidayRewards' own.
  */
-module.exports = function registerGilbert(api, { unlocked, unlock, owns, give, itemId }) {
+module.exports = function registerGilbert(api, { unlocked, unlock, owns, stored, give, itemId }) {
   const { GILBERT, SIR_KIT_BREAKER } = api.core.NpcIdentifiers;
+  // A crown refused for want of room is registered with Diango too, so being registered alone is not having received
+  // it. Ours: a player who received one and lost it can ask here again.
+  const receivedCrown = player => unlocked(player, FLOWER_CROWN) && (owns(player, FLOWER_CROWN) || stored(player, FLOWER_CROWN));
 
   api.onNpcDialogueVariant(({ npcId }) => (npcId === SIR_KIT_BREAKER ? KIT : null));
 
   api.onNpcDialogueCondition(({ player, npcId, text }) => {
     if (npcId !== GILBERT) return null;
     if (NEVER_COMPLETED.has(text)) return NEVER_COMPLETED.get(text);
-    if (text === "If the player has not yet received a flower crown:") return !unlocked(player, FLOWER_CROWN);
-    if (text === "If the player has already received a flower crown:") return unlocked(player, FLOWER_CROWN);
+    if (text === "If the player has not yet received a flower crown:") return !receivedCrown(player);
+    if (text === "If the player has already received a flower crown:") return receivedCrown(player);
     return HAS.has(text) ? owns(player, HAS.get(text)) : null;
   });
 

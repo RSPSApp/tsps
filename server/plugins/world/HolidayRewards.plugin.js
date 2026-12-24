@@ -152,20 +152,25 @@ function lost(api,player,id) {
   const d=data(api);
   return unlocked(player).includes(d.names.get(id)) && !owns(api,player,d.families.get(id));
 }
+/** The costume room's answer for this item or another style of it: `count` is how many it keeps. */
+function stored(api,player,id) {
+  const query={player,itemIds:data(api).families.get(id),outputId:id,mode:"inspect",count:0};
+  api.emitCustomEvent("construction:costume-retrieve",query);
+  return query;
+}
 /** Gives a lost item back, from the costume room if it is kept there. `resume` runs after a bank PIN it needs. */
 function reclaim(api,player,id,resume) {
   if (!lost(api,player,id)) return null;
   const item=new api.core.Item(id,1),inventory=player.getInventory();
   if (inventory.getAddableAmount(item)!==1) {player.sendMessage(NO_SPACE);return "full";}
-  const stored={player,itemIds:data(api).families.get(id),outputId:id,mode:"inspect",count:0};
-  api.emitCustomEvent("construction:costume-retrieve",stored);
-  if (stored.count>0) {
+  const kept=stored(api,player,id);
+  if (kept.count>0) {
     const guard={player,feature:"poh-costume-room",resume};
     api.emitCustomEvent("bank-pin:guard",guard);
     if (guard.locked) return "locked";
-    stored.mode="retrieve";
-    api.emitCustomEvent("construction:costume-retrieve",stored);
-    if (!stored.taken) return null;
+    kept.mode="retrieve";
+    api.emitCustomEvent("construction:costume-retrieve",kept);
+    if (!kept.taken) return null;
   } else inventory.addItem(item);
   return "given";
 }
@@ -245,6 +250,7 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
     unlocked:(player,name)=>unlocked(player).includes(name),
     unlock:register.bind(null,api),
     owns:(player,name)=>owns(api,player,data(api).families.get(data(api).byName.get(name))),
+    stored:(player,name)=>stored(api,player,data(api).byName.get(name)).count>0,
     give:give.bind(null,api),
     itemId:name=>data(api).byName.get(name),
   };

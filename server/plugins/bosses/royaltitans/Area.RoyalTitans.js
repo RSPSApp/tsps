@@ -8,8 +8,9 @@
  * (2950, 9574).
  *
  * Join is allowed while both titans are above 450 HP and neither has teleported (docs
- * assumptions 1-2); later the critical-stage box refuses. Leaving (Quick-escape, teleport,
- * death) ends that player's part; an empty instance is destroyed with its NPCs and drops.
+ * assumptions 1-2); later the critical-stage box refuses, until both are down. Leaving
+ * (Quick-escape, teleport, death) ends that player's part, and they can't join that fight again
+ * (Wiki). An empty instance is destroyed with its NPCs and drops.
  * Logging out keeps the place in a live fight for the relog; deaths are unsafe, with the
  * grave outside the entrance.
  */
@@ -67,6 +68,7 @@ const world = { kills: 0, deaths: 0, best: 0 };
 
 const { alive, later, tileOf } = Shared;
 
+const nameOf = (player) => player.getUsername().toLowerCase();
 const toLocation = ([x, y, z]) => new core.Location(x, y, z ?? 0);
 
 /** An authored arena spot as a Location in the session's instance. */
@@ -192,7 +194,7 @@ function spawnEncounter(session) {
   session.eldric = spawnTitan(session, Shared.ELDRIC_ID, Shared.ELDRIC_SPAWN, Shared.ELDRIC_FACE, Shared.ELDRIC_ANIMATIONS.spawn);
   Object.assign(session, {
     spawnedAt: core.World.getProcessCycle(), over: false, teleported: false, claimedBy: null, claims: null,
-    brandaDown: false, eldricDown: false, respawnAt: 0, corpses: [],
+    brandaDown: false, eldricDown: false, respawnAt: 0, corpses: [], left: new Set(),
   });
   for (const player of session.players) {
     CombatAchievements.spawned(player, session);
@@ -218,6 +220,8 @@ function createSession(owner) {
     spawnedAt: 0, over: false, respawnAt: 0, claimedBy: null, corpses: [],
     rows: new Set(), minions: new Set(), staticLocs: [], tileLocs: new Map(),
     pendingRows: [],
+    /** Usernames of those who died in this fight or left it: they can't join it again (Wiki). */
+    left: new Set(),
   };
   sessions.set(session.area, session);
   return session;
@@ -239,6 +243,7 @@ function leave(player, area, logout) {
   // A death that ended as they left has already brought them out: they are saved at the respawn, not in the fight.
   if (!logout || !core.AreaManager.inside(player.getLocation(), area)) {
     session.players = session.players.filter((member) => member !== player);
+    session.left.add(nameOf(player));
     player.setAttribute(INSIDE_ATTRIBUTE, false);
   }
   if (!session.players.some((member) => member.isRegistered() && member !== player)) destroySession(session);
@@ -250,10 +255,12 @@ function recoverOnLogin({ player }) {
     player.getPacketSender().sendVarbit(Shared.ENTER_WARNING_VARBIT, 1);
   }
   if (player.getAttribute(INSIDE_ATTRIBUTE) !== true) return;
-  const name = player.getUsername().toLowerCase();
+  const name = nameOf(player);
   for (const session of sessions.values()) {
-    const index = session.players.findIndex((member) => member.getUsername().toLowerCase() === name);
+    const index = session.players.findIndex((member) => nameOf(member) === name);
     if (index === -1) continue;
+    // Still the starter's fight: friends join it by its owner.
+    if (session.owner === session.players[index]) session.owner = player;
     session.players[index] = player;
     placeInArena(session, player);
     return;
@@ -396,21 +403,31 @@ function mayJoin(player, owner, session) {
     if (check.reason) player.sendMessage(check.reason);
     return false;
   }
-  if (!joinable(session)) {
-    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-      new core.StatementDialogue(0, Shared.CRITICAL_MESSAGE),
-    ));
-    return false;
-  }
   return true;
 }
 
-/** Asked as the name is given, at the warning's answer and on coming through: others may join or the fight go on meanwhile. */
+/**
+ * The critical-stage box, for a late joiner and for whoever has already left this fight (Wiki). With both titans down
+ * the fight is over: the player refused at rsprox 235/03402 t1141 and t1170 comes in at t1185, beside the corpses.
+ */
+function mayEnterFight(player, session) {
+  if (session.over || joinable(session) && !session.left.has(nameOf(player))) return true;
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.StatementDialogue(0, Shared.CRITICAL_MESSAGE),
+  ));
+  return false;
+}
+
+/**
+ * Asked as the name is given, at the warning's answer and on coming through: others may join, the fight go on or its
+ * owner log out and in meanwhile. The critical-stage box only follows the warning's answer (rsprox 235/03402 t1137-1141).
+ */
 function joinFriend(player, name) {
-  const owner = core.World.getPlayerByName(name.trim());
-  const session = owner ? sessionOfPlayer(owner) : null;
-  const mayEnter = () => mayJoin(player, owner, session);
-  if (!mayEnter()) return;
+  const findOwner = () => core.World.getPlayerByName(name.trim());
+  const session = sessionOfPlayer(findOwner());
+  const allowed = () => mayJoin(player, findOwner(), session);
+  const mayEnter = () => allowed() && mayEnterFight(player, session);
+  if (!allowed()) return;
   confirmEntry(player, () => {
     player.getPacketSender().sendInterfaceRemoval();
     if (mayEnter()) crawlInto(session, player, mayEnter);

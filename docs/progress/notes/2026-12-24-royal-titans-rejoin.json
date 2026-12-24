@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Royal Titans",
+  "note": "2026-12-24, branch fix/royal-titans-rejoin: whoever dies in a Royal Titans fight or leaves it can't join that fight again (Wiki, Mechanics). They get the critical-stage box, which now follows the entrance's warning as in rsprox 235/03402 (t1137-1141). With both titans down they come in beside the corpses, aren't worthy of that kill's loot and fight the next pair (the same recording, t1185-1291). A fight stays its starter's when they log out and come back while a friend fights on: other friends can join it by their name again, where they were told \"That player isn't fighting the Royal Titans.\" Ours: that the box comes to a leaver whatever the titans' health; in the recording one titan was already down. Verified by server/tests/royal-titans-rejoin.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/royal-titans-rejoin.test.cjs"
+  ]
+}

@@ -131,6 +131,8 @@ function killPair(session) {
   session.killId = (session.killId ?? 0) + 1;
   session.claims = null;
   session.claimedBy = null;
+  // Whoever comes in from here on had no part in the kill; someone logged out inside comes back to theirs.
+  session.eligible = new Set(session.players.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
   session.corpses = [session.branda, session.eldric].filter(Boolean);
   for (const npc of session.corpses) corpseKills.set(npc, session.killId);
   const now = core.World.getProcessCycle();
@@ -341,7 +343,8 @@ function claim({ player, npc }, option) {
   if (session && session.over !== true) return true;
   if (!validCorpse(npc, session)) return false;
   session.claims = session.claims ?? new Map();
-  if (session.claims.has(keyOf(player))) {
+  // Out of the fight before it ended, then in beside the corpses: refused too (rsprox 235/03402 t1194-1197).
+  if (session.claims.has(keyOf(player)) || !session.eligible.has(keyOf(player))) {
     unworthy(player, npc, option);
     return true;
   }

@@ -41,6 +41,8 @@ function player(t, { at = FIELD, level = 50, pots = 1, roll = true, dice = 0 } =
   const random = Math.random;
   if (dice !== null) t.mock.method(Math, "random", () => /LitDynamite\.Firemaking/.test(caller()) ? dice : random());
   f.graphics = [];
+  f.sounds = [];
+  t.mock.method(core.Sounds, "playAreaSound", (sound) => { f.sounds.push([f.tick, sound.soundId, sound.radius, sound.x, sound.y]); });
   t.mock.method(f.player.getPacketSender(), "sendGlobalGraphic", (graphic, tile) => { f.graphics.push([f.tick, graphic.getId(), tile.getX(), tile.getY()]); });
   f.messages.length = 0;
   return f;
@@ -54,6 +56,14 @@ function setLevel(f, level) {
 function monster(f, id, tile) {
   const npc = h.spawn(f, id, tile);
   npc.splats = [];
+  npc.shown = [];
+  for (const name of ["performGraphic", "performAnimation", "forceChat"]) {
+    const real = npc[name].bind(npc);
+    npc[name] = (value) => {
+      npc.shown.push([f.tick, name === "performGraphic" ? [value.getId(), value.getHeight()] : value.getId?.() ?? value]);
+      return real(value);
+    };
+  }
   const splat = npc.addTickHit.bind(npc);
   npc.addTickHit = (hit) => { npc.splats.push([f.tick, hit.getDamage()]); return splat(hit); };
   return npc;
@@ -108,6 +118,7 @@ test("lit in the inventory: it stands as a pot, the player steps off, and 5 tick
   ticks(f, 1);
   assert.deepEqual([giant.splats, pot(FIELD)], [[[start + 5, 1]], 0]);
   assert.deepEqual(f.graphics, [[start + 5, BLAST, 3200, 3290]]);
+  assert.deepEqual(f.sounds.filter(([, id]) => id === 1021), [[start + 5, 1021, 8, 3200, 3290]]);
   assert.deepEqual([giant.isPoisoned(), giant.isVenomed(), giant.getPoisonDamage()], [true, false, 30], "poison from 6");
   assert.deepEqual(["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS"].map((s) => f.player.getSkillManager().getExperience(core.Skill[s])), combat, "no combat XP");
   assert.equal(giant.getCombat().getTarget() === f.player || giant.getCombat().getAttacker() === f.player, true, "it knows who did it");
@@ -157,12 +168,12 @@ test("one monster at full health within the 3x3 is hit, even in a crowd", async 
   assert.deepEqual([hurt.splats.length, near.splats.length + other.splats.length, far.splats.length], [0, 1, 0]);
 });
 
-test("the most it hits for is 2 from 50 Firemaking, 3 from 70 and 4 from 90; a miss is a 0 without poison", async (t) => {
+test("the most it hits for is 2 from 50 Firemaking, 3 from 70 and 4 from 90; a miss shows nothing but a flinch", async (t) => {
   for (const [level, most] of [[50, 2], [69, 2], [70, 3], [89, 3], [90, 4], [99, 4]]) {
     const f = player(t, { level, dice: 0.999 });
     const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
     await useOn(f, giant);
-    ticks(f, 6);
+    ticks(f, 7);
     assert.deepEqual([giant.splats.map(([, damage]) => damage), giant.isPoisoned()], [[most], false], `level ${level}, and the poison is a 1 in 4 roll`);
     core.World.getNpcs().remove(giant);
     t.mock.restoreAll();
@@ -170,24 +181,103 @@ test("the most it hits for is 2 from 50 Firemaking, 3 from 70 and 4 from 90; a m
   const f = player(t, { roll: false });
   const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
   await useOn(f, giant);
-  ticks(f, 6);
-  assert.deepEqual([giant.splats.map(([, damage]) => damage), giant.isPoisoned()], [[0], false]);
+  ticks(f, 7);
+  assert.deepEqual([giant.splats, giant.isPoisoned(), giant.shown.at(-1)[1]], [[], false, giant.getBlockAnim()]);
+  assert.equal(giant.getCombat().getTarget(), null, "and it doesn't fight back");
+});
+
+test("used on a monster, by the recording: kneel, \"Fizzz...\" a tick later, and the blast on it 5 after that", async (t) => {
+  const f = player(t);
+  const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
+  await useOn(f, giant);
+  const start = f.tick;
+  assert.equal(f.animations.at(-1).id, 733);
+  ticks(f, 5);
+  assert.deepEqual(giant.shown, [[start + 1, "Fizzz..."]]);
+  ticks(f, 1);
+  assert.deepEqual(giant.shown.slice(1, 3), [[start + 6, [BLAST, 40]], [start + 6, giant.getBlockAnim()]]);
+  assert.deepEqual(f.sounds.filter(([, id]) => id === 1021), [[start + 6, 1021, 8, giant.getLocation().getX(), giant.getLocation().getY()]]);
+  assert.deepEqual(giant.splats, [[start + 6, 1]]);
 });
 
 test("used on a monster: several can be on their way, and only the first to hurt it counts", async (t) => {
   const f = player(t, { pots: 3 });
   const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
   await useOn(f, giant);
-  const start = f.tick;
   await useOn(f, giant);
   assert.equal(held(f), 1);
-  ticks(f, 6);
-  assert.equal(f.graphics.length, 2, "both go off");
-  assert.deepEqual(giant.splats, [[f.graphics[0][0], 1]]);
-  assert.equal(giant.splats[0][0] - start, 3);
+  ticks(f, 7);
+  assert.equal(giant.shown.filter(([, what]) => what[0] === BLAST).length, 2, "both go off");
+  assert.equal(giant.splats.length, 1);
   f.messages.length = 0;
   await useOn(f, giant);
   assert.deepEqual([text(f), held(f)], [["That only works on something at full health."], 1], "a refusal takes nothing");
+});
+
+test("a monster the poison kills more than a minute later is still the player's kill", async (t) => {
+  const f = player(t);
+  const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
+  await useOn(f, giant);
+  ticks(f, 7);
+  assert.equal(giant.isPoisoned(), true);
+  const now = Date.now(), cycle = core.World.getProcessCycle();
+  t.mock.method(Date, "now", () => now + 120_000);
+  t.mock.method(core.World, "getProcessCycle", () => cycle + 200);
+  assert.equal(giant.getCombat().getKiller(true) === f.player, true);
+});
+
+test("without a tinderbox it can't be used on a monster", async (t) => {
+  const f = player(t);
+  f.player.getInventory().deleteNumber(I.TINDERBOX, 1);
+  await useOn(f, monster(f, N.HILL_GIANT, [3201, 3290, 0]));
+  assert.deepEqual([text(f), held(f)], [["You need a tinderbox to light that."], 1]);
+});
+
+test("a lizardman shaman, or what a normal attack of the worn weapon can't hurt, isn't hurt", async (t) => {
+  for (const [id, line] of [[8565, "You can't use that on them now."], [3448, null], [6587, null]]) {
+    const f = player(t);
+    const npc = monster(f, id, [3201, 3290, 0]);
+    await useOn(f, npc);
+    assert.equal(held(f), 1, `${id} takes nothing`);
+    if (line) assert.deepEqual(text(f), [line]);
+    await lightHeld(f);
+    ticks(f, 9);
+    assert.deepEqual(npc.splats, [], `${id} beside a pot`);
+    core.World.getNpcs().remove(npc);
+    t.mock.restoreAll();
+  }
+  for (const id of [N.VYREWATCH_SENTINEL_14, N.VAMPYRE_JUVINATE_4, 7144]) {
+    const f = player(t);
+    const npc = monster(f, id, [3201, 3290, 0]);
+    if (id === N.VYREWATCH_SENTINEL_14) {
+      await useOn(f, npc);
+      assert.deepEqual([held(f), text(f)], [1, ["You need a higher Slayer level to know how to wound this monster."]]);
+    }
+    f.player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 99);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.SLAYER, 99, false);
+    f.messages.length = 0;
+    await useOn(f, npc);
+    assert.deepEqual([held(f), text(f)], [0, []], `${id}`);
+    ticks(f, 7);
+    assert.deepEqual([npc.splats, npc.isPoisoned()], [[], false], `${id} is immune`);
+    core.World.getNpcs().remove(npc);
+    t.mock.restoreAll();
+  }
+});
+
+test("it can be used on Brutus", async (t) => {
+  const f = player(t);
+  const brutus = monster(f, N.BRUTUS, [3201, 3290, 0]);
+  await useOn(f, brutus);
+  assert.deepEqual([held(f), text(f)], [0, []]);
+});
+
+test("a player moved off by something else while kneeling lights nothing", async (t) => {
+  const f = player(t);
+  await lightHeld(f);
+  f.player.setLocation(new core.Location(3201, 3290, 0));
+  ticks(f, 7);
+  assert.deepEqual([!!onGround(f, FIELD), pot(FIELD)], [true, 0]);
 });
 
 test("the worn weapon decides the style; its special, its poison and a serpentine helm stay out of it", async (t) => {
@@ -199,7 +289,7 @@ test("the worn weapon decides the style; its special, its poison and a serpentin
   f.player.setSpecialActivated(true);
   const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
   await useOn(f, giant);
-  ticks(f, 6);
+  ticks(f, 7);
   assert.deepEqual(f.rolls.map(({ style, special }) => [style, special]), [[C.MELEE, false]]);
   assert.deepEqual([f.player.isSpecialActivated(), giant.isVenomed(), giant.getPoisonDamage()], [true, false, 30]);
 
@@ -207,7 +297,7 @@ test("the worn weapon decides the style; its special, its poison and a serpentin
   core.WeaponInterfaceManager.assign(f.player);
   const second = monster(f, N.HILL_GIANT, [3199, 3290, 0]);
   await useOn(f, second);
-  ticks(f, 6);
+  ticks(f, 7);
   assert.equal(f.rolls.at(-1).style, C.RANGED);
 });
 
@@ -219,19 +309,19 @@ test("a kurask takes damage only with a leaf-bladed weapon worn", async (t) => {
   const wear = (id) => { f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1)); core.WeaponInterfaceManager.assign(f.player); };
   wear(I.RUNE_SCIMITAR);
   await useOn(f, kurask);
-  ticks(f, 6);
-  assert.deepEqual(kurask.splats.map(([, damage]) => damage), [0]);
+  ticks(f, 7);
+  assert.deepEqual(kurask.splats, []);
   wear(I.LEAF_BLADED_SWORD);
   await useOn(f, kurask);
-  ticks(f, 6);
-  assert.deepEqual(kurask.splats.map(([, damage]) => damage), [0, 1]);
+  ticks(f, 7);
+  assert.deepEqual(kurask.splats.map(([, damage]) => damage), [1]);
 });
 
 test("a monster immune to poison only takes the hit", async (t) => {
   const f = player(t);
   const cow = monster(f, N.COW, [3201, 3290, 0]);
   await useOn(f, cow);
-  ticks(f, 6);
+  ticks(f, 7);
   assert.deepEqual([cow.splats.length, cow.isPoisoned()], [1, false]);
 });
 
@@ -241,7 +331,7 @@ test("flat armour takes nothing off it", async (t) => {
   f.player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 99);
   f.player.getSkillManager().setCurrentLevel(core.Skill.SLAYER, 99, false);
   await useOn(f, slug);
-  ticks(f, 6);
+  ticks(f, 7);
   assert.deepEqual(slug.splats.map(([, damage]) => damage), [1]);
 });
 
@@ -266,8 +356,8 @@ test("rolled for real: 150 blasts at 99 Firemaking hit for up to 4 and poison ab
     const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
     f.player.getInventory().adds(I.DYNAMITE_P_, 1);
     await useOn(f, giant);
-    ticks(f, 4);
-    seen.add(giant.splats[0][1]);
+    ticks(f, 7);
+    seen.add(giant.splats[0]?.[1] ?? 0);
     if (giant.isPoisoned()) poisoned++;
     core.World.getNpcs().remove(giant);
     f.npcs.length = 0;
@@ -327,7 +417,7 @@ test("on a free world it never lights", async (t) => {
   ticks(f, 12);
   assert.deepEqual([held(f), xp(f) - before, pot(FIELD), f.animations.at(-1).id], [1, 0, 0, 733]);
   await useOn(f, giant);
-  ticks(f, 6);
+  ticks(f, 7);
   assert.deepEqual([held(f), giant.splats], [1, []]);
 });
 
@@ -339,7 +429,7 @@ test("a player who dies, logs out or is far off when it goes off hurts nothing, 
     if (leave === "die") f.player.setHitpoints(0);
     if (leave === "logout") { h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); core.World.getPlayers().remove(f.player); }
     if (leave === "far") f.player.setLocation(new core.Location(3300, 3290, 0));
-    ticks(f, 6);
+    ticks(f, 7);
     assert.deepEqual([giant.splats, pot(FIELD)], [[], 0], leave);
     core.World.getNpcs().remove(giant);
     t.mock.restoreAll();

@@ -27,10 +27,10 @@ function slayerXp(kill) {
   if (BRUTUS_IDS.has(kill?.npc?.getId?.())) kill.xp = DATA.slayerXp;
 }
 
-/** An item used on Brutus; the abyssal potato is the quest plugin's, and a handled use is not ours. */
+/** An item used on Brutus; the abyssal potato is the quest plugin's, dynamite(p) hurts him, and a handled use is not ours. */
 function itemOnBrutus(event) {
   if (event.handled || !BRUTUS_IDS.has(event.npcId ?? event.target?.getId?.())) return;
-  if (event.itemId === core.ItemIdentifiers.ABYSSAL_POTATO) return;
+  if (event.itemId === core.ItemIdentifiers.ABYSSAL_POTATO || event.itemId === core.ItemIdentifiers.DYNAMITE_P_) return;
   event.handled = true;
   event.player.sendMessage(event.itemId === core.ItemIdentifiers.BUCKET ? DATA.messages.bucketOnBrutus : DATA.messages.itemOnBrutus);
 }

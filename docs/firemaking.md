@@ -118,22 +118,34 @@ one and the refusal "You need a Firemaking level of 50 to make that." are ours.
 
 - A tinderbox lights it in the inventory or on the ground. 5 ticks later it hits one attackable monster in the 3x3 around it. One can
   be lit at a time.
-- Used on a monster it goes off after a short delay. Several can be on their way; those after the first to hurt it do nothing.
+- Used on a monster, with a tinderbox held, it goes off on the monster itself. Several can be on their way; those after the first to
+  hurt it do nothing.
 - The monster must be at full health both ways. It takes at most 2, 3 from 70 Firemaking or 4 from 90, for no combat XP and 10
   Firemaking XP. An accurate one does at least 1 ("Fixed a bug where players would hit a 0 with a successful accuracy roll").
 - [Flat armour](https://oldschool.runescape.wiki/w/Flat_armour?oldid=15428520) does not change it.
-- The worn weapon gives the accuracy roll and the damage type, so a kurask needs a leaf-bladed weapon. A serpentine helm adds no venom.
-- One hit in four that does damage poisons it, from 6, unless it is immune.
+- The worn weapon gives the accuracy roll and the damage type, so what a monster is immune to counts: a kurask needs a
+  leaf-bladed weapon. A serpentine helm adds no venom. The level and gear count at the blast ("swap to an accurate weapon before the
+  dynamite explodes", [Skill pure](https://oldschool.runescape.wiki/w/Skill_pure)).
+- One hit in four that does damage poisons it, from 6, unless it is immune. The kill stays the player's however long the poison takes.
+- [Lizardman shamans](https://oldschool.runescape.wiki/w/Lizardman_shaman) can't be hurt with it.
 - The Fight Caves refuse it from the inventory and on a monster, but not lit on the ground (event `firemaking:dynamite`). The Basement
   of Doom and one-tile spaces refuse it. On a free world the player kneels and it never lights.
 
 The Wiki's animation (Poison dynamite.gif) shows the player kneel with it standing on the tile, step off it, and the blast 3 seconds
 later. Its blast looks the same as graphic 40. The standing pot is the cache's own object 2614.
 
-No recording shows any of it. Ours: the 3-tick kneel, with the item lying on the ground, and the tile rules, all as for logs; 3 ticks
-from using it on a monster to the blast, its animation, and needing no tinderbox for it; the light, fuse and blast sounds, which are
-[blast mining's](blast-mine.md); 1 to the most being equally likely, a miss showing a 0, and the nearest monster being the one hit;
-reading the level and gear at the blast; the XP coming as it is lit or used, with the pyromancer outfit's bonus; no poison from the weapon and no special attack; and
-the monster fighting back. The Wiki quotes only the Fight Caves' message, so the other refusals are ours: "You need a Firemaking level
-of 50 to light that.", "You already have some dynamite lit.", "You can't light that here.", "You can't use that on them now." and "That
-only works on something at full health."
+The use on a monster is recorded: rsprox.com face14dfa3d440b9bcc2c6d26e89c002 (revision 242, world 389, a normal one, a bystander's
+view), a player beside Gorad. The player plays 733, kneeling with a tinderbox (t26673); the monster says "Fizzz..." (t26674); 5 ticks
+later graphic 40 shows on it at height 40, with its block animation and sound 1021, range 8 (t26679). That blast hurt nothing: no
+hitsplat. A second one follows (t26683, t26688). The official post,
+[The Garden of Death & More](https://oldschool.runescape.wiki/w/Update:The_Garden_of_Death_%26_More), pictures the same on a guard, who
+fights back once hurt. It says the dynamite explodes "After 5 ticks (3 seconds)", that both ways give Firemaking experience, and that
+only one can be active on a square.
+
+No recording shows the pot. Ours: the 3-tick kneel, with the item lying on the ground, and the tile rules, all as for logs; the light
+and fuse sounds, which are blast mining's (`areas/BlastMine.plugin.js`), and the recorded blast's for the pot; 1 to the most being
+equally likely; no hitsplat for any blast that does no damage, a miss and an immune monster alike, and no fight back for it; the
+nearest monster being the one hit; the XP coming as it is lit or used, with the pyromancer outfit's bonus; and no poison from the
+weapon and no special attack. The Wiki quotes only the Fight Caves' message, so the other refusals are ours: "You need a Firemaking
+level of 50 to light that.", "You need a tinderbox to light that.", "You already have some dynamite lit.", "You can't light that
+here.", "You can't use that on them now." and "That only works on something at full health."

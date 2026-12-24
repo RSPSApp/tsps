@@ -1,9 +1,11 @@
 {
   "item": "Skills/Firemaking",
-  "note": "2026-12-24, branch feat/poisoned-dynamite: Dynamite(p) can be lit with a tinderbox, in the inventory or on the ground, and used on a monster, at 50 Firemaking. It hits one monster at full health for up to 2, 3 or 4, with the worn weapon's accuracy and damage type and a 1 in 4 chance of poison from 6 (Wiki: Dynamite(p) oldid 15354637). No recording shows it; docs/firemaking.md lists what is ours. Verified by server/tests/poisoned-dynamite.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "note": "2026-12-24, branch feat/poisoned-dynamite: Dynamite(p) can be lit with a tinderbox, in the inventory or on the ground, and used on a monster, at 50 Firemaking. It hits one monster at full health for up to 2, 3 or 4, with the worn weapon's accuracy and damage type and a 1 in 4 chance of poison from 6 (Wiki: Dynamite(p) oldid 15354637). The use on a monster follows rsprox.com face14dfa3d440b9bcc2c6d26e89c002 t26673-26688 (rev 242, normal world); docs/firemaking.md lists what is ours. Verified by server/tests/poisoned-dynamite.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/firemaking/LitDynamite.Firemaking.js",
     "server/plugins/minigames/TzhaarFightCaves.plugin.js",
+    "server/plugins/bosses/Brutus.plugin.js",
+    "server/plugins/combat/FlatArmour.plugin.js",
     "server/tests/poisoned-dynamite.test.cjs"
   ]
 }

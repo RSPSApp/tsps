@@ -13,7 +13,8 @@
  * PendingHit emits for each rolled splat of a hit, so only rolled hits reach it. This plugin skips
  * any whose attacker isn't a player (thralls and other NPCs) or whose damage type isn't melee or
  * ranged (magic). Poison and venom are queued as ready-made damage (addPendingDamage) and recoil is
- * dealt from the after-hit handler, so neither is a rolled splat and neither passes the event.
+ * dealt from the after-hit handler, so neither is a rolled splat and neither passes the event. A hit that does pass
+ * it and is left alone says so on "flat-armour:applies" (dynamite(p), skills/firemaking/LitDynamite.Firemaking.js).
  *
  * The values are the Wiki's list of NPCs with flat armour (data/npc-flat-armour.json), one row per
  * monster page, keyed by gameval. A player's landed hit is always at least 1 (combat rolls turn a
@@ -21,6 +22,7 @@
  */
 const DATA = require("./data/npc-flat-armour.json");
 
+let api = null;
 let core = null;
 /** npc id -> flat armour; built at register from the gamevals in the data file. */
 const armourById = new Map();
@@ -51,6 +53,10 @@ function applyFlatArmour({ attacker, target, hit, damage }) {
   // The damage type, not the method: the Voidwaker special is a melee swing that deals magic damage.
   const type = hit.getProtectionType?.() ?? hit.getCombatType();
   if (type !== CombatType.MELEE && type !== CombatType.RANGED) return;
+  // "flat-armour:applies" { attacker, target, hit, applies }: asked for each hit it would change.
+  const question = { attacker, target, hit, applies: true };
+  api?.emitCustomEvent?.("flat-armour:applies", question);
+  if (!question.applies) return;
   const rolled = damage.getDamage();
   if (rolled > 0) damage.setDamage(Math.max(0, rolled - armour));
   // The armour moves the whole damage range, so the max hit splat marks the adjusted top (issue
@@ -59,14 +65,19 @@ function applyFlatArmour({ attacker, target, hit, damage }) {
   if (maximum > 0) damage.setRolledMaximum(Math.max(0, maximum - armour));
 }
 
+function setup(pluginApi) {
+  api = pluginApi;
+  core = pluginApi.core;
+  load(core.CacheDefinitions);
+}
+
 module.exports = {
   name: "FlatArmour",
   description: "NPC flat armour from the Wiki: each landed melee or ranged hitsplat a player deals to a listed monster loses its flat armour (to no less than 0), or gains it when the value is negative; magic, thralls and recoil are unaffected.",
   members: false,
-  register(api) {
-    core = api.core;
-    load(core.CacheDefinitions);
-    api.onCustomEvent("combat:hit-finalize", applyFlatArmour);
+  register(pluginApi) {
+    setup(pluginApi);
+    pluginApi.onCustomEvent("combat:hit-finalize", applyFlatArmour);
   },
   flatArmourOf,
   _test: { applyFlatArmour, armourById },

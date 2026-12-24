@@ -1,9 +1,10 @@
 /**
  * Lighting dynamite(p), or using it on a monster (Wiki: Dynamite(p), revision in docs/firemaking.md). A tinderbox lights
  * one at a time, in the inventory or on the ground: it stands there as a pot and goes off after 5 ticks, on one monster
- * at full health in the 3x3 around it. Used on a monster it goes off after a short delay; several can be on their way,
- * and those after the first to hurt it find it below full health. No recording shows any of it: docs/firemaking.md
- * lists what is ours.
+ * at full health in the 3x3 around it. Used on a monster it says "Fizzz..." and goes off 5 ticks later; several can be on
+ * their way, and those after the first to hurt it find it below full health. The use on a monster is recorded: rsprox.com
+ * face14dfa3d440b9bcc2c6d26e89c002 (revision 242, world 389, a normal one), ticks 26673 to 26688, on Gorad. No recording
+ * shows the pot. docs/firemaking.md lists what is ours.
  */
 const { canLightFireAt, firemakingXpMultiplier, stepAwayFromFire } = require("./Logs.Firemaking");
 
@@ -13,8 +14,9 @@ const XP = 10;
 /** The kneeling before it is lit, as for logs; then the fuse. */
 const KNEEL_TICKS = 3;
 const FUSE_TICKS = 5;
-/** From using it on a monster to the blast. Ours. */
-const USED_ON_TICKS = 3;
+/** From using it on a monster to its line; the fuse starts there (26673, 26674, 26679). */
+const USED_ON_TICKS = 1;
+const USED_ON_LINE = "Fizzz...";
 const REACH = 1;
 const POISON_CHANCE = 0.25;
 /** Poison starting at 6 (CombatPoisonEffect.damageFromSeverity: five severity a point). */
@@ -24,18 +26,24 @@ const MAX_HITS = [[90, 4], [70, 3], [0, 2]];
 const FIRE_SHAPE = 10;
 /** Wiki: refused in Evil Dave's Basement of Doom, whichever way it is lit. The cellar's rooms, by the map. */
 const BASEMENT_OF_DOOM = { minX: 3066, maxX: 3086, minY: 9872, maxY: 9904 };
-const SEQ = { kneel: "human_createfire", use: "human_light_torch" };
-/** The Wiki's animation of the blast; the cache calls it only by number. */
+/** Lizardman shamans, the Chambers of Xeric's (7573, 7574) included. Wiki: "Poison dynamite cannot be used on" them. */
+const SHAMANS = new Set([6766, 6767, 7573, 7574, 7744, 7745, 8565]);
+const KNEEL = "human_createfire";
+/** Recorded (26679), and the Wiki's animation of the pot shows the same blast; the cache calls it only by number. */
 const BLAST_GRAPHIC = 40;
-/** Blast mining's, recorded there (docs/blast-mine.md). */
-const SOUND = { light: 2598, fuse: 3470, blast: 163 };
-const SOUND_RADIUS = 4;
+const BLAST_HEIGHT = 40;
+/** The blast's is recorded (26679); the others are blast mining's (areas/BlastMine.plugin.js, rsprox 228/00603). */
+const SOUND = { light: 2598, fuse: 3470, blast: 1021 };
+const FUSE_RADIUS = 4;
+const BLAST_RADIUS = 8;
 const NOT_HERE = "You can't light that here.";
 
 let api = null;
 let core = null;
 let ITEM = -1;
 let POT = -1;
+/** The monster whose blast is being worked out. */
+let blasted = null;
 /** Players with a lit pot on the ground. */
 const lit = new Set();
 
@@ -90,7 +98,11 @@ function onItemOnGroundItem(event) {
   event.handled = true;
   const tile = new core.Location(location.x, location.y, location.z);
   player.getMovementQueue().walkToGroundItem(tile, () => {
-    if (player.busy() || !lying(player, tile)) return;
+    const item = lying(player, tile);
+    if (player.busy() || !item) return;
+    const permission = { player, groundItem: item, allow: true };
+    api.emitCustomEvent("ground-item:can-store", permission);
+    if (!permission.allow) return;
     player.setPositionToFace(tile);
     light(player, "ground", tile);
   });
@@ -115,7 +127,7 @@ function light(player, way, tile) {
   player.getSkillManager().stopSkillable?.();
   TaskManager.cancelTasks(player.getIndex());
   player.getMovementQueue().reset();
-  player.performAnimation(new Animation(CacheDefinitions.getSeqId(SEQ.kneel)));
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(KNEEL)));
   // Wiki: on a free world players can try, "however it will never light".
   if (!WorldDefinition.isMembersWorld()) return;
   if (way === "inventory") {
@@ -123,7 +135,8 @@ function light(player, way, tile) {
     player.getInventory().deleteNumber(ITEM, 1);
     api.getItemOnGroundManager().registerLocation(player, new Item(ITEM, 1), tile, player.getPrivateArea());
   }
-  after(KNEEL_TICKS, () => catchLight(player, tile), player.getIndex());
+  const from = player.getLocation().clone();
+  after(KNEEL_TICKS, () => { if (player.getLocation().equals(from)) catchLight(player, tile); }, player.getIndex());
 }
 
 function catchLight(player, tile) {
@@ -137,7 +150,7 @@ function catchLight(player, tile) {
   api.getObjectManager().register(pot, true);
   lit.add(player);
   player.getSkillManager().addExperience(core.Skill.FIREMAKING, XP * firemakingXpMultiplier(player));
-  Sounds.playAreaSound({ soundId: SOUND.fuse, x: tile.getX(), y: tile.getY(), level: tile.getZ(), radius: SOUND_RADIUS, source: player });
+  Sounds.playAreaSound({ soundId: SOUND.fuse, x: tile.getX(), y: tile.getY(), level: tile.getZ(), radius: FUSE_RADIUS, source: player });
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   if (player.getLocation().equals(tile)) {
     stepAwayFromFire(player);
@@ -146,9 +159,10 @@ function catchLight(player, tile) {
   after(FUSE_TICKS, () => {
     lit.delete(player);
     api.getObjectManager().deregister(pot, true);
-    showBlast(player, tile);
+    player.getPacketSender().sendGlobalGraphic(new core.Graphic(BLAST_GRAPHIC), tile);
+    blastSound(player, tile);
     if (!alive(player) || player.getPrivateArea() !== area) return;
-    const target = nearest(player, tile);
+    const target = around(player, tile).find((npc) => canHurt(player, npc));
     if (target) blast(player, target);
   });
 }
@@ -159,35 +173,51 @@ function onItemOnNpc(event) {
   if (!target.getCurrentDefinition(player)?.isAttackable()) return;
   event.handled = true;
   if (!allowed(player, "npc")) return;
+  if (!player.getInventory().contains(core.ItemIdentifiers.TINDERBOX)) {
+    player.sendMessage("You need a tinderbox to light that.");
+    return;
+  }
   if (!canHurt(player, target)) {
-    player.sendMessage(atFullHealth(target) ? "You can't use that on them now." : "That only works on something at full health.");
+    const reason = core.CombatFactory.takePluginDenialMessage(player);
+    player.sendMessage(atFullHealth(target) ? reason ?? "You can't use that on them now." : "That only works on something at full health.");
     return;
   }
   player.getInventory().deleteNumber(ITEM, 1);
   player.getSkillManager().addExperience(core.Skill.FIREMAKING, XP * firemakingXpMultiplier(player));
-  player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(SEQ.use)));
+  player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(KNEEL)));
   player.getPacketSender().sendSoundEffect(SOUND.light, 1, 0, 255);
-  after(USED_ON_TICKS, () => {
-    if (!alive(player) || !target.isRegistered() || target.getHitpoints() <= 0) return;
-    showBlast(player, target.getLocation());
+  after(USED_ON_TICKS, () => fizz(player, target));
+}
+
+const standing = (npc) => npc.isRegistered() && npc.getHitpoints() > 0;
+
+function fizz(player, target) {
+  if (alive(player)) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  if (!standing(target)) return;
+  target.forceChat(USED_ON_LINE);
+  after(FUSE_TICKS, () => {
+    if (!alive(player) || !standing(target)) return;
+    target.performGraphic(core.Graphic.atHeight(BLAST_GRAPHIC, BLAST_HEIGHT));
+    blastSound(player, target.getLocation());
     if (canHurt(player, target)) blast(player, target);
   });
 }
 
-function showBlast(player, tile) {
-  player.getPacketSender().sendGlobalGraphic(new core.Graphic(BLAST_GRAPHIC), tile);
-  core.Sounds.playAreaSound({ soundId: SOUND.blast, x: tile.getX(), y: tile.getY(), level: tile.getZ(), radius: SOUND_RADIUS, source: player });
+function blastSound(player, tile) {
+  core.Sounds.playAreaSound({ soundId: SOUND.blast, x: tile.getX(), y: tile.getY(), level: tile.getZ(), radius: BLAST_RADIUS, source: player });
 }
 
 const atFullHealth = (npc) => npc.getHitpoints() >= npc.getMaxHitpoints();
 
-/** A monster this player may attack now, at full health. */
+/** A monster this player may attack now with what they wear, at full health. Some plugins tell the player why not. */
 function canHurt(player, npc) {
   const { CombatFactory, CanAttackResponse } = core;
-  if (!npc.isRegistered() || !atFullHealth(npc) || !npc.getCurrentDefinition(player)?.isAttackable()) return false;
+  CombatFactory.takePluginDenialMessage(player);
+  if (SHAMANS.has(npc.getId()) || !npc.isRegistered() || !atFullHealth(npc) || !npc.getCurrentDefinition(player)?.isAttackable()) return false;
   // Asked before canAttackPermission, which would tell the player so.
   if (npc.getOwner() != null && npc.getOwner() !== player) return false;
-  return CombatFactory.canAttackPermission(player, npc) === CanAttackResponse.CAN_ATTACK;
+  return withoutSpecial(player, () =>
+    CombatFactory.canAttackPermission(player, npc, false, CombatFactory.getMethod(player))) === CanAttackResponse.CAN_ATTACK;
 }
 
 /** How far `tile` is from the nearest tile under `npc`. */
@@ -197,15 +227,12 @@ function distance(npc, tile) {
   return Math.max(gap(at.getX(), tile.getX()), gap(at.getY(), tile.getY()));
 }
 
-/** The one monster a pot at `tile` hits: the nearest within the 3x3. */
-function nearest(player, tile) {
-  let best = null;
-  for (const npc of core.World.getNpcs()) {
-    if (!npc || npc.getLocation().getZ() !== tile.getZ() || npc.getPrivateArea() !== player.getPrivateArea()) continue;
-    if (distance(npc, tile) > REACH || !canHurt(player, npc)) continue;
-    if (!best || distance(npc, tile) < distance(best, tile)) best = npc;
-  }
-  return best;
+/** The monsters within the 3x3 around a pot at `tile`, the nearest first. */
+function around(player, tile) {
+  return [...core.World.getNpcs()]
+    .filter((npc) => npc && npc.getLocation().getZ() === tile.getZ() && npc.getPrivateArea() === player.getPrivateArea()
+      && distance(npc, tile) <= REACH)
+    .sort((a, b) => distance(a, tile) - distance(b, tile));
 }
 
 /** Runs `roll` as if no special attack were armed: its method and accuracy aren't part of the blast. */
@@ -222,33 +249,52 @@ function withoutSpecial(player, roll) {
   }
 }
 
+function withoutFlatArmour(npc, build) {
+  blasted = npc;
+  try {
+    return build();
+  } finally {
+    blasted = null;
+  }
+}
+
+/** Wiki (Flat armour): dynamite(p) is one of the things it doesn't change. */
+function flatArmour(question) {
+  if (question.target === blasted) question.applies = false;
+}
+
 /**
  * The hit: of the worn weapon's style, so what the monster is immune to counts, but not a swing of it. It pays no combat
- * XP, and neither the weapon's poison nor a serpentine helm's venom comes with it (Wiki). The monster fights back.
+ * XP, and neither the weapon's poison nor a serpentine helm's venom comes with it (Wiki). The monster fights back once
+ * hurt. A blast that does nothing only makes it flinch, with no hitsplat (26679: Gorad's block, and nothing else).
  */
 function blast(player, npc) {
-  const { AccuracyFormulasDpsCalc, CombatFactory, HitDamage, HitMask, NpcCombatSounds, PendingHit } = core;
-  const { method, accurate } = withoutSpecial(player, () => {
+  const { AccuracyFormulasDpsCalc, Animation, CombatFactory, DamageFormulas, NpcCombatSounds, PendingHit, withHitVictim } = core;
+  const { method, hurts } = withoutSpecial(player, () => {
     const method = CombatFactory.getMethod(player);
     const style = method.type();
     const attack = method.accuracyAttackType?.(style) ?? style;
-    return { method, accurate: AccuracyFormulasDpsCalc.rollAccuracy(player, npc, attack, method.accuracyDefenceType(style)) };
+    const accurate = AccuracyFormulasDpsCalc.rollAccuracy(player, npc, attack, method.accuracyDefenceType(style));
+    // A vampyre's immunity is a maximum hit of 0 with the wrong weapon.
+    return { method, hurts: accurate && withHitVictim(player, npc, () => DamageFormulas.sourceMaxHit(player, style)) > 0 };
   });
-  const damage = accurate ? 1 + Math.floor(Math.random() * maxHit(firemaking(player))) : 0;
-  const hit = npc.manipulateHit(new PendingHit(player, npc, method, {
-    damage, delay: 0, rollAccuracy: false, experience: false, statusDamage: true, handleAfterHitEffects: false,
-  }));
+  if (npc.getBlockAnim() >= 0) npc.performAnimation(new Animation(npc.getBlockAnim()));
+  if (!hurts) return;
+  const damage = 1 + Math.floor(Math.random() * maxHit(firemaking(player)));
+  const hit = npc.manipulateHit(withoutFlatArmour(npc, () => new PendingHit(player, npc, method, {
+    damage, delay: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+  })));
+  if (!(hit?.getTotalDamage() > 0)) return;
   const combat = npc.getCombat();
-  const dealt = hit?.getTotalDamage() ?? 0;
-  const splats = dealt > 0 ? hit.getHits() : [new HitDamage(0, HitMask.BLUE)];
-  for (const splat of splats) {
+  for (const splat of hit.getHits()) {
     splat.setSource(player).onApplied((taken) => {
       if (!(taken > 0)) return;
       combat.addDamage(player, taken);
-      if (npc.getHitpoints() > 0 && Math.random() < POISON_CHANCE) CombatFactory.poisonEntity(npc, POISON_SEVERITY);
+      // Poison names nobody: without this a kill by it a minute later would be no one's.
+      if (npc.getHitpoints() > 0 && Math.random() < POISON_CHANCE && CombatFactory.poisonEntity(npc, POISON_SEVERITY)) combat.keepDamageCredit();
     });
   }
-  combat.getHitQueue().addPendingDamage(splats);
+  combat.getHitQueue().addPendingDamage(hit.getHits());
   combat.setUnderAttack(player);
   CombatFactory.handleRetaliation(player, npc);
   NpcCombatSounds.hit(npc, player);
@@ -258,14 +304,19 @@ function forget({ player }) {
   lit.delete(player);
 }
 
-function attach(pluginApi) {
+function setup(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   ITEM = core.CacheDefinitions.getObjId("lovakengj_dynamite_poison");
   POT = core.CacheDefinitions.getLocId("lovakengj_dynamite_poison");
+}
+
+function attach(api) {
+  setup(api);
   api.onItemOnItem(onItemOnItem, { noted: false });
   api.onItemOnGroundItem(onItemOnGroundItem, { noted: false });
   api.onItemOnNpc(onItemOnNpc, { noted: false });
+  api.onCustomEvent("flat-armour:applies", flatArmour);
   api.onPlayerDisconnect(forget);
 }
 

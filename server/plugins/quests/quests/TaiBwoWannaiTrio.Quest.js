@@ -20,6 +20,9 @@ const { settleAtShutdown } = require("../QuestShutdown");
 const createState = require("../taibwowannaitrio/State.TaiBwoWannaiTrio");
 const { buildJournal } = require("../taibwowannaitrio/Journal.TaiBwoWannaiTrio");
 
+/** The jingle, the model's zoom and its place on the scroll: fbeb42e0 t8101, ec55f06b t2986, f4b5faa8 t3179. */
+const COMPLETION_JINGLE = 153;
+
 module.exports = function registerTaiBwoWannaiTrioQuest(api) {
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const t = createState(api);
@@ -87,6 +90,9 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     questPoints: 2,
     xpRewards: [],
     scrollItemId: t.ITEM.RAW_KARAMBWAN,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     // The scroll as live shows it (local 1001562 tick 8101, 75 tick 5054): the brothers' XP, which they
     // hand out after the quest; the 2,000 coins came with Timfraku's box and aren't listed.
     otherRewards: ["5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"],

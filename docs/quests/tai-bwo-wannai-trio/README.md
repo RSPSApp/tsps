@@ -16,7 +16,8 @@ travel: manual
 Aligned with two whole runs of the quest on live: RSProx captures local 1001562 (revision 241: the start at
 tick 5547, completion at 8101) and 75 (revision 227, Leagues V: start 3103, completion 5054, the brothers'
 post-quest rewards at 5098-5137), with JunglePotion (revision 242.1) for Timfraku before and after Jungle
-Potion (ticks 534-575, 1429-1469). The plugin is `server/plugins/quests/quests/TaiBwoWannaiTrio.Quest.js`
+Potion (ticks 534-575, 1429-1469). Local 1001562 is on rsprox.com as fbeb42e0; the public recordings there that show the
+quest are listed under "Public recordings" and cited by their first eight characters. The plugin is `server/plugins/quests/quests/TaiBwoWannaiTrio.Quest.js`
 with its units in `server/plugins/quests/taibwowannaitrio/`; the words are the "Tai Bwo Wannai Trio"
 transcript page, corrected from the same captures in osrsreboxed-db's `capture-sources.json` and with a
 bullet-depth fix for Lubufu's menu in its `runtime-bindings.json`.
@@ -58,7 +59,8 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   prompt again (JunglePotion t1462-1469).
 - **The reward.** The coins box shows coins_1000 (1003); once its scroll is closed Timfraku says "You should go
   and see my sons in the village. I think they have something for you." and the village menu follows (t8103).
-  The scroll's model is the raw Karambwan and its lines "2 Quest Points", "5,000 Fishing XP", "5,000 Cooking
+  The scroll's model is the raw Karambwan at zoom 400, position 78,128, with jingle 153 (fbeb42e0 t8101, ec55f06b t2986,
+  f4b5faa8 t3179, 8c29c761 t19111), and its lines "2 Quest Points", "5,000 Fishing XP", "5,000 Cooking
   XP", "2,500 Attack XP", "2,500 Strength XP": no coins (t8101; 75 t5054).
 - **Lubufu.** The player says "Who are you?" before his answer. "What do you do?" leads to a menu of "What do
   you do with your Karambwan?", "How old are you?" and "What do you use for bait?", with "I could help collect
@@ -136,6 +138,12 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   follows the prayer altars: full Prayer only says "You already have full Prayer points.", the Prayer drain is
   reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
   diary only credit their own altars by place; Leagues' prayer-restore counts it).
+
+## Public recordings
+
+rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c761 (243) play the whole quest; ad3d17b3
+(243) is read from Tamayu to the end, 2d599546 and a21ec6db (243) from the start to Tiadeche's request. a916d5c9 and
+9d2729d2 (243) show Tamayu's stall. A search by speaker finds no other recording of Timfraku, Lubufu or the brothers.
 
 ## Journal
 

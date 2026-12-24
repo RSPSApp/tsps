@@ -401,6 +401,7 @@ function applyWikiCorrections(tableById) {
   correctAmoxliatl(tableById.amoxliatl);
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
+  correctPhantomMuspah(tableById.phantom_muspah);
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -543,6 +544,61 @@ function correctAraxxor(table) {
     if (ARAXXOR_HALBERD_PIECES.has(entry.item_id)) {
       Object.assign(entry, { separate_roll: true, roll_group: "araxxor_halberd_piece", weight: 1, out_of: 600 });
     }
+  }
+}
+
+const MUSPAH_UNIQUE = "phantom_muspah_unique";
+/** The supplies' three choices: super restore or prayer potion, ancient brew or ranging potion, shark or summer pie. */
+const MUSPAH_SUPPLIES = [[3026, 139], [26342, 169], [385, 7218]];
+/** Kwuarm, dwarf weed, cadantine, lantadyme: the combat herb table's rows. */
+const MUSPAH_HERBS = new Set([213, 217, 215, 2485]);
+/** Raw shark 3/8, shark lure 3/8 and manta ray 2/8 of the shark table's 10/235. */
+const MUSPAH_SHARK_TABLE = new Map([[383, 3.75], [30900, 3.75], [391, 2.5]]);
+
+/**
+ * The Phantom Muspah (Wiki, Drops). A kill has one roll of 100 among the uniques, whose rows fill it, and "two rolls on
+ * the Phantom Muspah's secondary drop table". "There is a 2/9 chance to roll the supplies table. It replaces one of the
+ * normal loot rolls" and gives three items, one of each pair in MUSPAH_SUPPLIES. Every recorded kill (Leagues worlds)
+ * has one unique, and nearly all then two regular items, or one with the three supplies (rsprox 227/01767, 235/03329).
+ * The export has every unique, supply and combat herb as a separate roll and the main table once, with the shark table's
+ * rows rounded up. The shared 5/235 combat herb access is part of the main roll, which then fills its 235.
+ * The two larger essence amounts come in multiples of 5 and 10 (Wiki, and every recorded amount).
+ */
+function correctPhantomMuspah(table) {
+  // Already corrected: the supplies' own rows are gone.
+  if (!table || (table.entries || []).some((entry) => entry.roll_group === MUSPAH_UNIQUE)) return;
+  const supplies = MUSPAH_SUPPLIES.map((pair) => pair.map((id) =>
+    table.entries.find((entry) => entry.section === "Supplies" && entry.item_id === id)));
+  if (supplies.flat().some((entry) => !entry)) return;
+  table.rolls = 2;
+  table.entries = table.entries.filter((entry) => entry.section !== "Supplies");
+  for (const entry of table.entries) {
+    if (entry.section === "Unique") {
+      Object.assign(entry, { roll_group: MUSPAH_UNIQUE, once_per_kill: true });
+      if (entry.quantity[0] === 885) entry.quantity_step = 5;
+      if (entry.quantity[0] === 1970) entry.quantity_step = 10;
+    } else if (entry.section === "Herbs" && MUSPAH_HERBS.has(entry.item_id)) {
+      delete entry.separate_roll;
+      Object.assign(entry, { weight: entry.weight * table.main_max_roll / entry.out_of, out_of: table.main_max_roll });
+    } else if (entry.section === "Shark drop table") {
+      entry.weight = MUSPAH_SHARK_TABLE.get(entry.item_id) ?? entry.weight;
+    }
+  }
+  const [restores, potions, foods] = supplies;
+  const bundle = ({ item_id, name, quantity }) => ({ item_id, name, quantity });
+  for (const restore of restores) for (const potion of potions) for (const food of foods) {
+    table.entries.push({
+      ...bundle(restore),
+      section: "Supplies",
+      pre_roll: true,
+      once_per_kill: true,
+      roll_group: "phantom_muspah_supplies",
+      group_access_weight: 2,
+      group_access_out_of: 9,
+      weight: 1,
+      out_of: 8,
+      bonus_drops: [bundle(potion), bundle(food)],
+    });
   }
 }
 
@@ -721,7 +777,8 @@ function rollQuantity(entry, context = null) {
   if (!Number.isInteger(min) || !Number.isInteger(max) || max < min) {
     return 1;
   }
-  return min + randomInt(max - min + 1);
+  const step = Number.isInteger(entry.quantity_step) && entry.quantity_step > 0 ? entry.quantity_step : 1;
+  return min + step * randomInt(Math.floor((max - min) / step) + 1);
 }
 
 /** Independent `weight / out_of` chance, `multiplier` times as likely. */
@@ -1090,8 +1147,9 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
     // A group whose rows are all uniques is one rarity roll with alternative outcomes, so it still
     // takes the boss rare multiplier row by row (Araxxor's halberd pieces). A quantity group like
     // Skotizo's ancient shards always rolls and only varies the amount: boosting its rare rows
-    // would lift the quantity distribution, so it keeps the rates it had before grouping.
-    const bonus = group.every((entry) => isUniqueEntry(entry))
+    // would lift the quantity distribution, so it keeps the rates it had before grouping. In a group
+    // of different items (the Muspah's essence, cache, icon and shard) only the uniques take it.
+    const bonus = group.every((entry) => isUniqueEntry(entry)) || new Set(group.map((entry) => entry.item_id)).size > 1
       ? (candidate) => rareMultiplier(table, candidate)
       : null;
     const entry = rollWeighted(group, Number(group[0]?.out_of), rules, bonus ?? undefined);

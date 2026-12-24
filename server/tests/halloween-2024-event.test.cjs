@@ -214,6 +214,7 @@ test("the whole event runs through its own dialogue, once per account", async t 
   const delivered = await listen(f);
   assert.equal(state(f).stage, STAGE.PLANTING, delivered.slice(-3).join(" / "));
   assert.ok(delivered.includes("On order? To be delivered to you? Is that possible?"), "a stranger to the Gnome Restaurant");
+  assert.ok(delivered.includes("Could he make an exception for me? I'd love to have seeds and bank notes delivered straight to me!"), "as recorded");
   assert.equal(varbit(f, "hw24_crows"), 1);
   assert.equal(holds(f, SEEDS), 1);
   assert.equal(holds(f, MAP), 1);
@@ -229,6 +230,7 @@ test("the whole event runs through its own dialogue, once per account", async t 
   assert.equal(state(f).stage, STAGE.PLANTED);
   const grown = await listen(f);
   assert.ok(MultiChatboxPrompt.getPending(f.player), "can you hear this? " + grown.slice(-2).join(" / "));
+  assert.ok(grown.includes("Perfect! First, you won't need those seeds anymore. Let me take them back."), "as recorded");
   assert.equal(varbit(f, pixel(0)), COLOURS.length + colour(PIXELS[0].right) + 1);
   assert.equal(holds(f, MAP) + holds(f, SEEDS), 0);
   assert.equal(state(f).stage, STAGE.REWARDS);
@@ -496,7 +498,7 @@ test("the crows leave the field of a player whose scarecrow they sit on", t => {
 /** Starts a scene as its conversation would, and counts its ticks. */
 function openScene(t, name, stage) {
   const f = fixture(t, { stage, harvested: ALL, head: 1 }, new core.Location(3044, 3296, 0)), over = [];
-  assert.equal(Cutscene.start(f.player, name, { resume: () => over.push("resume"), stop: () => over.push("stop") }), true);
+  assert.equal(Cutscene.start(PM.createApi("HalloweenScene"), f.player, name, { resume: () => over.push("resume"), stop: () => over.push("stop") }), true);
   return { f, over };
 }
 

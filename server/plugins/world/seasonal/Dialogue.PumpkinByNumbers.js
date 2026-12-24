@@ -179,7 +179,7 @@ function action(api, event) {
   const current = session(event);
   if (!current || current.page !== PAGE) return;
   const { player, stepId } = event, stop = () => clear({ player });
-  const scene = (name, then) => { event.wait = resume => { if (!Cutscene.start(player, name, { resume: then ? () => then(resume) : resume, stop })) stop(); }; };
+  const scene = (name, then) => { event.wait = resume => { if (!Cutscene.start(api, player, name, { resume: then ? () => then(resume) : resume, stop })) stop(); }; };
   const pause = (group, then) => { event.wait = resume => Cutscene.pause(player, group, then ? () => then(resume) : resume); };
   const leave = resume => Cutscene.leave(player, resume);
   switch (stepId) {

@@ -54,6 +54,13 @@ const ABOVE = {
   VcY7kJ: () => mew(0), rZknqR: () => mew(1), NVdCwT: () => from(variant(VARIANTS.REUNION), "YN3fUS"),
 };
 
+/** The words of rsprox.net 1686 (ticks 597 and 803) where the Wiki's transcript has others. */
+const RECORDED = new Map([
+  ["Could he make an exception for me? I'd love to have bank notes delivered straight to me!",
+    "Could he make an exception for me? I'd love to have seeds and bank notes delivered straight to me!"],
+  ["Perfect! First, you won't need those seeds anymore. Let me take them back..", "Perfect! First, you won't need those seeds anymore. Let me take them back."],
+]);
+
 /** Steps with every call and jump written out, no overhead lines (the scenes say those) and each condition on its own. */
 function written(steps) {
   return steps.flatMap(row => {
@@ -66,7 +73,8 @@ function written(steps) {
       return written(ABOVE[row.id]());
     }
     if (row.type === "choice" && row.options.some(({ text }) => text === "Cancel.")) return [step(TOPICS)];
-    const copy = { ...row };
+    const copy = { ...row }, recorded = RECORDED.get(words(row));
+    if (recorded) copy[row.player ? "player" : "text"] = recorded;
     if (row.steps) copy.steps = written(row.steps);
     if (row.options) copy.options = row.options.map(choice => ({ ...choice, steps: written(choice.steps ?? []) }));
     return row.type === "condition" ? [step(BREAK), copy, step(BREAK)] : [copy];

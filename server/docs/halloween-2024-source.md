@@ -38,13 +38,17 @@ the scarecrow stay in use while the event runs.
 - **Recording:** [rsprox.net 1686](https://rsprox.net/download/1686), revision 226, 24 October 2024: someone plays the
   whole event. The stages, varbits, tiles, animations, sounds, projectiles, menus, the camera and cues of the three
   scenes, and the ticks of all of these are read off it.
+  [1693](https://rsprox.net/download/1693) (31 October) walks past the field twice; with 1686 it gives each crow's nine by
+  nine tiles. [1689](https://rsprox.net/download/1689) (27 October) only has Marika and the dog on the same tiles. A search
+  by number found no other on rsprox.net. Those on rsprox.com are of revision 241 and later, long after the event.
 - **Caches:** OpenRS2 [1953](https://archive.openrs2.org/caches/runescape/1953) of 23 October 2024, inside the event,
   and [1943](https://archive.openrs2.org/caches/runescape/1943), the last one before it. Names come from
   Joshua-F/osrs-dumps commit `3744a6e25912a2802d3f98cbe1caecac66aa4687`.
-- **Dialogue:** the Wiki's transcript, which `data/definitions/event-dialogues.json` already holds. Its text is used
-  unchanged. Where it says "same as above" the earlier lines are played, and the numbers and names in brackets are
-  filled in. Two lines that Marika would say twice in a row are said once. In the recording the player says "I'd love
-  to have seeds and bank notes delivered straight to me!"; the transcript has no seeds in it.
+- **Dialogue:** the Wiki's transcript, which `data/definitions/event-dialogues.json` already holds. Where it
+  says "same as above" the earlier lines are played, and the numbers and names in brackets are filled in. Two lines that
+  Marika would say twice in a row are said once. Of the recording's 99 lines two differ from it, and those two are the
+  recording's here: "I'd love to have seeds and bank notes delivered straight to me!", and "Let me take them back."
+  without a second full stop.
 - **Wiki pages** of the event, its items, people and scenery: the reward list, the examine texts, and the messages the
   recording doesn't show (the table before its time, without a pumpkin and with a carved one, and an uncarved pumpkin
   on the scarecrow).

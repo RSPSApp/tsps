@@ -9,12 +9,11 @@ const { objects } = require("./data/halloween-2024-archive.json");
 const Progress = require("./Progress.PumpkinByNumbers");
 const Scene = require("./Scene.PumpkinByNumbers");
 const NAME = "halloween-2024", SCARECROW = "hw24_scarecrow_multi";
-let Scenes = null, api = null;
-/** player -> { script, scene, cast, scarecrow, stop, leaving, inside } from the first fade to the last. */
+let Scenes = null;
+/** player -> { api, script, scene, cast, scarecrow, stop, leaving, inside } from the first fade to the last. */
 const playing = new Map();
 
-function init(pluginApi) {
-  api = pluginApi;
+function init(api) {
   Scenes = createQuestScenes(api, { onEnd: ended, recoveryAttribute: "halloween-2024:cutscene-exit" });
   holdSceneClicks(api, active);
 }
@@ -24,9 +23,9 @@ function active(player) { return playing.has(player); }
  * Fades into a scene; `resume` goes on with the conversation in it, `stop` drops the conversation should the scene end
  * before it does. False when it cannot start.
  */
-function start(player, name, { resume, stop }) {
+function start(api, player, name, { resume, stop }) {
   if (!Scenes || !Scene.active() || playing.has(player)) return false;
-  const record = { script: SCENES[name], scene: null, cast: {}, scarecrow: null, stop, leaving: false, inside: false };
+  const record = { api, script: SCENES[name], scene: null, cast: {}, scarecrow: null, stop, leaving: false, inside: false };
   const from = player.getLocation().clone();
   playing.set(player, record);
   Scenes.controls(player, true, true);
@@ -41,7 +40,7 @@ function start(player, name, { resume, stop }) {
   return true;
 }
 function open(player, record) {
-  const { CacheDefinitions, StatementDialogue } = api.core;
+  const { CacheDefinitions, StatementDialogue } = record.api.core;
   const scene = Scenes.open(player, NAME, [bounds], { beforeEnd, process: attend }, { instance: { sourceChunk, size }, at: PLACE, exit: PLACE });
   record.scene = scene;
   Scenes.controls(player, true, true);
@@ -64,7 +63,7 @@ function run(player, record, { cues, talk }, resume, now = 0) {
 function at(scene, ticks, act) { if (ticks > 0) Scenes.later(scene, ticks, act); else act(); }
 
 function perform(player, record, cue) {
-  const { Animation, CacheDefinitions } = api.core, sender = player.getPacketSender();
+  const { api } = record, { Animation, CacheDefinitions } = api.core, sender = player.getPacketSender();
   const mobile = cue.actor === "player" ? player : record.cast[cue.actor];
   if (cue.stage) Progress.advance(api, player, Progress.STAGE.HEAD, cue.stage);
   if (cue.jingle) sender.sendJingle(cue.jingle);
@@ -99,7 +98,7 @@ function leave(player, resume) {
   const record = playing.get(player);
   if (!record?.scene || record.leaving) return resume();
   record.leaving = true;
-  if (record.script.leaves) Progress.advance(api, player, Progress.STAGE.HEAD, record.script.leaves);
+  if (record.script.leaves) Progress.advance(record.api, player, Progress.STAGE.HEAD, record.script.leaves);
   Scenes.fade(player, true);
   Scenes.later(record.scene, TICKS.out, () => {
     Scenes.end(player, false);
@@ -118,7 +117,7 @@ function line(player, speaker, text) {
   if (!record?.scene || record.leaving) return null;
   const role = Object.keys(record.script.cast).find(name => record.script.cast[name].name === speaker), starts = start => text.startsWith(start);
   return {
-    speakerId: role && api.core.CacheDefinitions.getNpcId(record.script.cast[role].npc),
+    speakerId: role && record.api.core.CacheDefinitions.getNpcId(record.script.cast[role].npc),
     side: (record.script.right ?? []).some(starts) ? "right" : undefined,
     shows() {
       // The player turns to whoever speaks.
@@ -144,17 +143,17 @@ function ended(player, _scene, logout = false) {
   const record = playing.get(player);
   if (!record) return;
   if (record.leaving && !logout) {
-    if (record.inside) backToMarika(player);
+    if (record.inside) backToMarika(record.api, player);
     return;
   }
   playing.delete(player);
   player.getMovementQueue().clearHeldStep();
   if (logout || !player.isRegistered()) return;
   record.stop();
-  if (record.inside) backToMarika(player);
+  if (record.inside) backToMarika(record.api, player);
   Scenes.fade(player, false);
 }
-function backToMarika(player) {
+function backToMarika(api, player) {
   const { Location } = api.core, { at: marika } = SCENES.crows.cast.marika;
   player.moveTo(new Location(...PLACE));
   player.setPositionToFace(new Location(...marika, 0));

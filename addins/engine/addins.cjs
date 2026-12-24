@@ -129,7 +129,7 @@ function readCache(folder, name, all) {
       }
       if (packed) {
         for (const [part, data] of Object.entries(JSON.parse(fs.readFileSync(file, "utf8")))) {
-          if (!/^(?:seq|framemap-\d+|frames\/\d+-\d+)\.dat$/.test(part)) throw new Error(`${relative}: "${part}" isn't a file of an animation`);
+          if (!/^(?:seq|keyframes|framemap-\d+|frames\/\d+-\d+)\.dat$/.test(part)) throw new Error(`${relative}: "${part}" isn't a file of an animation`);
           assets.get(id).files.set(part, Buffer.from(data, "base64"));
         }
         continue;

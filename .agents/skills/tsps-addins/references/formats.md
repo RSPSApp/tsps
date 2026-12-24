@@ -185,3 +185,17 @@ The engine gives each name a fixed number in `addins/installed/ids.json`. Anothe
 ### Not possible
 
 An addin can't contain saves, `.env` files, `node_modules`, build output or the server's own settings, and can't change `Server.ts`, `craco.config.js` or a `package.json`. Text in a file of main can't be overwritten while the server runs when an addin changed that file; the write is refused.
+
+## Animations
+
+An animation is a folder `cache/animations/<name>/`, or one file `cache/animations/<name>.json` with the same files as base64: `{ "seq.dat": "…", … }`. Point a row at it by name: `"walkSeqId": "my-addin:animations/walk"`.
+
+| Kind | Files | Moves |
+|---|---|---|
+| **Frames** (most of OSRS) | `seq.dat`, `frames/<group>-<file>.dat`, `framemap-<id>.dat` | Groups of points: the model's labels |
+| **Skeletal** (newer bosses) | `seq.dat`, `keyframes.dat`, `framemap-<id>.dat` with bones | Bones: the model needs weights for them (its skeletal weights) |
+
+- The files are in the cache's own format. `server/data/models/README.md` says how to extract both kinds from the cache.
+- A skeletal `seq.dat` needs opcode 13 (any keyframe id; the server gives it one of its own) and opcode 15 (the first and last client cycle, 20 ms each).
+- A skeleton of your own is a frame map with an id from 30000 to 65535. Animations that share an id must have the same bytes for it, also in other addins.
+- Every file is checked as the client reads it when the server starts, and the error says what is wrong. `tests/custom-skeletal-animations.test.cjs` and its helper show the smallest skeletal animation.

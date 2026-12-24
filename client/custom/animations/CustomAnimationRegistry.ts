@@ -14,6 +14,8 @@ export type CustomAnimationRow =
     | {
         kind: "seq"; id: number; name: string; data: string; group: number; frames: Record<string, string>;
         framemaps?: Record<string, string>;
+        /** A skeletal animation: `frames` are the pieces, in order, of its one keyframe file. */
+        skeletal?: boolean;
         /**
          * How many rows the animation is, when it is too big for one content packet: this one, then
          * "frames" rows 1 .. parts - 1 with the rest of its frames.
@@ -35,6 +37,8 @@ const seqs = new Map<number, string>();
 const spotanims = new Map<number, string>();
 const frameGroups = new Map<number, Map<number, Int8Array>>();
 const frameMaps = new Map<number, Int8Array>();
+/** Skeletal animations' keyframe files, by group. */
+const keyframes = new Map<number, Int8Array>();
 const models = new Map<number, Int8Array>();
 /** The registered rows by kind and id, to send the render workers again (rows()). */
 const registered = new Map<string, CustomAnimationRow>();
@@ -51,6 +55,24 @@ function frameRecord(frames: unknown): frames is Record<string, string> {
 function bytes(base64: string): Int8Array {
     const decoded = atob(base64);
     return Int8Array.from(decoded, (byte) => byte.charCodeAt(0));
+}
+
+/** The pieces of a file (piece number -> bytes) as one file. */
+function joinPieces(pieces: ReadonlyMap<number, Int8Array>): Int8Array {
+    const parts: Int8Array[] = [];
+    for (let piece = 0; piece < pieces.size; piece++) {
+        const part = pieces.get(piece);
+        if (!part) throw new Error("Invalid custom animation keyframes");
+        parts.push(part);
+    }
+    if (!parts.length) throw new Error("Invalid custom animation keyframes");
+    const whole = new Int8Array(parts.reduce((size, part) => size + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+        whole.set(part, at);
+        at += part.length;
+    }
+    return whole;
 }
 
 function validId(id: unknown, max: number): id is number {
@@ -95,8 +117,10 @@ export const CustomAnimationRegistry = {
                     maps.set(Number(id), bytes(data));
                 }
             }
+            const joined = row.skeletal ? joinPieces(files) : undefined;
             seqs.set(row.id, row.data);
-            frameGroups.set(row.group, files);
+            if (joined) keyframes.set(row.group, joined);
+            else frameGroups.set(row.group, files);
             for (const [id, data] of maps) frameMaps.set(id, data);
         } else if (row.kind === "spotanim") {
             if (row.model) {
@@ -131,6 +155,7 @@ export const CustomAnimationRegistry = {
         spotanims.clear();
         frameGroups.clear();
         frameMaps.clear();
+        keyframes.clear();
         models.clear();
         registered.clear();
         this.revision++;
@@ -143,6 +168,8 @@ export const CustomAnimationRegistry = {
     spotanim(id: number): string | undefined { return spotanims.get(id); },
     /** A custom animation's frame files (file id -> frame bytes), by frame group. */
     frameGroup(group: number): ReadonlyMap<number, Int8Array> | undefined { return frameGroups.get(group); },
+    /** A custom skeletal animation's keyframe file, by group. */
+    keyframes(group: number): Int8Array | undefined { return keyframes.get(group); },
     /** A custom animation's own frame map (skeleton) bytes, by frame map id. */
     frameMap(id: number): Int8Array | undefined { return frameMaps.get(id); },
     model(id: number): Int8Array | undefined { return models.get(id); },

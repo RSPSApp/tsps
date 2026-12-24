@@ -366,7 +366,7 @@ function addAnimation(root, { name, files, library, replace, id: requested }, co
     storeFolder(root, "animation", hash, keep);
     return commit(root, document, {
         kind: "animation", id, name: rowName, file: `animation/${hash}`, hash, size: totalSize(keep),
-        frames: checked.ids.length, framemaps: checked.framemaps,
+        frames: checked.length ?? checked.ids.length, framemaps: checked.framemaps,
     }, replace);
 }
 

@@ -4,6 +4,7 @@
 // (data/models/README.md), shared by the cache editor's asset store (which checks a folder before
 // storing it) and the CustomAnimations plugin (which loads the stored folders):
 //   animation: seq.dat, framemap-<id>.dat, frames/<group>-<file>.dat
+//   skeletal animation: seq.dat, framemap-<id>.dat (with bones), keyframes.dat
 //   graphic:   spotanim.dat (its model and its animation are stored as their own assets)
 
 const fs = require("node:fs");
@@ -37,7 +38,7 @@ function readSeq(bytes, what) {
     else if (op === 4 || op === 19) { /* no payload */ }
     else if ([5, 8, 9, 10, 11, 16].includes(op)) o += 1;
     else if (op === 12) o += 1 + bytes[o] * 4;
-    else if (op === 13) fail(`${what} is a skeletal animation; only frame animations are supported`);
+    else if (op === 13) o += 4;
     else if (op === 14) o += 2 + u16(o) * 8;
     else if (op === 15) o += 4;
     else if (op === 18) o = afterString(bytes, o);
@@ -153,14 +154,18 @@ function readFolder(dir) {
 const FIRST_CUSTOM_FRAME_MAP = 30000;
 const LAST_CUSTOM_FRAME_MAP = 0xffff;
 
+/** The most bones a model can name: a vertex's bone is a u8. */
+const MAX_BONES = 256;
+
 /**
  * A frame map decodes as the client decodes it (rs/model/seq/SeqBase.ts, Dat2SeqBase): slot count
  * (u8), a transform type a slot (u8), a label count a slot (u8), then each slot's labels (u8), and
- * optionally a u16 bone count, which must be 0: a skeletal frame map isn't a frame animation's.
- * Returns the slot count.
+ * optionally a u16 bone count. Bones (SkeletalBase.ts) follow a count above 0: a pose count (u8), then
+ * a bone's parent (i16, -1 for none) and, a pose, its matrix (16 floats) and 3 more floats.
+ * Returns { slots, bones, poses }.
  */
-function checkFrameMapData(data, what) {
-  if (data.length < 1 || data[0] === 0) fail(`${what} has no slots`);
+function readFrameMap(data, what) {
+  if (data.length < 1) fail(`${what} has no slots`);
   const count = data[0];
   let o = 1 + count;
   if (o + count > data.length) fail(`${what} is truncated`);
@@ -168,34 +173,107 @@ function checkFrameMapData(data, what) {
   for (let i = 0; i < count; i++) labels += data[o + i];
   o += count + labels;
   if (o > data.length) fail(`${what} is truncated`);
-  if (o === data.length) return count;
-  if (o + 2 !== data.length) fail(`${what} has ${data.length - o} byte(s) after its labels`);
-  if (data[o] !== 0 || data[o + 1] !== 0) fail(`${what} is a skeletal frame map; only frame animations are supported`);
-  return count;
+  if (o === data.length) return { slots: count, bones: 0, poses: 0 };
+  if (o + 2 > data.length) fail(`${what} has ${data.length - o} byte(s) after its labels`);
+  const bones = (data[o] << 8) | data[o + 1];
+  o += 2;
+  if (bones === 0) {
+    if (o !== data.length) fail(`${what} has ${data.length - o} byte(s) after its labels`);
+    return { slots: count, bones, poses: 0 };
+  }
+  if (bones > MAX_BONES) fail(`${what} has ${bones} bones; a model can only name ${MAX_BONES}`);
+  if (o >= data.length) fail(`${what} is a truncated skeletal frame map`);
+  const poses = data[o++];
+  if (poses === 0) fail(`${what} has bones without a pose`);
+  const size = 2 + poses * 19 * 4;
+  if (o + bones * size !== data.length) fail(`${what} has ${data.length - o} byte(s) of bones; ${bones} bones take ${bones * size}`);
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  for (let bone = 0; bone < bones; bone++, o += size) {
+    const parent = view.getInt16(o);
+    // The client works a bone out from its parent, so a loop would never end.
+    if (parent < -1 || parent >= bones) fail(`${what}: bone ${bone} has an unknown parent ${parent}`);
+    for (let at = o + 2; at < o + size; at += 4) if (!Number.isFinite(view.getFloat32(at))) fail(`${what}: bone ${bone} has a value that isn't a number`);
+  }
+  const parentOf = (bone) => view.getInt16(data.length - (bones - bone) * size);
+  for (let bone = 0; bone < bones; bone++) {
+    let at = bone;
+    for (let steps = 0; at !== -1; steps++, at = parentOf(at)) if (steps === bones) fail(`${what}: bone ${bone} is its own parent`);
+  }
+  return { slots: count, bones, poses };
+}
+
+/** The slot count of a frame animation's frame map, which has slots and no bones. */
+function checkFrameMapData(data, what) {
+  const { slots, bones } = readFrameMap(data, what);
+  if (slots === 0) fail(`${what} has no slots`);
+  if (bones) fail(`${what} is a skeletal frame map; a frame animation can't use it`);
+  return slots;
 }
 
 /**
- * The frame map `id` that an animation's frames use, returning its slot count. A cache frame map
- * is the cache's: a framemap-<id>.dat next to the frames must be the same bytes. Any other id is a
- * custom frame map, from FIRST_CUSTOM_FRAME_MAP, whose framemap-<id>.dat is checked and added to
+ * The frame map `id` that an animation uses, as `read` reads it (its slot count, for frames). A cache
+ * frame map is the cache's: a framemap-<id>.dat next to the frames must be the same bytes. Any other id
+ * is a custom frame map, from FIRST_CUSTOM_FRAME_MAP, whose framemap-<id>.dat is checked and added to
  * `custom` (id -> bytes), so it ships with the animation.
  */
-function checkFrameMap(files, id, what, CacheDefinitions, custom = new Map()) {
+function checkFrameMap(files, id, what, CacheDefinitions, custom = new Map(), read = checkFrameMapData, fromCache = (data) => data[0] & 0xff) {
   const cached = CacheDefinitions.getFrameMapData(id);
   const own = files.get(`framemap-${id}.dat`);
   if (cached && cached.length >= 1) {
     if (own && !Buffer.from(cached).equals(own)) {
       fail(`${what}: framemap-${id}.dat differs from the cache's; give an edited frame map its own id, from ${FIRST_CUSTOM_FRAME_MAP}`);
     }
-    return cached[0] & 0xff;
+    return fromCache(cached);
   }
   if (id < FIRST_CUSTOM_FRAME_MAP || id > LAST_CUSTOM_FRAME_MAP) {
     fail(`${what} uses frame map ${id}, which the cache doesn't have (custom frame maps are ${FIRST_CUSTOM_FRAME_MAP}..${LAST_CUSTOM_FRAME_MAP})`);
   }
   if (!own) fail(`${what} uses custom frame map ${id} but has no framemap-${id}.dat`);
-  const slots = checkFrameMapData(own, `${what} framemap-${id}.dat`);
+  const result = read(own, `${what} framemap-${id}.dat`);
   custom.set(id, own);
-  return slots;
+  return result;
+}
+
+/** What a keyframe curve can move: how many values each transform type has (client SkeletalTransformType.ts), and which one a curve type is (CurveType.ts). */
+const CURVE_COUNTS = [0, 9, 3, 6, 1, 3];
+const CURVE_INDICES = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2, 3, 4, 5, 0];
+
+/**
+ * A keyframe file decodes as the client decodes it (rs/model/skeletal/SkeletalSeq.ts, Curve.ts): version
+ * (u8), frame map id (u16), first and last tick (u16 each), pose (u8), curve count (u16), then each curve: transform type
+ * (u8: 1 moves a bone, the others a slot; 4 is a fade), its bone or slot (smart), curve type (u8), point count (u16), 4 bytes, and
+ * 22 bytes a point (tick i16, 5 floats). `frameMap` is readFrameMap's result.
+ */
+function checkKeyframes(data, frameMap, what) {
+  if (data.length < 10) fail(`${what} is truncated`);
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (data[7] >= frameMap.poses) fail(`${what} uses pose ${data[7]}; its frame map has ${frameMap.poses}`);
+  const curves = view.getUint16(8);
+  let o = 10;
+  for (let i = 0; i < curves; i++) {
+    if (o + 2 > data.length) fail(`${what} is truncated`);
+    const transform = data[o++];
+    // A signed smart: one byte (-64..63), or two.
+    const target = data[o] < 128 ? data[o++] - 64 : o + 2 <= data.length ? view.getUint16((o += 2) - 2) - 0xc000 : fail(`${what} is truncated`);
+    if (o + 7 > data.length) fail(`${what} is truncated`);
+    const type = data[o++];
+    const index = CURVE_INDICES[type];
+    if (!(index >= 0 && index < CURVE_COUNTS[transform])) fail(`${what}: curve ${i} has an unknown type ${transform}/${type}`);
+    const targets = transform === 1 ? frameMap.bones : frameMap.slots;
+    if (target < 0 || target >= targets) fail(`${what}: curve ${i} moves ${transform === 1 ? "bone" : "slot"} ${target}; its frame map has ${targets}`);
+    const points = view.getUint16(o);
+    o += 6;
+    if (points === 0) fail(`${what}: curve ${i} has no points`);
+    if (o + points * 22 > data.length) fail(`${what} is truncated`);
+    let last = -Infinity;
+    for (let point = 0; point < points; point++, o += 22) {
+      const tick = view.getInt16(o);
+      if (tick < last) fail(`${what}: curve ${i}'s points aren't in order`);
+      last = tick;
+      for (let at = o + 2; at < o + 22; at += 4) if (!Number.isFinite(view.getFloat32(at))) fail(`${what}: curve ${i} has a value that isn't a number`);
+    }
+  }
+  if (o !== data.length) fail(`${what} has ${data.length - o} byte(s) after its last curve`);
 }
 
 /** Every custom frame map id must name the same bytes in every animation that ships it. */
@@ -220,6 +298,7 @@ function animationFiles(files, what, CacheDefinitions) {
   const seq = files.get("seq.dat");
   if (!seq) fail(`${what} has no seq.dat`);
   const ops = readSeq(new Uint8Array(seq), what);
+  if (ops.some(({ op }) => op === 13)) return skeletalFiles(files, ops, what, CacheDefinitions);
   const frameOp = ops.find(({ op }) => op === 1);
   if (!frameOp) fail(`${what} has no frames`);
   const { lengths, ids } = frameList(frameOp.payload);
@@ -244,17 +323,49 @@ function animationFiles(files, what, CacheDefinitions) {
 }
 
 /**
+ * animationFiles for a skeletal animation: seq.dat (which plays ticks start..end), keyframes.dat and the
+ * frame map with its bones. `frames` is empty, and `keyframes` has the keyframe file.
+ */
+function skeletalFiles(files, ops, what, CacheDefinitions) {
+  // The cache's own ones have an empty frame list.
+  if (ops.some(({ op, payload }) => op === 1 && frameList(payload).ids.length)) fail(`${what} has both frames and keyframes`);
+  const range = ops.find(({ op }) => op === 15);
+  const length = range ? range.payload[2] * 256 + range.payload[3] - range.payload[0] * 256 - range.payload[1] : 0;
+  if (length <= 0) fail(`${what} has no length: seq.dat needs the first and last tick (opcode 15)`);
+  const keyframes = files.get("keyframes.dat");
+  if (!keyframes) fail(`${what} is a skeletal animation but has no keyframes.dat`);
+  if (keyframes.length < 3) fail(`${what} keyframes.dat is truncated`);
+  const id = (keyframes[1] << 8) | keyframes[2];
+  const customFrameMaps = new Map();
+  const bonesOf = (data) => readFrameMap(Buffer.from(data), `${what} framemap-${id}.dat`);
+  const frameMap = checkFrameMap(files, id, what, CacheDefinitions, customFrameMaps, bonesOf, bonesOf);
+  if (!frameMap.bones) fail(`${what}: frame map ${id} has no bones, which a skeletal animation needs`);
+  checkKeyframes(keyframes, frameMap, `${what} keyframes.dat`);
+  return { ops, keyframes, length, ids: [], frames: new Map(), framemaps: [id], customFrameMaps };
+}
+
+/** Keyframes travel as pieces of this size, so a big file can be split over content packets like frames are. */
+const KEYFRAME_PIECE = 16 * 1024;
+
+/**
  * The row players get for an animation (dataset customAnimations): its frames renumbered into its
  * own frame group, its seq.dat pointed at them and, when it has any, its custom frame maps
- * (framemaps, id -> base64). `checked` is animationFiles' result.
+ * (framemaps, id -> base64). `checked` is animationFiles' result. A skeletal animation's row has
+ * `skeletal: true`, and `frames` are the pieces of its keyframe file, which is file 0 of its group.
  */
 function animationRow(checked, id, name, group) {
   const { ops, frameOp, lengths, ids, frames: bytes, customFrameMaps } = checked;
   const fileOf = new Map([...bytes.keys()].map((frameId, file) => [frameId, file]));
   const frames = {};
   for (const [frameId, data] of bytes) frames[fileOf.get(frameId)] = data.toString("base64");
-  frameOp.payload = framePayload(lengths, ids.map((frameId) => group * 65536 + fileOf.get(frameId)));
-  const row = { kind: "seq", id, name, data: encodeOps(ops).toString("base64"), group, frames };
+  if (checked.keyframes) {
+    for (let at = 0; at < checked.keyframes.length; at += KEYFRAME_PIECE) {
+      frames[at / KEYFRAME_PIECE] = checked.keyframes.subarray(at, at + KEYFRAME_PIECE).toString("base64");
+    }
+  } else frameOp.payload = framePayload(lengths, ids.map((frameId) => group * 65536 + fileOf.get(frameId)));
+  const definition = checked.keyframes ? setOp(ops, 13, u32(group * 65536)) : ops;
+  const row = { kind: "seq", id, name, data: encodeOps(definition).toString("base64"), group, frames };
+  if (checked.keyframes) row.skeletal = true;
   if (customFrameMaps?.size) {
     row.framemaps = Object.fromEntries([...customFrameMaps].map(([framemap, data]) => [framemap, data.toString("base64")]));
   }
@@ -339,6 +450,7 @@ function animationKeeps(files, checked) {
     const name = `frames/${Math.floor(id / 65536)}-${id & 0xffff}.dat`;
     keep.set(name, files.get(name));
   }
+  if (checked.keyframes) keep.set("keyframes.dat", checked.keyframes);
   for (const framemap of checked.framemaps) {
     const name = `framemap-${framemap}.dat`;
     if (files.has(name)) keep.set(name, files.get(name));
@@ -349,7 +461,7 @@ function animationKeeps(files, checked) {
 
 module.exports = {
   NAME, fail, readSeq, frameList, framePayload, encodeOps, checkFrame, readSpotanim, setOp, u16, u32,
-  readFolder, checkFrameMap, checkFrameMapData, checkSharedFrameMaps, animationFiles, animationKeeps, animationRow,
+  readFolder, checkFrameMap, checkFrameMapData, readFrameMap, checkKeyframes, checkSharedFrameMaps, animationFiles, animationKeeps, animationRow,
   animationRows, fitsPacket, DATASET, PACKET_LIMIT, MAX_PARTS, FIRST_FRAME_GROUP, FIRST_CUSTOM_FRAME_MAP,
   LAST_CUSTOM_FRAME_MAP,
 };

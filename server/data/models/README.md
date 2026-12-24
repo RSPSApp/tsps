@@ -42,14 +42,14 @@ starts, so the preview needs the client's packages (`yarn install` in client/).
 | Item | `drop.dat`, `equip.dat` (male), `equip-female.dat`, `equip1.dat`/`equip2.dat` for extra worn parts, `chathead.dat` (+ `chathead-female.dat` when it differs) |
 | NPC | `body.dat` and `chathead.dat`, or `body/<model>.dat` and `chathead/<model>.dat` when there are several parts |
 | Object | `model.dat`, or `model-<model>.dat` when there are several |
-| Animation | `seq.dat`, `frames/<group>-<file>.dat`, `framemap-<id>.dat` and `info.json`, for io_osrs_anim |
+| Animation | `seq.dat`, `frames/<group>-<file>.dat`, `framemap-<id>.dat` and `info.json`, for io_osrs_anim. A skeletal one has `keyframes.dat` instead of `frames/` |
 | Graphic | `spotanim.dat`, `model.dat`, its animation in `anim/` (as above) and `info.json`, for io_osrs_gfx |
 
 An animation's or graphic's files are laid out the way the Blender add-ons read and write them,
 `info.json` included: the add-ons name the imported action and objects from it. The notes give its frames and length,
 its frame map (0 is the player skeleton) and what it puts in each hand. Skeletal animations
-(tagged in the results) keep their keyframes in another archive that io_osrs_anim can't read, so
-they are listed but can't be extracted.
+(tagged in the results) are extracted too, and the game accepts them as custom animations, but
+io_osrs_anim can't read their keyframes, so Blender can't open them.
 
 ### Animations in the preview
 
@@ -69,7 +69,7 @@ and it only moves a model built for that skeleton. The extractor links them that
 - A graphic's preview plays its own animation.
 
 Bodies are lit and posed by the game client's own code, so they move as in game; skeletal
-animations play too, though they can't be extracted. The first time the extractor starts it reads
+animations play too. The first time the extractor starts it reads
 every animation's skeleton, about 20 seconds (a skeletal animation's is inside its keyframes); it
 saves them in your temp folder, so later starts are instant. An NPC's list or an animation's
 preview opened before then waits for it.
@@ -295,6 +295,12 @@ skeleton of its own: a frame map whose id the cache doesn't have, from 30000 to 
 The Blender add-on doesn't create or renumber frame maps yet: it writes back the frame map it
 imported, under the same id. For now a custom frame map, and frames whose first two bytes name its
 id, have to come from another tool.
+
+A **skeletal animation** (keyframes that move bones, as the newer OSRS bosses have) is accepted the
+same way: its folder has `seq.dat`, `keyframes.dat` and `framemap-<id>.dat`, a frame map with bones,
+which can be one of your own from 30000. Its `seq.dat` needs opcode 13 (any keyframe id: it gets one
+of its own, like frames do) and opcode 15 (first and last client cycle). It only moves a model
+with weights for those bones, which are in the model file (its skeletal weights).
 
 Use them like any other id: `new Animation(50000)`, `new Graphic(50001)`, or in game
 `::anim 50000` and `::gfx 50001`.

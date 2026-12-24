@@ -328,6 +328,7 @@ export function handleInboundUi(msg: any): boolean {
                 mv?.seqTypeLoader?.clearCache();
                 if (animations) {
                     mv?.seqFrameLoader?.clearCache();
+                    mv?.skeletalSeqLoader?.clearCache();
                     mv?.spotAnimTypeLoader?.clearCache();
                 }
                 // Actor poses can refresh without restarting the map load.

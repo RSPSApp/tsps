@@ -144,12 +144,12 @@ for (const event of KEYS) {
     }
   });
 
-  test(`${event}: its dates open and close it the same way`, (t) => {
-    const { start, end } = events.find((entry) => entry.key === event).windows.at(-1);
+  test(`${event}: its dates open and close it the same way, or leave it closed if it is off`, (t) => {
+    const { enabled, windows } = events.find((entry) => entry.key === event), { start, end } = windows.at(-1);
     let now = Date.parse(start);
     t.mock.method(Date, "now", () => now);
     set(event, null);
-    assert.ok(bundles().includes(event), "open from its first moment");
+    assert.equal(bundles().includes(event), enabled, "from its first moment");
     now = Date.parse(end);
     set(event, null);
     set(event, false);

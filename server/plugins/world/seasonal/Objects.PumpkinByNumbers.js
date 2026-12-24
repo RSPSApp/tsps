@@ -20,6 +20,8 @@ const ALREADY_CARVED = "You've already carved this. Now isn't the time to make p
 const CARVE_FIRST = "You will need to carve that pumpkin on the pumpkin carving table first.";
 /** Ours: the bin has no line for a full inventory. */
 const NO_SPACE = "You don't have enough inventory space.";
+/** The seed packet's Destroy (Wiki, Seed packets). Not in destroy-notes.json: outside the event the item is blank. */
+const DESTROY_SEEDS = "You can get another one from Marika.";
 /** player -> their latest click on a patch, which replaces one whose pumpkin is not picked yet. */
 const picking = new WeakMap();
 let scenery = null;
@@ -211,6 +213,11 @@ function wrongSeed(steps, chosen, right) {
 /** The picture map's Look-at. */
 function look({ player }) { if (Scene.active()) MapWindow.open(player); }
 
+/** destroy-item:prompt: what the seed packet's says. */
+function destroying(api, prompt) {
+  if (Scene.active() && prompt.item.getId() === Progress.itemId(api, SEEDS)) prompt.warning = DESTROY_SEEDS;
+}
+
 /** Outside the event its items are nameless here: any left over, carried, banked or in a grave, are taken. */
 function sweep(api, { player }) {
   if (Scene.active()) return;
@@ -228,4 +235,4 @@ function empty(container, items) {
   return found.length > 0;
 }
 
-module.exports = { interact, useItem, look, sweep };
+module.exports = { interact, useItem, look, destroying, sweep };

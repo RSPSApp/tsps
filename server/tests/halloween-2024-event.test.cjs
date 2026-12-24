@@ -519,6 +519,16 @@ test("the picture map opens its window, and closes it", async t => {
   assert.notEqual(f.player.getInterfaceId(), MapWindow.GROUP_ID);
 });
 
+test("destroying the seed packet asks first, and says where to get another", t => {
+  const f = fixture(t, { stage: STAGE.PLANTING, harvested: ALL, head: 1 }), sender = f.player.getPacketSender(), asked = [];
+  t.mock.method(sender, "sendClientScript", (...args) => { asked.push(args); return sender; });
+  give(f, SEEDS);
+  const slot = f.player.getInventory().getSlotForItemId(id(SEEDS)), item = f.player.getInventory().get(slot);
+  PM.emitItemDropPolicy({ player: f.player, interfaceId: 149, item, itemId: item.getId(), slot, dropToGround: true, handled: false });
+  assert.deepEqual(asked.map(([, ...args]) => args), [[id(SEEDS), 1, "Are you sure you want to destroy this item?", "You can get another one from Marika."]]);
+  assert.equal(holds(f, SEEDS), 1);
+});
+
 test("the crows leave the field of a player whose scarecrow they sit on", t => {
   const crow = [...core.World.getNpcs()].find(npc => npc && Actors.part(npc) === "crow");
   const before = fixture(t, { stage: STAGE.HEAD, harvested: ALL, head: 1 }), after = fixture(t, { stage: STAGE.CROWS, harvested: ALL, head: 1 });

@@ -57,6 +57,7 @@ module.exports = {
     api.onBeforeObjectInteraction(Objects.interact.bind(null, api));
     api.onItemOnObject(Objects.useItem.bind(null, api), { noted: false });
     api.onItemAction("Picture map", { "Look-at": Objects.look });
+    api.onCustomEvent("destroy-item:prompt", Objects.destroying.bind(null, api));
     api.onNpcDialogueCondition(Dialogue.condition.bind(null, api));
     api.onCustomEvent("npc-dialogue:line", Dialogue.line.bind(null, api));
     api.onCustomEvent("npc-dialogue:action", Dialogue.action.bind(null, api));

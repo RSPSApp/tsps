@@ -124,3 +124,22 @@ test("a window's title, which the client's own frame script draws, is in the sna
   assert.deepEqual(await frame(738, 2), [{ id: (738 << 16) | 2, index: 1, text: "Fairy Ring Power Relay" }]);
   assert.equal(await frame(PIANO, 1), undefined, "a window with no frame has no title");
 });
+
+test("the lines of a window are in the snapshot as the children of what holds them (Beneath Cursed Sands' riddle was read for ever)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3222, 0] });
+  const sender = bot.player.getPacketSender();
+  const snapshot = async () => (await bot.run(async (sdk) => sdk.client.read.getQuestHelperSnapshot())).result;
+  await snapshot(); // the first read starts the view: it holds what is sent from then on
+  // As Tomb.BeneathCursedSands.js opens its plaque: the lines, then the window. Quest Helper joins the texts of 749:2's static children.
+  const PLAQUE = 749;
+  const uid = (component) => (PLAQUE << 16) | component;
+  sender.sendString("To the one that arrived first,", uid(3));
+  sender.sendString("he offered a carving.", uid(4));
+  sender.sendInterface(PLAQUE);
+  await bot.ticks(1);
+  const { widgets } = await snapshot();
+  const lines = widgets.find((widget) => widget.id === uid(2)).staticChildren;
+  assert.deepEqual(lines.slice(0, 2).map(({ id, text }) => [id, text]), [[uid(3), "To the one that arrived first,"], [uid(4), "he offered a carving."]]);
+  assert.equal(lines.length, 11, "749:3 to 749:13");
+  assert.equal(widgets.find((widget) => widget.id === uid(3)).staticChildren, undefined, "a line holds nothing");
+});

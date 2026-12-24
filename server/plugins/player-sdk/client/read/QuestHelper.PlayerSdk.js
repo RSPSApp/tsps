@@ -26,11 +26,21 @@ function drawnComponents(view, group) {
   const uid = (id) => (group << 16) | id;
   // As the server said, of it or of what it is inside. What the cache starts hidden a client script may show, and those are not run here.
   const hidden = (id) => looks.has(id) && (view.hidden.get(uid(id)) === true || hidden(looks.get(id).parent));
+  const textOf = (id, look) => view.widgets.text.get(uid(id)) ?? look.text;
+  // What each holds, in the cache's order: Quest Helper reads a window's words off the children of the one that holds its lines.
+  const held = new Map();
+  for (const [id, look] of looks) {
+    if (look.parent === null || look.parent === undefined) continue;
+    const text = textOf(id, look);
+    if (!held.has(look.parent)) held.set(look.parent, []);
+    held.get(look.parent).push({ id: uid(id), hidden: hidden(id), ...(text && { text }) });
+  }
   return [...looks].map(([id, look]) => {
     const at = view.widgets.position.get(uid(id)) ?? look;
-    const text = view.widgets.text.get(uid(id)) ?? look.text;
+    const text = textOf(id, look);
     const model = view.widgets.model.get(uid(id)) ?? look.model ?? NO_MODEL;
     return { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
+      ...(held.has(id) && { staticChildren: held.get(id) }),
       ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) };
   });
 }

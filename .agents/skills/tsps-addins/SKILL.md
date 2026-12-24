@@ -16,7 +16,7 @@ Read next, when you need it: [formats and file types](references/formats.md) (th
 3. **Use the smallest level that works:** add, extend, replace.
 4. **Never invent numeric IDs.** Use names: `<addin>:<thing>`.
 5. **Never include saves, secrets, `.env` files or server settings.**
-6. **Never open an addin pull request on TSPS main.** Addins go to `RSPSApp/tsps-plugins`, in `addins/`.
+6. **Never open an addin pull request on TSPS main.** Addins go to [`JP-oss23/tsps-addins`](https://github.com/JP-oss23/tsps-addins).
 7. **Never claim something works that you didn't run.** List what you didn't test.
 
 ## Does it belong in an addin?
@@ -61,7 +61,7 @@ What each level means per file type: [the table](references/formats.md#file-type
 ### 1. Prepare
 - Update TSPS main to the latest `main` and note the commit.
 - Read `server/AGENTS.md` and `server/docs/agents/plugins.md`, and for assets `docs/custom-content.md` and `server/docs/agents/cache-editor.md`.
-- Check `addins/` and `plugins/` in `RSPSApp/tsps-plugins`: does this addin already exist? Improve it instead of making a second one.
+- Check [`JP-oss23/tsps-addins`](https://github.com/JP-oss23/tsps-addins) and the plugins in [`RSPSApp/tsps-plugins`](https://github.com/RSPSApp/tsps-plugins): does this addin already exist? Improve it instead of making a second one.
 
 ### 2. Look before you extend
 - Read the whole main file, and search who else uses the method, value or row.
@@ -105,7 +105,7 @@ Stop only servers you started yourself.
 - Write the README: what it does, how to install it, what it changes in main and why, whether it needs the custom client, and known limits.
 
 ### 6. Pull request
-**Where:** `RSPSApp/tsps-plugins`, in `addins/<name>/`. Not TSPS main, and not the client plugins repo.
+**Where:** `JP-oss23/tsps-addins`, in `<name>/`. Not TSPS main, and not the client plugins repo.
 
 - Ask the user before you open a pull request, unless they already asked for it.
 - One addin per pull request.

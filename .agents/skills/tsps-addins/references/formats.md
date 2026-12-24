@@ -171,7 +171,7 @@ if (has("another-addin")) { … }
 | Folder | File | Name in rows and code |
 |---|---|---|
 | `cache/models/` | `<x>.dat` | `<addin>:models/<x>` |
-| `cache/animations/<x>/` | The files of a cache editor export | `<addin>:animations/<x>` |
+| `cache/animations/<x>/` | The files of a cache editor export, or those files in one `<x>.json`: `{ "seq.dat": "<base64>", "frames/1-2.dat": "<base64>" }` | `<addin>:animations/<x>` |
 | `cache/graphics/<x>/` | The same, and `graphic.json` with `model` and `animation` (a name or an ID) | `<addin>:graphics/<x>` |
 | `cache/sprites/` | `<x>.png` | `<addin>:sprites/<x>` |
 | `cache/maps/` | `<region>.pack`, or `<region>.replace.pack` for a region that main has | – |

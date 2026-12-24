@@ -11,7 +11,7 @@ An addin never changes a file of main. It only has files of its own, and the eng
 
 ## Install, update and remove
 
-- **Install:** copy the addin's folder to `addins/installed/<name>/` and restart the server. Does it have client files? Build the client again too (`cd client && yarn build`). Addins of others are in [tsps-plugins](https://github.com/RSPSApp/tsps-plugins), in `addins/`.
+- **Install:** copy the addin's folder to `addins/installed/<name>/` and restart the server. Does it have client files? Build the client again too (`cd client && yarn build`). Addins of others are in [tsps-addins](https://github.com/JP-oss23/tsps-addins).
 - **Update:** replace the folder, and do the same.
 - **Remove:** delete the folder, and do the same. Players keep what they had of it in their saves: items show without a name, and work again when you put the addin back. Keep `installed/ids.json`, or the numbers in those saves can come to mean something else.
 
@@ -60,4 +60,4 @@ Client plugins that a player chooses for themselves are something else: those ar
 
 ## Make one
 
-Start with the [`tsps-addins` skill](../.agents/skills/tsps-addins/SKILL.md); it's written for agents and people. What each kind of file can do and every format is in [formats](../.agents/skills/tsps-addins/references/formats.md). Three working examples are in [tsps-plugins](https://github.com/RSPSApp/tsps-plugins/tree/main/addins): `barrows-tokens`, `locked-door` and `summoning`.
+Start with the [`tsps-addins` skill](../.agents/skills/tsps-addins/SKILL.md); it's written for agents and people. What each kind of file can do and every format is in [formats](../.agents/skills/tsps-addins/references/formats.md). Three working examples are in [tsps-addins](https://github.com/JP-oss23/tsps-addins): `barrows-tokens`, `locked-door` and `summoning`.

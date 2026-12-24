@@ -113,8 +113,10 @@ function readCache(folder, name, all) {
     } else if (Object.hasOwn(ASSET_FOLDERS, group) && rest.length) {
       const kind = ASSET_FOLDERS[group];
       const isFolder = kind === "animation" || kind === "graphic";
-      const thing = isFolder ? rest[0] : rest.join("/").replace(/\.(?:dat|png)$/, "");
-      if (isFolder ? rest.length < 2 : !(kind === "model" ? /\.dat$/ : /\.png$/).test(relative)) {
+      // An animation can also be one file: { "seq.dat": "<base64>", "frames/1-2.dat": "<base64>" }.
+      const packed = kind === "animation" && rest.length === 1 && rest[0].endsWith(".json");
+      const thing = packed ? rest[0].slice(0, -5) : isFolder ? rest[0] : rest.join("/").replace(/\.(?:dat|png)$/, "");
+      if (packed ? false : isFolder ? rest.length < 2 : !(kind === "model" ? /\.dat$/ : /\.png$/).test(relative)) {
         throw new Error(`${relative}: ${isFolder ? "give each one its own folder with the exported files" : `use a ${kind === "model" ? ".dat" : ".png"} file`}`);
       }
       const id = `${name}:${group}/${thing}`;
@@ -123,6 +125,13 @@ function readCache(folder, name, all) {
       if (kind === "graphic" && rest[1] === "graphic.json") {
         // { "model": "<name or ID>", "animation": "<name or ID>" }: what the graphic shows and how it moves.
         assets.get(id).links = JSON.parse(fs.readFileSync(file, "utf8"));
+        continue;
+      }
+      if (packed) {
+        for (const [part, data] of Object.entries(JSON.parse(fs.readFileSync(file, "utf8")))) {
+          if (!/^(?:seq|framemap-\d+|frames\/\d+-\d+)\.dat$/.test(part)) throw new Error(`${relative}: "${part}" isn't a file of an animation`);
+          assets.get(id).files.set(part, Buffer.from(data, "base64"));
+        }
         continue;
       }
       assets.get(id).files.set(isFolder ? rest.slice(1).join("/") : "", file);

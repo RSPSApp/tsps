@@ -208,6 +208,16 @@ test("cache rows: new IDs, changes per field, copies and turned-off rows", () =>
   assert.deepEqual([clash.problems.map((problem) => problem.level), clash.rows.changed.filter((row) => row.off || Object.keys(row.fields).length)], [["clash"], []]);
 });
 
+test("an animation in one file is read as the files of an export", () => {
+  const packed = (parts) => ({ "cache/animations/wave.json": JSON.stringify(Object.fromEntries(parts.map((part) => [part, Buffer.from(part).toString("base64")]))) });
+  const repo = repository({ a: packed(["seq.dat", "framemap-5.dat", "frames/1-2.dat"]) });
+  const [asset] = repo.plan().assets;
+  const folder = `server/data/assets/${require(path.join(ENGINE, "start.cjs")).storeOf(asset)}`;
+  const result = run(repo, `out([fs.readdirSync(at(${JSON.stringify(folder)})), fs.readFileSync(at(${JSON.stringify(`${folder}/frames/1-2.dat`)}), "utf8")]);`);
+  assert.deepEqual(result, [["framemap-5.dat", "frames", "seq.dat"], "frames/1-2.dat"]);
+  assert.match(repository({ a: packed(["../seq.dat"]) }).plan().problems[0].message, /isn't a file of an animation/);
+});
+
 test("an addin that doesn't fit is off as a whole, and says why", () => {
   const good = { "server/plugins/Fine.js": "module.exports = 1;\n" };
   const cases = {

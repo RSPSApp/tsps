@@ -6,9 +6,16 @@ const BASES: Record<string, () => object> = {
     item: () => CacheDefinitions.getItem(0), npc: () => CacheDefinitions.getNpc(0), loc: () => CacheDefinitions.getObject(0),
 };
 
+/** Fields that a row only has when the cache gives them, so main's first item, NPC and object can lack them. */
+const OPTIONAL = new Set([
+    "recolorFrom", "recolorTo", "retextureFrom", "retextureTo", "params", "desc", "transforms", "model", "examine", "countObj", "countCo",
+    "modelIds", "chatheadModelIds", "headIconSpriteIds", "headIconSpriteIndices", "canHideForOverlap", "overlapTintHsl", "isPet",
+    "models", "types", "ambientSoundIds", "randomSeqIds", "randomSeqDelays",
+]);
+
 function checkFields(row: Row): void {
     const known = BASES[row.kind]();
-    const unknown = Object.keys(row.fields).filter((field) => !(field in known));
+    const unknown = Object.keys(row.fields).filter((field) => !(field in known) && !OPTIONAL.has(field));
     if (unknown.length) throw new Error(`${row.kind} ${row.id}: no field ${unknown.map((field) => `"${field}"`).join(", ")}`);
 }
 

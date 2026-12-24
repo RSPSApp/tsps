@@ -70,7 +70,8 @@ function install(plan, { compiled, onFailure }) {
         originals.set(original, at);
       }
     }
-    for (const asset of next.assets) for (const [name, file] of asset.files) {
+    for (const asset of next.assets) for (const [name, source] of asset.files) {
+      const file = Buffer.isBuffer(source) ? unpacked(source) : source;
       const at = absolute(`server/data/assets/${asset.file}${name ? `/${name}` : ""}`);
       reads.set(at, file);
       list(at, (folder, base) => folder.files.set(base, file));
@@ -87,6 +88,16 @@ function install(plan, { compiled, onFailure }) {
     }
   }
   use(plan);
+
+  /** A part of an animation that is packed in one file, as a file of its own in .build. */
+  function unpacked(data) {
+    const file = path.join(installed, ".build", "parts", require("node:crypto").createHash("sha256").update(data).digest("hex"));
+    if (!real.existsSync(file)) {
+      real.mkdirSync(path.dirname(file), { recursive: true });
+      real.writeFileSync(file, data);
+    }
+    return file;
+  }
 
   /** The file to read for `file`: an addin's, a combined one, or itself. A path inside an addin that it doesn't have is main's. */
   function redirect(file, seen = false) {

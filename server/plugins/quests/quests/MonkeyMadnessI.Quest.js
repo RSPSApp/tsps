@@ -1441,10 +1441,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     else fallen.add(player);
     scenes.travel(player, MOULD_ROOM_LANDING, { arrived: () => {
       if (safe) {
-        // One landing is a tick long, but the animation repeats it for over a minute.
+        // It repeats for over a minute by itself; live ends it two ticks in (rsprox.com
+        // 317dacf489ae4a2db13f59e894d3a491, ticks 2160 to 2162).
         const landing = new Animation(CATLIKE_LANDING_ANIMATION);
         player.performAnimation(landing);
-        TaskManager.submit(new CountdownTask(player, 1, () => player.cancelOwnedAnimation(landing)));
+        TaskManager.submit(new CountdownTask(player, 2, () => player.cancelOwnedAnimation(landing)));
         return;
       }
       const damage = Math.floor(player.getHitpoints() * share);

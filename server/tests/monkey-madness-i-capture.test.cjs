@@ -219,6 +219,7 @@ test("the quest from the King to the reward", async (t) => {
   assert.ok(demon, "the Jungle Demon is unleashed");
   const cast = f.animations.findIndex(({ id }) => id === 714);
   assert.equal(f.animations[cast + 1]?.id, h.core.Animation.DEFAULT_RESET_ANIMATION.getId(), "the teleport's last frame ends in the arena");
+  assert.equal(f.animations[cast + 1].tick - f.animations[cast].tick, 10, "as the curtain lifts (rsprox.com 317dacf489ae4a2db13f59e894d3a491, ticks 8751 to 8761)");
   demon.getCombat().addDamage(p, 170);
   demon.appendDeath();
   h.ticks(f, 12);
@@ -329,8 +330,10 @@ test("the hole under the crate: safe or a third of the current hitpoints", async
     assert.deepEqual(tile(f), [2802, 9167, 0], lines.join("\n"));
     assert.ok(lines.at(-1).includes(safe ? "catlike agility" : "very deep cavern"), lines.join("\n"));
     if (!safe) continue;
-    h.ticks(f, 2);
-    assert.deepEqual(f.animations.slice(-2).map(({ id }) => id), [1407, h.core.Animation.DEFAULT_RESET_ANIMATION.getId()], "one landing, not a minute of them");
+    h.ticks(f, 3);
+    const [landing, end] = f.animations.slice(-2);
+    assert.deepEqual([landing.id, end.id], [1407, h.core.Animation.DEFAULT_RESET_ANIMATION.getId()], "one landing, not a minute of them");
+    assert.equal(end.tick - landing.tick, 2, "rsprox.com 317dacf489ae4a2db13f59e894d3a491, ticks 2160 to 2162");
   }
 });
 

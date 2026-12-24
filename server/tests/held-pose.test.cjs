@@ -191,7 +191,7 @@ test("The Blood Moon Rises: Ivan's teleport ends as the player lands in the hide
   assert.equal(ended(f, 14425), 2);
 });
 
-const DTTD = { bits: "quest.death_to_the_dorgeshuun.bits", guards: "quest.death_to_the_dorgeshuun.guards", listen: 4195 };
+const DTTD = { bits: "quest.death_to_the_dorgeshuun.bits", guards: "quest.death_to_the_dorgeshuun.guards", listen: 4195, getUp: 4191 };
 function dorgeshuun(t, stage, at, attributes) {
   const f = actor(t, { at, attributes });
   h.QuestRuntime.questNamed("Death to the Dorgeshuun").setStage(f.player, stage);
@@ -224,4 +224,5 @@ test("Death to the Dorgeshuun: caught listening at the meeting room's doors, the
   await until(f, () => f.animations.at(-1).id !== DTTD.listen, "in the cell");
   ended(f, DTTD.listen);
   assert.ok(at(f)[1] > 9600, `back in the base, in the cell: ${at(f)}`);
+  await until(f, () => f.animations.at(-1).id === DTTD.getUp, "off the floor");
 });

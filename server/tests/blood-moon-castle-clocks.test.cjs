@@ -89,3 +89,17 @@ test("a login tells the client what the clocks show", (t) => {
   h.ticks(f, 1);
   assert.deepEqual([15509, 15514, 15513, 15510].map((id) => sent(f, id)), [1, 11, 9, 0]);
 });
+
+test("a turn that arrives after the window closed changes nothing", async (t) => {
+  const f = actor(t, null, [SMALL]);
+  await fit(f, WEST, SMALL);
+  await turn(f, BIG_BACK, 1);
+  h.tick(f);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.tick(f);
+  await h.dispatch(f, { type: "widget_action", widgetId: (CLOCK << 16) | BIG_BACK, groupId: CLOCK, childId: BIG_BACK, opId: 1, buttonNum: 1, slot: -1, itemId: -1 });
+  await turn(f, BIG_BACK, 1);
+  h.tick(f);
+  assert.equal(f.player.getAttribute(`${Q}castle-clocks`).west.large, 11);
+  assert.equal(sent(f, 15514), 11);
+});

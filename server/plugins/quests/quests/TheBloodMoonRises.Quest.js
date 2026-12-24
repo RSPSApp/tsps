@@ -8089,7 +8089,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player || (event.groupId ?? (uid >>> 16)) !== CASTLE_CLOCK_INTERFACE) return;
     const arrow = CASTLE_CLOCK_ARROWS[event.childId ?? (uid & 0xffff)];
     const side = openClocks.get(player);
-    if (!arrow || !side || stage(player) !== STAGE.CASTLE) return;
+    if (!arrow || !side || stage(player) !== STAGE.CASTLE || player.getInterfaceId() !== CASTLE_CLOCK_INTERFACE) return;
     event.handled = true;
     const [hand, step] = arrow;
     const before = clockState(player);

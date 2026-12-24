@@ -745,6 +745,13 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       if (quest.getStage(player) === STAGE_LONGRAMBLE_MET) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
       return;
     }
+    // rsprox 243/970523 tick 5700: advance when the tree speaks after Hazelmere, not when the dialogue is built.
+    if (npcId === HAZELMERE_NPC_ID && text.startsWith("Tree whisperer, the Anima Mundi cries out")) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+      };
+      return;
+    }
     if (npcId === KING_BOLREN_NPC_ID && text.startsWith("Thank you for dealing with that")) {
       if (quest.getStage(player) === STAGE_CREATURE_KILLED) quest.setStage(player, STAGE_SENT_FOR_LONGRAMBLE);
       setBit(player, BIT_BOLREN_DONE);
@@ -1150,6 +1157,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (SPIRIT_TREE_OBJECT_IDS.has(objectId)) {
       if (itemId !== CRYSTAL_CHIME_ITEM_ID) return;
+      event.handled = true;
       useChimeOnTree(player);
       return;
     }

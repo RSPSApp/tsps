@@ -42,6 +42,28 @@ test("before the quest leads there, the tree has nothing to say", async (t) => {
   assert.ok(f.messages.some(({ text }) => text === "The tree doesn't look very well, or talkative."), JSON.stringify(f.messages));
 });
 
+test("the final line after Hazelmere opens the sewer without another tree click", async (t) => {
+  const f = beside(t, 36);
+  const [x, y] = TREE_TILE;
+  await h.dispatch(f, { type: "item_on_object", widgetId: 149 << 16, itemId: CRYSTAL_CHIME, slot: 0, objectId: TREE, x, y });
+  for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text, /Thank you, tree whisperer/);
+  assert.equal(h.stage(f), 38);
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /not a bad job/);
+  assert.equal(h.stage(f), 38);
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /the Anima Mundi cries out/);
+  assert.equal(h.stage(f), 40);
+  await h.continueLine(f);
+  assert.ok(!f.messages.some(({ text }) => text === "Nothing interesting happens."));
+  h.ticks(f, 8); // Let the healing camera release control before walking to the sewer.
+  f.player.moveTo(new h.core.Location(2321, 3101, 0));
+  h.tick(f);
+  await h.clickObject(f, 49868, [2322, 3101]);
+  assert.equal(h.stage(f), 42, JSON.stringify([f.messages, f.player.getLocation(), h.shown(f), f.player.busy()]));
+});
+
 test("once healed, the tree offers to take the player travelling", async (t) => {
   const f = beside(t, 38);
   await talk(f);

@@ -115,13 +115,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const VARBIT_CUTSCENE_SEEN = 962; // garden_cutscene_billybob
   const VARBIT_ELSTAN = 967;
   const VARBIT_LYRA = 968;
-  const VARBIT_LYRA_PATCH_WEST = 969;
-  const VARBIT_LYRA_PATCH_EAST = 970;
+  const VARBIT_ONION_PATCH_7 = 969; // garden_patch_7_varbit, by the allotments' own numbers (farming_veg_patch_7)
+  const VARBIT_ONION_PATCH_8 = 970;
   const VARBIT_KRAGEN = 971;
-  const VARBIT_KRAGEN_PATCH_NORTH = 972;
-  const VARBIT_KRAGEN_PATCH_SOUTH = 973;
-  const VARBIT_CABBAGE_PATCH_NORTH = 974;
-  const VARBIT_CABBAGE_PATCH_SOUTH = 975;
+  const VARBIT_CABBAGE_PATCH_5 = 974;
+  const VARBIT_CABBAGE_PATCH_6 = 975;
   const VARBIT_DANTAERA = 976;
   const VARBIT_ALTHRIC = 977;
   const VARBIT_ROSE_RED = 979;
@@ -334,8 +332,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   // The three "real" Farming patches the gardeners ask the player to use.
   const ELSTAN_PATCH_AREA = { x1: 3046, y1: 3302, x2: 3062, y2: 3316 };
-  const LYRA_PATCH_AREA = { x1: 3595, y1: 3523, x2: 3609, y2: 3537 };
-  const KRAGEN_PATCH_AREA = { x1: 2661, y1: 3371, x2: 2677, y2: 3385 };
+  // Both allotments of each, by the corner they are placed on: the southern onions stand at y 3521, the southern cabbages at 3370.
+  const LYRA_PATCH_AREA = { x1: 3595, y1: 3521, x2: 3609, y2: 3537 };
+  const KRAGEN_PATCH_AREA = { x1: 2661, y1: 3370, x2: 2677, y2: 3385 };
   const EDGEVILLE_WELL_AREA = { x1: 3081, y1: 3499, x2: 3089, y2: 3507 };
 
   // Statue sites and destinations (source tiles and the garden plinths from
@@ -609,10 +608,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   const CROP_TASKS = [
-    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN, planted: [] },
-    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA, planted: [VARBIT_LYRA_PATCH_WEST, VARBIT_LYRA_PATCH_EAST] },
+    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN, planted: {} },
+    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA, planted: { 8556: VARBIT_ONION_PATCH_7, 8557: VARBIT_ONION_PATCH_8 } },
     { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN,
-      planted: [VARBIT_KRAGEN_PATCH_NORTH, VARBIT_KRAGEN_PATCH_SOUTH, VARBIT_CABBAGE_PATCH_NORTH, VARBIT_CABBAGE_PATCH_SOUTH] },
+      planted: { 8554: VARBIT_CABBAGE_PATCH_5, 8555: VARBIT_CABBAGE_PATCH_6 } },
   ];
   // Varbit 967 once Elstan has asked (1): the marigold in the ground, then picked (Quest Helper: plantedMarigold, harvestedMarigold).
   const ELSTAN_PLANTED = 2;
@@ -620,11 +619,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const cropTaskAt = (crop, patch) => CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
 
-  /** A crop task's seed has taken root ("farming:planted"): not the click, which the weeds or a missing dibber may refuse. */
+  /**
+   * A crop task's seed has taken root ("farming:planted"): not the click, which the weeds or a missing dibber may refuse. Each
+   * allotment has its own value (rsprox.com 7c14bf15a5ec4c39bda004c1607d6323: 8556 sets 969 at t1108, 8554 sets 974 at t1407).
+   */
   function plantedQuestCrop({ player, crop, patch }) {
     const task = cropTaskAt(crop, patch);
     if (!task || stage(player) < STAGE_BUILDING) return;
-    for (const varbit of task.planted) vset(player, varbit, 1);
+    if (task.planted[patch.id]) vset(player, task.planted[patch.id], 1);
     if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) === 1) vset(player, VARBIT_ELSTAN, ELSTAN_PLANTED);
   }
 

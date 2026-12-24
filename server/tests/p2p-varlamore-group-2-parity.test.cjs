@@ -935,6 +935,21 @@ test("TP cothon: only the crate at 1778,3149 holds the weapons, in the capture's
   h.continueUntil(p, () => p.text === 'Great!'); assert.equal(p.varbits.get(9830), 3); assert.equal(h.quest.getStage(p), 16);
 });
 
+test('TP pub: Azali left behind is the follower until she is back at the pub, both told on one tick (rsprox 242/900261 t1711)', () => {
+  const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
+  tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
+  h.continueUntil(p, () => p.text.startsWith('Ohh...'));
+  const azali = h.npcs.find(npc => npc.id === 13393), named = (13393 << 16) | azali.index;
+  finish(h, p);
+  at(p, 1721, 3120);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  const seen = [];
+  for (let n = 0; n < 6; n++) { h.tick(1); seen.push([p.configs.get(447) === named, p.varbits.get(9834)]); }
+  assert.ok(azali.removed);
+  assert.deepEqual(seen.at(-1), [false, 1]); assert.equal(p.configs.get(447), -1);
+  for (const [follows, told] of seen) assert.equal(follows, told === 2, JSON.stringify(seen));
+});
+
 test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9834=3); her answer makes 3', () => {
   const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
   tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);

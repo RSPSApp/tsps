@@ -70,7 +70,7 @@ test('the receive action alone cannot award seeds for an unqualified flower',t=>
  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.MARIGOLDS),1);
  assert.equal(f.player.getPacketSender().getVarbit(967),1);
 });
-// Quest Helper: varbit 967 is 2 with the marigold in the ground and 3 with it picked; 969/970 and 972-975 are the onions and cabbages.
+// Quest Helper: varbit 967 is 2 with the marigold in the ground and 3 with it picked; 969/970 and 974/975 are the onions' and the cabbages' two allotments.
 const farming=()=>({F:require('../plugins/skills/farming/Patches.Farming'),D:require('../plugins/skills/farming/Data.Farming'),M:require('../plugins/skills/farming/Model.Farming')});
 function patchIn(type,[x1,y1,x2,y2]){return farming().D.CACHE.patches.find(p=>p.type===type&&p.z===0&&p.x>=x1&&p.x<=x2&&p.y>=y1&&p.y<=y2);}
 function sow(f,patch,seed,amount,{weeds=0}={}){
@@ -94,13 +94,18 @@ test('the marigold in the ground, then picked, is what the client is told of Els
  assert.equal(sent(),3);
  assertReward(f,await handIn(f));
 });
-test('onions and cabbages count as planted when they are in the ground, not at a click on the weeds',t=>{
- const g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,I=h.core.ItemIdentifiers;
- for(const [seed,area,varbits] of [[I.ONION_SEED,[3595,3523,3609,3537],[969,970]],[I.CABBAGE_SEED,[2661,3371,2677,3385],[972,973,974,975]]]){
+test('each onion and cabbage allotment tells of itself when its seed is in the ground, not at a click on the weeds',t=>{
+ const {F,D}=farming(),g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,I=h.core.ItemIdentifiers;
+ const all=[969,970,972,973,974,975]; // live never sends 972 and 973
+ for(const [id,seed,task,varbit,ready] of [[8556,I.ONION_SEED,968,969,'onionsGrown'],[8557,I.ONION_SEED,968,970,'onionsGrown'],
+  [8554,I.CABBAGE_SEED,971,974,'cabbagesGrown'],[8555,I.CABBAGE_SEED,971,975,'cabbagesGrown']]){
   const f=actor(t,{grown:false,flowers:false});g.vset(f.player,968,1);g.vset(f.player,971,1);
-  const patch=patchIn('ALLOTMENT',area),told=()=>varbits.map(id=>f.player.getPacketSender().getVarbit(id));
-  assert.ok(patch);
-  sow(f,patch,seed,3,{weeds:3});assert.deepEqual(told(),varbits.map(()=>0));
-  sow(f,patch,seed,3);assert.deepEqual(told(),varbits.map(()=>1));
+  const patch=D.CACHE.patches.find(p=>p.id===id),told=()=>all.filter(v=>f.player.getPacketSender().getVarbit(v)===1);
+  assert.ok(patch,`patch ${id}`);
+  sow(f,patch,seed,3,{weeds:3});assert.deepEqual(told(),[],`${id} among the weeds`);
+  sow(f,patch,seed,3);assert.deepEqual(told(),[varbit],`${id} planted`);
+  assert.equal(g[ready](f.player),false);
+  Object.assign(F.farmFor(f.player).patches[D.patchKey(patch)],{status:'grown',stage:4,lives:3});
+  assert.equal(g[ready](f.player),true,`${id} grown counts for the gardener`);
  }
 });

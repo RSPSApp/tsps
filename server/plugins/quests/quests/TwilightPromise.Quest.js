@@ -971,12 +971,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const npc = entry.npc;
     const distance = npc.getLocation().getDistance?.(player.getLocation())
       ?? Math.max(Math.abs(npc.getLocation().getX() - player.getLocation().getX()), Math.abs(npc.getLocation().getY() - player.getLocation().getY()));
-    // As captured: the call, the follower gone three ticks later and Azali back at the pub three after that.
+    // As captured: the call, the follower gone three ticks later and Azali back at the pub three after that, the client
+    // told of no follower on that last tick (rsprox 242/900261 t1711).
     if (distance > FOLLOW_STRAY_DISTANCE || npc.getLocation().getZ() !== player.getLocation().getZ()) {
       entry.leaving = true;
       npc.setFollowing(null);
       npc.forceChat("Hey! You're going too fast!");
-      Scenes.later(player, 3, () => { if (followers.get(player) === entry) { api.removeNpc(npc); sendFollower(player, null); } });
+      Scenes.later(player, 3, () => { if (followers.get(player) === entry) api.removeNpc(npc); });
       Scenes.later(player, 6, () => { if (followers.get(player) === entry) stopFollowing(player, true); });
       return;
     }

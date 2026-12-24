@@ -196,7 +196,11 @@ Wiki's:
   doesn't; Background-music unlocks Rhapsody. **Keyboard keys play only for the player**: they stay in the
   client's script and send nothing.
 - Staff: Banker, Hannibal, Raqueel, Gem and Gardener Jay Jr. **Ours:** where they stand; the Wiki gives only
-  rooms. Stools and benches sit, the dummy hits with no XP, bookcases are searched. **Ours:** those lines.
+  rooms.
+- Stools (41644) and benches (41646) are sat on as a player-owned house's seats (`House.Construction.js`), with their
+  own poses (9024, 9022) and seatless locs (41733, 41732), until the player moves. **Ours:** they are sat on from the
+  tile behind, the side the cache makes a bench be approached from.
+- The dummy hits with no XP, bookcases are searched. **Ours:** those lines.
 
 Broadcasts: `boss:personal-best` (18 fights, not ToA, Tempoross or the Sepulchre), post-99 XP from
 `onExperienceGained`, `diary:tier-complete`, `ironman:hardcore-death`, `loot-keys:opened`, and combat and total

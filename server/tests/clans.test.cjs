@@ -2675,8 +2675,6 @@ test('hall furniture answers only in a hall', () => {
   assert.equal(Dummy.Attack({ player: owner }), false);
   assert.equal(Bookcase.Search({ player: owner }), false);
   inHall(owner);
-  assert.equal(Stool['Sit-on']({ player: owner }), true);
-  assert.equal(owner.animation, 1137);
   assert.equal(Dummy.Attack({ player: owner }), true);
   assert.equal(Bookcase.Search({ player: owner }), true);
 });

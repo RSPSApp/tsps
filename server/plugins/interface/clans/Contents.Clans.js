@@ -49,7 +49,11 @@ const STAFF = [
   { npc: "GARDENER_JAY_JR", x: 1746, y: 5458 }, // in the garden
 ];
 
-const SIT_SEQ = 1137; // human_sitting_chair
+/** The seats: how one sits on them, and the loc without a seat that the pose draws its own in. */
+const SEATS = {
+  clan_medieval_diningchair: { ready: "clan_medieval_diningchair_sitting", invisible: "clan_medieval_invisible_diningchair" },
+  clan_medieval_bar_stool: { ready: "clan_medieval_barstool_sitting", invisible: "clan_medieval_bar_invisible_stool" },
+};
 
 let core = null;
 let api = null;
@@ -301,10 +305,33 @@ function clickPiano(event) {
 
 // ---------------------------------------------------------------- furniture
 
-function sit({ player }) {
-  if (!hallOf(player)) return false;
-  player.performAnimation(new core.Animation(SIT_SEQ));
-  return true;
+/** Sitting is a player-owned house's (loaded late: Construction's files need its plugin first). */
+const houseSeats = () => require("../../skills/construction/House.Construction");
+const sitters = new WeakSet();
+
+/** How a hall's seat is sat on, for the house's sitting; null for any other loc. From behind: each stands against its table. */
+function seatKind(object) {
+  const cache = core.CacheDefinitions;
+  const seat = Object.keys(SEATS).find((name) => cache.getLocId(name) === object.getId());
+  if (!seat) return null;
+  return {
+    family: "clan-hall", fromBehind: true, ready: cache.getSeqId(SEATS[seat].ready), invisible: cache.getLocId(SEATS[seat].invisible),
+    sit: cache.getSeqId("chair_sit"), getUp: cache.getSeqId("chair_get_up"),
+  };
+}
+
+function sit(event) {
+  if (!hallOf(event.player)) return false;
+  sitters.add(event.player);
+  return houseSeats().sitOnChair(event);
+}
+
+function keepSeat(player) {
+  if (sitters.has(player)) houseSeats().processChair(player);
+}
+
+function leaveSeat(player) {
+  if (sitters.delete(player)) houseSeats().standFromChair(player);
 }
 
 function hitDummy({ player }) {
@@ -339,6 +366,8 @@ module.exports = {
   init,
   interfaceClosed,
   interfaceOpened,
+  keepSeat,
+  leaveSeat,
   openChest,
   playerGone,
   playQuietly,
@@ -346,6 +375,7 @@ module.exports = {
   reset,
   restoreOffer,
   searchBooks,
+  seatKind,
   setScheduler,
   sit,
   varpTransmitted,

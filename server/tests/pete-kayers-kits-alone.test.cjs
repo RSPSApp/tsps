@@ -1,6 +1,6 @@
-// Run after `yarn build`: node --test tests/pete-kayers-combo-alone.test.cjs
+// Run after `yarn build`: node --test tests/pete-kayers-kits-alone.test.cjs
 //
-// Combo Eating's brew is one of the item copies Last Man Standing registers. A world may run without that minigame, so
+// The challenges' kits are item copies that Last Man Standing registers too. A world may run without that minigame, so
 // this file loads every plugin but it.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -12,7 +12,6 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
-const { data } = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const INVENTORY = 149;
 let core;
 
@@ -46,8 +45,7 @@ test("the kit's brew can be drunk in a world without Last Man Standing", async (
   const c = new ClientConnection(channel);
   c.player = p;
   const D = core.CacheDefinitions;
-  const { doses, emptyVial } = data.combo.brew;
-  const itemId = D.getObjId(doses.at(-1));
+  const itemId = D.getObjId("br_1dosepotionofsaradomin");
   p.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false);
   p.setHitpoints(10);
   p.getInventory().setItem(0, new core.Item(itemId, 1));
@@ -55,5 +53,13 @@ test("the kit's brew can be drunk in a world without Last Man Standing", async (
   await c.dispatch([{ type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum, slot: 0, itemId }]);
   c.processTurnPackets();
   assert.equal(p.getHitpoints(), 26);
-  assert.equal(p.getInventory().getItems()[0].getId(), D.getObjId(emptyVial));
+  assert.equal(p.getInventory().getItems()[0].getId(), D.getObjId("br_vial_empty"));
+});
+
+test("the kits' weapons have the real ones' specials there too", () => {
+  const D = core.CacheDefinitions;
+  for (const [copy, real] of [["br_ags", "ags"], ["br_granite_maul", "granite_maul_plus"], ["br_voidwaker", "voidwaker"], ["br_darkbow", "darkbow"]]) {
+    const special = core.CombatSpecial.getForWeaponId(D.getObjId(copy));
+    assert.equal(special != null && special === core.CombatSpecial.getForWeaponId(D.getObjId(real)), true, copy);
+  }
 });

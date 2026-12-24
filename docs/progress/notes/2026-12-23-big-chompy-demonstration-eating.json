@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: when the first chompy is still eating its bait eleven ticks after it landed, the quest moves to 35 the tick after the bait goes and Rantz's lines and shot follow from there (rsprox.com 4fe63981396c4167881a54e74f08bf79 t5744-5770, 2a829bf8edd8456d8be2fd037d3ea0a7 t10313-10339). Verified by server/tests/big-chompy-recordings.test.cjs. Existing task statuses are unchanged."
+}

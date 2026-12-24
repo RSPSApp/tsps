@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: the hint arrow over the bait clearing still goes 50 ticks after it is drawn, but a talk open at that moment keeps it until the chat closes (rsprox.com 02541b7d88214cfc913245b3e8d13750 t760-817, b165e47ccfc4476ba94c1e1085ac7747 t971-1022; with no talk open, f918e1293cbf419f9d0074755fabbae4 t694-744). Verified by server/tests/big-chompy-recordings.test.cjs. Existing task statuses are unchanged."
+}

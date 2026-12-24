@@ -15,8 +15,6 @@ const BOOSTS = Object.freeze({
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
 /** Drinks a boost again once the level is this close to the unboosted one. */
 const BOOST_LEFT = 3;
-/** The varp the client colours the health orb by: above 0 while poisoned. */
-const POISON_VARP = 102;
 const CURES = Object.freeze(["Antipoison", "Superantipoison", "Antidote+", "Antidote++", "Sanfew serum"]);
 /** Dragonfire potions and how many ticks a dose lasts (Wiki), the strongest first. */
 const ANTIFIRES = Object.freeze([["Extended super antifire", 600], ["Super antifire", 300], ["Super antifire potion", 300], ["Extended antifire", 1200], ["Antifire potion", 600]]);
@@ -78,8 +76,8 @@ function antifire(sdk, memory, tick) {
   return false;
 }
 
-/** Drinks a cure while the health orb shows poison; true when it clicked. */
-const curePoison = (sdk) => sdk.client.read.getVarp(POISON_VARP) > 0 && drink(sdk, CURES);
+/** Drinks a cure while the `poison` varp, which colours the health orb, says it is poisoned; true when it clicked. */
+const curePoison = (sdk) => sdk.client.read.getVarp(sdk.data.cache.varp("poison")) > 0 && drink(sdk, CURES);
 
 /** Puts back on what was knocked out of its hands or off its body; true when it clicked. */
 function wearAgain(sdk, names) {

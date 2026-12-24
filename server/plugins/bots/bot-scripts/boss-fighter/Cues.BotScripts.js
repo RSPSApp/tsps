@@ -2,7 +2,7 @@
 
 // What a boss fighter has seen coming: the projectiles thrown at it and the graphics that mark a tile about to
 // be hit. Each cue is noticed after the player's reaction delay, or missed. Pure functions over plain data (the
-// boss's table in data/ says what each id means), so every rule can be tested without a game.
+// boss's facts in `sdk.data.server.bossFight` say what each id means), so every rule can be tested without a game.
 
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 

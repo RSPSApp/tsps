@@ -1,4 +1,11 @@
 {
+"bossFights": {
+"Chaos Fanatic": {"minions":[],"projectiles":{"551":{"area":0,"landsAfter":4},"554":{"style":"magic"}},"fallingGraphics":{}},
+"Crazy archaeologist": {"minions":[],"projectiles":{"1259":{"style":"ranged"},"1260":{"area":1,"landsAfter":4}},"fallingGraphics":{}},
+"King Black Dragon": {"minions":[],"projectiles":{},"fallingGraphics":{},"exit":{"object":"Lever","option":"Pull"},"entrance":{"object":"Lever","tile":{"x":3067,"y":10254,"z":0},"options":{"public":"Pull"}}},
+"Scorpia": {"minions":[],"projectiles":{},"fallingGraphics":{},"healers":["Scorpia's guardian"],"exit":{"object":"Crevice","option":"Use"},"entrance":{"object":"Cavern","tile":{"x":3233,"y":3938,"z":0},"options":{"public":"Enter"}}},
+"Scurrius": {"minions":["Giant rat"],"projectiles":{"2640":{"style":"magic","landsAfter":4},"2642":{"style":"ranged","landsAfter":4}},"fallingGraphics":{"2644":{"landsAfter":9}},"lair":{"minX":3289,"maxX":3308,"minY":9858,"maxY":9877,"z":0},"floor":{"minX":3290,"maxX":3306,"minY":9860,"maxY":9875},"exit":{"object":"Sewage water","option":"Quick-escape"},"healing":{"object":"Food Pile","option":"Eat","cooldownVarbit":9581},"entrance":{"tile":{"x":3279,"y":9869,"z":0},"object":"Broken bars","options":{"public":"Climb-through (normal)","private":"Climb-through (private)"},"confirm":"Yes."}}
+},
 "presetsLoadButton": 1966276648,
 "wildernessHotspots": [
 {"id":"edge_low","anchor":{"x":3073,"y":3531,"z":0},"area":{"minX":3068,"maxX":3078,"minY":3526,"maxY":3536,"z":0},"f2p":false},
@@ -253,25 +260,6 @@
 "Firepit with hook",
 "Firepit with pot",
 "Forester's Campfire"
-],
-"logIds": [
-20799,
-1511,
-2862,
-1521,
-1519,
-6333,
-32902,
-10810,
-1517,
-6332,
-1515,
-24691,
-32904,
-1513,
-32907,
-19669,
-32910
 ],
 "smeltingRecipes": [
 {"name":"Bronze bar","bar":"BRONZE_BAR","level":1,"xp":6.2,"ingredients":[[436,1],[438,1]],"barPhrase":"a bronze bar","smeltMessage":"You smelt the copper and tin together in the furnace.","retrieveMessage":"You retrieve a bar of bronze.","missingMessage":"You need at least one copper ore and one tin ore to smelt a bronze bar.","barId":2349,"byproducts":[]},

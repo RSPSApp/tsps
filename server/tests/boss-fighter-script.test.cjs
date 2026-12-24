@@ -10,7 +10,9 @@ const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts")
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const scurrius = require("../plugins/bots/bot-scripts/boss-fighter/data/scurrius.json");
+const { bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
+const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
 const defaultPlan = require("../plugins/bots/plans/default/default-boss_fighter.json");
 

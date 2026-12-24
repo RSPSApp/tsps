@@ -2,22 +2,11 @@
   "id": "chaos-fanatic",
   "name": "the Chaos Fanatic",
   "npc": "Chaos Fanatic",
-  "size": 1,
-  "minions": [],
   "restingStyle": "magic",
   "safeHitpoints": 40,
   "lair": { "minX": 2966, "maxX": 2994, "minY": 3834, "maxY": 3860, "z": 0 },
-  "floor": { "minX": 2966, "maxX": 2994, "minY": 3834, "maxY": 3860 },
   "centre": { "x": 2979, "y": 3841 },
-  "projectiles": {
-    "554": { "style": "magic" },
-    "551": { "area": 0, "landsAfter": 4 }
-  },
-  "fallingGraphics": {},
-  "entrance": {
-    "tile": { "x": 2979, "y": 3828, "z": 0 },
-    "inside": { "x": 2979, "y": 3840, "z": 0 }
-  },
+  "entrance": { "tile": { "x": 2979, "y": 3828, "z": 0 }, "inside": { "x": 2979, "y": 3840, "z": 0 } },
   "bank": { "x": 3094, "y": 3492, "z": 0 },
   "alwaysLoot": ["Odium shard 1", "Malediction shard 1"]
 }

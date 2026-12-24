@@ -2,22 +2,11 @@
   "id": "crazy-archaeologist",
   "name": "the Crazy archaeologist",
   "npc": "Crazy archaeologist",
-  "size": 1,
-  "minions": [],
   "restingStyle": "melee",
   "safeHitpoints": 50,
   "lair": { "minX": 2962, "maxX": 2992, "minY": 3688, "maxY": 3716, "z": 0 },
-  "floor": { "minX": 2962, "maxX": 2992, "minY": 3688, "maxY": 3716 },
   "centre": { "x": 2977, "y": 3697 },
-  "projectiles": {
-    "1259": { "style": "ranged" },
-    "1260": { "area": 1, "landsAfter": 4 }
-  },
-  "fallingGraphics": {},
-  "entrance": {
-    "tile": { "x": 2977, "y": 3682, "z": 0 },
-    "inside": { "x": 2977, "y": 3696, "z": 0 }
-  },
+  "entrance": { "tile": { "x": 2977, "y": 3682, "z": 0 }, "inside": { "x": 2977, "y": 3696, "z": 0 } },
   "bank": { "x": 3094, "y": 3492, "z": 0 },
   "alwaysLoot": ["Odium shard 2", "Malediction shard 2", "Fedora"]
 }

@@ -102,7 +102,7 @@ const DATA_METHODS = Object.freeze({
   cache: Object.freeze(["objectSites", "water", "membersWorld", "membersArea", "charterPorts"]),
   db: Object.freeze(["drops", "shops", "itemValue", "monsters"]),
   server: Object.freeze([
-    "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",
+    "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "bossFight",
     "smeltingRecipe", "skillMethods", "catalogObjectIds", "npcClusters", "npcClusterKeys", "slayerTaskMonsters",
   ]),
 });

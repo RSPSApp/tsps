@@ -7,6 +7,7 @@
  * Ticks below without a recording are a35486c48f65468fb04055209e28f1aa.
  */
 const PAGE = "Mountain Daughter";
+const GUARD_PAGE = "Guard (Mountain Camp)";
 const HAMAL = "Hamal the Chieftain";
 const BRUNDT = "Brundt the Chieftain";
 
@@ -48,6 +49,10 @@ const SPEECH = [
     text: "Then she must be buried there, on the island at the center of the pool... to bring peace to her spirit.",
     then: [hamal("This is a most unusual situation, but will you bury her, [player name/fremennik name]?")],
   }],
+  ["When she has been buried, you must build a cairn on top.", {
+    text: "When she has been buried, you must build a cairn on top. It is our tradition to build these cairns in the shape of our longboats that we use when we need to cross the seas. You can use rocks for this purpose, about five or",
+    then: [hamal("so should be enough.")],
+  }],
   ["So I need to bury her with one of her possessions", {
     text: "So I need to bury her with one of her possessions, and build a cairn on top made out of rocks.",
     then: [{ player: "So where do I get another one of her possessions?" }],
@@ -61,7 +66,17 @@ const TO_A_FREMENNIK = [
 ];
 
 /** The page's "[player name/fremennik name]" and its other spellings: a Fremennik is called by the name Brundt gave. */
-const NAME_PLACEHOLDER = /\[player name(?:\/fremennik name)?\]/gi;
+const NAME_PLACEHOLDER = /\[(?:player name(?:\/fremennik name)?|fremennik name)\]/gi;
+
+/** The chat animation live sends with each line, by speaker and words, as the recordings show it: all agree on every line. */
+const CHATHEADS = require("../data/mountain-daughter-chatheads.json");
+
+/** The recorded head of a line: of our own words for it, or the page's (whose names another quest may have filled in by now). */
+function recordedHead({ step, definition }, ownWords) {
+  const speaker = typeof step?.player === "string" ? "player" : step?.speaker ?? definition?.getName?.();
+  const words = ownWords ?? step?.player ?? step?.text ?? step?.npc;
+  return CHATHEADS[speaker]?.[String(words).replace(NAME_PLACEHOLDER, "[name]")];
+}
 
 /**
  * @param md the quest's own state and helpers (MountainDaughter.Quest.js)
@@ -149,13 +164,15 @@ module.exports = function mountainDaughterTalks(api, md) {
   }
 
   function handleLine(event) {
-    if (event.playing?.page !== PAGE) return;
-    fitLine(event);
+    if (event.playing?.page !== PAGE && event.playing?.page !== GUARD_PAGE) return;
+    event.expression = recordedHead(event, fitLine(event)) ?? event.expression;
     useFremennikName(event);
   }
 
+  /** Fits a line to the player and hooks what it sets; returns our words where they replace the page's. */
   function fitLine(event) {
-    const { player, npc } = event;
+    const { player } = event;
+    const page = event.text;
     if (event.step?.speaker === BRUNDT && md.isFremennik(player)) {
       const words = TO_A_FREMENNIK.find(([page]) => page === event.text);
       if (words) event.text = words[1];
@@ -167,8 +184,12 @@ module.exports = function mountainDaughterTalks(api, md) {
       event.steps = speech.then;
     }
     const line = LINES.find(([words]) => said.startsWith(words))?.[1];
-    if (!line) return;
-    const { shows, continued, needs } = line;
+    if (line) hookLine(event, line);
+    return event.text === page ? undefined : event.text;
+  }
+
+  function hookLine(event, { shows, continued, needs }) {
+    const { player, npc } = event;
     const guarded = (effect) => () => {
       if (needs && !md.has(player, needs)) stop(player);
       else effect?.(player, npc);

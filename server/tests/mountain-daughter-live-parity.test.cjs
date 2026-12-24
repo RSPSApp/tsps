@@ -226,7 +226,7 @@ async function click(f, id, x, y) {
   const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
   connection.player = f.p;
   await connection.dispatch([{ type: 'object_option', id, x, y, clickType: 1 }]);
-  for (let i = 0; i < 10;i++) { connection.processTurnPackets(); core.World.process(); }
+  for (let i = 0; i < 10; i++) { connection.processTurnPackets(); core.World.process(); }
 }
 
 // Wiki: Mountain Daughter, "take some mud from the roots along the edge of the bubbling mud pond".

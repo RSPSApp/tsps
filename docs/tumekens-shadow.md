@@ -12,7 +12,7 @@
 
 ## The cast (rsprox captures)
 
-From the [rsprox.net capture database](https://rsprox.net/database): attacks with the shadow equipped, in the 11 recordings of it there were when this was written (28 on 24 December 2026, eight of them on ordinary worlds). These are the weapon's own effects. On the tick of the attack:
+From the [rsprox.net capture database](https://rsprox.net/database): attacks with the shadow equipped, in the 11 recordings of it there were when this was written (28 on 24 December 2026, 20 of them on Leagues or Grid Master worlds). These are the weapon's own effects. On the tick of the attack:
 
 | | Captured | tsps |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ The passive is part of the worn totals (`BonusManager`), which have no target: t
 
 The Demonic Pacts' "+1% Magic damage" nodes are "multiplied by the Tumeken's Shadow special effect" ([Wiki, revision 15210921](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Demonic_Pacts?oldid=15210921)), so against a player they aren't.
 
-Still open: the passive is "exclusive to its built-in spell" (the same revision), but the worn totals don't know which spell is cast. A spellbook spell clicked with the staff in hand still gets the multiplier against a monster. Against a player it no longer does, in the Wilderness too.
+Still open: the passive is "exclusive to its built-in spell" ([Wiki, Tumeken's shadow, revision 15411592](https://oldschool.runescape.wiki/w/Tumeken%27s_shadow?oldid=15411592)), but the worn totals don't know which spell is cast. A spellbook spell clicked with the staff in hand still gets the multiplier against a monster. Against a player it no longer does, in the Wilderness too.
 
 No source, left as it was: a twisted bow scales with its target's Magic attack bonus, and against a player wielding the shadow it reads the multiplied one.
 

@@ -7,13 +7,22 @@
  * Theatre of Blood and Tombs of Amascut their own units still answer it). A skulled player is also refused at the doors
  * the Wiki closes to the skulled (12 and 26 March 2025): the Fortis Colosseum, a private Hueycoatl fight and the
  * rowboat dive on Fossil Island. No source words the refusal; the line is ours.
+ * During combat they can't get away into the Theatre of Blood (24 February 2021, "while under attack from another player")
+ * or Death's Office (23 July 2020, "if they've been in combat ... in the previous few seconds"); ours: the seconds are
+ * the Corporeal Beast's cave's (EnteringInCombat), and a fight with anyone counts at the office.
  */
+const Entering = require("../../combat/EnteringInCombat");
+
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
 const COLOSSEUM_TUNNEL = 50751;
 const SKULLED = "You can't do that while you're skulled.";
 
-const skulled = (player) => player?.getProfile?.() === PROFILE && player.isSkulled();
+/** The Death's Domain entrances' names, as the office registers them. */
+const OFFICE = /^Death's Domain$/i;
+
+const deadman = (player) => player?.getProfile?.() === PROFILE;
+const skulled = (player) => deadman(player) && player.isSkulled();
 
 /** `fossil-island:dive`, `hueycoatl:private` and `colosseum:enter` { player, refused }. */
 function refuseSkulled(request) {
@@ -36,6 +45,15 @@ module.exports = function attach(api) {
   api.onBeforeObjectInteraction((event) => {
     if (event.objectId !== COLOSSEUM_TUNNEL || !skulled(event.player)) return;
     event.player.sendMessage(SKULLED);
+    event.handled = true;
+  });
+  api.onCustomEvent("tob:enter", (request) => {
+    if (deadman(request.player) && Entering.refused(request.player)) request.refused = true;
+  });
+  api.onBeforeObjectInteraction((event) => {
+    if (event.handled || !deadman(event.player) || !OFFICE.test(event.definition?.getName?.() ?? "")) return;
+    if (!Entering.underAttack(event.player)) return;
+    event.player.sendMessage(Entering.UNDER_ATTACK);
     event.handled = true;
   });
 };

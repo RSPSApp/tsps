@@ -611,6 +611,7 @@ function returnToLobby(player, message = null) {
   // A carrier leaving by the exit portal or the idle kick drops the flag where they stand, before the move: the area's
   // own leave hook runs after it, and dropped it in the lobby, where no one can pick it up.
   dropCarriedFlag(player);
+  player.getCombat?.()?.setUnderAttack?.(null); // The game's fight is over: they can join the next one at once.
   player.smartMove(data.LOBBY_TELEPORT, 4);
 }
 

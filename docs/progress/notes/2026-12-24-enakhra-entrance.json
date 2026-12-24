@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnakhrasLament.Quest.js"
+  ],
+  "note": "2026-12-24, branch fix/quests-enakhra-entrance: the temple's east secret entrance opens with the fall into it, as recorded (rsprox 243/923317, 243/970588), so a player who leaves early can return. Verified by server/tests/qh728-q032.test.cjs. Existing task statuses unchanged."
+}

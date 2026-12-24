@@ -106,7 +106,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
-  const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const { cinematicState, createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const VARBIT_BUSY = 12393;
+  const FUNERAL_ACTION = "WVk15p";
+  const FUNERAL_END = "tWEgbY";
+  const FULLORE_RETURN = "fullore-return";
+  const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -176,6 +182,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_KNOCKED_OUT = 102;
   const STAGE_TABLE = 104;
   const STAGE_NOTES_READ = 106;
+  const STAGE_FUNERAL = 108;
   const STAGE_HOUSES = 110;
   const STAGE_LOOKOUT = 119;
   const STAGE_MEETING = 122;
@@ -320,6 +327,18 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const ANTIQUE_LAMP_ITEM_ID = ItemIdentifiers.ANTIQUE_LAMP_24; // 25820
   const RESEARCH_NOTES_ITEM_ID = ItemIdentifiers.RESEARCH_NOTES_2; // 25824
   const TATTY_NOTE_ITEM_ID = ItemIdentifiers.TATTY_NOTE; // 23007
+  /** Note interface 291, line1-line12 (rsprox 243/970867 tick 6830). */
+  const TATTY_NOTE_LINES = [
+    "Rose", "",
+    "I don't know if you'll ever be in a position where you",
+    "can read this. However, if you do, I want you to know",
+    "that I'm sorry. I once believed that the choice between",
+    "right and wrong was a clear one. I now know that is",
+    "not the case. I never wanted to hurt you, but I did",
+    "what I did for a reason. To have chosen otherwise could",
+    "have hurt thousands. I hope one day you will",
+    "understand.", "", "L.O.",
+  ];
   const VOLCANIC_SULPHUR_ITEM_ID = ItemIdentifiers.VOLCANIC_SULPHUR;
   const DEFENCE_POTION_IDS = [
     ItemIdentifiers.DEFENCE_POTION_4_, // 2432 (4)
@@ -1572,7 +1591,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
           give(player, RESEARCH_NOTES_ITEM_ID, 1, "You take a research note from the table.");
         }
         return;
-      case "WVk15p": // funeral cutscene begins
+      case FUNERAL_END:
+      case FUNERAL_ACTION: // funeral cutscene begins
+        if (returningToFullore(player)) {
+          Scenes.get(player).completedAction = stepId;
+          return;
+        }
+        if (stepId === FUNERAL_END) return;
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
         quest.setStage(player, STAGE_HOUSES);
         player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
@@ -1951,37 +1976,135 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
+  /** The shack's note is a clue and not a step: the quest never asks for it (rsprox 243/970867 ticks 6822-6825). */
   function searchTattyBed(player) {
-    if (stageOf(player) < STAGE_SHACK || stageOf(player) >= STAGE_BASEMENT) {
-      player.sendMessage("The bed is damp and unremarkable.");
+    if (held(player, TATTY_NOTE_ITEM_ID)) {
+      player.sendMessage("You have already searched the bed."); // ours
       return;
     }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.setAttribute("quest.a_kingdom_divided.tatty-note", 1);
-      give(player, TATTY_NOTE_ITEM_ID, 1, "You find a tatty note under the bed.");
-      player.sendMessage("Read the note, then inspect the crates in the north-western corner.");
-      return;
-    }
-    player.sendMessage("You have already searched the bed.");
+    if (!give(player, TATTY_NOTE_ITEM_ID, 1)) return;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, TATTY_NOTE_ITEM_ID, "You find a tatty note under the bed.")));
+  }
+
+  /** Inspect on the crates: live asks before the climb (rsprox 243/970867 ticks 6838-6845). */
+  function inspectShackCrates(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) return enterRoseBasement(player);
+    api.sendMultiChatboxPrompt(player, "There's a trapdoor hidden under the crates.",
+      "Climb through it.", () => enterRoseBasement(player),
+      "Leave it alone.", () => {});
   }
 
   function enterRoseBasement(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) {
+    const returning = stage >= STAGE_NOTES_READ && stage < STAGE_HOUSES;
+    if (!returning && (stage < STAGE_SHACK || stage >= STAGE_ORSON)) {
       player.sendMessage("The trapdoor is locked.");
       return;
     }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.sendMessage("The crates hide a trapdoor, but you should search the bed first.");
-      return;
-    }
+    if (returning) return returnToFullore(player);
     player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
     if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
-    player.sendMessage("You climb down into the basement beneath the shack.");
-    if (stageOf(player) < STAGE_ORSON) {
-      // The sleeping-princess cutscene; interrupted attempts can re-inspect the
-      // crates until Orson has been revealed (the I2Qmi5 action sets 84).
-      play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+    // Interrupted attempts can re-inspect the crates until Orson has been revealed (I2Qmi5 sets 84).
+    play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+  }
+
+  /** From Inspect to "You're back." (rsprox 243/970867 ticks 8386-8396), with no further click. */
+  function returnToFullore(player) {
+    if (Scenes.get(player)) return;
+    const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
+    const variant = fulloreVariant(player, fullore);
+    const bounds = [SHACK_ZONE, BASEMENT_ZONE].map(({ minX, maxX, minY, maxY }) => [minX, maxX, minY, maxY, 0]);
+    const scene = Scenes.open(player, FULLORE_RETURN, bounds, {
+      beforeEnd() {
+        Scenes.closeFade(player);
+        const sender = player.getPacketSender();
+        sender.sendVarbit(VARBIT_BUSY, 0);
+        const chat = sender.getChatboxGroupId();
+        if (chat >= 0) sender.closeInterface(chat);
+        player.getDialogueManager().reset();
+      },
+    });
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1).sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
+    Scenes.controls(player, true);
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 2, () => {
+      Scenes.controls(player, true, true);
+      Scenes.place(player, [1185, 10265, 0]);
+      Scenes.face(player, [1187, 10265]);
+      Scenes.actor(scene, fullore, [1188, 10263, 0], [1188, 10265]);
+    });
+    Scenes.later(scene, 4, () => Scenes.camera(player, [1183, 10264, 390], [1190, 10264, 290]));
+    const queue = player.getMovementQueue();
+    for (let step = 0; step < 3; step++) {
+      Scenes.later(scene, 5 + step, () => {
+        if (!step) Scenes.fade(player, false);
+        queue.reset().setBlockMovement(false);
+        Scenes.walk(player, [1186 + step, 10265, 0]);
+      });
+    }
+    Scenes.later(scene, 8, () => {
+      queue.reset().setBlockMovement(true);
+      Scenes.face(player, [1188, 10263]);
+    });
+    // Keep the two halves of the transcript on their own maps. The player chooses when to continue.
+    function talk(outside, next) {
+      const endAction = outside ? FUNERAL_END : FUNERAL_ACTION;
+      const started = play(player, fullore, variant, PAGE, (steps) => {
+        const at = steps.findIndex((step) => step.id === FUNERAL_ACTION);
+        if (at < 0) return [];
+        return outside ? steps.slice(at + 1) : steps.slice(0, at + 1);
+      });
+      if (!started) return Scenes.end(player, false);
+      const manager = player.getDialogueManager();
+      const owner = manager.getOwner();
+      function waitForClose() {
+        if (scene.completedAction === endAction) next();
+        else if (manager.isActive() && manager.getOwner() === owner) Scenes.later(scene, 1, waitForClose);
+        else Scenes.end(player, false);
+      }
+      Scenes.later(scene, 1, waitForClose);
+    }
+    Scenes.later(scene, 10, () => talk(false, funeral));
+
+    // The grave is outside the shack. Both face it until the conversation ends (ticks 8523-8656).
+    function funeral() {
+      quest.setStage(player, STAGE_FUNERAL);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        Scenes.place(player, [1274, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        Scenes.actor(scene, fullore, [1272, 3760, 0], [1273, 3762]);
+      });
+      Scenes.later(scene, 3, () => {
+        Scenes.camera(player, [1273, 3763, 230], [1273, 3774, 130]);
+        Scenes.camera(player, [1273, 3756, 230], [1273, 3774, 130], { rate: 1, rate2: 0 });
+      });
+      Scenes.later(scene, 7, () => Scenes.fade(player, false, 110));
+      Scenes.later(scene, 36, () => talk(true, leave));
+    }
+
+    // The last Continue starts the fade. Two ticks to the exit and another three to release (8656-8661).
+    function leave() {
+      player.setAttribute(FUNERAL_ATTRIBUTE, 1);
+      quest.setStage(player, STAGE_HOUSES);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        cinematicState(player, false);
+        Scenes.place(player, [1273, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        player.getPacketSender().sendCameraReset();
+      });
+      Scenes.later(scene, 5, () => {
+        Scenes.end(player, false);
+        Scenes.fade(player, false);
+      });
     }
   }
 
@@ -2098,7 +2221,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case ROSE_BASEMENT_ENTRY_ID:
         if (inZone(SHACK_ZONE, tile)) {
           event.handled = true;
-          enterRoseBasement(player);
+          inspectShackCrates(player);
         }
         return;
       case ROSE_BASEMENT_LADDER_ID:
@@ -2206,7 +2329,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     } else if (itemId === DECLARATION_ITEM_ID) {
       lines.push("The declaration shows Unkar planned to overthrow Lady Lovakengj.");
     } else if (itemId === TATTY_NOTE_ITEM_ID) {
-      lines.push("The tatty note is a letter to Rose signed L.O. It mentions the shack.");
+      const sender = player.getPacketSender();
+      TATTY_NOTE_LINES.forEach((line, index) => sender.sendString(line, (291 << 16) | (5 + index)));
+      sender.sendInterface(291);
     }
     for (const line of lines) player.sendMessage(line);
   }
@@ -2719,7 +2844,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(MARTIN_PRISON_ATTRIBUTE);
   api.persistAttribute(KANDUR_ACCORD_ATTRIBUTE);
   api.persistAttribute("quest.a_kingdom_divided.clues");
-  api.persistAttribute("quest.a_kingdom_divided.tatty-note");
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
   api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
   api.persistAttribute(TOMAS_MISLED_ATTRIBUTE);
@@ -2759,6 +2883,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     onReward: grantReward,
   });
 
+  holdSceneClicks(api, returningToFullore, (player) => Scenes.end(player, false));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleTalk);

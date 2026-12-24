@@ -12,6 +12,7 @@
  * - Meteors fall in the north, for show.
  */
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
+const Entering = require("../../combat/EnteringInCombat");
 const Ferox = require("./Common.FeroxEnclave");
 
 const LANDING = new Location(3327, 4751, 0);
@@ -113,7 +114,8 @@ const isDying = (player) => player.isDyingReturn?.() === true;
 
 function enter({ player }) {
   Ferox.later(player, 1, () => {
-    if (isDying(player)) return;
+    // Ours: a hit made outside lands outside. The Enclave is open during combat (Wiki), so nothing else shuts this portal.
+    if (isDying(player) || Entering.refusedUnderHit(player)) return;
     Ferox.restore(player, { prayersOff: false });
     Ferox.api?.emitCustomEvent?.("free-for-all-portal:used", { player });
     player.moveTo(LANDING.clone());

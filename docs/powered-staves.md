@@ -59,7 +59,7 @@ special and hitting back all meet it. The answer is the same on every kind of wo
 | Staff | On a player |
 | --- | --- |
 | Thammaron's and the accursed sceptre, Condemn included | Anywhere players can fight |
-| Tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal, Zorya's tome | Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all, a house's combat room |
+| Tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal, Zorya's tome | Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all, a Clan Wars battle whose terms allow them, a house's combat room |
 | Eye of Ayak, Bone staff, Dawnbringer | Nowhere |
 
 Anywhere else: "You can't use the Sanguinesti staff against other players.", with the staff's name.
@@ -87,7 +87,7 @@ TSPS's own, with no source for what live does:
   [Deadman: Annihilation, revision 15275551](https://oldschool.runescape.wiki/w/Deadman:_Annihilation?oldid=15275551), mentions
   powered staves, so the same rule holds.
 - The PvP Arena, Last Man Standing and Bounty Hunter, which no page names: refused, as "the only way" reads.
-- The free-for-all has no leaders to enable anything; it counts as Clan Wars. A Clan Wars battle has no powered staves yet and says so itself.
+- The free-for-all has no leaders to enable anything; it counts as Clan Wars. A battle with Powered Staves unticked refuses the two sceptres too.
 - The other rings and the ranging pedestals of the combat room, which keep their own weapon rules.
 - The refusal's wording. No recording has it.
 
@@ -114,8 +114,11 @@ Its messages:
 - Check: "Your Trident of the seas has N charges."
 - After a cast leaves a multiple of 100 (2,400 and 2,200 seen): "Your Trident of the seas has N charges left."
 
-The swamp trident isn't captured. It casts the same way with `toxic_tots_casting` / `_projectile` /
-`_impact` (665 / 1040 / 1042), and its messages say "Trident of the swamp".
+- Check on an empty one uses the item's name: "Your Uncharged toxic trident has no charges."
+  (rsprox.com `c3e724855b63454b9477ec92b5ecc275` t6011).
+
+The swamp trident casts the same way with `toxic_tots_casting` / `_projectile` / `_impact`
+(665 / 1040 / 1042), and its messages say "Trident of the Swamp" (the same recording, t7165 and t8694-t8702).
 
 The (o) ornament versions aren't handled yet.
 

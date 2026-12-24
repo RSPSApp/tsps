@@ -24,6 +24,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Desiccated pages (both tables roll this id). */
 const PAGES_ITEM_ID = 30640;
@@ -209,12 +210,22 @@ function claimPet(drops, rate) {
   if (Math.random() < 1 / rate) drops.push({ itemId: BRAN_ITEM_ID, amount: 1 });
 }
 
+/** Wiki (Branda, Eldric): a prayer scroll is "No longer dropped after reading the scroll". An unread one drops again. */
+function hasRead(player, itemId) {
+  const { ItemIdentifiers, PrayerHandler } = core;
+  const attribute = itemId === ItemIdentifiers.DEADEYE_PRAYER_SCROLL ? PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE
+    : itemId === ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL ? PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE : null;
+  return attribute !== null && player.getAttribute(attribute) === true;
+}
+
 /**
- * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet.
+ * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet. The
+ * scroll they have read is not rolled at all, so it takes no main roll with it.
  * `entries` narrows it to some of the table (a Sacrifice or Take pages keeps only its clue scrolls).
  */
 function ownRoll(player, npc, id, entries = () => true) {
-  const request = { player, npc, npcId: id, drops: [], entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && entries(entry) };
+  const request = { player, npc, npcId: id, drops: [],
+    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry) };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }
@@ -231,13 +242,17 @@ function claimClues(player, session, npc, id) {
   return contributed(session, player) ? ownRoll(player, npc, id, clueEntry) : [];
 }
 
-/** The engine's death roll gives nothing: each claim rolls its claimant's own (ownRoll). */
+/**
+ * The engine's death roll gives nothing but a Slayer key, which lies by the corpse: each claim rolls its claimant's own
+ * (ownRoll).
+ */
 function stashGenerated(event) {
   const session = sessionOfNpc(event.npc);
   if (!session || !Array.isArray(event.drops)) return;
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
+  leaveOnFloor(api, event, session.area);
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }

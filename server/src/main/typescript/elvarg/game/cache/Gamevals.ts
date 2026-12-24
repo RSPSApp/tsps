@@ -20,6 +20,8 @@ export enum GamevalKind {
     DBROW = 9,
     /** DB tables with their column names. */
     DBTABLE = 10,
+    /** Sprite archives; a sheet of several frames is one name. */
+    SPRITE = 12,
     /** Interfaces with their components, in the format used from revision 232. */
     INTERFACE = 14,
 }

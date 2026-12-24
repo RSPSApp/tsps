@@ -6,7 +6,7 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * The Tourist Trap (members).
  *
  * Quest Helper is the progression reference (pinned 06da90f). The durable
- * stages follow its varp 197 meaning: 0 not started, 1 Irena, 2 metal key,
+ * stages are ours, and `nativeStage` turns them into live's varp 197: 0 not started, 1 Irena, 2 metal key,
  * 4 entering the camp, 7 slave clothes, 8/9 mining camp guard, 10 Al Shabim's
  * task, 11/12 Captain Siad's plans, 13/15 prototype dart, 16 Tenti pineapple,
  * 17 guard distracted, 18-26 Ana's barrel route, 27 escaped to Shantay Pass and
@@ -304,6 +304,34 @@ module.exports = function registerTouristTrapQuest(api) {
   }
 
   /**
+   * desertrescue (varp 197) as live sends it (rsprox 923978 ticks 4245-7081; 970705, 970707, 923641 and 970021 alike):
+   * 1 Irena, 3 the captain approached, 4 his key, 5 through the gate, 8 slave clothes, 9 down the mine, 10 the guard's
+   * wink, 11 Al Shabim's key, 12 the plans, 14 the tip, 15 the dart, 16 the pineapple, 17 the guard fed, 18 the deep mine,
+   * 19 Ana in the barrel, 20 back over by cart, 21 found again, 22 on the lift, 23 winched up, 24 picked up, 25 on the
+   * flatback cart, 26 out, 27 her key, 28 and 29 the two skills. Not sent, having no saved step: 3, 6, 7 and 13.
+   */
+  function nativeStage(stage, player) {
+    const carried = held(player, ANA_IN_A_BARREL_ITEM_ID);
+    switch (stage) {
+      case STAGE_METAL_KEY: return 4;
+      case STAGE_ENTERED_CAMP: return 5;
+      case STAGE_SLAVE_CLOTHES: return 8;
+      case STAGE_GUARD_TALKED: return 9;
+      case STAGE_PINEAPPLE_REQUESTED: return 10;
+      case STAGE_SHABIM_TASK: return 11;
+      case STAGE_DART_TIP: return 14;
+      case STAGE_HAS_BARREL:
+      case STAGE_EAST_MINE: return 18;
+      case STAGE_ANA_IN_BARREL: return 19;
+      case STAGE_ANA_ON_CART: return 20;
+      case STAGE_ANA_SENT_UP: return carried ? 21 : player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE) ? 22 : 20;
+      case STAGE_ANA_SURFACE: return carried ? 24 : 23;
+      case STAGE_RETURNED: return 27 + Math.min(2, Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0);
+      default: return stage;
+    }
+  }
+
+  /**
    * Keeps the cache's transform varbits in step with the quest, so the camp's
    * NPCs and locs show up as themselves: the escaping slave after the trade,
    * Ana's barrel west of the winch once she is in it, the flatback cart with
@@ -312,6 +340,7 @@ module.exports = function registerTouristTrapQuest(api) {
   function applyVarbits(player) {
     const stage = stageOf(player);
     const sender = player.getPacketSender();
+    if (sender.getVarp(VARP_TOURIST_TRAP) !== nativeStage(stage, player)) sender.sendConfig(VARP_TOURIST_TRAP, nativeStage(stage, player));
     const escaping = stage >= STAGE_SLAVE_CLOTHES && !player.getAttribute(ESCAPING_SLAVE_ATTRIBUTE);
     const anaInBarrel = held(player, ANA_IN_A_BARREL_ITEM_ID);
     setVarbit(sender, VARBIT_MINE_SLAVE, escaping ? 1 : 0);
@@ -435,6 +464,7 @@ module.exports = function registerTouristTrapQuest(api) {
     const chosen = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
     if (chosen >= 2) return;
     player.setAttribute(XP_CHOICES_ATTRIBUTE, chosen + 1);
+    applyVarbits(player);
     grantXp(player, skill);
     player.sendMessage(`You gain ${QUEST_XP.toLocaleString("en-US")} ${String(option).replace(/\.$/, "")} experience.`);
   }
@@ -669,6 +699,9 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (stepId === SIAD_DISTRACTED_MESSAGE_ID) {
       if (npcId !== CAPTAIN_SIAD_NPC_ID) return;
+      // The bookcase's recording, tick 5687: a message box, worded and broken as live has it (the Wiki has "The Captain").
+      event.text = "The captain starts rambling on about his days as a salty sea dog. He<br>looks quite distracted...";
+      event.box = { statement: true };
       if (!player.getAttribute(SEARCHED_BOOKCASE_ATTRIBUTE)) return;
       player.setAttribute(DISTRACTED_SIAD_ATTRIBUTE, true);
       advance(player, STAGE_SEARCHED_BOOKCASE);
@@ -850,7 +883,9 @@ module.exports = function registerTouristTrapQuest(api) {
     event.handled = true;
     if (stageOf(player) < STAGE_SHABIM_TASK) return;
     player.setAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, true);
-    player.sendMessage("You notice several books on the subject of sailing.");
+    // rsprox.com 8292afa5a81342a999bd711229848baf (rev 243) tick 5616: an item box with the book.
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, ItemIdentifiers.SAILING_BOOK, "You notice several books on the subject of sailing.")));
   }
 
   function openChest(event) {
@@ -1229,6 +1264,7 @@ module.exports = function registerTouristTrapQuest(api) {
     key: "the_tourist_trap",
     name: "The Tourist Trap",
     varpId: VARP_TOURIST_TRAP,
+    varpValue: nativeStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,

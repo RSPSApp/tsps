@@ -105,6 +105,12 @@ test('the far stairs need repairing before they can be climbed', t => {
   assert.deepEqual(a.at(), [3828, 9254, 0]);
 });
 
+test('the stairs by the statue lead back out of the water', t => {
+  const a = actor(t);
+  a.click([22367, 3785, 9254, 1], 'Climb', [3786, 9254, 1]);
+  assert.deepEqual(a.at(), [3786, 9254, 0]);
+});
+
 test('the ladder at the end of the tunnel leads to the library and back', t => {
   const a = actor(t, { fixed: true });
   a.click(LADDER_UP, 'Climb', [3830, 9254, 0]);

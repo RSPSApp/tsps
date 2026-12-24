@@ -6,6 +6,13 @@ const GROUPS = { guaranteed: 'Guaranteed', main: 'Main table', shared: 'Shared t
 const GROUP_HELP = { guaranteed: 'Given on every eligible kill', main: 'The regular reward roll',
   shared: 'Rewards from nested tables', tertiary: 'Extra rolls alongside the main loot',
   conditional: 'Conditions or reward progress' };
+/** How often one hit on a shared-table row rolls that table: "1 to 3 times, 2 on average". */
+function rollCounts(weights) {
+  const counts = weights.filter(row => row.weight > 0), rolls = counts.map(row => row.rolls);
+  const min = Math.min(...rolls), max = Math.max(...rolls);
+  const average = counts.reduce((sum, row) => sum + row.rolls * row.weight, 0) / counts.reduce((sum, row) => sum + row.weight, 0);
+  return min === max ? `${min} times` : `${min} to ${max} times, ${Number(average.toFixed(2))} on average`;
+}
 function plain(value, limit = 90) { return String(value ?? '').replace(/<[^>]*>/g, '').replace(/[<>\x00-\x1f]/g, '').slice(0, limit); }
 function rateOf(entry) {
   const weight = Number(entry.weight) > 0 ? Number(entry.weight) : 1;
@@ -81,6 +88,38 @@ function scaledQuantity(child, row) {
   return Array.isArray(row.quantity_multiplier) && Array.isArray(child.quantity)
     ? [child.quantity[0] * row.quantity_multiplier[0], child.quantity.at(-1) * row.quantity_multiplier[1]] : child.quantity;
 }
+const inPreRollGroup = entry => !!entry.pre_roll && !!entry.roll_group && !entry.always;
+/** The chance to reach a pre-roll group before one of its rows is chosen (NpcDrops' rollOnce), or null when it has none. */
+function groupAccess(entry) {
+  const weight = Number(entry.group_access_weight), outOf = Number(entry.group_access_out_of);
+  return weight > 0 && outOf > 0 ? Math.min(1, weight / outOf) : null;
+}
+/**
+ * The table's rows as shown: a pre-roll group whose rows are bundles sharing items (the Phantom Muspah's supplies, one
+ * item of each pair) becomes one row per item, its chance that of every bundle it is in.
+ */
+function shownEntries(entries) {
+  const groups = new Map();
+  for (const entry of entries ?? []) {
+    if (!inPreRollGroup(entry)) continue;
+    if (!groups.has(entry.roll_group)) groups.set(entry.roll_group, new Map());
+    const items = groups.get(entry.roll_group);
+    for (const part of [entry, ...(entry.bonus_drops ?? [])]) {
+      const key = JSON.stringify([part.item_id, !!part.noted, part.quantity]);
+      const known = items.get(key);
+      if (known) { known.weight += entry.weight; known.bundled = true; }
+      else items.set(key, { ...entry, ...part, noted: part.noted, weight: entry.weight, bonus_drops: undefined });
+    }
+  }
+  const placed = new Set();
+  return (entries ?? []).flatMap(entry => {
+    const items = inPreRollGroup(entry) ? [...groups.get(entry.roll_group).values()] : [];
+    if (!items.some(item => item.bundled)) return [entry];
+    if (placed.has(entry.roll_group)) return [];
+    placed.add(entry.roll_group);
+    return items.map(item => ({ ...item, bundled: true }));
+  });
+}
 function buildDrops(source, itemName) {
   const rows = [];
   let visits = 0, truncated = false, incomplete = false;
@@ -102,14 +141,17 @@ function buildDrops(source, itemName) {
     if (entry.quantity_alternatives?.length) reasons.push('Amount varies with the kill conditions.');
     if (entry.quantity_selection === 'unknown') reasons.push('The amount distribution is not supplied; the server chooses the listed amounts uniformly.');
     if (entry.quest_requirement && !entry.notes?.length) reasons.push(`Requires ${entry.quest_requirement.key}: ${entry.quest_requirement.mode}.`);
-    if (entry.location_requirement) reasons.push(`Location: ${entry.location_requirement.not ? 'outside ' : ''}${entry.location_requirement.place}.`);
+    for (const { place, not } of entry.location_requirements ?? []) reasons.push(`Location: ${not ? 'outside ' : ''}${place}.`);
     if (entry.shared_table || entry.ref) {
       const key = entry.shared_table ?? entry.ref;
       const split = source.categories?.[key];
       const branches = split?.categories ?? [{ entries: source.shared?.[key], probability: 1 }];
       const multiple = entry.roll_count_weights?.some(row => row.rolls !== 1);
       const path = [...(context.path ?? []), { key: visits, name: tableName(key) }];
-      if (multiple) reasons.push('A successful table roll can give several rewards; these are reference rates for one reward roll.');
+      each(entry.bonus_drops, bonus => visit(bonus, probability,
+        { group: 'conditional', path: context.path, sourceGroup: context.sourceGroup,
+          reasons: [...reasons, `Awarded together with a roll of the ${tableName(key).toLowerCase()}.`] }, depth + 1));
+      if (multiple) reasons.push(`This table is rolled ${rollCounts(entry.roll_count_weights)}; the rates are for one of those rolls.`);
       for (const branch of branches) {
         if (branch.probability === 0) continue;
         if (!branch.entries?.length) { incomplete = true; continue; }
@@ -182,13 +224,15 @@ function buildDrops(source, itemName) {
       if (missed === null) break;
     }
   }
-  each(table.entries, entry => {
+  each(shownEntries(table.entries), entry => {
     const reasons = [];
     const inMain = !entry.always && !entry.pre_roll && !entry.separate_roll;
     if (!entry.always && chain) reasons.push('Only rolled if the earlier ordered rewards are missed.');
     if (entry.pre_roll) reasons.push('Rolled before the main drops; a success replaces a main roll.');
-    if (entry.roll_group) reasons.push('One reward is chosen from a shared reward roll.');
-    const perRoll = entry.always ? 1 : inMain && table.main_max_roll > 0 ? entry.weight / table.main_max_roll : rateOf(entry);
+    if (entry.bundled) reasons.push('Given together with other items of the same reward.');
+    else if (entry.roll_group) reasons.push('One reward is chosen from a shared reward roll.');
+    const access = inPreRollGroup(entry) ? groupAccess(entry) : 1;
+    const perRoll = entry.always ? 1 : inMain && table.main_max_roll > 0 ? entry.weight / table.main_max_roll : access === null ? null : rateOf(entry) * access;
     const probability = fixedChain && !entry.always && perRoll !== null ? (missed === null ? null : missed * perRoll) : perRoll;
     // In a fixed chain the standard table is still one exclusive roll, its chance per kill already reduced.
     visit(entry, Number.isFinite(probability) ? probability : null,

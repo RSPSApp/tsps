@@ -862,7 +862,7 @@ test('login migrates the old plugin stages without renumbering completed saves a
   assert.equal(stage(h, p), 10, 'old stage 20 becomes the Al Shabim task stage');
   assert.equal(p.getAttribute(STAGE_VERSION_ATTRIBUTE), 1);
   runtime.sendQuestVarps({ player: p });
-  assert.ok(p.log.some(entry => entry[0] === 'sendConfig' && entry[1] === 197 && entry[2] === 10));
+  assert.ok(p.log.some(entry => entry[0] === 'sendConfig' && entry[1] === 197 && entry[2] === 11), 'live sends 11 once Al Shabim has given his task (rsprox 923978)');
 
   const disguised = makePlayer('tourist-disguised');
   disguised.setAttribute('quest.the_tourist_trap.stage', 10);

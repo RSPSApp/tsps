@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Ides of Milk",
+  "note": "2026-12-24, branch fix/recorded-chat-lines: A spell cast on the field's bull is refused with \"You cannot attack this NPC right now.\" (rsprox fd23b00f t33). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/IdesOfMilk.Quest.js",
+    "server/tests/recorded-refusal-lines.test.cjs"
+  ]
+}

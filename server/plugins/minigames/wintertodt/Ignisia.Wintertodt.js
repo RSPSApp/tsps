@@ -19,6 +19,9 @@
 
 const Shared = require("./Shared.Wintertodt");
 
+/** chatquiz1, her head on "Do you have something for me?" (rsprox.net 727 t2738). */
+const ASKING = 554;
+
 const CRATE_ROLLS_META = Shared.CRATE_ROLLS_META;
 const PAGES_PER_UNIQUE = 50;
 const PAGES_PER_TOME = 250;
@@ -223,7 +226,7 @@ function exchange(event) {
   const { player } = event;
   const { DialogueChainBuilder, NpcDialogue, OptionDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, Shared.NPC.IGNISIA, "Do you have something for me?"),
+    new NpcDialogue(0, Shared.NPC.IGNISIA, "Do you have something for me?", undefined, ASKING),
     new OptionDialogue(1, {
       executeOption(option) {
         removal(player);

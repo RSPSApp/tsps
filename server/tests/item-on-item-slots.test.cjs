@@ -141,7 +141,7 @@ const quest = (key) => require("../plugins/quests/QuestRuntime").getRegisteredQu
 /** Handlers that answered without marking the use as handled, so the line would have followed theirs. */
 const ANSWERS = [
   { name: "logs above the Firemaking level", items: [["TINDERBOX", 1], ["MAGIC_LOGS", 1]], level: 1,
-    line: "You need a Firemaking level of at least 75 to light those logs." },
+    line: "You need a Firemaking level of 75 to burn Magic logs." },
   { name: "two of Ungael's six notes", items: [["OLD_NOTES", 1], ["OLD_NOTES_2", 1]],
     line: "You need all six Ungael notes before you can combine them." },
   { name: "a dragonstone without a chisel", items: [["GLASSBLOWING_PIPE", 1], ["DRAGONSTONE", 1]],

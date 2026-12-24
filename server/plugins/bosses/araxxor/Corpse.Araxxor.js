@@ -25,6 +25,7 @@ const Specials = require("./Specials.Araxxor");
 const CombatAchievements = require("./CombatAchievements.Araxxor");
 const Scoreboard = require("./Scoreboard.Araxxor");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 const BOSS_NAME = "Araxxor";
 
 /** Cache varp total_araxxor_kills: the kill count the boss log reads. Combat Achievements sends
@@ -237,6 +238,8 @@ function stashGenerated(event) {
   const session = sessionOf(event?.npc);
   if (event?.npcId !== Shared.BOSS_ID || !session) return;
   event.handled = true;
+  // A Slayer key is no part of the corpse, so a Destroy doesn't lose it.
+  if (Array.isArray(event.drops)) leaveOnFloor(api, event);
   session.stash = [...(event.drops ?? [])];
   // Nothing is received at the death (the collection log reads the roll a microtask later): the stash is logged as it
   // is harvested, and a Destroy logs only what it keeps, or the log filled with loot that was thrown away.

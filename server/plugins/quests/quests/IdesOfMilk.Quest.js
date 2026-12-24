@@ -135,6 +135,13 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
   }
 
+  /** The field's own bull takes no spells (rsprox fd23b00f t33). Brutus, its form after the quest, isn't recorded. */
+  function refuseSpellOnBull(event) {
+    if (event.npc.getId() !== MAPPED_BULL_NPC_ID || event.npc.getContentId(event.player) !== BULL_NPC_ID) return;
+    event.player.sendMessage("You cannot attack this NPC right now.");
+    event.handled = true;
+  }
+
   function later(owner, ticks, action) {
     class DelayedAction extends Task {
       constructor() { super(ticks, owner, false); }
@@ -1159,6 +1166,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
+  api.onSpellOnNpc(refuseSpellOnBull);
   api.onNpcBeforeDeath(handleKillingHit);
   api.onCustomEvent("npc-death:started", tellBrutusKill);
   api.onNpcDeath(handleNpcDeath);

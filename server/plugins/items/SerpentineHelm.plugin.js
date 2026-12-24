@@ -201,6 +201,10 @@ function attach(api) {
   api.onCombatHitResolved(onHitResolved);
   api.onCustomEvent("serpentine-helm:protection", protectionQuery);
   api.onPlayerProcess(processPlayer);
+  // rsprox c3e72485 t5541. The tanzanite and magma helms' refusal isn't recorded, so they keep the general one.
+  api.onCustomEvent("equipment:requirement-refusal", (request) => {
+    if (families[0].includes(request.itemId)) request.line = "You need a Defence level of 75 to wear the serpentine helm.";
+  });
 }
 
 module.exports = {

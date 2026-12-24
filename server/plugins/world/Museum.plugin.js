@@ -105,6 +105,7 @@ const MUSEUM_BOUNDS = [
 
 const NPC = Object.freeze({
   HISTORIAN_MINAS: 1902,
+  INFORMATION_CLERK: 1909,
   ARCHAEOLOGISTS: new Set([1903, 1904, 1905, 1906, 1907, 1908]),
 });
 
@@ -1038,6 +1039,27 @@ function checkKudos({ player }) {
   return true;
 }
 
+const isMenu = (step) => step.type === "choice";
+
+/**
+ * Information booth "Look at": the menu the clerk beside it opens (235/00960 ticks 1599-1601, 227/01757 tick 10064), at once and
+ * without her greeting. What each choice does wasn't recorded; the Wiki (Information booth, oldid=15364225) has the booth
+ * tell about the museum and give its map, so the clerk's answers follow.
+ */
+function lookAtBooth({ player }) {
+  const request = { player, npcId: NPC.INFORMATION_CLERK, variant: "standard-dialogue", exact: true, handled: false,
+    select: (steps) => steps.slice(steps.findIndex(isMenu)) };
+  api.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled;
+}
+
+/** The title of that menu, the clerk's and the booth's (the same recordings). */
+function titleClerkMenu(menu) {
+  if (menu.npcId === NPC.INFORMATION_CLERK && menu.options[0]?.text === "Take a map of the Museum") {
+    menu.prompt = "What would you like to do?";
+  }
+}
+
 /**
  * Study on a museum display case (Digsite floor 528, timeline floor 534), or the timeline's
  * King Lathas painting (display 46). The world object's own model is what the interface shows,
@@ -1162,6 +1184,7 @@ module.exports = {
     pluginApi.onCustomEvent(HAS_KIT_EVENT, answerHasKit);
     pluginApi.onCustomEvent("player:interaction-cleared", cancelCleaning);
     pluginApi.onCustomEvent("npc-dialogue:menu", startMinasConversation);
+    pluginApi.onCustomEvent("npc-dialogue:menu", titleClerkMenu);
     pluginApi.onCustomEvent("npc-dialogue:condition", recordMinasCondition);
     pluginApi.onCustomEvent("npc-dialogue:condition", recordArtefactCondition);
     pluginApi.onCustomEvent("npc-dialogue:line", completeMinasLine);
@@ -1173,7 +1196,7 @@ module.exports = {
     pluginApi.onObjectInteraction("Dig Site specimen rocks", { Take: takeFind });
     pluginApi.onObjectInteraction("Tools", { Take: takeTools });
     pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });
-    pluginApi.onObjectInteraction("Information booth", { "Check Kudos": checkKudos });
+    pluginApi.onObjectInteraction("Information booth", { "Look at": lookAtBooth, "Check Kudos": checkKudos });
     pluginApi.onObjectInteraction("Display case", { Study: studyDisplay });
     pluginApi.onObjectInteraction("Painting", { Study: studyDisplay });
     pluginApi.onItemOnObject(cleanFind);

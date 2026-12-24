@@ -49,8 +49,8 @@ const LOOT_TRACKER_SCRIPT = 7192;
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
 const BIRD_NEST_TABLE = "birdNest";
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
-/** Brimstone key, Larran's key. */
-const SLAYER_KEYS = new Set([23083, 23490]);
+/** Brimstone key, Larran's key, Slayer's enchantment. */
+const SLAYER_TASK_DROPS = new Set([23083, 23490, 21257]);
 const KALPHITE_QUEEN_NOTED_ITEMS = new Set([
   1391, 3049, 207, 3051, 219, 2363, 1783, 444, 1513, 1621, 1619, 1617, 245, 3138, 1987, 5940, 6016,
 ]);
@@ -89,9 +89,11 @@ const QUEST_REQUIREMENT_NOTE = /^Quest requirement: WikiQuestDropRequirement\(qu
  * Ruins of Tapoyauik", "only dropped by those found in/within the Forthos Dungeon", "Only dropped
  * by giants on the Giants' Plateau" ("not on" turns it round). The place is capitalised words and
  * ends the sentence or clause, which leaves out clue-scroll conditions ("...in Handelmort Mansion
- * when completing a clue"), the Wilderness (handled elsewhere) and "members worlds". The boxes for
- * each place are in data/drop-locations.json.
+ * when completing a clue"), the Wilderness (handled elsewhere) and "members worlds". "Black robes are
+ * not dropped in the Forgotten Cemetery" (NOT_DROPPED_NOTE) bars a place, and a row can have several.
+ * The boxes for each place are in data/drop-locations.json.
  */
+const NOT_DROPPED_NOTE = /\b[Nn]ot drop(?:ped)? in (?:the )?([A-Z][\w']*(?: (?:of |the )?[A-Z][\w']*)*)(?:[.,]|$)/;
 const LOCATION_NOTE = /[Oo]nly dropped (?:in|by [^.,]*?\b(not )?(?:on|in|within)) (?:the )?([A-Z][\w']*(?: (?:of |the )?[A-Z][\w']*)*)(?:[.,]|$)/;
 /**
  * A Wiki drop subsection that names one of the places with bounds ("Chasm of Fire tertiary"):
@@ -315,28 +317,33 @@ function questRequirement(entry) {
   return entry.quest_requirement = requirement;
 }
 
-/** The place a row is limited to, as { place, not }, or null. Cached on the entry like the quest requirement. */
+/** The place a row is limited to, as { place, not }, or null; the first of several. */
 function locationRequirement(entry) {
-  if (entry.location_requirement !== undefined) return entry.location_requirement;
-  let found = null;
-  for (const note of entry.notes || []) {
-    const match = LOCATION_NOTE.exec(note);
-    if (match && !match[2].startsWith("Wilderness")) {
-      found = { place: match[2], not: !!match[1] };
-      break;
-    }
-  }
-  if (!found) {
-    const match = LOCATION_SECTION.exec(String(entry.section ?? "").trim());
-    if (match && DROP_LOCATIONS[match[1]]?.boxes?.length) found = { place: match[1], not: false };
-  }
-  return entry.location_requirement = found;
+  return locationRequirements(entry)[0] ?? null;
 }
 
-/** Whether the NPC stands where the row's place says (or, for "not on", elsewhere). */
+/** Every place a row is limited to or barred from, as { place, not }. Cached on the entry like the quest requirement. */
+function locationRequirements(entry) {
+  if (entry.location_requirements !== undefined) return entry.location_requirements;
+  const found = [];
+  for (const note of entry.notes || []) {
+    const match = LOCATION_NOTE.exec(note);
+    const place = match?.[2] ?? NOT_DROPPED_NOTE.exec(note)?.[1];
+    if (place && !place.startsWith("Wilderness")) found.push({ place, not: !match || !!match[1] });
+  }
+  if (!found.length) {
+    const match = LOCATION_SECTION.exec(String(entry.section ?? "").trim());
+    if (match && DROP_LOCATIONS[match[1]]?.boxes?.length) found.push({ place: match[1], not: false });
+  }
+  return entry.location_requirements = found;
+}
+
+/** Whether the NPC stands where all the row's places say (or, for "not on", elsewhere). */
 function inRequiredLocation(entry, npc) {
-  const requirement = locationRequirement(entry);
-  if (!requirement) return true;
+  return locationRequirements(entry).every((requirement) => meetsLocation(requirement, npc));
+}
+
+function meetsLocation(requirement, npc) {
   const boxes = DROP_LOCATIONS[requirement.place]?.boxes;
   if (!boxes) {
     if (!unknownConditionTypes.has(requirement.place)) {
@@ -372,13 +379,60 @@ function withoutOtherLocations(table, npc) {
     : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
 }
 
+const isMainRow = (entry) => !entry.always && !entry.pre_roll && !entry.separate_roll;
+
+/** The Wiki quest keys of the main-table rows a quest decides, as this server's quest keys. */
+const MAIN_ROW_QUESTS = new Map([
+  ["quest_monkeymadness2", "monkey_madness_ii"],
+  ["quest_observatoryquest", "observatory_quest"],
+  ["quest_fremenniktrials", "fremennik_trials"],
+]);
+const SPEAR_OR_HASTA_NOTE = /^Players who have not completed Barbarian training will receive the spear instead of the hasta\.$/i;
+
+/**
+ * The table without the main rows this player cannot get. The Wiki lists both sides of a choice on the same slots:
+ * a dragon's coins before Monkey Madness II and dragon javelin tips after it, a spear before the smithing part of
+ * Barbarian Training and a hasta after it. Rolled side by side they would take twice their slots, so the other
+ * side goes before the roll. Without its other side a row leaves an empty slot. An unanswered question keeps the row.
+ */
+function withoutOtherPlayers(table, player) {
+  if (!player || !pluginApi) return table;
+  const answers = new Map();
+  const ask = (name, event) => {
+    const key = event.key ?? name;
+    if (!answers.has(key)) {
+      const request = { player, complete: null, ...event };
+      pluginApi.emitCustomEvent(name, request);
+      answers.set(key, request.complete);
+    }
+    return answers.get(key);
+  };
+  const obtainable = (entry) => {
+    if (!isMainRow(entry)) return true;
+    const quest = questRequirement(entry);
+    const key = MAIN_ROW_QUESTS.get(quest?.key);
+    let complete = null, wanted = true;
+    if (key && /^Requires(Not)?Completed$/.test(quest.mode)) {
+      complete = ask("quest:is-complete", { key });
+      wanted = quest.mode === "RequiresCompleted";
+    } else if ((entry.notes || []).some((note) => SPEAR_OR_HASTA_NOTE.test(note))) {
+      complete = ask("barbarian-training:sections-complete", { sections: ["smithing"] });
+      wanted = / hasta$/i.test(entry.name || "");
+    }
+    return typeof complete !== "boolean" || complete === wanted;
+  };
+  const entries = (table.entries || []).filter(obtainable);
+  return entries.length === (table.entries || []).length ? table : { ...table, entries };
+}
+
 function applyWikiCorrections(tableById) {
   // Brimstone and Larran's keys drop from Konar's and Krystilia's task kills at a chance set by
   // the monster's combat level (plugins/skills/slayer/Keys.Slayer.js). The Wiki lists them on
-  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill.
+  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill. The Slayer's
+  // enchantment is Krystilia's too, by hitpoints; the export has it for the level 130 bandit and the ent alone.
   for (const table of Object.values(tableById)) {
     for (const field of ["entries", "tertiary"]) {
-      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_KEYS.has(entry.item_id));
+      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_TASK_DROPS.has(entry.item_id));
     }
   }
   // Each bronze piece survives on its own 9/10 roll (Wiki: 72.9% to get all three back); the
@@ -401,6 +455,7 @@ function applyWikiCorrections(tableById) {
   correctAmoxliatl(tableById.amoxliatl);
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
+  correctPhantomMuspah(tableById.phantom_muspah);
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -543,6 +598,61 @@ function correctAraxxor(table) {
     if (ARAXXOR_HALBERD_PIECES.has(entry.item_id)) {
       Object.assign(entry, { separate_roll: true, roll_group: "araxxor_halberd_piece", weight: 1, out_of: 600 });
     }
+  }
+}
+
+const MUSPAH_UNIQUE = "phantom_muspah_unique";
+/** The supplies' three choices: super restore or prayer potion, ancient brew or ranging potion, shark or summer pie. */
+const MUSPAH_SUPPLIES = [[3026, 139], [26342, 169], [385, 7218]];
+/** Kwuarm, dwarf weed, cadantine, lantadyme: the combat herb table's rows. */
+const MUSPAH_HERBS = new Set([213, 217, 215, 2485]);
+/** Raw shark 3/8, shark lure 3/8 and manta ray 2/8 of the shark table's 10/235. */
+const MUSPAH_SHARK_TABLE = new Map([[383, 3.75], [30900, 3.75], [391, 2.5]]);
+
+/**
+ * The Phantom Muspah (Wiki, Drops). A kill has one roll of 100 among the uniques, whose rows fill it, and "two rolls on
+ * the Phantom Muspah's secondary drop table". "There is a 2/9 chance to roll the supplies table. It replaces one of the
+ * normal loot rolls" and gives three items, one of each pair in MUSPAH_SUPPLIES. Every recorded kill (Leagues worlds)
+ * has one unique, and nearly all then two regular items, or one with the three supplies (rsprox 227/01767, 235/03329).
+ * The export has every unique, supply and combat herb as a separate roll and the main table once, with the shark table's
+ * rows rounded up. The shared 5/235 combat herb access is part of the main roll, which then fills its 235.
+ * The two larger essence amounts come in multiples of 5 and 10 (Wiki, and every recorded amount).
+ */
+function correctPhantomMuspah(table) {
+  // Already corrected: the supplies' own rows are gone.
+  if (!table || (table.entries || []).some((entry) => entry.roll_group === MUSPAH_UNIQUE)) return;
+  const supplies = MUSPAH_SUPPLIES.map((pair) => pair.map((id) =>
+    table.entries.find((entry) => entry.section === "Supplies" && entry.item_id === id)));
+  if (supplies.flat().some((entry) => !entry)) return;
+  table.rolls = 2;
+  table.entries = table.entries.filter((entry) => entry.section !== "Supplies");
+  for (const entry of table.entries) {
+    if (entry.section === "Unique") {
+      Object.assign(entry, { roll_group: MUSPAH_UNIQUE, once_per_kill: true });
+      if (entry.quantity[0] === 885) entry.quantity_step = 5;
+      if (entry.quantity[0] === 1970) entry.quantity_step = 10;
+    } else if (entry.section === "Herbs" && MUSPAH_HERBS.has(entry.item_id)) {
+      delete entry.separate_roll;
+      Object.assign(entry, { weight: entry.weight * table.main_max_roll / entry.out_of, out_of: table.main_max_roll });
+    } else if (entry.section === "Shark drop table") {
+      entry.weight = MUSPAH_SHARK_TABLE.get(entry.item_id) ?? entry.weight;
+    }
+  }
+  const [restores, potions, foods] = supplies;
+  const bundle = ({ item_id, name, quantity }) => ({ item_id, name, quantity });
+  for (const restore of restores) for (const potion of potions) for (const food of foods) {
+    table.entries.push({
+      ...bundle(restore),
+      section: "Supplies",
+      pre_roll: true,
+      once_per_kill: true,
+      roll_group: "phantom_muspah_supplies",
+      group_access_weight: 2,
+      group_access_out_of: 9,
+      weight: 1,
+      out_of: 8,
+      bonus_drops: [bundle(potion), bundle(food)],
+    });
   }
 }
 
@@ -721,7 +831,8 @@ function rollQuantity(entry, context = null) {
   if (!Number.isInteger(min) || !Number.isInteger(max) || max < min) {
     return 1;
   }
-  return min + randomInt(max - min + 1);
+  const step = Number.isInteger(entry.quantity_step) && entry.quantity_step > 0 ? entry.quantity_step : 1;
+  return min + step * randomInt(Math.floor((max - min) / step) + 1);
 }
 
 /** Independent `weight / out_of` chance, `multiplier` times as likely. */
@@ -984,18 +1095,19 @@ function resolveEntry(entry, player, context = null) {
     pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
       player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
     });
+    // Items that come with the shared table's roll, whatever it gives (a lizard's 42 fire runes with its herb).
+    drops.push(...bonusDrops(entry, context));
     return drops;
   }
   if (!Number.isInteger(entry.item_id)) {
     return [];
   }
-  const drops = [{ itemId: entry.item_id, amount: rollQuantity(entry, context), noted: entry.noted === true }];
-  for (const bonus of entry.bonus_drops || []) {
-    if (Number.isInteger(bonus.item_id)) {
-      drops.push({ itemId: bonus.item_id, amount: rollQuantity(bonus, context), noted: bonus.noted === true });
-    }
-  }
-  return drops;
+  return [{ itemId: entry.item_id, amount: rollQuantity(entry, context), noted: entry.noted === true }, ...bonusDrops(entry, context)];
+}
+
+function bonusDrops(entry, context) {
+  return (entry.bonus_drops || []).filter((bonus) => Number.isInteger(bonus.item_id))
+    .map((bonus) => ({ itemId: bonus.item_id, amount: rollQuantity(bonus, context), noted: bonus.noted === true }));
 }
 
 /**
@@ -1090,8 +1202,9 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
     // A group whose rows are all uniques is one rarity roll with alternative outcomes, so it still
     // takes the boss rare multiplier row by row (Araxxor's halberd pieces). A quantity group like
     // Skotizo's ancient shards always rolls and only varies the amount: boosting its rare rows
-    // would lift the quantity distribution, so it keeps the rates it had before grouping.
-    const bonus = group.every((entry) => isUniqueEntry(entry))
+    // would lift the quantity distribution, so it keeps the rates it had before grouping. In a group
+    // of different items (the Muspah's essence, cache, icon and shard) only the uniques take it.
+    const bonus = group.every((entry) => isUniqueEntry(entry)) || new Set(group.map((entry) => entry.item_id)).size > 1
       ? (candidate) => rareMultiplier(table, candidate)
       : null;
     const entry = rollWeighted(group, Number(group[0]?.out_of), rules, bonus ?? undefined);
@@ -1109,7 +1222,9 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
       }
     }
     if (main.length > 0) {
-      const entry = rollWeighted(main, table.main_max_roll, rules);
+      // Rows of a choice nobody could decide may add up to more than the table; none of them is cut off.
+      const outOf = Math.max(table.main_max_roll, main.reduce((sum, row) => sum + row.weight, 0));
+      const entry = rollWeighted(main, outOf, rules);
       if (entry) drops.push(...resolveEntry(entry, player, context));
     }
   }
@@ -1167,14 +1282,16 @@ function questItemVerdicts(player, npc, table) {
  * `source` names the kill for npc-drops:chance (the NPC's name unless the caller says otherwise).
  */
 function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc)) {
-  table = withoutOtherLocations(table, npc);
+  table = withoutOtherPlayers(withoutOtherLocations(table, npc), player);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,
     (rate, stage) => entryMultiplier(table, { ...stage, ...rate }, chance) * stageRowsMultiplier(stage, chance),
     (row) => rulesMultiplier(row, chance));
   const drops = [];
-  const entries = Array.isArray(table.entries) ? table.entries : [];
+  // A pre-roll its quest refuses is not made at all, so it takes no main roll with it (the Suqah's special tiara).
+  const entries = (Array.isArray(table.entries) ? table.entries : [])
+    .filter((entry) => !(entry.pre_roll && questVerdicts.get(entry.item_id) === false));
   for (const entry of entries) {
     if (entry.always) {
       drops.push(...resolveEntry(entry, player, context));
@@ -1297,13 +1414,31 @@ function tableForNpc(npcId, player = null, npc = null) {
   return tables[0];
 }
 
+/**
+ * A shared table's rows as this player's kill of this NPC meets them: the talisman of the place (both when the place
+ * is not known), which also has the gem table's mega-rare slot until Legends' Quest is done.
+ */
+function describedRows(name, entries, player, npc) {
+  if (!entries.some((entry) => entry.locationTalisman)) return entries;
+  const { ItemIdentifiers } = pluginApi.core;
+  const locked = name === GEM_TABLE && player && !legendsQuestComplete(player)
+    ? entries.filter((entry) => entry.ref === MEGA_RARE_TABLE) : [];
+  const place = npc ?? player;
+  const talismans = place?.getLocation?.() ? [[locationTalisman(place)]]
+    : [[ItemIdentifiers.NATURE_TALISMAN, "Above ground only."], [ItemIdentifiers.CHAOS_TALISMAN, "Underground only."]];
+  return entries.filter((entry) => !locked.includes(entry)).flatMap((entry) => (entry.locationTalisman
+    ? talismans.map(([itemId, note]) => ({ itemId, quantity: [1, 1], outOf: entry.outOf,
+      weight: locked.reduce((sum, row) => sum + row.weight, entry.weight), ...(note ? { notes: [note] } : {}) }))
+    : [entry]));
+}
+
 /** Read-only effective sources. Never run kill selectors, RNG, reward commits or drop hooks. */
 function describeDrops(event) {
   ensureDropsLoaded?.();
   const table = tableForNpc(event.npcId, event.player, event.npc);
   event.source = structuredClone({
-    table: table ? withoutOtherLocations(table, event.npc) : null,
-    shared: Object.fromEntries(sharedTables),
+    table: table ? withoutOtherPlayers(withoutOtherLocations(table, event.npc), event.player) : null,
+    shared: Object.fromEntries([...sharedTables].map(([name, entries]) => [name, describedRows(name, entries, event.player, event.npc)])),
     combatLevel: npcCombatLevel(event.npc),
     categories: Object.fromEntries([...sharedCategories].map(([name, split]) => [name, {
       categories: SeedCategories.distribution(split.categories, split.multiplier, npcCombatLevel(event.npc))
@@ -1676,5 +1811,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
 };

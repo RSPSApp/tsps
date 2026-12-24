@@ -277,3 +277,10 @@ test("a no-way covers the nodes it searched: asked again from another tile among
   const far = run(areas.route({ x: 3390, y: 3390, z: 0 }, goal, { slice: 1, known: explored }));
   assert.ok(far.value?.hops, "planned from the goal's side");
 });
+
+test("a way underground with no duration of its own costs the tiles between its ends, not the 6400 between the maps", () => {
+  // The holy barrier under Paterdomus (3443): 3440,9887 -> 3423,3485, no ticks in the table.
+  const barrier = { type: "transports", from: [3440, 9887, 0], to: [3423, 3485, 0], menu: "Pass-through Holy barrier", id: 3443 };
+  const step = stepsFrom(3440, 9887, 0, { getFlag: open, transportsAt: () => [barrier], doorAt: noDoor }).find((s) => s.via === barrier);
+  assert.equal(step.cost, 17);
+});

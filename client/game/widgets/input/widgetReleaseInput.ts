@@ -214,6 +214,9 @@ export function processWidgetReleaseInput(
             widgetInteraction.clickedWidgetParent = null;
             delete widgetInteraction.dragRenderAreaAbsX;
             delete widgetInteraction.dragRenderAreaAbsY;
+        } else if (frame.input?.isTouch && frame.input.touchPressMoved && !(widgetInteraction.clickedWidget.itemId >= 0)) {
+            // A finger presses these only once it has moved, so this was a swipe too quick for the
+            // widget's dead time (a bank tab's), not a click.
         } else {
             // Mouse button released without dragging - fire onClick (for draggable widgets) and onRelease
             const widget = widgetInteraction.clickedWidget;

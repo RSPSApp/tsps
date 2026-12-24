@@ -401,6 +401,8 @@ module.exports = {
     pluginApi.onObjectInteraction("Dark Altar", { Venerate: darkAltar });
     pluginApi.onObjectInteraction("Altar", { "Pray-at": prayerAltar, Pray: prayerAltar });
     pluginApi.onObjectInteraction("Altar of Guthix", { "Pray-at": prayerAltar });
+    // Slepe's church (Wiki, Altar of Zamorak, oldid=15333857).
+    pluginApi.onObjectInteraction("Altar of Zamorak", { "Pray-at": prayerAltar });
     pluginApi.onObjectInteraction("Chaos altar", { "Pray-at": prayAtChaosAltar });
     pluginApi.onObjectInteraction("Altar of nature", { "Pray-at": natureAltar });
     pluginApi.onObjectInteraction("Shrine", { "Pray-at": prayAtShrine });

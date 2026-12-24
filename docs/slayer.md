@@ -29,7 +29,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
-| `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
+| `Keys.Slayer.js` | Brimstone and Larran's keys and the Slayer's enchantment from Konar's and Krystilia's task kills |
 | `NotedDrops.Slayer.js` | Duly Noted: noted mithril bars from mithril dragons on assignment |
 
 ## From the cache
@@ -234,7 +234,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   - **Each player's own task:** the kill takes one off each task it counts for, with that player's bracelet, unlocks
     and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
     task for the monster goes to nobody.
-  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key (ours).
+  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key or a Slayer's
+    enchantment (ours).
   - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
     Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
@@ -248,8 +249,27 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
-  a brimstone key from every superior kill, on task or not. A key lies where the kill's loot does
-  (`npc-drops:location`), and with it: the Alchemical Hydra's comes 10 ticks after the Slayer credit, Vorkath's 6.
+  a brimstone key from every superior kill, on task or not. A key is part of the kill's own loot, first in it, so
+  whatever hears of that loot hears of the key: the loot tracker and the chat's loot messages (rsprox 2960 tick 1149,
+  main game: "Untradeable drop: Brimstone key", and the key first in the kill's loot tracker entry; so on all 182 kills
+  with a key in rsprox 3329 and 821, Grid Master event worlds, and rsprox.com 387b0757f46c45e29ae209dbb689dc90 tick
+  4567, a Deadman world, for Larran's).
+  It is rolled on `npc-drops:add`, before the kill is credited, and lies where the loot does: the Alchemical Hydra's
+  comes 10 ticks after the Slayer credit, Vorkath's 6. A plugin that rolls a monster's loot itself on its death asks for
+  it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
+  lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
+  owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+- **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
+  counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
+  hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten
+  bosses whose pages say so). A Slayer level, the cave or a superior changes nothing. rsprox 1545 tick 6262 (main game)
+  shows one land after a bear's bones and before its meat and fur, so it comes second in the loot (no other recording
+  found shows one beside other drops); rsprox.com c16ac862f61549bda93b1ec202095cef tick 4956 (a Deadman world, on
+  Krystilia's task) tells the loot tracker of a giant spider's. `NpcDrops` strips the Wiki's rows for it from the
+  imported tables: the level 130 bandit's, which dropped it on any kill, and the ent's, which isn't in use (the ent's
+  loot is in the trunk it leaves). Leagues' `slayer:keys-anywhere` gives keys only: rsprox 820, 821, 829, 3376 and 3395
+  (Grid Master event worlds) tell the loot tracker of 6,798 kills with 121 Larran's keys and no enchantment.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
   mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
   dragons. A bonus that only counts them as on task does not note the bars.
@@ -676,7 +696,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   Achievement rewards), refused when the points would pass the cap. Any other mask, a scroll imbue
   or one imbued before the mark, gives a scroll of imbuing back, refused with no room for it. No
   recording shows it, so it asks with the plain masks' prompt, plays sound 2672 and sends no line.
-  The Soul Wars ids (zeal) aren't built.
+  A Soul Wars mask gives back its Zeal Tokens and an Emir's Arena one its scroll, asked with "Remove the
+  imbue?" (`ScrollOfImbuing.plugin.js`).
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
 - **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however

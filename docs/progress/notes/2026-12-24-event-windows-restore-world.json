@@ -1,9 +1,0 @@
-{
-  "item": "Holiday & seasonal events/Reusable event scheduler",
-  "note": "2026-12-24, branch fix/event-end-collision: nobody is closed in when an event's scenery appears or goes, nor when they log in on such a tile. A player's fire on a tile of the scene burns out for it; a cannon, a trap or anything else keeps its tile until it is gone, while the rest of the scene opens or closes. A scene follows its square when another event gives it a different map. Every event in events.json is opened and closed alone, twice, by its dates and in pairs, and compared with the world before. Verified by server/tests/event-window-restores-world.test.cjs and server/tests/event-scene-taken-tiles.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/seasonal/Change.SeasonalEvents.js",
-    "server/tests/event-window-restores-world.test.cjs",
-    "server/tests/event-scene-taken-tiles.test.cjs"
-  ]
-}

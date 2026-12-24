@@ -22,6 +22,7 @@ before(async () => {
     core,
     onServerStartup: (start) => start(),
     onItemOnItem: (fn) => { onItemOnItem = fn; },
+    onCustomEvent() {},
     onItemAction: (name, actions) => uncharges.set(name, actions.Uncharge),
     sendMultiChatboxPrompt: (player, title, yes, onYes) => { prompt = { title, yes, onYes }; },
   });
@@ -79,11 +80,14 @@ test("Ring of the gods + scroll: one scroll used, the ring imbued in place, eith
   assert.equal(use(player(item(I.SCROLL_OF_IMBUING), salve), item(I.SCROLL_OF_IMBUING), salve).handled, false);
 });
 
-test("Uncharge gives the scroll back on the scroll's form only", () => {
+test("Uncharge gives the scroll back on the scroll's form, and leaves other plugins' forms to them", () => {
   const I = core.ItemIdentifiers;
+  for (const [name, form] of [["Black mask (i)", 11784], ["Salve amulet(i)", 26763]]) {
+    const other = item(form);
+    assert.equal(uncharges.get(name)({ player: player(other), item: other }), false, `${name} ${form} falls through`);
+  }
   const uncharge = uncharges.get("Ring of the gods (i)");
   assert.ok(uncharge);
-  assert.equal(uncharge({ player: player(item(13202)), item: player(item(13202)).slots[0] }), false, "the Nightmare Zone's ring falls through");
   const ring = item(26764);
   const p = player(ring);
   assert.equal(uncharge({ player: p, item: ring }), true);

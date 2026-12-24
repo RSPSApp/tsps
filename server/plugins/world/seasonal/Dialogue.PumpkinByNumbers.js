@@ -46,14 +46,14 @@ function talk(api, player) {
   // No line covers the late tradeables: they are handed over with the ordinary one, or the box for no room follows it.
   const late = stage === STAGE.COMPLETE, room = !late || Rewards.missingSlots(api, player) === 0;
   if (late && room) Rewards.claimTradeables(api, player);
-  return start(api, { player, npc: Actors.marika(), variant, select: () => room ? steps : [...steps.slice(0, -1), noRoomStep(), steps.at(-1)] });
+  return start(api, { player, npc: Actors.marika(), variant, select: () => room ? steps : [...steps, noRoomStep()] });
 }
 function noRoomStep() { return Transcript.conversation(VARIANTS.READY).find(step => step.type === "condition").steps[0]; }
 /** A text box of the event's scenery, with an item beside it if `symbol` names one. */
 function box({ core }, player, text, symbol) {
-  if (!symbol) return core.StatementDialogue.send(player, text, true);
-  const { DialogueChainBuilder, ItemStatementDialogue, CacheDefinitions } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, CacheDefinitions.getObjId(symbol), text)));
+  const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, CacheDefinitions } = core;
+  const shown = symbol ? new ItemStatementDialogue(0, CacheDefinitions.getObjId(symbol), text) : new StatementDialogue(0, text);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(shown));
 }
 
 function free(player) { return player.isRegistered() && player.getHitpoints() > 0 && !player.busy(); }

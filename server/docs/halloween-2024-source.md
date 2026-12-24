@@ -101,3 +101,10 @@ Completing it also unlocks the earlier Halloween music, by the rule the other Ha
 
 - **RuneLite:** a RuneLite client can't be sent the map's window or a replacement map square. It gets the squares'
   changed objects one by one (`NativeClientMap.ts`) and keeps the ground of its own cache.
+
+## Tests
+
+`tests/halloween-2024-event.test.cjs` plays the event with real players, from the first talk to the scroll. It also covers
+every refusal, two players on the field at once, a full inventory, an account under 24 hours of play, each scene's cast
+and every way out of it (logout, a lost connection, death, a closed chat, the event's end), and what happens to leftover
+items. `tests/music-holiday-tracks.test.cjs` has the music.

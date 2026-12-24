@@ -45,7 +45,7 @@ function lead(api, player, [x, y], then) {
   TaskManager.submit(new (class LeadToMarika extends Task {
     constructor() { super(1, player, false); }
     execute() {
-      const walking = !player.getLocation().equals(to) && player.getMovementQueue().isMoving();
+      const walking = !player.getLocation().equals(to) && player.getMovementQueue().hasPendingWork();
       if (player.isRegistered() && walking && ++waited < LEAD_TICKS) return;
       this.stop();
       if (player.isRegistered() && player.getHitpoints() > 0) then();

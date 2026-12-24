@@ -22,18 +22,27 @@ const data = require("../plugins/world/seasonal/data/halloween-2024-scene.json")
 
 const { STAGE, ALL, PIXELS, COLOURS, MAP, SEEDS } = Progress;
 const EVENT = "halloween-2024", DAY = 86400, CARVED = "hw24_pumpkin_orange_evil";
-let core, index = 8200, lifetime = DAY;
+let core, index = 8200, lifetime = DAY, discarded = [];
+const failed = [], report = console.error;
 
 before(async () => {
+  // A task that throws is kept and tried again, so its test may still pass: every one is noted here.
+  console.error = (...line) => { if (String(line[0]).startsWith("[tasks]")) failed.push(line.join(" ")); report(...line); };
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
   // Play time is owned by PlayerOnlineTimer; answer it deterministically here.
-  PM.createApi("HalloweenTest").onCustomEvent("player:lifetime-seconds", request => { request.seconds = lifetime; });
+  const api = PM.createApi("HalloweenTest");
+  api.onCustomEvent("player:lifetime-seconds", request => { request.seconds = lifetime; });
+  api.onCustomEvent("gravestones:discard", event => { discarded.push(event); });
   setWindow(PM, EVENT, true);
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  PM.emitServerShutdown({});
+  console.error = report;
+  assert.deepEqual(failed, [], "no step of the event fails");
+});
 
 const OPTIONS = { hw24_storage_bin: "Withdraw", hw24_carving_table_multi: "Carve-pumpkin" };
 const id = symbol => core.CacheDefinitions.getObjId(symbol);
@@ -90,15 +99,15 @@ function seeNearbyNpcs(player) {
     if (npc.getPrivateArea() === player.getPrivateArea()) local.push(npc);
   }
 }
-/** Continues the open conversation to its end or its menu, and returns the words of every box. */
-async function converse(f, quiet = 80) {
+/** Continues the open conversation to its end, its menu or `until`, and returns the words of every box. */
+async function converse(f, until = () => false, quiet = 80) {
   const words = [];
   for (let step = 0, idle = 0; step < 600 && idle < quiet; step++) {
     tick();
     walk(f);
     seeNearbyNpcs(f.player);
     const current = f.player.getDialogueManager().getCurrent();
-    if (MultiChatboxPrompt.getPending(f.player)) return words;
+    if (MultiChatboxPrompt.getPending(f.player) || until()) return words;
     if (!current && !Cutscene.active(f.player)) return words;
     const sender = f.player.getPacketSender();
     if (f.player.getInterfaceId() === core.CacheDefinitions.getInterfaceId("eventscroll")) return words;
@@ -128,9 +137,9 @@ async function choose(f, option) {
   f.connection.processTurnPackets();
   return converse(f);
 }
-async function talk(f) {
+async function talk(f, until) {
   assert.ok(PM.emitNpcInteraction({ player: f.player, npc: Actors.marika(), clickType: 1, option: 1 }), "the click was handled");
-  return converse(f);
+  return converse(f, until);
 }
 function clickAt(f, symbol) {
   const row = object(symbol), found = placed(row);
@@ -204,6 +213,7 @@ test("the whole event runs through its own dialogue, once per account", async t 
   assert.equal(f.messages.at(-1), "You affix the pumpkin to the scarecrow.");
   const delivered = await listen(f);
   assert.equal(state(f).stage, STAGE.PLANTING, delivered.slice(-3).join(" / "));
+  assert.ok(delivered.includes("On order? To be delivered to you? Is that possible?"), "a stranger to the Gnome Restaurant");
   assert.equal(varbit(f, "hw24_crows"), 1);
   assert.equal(holds(f, SEEDS), 1);
   assert.equal(holds(f, MAP), 1);
@@ -444,14 +454,17 @@ test("the event's items go with the event, from the inventory and the bank, but 
   };
   const left = () => [...f.player.getInventory().getItems(), ...bank.getItems()].filter(item => item && ids.includes(item.getId())).length;
   t.mock.method(core.World, "getPlayers", () => [f.player]);
+  discarded = [];
   stock();
   give(f, data.rewards.items[0]);
   try {
     PM.emitCustomEvent("events:active", { key: EVENT, active: false, shutdown: true });
     assert.equal(left(), 6, "a restart keeps them");
+    assert.deepEqual(discarded, []);
     PM.emitCustomEvent("events:active", { key: EVENT, active: true });
     setWindow(PM, EVENT, false);
     assert.equal(left(), 0);
+    assert.ok(discarded.some(event => event.player === f.player && ids.every(itemId => event.itemIds.includes(itemId))), "a grave's too");
     assert.equal(bank.getItems()[0].getId(), 1511, "the bank closes up");
     assert.equal(bank.getAmount(1511), 5);
     assert.equal(holds(f, data.rewards.items[0]), 1, "a reward stays");
@@ -517,19 +530,67 @@ test("every way out of a scene leaves the player beside Marika, or at their resp
     logout: f => PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
     kick: f => { for (const left of ["emitPlayerDisconnect", "emitPlayerLogout"]) PM[left]({ player: f.player, username: f.player.getUsername() }); },
     death: f => { f.player.needsPlacement = false; f.player.moveTo(respawn); core.AreaManager.process(f.player); },
-    "the event's end": () => { setWindow(PM, EVENT, false); setWindow(PM, EVENT, true); },
   };
-  for (const name of ["crows", "pete", "cat"]) for (const [way, go] of Object.entries(ways)) for (const at of [0, 1, 2, 3, 6, 13]) {
-    const label = `${name}, ${way} at ${at}`, { f, over } = openScene(t, name, name === "crows" ? STAGE.HEAD : name === "pete" ? STAGE.PETE : STAGE.REWARDS);
-    tick(at);
-    go(f);
-    tick(30);
+  const ticks = [0, 1, 2, 3, 6, 13], stages = { crows: STAGE.HEAD, pete: STAGE.PETE, cat: STAGE.REWARDS };
+  const open = (way, at) => Object.entries(stages).map(([name, stage]) => ({ way, at, label: `${name}, ${way} at ${at}`, f: openScene(t, name, stage).f }));
+  const free = ({ way, label, f }) => {
     assert.equal(Cutscene.active(f.player), false, label);
     assert.ok(f.player.getLocation().equals(way === "death" ? respawn : home), label + ": " + f.player.getLocation());
     assert.equal(f.player.getPrivateArea(), null, label);
     assert.equal([...core.World.getNpcs()].filter(npc => npc?.isRegistered() && npc.__questSceneOwner === f.player).length, 0, label);
     if (way !== "logout" && way !== "kick") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, label);
+  };
+  // Every player leaves their own scene at their own tick, all of them side by side.
+  const scenes = ticks.flatMap(at => Object.keys(ways).flatMap(way => open(way, at)));
+  for (let now = 0; now <= ticks.at(-1); now++) {
+    for (const { way, at, f } of scenes) if (at === now) ways[way](f);
+    tick();
   }
+  tick(30);
+  scenes.forEach(free);
+  // The event's end is everyone's.
+  for (const at of ticks) {
+    const closed = open("the event's end", at);
+    tick(at);
+    setWindow(PM, EVENT, false);
+    setWindow(PM, EVENT, true);
+    tick(30);
+    closed.forEach(free);
+  }
+});
+
+test("the walk back to Marika ends where the player gets to", t => {
+  const [x, y] = data.affix.walkTo, from = new core.Location(x, y - 4, 0);
+  for (const stopped of [false, true]) {
+    const f = fixture(t, { stage: STAGE.HEAD }, from);
+    let there = null;
+    Actors.lead(PM.createApi("HalloweenWalk"), f.player, [x, y], () => { there = f.player.getLocation(); });
+    for (let n = 0; n < 12 && !there; n++) {
+      tick();
+      if (stopped && n === 1) f.player.getMovementQueue().reset();
+      else walk(f);
+    }
+    assert.ok(there, "the conversation goes on");
+    assert.equal(there.equals(new core.Location(x, y, 0)), !stopped);
+  }
+});
+
+test("closing the chat ends a scene, and Marika tells it again", async t => {
+  const f = fixture(t, { stage: STAGE.HEAD, harvested: ALL, head: 1 }, new core.Location(3044, 3296, 0));
+  f.player.setAttribute("gnome-restaurant:tutorial-aluft", 1);
+  const spoken = () => { const current = f.player.getDialogueManager().getCurrent(); return current ? boxText(current) : ""; };
+  await talk(f, () => f.player.getPrivateArea() && spoken());
+  assert.equal(Cutscene.active(f.player), true);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  core.AreaManager.process(f.player);
+  tick(8);
+  walk(f);
+  assert.equal(Cutscene.active(f.player), false);
+  assert.ok(f.player.getLocation().equals(new core.Location(3044, 3296, 0)));
+  assert.ok(state(f).stage < STAGE.SEEDS);
+  const told = await talk(f);
+  assert.equal(state(f).stage, STAGE.PLANTING, told.slice(-3).join(" / "));
+  assert.ok(told.some(text => text.includes("Gianne Aluft's Gnome restaurant")), "a player the Gnome Restaurant has trained");
 });
 
 test("what the player hears of the cat depends on their sound and on what they wear", async t => {
@@ -542,6 +603,16 @@ test("what the player hears of the cat depends on their sound and on what they w
   audio[169] = effects;
   sender.sendInterfaceRemoval();
   assert.equal(state(f).stage, STAGE.REWARDS);
+
+  const { Equipment, ItemIdentifiers } = core, CATSPEAK = 4677;
+  for (const [legs, cat] of [[null, "MeoOooOoOoOooooOo."], [ItemIdentifiers.MORYTANIA_LEGS_4, "Marika!"]]) {
+    const g = fixture(t, { stage: STAGE.REWARDS, harvested: ALL, planted: ALL, head: 1 }), worn = g.player.getEquipment();
+    worn.setItem(Equipment.AMULET_SLOT, new core.Item(CATSPEAK, 1));
+    if (legs) worn.setItem(Equipment.LEG_SLOT, new core.Item(legs, 1));
+    await talk(g);
+    const heard = await choose(g, 1);
+    assert.ok(heard.includes(cat), heard.join(" / "));
+  }
 });
 
 test("the seasonal actors have examine texts", t => {

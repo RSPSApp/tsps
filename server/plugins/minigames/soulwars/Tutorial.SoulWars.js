@@ -262,8 +262,8 @@ function animate(mobile, id, delay = 0) {
  * Ends what the player is playing. The tele-other (1816), the teleport cast (714) and the death
  * (836) hold their last frame for 40 seconds, 23 seconds and over 6 minutes: until this, the client
  * shows the player folded away (or dead) and withholds their every step, wherever they are moved.
- * High priority, so nothing the player does on the same tick replaces it: the client would ignore a
- * bone's burying (827) under the held pose, and go on showing that.
+ * High priority, so a bone buried on the same tick doesn't replace it: the client would ignore the
+ * burying (827) under the held pose, and go on showing that.
  */
 function endPose(player) {
   const { Animation, Priority } = Common.core;

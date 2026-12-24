@@ -76,3 +76,21 @@ test('an empty Camulet: a submenu entry shows the item box at once; a bare Rub a
   assert.ok(!(p.getDialogueManager().getCurrent() instanceof core.ItemStatementDialogue), 'the destination menu comes first');
   assert.equal(teleports.length, 0);
 });
+
+test('the client is told the charges left: varbit 1574, 7 for unlimited (rsprox.com 545344de 4304, rsprox.net 3021 5709)', (t) => {
+  const { p } = actor(t, { charges: 2, hardDiary: false });
+  const left = () => p.getPacketSender().getVarbit(1574);
+  t.mock.method(core.TeleportHandler, 'confirm', (player, target, go) => go());
+  t.mock.method(core.TeleportHandler, 'teleport', (player, target, type, wild, arrived) => arrived());
+  rub(p, 1);
+  assert.equal(left(), 1, 'a teleport spends one');
+  const dung = new core.Item(core.ItemIdentifiers.UGTHANKI_DUNG, 1), camulet = new core.Item(core.ItemIdentifiers.CAMULET, 1);
+  p.getInventory().setItem(0, camulet).setItem(1, dung);
+  PM.emitItemOnItem({ player: p, usedItem: dung, usedWithItem: camulet, usedItemId: dung.getId(), usedWithItemId: camulet.getId(), usedItemSlot: 1, usedWithItemSlot: 0, handled: false });
+  assert.equal(left(), 4, 'dung fills it');
+  p.setAttribute('quest.enakhras_lament.camulet-unlimited', 1);
+  rub(p, 1);
+  assert.equal(left(), 4, 'an unlimited one spends nothing');
+  PM.emitCustomEvent('camulet:send-charges', { player: p });
+  assert.equal(left(), 7);
+});

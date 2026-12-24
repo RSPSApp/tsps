@@ -212,7 +212,7 @@ async function startEnding(t, items = []) {
 
 test('the last scene brings the wall down and the quest completes two ticks after it (545344de 4304-4366)', async (t) => {
   const { f, log, start, lines, until } = await startEnding(t);
-  assert.deepEqual([f.player.getInventory().getAmount(h.core.ItemIdentifiers.CAMULET), sent(f, 1560)], [1, 65], 'the Camulet comes before the scene');
+  assert.deepEqual([f.player.getInventory().getAmount(h.core.ItemIdentifiers.CAMULET), sent(f, 1560), sent(f, 1574)], [1, 65, 4], 'the Camulet comes before the scene, with four charges');
   const animated = [];
   t.mock.method(f.player.getPacketSender(), 'sendObjectAnimation', (loc, animation) => { animated.push([f.tick - start, loc.getId(), animation.getId()]); });
   until(8);

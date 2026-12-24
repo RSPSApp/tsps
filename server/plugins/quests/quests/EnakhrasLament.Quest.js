@@ -708,6 +708,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_STATUE_MULTIVAR, statueMultivar],
     ];
     for (const [id, value] of values) sender.sendVarbit(id, value | 0);
+    // 4304 and 5403: the Camulet's charges come with it.
+    if (stage >= STAGE_COMPLETE || (stage >= STAGE_WALL_BUILT && api.core.Bank.owns(player, CAMULET))) {
+      api.emitCustomEvent("camulet:send-charges", { player });
+    }
   }
 
   /** 0 by the statue, 1 beside its wreck, 2 at the pedestal, 3 on the top floor (545344de, 3435, 3949 and 4147). */
@@ -2316,7 +2320,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   /** Akthanakos gives it as his talk ends, before the last scene (545344de, 4304; 7471478c, 5403). */
   function giveCamulet(player) {
-    return api.core.Bank.owns(player, CAMULET) || give(player, CAMULET, 1);
+    if (!api.core.Bank.owns(player, CAMULET) && !give(player, CAMULET, 1)) return false;
+    sendAuxVarbits(player);
+    return true;
   }
 
   function grantReward(player) {

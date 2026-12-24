@@ -69,6 +69,8 @@ prayer is on no public recording read.
 
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
+**The Camulet's charges** go to varbit 1574: 4 as Akthanakos gives it (545344de 4304, 7471478c 5403) and 7 once they are unlimited (3021, 5709).
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

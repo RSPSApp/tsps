@@ -471,3 +471,33 @@ test("after the quest the hut ladder line says the player is one of the clan (rs
   assert.equal(f.player.getLocation().getZ(), 0);
   assert.equal(shown(f), "I'd really rather not go back down there again, now that I have been accepted as a member of the Fremennik clan.");
 });
+
+test("a player moved while on a warrior ladder is not pulled to the hut", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  await f.connection.dispatch([{ type: "object_option", id: ARENA_LADDER.id, x: ARENA_LADDER.x, y: ARENA_LADDER.y, clickType: 1 }]);
+  for (let i = 0; i < 6 && !f.anims.some((a) => a.id === 828); i++) tick(f);
+  f.player.getMovementQueue().setBlockMovement(false);
+  f.player.moveTo(new core.Location(3222, 3218, 0));
+  ticks(f, 3);
+  assert.ok(atTile(f, [3222, 3218, 0]), `at ${f.player.getLocation()}`);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a player moved out while kneeling keeps the vote, is let go and is not pulled to the balcony", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  const npc = await untilKoschei(f);
+  for (let i = 0; i < 3; i++) { knockOut(f, npc); await continueLine(f); }
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 1, true);
+  for (let i = 0; i < 60 && trial(f) !== 2; i++) tick(f);
+  assert.equal(trial(f), 2);
+  ticks(f, 3);
+  f.player.getMovementQueue().setBlockMovement(false);
+  f.player.moveTo(new core.Location(3222, 3218, 0));
+  ticks(f, 12);
+  assert.ok(atTile(f, [3222, 3218, 0]), `at ${f.player.getLocation()}`);
+  assert.equal(busy(f), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(shown(f), null);
+  assert.equal(koschei(f), undefined);
+  assert.equal(trial(f), 2);
+});

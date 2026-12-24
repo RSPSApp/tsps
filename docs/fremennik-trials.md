@@ -478,7 +478,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   warrior's trial!" (KVGiuL), HP and prayer restored, seq 1332, Thorvald's talk (WzpjVF's lines,
   head anim chatlaugh2 606 on the first). Any other 0-HP in form 4 also passes.
 - **Balcony ladder** 4189 Climb-down: closes the talk, seq 828, the move to 2666,3694,0 a tick
-  later (t9695-9696); ignored while the pass runs.
+  later (t9695-9696); ignored while the pass runs. Ours: a player moved meanwhile, off either ladder or off
+  the arena floor while kneeling, stays where they were moved to; the vote stands.
 - **Thorvald after passing**: the "after defeating Koschei" variant with b1Fki8 answered true
   (Wiki); the hut ladder plays the player's "I'd really rather not go back down there..." line.
 

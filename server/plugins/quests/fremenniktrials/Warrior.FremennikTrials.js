@@ -32,7 +32,7 @@
  * at each constant and docs/fremennik-trials.md.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { died } = require("../../world/Landing");
+const { aboard, onTheWay } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -327,22 +327,23 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     const state = fights.get(player);
     if (state?.passing || state?.transforming) return;
     endFight(player);
-    player.performAnimation(new Animation(SEQ_LADDER));
-    player.getMovementQueue().reset().setBlockMovement(true);
-    ctx.later(player, BALCONY_MOVE_TICKS, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      if (!died(player)) player.moveTo(at(HUT));
-    });
+    climbToHut(player);
   }
 
   function climbFromBalcony(player) {
     if (fights.get(player)?.passing) return;
     player.getPacketSender().sendInterfaceRemoval();
+    climbToHut(player);
+  }
+
+  /** Down the ladder: held for the climb, then in the hut, unless something else moved the player or they died. */
+  function climbToHut(player) {
     player.performAnimation(new Animation(SEQ_LADDER));
     player.getMovementQueue().reset().setBlockMovement(true);
+    const onLadder = aboard(player);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      if (!died(player)) player.moveTo(at(HUT));
+      if (onLadder()) player.moveTo(at(HUT));
     });
   }
 
@@ -531,8 +532,11 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     lock(player, true);
     player.setUntargetable(true);
     if (alive(state.npc)) state.npc.getCombat().reset();
+    const kneeling = onTheWay(player);
     laterInFight(player, state, PASS_KNEEL, () => player.performAnimation(new Animation(SEQ_KNEEL)));
     laterInFight(player, state, PASS_MOVE, () => {
+      // Moved out of the arena meanwhile: the vote stands, the rest of the scene is dropped.
+      if (!kneeling()) return endFight(player);
       say(player, V_FOURTH, STEP_OH_DEAR);
       player.moveTo(at(BALCONY));
       removeKoschei(player, state);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A player moved while on the arena or balcony ladder, or while kneeling after the fight, was pulled back to the hut or the balcony. They now stay where they were moved to and can walk. The Warrior's vote stands.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/tests/fremennik-trials-warrior.test.cjs"
+  ]
+}

@@ -92,7 +92,7 @@ T is the tick of the click, or of the box before it closing. All of it is in `ch
   box's lock takes the word whether or not the player has read it.
 - **Opening the present box:** the letter leaves the inventory and the screen fades at T, it comes back at T+2 with
   Anti-Santa beside the box, and the presents come with their message at T+4. The minimap stays.
-- **The dust:** the minion speaks; as its line closes, small stars play on it (spot animation 1249,
+- **The dust:** the minion turns to the player and speaks, standing still; as its line closes, small stars play on it (spot animation 1249,
   `gublinch_snow_spell`), it goes down, and it is gone two ticks later. The icefiend sinks into the ground
   (`pyrefiend_death`, 1580), the spider turns over (`spider_update_death`, 5329) and the crab pulls itself into its shell
   (`horror_crab_hide`, 1314). Each was compared with the videos frame by frame. After the last, "From the distance you hear shouting." opens on

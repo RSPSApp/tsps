@@ -22082,11 +22082,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Live plays jingle 152 with the scroll (a1475de8 t1401, f0b763e5 t1672); main plays the default 238.",
                   "The journal's words follow a recording that is not public, at steps 3 and 7 only; no public recording of the opened journal was read for this audit.",
                   "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, fills the run energy, opens the quest rating prompt (interface 983, varp 6239) and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
                 ],
-                "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already."
+                "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already. Since 2026-12-24 jingle 152 plays with it, as on the same ticks."
               }
             ]
           }

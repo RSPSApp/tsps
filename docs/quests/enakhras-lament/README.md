@@ -57,6 +57,8 @@ prayer is on no public recording read.
 
 **The wall** rises when a stone is laid (1602 = 1, 2, 3, with 1620 = 1 until it is trimmed), and the rubble shrinks as stones are taken (8067 = 1, 2, 3; it can still be searched after that). Enakhra's "No! What have you done?" follows the last trim by a tick (545344de 4198-4255, 7471478c 5260-5347).
 
+**The Camulet** is in the inventory as Akthanakos's talk ends and the last scene starts, with 1560 = 65 (545344de 4304, 7471478c 5403). One who leaves the scene keeps it and gets no second one.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

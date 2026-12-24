@@ -212,6 +212,7 @@ async function startEnding(t, items = []) {
 
 test('the last scene brings the wall down and the quest completes two ticks after it (545344de 4304-4366)', async (t) => {
   const { f, log, start, lines, until } = await startEnding(t);
+  assert.deepEqual([f.player.getInventory().getAmount(h.core.ItemIdentifiers.CAMULET), sent(f, 1560)], [1, 65], 'the Camulet comes before the scene');
   const animated = [];
   t.mock.method(f.player.getPacketSender(), 'sendObjectAnimation', (loc, animation) => { animated.push([f.tick - start, loc.getId(), animation.getId()]); });
   until(8);
@@ -252,6 +253,7 @@ test('leaving the last scene early leaves the quest open, and Akthanakos plays i
   for (let i = 0; i < 12 && !held(f); i++) await h.continueLine(f);
   h.ticks(f, 63);
   assert.equal(h.stage(f), 20);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.CAMULET), 1, 'one Camulet, however often it plays');
 });
 
 test('after a relog with the wall built, the one the player still has to talk to is there', (t) => {

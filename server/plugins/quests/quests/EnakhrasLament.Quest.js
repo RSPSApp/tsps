@@ -150,6 +150,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_VALUE_TOP_FLOOR = 40;
   const VARBIT_VALUE_BONEGUARD2 = 50;
   const VARBIT_VALUE_WALL = 60;
+  const VARBIT_VALUE_LAST_SCENE = 65;
 
   // Auxiliary native varbits the Quest Helper overlay reads.
   const VARBIT_STATUE_MULTIVAR = 1593;
@@ -1500,7 +1501,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (ENDING_CUTSCENE_ACTIONS.has(stepId)) {
       event.handled = true;
       event.end = true;
-      if (quest.getStage(player) >= STAGE_WALL_BUILT && !quest.isComplete(player)) {
+      if (!died(player) && quest.getStage(player) >= STAGE_WALL_BUILT && !quest.isComplete(player) && giveCamulet(player)) {
+        player.getPacketSender().sendVarbit(VARBIT_ENAKH_QUEST, VARBIT_VALUE_LAST_SCENE);
         doorScenes.play(player, "ending", () => {
           TaskManager.submit(new CountdownTask(player, COMPLETION_DELAY_TICKS, () => finishQuest(player)));
         });
@@ -2201,7 +2203,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     boneguards.loggedOut(player);
   }
 
+  /** Akthanakos gives it as his talk ends, before the last scene (545344de, 4304; 7471478c, 5403). */
+  function giveCamulet(player) {
+    return api.core.Bank.owns(player, CAMULET) || give(player, CAMULET, 1);
+  }
+
   function grantReward(player) {
+    giveCamulet(player); // a quest completed without its last scene
     player.getSkillManager().addExperiences(Skill.CRAFTING, 7000);
     player.getSkillManager().addExperiences(Skill.MINING, 7000);
     player.getSkillManager().addExperiences(Skill.FIREMAKING, 7000);
@@ -2239,7 +2247,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       { skillId: Skill.FIREMAKING.getIndex(), amount: 7000, label: "Firemaking" },
       { skillId: Skill.MAGIC.getIndex(), amount: 7000, label: "Magic" },
     ],
-    rewardItemId: CAMULET,
+    scrollItemId: CAMULET,
     // The scroll as recorded (545344de, 4366; 7471478c, 5465).
     rewardText: ["2 Quest Points", "7,000 Crafting XP", "7,000 Magic XP", "7,000 Mining XP", "7,000 Firemaking XP", "A Camulet"],
     scrollItemZoom: 400,

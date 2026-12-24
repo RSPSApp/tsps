@@ -147,6 +147,44 @@ for (const { top: [downId, topAt, from], bottom: [upId, bottomAt] } of CLIMBS) {
   });
 }
 
+// The copy had its own landings, on the ladders' and staircases' own tiles: from the top of a staircase the only way on
+// was down again. Each climb now lands where the real crypt's does, on a tile the player can walk on from.
+test("in the quest's copy every ladder and staircase lands where the real crypts' does, both ways", async (t) => {
+  const real = actor(t);
+  const inCopy = actor(t);
+  onCamorrasStep(inCopy.player);
+  await click(inCopy, ENTRANCE.id, ENTRANCE.at);
+  const area = inCopy.player.getPrivateArea();
+  assert.ok(area, "in the quest's copy");
+  const [dx, dy] = [area.getBaseX() - 1472, area.getBaseY() - 9920];
+  const fromCopy = ([x, y, z]) => [x - dx, y - dy, z];
+  /** How many tiles the player can walk to, up to `limit`. */
+  const reach = (player, limit = 30) => {
+    const [x, y, z] = xyz(player);
+    const seen = new Set([`${x},${y}`]);
+    for (const tile of seen) {
+      if (seen.size >= limit) break;
+      const [a, b] = tile.split(",").map(Number);
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (core.RegionManager.canMove(a, b, a + i, b + j, z, 1, 1, player.getPrivateArea())) seen.add(`${a + i},${b + j}`);
+      }
+    }
+    return seen.size;
+  };
+  for (const { top: [downId, topAt, from], bottom: [upId, bottomAt] } of CLIMBS) {
+    real.player.moveTo(new core.Location(...from));
+    inCopy.player.moveTo(new core.Location(from[0] + dx, from[1] + dy, from[2]));
+    for (const [id, at] of [[downId, topAt], [upId, bottomAt]]) {
+      const floor = at[2];
+      await click(real, id, at);
+      await click(inCopy, id, [at[0] + dx, at[1] + dy]);
+      assert.notEqual(xyz(inCopy.player)[2], floor, `${id} at ${at} leads to another floor`);
+      assert.deepEqual(fromCopy(xyz(inCopy.player)), xyz(real.player), `${id} at ${at}`);
+      assert.equal(reach(inCopy.player), reach(real.player), `${id} at ${at}: the way on`);
+    }
+  }
+  assert.equal(inCopy.player.getPrivateArea(), area, "still in the same copy");
+});
 test("on Camorra's step the entrance still leads to the quest's copy, and its ladder leads out", async (t) => {
   const f = actor(t);
   onCamorrasStep(f.player);

@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-24, The storeroom's golden chest uses up the chest key, as recorded (rsprox 1694: the strongroom key comes in its slot); it stayed in the bag, and Quest Helper sent its holder back to the empty chest. The strongroom gate opens for the player with the key and shuts behind them (same recording), instead of being gone for everyone once one player had unlocked it, which left the next player unable to go on. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/path-of-glouphrie-chest-key.test.cjs",
+    "server/tests/path-of-glouphrie-gate.test.cjs"
+  ]
+}

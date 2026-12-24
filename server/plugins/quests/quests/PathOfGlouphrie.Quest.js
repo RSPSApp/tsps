@@ -940,8 +940,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     if (hasBit(player, bit)) {
+      // A chest key kept from before the chest took it goes now: the guide sends whoever holds one back here.
+      if (key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID)) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
-      if (key === "2789,4258" &&
+      if (key === GOLDEN_CHEST &&
           !ownsAnywhere(player, CRYSTAL_CHIME_SEED_ITEM_ID) &&
           !ownsAnywhere(player, CRYSTAL_CHIME_ITEM_ID)) {
         if (player.getInventory().getFreeSlots() < 1) {
@@ -960,16 +962,21 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     const loot = CHEST_LOOT.get(key);
-    if (player.getInventory().getFreeSlots() < loot.length) {
+    // The golden chest is unlocked with the chest key, which is used up: the strongroom key comes in its slot
+    // (rsprox 1694 t3010: slot 21, 28573 -> 28574).
+    const keyUsed = key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID);
+    if (player.getInventory().getFreeSlots() + (keyUsed ? 1 : 0) < loot.length) {
       player.sendMessage("You need more inventory space.");
       return true;
     }
+    if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
     player.sendMessage("You search the chest and find some old elven artefacts.");
     return true;
   }
 
+  const GOLDEN_CHEST = "2789,4258";
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],

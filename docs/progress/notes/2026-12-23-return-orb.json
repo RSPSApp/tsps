@@ -1,9 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Achievement diaries",
-  "note": "2026-12-23, branch fix/return-orb: the Return Orb in Lunar Isle's bank takes a player who has claimed the elite Fremennik Diary's reward to Rellekka on a Lunar teleport, asking first unless \"Yes, and don't ask again.\" was chosen. Sources: Return Orb (revision 15435052) and its transcript (revision 15163269). The Moon Clan's trip for a player without a Seal of Passage now lands in Rellekka's marketplace too, as the Wiki's Rellekka page says. Ours: the exact landing tile, the refusal before the claim, and that Ponder always asks and its plain \"Yes.\" brings the question back. Tests: server/tests/return-orb.test.cjs and server/tests/moon-clan-seal.test.cjs.",
-  "implementedIn": [
-    "server/plugins/items/diaryrewards/ReturnOrb.DiaryRewards.js",
-    "server/plugins/world/MoonClanSeal.plugin.js",
-    "server/tests/return-orb.test.cjs"
-  ]
-}

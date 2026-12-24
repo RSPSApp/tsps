@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Tempoross",
-  "note": "2026-12-23, branch fix/skilling-message-lines: filling an ammunition crate with no harpoonfish opens a message box, \"You need to catch some harpoonfish first.\", as recorded on rsprox.com (33c7506e t3530). Verified by server/tests/tempoross-message-types.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/tempoross/Cannons.Tempoross.js",
-    "server/tests/tempoross-message-types.test.cjs"
-  ]
-}

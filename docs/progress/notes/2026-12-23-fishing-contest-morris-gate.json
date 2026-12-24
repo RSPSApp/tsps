@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Fishing Contest",
-  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: a player without the fishing pass gets Morris's talk at the Hemenster gate in place of a chat line, and his Talk-to says what he is there for. A player Aggie has told about the Hemenster Whitefish (Land of the Goblins) is let in without the pass. 1441 t33549 shows the answer still offered after that quest, not picked; that it then also lets the player in is inferred. https://rsprox.net/download/1694 t1458-1480 and https://rsprox.net/download/1441 t33547-33557; the other two answers are from the OSRS Wiki's Transcript:Morris. Whether the fish can be caught after that quest is not recorded. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
-}

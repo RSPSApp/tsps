@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-23, branch fix/theatre-staff-left-behind: a holder who leaves Verzik's first phase alive leaves the Dawnbringer on her floor for the others: by escape crystal (Wiki, 3 March 2021) or any other way out (ours). After an Entry Mode wipe the party's staff lies where they arrive in her room (ours). Verified by server/tests/theatre-dawnbringer.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/theatre-dawnbringer.test.cjs"
-  ]
-}

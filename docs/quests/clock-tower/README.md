@@ -97,7 +97,12 @@ Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) s
 - Ours, from the 2004 script wording, with no OSRS source: "The cog doesn't seem to fit.", "You have
   already placed a cog here.", "The cogs are too heavy to carry more than one at a time.", "You must speak
   to Brother Kojo to begin this quest.", "You have already completed this quest."; a full pack refused
-  before the black cog's box and before the watch's box; lever A pulled back down shuts the cage.
+  before the black cog's box and before the watch's box; a player who is moved off the tile a box opened
+  on (or dies, or logs out) gets neither the black cog nor the walk through the gate, and one who has lost
+  the water or filled the pack meanwhile leaves the cog where it is; a player who is moved away from Kojo (or dies, or
+  logs out) before the line that starts the quest, pays the reward or hands over the watch is continued gets none of
+  them, and no watch without the chart and the sextant still in the pack (no public recording of any of these); lever A
+  pulled back down shuts the cage.
 
 ## Recorded differences
 

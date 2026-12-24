@@ -177,7 +177,8 @@ module.exports = function registerClockTowerQuest(api) {
   const ratGate = new WeakMap();
   /** How long a continued gate box waits for another player's crossing to end before giving up. */
   const RAT_GATE_WAIT_TICKS = 4;
-  const blackCogGroundItem = new WeakMap();
+  /** The black cog's box: the cog on the floor and the tile the player stood on as it opened. */
+  const blackCogBox = new WeakMap();
   const pendingStart = new WeakSet();
 
   let quest;
@@ -338,22 +339,46 @@ module.exports = function registerClockTowerQuest(api) {
     event.before = () => {
       previous?.();
       if (!pendingStart.delete(player) || quest.getStage(player) !== 0) return;
+      // Ours: moved away from Kojo while his talk was up, the player starts nothing and the talk ends.
+      if (!stillOn(player, event.startedOn)) {
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
       // varp 10 -> 1, then the chat line, then Kojo's warning (tick 10849).
       quest.setStage(player, STAGE_STARTED);
       player.sendMessage(questStartMessage(player, quest.name ?? "Clock Tower"));
     };
   }
 
+  const tileOf = (player) => player.getLocation?.()?.clone?.() ?? null;
+
+  /** Still in the world, alive and on the tile a box opened on: a teleport or a push ends its scene. */
+  function stillOn(player, tile) {
+    if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return false;
+    return !tile || player.getLocation().equals(tile);
+  }
+
+  function openBlackCogBox(player, groundItem) {
+    blackCogBox.set(player, { groundItem, tile: tileOf(player) });
+    startTranscript(api, player, KOJO_NPC_ID, PAGE, "black-cog");
+  }
+
   /** Black cog into the pack in the container's place: the emptied bucket keeps its slot (tick 11293). */
   function receiveBlackCog(player) {
-    const groundItem = blackCogGroundItem.get(player);
-    blackCogGroundItem.delete(player);
-    // Ours: someone else took the floor's cog while the box was up; nothing is poured or taken.
+    const box = blackCogBox.get(player);
+    blackCogBox.delete(player);
+    // Ours: the player was moved away, or someone else took the floor's cog while the box was up;
+    // nothing is poured or taken.
+    if (!box || !stillOn(player, box.tile)) return;
+    const { groundItem } = box;
     const items = api.core.World.getItems?.();
-    if (groundItem && (groundItem.pendingRemoval === true
-      || (typeof groundItem.getPosition === "function" && Array.isArray(items) && !items.includes(groundItem)))) return;
+    if (groundItem.pendingRemoval === true
+      || (typeof groundItem.getPosition === "function" && Array.isArray(items) && !items.includes(groundItem))) return;
     const inventory = player.getInventory();
     const container = waterContainer(player);
+    // Ours too: without the water or the gloves the cog is still hot, and with a full pack it stays too.
+    if (!container && !wearingIceGloves(player)) return;
+    if (!hasBlackCogSpace(player)) return;
     if (container) {
       const slot = inventory.getSlot?.(container.waterId) ?? -1;
       if (slot >= 0 && typeof inventory.setItem === "function") {
@@ -365,18 +390,24 @@ module.exports = function registerClockTowerQuest(api) {
     }
     setBit(player, BIT_COOLED);
     if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);
-    if (groundItem && held(player, BLACK_COG_ITEM_ID)) {
+    if (held(player, BLACK_COG_ITEM_ID)) {
       api.getItemOnGroundManager().deregister(groundItem);
     }
   }
 
   /**
    * The watch goes into the pack as its item box opens, the box showing it (capture 2597, tick
-   * 2744). Ours, unrecorded: a full pack gets the usual message and no box.
+   * 2744). Ours, unrecorded: a full pack gets the usual message and no box, and a player who was moved away
+   * or no longer has the chart and the sextant gets nothing.
    */
   function giveWatch(event) {
     const { player } = event;
     const inventory = player.getInventory();
+    if (!stillOn(player, event.startedOn) || !held(player, SEXTANT_ITEM_ID) || !held(player, CHART_ITEM_ID)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     if (!held(player, WATCH_ITEM_ID)) {
       if (inventory.getFreeSlots() <= 0) {
         event.handled = true;
@@ -393,9 +424,11 @@ module.exports = function registerClockTowerQuest(api) {
    * Asks Doors to swing the gate for this player. Another player's crossing may have it open when this
    * box is continued (the pass-through then closes it two ticks after it opened, which would shut it on
    * a latecomer mid-step), so the click's gate object is looked up again and we wait for the gate to be
-   * back before asking. Ours, unrecorded.
+   * back before asking. A player who is no longer on the tile the box opened on goes nowhere, and the
+   * gate stays shut. Ours, unrecorded.
    */
-  function openRatGate(player, clicked, waitTicks) {
+  function openRatGate(player, { gate: clicked, from }, waitTicks) {
+    if (!stillOn(player, from)) return;
     const tile = { x: clicked.getLocation().getX(), y: clicked.getLocation().getY(), z: clicked.getLocation().getZ() };
     const gate = MapObjects.get(DEATH_THROES_GATE_OBJECT_ID, at(tile), null);
     if (gate) {
@@ -404,7 +437,8 @@ module.exports = function registerClockTowerQuest(api) {
     }
     if (waitTicks <= 0) return;
     TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() !== false) openRatGate(player, clicked, waitTicks - 1);
+      if (player.getMovementQueue().size() > 0) return; // walking off already
+      openRatGate(player, { gate: clicked, from }, waitTicks - 1);
     }));
   }
 
@@ -415,9 +449,9 @@ module.exports = function registerClockTowerQuest(api) {
       if (stepId === UNHINGED_MESSAGE_ID) {
         event.text = UNHINGED_TEXT;
         // The gate swings and the player walks through as the box is continued (tick 11467).
-        const gate = ratGate.get(player);
+        const crossing = ratGate.get(player);
         ratGate.delete(player);
-        event.after = () => { if (gate) openRatGate(player, gate, RAT_GATE_WAIT_TICKS); };
+        event.after = () => { if (crossing) openRatGate(player, crossing, RAT_GATE_WAIT_TICKS); };
       }
       return;
     }
@@ -438,7 +472,8 @@ module.exports = function registerClockTowerQuest(api) {
     if (stepId === COMPLETE_ACTION_ID) {
       event.handled = true;
       event.end = true;
-      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_ALL_PLACED) {
+      // Ours: a player moved away from Kojo while his talk was up is not paid.
+      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_ALL_PLACED && stillOn(player, event.startedOn)) {
         quest.complete(player);
       }
     }
@@ -562,8 +597,7 @@ module.exports = function registerClockTowerQuest(api) {
       location,
       player.getPrivateArea?.() ?? null
     );
-    if (groundItem) blackCogGroundItem.set(player, groundItem);
-    startTranscript(api, player, KOJO_NPC_ID, PAGE, "black-cog");
+    if (groundItem) openBlackCogBox(player, groundItem);
   }
 
   /** The one-cog limit, the quest gates and the black cog's heat. */
@@ -591,8 +625,7 @@ module.exports = function registerClockTowerQuest(api) {
     // bucket emptied as it is continued (ticks 11288-11293). Without either: the red-hot box.
     event.handled = true;
     if (!hasBlackCogSpace(player)) return;
-    blackCogGroundItem.set(player, event.groundItem);
-    startTranscript(api, player, KOJO_NPC_ID, PAGE, "black-cog");
+    openBlackCogBox(player, event.groundItem);
   }
 
   /** The secret wall, the levers and the unhinged gate. */
@@ -616,7 +649,7 @@ module.exports = function registerClockTowerQuest(api) {
     // openable.", the Wiki's {{mes}}); afterwards its box, then the gate (Doors' pass-through).
     whiteCogAction.set(player, "door");
     const gate = MapObjects.get(DEATH_THROES_GATE_OBJECT_ID, at({ x: location.x, y: location.y, z: location.z ?? 0 }), null);
-    if (gate && hasBit(player, BIT_RATS_POISONED)) ratGate.set(player, gate);
+    if (gate && hasBit(player, BIT_RATS_POISONED)) ratGate.set(player, { gate, from: tileOf(player) });
     startTranscript(api, player, KOJO_NPC_ID, PAGE, "white-cog");
   }
 
@@ -647,7 +680,7 @@ module.exports = function registerClockTowerQuest(api) {
   function forget({ player }) {
     pendingStart.delete(player);
     ratGate.delete(player);
-    blackCogGroundItem.delete(player);
+    blackCogBox.delete(player);
   }
 
   api.persistAttribute(BITS_ATTRIBUTE);

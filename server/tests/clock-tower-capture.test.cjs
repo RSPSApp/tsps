@@ -65,7 +65,7 @@ function fixture(t, [x, y, z]) {
   const spawned = [];
   t.after(() => {
     for (const npc of spawned) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout?.({ player: p });
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.World.getPlayers?.().remove?.(p);
     core.TaskManager.cancelTasks(p.getIndex());
@@ -629,6 +629,249 @@ test('walking off: Kojo\'s start, the black cog\'s box and the gate\'s box close
   h.step(3);
   assert.ok(h.at()[0] >= 2579, 'not through');
   assert.ok(loc(locId('ctratgatec'), 2579, 9656));
+});
+
+/** What can happen to a player whose box is up; `left` is whether they are gone from its tile. */
+const INTERRUPTIONS = [
+  ['a teleport spell', (f) => core.TeleportHandler.teleport(f.p, new core.Location(3222, 3222, 0), core.TeleportType.NORMAL, false), 12],
+  ['being moved across the map', (f) => f.p.moveTo(new core.Location(3222, 3222, 0)), 2],
+  ['being moved one tile', (f) => f.p.moveTo(new core.Location(f.at()[0] + 1, f.at()[1], 0)), 2],
+  ['death', (f) => { f.p.setHitpoints(0); f.p.appendDeath(); }, 12],
+  ['logging out', (f) => { PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() }); f.p.setRegistered(false); }, 1],
+  ['a teleport tablet', async (f) => {
+    f.give(I().VARROCK_TELEPORT);
+    await f.send({ type: 'inventory_action', widgetId: 149 << 16, slot: f.slot(I().VARROCK_TELEPORT), itemId: I().VARROCK_TELEPORT, option: 'Break' });
+  }, 12],
+];
+
+/** What only shuts the box: the player is still there, and may click again. */
+const step1 = (f) => f.send({ type: 'move', worldX: f.at()[0] + 1, worldY: f.at()[1], modifierFlags: 0, run: false });
+const CLOSES = [
+  ['a one-tile walk', step1],
+  ['a walk across the room', (f) => f.send({ type: 'move', worldX: f.at()[0] + 3, worldY: f.at()[1], modifierFlags: 0, run: true })],
+  ['Escape', (f) => f.send({ type: 'interface_close' })],
+  ['the run orb', (f) => f.send({ type: 'varp_transmit', varpId: 173, value: f.p.isRunningReturn() ? 0 : 1 })],
+  ['an emote', (f) => f.send({ type: 'widget_action', widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, slot: 2 })],
+];
+const sideTab = (f) => f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+
+for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+  test(`${label} while the black cog's box is up: no cog, the water kept, the cog still on the floor`, async (t) => {
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    spawn(I().BLACK_COG, 2613, 9639);
+    await f.take(I().BLACK_COG, 2613, 9639);
+    f.step(2);
+    assert.equal(f.read()?.[0], 'box');
+    await interrupt(f);
+    f.step(ticks);
+    await f.cont();
+    f.step(2);
+    assert.equal(f.read(), null, 'no box is left up');
+    assert.equal(f.amount(I().BLACK_COG), 0);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), 1);
+    assert.equal(f.p.getAttribute(BITS) & 1, 0, 'not cooled');
+    assert.ok(ground(I().BLACK_COG, 2613, 9639));
+  });
+
+  for (const waiting of CLOSES.some(([name]) => name === label) ? [false] : [false, true]) test(`${label} ${waiting ? 'while the gate waits for another player\'s crossing' : 'while the gate\'s box is up'}: the gate stays shut and nobody is held`, async (t) => {
+    const f = fixture(t, [2580, 9656, 0]);
+    started(f, 4, 1 << 5);
+    await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    f.step(3);
+    assert.equal(f.read()?.[0], 'box');
+    let other;
+    if (waiting) {
+      other = fixture(t, [2580, 9656, 0]);
+      started(other, 4, 1 << 5);
+      await other.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+      other.step(3);
+      await other.cont();
+      other.step();
+      assert.ok(loc(38848, 2579, 9656), 'the other player has it open');
+      await f.cont();
+      await interrupt(f);
+    } else {
+      await interrupt(f);
+      f.step(ticks);
+      await f.cont();
+    }
+    const left = f.at();
+    let opened = 0;
+    for (let i = 0; i < 8; i++) { other?.step(); f.step(); if (loc(38848, 2579, 9656)) opened++; }
+    assert.ok(waiting ? opened <= 2 : opened === 0, 'not opened for a player who is gone');
+    assert.ok(f.at()[0] >= 2579, `not through the gate: ${left} -> ${f.at()}`);
+    assert.equal(f.read(), null);
+    if (label !== 'death') assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.ok(loc(locId('ctratgatec'), 2579, 9656), 'the gate is on its tile');
+  });
+}
+
+for (const [label, interrupt] of [...INTERRUPTIONS, ...CLOSES, ['a side tab', sideTab]]) {
+  test(`${label} as the wall or the gate swings, or on the ladder: shut again, and nobody is held`, async (t) => {
+    for (const [from, id, x, y, box] of [[[2576, 9631, 0], 'secretdoor2', 2575, 9631, false], [[2579, 9656, 0], 'ctratgatec', 2579, 9656, true],
+      [[2572, 9632, 0], 'ladder_from_cellar', 2572, 9631, false]]) {
+      const f = fixture(t, from);
+      started(f, 4, 1 << 5);
+      await f.clickLoc(locId(id), x, y, 1);
+      if (box) { f.step(2); assert.equal(f.read()?.[0], 'box'); await f.cont(); }
+      f.step();
+      await interrupt(f);
+      f.step(16);
+      assert.ok(loc(locId(id), x, y), `${id} is in place`);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, id);
+      assert.equal(f.read(), null);
+    }
+  });
+}
+
+test('walking off while the gate waits for another player\'s crossing: not pulled through', async (t) => {
+  const a = fixture(t, [2580, 9656, 0]);
+  const b = fixture(t, [2580, 9656, 0]);
+  for (const f of [a, b]) {
+    started(f, 4, 1 << 5);
+    await f.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    f.step(3);
+  }
+  await a.cont();
+  a.step();
+  await b.cont();
+  b.p.getMovementQueue().addFirstStep(new core.Location(2583, 9656, 0));
+  for (let i = 0; i < 8; i++) { b.step(); a.step(); }
+  assert.deepEqual(b.at(), [2583, 9656, 0]);
+  assert.ok(loc(locId('ctratgatec'), 2579, 9656));
+});
+
+test('the black cog\'s box continued without the water, or with a full pack: nothing is poured, the cog stays', async (t) => {
+  for (const [label, change, water] of [
+    ['the bucket gone', (f) => f.p.getInventory().deleteNumber(I().BUCKET_OF_WATER, 1), 0],
+    ['a full pack', (f) => f.give(I().LOBSTER, f.p.getInventory().getFreeSlots()), 1],
+  ]) {
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    spawn(I().BLACK_COG, 2613, 9639);
+    await f.take(I().BLACK_COG, 2613, 9639);
+    f.step(2);
+    change(f);
+    await f.cont();
+    f.step(2);
+    assert.equal(f.amount(I().BLACK_COG), 0, label);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), water, label);
+    assert.equal(f.p.getAttribute(BITS) & 1, 0, label);
+    assert.ok(ground(I().BLACK_COG, 2613, 9639), label);
+  }
+});
+
+test('every pick-up with a full pack: the item stays, nothing is spent and no stage moves', async (t) => {
+  for (const [id, x, y] of [[I().RED_COG, 2583, 9613], [I().BLUE_COG, 2574, 9633], [I().WHITE_COG, 2577, 9655],
+    [I().RAT_POISON, 2564, 9662], [I().BLACK_COG, 2613, 9639]]) {
+    const f = fixture(t, [x, y, 0]);
+    started(f, 3, 1 << 5);
+    f.give(I().BUCKET_OF_WATER);
+    f.give(I().LOBSTER, f.p.getInventory().getFreeSlots());
+    spawn(id, x, y);
+    const from = f.tick();
+    await f.take(id, x, y);
+    f.step(3);
+    assert.equal(f.amount(id), 0);
+    assert.ok(ground(id, x, y));
+    assert.equal(f.read(), null);
+    assert.equal(f.amount(I().BUCKET_OF_WATER), 1);
+    assert.equal(quest.getStage(f.p), 3);
+    assert.equal(f.p.getAttribute(BITS), 1 << 5);
+    assert.ok(f.messages(from).some((m) => /space/i.test(m)));
+  }
+});
+
+test('the reward with a full pack: the coins fall under the player, once', async (t) => {
+  const f = fixture(t, [2569, 3248, 0]);
+  started(f, 5, 0b11110 | 1);
+  f.give(I().LOBSTER, f.p.getInventory().getFreeSlots());
+  const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  await f.clickNpc(kojo, 1);
+  await f.talk();
+  assert.equal(quest.getStage(f.p), 6);
+  const coins = core.World.getItems().filter((item) => item.getItem().getId() === I().COINS
+    && item.getPosition().getX() === f.at()[0] && item.getPosition().getY() === f.at()[1]);
+  assert.deepEqual(coins.map((item) => item.getItem().getAmount()), [500]);
+  for (const item of coins) core.ItemOnGroundManager.deregister(item);
+});
+
+/** Kojo's three talks that change something, stopped at the line whose continue does it. */
+const KOJO_TALKS = [
+  ['the start', 0, [1], "Well, I'll do my best.", () => {}, (f) => quest.getStage(f.p) === 1 && f.varp(VARP_COGQUEST) === 1],
+  ['the finish', 5, [], 'The townsfolk', () => {}, (f) => quest.getStage(f.p) === 6 && f.amount(I().COINS) === 500],
+  ['the watch', 6, [], 'You can have this one!', (f) => { f.give(I().CHART); f.give(I().SEXTANT); }, (f) => f.amount(I().WATCH) === 1],
+];
+const toLastLine = async (t, [, stage, choices, last, setup], from = [2569, 3248, 0]) => {
+  const f = fixture(t, from);
+  if (stage) started(f, stage, 0b11110 | 1);
+  setup(f);
+  const kojo = f.npc(KOJO(), [2568, 3248, 0]);
+  await f.clickNpc(kojo, 1);
+  await f.talk([...choices], { stop: (line) => String(line[2]).startsWith(last) });
+  assert.ok(String(f.read()?.[2]).startsWith(last));
+  return { f, kojo };
+};
+const nothingHappened = (f, stage) => {
+  assert.equal(quest.getStage(f.p), stage);
+  assert.equal(f.amount(I().COINS), 0);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.FIREMAKING), 0);
+  assert.equal(f.amount(I().WATCH), 0);
+  assert.equal(f.read(), null, 'no line is left up');
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), -1, 'nor its chatbox');
+  assert.equal(f.p.getInterfaceId() > 0, false, 'no scroll');
+};
+for (const talk of KOJO_TALKS) {
+  const [name, stage, choices, , , done] = talk;
+  for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+    test(`Kojo, ${name}: ${label} before the last continue, and nothing happens`, async (t) => {
+      const { f, kojo } = await toLastLine(t, talk);
+      await interrupt(f);
+      f.step(ticks);
+      await f.cont();
+      await f.cont();
+      f.step(2);
+      nothingHappened(f, stage);
+      if (!CLOSES.some(([other]) => other === label)) return;
+      await f.clickNpc(kojo, 1);
+      await f.talk([...choices]);
+      assert.ok(done(f), 'and the talk can be had again');
+    });
+  }
+  test(`Kojo, ${name}: from any side or from his own tile, after a run-up, and with a side tab clicked, it goes through once`, async (t) => {
+    for (const from of [[2569, 3248, 0], [2568, 3248, 0], [2568, 3247, 0], [2571, 3250, 0], [2573, 3250, 0]]) {
+      const { f } = await toLastLine(t, talk, from);
+      await sideTab(f);
+      f.step();
+      const packet = { type: 'dialogue_continue', widgetId: f.p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+      await f.send(packet);
+      await f.send(packet);
+      f.step(2);
+      assert.ok(done(f), `from ${from}`);
+      if (stage === 5) assert.equal(f.p.getSkillManager().getExperience(core.Skill.FIREMAKING), 1000, 'paid once');
+    }
+  });
+}
+
+test('Kojo\'s watch with the chart or the sextant gone in mid-talk, taken away or dropped: no box and no watch', async (t) => {
+  const talk = KOJO_TALKS[2];
+  for (const name of ['CHART', 'SEXTANT']) {
+    const { f } = await toLastLine(t, talk);
+    f.p.getInventory().deleteNumber(I()[name], 1);
+    await f.cont();
+    f.step(2);
+    nothingHappened(f, 6);
+    const { f: g } = await toLastLine(t, talk);
+    await g.send({ type: 'inventory_action', widgetId: 149 << 16, itemId: I()[name], slot: g.slot(I()[name]), option: 'Drop', optionIndex: 5 });
+    g.step(2);
+    await g.cont();
+    g.step(2);
+    assert.equal(g.amount(I()[name]), 0, `${name} dropped`);
+    nothingHappened(g, 6);
+  }
 });
 
 test('the trough again after the poison, and before the quest, does nothing', async (t) => {

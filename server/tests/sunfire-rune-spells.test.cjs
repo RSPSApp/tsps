@@ -58,6 +58,7 @@ function actor(t, runes, { weapon, shield, magicDamage = 0 } = {}) {
   p.setRegistered(true);
   for (const skill of [core.Skill.MAGIC, core.Skill.HITPOINTS, core.Skill.DEFENCE]) p.getSkillManager().setMaxLevel(skill, 99).setCurrentLevel(skill, 99, true);
   p.setSpellbook(core.MagicSpellbook.NORMAL);
+  p.setAutoRetaliate(false); // a punch back would count towards the spell's damage
   for (const [id, amount] of runes) p.getInventory().add(new core.Item(id, amount), false);
   if (weapon) p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
   if (shield) p.getEquipment().setItem(core.Equipment.SHIELD_SLOT, shield);

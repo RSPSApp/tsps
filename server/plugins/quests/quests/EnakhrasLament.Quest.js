@@ -344,6 +344,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [4, HEAD_CAMEL],
   ]);
   const ALL_LIMBS = new Set([LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG]);
+  const LIMB_BITS = new Map([
+    [LEFT_ARM, BIT_LEFT_ARM],
+    [RIGHT_ARM, BIT_RIGHT_ARM],
+    [LEFT_LEG, BIT_LEFT_LEG],
+    [RIGHT_LEG, BIT_RIGHT_LEG],
+  ]);
   const LIMB_NAMES = new Map([
     [LEFT_ARM, "left arm"],
     [RIGHT_ARM, "right arm"],
@@ -544,6 +550,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const HEAD_HANDOVERS = new Set(["Try not to lose it, adventurer.", "This time, try not to drop it."]);
   /** And all he says of it by way of the pedestal: never handed over before, or lost. */
   const HEAD_AT_PEDESTAL = ["Ah, it fell off when", "You didn't get far from here before you mislaid it."];
+  /** And his last words on a limb he has found; like the head, it comes as the talk closes. */
+  const LIMB_HANDOVERS = new Map([
+    ["I suppose I'm useful to have around at these times. I found it when you dropped it around here.", RIGHT_ARM],
+    ["It's lucky for you that I notice these things. Here, you managed to drop it in this room.", LEFT_ARM],
+    ["Here it is.", LEFT_LEG],
+    ["Well, it didn't go far - I found it in here. Take better care of it next time.", RIGHT_LEG],
+  ]);
   const HEAD_APPROVALS = new Set([
     "Hmm. I don't think much of your artistic skills, adventurer, but it's a passable likeness.",
     "Hmm. You're not a particularly good sculptor, adventurer, but it's at least recognisable.",
@@ -805,15 +818,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   /** A limb already cut from the statue but no longer carried can be handed back by Lazim. */
   function hasLostLimb(player) {
-    for (const [itemId, bit] of [
-      [LEFT_ARM, BIT_LEFT_ARM],
-      [RIGHT_ARM, BIT_RIGHT_ARM],
-      [LEFT_LEG, BIT_LEFT_LEG],
-      [RIGHT_LEG, BIT_RIGHT_LEG],
-    ]) {
-      if (hasBit(player, bit) && !has(player, itemId) && !bankHas(player, itemId)) return true;
-    }
-    return false;
+    return [...ALL_LIMBS].some((itemId) => isLimbLost(player, itemId));
+  }
+
+  /** Cut from the statue, in no lock yet, and neither carried nor banked. */
+  function isLimbLost(player, itemId) {
+    const door = [...LIMB_DOORS.values()].find((entry) => entry.item === itemId);
+    return hasBit(player, LIMB_BITS.get(itemId)) && !hasBit(player, door.bit) && !has(player, itemId) && !bankHas(player, itemId);
   }
 
   function hasOriginalHead(player) {
@@ -984,7 +995,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
           ? "middle-floor-of-enakhra-s-temple-talking-to-lazim-after-trying-to-use-the-statue-s-head-on-the-pedestal"
           : "middle-floor-of-enakhra-s-temple-talking-to-lazim-after-going-upstairs";
       }
-      if (stage >= STAGE_DOORS_OPEN) return "bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-losing-the-stone-limbs";
       if (stage >= STAGE_TEMPLE_BRIEFED) {
         // The lost-limb variant is the only one with the four return conditions.
         if (hasLostLimb(player)) return "bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-losing-the-stone-limbs";
@@ -1116,10 +1126,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         return owed;
       }
       // Lost limbs (bottom floor).
-      if (stepId === "JtVWqW") return recoverLimb(player, RIGHT_ARM, BIT_RIGHT_ARM);
-      if (stepId === "Ucblpq") return recoverLimb(player, LEFT_ARM, BIT_LEFT_ARM);
-      if (stepId === "RF36nt") return recoverLimb(player, LEFT_LEG, BIT_LEFT_LEG);
-      if (stepId === "5cAG8a") return recoverLimb(player, RIGHT_LEG, BIT_RIGHT_LEG);
+      if (stepId === "JtVWqW") return isLimbLost(player, RIGHT_ARM);
+      if (stepId === "Ucblpq") return isLimbLost(player, LEFT_ARM);
+      if (stepId === "RF36nt") return isLimbLost(player, LEFT_LEG);
+      if (stepId === "5cAG8a") return isLimbLost(player, RIGHT_LEG);
       // Braziers (played from item-on-object with a transient context).
       if (BRAZIER_CONDITION_IDS.has(stepId)) return brazierContext.get(player)?.conditionId === stepId;
       if (BRAZIER_INVESTIGATE_IDS.has(stepId)) return brazierContext.get(player)?.investigateId === stepId;
@@ -1164,14 +1174,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
 
     return null;
-  }
-
-  /** Answer a lost-limb condition and hand the limb back when it applies. */
-  function recoverLimb(player, limbId, bit) {
-    if (has(player, limbId) || bankHas(player, limbId)) return false;
-    if (!hasBit(player, bit)) return false;
-    if (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(limbId, 1);
-    return true;
   }
 
   // ==========================================================================
@@ -1345,6 +1347,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         }
       };
     }
+    const limb = LIMB_HANDOVERS.get(request.text);
+    if (limb !== undefined) request.after = () => { if (isLimbLost(request.player, limb)) give(request.player, limb, 1); };
     // Asked by way of the pedestal, one line is all he says, so the head comes with it.
     const atPedestal = askedAtPedestal.has(request.player) && HEAD_AT_PEDESTAL.some((words) => request.text.startsWith(words));
     if (!atPedestal) askedAtPedestal.delete(request.player);

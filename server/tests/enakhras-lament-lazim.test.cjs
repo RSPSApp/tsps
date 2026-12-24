@@ -100,6 +100,7 @@ test('one who leaves before his last word, or has no room, can ask again; a limb
   await ask(f);
   assert.deepEqual([heads(f), sent(f, HANDED)], [1, 1]);
 });
+
 test('asked about the pedestal upstairs he gives the head with his one line, and not before it', async (t) => {
   const PEDESTAL = "Can you help me with this pedestal I've found?";
   const f = h.actor(t, { stage: 14, at: IN_TEMPLE, attributes: { [MADE]: 1 } });
@@ -125,3 +126,34 @@ test('asked about the pedestal upstairs he gives the head with his one line, and
   assert.deepEqual([heads(other), other.said.at(-1).text], [1, 'Try not to lose it, adventurer.']);
 });
 
+test('a limb lost before its lock is opened comes back with his last word on it, once, and not without room', async (t) => {
+  const I = h.core.ItemIdentifiers, BITS = 'quest.enakhras_lament.bits', ALL_CUT = 15;
+  const LIMBS = [[I.STONE_LEFT_ARM, 1 << 9], [I.STONE_RIGHT_ARM, 1 << 11], [I.STONE_LEFT_LEG, 1 << 10], [I.STONE_RIGHT_LEG, 1 << 8]];
+  for (const [limb, lock] of LIMBS) {
+    const start = (bits = ALL_CUT) => {
+      const f = h.actor(t, { stage: 12, at: IN_TEMPLE, attributes: { [BITS]: bits, [MADE]: 1 } });
+      f.player.getInventory().adds(HEAD, 1);
+      for (const [other] of LIMBS) if (other !== limb) f.player.getInventory().adds(other, 1);
+      return f;
+    };
+    const carried = (f) => f.player.getInventory().getAmount(limb);
+    const talk = (f) => h.converse(f, () => h.talk(f, fallen()));
+    const f = start();
+    f.player.getInventory().adds(I.SANDSTONE_1KG_, 24);
+    await talk(f);
+    assert.equal(carried(f), 0, 'a full pack');
+    f.player.getInventory().deleteNumber(I.SANDSTONE_1KG_, 24);
+    await h.talk(f, fallen());
+    for (let i = 0; i < 6 && h.shown(f); i++) { assert.equal(carried(f), 0, h.shown(f).text); await h.continueLine(f); }
+    assert.equal(carried(f), 1);
+    await talk(f);
+    assert.equal(carried(f), 1, 'once');
+    f.player.getInventory().deleteNumber(limb, 1);
+    f.player.getBank(0).add(new h.core.Item(limb, 1), false);
+    await talk(f);
+    assert.equal(carried(f), 0, 'banked');
+    const used = start(ALL_CUT | lock);
+    await talk(used);
+    assert.equal(carried(used), 0, 'in its lock');
+  }
+});

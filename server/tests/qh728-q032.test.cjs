@@ -753,6 +753,8 @@ test('lost statue limb is handed back by Lazim before the doors are finished', (
     'the lost-limb recovery menu is reachable before all four doors are open',
   );
   assert.equal(h.condition('JtVWqW', N.LAZIM), true);
+  assert.equal(h.inventory.get(I.STONE_RIGHT_ARM) ?? 0, 0, 'asking gives nothing yet');
+  h.line(N.LAZIM, "I suppose I'm useful to have around at these times. I found it when you dropped it around here.");
   assert.equal(h.inventory.get(I.STONE_RIGHT_ARM), 1);
 });
 

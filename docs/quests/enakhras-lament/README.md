@@ -71,6 +71,8 @@ prayer is on no public recording read.
 
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
+**A limb lost** before its lock is opened comes back with Lazim's last word on it, if there is room and it is not in the bank. The words are the Wiki's; no recording shows it.
+
 **The Camulet's charges** go to varbit 1574: 4 as Akthanakos gives it (545344de 4304, 7471478c 5403) and 7 once they are unlimited (3021, 5709).
 
 **After the quest** (rsprox.net 3021, rev 231): Lazim's first talk repeats until he says "Then you won't be learning any of my spells." (1573 = 1; 3857 and 4117). A lost Camulet comes back with an item box (4633). He examines the Camulet in a box (4807), and one million coins go as he augments it, with 1574 = 7 and sounds 327 and 3271 (5709). "Sure, sign me up!" is on no public recording read; it is taken to end the first talk at the same place. Pentyn asks for nothing more once the quest is complete, and offers no menu (7972-7978).

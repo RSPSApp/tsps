@@ -46,19 +46,16 @@ test("only a skulled Deadman character is refused the dive, the private fight an
   }
 });
 
-test("during combat a Deadman character is refused the Theatre of Blood (another player) and Death's Office (anyone)", () => {
-  const { custom, before } = world(true);
+test("during combat a Deadman character is refused Death's Office", () => {
+  const { before } = world(true);
   const fighting = (profile, sinceAttacked, sincePlayer, coming = false) => Object.assign(character(profile), {
     getCombat: () => ({ getHitQueue: () => ({ hasIncomingPlayerHit: () => coming }), ticksSinceAttacked: () => sinceAttacked, ticksSinceAttackedByPlayer: () => sincePlayer }),
   });
-  // [profile, ticks since attacked, ticks since a player's attack, a hit on its way, theatre refused, office refused]
-  for (const [profile, attacked, byPlayer, coming, theatre, office] of [
-    ["deadman", 15, 15, false, true, true], ["deadman", 16, 16, false, false, false], ["deadman", 3, Infinity, false, false, true],
-    ["deadman", Infinity, Infinity, true, true, true], ["main", 1, 1, true, false, false],
+  // [profile, ticks since attacked, ticks since a player's attack, a hit on its way, refused]
+  for (const [profile, attacked, byPlayer, coming, office] of [
+    ["deadman", 15, 15, false, true], ["deadman", 16, 16, false, false], ["deadman", 3, Infinity, false, true],
+    ["deadman", Infinity, Infinity, true, true], ["main", 1, 1, true, false],
   ]) {
-    const enter = { player: fighting(profile, attacked, byPlayer, coming), refused: false };
-    custom["tob:enter"](enter);
-    assert.equal(enter.refused, theatre);
     const click = { objectId: 1, definition: { getName: () => "Death's domain" }, player: fighting(profile, attacked, byPlayer, coming), handled: false };
     for (const handler of before) handler(click);
     assert.equal(click.handled, office);

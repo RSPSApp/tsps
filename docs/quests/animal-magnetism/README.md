@@ -126,7 +126,6 @@ None: where the Wiki states a value the capture agrees with it.
 
 - Ava's "Can I have more locator orbs, please?" is Dragon Slayer II's and is not offered from her page; the
   cannonball question is offered after Pandemonium only (Wiki, Transcript:Ava).
-- The quest rating prompt in the chatbox beside the completion scroll (t3582): no quest sends it here.
 - Bird nests from undead trees (Wiki, Undead tree: about 1/268 a chop).
 - Read on the translated notes: the Wiki lists Destroy only and no recording uses it.
 

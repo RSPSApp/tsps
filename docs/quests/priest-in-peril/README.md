@@ -43,9 +43,7 @@ Newest first.
   - The last question is "Is there anything else I can do to help you out?" (cd06b7e1 tick 2268, f1af1a45 tick 1989).
     What it leads to is in no public recording read, so it still ends the talk.
   - Live's completion tick has more, shared by every quest and not sent here (fe1eb0e6 2174, f1af1a45 1884, cd06b7e1 2204,
-    e17eda3c 10339, ff298b27 20010): the silence track (147) before the jingle, clientscripts 5931 `[4499, 0]` and 4871
-    `[0]`, the recent-quest varps 6230 to 6239, the rating prompt (interface 983) and a full refill of the run energy
-    (cd06b7e1: 5563 at 2203, 10000 at 2204).
+    e17eda3c 10339, ff298b27 20010): clientscript 4871 `[0]` and the recent-quest varps 6230 to 6238.
 
   **Ours:** closing the scroll by walking off, a teleport or death leaves the rest of the talk for the next click on
   Drezel, where f1af1a45 (tick 1894) also picks it up. Using the very last essence on him is inferred from the others.

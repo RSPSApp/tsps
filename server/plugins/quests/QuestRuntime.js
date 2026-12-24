@@ -96,6 +96,8 @@ const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
 const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { openRating, registerRating, RATING_BUTTONS } = require("./Rating.QuestRuntime");
+const { restoreAtCompletion } = require("./Completion.QuestRuntime");
 const quests = [];
 const sentQuestEvents = new WeakMap();
 const openBooks = new WeakMap();
@@ -523,6 +525,30 @@ const pendingCompletedScrolls = new WeakMap();
 const preparingCompletionScrolls = new WeakSet();
 /** The cycle a player closed their completion scroll by its button, until its IF_CLOSE is in. */
 const scrollButtonCloses = new WeakMap();
+/** What a quest does once its completion scroll is closed ({ run, asked }: whether the player closed it). */
+const afterScrolls = new WeakMap();
+
+/**
+ * Runs `run` as the player closes the completion scroll that is opening: by its button, the rating box's or Escape. One
+ * who walks off, teleports, dies or logs out instead misses it.
+ */
+function afterCompletionScroll(player, run) {
+  afterScrolls.set(player, { run, asked: false });
+}
+
+function askScrollClosed({ player }) {
+  const after = afterScrolls.get(player);
+  if (after && player.getInterfaceId?.() === COMPLETED_GROUP) after.asked = true;
+}
+
+function completionScrollClosed({ player, interfaceId }) {
+  if (interfaceId !== COMPLETED_GROUP) return;
+  const after = afterScrolls.get(player);
+  afterScrolls.delete(player);
+  if (after?.asked) player.getPacketSender().afterInterfaceRemoval(() => {
+    if (player.isRegistered() && !player.isDyingReturn() && player.getInterfaceId() < 0) after.run();
+  });
+}
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -566,6 +592,7 @@ function openCompletedScroll(player, quest, questPoints) {
   for (let i = 0; i < COMPLETED_LINE_COUNT; i++) {
     setText((COMPLETED_GROUP << 16) | (COMPLETED_FIRST_LINE_CHILD + i), lines[i] ?? "");
   }
+  openRating(player, quest, coreApi?.CacheDefinitions);
 }
 
 /**
@@ -659,7 +686,7 @@ function holdLevelUpForCompletionScroll(request) {
 /**
  * The scroll's button also sends IF_CLOSE. Live's client sends that first (rsprox 243/1003231 t1309); the web client
  * defers if_close to the end of the script, so it comes after the button, when the conversation the scroll held back may
- * already be up. That close was the scroll's, not the conversation's.
+ * already be up. That close was the scroll's, not the conversation's or the menu's.
  */
 function keepTalkAfterScroll(event) {
   const { player } = event;
@@ -667,7 +694,7 @@ function keepTalkAfterScroll(event) {
   if (cycle === undefined) return;
   scrollButtonCloses.delete(player);
   if (coreApi.World.getProcessCycle() - cycle <= 1 && player.getInterfaceId?.() !== COMPLETED_GROUP
-    && player.getDialogueManager?.()?.isActive?.()) event.handled = true;
+    && chatboxOpen(player)) event.handled = true;
 }
 
 /**
@@ -748,6 +775,17 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
+/** The completion scroll's Close button, and the rating box's, which closes both. */
+function closeScroll(event) {
+  // IF_CLOSE can arrive a turn before the scroll's own button. A resumed
+  // conversation or menu now owns the chatbox and must not be closed by that late button.
+  if (event.player.getInterfaceId?.() !== COMPLETED_GROUP && chatboxOpen(event.player)) return;
+  if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollButtonCloses.set(event.player, coreApi.World.getProcessCycle());
+  askScrollClosed(event);
+  event.player.getPacketSender().sendInterfaceRemoval();
+  widgetsApi.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
+}
+
 function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
@@ -778,19 +816,16 @@ function registerQuestWidgets(api) {
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
   // Completion scroll close. A quest with something to say once the scroll is gone (Lady
   // Shauna's last line) listens for quest:completed-scroll-closed.
-  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
-    // IF_CLOSE can arrive a turn before the scroll's own button. A resumed
-    // conversation now owns the chatbox and must not be closed by that late button.
-    if (event.player.getInterfaceId?.() !== COMPLETED_GROUP && event.player.getDialogueManager?.()?.isActive?.()) return;
-    if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollButtonCloses.set(event.player, coreApi.World.getProcessCycle());
-    event.player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
-  });
+  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], closeScroll);
+  api.onInterfaceActionButton(RATING_BUTTONS, closeScroll);
+  registerRating(api);
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
   api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
   api.onCustomEvent("interface:close", keepTalkAfterScroll);
+  api.onCustomEvent("interface:close", askScrollClosed);
+  api.onCustomEvent("interface:closed", completionScrollClosed);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
@@ -1141,7 +1176,10 @@ function registerQuest(api, def) {
      */
     announceCompletion(player, options = {}) {
       const points = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
-      if (options.scroll !== false) player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+      if (options.scroll !== false) {
+        restoreAtCompletion(api, player);
+        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+      }
       if (options.announce !== false) {
         player.sendMessage(`Congratulations, you've completed a quest: ${questLink(player, def.name)}`);
       }
@@ -1340,4 +1378,6 @@ module.exports = {
   startTranscript,
   loadTranscripts,
   completionScrollKey,
+  afterCompletionScroll,
+  restoreAtCompletion,
 };

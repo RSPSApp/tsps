@@ -66,7 +66,7 @@ Ticks are the capture's.
 - **The end** (11537-11566): "I have replaced all the cogs!", Kojo's two lines; as the second is continued
   varp 10 5 -> 8, "Congratulations, you've completed a quest: Clock Tower", jingle 152 and the scroll:
   "You have completed Clock Tower!", the black cog at 78,125, "1 Quest Point", "1,000 Firemaking XP",
-  "500 Coins". Closing it opens the quest rating box (983), which tsps does not have yet.
+  "500 Coins". Closing it opens the quest rating box (983); since revision 243 that opens with the scroll ([quest completion](../../quest-completion.md)).
 
 ## The watch (capture 2597)
 
@@ -106,7 +106,7 @@ Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) s
 - **fixed** Open on the rat cage gate (37) bypassed the lever and left lever and gate out of step; the
   quest owns the gate now (feat/quest-clock-tower).
 - **open** The Firemaking level-up from the reward is sent with the scroll; live sends it after the scroll
-  and the quest rating box (983, not in tsps) are closed.
+  and the quest rating box (983) are closed.
 - **fixed** An earlier attempt stopped at stage 3; cog handling, shared lever, trough scope and white-ladder surface exit were then fixed.
 
 ## Runs

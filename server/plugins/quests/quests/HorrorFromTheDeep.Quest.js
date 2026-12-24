@@ -1014,9 +1014,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         // lines. Capture tick 2396: the real basement south of the wall, and the hint arrow goes.
         owner.moveTo(COMPLETION_LANDING);
         owner.getPacketSender().sendEntityHintRemoval();
-        // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines.
-        require("../QuestRuntime").startTranscript(api, owner, JOSSIK_DUNGEON_ID, PAGE, MOTHER_KILLED_VARIANT,
-          (steps) => steps.filter((step) => step.type !== "action"));
+        // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines, which
+        // come as the scroll closes (rsprox.com bddf481588aa420ea6249abd7f2f843b tick 2614).
+        const { afterCompletionScroll, startTranscript } = require("../QuestRuntime");
+        afterCompletionScroll(owner, () => startTranscript(api, owner, JOSSIK_DUNGEON_ID, PAGE, MOTHER_KILLED_VARIANT,
+          (steps) => steps.filter((step) => step.type !== "action")));
       }
       return;
     }

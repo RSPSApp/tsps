@@ -96,7 +96,6 @@ osrsreboxed-db#192 and #194.
   journal on an account that has finished the quest shows every step struck through; one part-way shows the current step.
 - The brew refused before the history of Iban is opened is the Wiki's ("You have no reason to do that."); opening it
   is enough, no page has to be turned (t4459).
-- The quest rating interface after the completion scroll (not implemented server-wide).
 - Kamen's overhead "Hic!" cadence (t5176, no trigger source).
 - The quest-tracking varps (last started/completed quest ids) are not sent by the quest runtime for any quest.
 - Logging out in the first 2 ticks of a lair-bridge fall skips the fall's damage.

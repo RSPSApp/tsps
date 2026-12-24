@@ -6758,7 +6758,7 @@
                   "The journal's text at each stage: not compared.",
                   "King Lathas does not ask a player who has left, died or begun a teleport: our choice.",
                   "The Combat Training Camp's guards still refuse a player who has finished the quest, on their own page; which guard says what is not on the Wiki and in no public recording found.",
-                  "With the reward live also silences the song (147), fills the run energy, pulses varp 456, sends scripts 5931 and 4871 and the recent-quests varps (6230 to 6238), and opens the rating prompt (interface 983, varp 6239), in 2a4e4f8b and 74938f9a only after his last line; not sent by this quest on main."
+                  "With the reward live also sends script 4871 and the recent-quests varps (6230 to 6238); not sent by this quest on main. In 2a4e4f8b and 74938f9a the rating prompt (interface 983) opens only after his last line; on main it opens with the scroll."
                 ],
                 "notes": "Now as recorded in all six (#10170): the scroll shows the distillator at zoom 400 and 71,128, live's four lines and jingle 152 (3dbbd0ed t1955), and King Lathas asks \"Do you need anything else adventurer?\" once it is closed (t1957)."
               }
@@ -7402,7 +7402,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the scroll in a6d13949, fdc9b203 and 580bbfa5, and later in 5c8ae8c8 (t2131) and 80acaac9 (t4271); main does not send it.",
                   "The reward with a full inventory, and lost memoirs or lamps: no public recording found."
                 ],
                 "notes": "The scroll shows the quill at zoom 400 and 78,128 and plays jingle 152, as all six recordings (#9737). The journal at 6 has live's own text (68af9cfd t5394; #9764).",
@@ -8395,7 +8394,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On the scroll's tick live also fills the run energy, runs script 5931 with struct 4499, sets varp 6239 to 23 (revision 243) and opens the quest rating prompt (interface 983), in 8fd9be94 and 105a3ef2 a little later and in 3fcb0403 not at all. Main does none of these.",
                   "The quest journal: no public recording opens it. Main's has the five lines Quest Helper compares; its other words are ours (#9759).",
                   "A completion with a full inventory: no public recording found."
                 ],
@@ -9993,7 +9991,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
                 ],
                 "notes": "Now as recorded: after a walk up to the workbench the shield comes three ticks after the hammering starts, and the scroll shows it at zoom 400 and 78,128 (#9725: 6e2a6d89 t893-t896, f1b34443 t1386-t1389, c6dc7c40 t2219-t2222, 6b75afd3 t13675-t13678)."
@@ -11486,7 +11483,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live fills the run energy (not seen in 734ba552), silences the music (song 147), runs script 5931 with struct 4499 and opens the quest rating prompt with the scroll or after it; main does none of these.",
                   "Live raises the quest points (varp 101) with the scroll; main nine ticks earlier, with the kitten.",
                   "The journal: no public rsprox.com recording opens it.",
                   "A full inventory at the reward: no public recording found."
@@ -12187,7 +12183,7 @@
                   }
                 ],
                 "uncovered": [
-                  "With the reward live also silences the song (147), fills the run energy and sends script 5931, varps 456, 6237 and 6238 and the rating prompt (interface 983); not sent by this quest on main.",
+                  "With the reward live also sends varps 6237 and 6238 (the last completed quests); not sent by this quest on main.",
                   "The journal at any stage: no public recording found."
                 ],
                 "notes": "Now as recorded (#9943): both scrolls show the sewer valve (item 25127) at zoom 400 and 78,128, with jingle 152 for the quest and 89 for Ceril's mock one, and live's reward lines (27244c35 t6299, t6452; d4cf049a t2510)."
@@ -12863,7 +12859,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found.",
                   "Live silences the music (song 147) before the jingle; main restarts the area's track. Live's busy varbit in Trufitus' talks is not sent on main."
                 ],
@@ -13666,7 +13661,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "A full inventory at completion and later parties: no public recording found.",
                   "Live turns busy on before the party starts (29dea326 t979); main does not. How far the monks' walk to the party reaches is inferred.",
                   "The journal before the start: no public recording found."
@@ -14957,7 +14951,7 @@
                 "uncovered": [
                   "The quest journal, and a second teleport scroll: no public recording found.",
                   "Dropping Edmond's last line for a player more than 15 tiles away, dead or teleporting is our choice.",
-                  "With the reward live also silences the song (147), fills the run energy, pulses varp 456, sends scripts 5931 and 4871 and, on revisions 242 and 243, the recent-quests varps, and on revision 243 the rating prompt (interface 983); not sent by this quest on main."
+                  "With the reward live also sends script 4871 and, on revisions 242 and 243, the recent-quests varps; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded (#9987): the quest scroll comes with the reward, with the mask at zoom 400 and 77,128 and jingle 153 (4d03aefa t1473, and the other five), and Edmond speaks his last line once nothing is open (4d03aefa t1476; after the teleport scroll's box in ff5de9ca t1537). The Ardougne teleport scroll is memorised in an item box with sound 1374 (4d03aefa t1491)."
               }
@@ -15458,7 +15452,7 @@
                 ],
                 "uncovered": [
                   "Spria's offer of a task follows the scroll in 554f05c8 (t1427), the only recording that shows it; that everyone without a task gets it there is inferred.",
-                  "On main the quest rating prompt (interface 983), the pause in the music (song 147), script 5931 (not in 554f05c8) and varp 2748's bits 2048 and 4096 are not sent.",
+                  "On main varp 2748's bits 2048 and 4096 are not sent.",
                   "The quest journal at any step: no public recording found."
                 ],
                 "notes": "The scroll opens as Spria's last line is continued, with the Sourhog's foot at zoom 400 and 78,128, live's four lines and jingle 152, and fills the run energy (f63dde96 t7423, 657b8621 t1172, 554f05c8 t1414, c5626bac t6407, 1c2f1fe1 t5900; #9870).",
@@ -15992,7 +15986,7 @@
                 "uncovered": [
                   "The journal's text rests on one recording on revision 241, before live's update of early November. Before the start and at the steps it does not open (Drezel met without the golden key, the cell unlocked without murky water, the coffin sealed but not reported) no public recording was found; the current step's text there is our own.",
                   "In that recording opening the journal also completes a quest whose talk was broken off after the last essence (b63de824 t1994); on main the player talks to Drezel.",
-                  "Live also opens the rating prompt (interface 983), silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps (6230 to 6239) and fills the run energy; not sent by this quest on main."
+                  "Live also sends script 4871 and the recent-quests varps (6230 to 6238); not sent by this quest on main."
                 ],
                 "notes": "Now as recorded (#9877): the scroll opens as the quest completes, with its four lines, the dagger and jingle 153, and the talk goes on when it closes (fe1eb0e6 t2174-t2176, f1af1a45 t1884-t1891). The journal has live's words, struck-through story and line breaks at the twelve steps b63de824 shows (t275-t2026)."
               }
@@ -17109,7 +17103,6 @@
                   }
                 ],
                 "uncovered": [
-                  "The quest rating prompt (interface 983) is not sent on main by any quest.",
                   "The journal and a completion with a full inventory: no public recording found."
                 ],
                 "notes": "The scroll plays jingle 154 and shows the orange at zoom 400, at 78,128, over live's four lines (#9803; four recordings).",
@@ -17818,7 +17811,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
                 ],
                 "notes": "The reward is now paid on continuing the 3,000 coins line (157fad2b t297)."
@@ -19036,7 +19028,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: not opened in any public recording read."
                 ],
                 "notes": "The scroll now shows the accumulator at zoom 400 and 78,128, below 50 Ranged too, as in all four recordings."
@@ -19749,7 +19740,7 @@
                 ],
                 "uncovered": [
                   "All six close the scroll with its button or the rating prompt's. Closed another way, or more than ten tiles from him, main has Lord Trobin ask nothing: ours.",
-                  "On the scroll's tick live also opens the quest rating prompt (interface 983; not in f9557f42), fills the run energy, silences the music (147) and sends varps 6230 to 6234, 6237 and 6238; main does none of these.",
+                  "On the scroll's tick live also sends varps 6230 to 6234, 6237 and 6238; main does not.",
                   "The journal, a full inventory and a lost page: no public recording found."
                 ],
                 "notes": "The scroll's five lines, object 22778 at zoom 400 and 78,128, jingle 153 and varbit 7857 are the recorded ones, and Lord Trobin's \"Now, can I help you further?\" comes as the scroll closes, then his menu (c8df92f4 t1927, t1930; 521d9861 t1877, t1880). All #9878; six recordings.",
@@ -20503,7 +20494,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Live also fills the run energy, silences the song (147), sends the recently completed quests, moves varp 456 to -50 and back and, in five of the six, opens the rating prompt (interface 983, varp 6239); not sent by this quest on main.",
+                  "Live also sends the recently completed quests; not sent by this quest on main.",
                   "The journal at each step: no public recording found."
                 ],
                 "notes": "Now as recorded in all six (#10106): the scroll has the ogre bow at zoom 400 and 78,128 and jingle 154 (02541b7d t1629)."
@@ -22571,7 +22562,7 @@
                 ],
                 "uncovered": [
                   "The journal's words follow a recording that is not public, at steps 3 and 7 only; no public recording of the opened journal was read for this audit.",
-                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, fills the run energy, opens the quest rating prompt (interface 983, varp 6239) and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
+                  "At the end live also sends script 4871 and the recent-quests varps and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already. Since 2026-12-24 jingle 152 plays with it, as on the same ticks."
               }
@@ -23283,7 +23274,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the scroll, sets varbit 2514 to 28, fills the run energy (not in 7f956b11) and sends the recent-quests varps; not sent by this quest on main.",
+                  "With the scroll live sets varbit 2514 to 28 and sends the recent-quests varps; not sent by this quest on main.",
                   "The quest journal's text was not compared: it is not opened in the parts of the recordings read."
                 ],
                 "notes": "The rewards were as recorded already. Now too (#9983): the scroll shows the indigo pentagon at zoom 400 and 78,128 with live's reward lines and jingle 152 (dcbee996 t2729), and the King's seed comes in an item box and is handed over with the scroll (t2718, t2729)."
@@ -23798,7 +23789,7 @@
                 ],
                 "uncovered": [
                   "The journal before the quest is started: no public recording.",
-                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, fills the run energy and opens the quest rating prompt (interface 983, varp 6239) (39e3bdf7 t408); not sent by this quest on main."
+                  "At the end live also sends script 4871 and the recent-quests varps (39e3bdf7 t408); not sent by this quest on main."
                 ],
                 "notes": "Now as recorded in all four (#10126): the scroll shows the Queen's secateurs at zoom 400 and 78,128 with jingle 154 (39e3bdf7 t408, b85fec74 t3247, e0026b10 t3643, cb8f268e t11083). The journal's text was as recorded already."
               }
@@ -24770,7 +24761,7 @@
                   "The journal's lines are our own; no public recording opens it.",
                   "With a full inventory the page and the coins fall to the floor on main; no public recording found.",
                   "What follows when the scroll is left other than by its button is our choice: her line after a walk, no talk after a teleport or a death.",
-                  "With the reward live also sends the recent-quests varps, varp 4512 (up by the 6,000 coins) and scripts 5931 and 4871, pulses varp 456, silences the song (147), fills the run energy and, in the two runs of revision 243, opens the quest rating prompt (interface 983); not sent by this quest on main."
+                  "With the reward live also sends the recent-quests varps, varp 4512 (up by the 6,000 coins) and script 4871; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded (#10142): the scroll shows Dinh's Hammer at zoom 400 and 78,128 with jingle 154 (7880cf74 t1961, cbed7c4d t2202, f99671c5 t3065, 1782b288 t29906). Its lines and the reward were as recorded already. A lost memoir page is given back by Lady Lovakengj (#10142), from the Wiki."
               }
@@ -26146,7 +26137,7 @@
                 ],
                 "uncovered": [
                   "In the inspection live also hides object menus, closes the XP drops and shortens the draw distance; not on main. In 157fad2b it ends two ticks later than in the other seven.",
-                  "At the completion live also silences the area's music (147) and, in the seven newer recordings, fills the run energy; it sends the recent-quests varps in the six of revisions 242 and 243 and the rating prompt (interface 983) in four. Not sent by this quest on main.",
+                  "At the completion live also sends the recent-quests varps in the six recordings of revisions 242 and 243. Not sent by this quest on main.",
                   "The journal and a completion with a full inventory: no public recording found."
                 ],
                 "notes": "Now as recorded in all eight (#9962, on top of #9801's side tabs): in Gordon's inspection the minimap and the NPC and ground item menus go two ticks in and come back as the player leaves, and an empty box covers the chat (f51d3912 t1346-t1370); the scroll has the mounted head at zoom 400 and 78,128, \"Kebos Tannery Access\" and jingle 154 (f51d3912 t1370, rsprox.net 1692 t1664)."
@@ -27184,7 +27175,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the scroll in 3c2b27ed, e8be9229 and 84756ca9, and fills the run energy and runs script 5931 with struct 4499; main does none of these.",
                   "The quest journal's text on main was not compared: it is not opened in the parts of the five recordings read."
                 ],
                 "notes": "The scroll's rows and the rewards are as recorded on main, and since #9817 the Daconia rock's zoom (400) and place (78,128) and jingle 153 too (6f2576e1 t12894, 9fc75a7e t4936, 3c2b27ed t8218, e8be9229 t3554, 84756ca9 t4938)."
@@ -28754,7 +28744,6 @@
                 ],
                 "uncovered": [
                   "Live completes the quest once the client has loaded, one to three ticks after the landing; on main it is always one tick.",
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal before the start: no public recording found; its text on main is our own."
                 ],
                 "notes": "Now as recorded: the scroll's rows, jingle 153 and the staff at zoom 400 and 78,128 (577cff7c t2688). The journal now has live's text from the start to completion (f4478f73)."
@@ -29798,7 +29787,7 @@
                   }
                 ],
                 "uncovered": [
-                  "The recent-quests varps, varp 456's pulse, the rating prompt (interface 983), song 147 and script 5931 are not sent by this quest on main.",
+                  "The recent-quests varps are not sent by this quest on main.",
                   "The journal opened at each step: no public recording was read."
                 ],
                 "notes": "Now as recorded in all four (#10109): the scroll shows Excalibur at zoom 400 and 78,128 with jingle 153 (6334ae12 t1549)."
@@ -30245,7 +30234,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Not sent at completion: the full run energy, varp 456, the area music going silent (song 147), scripts 4871 and 5931, the recent-quests varps (6230 to 6239), and the chat box with the quest's name that opens with the scroll (interface 983, script 917; a9ef9779 t1175).",
+                  "Not sent at completion: script 4871 and the recent-quests varps (6230 to 6238; a9ef9779 t1175).",
                   "The journal was not compared: no public recording found opens it."
                 ],
                 "notes": "As recorded: the bearhead at zoom 400 and 78,128, the reward lines and jingle 166, two ticks after the rocks are placed."
@@ -30861,7 +30850,7 @@
                 ],
                 "uncovered": [
                   "The journal's pages at stages 15, 45, 70 without a sickle and 80, and with one offering laid without the other: no public recording found.",
-                  "At the end live also fills the run energy, pulses varp 456, sends scripts 5931 and 4871 and the recent-quests varps, and opens the quest rating; not sent by this quest on main."
+                  "At the end live also sends script 4871 and the recent-quests varps; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded (#10174): the scroll shows the blessed sickle at zoom 400 and 78,128, the quest points and the three experience lines only, and jingle 154 (b63de824 t3851, d3035462 t500)."
               }
@@ -31390,7 +31379,7 @@
                   "Before the rewards he asks a player with a full inventory for free spaces, as the Wiki has it; no public recording found.",
                   "Leaving between the rewards and the last line shows the scroll once nothing else is open, and a death or logout drops it: our choice.",
                   "The journal and the wine: no public recording found.",
-                  "Every completion also opens the rating prompt (interface 983), fills the run energy and sends the recent-quests varps; not sent by this quest on main."
+                  "Every completion also sends the recent-quests varps; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded in all six that finish it (#9918): the stage, points, XP and items, the constellation's first, come with \"By Saradomin's earlobes!\" (6fda120d t1767, 76224f49 t13485), and the message, jingle 152 and the scroll after the last line, with the telescope (4557) at zoom 400 and 78,128 and live's five lines (6fda120d t1773)."
               }
@@ -32144,7 +32133,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal and a reward with a full inventory: no public recording found."
                 ]
               }
@@ -33015,7 +33003,6 @@
                 ],
                 "uncovered": [
                   "Leaving Caroline's talk between the reward and her last line: no public recording found; on main the message, jingle and scroll then come once the talk, window or teleport in the way is over, and a death or a logout drops them.",
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
                 ],
                 "notes": "Now as recorded: the reward comes with \"Thanks!\", the scroll once Caroline's last line is continued (82ae8a2e t915-t920), and the sea slug is at zoom 400 and 78,128."
@@ -33460,7 +33447,7 @@
                 ],
                 "uncovered": [
                   "The journal's words follow a recording that is not public (steps 5, 15, 25, 45, 50, 70 and 80) and are our own at the other steps; no public recording of the opened journal was read for this audit.",
-                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, and opens the quest rating prompt (interface 983, varp 6239); in 9e40ac5d it fills the run energy. Not sent by this quest on main."
+                  "At the end live also sends script 4871 and the recent-quests varps. Not sent by this quest on main."
                 ],
                 "notes": "As recorded on main (#9788): the quest ends as Ulsquire's last line is continued, and the scroll has the key at zoom 400, the points and the two skills only, and jingle 154. Since 2026-12-24 the key is also placed at 78,128, as on the same ticks (ea271680 t407, 9e40ac5d t149)."
               }
@@ -34395,7 +34382,7 @@
                   }
                 ],
                 "uncovered": [
-                  "The quest rating prompt (interface 983), varps 6230-6233, 6237-6239 and 456, scripts 5931, 917 and 4871 and song 147 at the completion (5fbe0e58 t3344) are not sent.",
+                  "Varps 6230-6233, 6237 and 6238 and script 4871 at the completion (5fbe0e58 t3344) are not sent.",
                   "The journal: no public normal-world recording found."
                 ],
                 "notes": "The scroll's preform has its recorded zoom, 400, and place, 78,128.",
@@ -35953,7 +35940,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On the scroll's tick live also opens the quest rating prompt (interface 983), fills the run energy and sends song 147 (silence) before the jingle; main does none of these.",
                   "The journal and a reward with a full inventory: no public recording found."
                 ],
                 "notes": "The rewards, the scroll's model (22366 at zoom 400, 78,128), its four lines and jingle 154 are the recorded ones (#9779; five recordings).",
@@ -37520,7 +37506,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal and the guide book: no public recording found; main's text is not from live."
                 ],
                 "notes": "The scroll's totem now has live's zoom of 400 (2276f7ac t795)."
@@ -37907,7 +37892,6 @@
                   }
                 ],
                 "uncovered": [
-                  "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The quest journal at any stage, and the reward with a full inventory: no public recording found."
                 ],
                 "notes": "The scroll's Trollweiss now has live's zoom and place."
@@ -38395,7 +38379,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On the scroll's tick live also fills the run energy, silences the area's music (song 147) and opens the quest rating prompt (interface 983), three ticks later in 6246aaf5; main does none of these.",
                   "The journal and a completion with a full inventory: no public recording found."
                 ],
                 "notes": "The jingle (152), the talisman's size and place and the three lines are the recorded ones (#9820; four recordings).",
@@ -39533,7 +39516,7 @@
                 ],
                 "uncovered": [
                   "The journal is compared with a public recording at stage 8 only (e5579b81 t1652).",
-                  "At completion live also silences the area's song (147), fills the run energy and sends varp 456, the recent-quests varps (6230 to 6239) and scripts 4871 and 5931; not sent by this quest on main."
+                  "At completion live also sends the recent-quests varps (6230 to 6238) and script 4871; not sent by this quest on main."
                 ],
                 "notes": "Now as recorded in all six (#10133): the scroll's urn is drawn at zoom 400 (885e3d5b t3964, 262164b0 t17856, e5579b81 t2188, 991dc212 t6744, 7540d139 t28231, afe82b45 t6269)."
               }
@@ -40015,7 +39998,7 @@
                 ],
                 "uncovered": [
                   "Quest journal entries at every stage and after completion: no public recording found.",
-                  "Shared completion-tick packets outside this quest's plugin: scripts 5931, 4871, 917 and 2379, silence track 147, run energy refill, varp 456, and the quest rating prompt (varp 6239, interface 983, from late revision 242 e.g. fe9462fb t6322)."
+                  "Shared completion-tick packets outside this quest's plugin: scripts 4871 and 2379."
                 ],
                 "notes": "Completion scroll four reward lines, 1 quest point, 8,000 Runecraft XP, 2,000 Defence XP, beacon ring item 11014 at zoom 400 and position [78, 128], and completion jingle 152 match all eight normal-world rsprox.com recordings (e.g. 3250b988 t17373, 38f9b57f t2419)."
               }

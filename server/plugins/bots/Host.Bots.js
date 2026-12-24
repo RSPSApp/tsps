@@ -407,6 +407,9 @@ function turnHere(entry, nowMs) {
     host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: entry.asPlayer === true && entry.newAccount === true });
     if (!entry.asPlayer) host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
+    // The end of a login, as a player's client gets it (NetworkBuilder.sendPlayerBootstrap): the quests and others send what this account
+    // is to be shown (who stands where, what is open). After the setup, which decides it.
+    host.api.emitCustomEvent?.("player:bootstrap-complete", { player, username: entry.username });
     rememberLoadout(entry);
   }
   if (entry.held) return;

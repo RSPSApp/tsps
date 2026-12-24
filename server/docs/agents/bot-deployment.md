@@ -246,6 +246,7 @@ The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is a **dumb 
 | What a bot carries and its levels at login | the row's `setup`, a kit draw (`rollKit`) | applies the setup it was handed (`setup`) |
 | What happens after a death, a kill or the last of its food | `onDeath`, `onKill`, `onOutOfFood` | puts the loadout back **when asked** (`restoreLoadout`) |
 | Whether a new bot is onboarded (welcome screen, Death's tutorial, designer, Tutorial Island, Ironman choice done) | the `onboarded` setup field, default true for new bots | sets it before login; with `false`, logs a new account in as a new player and a saved one where it left off |
+| What the account is shown once logged in (who stands where for its quests, what is open) | the row's `setup` (`quests`, ...) | logs in, applies the setup, then ends the login as a player's client does (`player:bootstrap-complete`), so everything that listens sends its state for the account as set up |
 | A changed goal for a running script | `params`, live edits | hands the parameters in (`setParams`) |
 | Anything about combat, items, hits, restocking | the plan, or the script as a player | **nothing**: no hook, no refill, no restock |
 

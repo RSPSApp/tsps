@@ -1,5 +1,5 @@
 {
-  "$comment": "Charged untradeable items and the tradeable item each one is without its charges, by ItemIdentifiers name, with the few restyled ones that have no kit to count (Magma and Tanzanite helms, amulet of rancour (s)). The Items Kept on Death screen's risk value counts a listed item as that one (Wiki, Items Kept on Death, chargeable items: \"Dropped to the PKer as the tradeable uncharged item\", a recoloured serpentine helm as the \"uncharged unmodified version\"), and not by its recipe. An ornamented one counts as its plain item and kit (untradeable-components.json, ornament-kits.json), and used Barrows pieces are worked out in Fees.Gravestones.js. Not listed: minigame and beta copies, which share the names.",
+  "$comment": "Charged untradeable items and the tradeable item each one is without its charges, by ItemIdentifiers name, with the few other forms that have no kit to count (Magma and Tanzanite helms, amulet of rancour (s), the uncharged ring of endurance our server gives). The Items Kept on Death screen's risk value counts a listed item as that one (Wiki, Items Kept on Death, chargeable items: \"Dropped to the PKer as the tradeable uncharged item\", a recoloured serpentine helm as the \"uncharged unmodified version\"), and not by its recipe. An ornamented one counts as its plain item and kit (untradeable-components.json, ornament-kits.json), and used Barrows pieces are worked out in Fees.Gravestones.js. Not listed: minigame and beta copies, which share the names.",
   "source": [
     "https://oldschool.runescape.wiki/w/Items_Kept_on_Death"
   ],
@@ -37,6 +37,7 @@
     "PHARAOHS_SCEPTRE_5": "PHARAOHS_SCEPTRE_UNCHARGED_",
     "PHARAOHS_SCEPTRE_7": "PHARAOHS_SCEPTRE_UNCHARGED_",
     "RING_OF_ENDURANCE": "RING_OF_ENDURANCE_UNCHARGED__2",
+    "RING_OF_ENDURANCE_UNCHARGED_": "RING_OF_ENDURANCE_UNCHARGED__2",
     "RING_OF_SUFFERING_R_": "RING_OF_SUFFERING",
     "ROSEWOOD_BLOWPIPE": "ROSEWOOD_BLOWPIPE_EMPTY_",
     "SANGUINESTI_STAFF": "SANGUINESTI_STAFF_UNCHARGED_",

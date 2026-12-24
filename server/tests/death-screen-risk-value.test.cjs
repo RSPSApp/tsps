@@ -100,6 +100,9 @@ test("an ornamented charged weapon counts as its uncharged one and its kit", asy
 test("an ornamented item without a recipe counts as its plain item and kit, and a stack at its own value", async (t) => {
   const claws = price(I.DRAGON_CLAWS) + Fees.riskWorth(I.DRAGON_CLAWS_ORNAMENT_KIT);
   assert.equal((await lose(t, [I.DRAGON_CLAWS_OR_], { playerKill: false })).shown, claws);
+  // Its recipe comes before the broken piece a used Barrows one counts as.
+  const skirt = price(I.AHRIMS_ROBESKIRT) + Fees.riskWorth(I.ECHO_AHRIMS_ORNAMENT_KIT);
+  assert.equal((await lose(t, [I.ECHO_AHRIMS_ROBESKIRT], { playerKill: false })).shown, skirt);
   // The recipe data has the 15 arrowheads and headless arrows of one action, which makes 15 arrows, not one.
   const arrows = 1000 * definitionOf(I.BROAD_ARROWS_2).getValue();
   assert.equal((await lose(t, [[I.BROAD_ARROWS_2, 1000]], { playerKill: false })).shown, arrows);
@@ -134,7 +137,7 @@ test("every item that can be uncharged or emptied counts at least as its tradeab
   for (const [id, definition] of core.ItemDefinition.definitions) {
     const cache = core.CacheDefinitions.getItem(id);
     if (!cache?.name || definition.isNoted()) continue;
-    const options = (cache.inventoryActions ?? []).join("/");
+    const options = (cache.inventoryActions ?? []).filter(Boolean).join("/");
     const emptied = /\b(?:uncharge|unload|pages)\b/i.test(options) || /^(?:wield|wear)\/.*\bempty\b/i.test(options);
     if (definition.isTradeable()) {
       if (EMPTY.test(cache.name) || !empties.has(plain(cache.name))) empties.set(plain(cache.name), id);

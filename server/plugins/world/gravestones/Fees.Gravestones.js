@@ -113,10 +113,11 @@ function partValue(id, seen, risk) {
  */
 function riskParts(id, definition) {
   if (definition.isStackable()) return [];
+  if (TRADEABLE_FORMS.has(id)) return [[TRADEABLE_FORMS.get(id), 1]];
+  if (COMPONENTS[id]) return COMPONENTS[id].components; // first: Echo Ahrim's pieces are Barrows ones with a kit
   const { Barrows } = Common.core();
   const base = Barrows.baseItemId(id);
-  const form = base == null ? TRADEABLE_FORMS.get(id) : Barrows.stageItemId(base, 4);
-  return form == null ? COMPONENTS[id]?.components ?? KIT_PARTS.get(id) ?? [] : [[form, 1]];
+  return base == null ? KIT_PARTS.get(id) ?? [] : [[Barrows.stageItemId(base, 4), 1]];
 }
 
 /**

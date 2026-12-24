@@ -170,6 +170,22 @@ test("crystal shards recharge an inactive halberd, 100 charges each", () => {
   assert.equal(CrystalHalberd.charges(halberd), 300);
 });
 
+test("at exactly 2,500 charges the halberd is its own id, as the bow and shield are, and the used one at any other count", () => {
+  const { CRYSTAL_HALBERD_3: full, CRYSTAL_HALBERD: used, CRYSTAL_HALBERD_INACTIVE_: inactive, CRYSTAL_SHARD } = ItemIds;
+  const sung = item(full), player = createPlayer(sung);
+  cycle = 9;
+  strike(player);
+  assert.deepEqual([sung.getId(), CrystalHalberd.charges(sung)], [used, 2499]);
+  for (const [id, before, shards, after, count] of [
+    [full, undefined, 1, used, 2600], [used, 2400, 1, full, 2500], [inactive, undefined, 25, full, 2500], [used, 2399, 1, used, 2499],
+  ]) {
+    const halberd = item(id), shard = item(CRYSTAL_SHARD, shards);
+    if (before) halberd.setMetaValue("crystal-halberd", { charges: before });
+    CrystalHalberd._test.addShardCharges({ player: createPlayer(null, [shard]), usedItem: shard, usedWithItem: halberd, handled: false });
+    assert.deepEqual([halberd.getId(), CrystalHalberd.charges(halberd)], [after, count], `${id} with ${shards}`);
+  }
+});
+
 test("another item used on the halberd spends no shards", () => {
   const halberd = item(ItemIds.CRYSTAL_HALBERD_INACTIVE_);
   const shard = item(ItemIds.CRYSTAL_SHARD, 3);

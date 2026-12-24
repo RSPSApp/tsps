@@ -54459,7 +54459,8 @@
             "server/tests/quest-helper-rfd.test.cjs",
             "server/plugins/objects/SwampBubbles.plugin.js",
             "server/tests/rfd-skrach-hunt.test.cjs",
-            "server/tests/swamp-bubbles.test.cjs"
+            "server/tests/swamp-bubbles.test.cjs",
+            "server/tests/rfd-awowogei-ape-atoll.test.cjs"
           ],
           "devNotes": [
             "2026-12-24: branch fix/8306-rfd-pirate-pete (#8306) makes the player swim in Pirate Pete's sea to the user's rev 243.1 recording RFD-PiratePete: the swimming stance, walking only, and the side tabs closed until the sea bed or the boat (ticks 588-1590); the anchor climb starts two ticks after the last step (1339-1341). Regression: server/tests/rfd-pirate-pete-swimming.test.cjs. Remaining: underwater bubbles, the cave's deeper overlay, the arrival tint and the door sounds. Existing task statuses are unchanged.",
@@ -54494,7 +54495,8 @@
             "2026-12-24, branch fix/quests-rfd-ask-aris: Quest Helper's Lumbridge Guide and Skrach parts begin with agreeing to help at the frozen guest, which Traiborn and Rantz wait for. Verified by server/tests/quest-helper-rfd.test.cjs and by both talks with Aris on a local server. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-rfd-dave-highlight: Quest Helper's Evil Dave steps list NPC 4806, the Dave in the Edgeville basement, who was not highlighted. Verified by server/tests/quest-helper-rfd.test.cjs; the client highlight was not looked at. Existing task statuses unchanged.",
             "2026-12-24, branch fix/quests-rfd-guide: the Quest Helper guide marks the frozen guests as the objects they are, sends the player to the hot rock cake on Rohak's table, and gives places for the Falador bartender and Rohak. Verified by server/tests/quest-helper-rfd.test.cjs; the Mountain Dwarf part was finished in game with it. Existing task statuses unchanged.",
-            "2026-12-24, branch fix/8310-rfd-skrach (issue #8310): Fycie and Bugs swim their boat in during the Karamja beach scene instead of jumping from spot to spot, with the swimming sound looped as recorded, and Suck on swamp bubbles fills ogre bellows one pair at a time. From the live recording RFD-SkrachUglogwee; verified by server/tests/rfd-skrach-hunt.test.cjs and server/tests/swamp-bubbles.test.cjs. The pause between two pairs is ours. Existing task statuses unchanged."
+            "2026-12-24, branch fix/8310-rfd-skrach (issue #8310): Fycie and Bugs swim their boat in during the Karamja beach scene instead of jumping from spot to spot, with the swimming sound looped as recorded, and Suck on swamp bubbles fills ogre bellows one pair at a time. From the live recording RFD-SkrachUglogwee; verified by server/tests/rfd-skrach-hunt.test.cjs and server/tests/swamp-bubbles.test.cjs. The pause between two pairs is ours. Existing task statuses unchanged.",
+            "2026-12-24, branch fix/8321-rfd-awowogei (#8321): on Ape Atoll the red banana tree bends with the gorilla who pulls it, the wise monkeys answer about the King's favourite dish, eating the stuffed snake asks first, and the Elder Guards and bearded Monkey Guards stand in the way. From local recording 1003229, rsprox.com recording 2004023 and the Wiki; verified by server/tests/rfd-awowogei-ape-atoll.test.cjs and in game. Still open: the reworded dish option after \"Who are you?\" is not recorded. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {

@@ -3,6 +3,8 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const World = require('./helpers/boss-world.cjs');
+const Arclight = require('../plugins/items/Arclight.plugin');
+const CrystalHalberd = require('../plugins/items/CrystalHalberd.plugin');
 
 const CONFIGURE_CHARGES_OP = 9;
 const GROUP_PARAM = 2257;
@@ -216,6 +218,37 @@ test('an Arclight takes the fewest ancient shards that reach the amount: 333 cha
     assert.deepEqual(player.messages, charges >= target ? []
       : [`<col=ff3045>You did not have enough resources to charge your Arclight up to ${target}.`], about);
   }
+});
+
+test('an Arclight costs as many shards by hand as at the bank', async (t) => {
+  for (const from of [1, 999, 1000, 8999, 9000, 9001, 9333, 9334, 9666, 9667, 9999]) {
+    for (let shards = 1; shards <= 7; shards++) {
+      const meta = { arclight: { charges: from, infusion: 7 } };
+      const byHand = World.player(t, [3185, 3436]);
+      const sword = new core.Item(I.ARCLIGHT, 1).setMetaValue('arclight', meta.arclight), shard = new core.Item(I.ANCIENT_SHARD, shards);
+      byHand.getInventory().add(shard, false);
+      Arclight._test.charge({ player: byHand, usedItem: shard, usedWithItem: sword, usedItemId: I.ANCIENT_SHARD, usedWithItemId: I.ARCLIGHT });
+      const atBank = banker(t, I.ARCLIGHT, meta, { ANCIENT_SHARD: shards });
+      atBank.setAttribute('bank-charges:arclight', 10000);
+      await bankOp(atBank, I.ARCLIGHT, 1);
+      assert.deepEqual([Arclight.state(sword), byHand.getInventory().getAmount(I.ANCIENT_SHARD)],
+        [Arclight.state(held(atBank, I.ARCLIGHT)), banked(atBank, 'ANCIENT_SHARD')], `${from} with ${shards}`);
+    }
+  }
+});
+
+test('a sung crystal halberd has the option once a charge is used', async (t) => {
+  const sung = new core.Item(I.CRYSTAL_HALBERD_3, 1);
+  const topUp = async (halberd) => {
+    const player = banker(t, halberd.getId(), { 'crystal-halberd': halberd.getMetaValue('crystal-halberd') }, { CRYSTAL_SHARD: 50 });
+    await bankOp(player, halberd.getId(), CONFIGURE_CHARGES_OP);
+    player.setAttribute('bank-charges:crystal-bow-halberd-shield', 5000);
+    await bankOp(player, halberd.getId(), 1);
+    return [player.prompts.length, CrystalHalberd.charges(held(player, halberd.getId())), banked(player, 'CRYSTAL_SHARD')];
+  };
+  assert.deepEqual(await topUp(sung), [0, 2500, 50], 'the cache gives a new one no option');
+  CrystalHalberd.useCharge(World.player(t, [3185, 3436]), sung);
+  assert.deepEqual(await topUp(sung), [1, 5099, 24]);
 });
 
 test('the three items that take no part of a lot by hand take none from the bank either', async (t) => {

@@ -292,13 +292,16 @@ function restore({ player }) {
   if (isDraining(player)) sendVarbit(player, DRAINING_VARBIT, 1);
 }
 
-/** `woodcutting`: the Woodcutting plugin's helpers (see Woodcutting.plugin.js). */
-function attach(pluginApi, woodcutting) {
-  api = pluginApi;
-  core = pluginApi.core;
-  helpers = woodcutting;
-  pluginApi.persistAttribute(PROGRESS_ATTRIBUTE, 0);
-  pluginApi.persistAttribute(DRAINING_ATTRIBUTE, false);
+/** The player did something else, or left. */
+function interrupted({ player }) {
+  stop(player, false);
+}
+
+function pauseAtLevelUp(event) {
+  pauseForLevelUp(event, sessions, (player) => stop(player, false));
+}
+
+function startTicking() {
   core.TaskManager.submit(new (class EngorgedBloodwoodTask extends core.Task {
     constructor() {
       super(1, null, false);
@@ -307,14 +310,24 @@ function attach(pluginApi, woodcutting) {
       processTick();
     }
   })());
+}
+
+/** `woodcutting`: the Woodcutting plugin's helpers (see Woodcutting.plugin.js). */
+function attach(pluginApi, woodcutting) {
+  api = pluginApi;
+  core = pluginApi.core;
+  helpers = woodcutting;
+  pluginApi.persistAttribute(PROGRESS_ATTRIBUTE, 0);
+  pluginApi.persistAttribute(DRAINING_ATTRIBUTE, false);
+  pluginApi.onServerStartup(startTicking);
   pluginApi.onObjectInteraction(TREE_NAME, { Chop: click });
   pluginApi.onItemAction(LETVEK_NAME, { Release: release });
   pluginApi.onItemOnItem(SAP_NAME, LETVEK_NAME, offerSap);
   pluginApi.onCanBankItem(refuseBanking);
-  pluginApi.onCustomEvent("player:interaction-cleared", ({ player }) => stop(player, false));
-  pluginApi.onCustomEvent("player:emote", ({ player }) => stop(player, false));
-  pluginApi.onCustomEvent("level-up:popup-opened", (event) => pauseForLevelUp(event, sessions, (player) => stop(player, false)));
-  pluginApi.onPlayerDisconnect(({ player }) => stop(player, false));
+  pluginApi.onCustomEvent("player:interaction-cleared", interrupted);
+  pluginApi.onCustomEvent("player:emote", interrupted);
+  pluginApi.onCustomEvent("level-up:popup-opened", pauseAtLevelUp);
+  pluginApi.onPlayerDisconnect(interrupted);
   pluginApi.onPlayerLogin(restore);
 }
 

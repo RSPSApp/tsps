@@ -431,6 +431,14 @@ function clickTree(event, action) {
   return true;
 }
 
+function clickToChop(event) {
+  return clickTree(event, chop);
+}
+
+function clickToTap(event) {
+  return clickTree(event, tap);
+}
+
 /** The full bucket's own object is nameless, so its Take comes in by id. */
 function clickBucket(event) {
   const index = BUCKET_INDEX.get(event.object?.getId?.());
@@ -494,12 +502,7 @@ function restore({ player }) {
   });
 }
 
-/** `woodcutting`: { findBestUsableAxe(player), usableAxes(player), levelMessage(tree), noAxeMessage, useCrystalCharge(player, axeId) }. */
-function attach(pluginApi, woodcutting) {
-  api = pluginApi;
-  core = pluginApi.core;
-  helpers = woodcutting;
-  pluginApi.persistAttribute(BUCKETS_ATTRIBUTE, []);
+function startTicking() {
   core.TaskManager.submit(new (class BloodwoodTask extends core.Task {
     constructor() {
       super(1, null, false);
@@ -508,10 +511,16 @@ function attach(pluginApi, woodcutting) {
       processTick();
     }
   })());
-  pluginApi.onObjectInteraction(TREE_NAME, {
-    Chop: (event) => clickTree(event, chop),
-    Tap: (event) => clickTree(event, tap),
-  });
+}
+
+/** `woodcutting`: { findBestUsableAxe(player), usableAxes(player), levelMessage(tree), noAxeMessage, useCrystalCharge(player, axeId) }. */
+function attach(pluginApi, woodcutting) {
+  api = pluginApi;
+  core = pluginApi.core;
+  helpers = woodcutting;
+  pluginApi.persistAttribute(BUCKETS_ATTRIBUTE, []);
+  pluginApi.onServerStartup(startTicking);
+  pluginApi.onObjectInteraction(TREE_NAME, { Chop: clickToChop, Tap: clickToTap });
   pluginApi.onObjectInteraction(clickBucket);
   pluginApi.onObjectRoute(reachTree);
   pluginApi.onNpcRoute(reachAxe);

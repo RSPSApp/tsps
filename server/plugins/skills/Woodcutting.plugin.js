@@ -1819,6 +1819,28 @@ function endWoodcuttingSession({ player }) {
   clearSkillingTimer(player);
 }
 
+function sendSwing(player) {
+  sendSpam(player, SWING_MESSAGE);
+}
+
+function useCrystalCharge(player, axeId) {
+  return CrystalAxe.tryUseCharge(player, Math.random, axeId);
+}
+
+/** What Vampyrium's bloodwood trees share with the trees here. */
+const BLOODWOOD_HELPERS = {
+  findBestUsableAxe,
+  usableAxes,
+  calculateCutChance,
+  lumberjackXpMultiplier,
+  useFellingRation,
+  rollForesterRationEnergy,
+  levelMessage,
+  noAxeMessage: NO_AXE_MESSAGE,
+  sendSwing,
+  useCrystalCharge,
+};
+
 module.exports = {
   name: "Woodcutting",
   config: {
@@ -1859,20 +1881,8 @@ module.exports = {
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
-    const bloodwoodHelpers = {
-      findBestUsableAxe,
-      usableAxes,
-      calculateCutChance,
-      lumberjackXpMultiplier,
-      useFellingRation,
-      rollForesterRationEnergy,
-      levelMessage,
-      noAxeMessage: NO_AXE_MESSAGE,
-      sendSwing: (player) => sendSpam(player, SWING_MESSAGE),
-      useCrystalCharge: (player, axeId) => CrystalAxe.tryUseCharge(player, Math.random, axeId),
-    };
-    Bloodwood.attach(api, bloodwoodHelpers);
-    EngorgedBloodwood.attach(api, bloodwoodHelpers);
+    Bloodwood.attach(api, BLOODWOOD_HELPERS);
+    EngorgedBloodwood.attach(api, BLOODWOOD_HELPERS);
 
     api.onPlayerDisconnect(endWoodcuttingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);

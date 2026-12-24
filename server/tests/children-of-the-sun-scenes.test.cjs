@@ -285,6 +285,8 @@ const HOLDS = {
 const leftBehind = (f) => own(f).filter((npc) => [N.SERGEANT_TOBYN_2, N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_20].includes(npc.getId())
   || (h.stage(f) >= 6 && npc.getId() === N.PRINCE_ITZLA_ARKAN_2)).map((npc) => npc.getId());
 const posted = (f) => own(f).filter((npc) => npc.getId() >= N.GUARD_187 && npc.getId() <= N.GUARD_216).length;
+/** Where one who leaves a scene on `tile` is then: out of the cell, or on that tile. */
+const leftOn = (tile) => IN_CELL.some((one) => tile === `[${one.join(", ")}, 2]`) ? "[3203, 3474, 2]" : tile;
 const isFree = (f, name) => {
   assert.deepEqual(screen(f), OUT, name);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
@@ -371,7 +373,7 @@ test("a box the server closes on any tick ends the scene there: no later step mo
     h.ticks(f, 20);
     assert.equal(h.shown(f), null, name);
     assert.equal(h.stage(f), stage, name);
-    assert.equal(String(at(f)), tile.endsWith("2]") ? "[3203, 3474, 2]" : tile, name);
+    assert.equal(String(at(f)), leftOn(tile), name);
     isFree(f, name);
   });
 });
@@ -402,7 +404,7 @@ for (const [name, replace] of Object.entries(REPLACEMENTS)) {
       worldTick(f, 25);
       assert.deepEqual([f.player.getPacketSender().getChatboxGroupId(), f.opened], [group, []], what);
       if (name !== "a box of its own") assert.equal(h.shown(f)?.title ?? h.shown(f)?.text, REPLACED, what);
-      assert.deepEqual([h.stage(f), String(at(f))], [stage, tile.endsWith("2]") ? "[3203, 3474, 2]" : tile], what);
+      assert.deepEqual([h.stage(f), String(at(f))], [stage, leftOn(tile)], what);
       if (inScene) assert.equal(tailGuard(f), false, what);
       isFree(f, what);
       if (name === "a menu" || (name === "a box of its own" && !inScene)) return; // the talk goes on under a box sent over it
@@ -429,6 +431,8 @@ test("the escort does not go on behind another talk, nor the eavesdrop over it",
   assert.deepEqual([h.shown(house).text, h.stage(house), String(at(house))], [REPLACED, 8, tile]);
 });
 
+/** The tiles the cell's scene has its player on. */
+const IN_CELL = [[3204, 3473]];
 const HOME = [3222, 3218, 0], HOME_TILE = "[3222, 3218, 0]";
 const tailGuard = (f) => own(f).some((npc) => npc.getId() === N.GUARD_185);
 /** From now on: every fade, shout, box and menu the client is sent, and how often anything has put the player on another tile. */
@@ -621,6 +625,22 @@ test("another system cancelling the player's tasks does not leave them held in a
     }
     isFree(f, name);
   });
+});
+
+test("one moved a few tiles along the roof stays there, and so does one who logs in there at stage 18; a save from the cell wakes at the landing", async (t) => {
+  const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const f = await talkTo(t, N.PRINCE_ITZLA_ARKAN, 16, ROOF, "Chicken?");
+  f.player.moveTo(new core.Location(3200, 3475, 2));
+  worldTick(f, 3);
+  assert.deepEqual([h.stage(f), String(at(f)), h.shown(f)], [18, "[3200, 3475, 2]", null]);
+  isFree(f, "moved");
+  login(f);
+  assert.equal(String(at(f)), "[3200, 3475, 2]");
+
+  for (const stage of [18, 20]) {
+    for (const tile of IN_CELL) assert.equal(String(at(actor(t, stage, [...tile, 2]))), "[3203, 3474, 2]", `${stage}: ${tile}`);
+    for (const tile of [[3204, 3474], [3202, 3474], [3205, 3474]]) assert.equal(String(at(actor(t, stage, [...tile, 2]))), `[${tile.join(", ")}, 2]`, `${stage}: ${tile}`);
+  }
 });
 
 test("one who is taken out of the cell, or logs in elsewhere at that stage, is not put back on the roof", async (t) => {

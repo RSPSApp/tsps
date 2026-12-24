@@ -328,6 +328,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const CELL_TOBYN_ID = 12649; // enhanced roof variant
   const CELL_ITZLA_ID = 12651;
   const CELL_PLAYER_TILE = { x: 3204, y: 3473 };
+  /** Where a logout in the cell can leave its player. */
+  const CELL_PLAYER_TILES = [CELL_PLAYER_TILE];
   const CELL_BANDIT_TILE = { x: 3201, y: 3470 };
   const CELL_TOBYN_TILE = { x: 3203, y: 3473 };
   const CELL_ITZLA_TILE = { x: 3205, y: 3473 };
@@ -664,8 +666,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   /** They stay where that took them, with the stage they had, and keep a chatbox that is not the scene's. */
   function leaveScene(player) {
+    // One still in the cell goes back to the landing; one whom anything else has moved stays there, however near.
+    const inCell = cellScenery.has(player) && !hasLeftScene(player);
     closeOwnChat(player);
     releaseScene(player);
+    if (inCell) place(player, ROOF_LANDING);
   }
 
   /** Moves the scene's player. */
@@ -932,15 +937,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function recoverCellScene(player) {
     resetCamera(player);
     removeCellScene(player);
-    if (onRoof(player)) place(player, ROOF_LANDING);
     ensureRoofNpcs(player);
-  }
-
-  /** On the palace roof and free: one who dies or teleports stays where that takes them. */
-  function onRoof(player) {
-    const here = player.getLocation();
-    return !heldElsewhere(player) && here.getZ() === ROOF_LANDING.z
-      && Math.max(Math.abs(here.getX() - ROOF_LANDING.x), Math.abs(here.getY() - ROOF_LANDING.y)) <= SCENE_REACH;
   }
 
   /**
@@ -1869,15 +1866,17 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     markSchema(event.player);
   }
 
+  /** A save from the cell: the tiles its scene has the player on, up to the leaving fade, or the old instance tile. Nowhere else. */
+  function strandedInCell(player) {
+    const stage = quest.getStage(player), here = player.getLocation();
+    const isAt = ({ x, y }) => here.equals(new Location(x, y, 2));
+    if (stage >= STAGE_LEFT_CELL && isAt(LEGACY_CELL_EXIT)) return true;
+    return stage >= STAGE_CELL && stage < STAGE_ITZLA_LEFT && CELL_PLAYER_TILES.some(isAt);
+  }
+
   function handleLogin({ player }) {
     migrateLegacyStage(player);
-    // A save from the cell after it was left (the old instance tile, or a logout in the leaving fade) wakes at the landing.
-    const here = player.getLocation();
-    const inCell = here.equals(new Location(LEGACY_CELL_EXIT.x, LEGACY_CELL_EXIT.y, LEGACY_CELL_EXIT.z))
-      || here.equals(new Location(CELL_PLAYER_TILE.x, CELL_PLAYER_TILE.y, 2));
-    if (quest.getStage(player) >= STAGE_LEFT_CELL && inCell) {
-      player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
-    }
+    if (strandedInCell(player)) player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
     ensureQuestNpcs(player);
     syncGuardVarbits(player);
     refreshQuestList(player);

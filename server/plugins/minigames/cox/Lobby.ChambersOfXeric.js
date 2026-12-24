@@ -381,6 +381,8 @@ function leftChannel({ player, channelKey }) {
   const party = Parties.partyForChannel(channelKey);
   if (!party) return;
   const loggedOut = player.isLoggingOut?.() === true;
+  // Not coming in any more, and their place is free.
+  if (party.raid?.firstIn === player) party.raid.firstIn = null;
   if (party.raid?.players.has(player)) {
     // Logged out in the fade on their way in: the raid's map never saw them, so nothing has told the raid yet.
     if (loggedOut) party.raid.playerLeftArea(player, true);

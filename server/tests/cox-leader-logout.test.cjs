@@ -8,6 +8,7 @@
 const cox = require("./helpers/cox-party.cjs");
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
+const { World } = require("../dist/game/World");
 
 const STEPS = 49999;
 const OPTIONS = 219;
@@ -64,14 +65,22 @@ async function climbOut(raid, client) {
   cox.ticks(6);
 }
 
-/** In through the entrance on the mountain. */
-async function clickEntrance(client) {
+/** The entrance on the mountain, and a tile beside it. */
+function entrance() {
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
   const at = new cox.core.Location(1232, 3573, 0);
-  const entrance = MapObjects.getObjectsAt(at, null).find((object) => object.getId() === cox.Shared.OBJECT.ENTRANCE);
-  client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
-  cox.place(client, cox.beside({ map: null }, entrance));
-  await cox.clickObject(client, entrance, "Enter");
+  const object = MapObjects.getObjectsAt(at, null).find((object) => object.getId() === cox.Shared.OBJECT.ENTRANCE);
+  return { object, beside: cox.beside({ map: null }, object) };
+}
+
+/** Up to the entrance if they aren't there yet, and in on the next tick. */
+async function clickEntrance(...clients) {
+  const { object, beside } = entrance();
+  for (const client of clients) {
+    client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+    if (!client.player.getLocation().equals(beside)) cox.place(client, beside);
+  }
+  for (const client of clients) await cox.clickObject(client, object, "Enter");
 }
 
 /** Someone else in the party's channel, on the mountain. */
@@ -84,6 +93,23 @@ async function anotherMember(party) {
   cox.ticks(1);
   return client;
 }
+
+/** A leader and Generals at the entrance, with no raid yet. A General may go in before the leader. */
+async function partyOutside(t, size) {
+  const { raid, party, clients } = await cox.party(t, size, { begin: false });
+  cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
+    key: party.channelKey, channel: { ownerName: party.channelKey, channelName: "Raid", kickRank: OWNER, rankOf: () => GENERAL },
+  });
+  raid.destroy("empty");
+  cox.ticks(6);
+  for (const client of clients) cox.place(client, entrance().beside);
+  return { party, clients };
+}
+
+const beginRaid = async (client) => {
+  await cox.press(client, cox.Shared.INTERFACE.PARTY_TAB, 14);
+  await firstOption(client);
+};
 
 /** Not in yet, as a leader is whose General went first. */
 function putOutside(raid, { player }) {
@@ -288,8 +314,7 @@ test("before the raid begins, the others wait inside for a leader who logged out
   const back = cox.comeBack(leader);
   assert.equal(inside(raid, back), true, "put back in");
   assert.equal(heard(back, NOT_FOUND), false);
-  await cox.press(back, cox.Shared.INTERFACE.PARTY_TAB, 14);
-  await firstOption(back);
+  await beginRaid(back);
   assert.equal(raid.stage, cox.RaidState.STAGE.STARTED);
   assert.deepEqual([...raid.original].sort(), nameOf(leader, second, third));
 });
@@ -314,8 +339,7 @@ test("before the raid begins, a full raid keeps the place of a leader who logged
 
   const back = cox.comeBack(leader);
   assert.deepEqual([raid.players.size, inside(raid, back)], [LIMIT, true], "put back in");
-  await cox.press(back, cox.Shared.INTERFACE.PARTY_TAB, 14);
-  await firstOption(back);
+  await beginRaid(back);
   assert.deepEqual([raid.stage, raid.original.size, raid.scale], [cox.RaidState.STAGE.STARTED, LIMIT, LIMIT]);
 });
 
@@ -368,13 +392,11 @@ test("a leader who logs out on the mountain, with others already inside, is wait
 for (const [who, leaderFirst, ticks] of [["the leader", true, [1, 2, 3]], ["a General", false, [2, 3, 4]]]) {
   test(`the raid is being built for ${who} as the leader logs out: the General inside plays on, on a map that lasts`, async (t) => {
     for (const after of ticks) {
-      const { raid: before, party, clients: [leader, general] } = await cox.party(t, 2, { begin: false });
-      cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
-        key: party.channelKey, channel: { ownerName: party.channelKey, channelName: "Raid", kickRank: OWNER, rankOf: () => GENERAL },
-      });
-      before.destroy("empty");
-      cox.ticks(6);
-      for (const client of leaderFirst ? [leader, general] : [general, leader]) await clickEntrance(client);
+      const { party, clients: [leader, general] } = await partyOutside(t, 2);
+      for (const client of leaderFirst ? [leader, general] : [general, leader]) {
+        cox.ticks(1);
+        await clickEntrance(client);
+      }
       cox.ticks(after);
       const { raid } = party;
       await cox.logout(leader);
@@ -391,6 +413,73 @@ for (const [who, leaderFirst, ticks] of [["the leader", true, [1, 2, 3]], ["a Ge
       assertGone(raid, party);
       assert.equal(isParty(party), false);
     }
+  });
+}
+
+// Others may walk in while the raid is being built, so whoever clicked first counts before they are in. Five want to go in
+// here, and the raid takes four.
+const fiveForFour = async (t) => {
+  const { party, clients } = await partyOutside(t, 5);
+  t.mock.property(cox.Shared, "MAX_RAIDERS", 4);
+  t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+  return { party, clients };
+};
+const refused = (...clients) => clients.filter((client) => client.lines.includes("The raid is full!")).map(({ name }) => name);
+/** They all click on one tick, in this order: the server shuffles whose turn is first now and then. */
+const enter = async (...clients) => {
+  World.playerProcessOrder = [...new Set([...clients.map(({ player }) => player), ...World.playerProcessOrder])];
+  World.nextPlayerOrderShuffleCycle = Infinity;
+  await clickEntrance(...clients);
+  cox.ticks(1);
+};
+
+test("whoever the raid is being built for has a place in it", async (t) => {
+  const { party, clients: [leader, second, third, fourth, fifth] } = await fiveForFour(t);
+  await enter(leader, second, third, fourth, fifth);
+  assert.deepEqual([names(party.raid), refused(fifth)], [nameOf(second, third, fourth), nameOf(fifth)], "the leader is on the way");
+  cox.ticks(6);
+  assert.deepEqual(names(party.raid), nameOf(leader, second, third, fourth));
+  await beginRaid(leader);
+  assert.deepEqual([party.raid.original.size, party.raid.scale], [4, 4]);
+});
+
+test("whoever the raid is being built for, and a leader who logs out meanwhile, have a place each", async (t) => {
+  const { party, clients: [leader, second, third, fourth, fifth] } = await fiveForFour(t);
+  await enter(second, third);
+  await cox.logout(leader);
+  await enter(fourth, fifth);
+  assert.deepEqual([names(party.raid), refused(fourth, fifth)], [nameOf(third, fourth), nameOf(fifth)], "the second is on the way");
+  cox.ticks(6);
+  const back = cox.comeBack(leader);
+  await clickEntrance(back);
+  cox.ticks(6);
+  assert.deepEqual(names(party.raid), nameOf(back, second, third, fourth));
+  await beginRaid(back);
+  assert.deepEqual([party.raid.original.size, party.raid.scale], [4, 4]);
+});
+
+test("a leader who logs out while the raid is being built for them has one place, not two", async (t) => {
+  const { party, clients: [leader, second, third, fourth, fifth] } = await fiveForFour(t);
+  await enter(leader, second);
+  await cox.logout(leader);
+  await enter(third, fourth, fifth);
+  assert.deepEqual([names(party.raid), refused(third, fourth, fifth)], [nameOf(second, third, fourth), nameOf(fifth)]);
+  cox.ticks(6);
+  const back = cox.comeBack(leader);
+  await clickEntrance(back);
+  cox.ticks(6);
+  assert.deepEqual([names(party.raid), party.isLeader(back.player)], [nameOf(back, second, third, fourth), true]);
+});
+
+for (const [how, go] of [["logs out", cox.logout], ["leaves the channel", async (client) => { await leaveChannel(client); cox.ticks(1); }]]) {
+  test(`whoever the raid is being built for ${how}: they aren't let in, and their place is free`, async (t) => {
+    const { party, clients: [leader, second, third, fourth, fifth] } = await fiveForFour(t);
+    await enter(second, third);
+    await go(second);
+    await enter(leader, fourth, fifth);
+    assert.deepEqual([names(party.raid), refused(leader, fourth, fifth)], [nameOf(leader, third, fourth, fifth), []]);
+    cox.ticks(6);
+    assert.deepEqual(names(party.raid), nameOf(leader, third, fourth, fifth));
   });
 }
 

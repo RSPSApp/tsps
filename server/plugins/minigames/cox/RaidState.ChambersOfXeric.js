@@ -321,7 +321,8 @@ class Raid {
     this.timer = null;
     this.ticks = 0;
     this.destroyed = false;
-    this.building = false;
+    /** Whoever the raid is being built for, until they are let in or go. */
+    this.firstIn = null;
     this.deaths = [];
     /** Each raider's timings within this raid (by `ticks`), gone when they leave it. */
     this.raiderState = new Map();
@@ -376,19 +377,16 @@ class Raid {
   /** A raider enters: the raid is built the first time (it takes a moment), then they land. */
   enter(player) {
     if (this.destroyed) return;
-    // A leader who is only logged out keeps their place: login puts them back in, and nobody else can begin the raid.
-    const kept = this.leaderAway && !this.party.isLeader(player) ? 1 : 0;
-    if (this.players.size + kept >= Shared.MAX_RAIDERS) {
+    if (this.players.size + this.placesKeptFrom(player) >= Shared.MAX_RAIDERS) {
       player.sendMessage("The raid is full!");
       return;
     }
     if (!this.map) {
       this.build();
-      this.building = true;
+      this.firstIn = player;
       player.sendMessage("Please wait a few moments as your raid is being constructed...");
       Shared.later(this, BUILD_DELAY, () => {
-        this.building = false;
-        this.admit(player);
+        if (this.firstIn === player) this.admit(player);
       });
     } else {
       this.admit(player);
@@ -399,7 +397,20 @@ class Raid {
     }
   }
 
+  /**
+   * The places this player can't take: whoever the raid is being built for is on their way in, and a leader who only logged
+   * out is put back in at login, as nobody else can begin the raid. By name, so that one person counts once.
+   */
+  placesKeptFrom(player) {
+    const kept = new Set();
+    if (this.firstIn) kept.add(this.firstIn.getUsername());
+    if (this.leaderAway) kept.add(this.party.leader);
+    kept.delete(player.getUsername());
+    return kept.size;
+  }
+
   admit(player) {
+    if (this.firstIn === player) this.firstIn = null;
     if (this.destroyed || !player.isRegistered?.()) return;
     this.absent.delete(player.getUsername());
     if (this.party.isLeader(player)) this.leaderAway = false;

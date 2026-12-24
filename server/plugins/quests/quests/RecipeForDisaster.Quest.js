@@ -1573,6 +1573,25 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (equipmentId(player, slot) > 0) EquipPacketListener.unequip(player, slot);
     }
   }
+  /** Whether the pack takes both hands' items, so that swimUnequip leaves nothing worn. */
+  function roomForHands(player) {
+    const { EquipPacketListener, Equipment } = api.core;
+    const inventory = player.getInventory();
+    const needed = [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT].filter((slot) => {
+      if (!(equipmentId(player, slot) > 0)) return false;
+      const item = player.getEquipment().getItems()[slot];
+      const joinsStack = item.getDefinition().isStackable()
+        && inventory.getItems().some((held) => EquipPacketListener.sameStack(held, item));
+      return !joinsStack || inventory.getAddableAmount(item) < item.getAmount();
+    }).length;
+    return needed === 0 || inventory.getFreeSlots() >= needed;
+  }
+  /** Ours: no recording leaves the sea bed with a full pack. The player stays there, where the inventory is open. */
+  function handsStuck(player) {
+    if (roomForHands(player)) return false;
+    player.sendMessage(api.core.EquipPacketListener.UNEQUIP_NO_SPACE_MESSAGE);
+    return true;
+  }
   /** Whether the floor change `move` is still the player's latest one, and they are still under the sea. */
   function pirateFloorMoveCurrent(player, move) {
     return PIRATE_FLOOR_MOVES.get(player) === move && inZone(player, UNDERWATER_ZONE);
@@ -1592,6 +1611,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function refuseWearingAtSea(event) {
     if (atSeaBedDoor(event.player) || Swimming.swimming(event.player)) event.allow = false;
   }
+  /** Ours: the diving gear stays on under the sea, also on the sea bed, or its wearer could swim out bareheaded. */
+  function keepDivingGearOn(event) {
+    const { Equipment } = api.core;
+    const gear = event.slot === Equipment.HEAD_SLOT ? ItemIdentifiers.FISHBOWL_HELMET
+      : event.slot === Equipment.CAPE_SLOT ? ItemIdentifiers.DIVING_APPARATUS : null;
+    if (gear !== null && event.item?.getId() === gear && inZone(event.player, UNDERWATER_ZONE)) event.allow = false;
+  }
   function releaseAtDoor(player) {
     const hold = PIRATE_DOOR_HOLDS.get(player);
     if (hold === undefined) return;
@@ -1601,14 +1627,21 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   /**
    * `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). The
-   * kick-off is three ticks before that at both (1048, 1300).
+   * kick-off is three ticks before that at both (1048, 1300). `back`: the sea-bed tile they left, for a pack that filled up
+   * after the door.
    */
-  function kickOff(player, message, held) {
+  function kickOff(player, message, held, back) {
     setPirateFloor(player, false);
     holdAtDoor(player, held);
     const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, held - 3, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
+      if (handsStuck(player)) {
+        moveTo(player, ...back);
+        setPirateFloor(player, true);
+        releaseAtDoor(player);
+        return;
+      }
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
@@ -1691,10 +1724,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (caveExits.includes(objectId) || (caveEntrances.includes(objectId) && inZone(player, MUDSKIPPER_CAVE))) {
       // Tick 1045: out through the mouth (five tiles south), then the kick-off three ticks later.
       event.handled = true;
-      const at = player.getLocation();
+      if (handsStuck(player)) return;
+      const at = player.getLocation().clone();
       player.sendMessage("You exit the cave.");
       moveTo(player, at.getX(), 9515, 1);
-      kickOff(player, "You kick off the sea bed and begin swimming again.", 6);
+      kickOff(player, "You kick off the sea bed and begin swimming again.", 6, [at.getX(), at.getY(), 1]);
       return;
     }
     if (caveEntrances.includes(objectId)) {
@@ -1720,8 +1754,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const doorX = objectId === ObjectIdentifiers.PEN_DOOR ? 2974 : 2975;
       if (player.getLocation().getY() >= 9515) {
         // Tick 1298: a step out of the pen, then the kick-off.
+        if (handsStuck(player)) return;
         moveTo(player, doorX, 9514, 1);
-        kickOff(player, "You kick off from the sea bed and begin swimming again.", 5);
+        kickOff(player, "You kick off from the sea bed and begin swimming again.", 5, [doorX, 9515, 1]);
         return;
       }
       const { startTranscript } = require("../QuestRuntime");
@@ -5808,6 +5843,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
   api.onCanEquip(refuseWearingAtSea);
+  api.onCanUnequip(keepDivingGearOn);
   api.onPlayerMapSquareChange(handlePirateSquareChange);
   api.onCustomEvent("gameframe:ready", handlePirateLogin);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);

@@ -20659,6 +20659,8 @@ test('RFD cave and crab pen moves follow the capture tiles', () => {
     sendMessage: (text) => messages.push(text),
     getLocation: () => new api.core.Location(x, y, 1),
     moveTo: (location) => { destination = location; },
+    getEquipment: () => ({ get: () => null }),
+    getInventory: () => ({ getFreeSlots: () => 28, getItems: () => [] }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 1 }),
   });
   // RFD-PiratePete tick 1045: out of the cave mouth, five tiles south.

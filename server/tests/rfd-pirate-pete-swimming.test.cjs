@@ -210,6 +210,86 @@ test("nothing is wielded from the pen door until the next landing, whichever tic
   }
 });
 
+const removeWorn = (slot) => ({ type: "widget_action", widgetId: (387 << 16) | slot, groupId: 387, childId: slot, buttonNum: 1 });
+
+/** Fills the pack with sharks up to `free` empty slots. */
+function fillPack(d, free) {
+  const inventory = d.player.getInventory();
+  inventory.addItem(new d.core.Item(d.core.ItemIdentifiers.SHARK, inventory.getFreeSlots() - free));
+  assert.equal(inventory.getFreeSlots(), free);
+}
+function hands(d) {
+  const { Equipment, ItemIdentifiers } = d.core;
+  const worn = [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT].map((slot) => d.player.getEquipment().getItems()[slot].getId() > 0);
+  const total = [[ItemIdentifiers.RUNE_SCIMITAR, Equipment.WEAPON_SLOT], [ItemIdentifiers.RUNE_KITESHIELD, Equipment.SHIELD_SLOT]]
+    .map(([id, slot]) => d.player.getInventory().getAmount(id) + (d.player.getEquipment().getItems()[slot].getId() === id ? 1 : 0));
+  assert.deepEqual(total, [1, 1], "neither hand's item is lost or doubled");
+  return worn;
+}
+const NO_SPACE = "You don't have enough free space to do that.";
+
+for (const [name, at, door, outside] of [["pen", [2975, 9515, 1], PEN_DOOR, 9514], ["cave", [2950, 9520, 1], CAVE_OUT, 9515]]) {
+  test(`out of the ${name} with zero, one and two free slots: both hands go to the pack or the player stays`, async (t) => {
+    for (const free of [0, 1, 2]) {
+      const d = await diver(t, at, { equipment: ["Rune scimitar", "Rune kiteshield"], skills: { attack: 40, defence: 40 } });
+      d.player.setAttribute(FLOOR, true);
+      fillPack(d, free);
+      await d.send(door);
+      await d.step(14);
+      const leaves = free === 2;
+      assert.equal(d.player.getLocation().getY(), leaves ? outside : at[1], `${free} free`);
+      assert.deepEqual(hands(d), leaves ? [false, false] : [true, true], `${free} free`);
+      assert.deepEqual(d.state(), leaves ? swimming(KICK_OFF_CLOSED) : LAND, `${free} free`);
+      assert.equal(d.player.getAttribute(FLOOR), !leaves);
+      assert.equal(d.messages.filter((text) => text === NO_SPACE).length, leaves ? 0 : 1);
+      assert.equal(d.player.getMovementQueue().isMovementBlocked(), false);
+    }
+  });
+
+  test(`a pack that fills up after the ${name}'s door puts the player back on the sea bed`, async (t) => {
+    const d = await diver(t, at, { equipment: ["Rune scimitar", "Rune kiteshield"], skills: { attack: 40, defence: 40 } });
+    d.player.setAttribute(FLOOR, true);
+    await d.send(door);
+    while (!d.player.getMovementQueue().isMovementBlocked() && d.tick < 40) await d.step();
+    assert.equal(d.player.getLocation().getY(), outside);
+    fillPack(d, 1);
+    await d.step(10);
+    assert.equal(d.player.getLocation().getY(), at[1]);
+    assert.deepEqual(hands(d), [true, true]);
+    assert.deepEqual(d.state(), LAND);
+    assert.equal(d.player.getAttribute(FLOOR), true);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(d.anims.some(([, id]) => id === 3417), false, "no kick-off");
+  });
+}
+
+test("the diving gear stays on under the sea, and comes off ashore", async (t) => {
+  const d = await diver(t, [2975, 9515, 1], { equipment: ["Leather boots"] });
+  const { Equipment } = d.core;
+  const worn = (slot) => d.player.getEquipment().getItems()[slot].getId() > 0;
+  // Worn items' own buttons: 387:15 head, 387:16 cape, 387:23 feet.
+  const [HELMET, CAPE, BOOTS] = [15, 16, 23];
+  d.player.setAttribute(FLOOR, true);
+  const pull = async (when) => {
+    await d.send(removeWorn(HELMET), removeWorn(CAPE));
+    await d.step();
+    assert.deepEqual([worn(Equipment.HEAD_SLOT), worn(Equipment.CAPE_SLOT)], [true, true], when);
+  };
+  await pull("on the sea bed");
+  await d.send(removeWorn(BOOTS));
+  await d.step();
+  assert.equal(worn(Equipment.FEET_SLOT), false, "control: the same button takes the boots off");
+  await d.send(PEN_DOOR);
+  while (!d.player.getMovementQueue().isMovementBlocked() && d.tick < 40) await d.step();
+  for (let i = 0; i < 7; i++) await pull(`${i} ticks after the door`);
+  assert.equal(d.state().swimming, true);
+  d.player.moveTo(new d.core.Location(2660, 3302, 0));
+  await d.step(3);
+  await d.send(removeWorn(HELMET), removeWorn(CAPE));
+  await d.step(2);
+  assert.deepEqual([worn(Equipment.HEAD_SLOT), worn(Equipment.CAPE_SLOT)], [false, false], "ashore");
+});
+
 test("the kick-off is three ticks from the cave and two from the pen (ticks 1045-1048, 1298-1300)", async (t) => {
   for (const [at, door, ticks] of [[[2950, 9520, 1], CAVE_OUT, 3], [[2975, 9515, 1], PEN_DOOR, 2]]) {
     const d = await diver(t, at);

@@ -110,7 +110,30 @@ than one, and no message, animation or sound. The charcoal comes from the furnac
 ## Poisoned dynamite
 
 `firemaking/PoisonDynamite.Firemaking.js`: a cave nightshade or a nightshade on a pot of dynamite makes
-[dynamite(p)](https://oldschool.runescape.wiki/w/Dynamite(p)) at 50 Firemaking (boosts count), for no XP, one
+[dynamite(p)](https://oldschool.runescape.wiki/w/Dynamite(p)?oldid=15354637) at 50 Firemaking (boosts count), for no XP, one
 every 2 ticks. It took three nightshade until 23 September 2026. No recording shows it: the menu for more than
-one and the refusal "You need a Firemaking level of 50 to make that." are ours. Lighting or throwing dynamite(p)
-is not implemented.
+one and the refusal "You need a Firemaking level of 50 to make that." are ours.
+
+`firemaking/LitDynamite.Firemaking.js` lights it and uses it on monsters, at 50 Firemaking. From the same Wiki page:
+
+- A tinderbox lights it in the inventory or on the ground. 5 ticks later it hits one attackable monster in the 3x3 around it. One can
+  be lit at a time.
+- Used on a monster it goes off after a short delay. Several can be on their way; those after the first to hurt it do nothing.
+- The monster must be at full health both ways. It takes at most 2, 3 from 70 Firemaking or 4 from 90, for no combat XP and 10
+  Firemaking XP. An accurate one does at least 1 ("Fixed a bug where players would hit a 0 with a successful accuracy roll").
+- [Flat armour](https://oldschool.runescape.wiki/w/Flat_armour?oldid=15428520) does not change it.
+- The worn weapon gives the accuracy roll and the damage type, so a kurask needs a leaf-bladed weapon. A serpentine helm adds no venom.
+- One hit in four that does damage poisons it, from 6, unless it is immune.
+- The Fight Caves refuse it from the inventory and on a monster, but not lit on the ground (event `firemaking:dynamite`). The Basement
+  of Doom and one-tile spaces refuse it. On a free world the player kneels and it never lights.
+
+The Wiki's animation (Poison dynamite.gif) shows the player kneel with it standing on the tile, step off it, and the blast 3 seconds
+later. Its blast looks the same as graphic 40. The standing pot is the cache's own object 2614.
+
+No recording shows any of it. Ours: the 3-tick kneel, with the item lying on the ground, and the tile rules, all as for logs; 3 ticks
+from using it on a monster to the blast, its animation, and needing no tinderbox for it; the light, fuse and blast sounds, which are
+[blast mining's](blast-mine.md); 1 to the most being equally likely, a miss showing a 0, and the nearest monster being the one hit;
+reading the level and gear at the blast; the XP coming as it is lit or used, with the pyromancer outfit's bonus; no poison from the weapon and no special attack; and
+the monster fighting back. The Wiki quotes only the Fight Caves' message, so the other refusals are ours: "You need a Firemaking level
+of 50 to light that.", "You already have some dynamite lit.", "You can't light that here.", "You can't use that on them now." and "That
+only works on something at full health."

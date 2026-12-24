@@ -12,7 +12,7 @@ function emptyApi() {
     getObjectManager: () => ({ register() {}, deregister() {} }),
     getItemOnGroundManager: () => ({ registerLocation() {}, getGroundItem() {}, deregister() {} }),
     getWorld: () => ({ getObjects: () => [] }),
-    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {},
+    onCanUseItem() {}, onCustomEvent() {}, onPlayerDisconnect() {}, onItemOnItem() {}, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick() {}, onItemOnObject() {}, onObjectInteraction() {}, log() {} };
 }
 
@@ -140,8 +140,9 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
     emitCustomEvent: () => {},
     emitFiremakingBlocked: () => false,
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; poisoned dynamite has its own
-    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem = handler; },
+    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem ??= handler; }, // the logs' handler; dynamite has its own
+    onItemOnNpc: () => {},
     onGroundItemClick: (ids, clickType, handler) => { hooks.groundItemClick = { ids, clickType, handler }; },
     onItemOnObject: (item, _object, handler) => { hooks.itemOnObject = handler ?? item; },
     onObjectInteraction: (name, actions) => { hooks.objectInteraction = { name, actions }; },
@@ -254,9 +255,9 @@ async function campfireHarness(t) {
     }),
     getWorld: () => ({ getObjects: () => [...objects] }),
     onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
-    onPlayerDisconnect: h => hooks.disconnect = h, onItemOnGroundItem() {},
+    onPlayerDisconnect: h => { const others = hooks.disconnect; hooks.disconnect = (event) => { others?.(event); h(event); }; }, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
-    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; poisoned dynamite has its own
+    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; dynamite has its own
     onItemOnObject: (item, _object, h) => hooks.use = h ?? item,
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     log() {},

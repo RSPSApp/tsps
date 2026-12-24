@@ -17,7 +17,8 @@ const OLD_SAVES = [
   [23, { attributes: { "the-tourist-trap:cart-ana-retrieved": true }, items: ["ANA_IN_A_BARREL"] }, 21],
   [23, { attributes: { "the-tourist-trap:cart-ana-retrieved": true } }, 22],
   [24, {}, 23], [24, { items: ["ANA_IN_A_BARREL"] }, 24], [25, {}, 25], [26, {}, 25],
-  [27, { items: ["ANA_IN_A_BARREL"] }, 26], [30, {}, 30],
+  [27, { items: ["ANA_IN_A_BARREL"] }, 26], [27, {}, 27], [27, { attributes: { "the-tourist-trap:xp-choices": 1 } }, 28],
+  [27, { attributes: { "the-tourist-trap:xp-choices": 2 } }, 29], [30, {}, 30],
 ];
 test("a save from before the live stage numbers keeps its place", (t) => {
   for (const [was, { items = [], attributes = {} }, now] of OLD_SAVES) {

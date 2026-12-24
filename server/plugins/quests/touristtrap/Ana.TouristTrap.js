@@ -88,9 +88,9 @@ const LOADED_LINE = "Oh, there's no one operating the lift up top";
 const TAKEN_BACK_ATTRIBUTE = "the-tourist-trap:ana-taken-back";
 
 /** While these last Ana is in the player's pack (or, from an older save, the bank). */
-const CARRIED_STAGES = new Set([Stage.ANA_IN_BARREL, Stage.ANA_COLLECTED]);
+const CARRIED_STAGES = new Set([Stage.ANA_IN_BARREL, Stage.ANA_COLLECTED, Stage.ESCAPED]);
 
-function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarbits }) {
+function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarbits, anaFreed }) {
   const { ANA_IN_A_BARREL, BARREL } = api.core.ItemIdentifiers;
 
   const amount = (player, itemId = ANA_IN_A_BARREL) => player.getInventory().getAmount(itemId);
@@ -297,7 +297,7 @@ function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarb
 
   /** At login: with her gone for good (saves from before the guards took a dropped Ana back), she is back in the mine. */
   function settle(player) {
-    if (CARRIED_STAGES.has(stageOf(player)) && !ownsAnywhere(api, player, ANA_IN_A_BARREL)) dragAway(player);
+    if (CARRIED_STAGES.has(stageOf(player)) && !anaFreed(player) && !ownsAnywhere(api, player, ANA_IN_A_BARREL)) dragAway(player);
   }
 
   function attach() {

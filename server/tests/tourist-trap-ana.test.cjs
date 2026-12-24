@@ -125,7 +125,7 @@ test("Ana: a barrel dropped before her line is continued leaves her where she is
 });
 
 test("Ana lost: she is back in the mine, and another barrel takes the quest back to her", async (t) => {
-  for (const stage of [19, 21]) {
+  for (const stage of [19, 21, 26]) {
     const f = enters(t, stage, BY_ANA, ["BARREL"]);
     assert.equal(varbit(f, ANA_STATE), 0, `stage ${stage}`);
     await useOnNpc(f, "BARREL", h.spawn(f, ANA_BELOW, ANA_TILE));
@@ -279,7 +279,7 @@ test("the driver: hurries the player up once he has agreed, and cannot be paid t
 });
 
 test("the driver: a rescue that lost Ana sends the player back for her", async (t) => {
-  const f = enters(t, 26, AT_CAMP_CART);
+  const f = enters(t, 26, AT_CAMP_CART, [], { login: false }); // at login she is back in the mine
   assert.deepEqual(texts(await driver(f, [])), ["I should find Ana before attempting to escape again. She must have been caught by the guards."]);
 });
 

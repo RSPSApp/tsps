@@ -7,6 +7,7 @@ const { createDart } = require("../touristtrap/Dart.TouristTrap");
 const { createTenti } = require("../touristtrap/Tenti.TouristTrap");
 const { createBarrels } = require("../touristtrap/Barrels.TouristTrap");
 const { createWoodenCart } = require("../touristtrap/WoodenCart.TouristTrap");
+const { createFinish, IRENA_NPC_IDS } = require("../touristtrap/Finish.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -28,15 +29,8 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * varbit says so, so the plugin drives those varbits from the quest stage.
  */
 module.exports = function registerTouristTrapQuest(api) {
-  const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+  const { Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
-
-  const IRENA_NPC_IDS = new Set([
-    NpcIdentifiers.IRENA,
-    NpcIdentifiers.IRENA_2,
-    6233, // tourtrap_qip_irena_multi_sad
-    6234, // tourtrap_qip_irena_multi_happy
-  ]);
 
   /**
    * The camp slave that walks out in the desert robes. The world spawns his
@@ -71,6 +65,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const VARBIT_IRENA_STATE = 2807;       // 0 sad Irena, 1 happy Irena
   const VARBIT_ANA_WINCH_BARREL = 2808;  // Ana in the barrel west of the winch
   const VARBIT_CART_ANA = 2809;          // 0 empty cart, 1 Ana on it
+  const VARBIT_ANA_AT_PASS = 3733;       // Ana at the Shantay Pass, between her barrel and the key
 
   const VARP_TOURIST_TRAP = 197;
 
@@ -97,6 +92,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const SLAVE_TRADE_OFFERED_ATTRIBUTE = "the-tourist-trap:slave-trade-offered";
   /** Only read, from older saves (migrateLegacyStage). */
   const TENT_PERMISSION_ATTRIBUTE = "the-tourist-trap:tent-permission";
+  /** Only read, from older saves (barrelRouteStage). */
   const XP_CHOICES_ATTRIBUTE = "the-tourist-trap:xp-choices";
   /** Only read, from older saves (barrelRouteStage). */
   const CART_ANA_RETRIEVED_ATTRIBUTE = "the-tourist-trap:cart-ana-retrieved";
@@ -145,11 +141,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
   const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
 
-  const START_HOOK = "quest:the-tourist-trap:start";
-  /** Ana gives the player the wrought iron key. */
-  const GIVE_KEY_MESSAGE_ID = "hY0BOS";
-  /** Ana's post-rescue reward branch completes the quest. */
-  const COMPLETE_ACTION_ID = "ByiIGp";
   /** Al Shabim replaces a lost Bedabin key. */
   const SHABIM_REPLACEMENT_KEY_MESSAGE_ID = "AgNSAO";
   /** The escaping slave is caught and turns back into the male slave. */
@@ -159,20 +150,13 @@ module.exports = function registerTouristTrapQuest(api) {
   const PINEAPPLE_HANDOVER_VARIANT = "the-quest-for-tenti-s-using-the-tenti-pineapple-on-the-guard-in-the-cave";
   /** First line of the deeper-mine guard conversation. */
   const GUARD_TALKED_MESSAGE_ID = "UW10f3";
-  /** The two skill choice menus offer the same four skills. */
-  const XP_CHOICE_SKILLS = new Map([
-    ["fletching.", Skill.FLETCHING],
-    ["agility.", Skill.AGILITY],
-    ["smithing.", Skill.SMITHING],
-    ["thieving", Skill.THIEVING],
-    ["thieving.", Skill.THIEVING],
-  ]);
-  const QUEST_XP = 4650;
-  /** Hand-ins and hand-outs live shows in a box with the item (rsprox.com 8292afa5 t6173 and t7049). */
-  const ITEM_BOXES = new Map([
-    [PINEAPPLE_HANDOVER_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID],
-    [GIVE_KEY_MESSAGE_ID, WROUGHT_IRON_KEY_ITEM_ID],
-  ]);
+  // Recorded (rsprox.com c4d5249a, rev 243, tick 17397).
+  const SCROLL_DART_ZOOM = 400;
+  const SCROLL_DART_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 154; // quest complete 3
+
+  /** Hand-ins live shows in a box with the item (rsprox.com 8292afa5 t6173). */
+  const ITEM_BOXES = new Map([[PINEAPPLE_HANDOVER_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID]]);
 
   let quest;
 
@@ -200,12 +184,6 @@ module.exports = function registerTouristTrapQuest(api) {
     return quest.getStage(player);
   }
 
-  /** The saved stage, and after Ana's key live's 28 and 29 for the two skills. */
-  function nativeStage(stage, player) {
-    const chosen = stage === Stage.ESCAPED ? Math.min(2, Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0) : 0;
-    return chosen ? 27 + chosen : stage;
-  }
-
   /**
    * Keeps the cache's transform varbits in step with the quest, so the camp's
    * NPCs and locs show up as themselves: the escaping slave after the trade,
@@ -215,11 +193,11 @@ module.exports = function registerTouristTrapQuest(api) {
   function applyVarbits(player) {
     const stage = stageOf(player);
     const sender = player.getPacketSender();
-    if (sender.getVarp(VARP_TOURIST_TRAP) !== nativeStage(stage, player)) sender.sendConfig(VARP_TOURIST_TRAP, nativeStage(stage, player));
     const escaping = stage >= Stage.SLAVE_CLOTHES && !player.getAttribute(ESCAPING_SLAVE_ATTRIBUTE);
     setVarbit(sender, VARBIT_MINE_SLAVE, escaping ? 1 : 0);
     setVarbit(sender, VARBIT_ANA_STATE, anaIsGone(stage) ? 1 : 0);
-    setVarbit(sender, VARBIT_IRENA_STATE, stage >= Stage.ESCAPED ? 1 : 0);
+    setVarbit(sender, VARBIT_IRENA_STATE, stage >= Stage.KEY_GIVEN ? 1 : 0);
+    setVarbit(sender, VARBIT_ANA_AT_PASS, finish.anaFreed(player) ? 1 : 0);
     setVarbit(sender, VARBIT_ANA_WINCH_BARREL, stage >= Stage.ANA_HAULED_UP ? 1 : 0);
     setVarbit(sender, VARBIT_CART_ANA, stage === Stage.ANA_ON_CAMP_CART ? 1 : 0);
   }
@@ -309,11 +287,6 @@ module.exports = function registerTouristTrapQuest(api) {
     ];
   }
 
-  function grantXp(player, skill) {
-    if (!skill) return;
-    player.getSkillManager()?.addExperiences?.(skill, QUEST_XP);
-  }
-
   function handleChoice({ player, npcId, option }) {
     const text = String(option ?? "").trim().toLowerCase();
     if (npcId === AL_SHABIM_NPC_ID) {
@@ -322,17 +295,7 @@ module.exports = function registerTouristTrapQuest(api) {
       if (ownsPineapple(player)) return;
       // Transcript: "Drops to ground with full inventory".
       giveReward(player, TENTI_PINEAPPLE_ITEM_ID);
-      return;
     }
-    if (!IRENA_NPC_IDS.has(npcId) || stageOf(player) < Stage.ESCAPED) return;
-    const skill = XP_CHOICE_SKILLS.get(text);
-    if (!skill) return;
-    const chosen = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
-    if (chosen >= 2) return;
-    player.setAttribute(XP_CHOICES_ATTRIBUTE, chosen + 1);
-    applyVarbits(player);
-    grantXp(player, skill);
-    player.sendMessage(`You gain ${QUEST_XP.toLocaleString("en-US")} ${String(option).replace(/\.$/, "")} experience.`);
   }
 
   /** Transcript: a pineapple "in bank or inventory" is not replaced. */
@@ -341,18 +304,7 @@ module.exports = function registerTouristTrapQuest(api) {
   /** Al Shabim's task, the plans and the prototype dart. */
   function selectVariant({ npcId, player, npc }) {
     const stage = stageOf(player);
-    if (IRENA_NPC_IDS.has(npcId)) {
-      if (stage === 0) return "starting-off";
-      if (stage >= Stage.ESCAPED && stage < Stage.COMPLETE) {
-        const choices = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
-        if (choices > 0) return "finishing-up-talking-to-irena-after-choosing-the-first-skill";
-        return held(player, ANA_IN_A_BARREL_ITEM_ID)
-          ? "finishing-up-talking-to-irena-while-holding-ana-in-a-barrel"
-          : "finishing-up-talking-to-irena-after-rescuing-ana";
-      }
-      if (stage >= Stage.COMPLETE) return "standard-dialogue-after-tourist-trap";
-      return "starting-off-talking-to-irena-again";
-    }
+    if (IRENA_NPC_IDS.has(npcId)) return finish.irenaVariant(player);
     if (ANA_NPC_IDS.has(npcId)) {
       if (stage >= Stage.ANA_IN_BARREL) return "the-deeper-mine-talking-to-ana-talking-to-ana-again";
       return "the-deeper-mine-talking-to-ana";
@@ -470,11 +422,6 @@ module.exports = function registerTouristTrapQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!IRENA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (stageOf(player) === 0) advance(player, Stage.STARTED);
-  }
-
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (ITEM_BOXES.has(stepId)) event.box = { items: [ITEM_BOXES.get(stepId)] };
@@ -491,13 +438,6 @@ module.exports = function registerTouristTrapQuest(api) {
         event.handled = true;
         event.end = true;
       }
-      return;
-    }
-    if (stepId === GIVE_KEY_MESSAGE_ID) {
-      if (!IRENA_NPC_IDS.has(npcId)) return;
-      // Ana is out of the barrel and off, which leaves her slot for the key.
-      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      if (!held(player, WROUGHT_IRON_KEY_ITEM_ID)) giveReward(player, WROUGHT_IRON_KEY_ITEM_ID);
       return;
     }
     if (stepId === ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID) {
@@ -517,14 +457,6 @@ module.exports = function registerTouristTrapQuest(api) {
       player.getInventory().deleteNumber(TENTI_PINEAPPLE_ITEM_ID, 1);
       advance(player, Stage.GUARD_DISTRACTED);
       return;
-    }
-    if (stepId === COMPLETE_ACTION_ID) {
-      if (!IRENA_NPC_IDS.has(npcId)) return;
-      if (stageOf(player) < Stage.ESCAPED || quest.isComplete(player)) return;
-      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      quest.complete(player);
-      event.handled = true;
-      event.end = true;
     }
   }
 
@@ -721,13 +653,18 @@ module.exports = function registerTouristTrapQuest(api) {
     if (saved === VERSION_1_CART_ARRIVED && player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE) === true) return carrying ? Stage.ANA_COLLECTED : Stage.ANA_ON_LIFT;
     if (saved === VERSION_1_SURFACE && carrying) return Stage.ANA_PICKED_UP;
     if (saved === VERSION_1_DRIVER_AGREED) woodenCart.agree(player);
-    if (saved === VERSION_1_RETURNED) return Stage.ESCAPED;
+    if (saved === VERSION_1_RETURNED) {
+      const chosen = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
+      if (chosen > 0) return chosen > 1 ? Stage.SECOND_SKILL_CHOSEN : Stage.FIRST_SKILL_CHOSEN;
+      return carrying ? Stage.ESCAPED : Stage.KEY_GIVEN;
+    }
     return undefined;
   }
 
   function handleLogin({ player }) {
     migrateLegacyStage(player);
     ana.settle(player);
+    finish.settle(player);
     applyVarbits(player);
     slave.showAttempts(player);
     refreshQuestList(player);
@@ -737,14 +674,19 @@ module.exports = function registerTouristTrapQuest(api) {
     key: "the_tourist_trap",
     name: "The Tourist Trap",
     varpId: VARP_TOURIST_TRAP,
-    varpValue: nativeStage,
     startedValue: Stage.STARTED,
     completionValue: Stage.COMPLETE,
     questPoints: 2,
     xpRewards: [],
+    scrollItemId: ItemIdentifiers.BRONZE_DART,
+    scrollItemZoom: SCROLL_DART_ZOOM,
+    scrollItemPosition: SCROLL_DART_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     otherRewards: [
-      "4,650 XP in two chosen skills (Agility, Fletching, Smithing or Thieving)",
-      "The ability to smith darts",
+      "Desert Mining Camp Access",
+      "Ability to make Throwing Darts",
+      "2 lots of 4,650 XP in Agility,",
+      "Fletching, Smithing or Thieving",
     ],
     buildJournal,
   });
@@ -752,6 +694,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const ana = createAna(api, {
     startTranscript, stageOf, advance, applyVarbits,
     setStage: (player, stage) => quest.setStage(player, stage),
+    anaFreed: (player) => finish.anaFreed(player),
   });
   const tenti = createTenti(api, { startTranscript, stageOf, advance, giveItem });
   const camp = createCamp(api, {
@@ -770,6 +713,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const dart = createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem, ownsPineapple });
   const barrels = createBarrels(api, { startTranscript, stageOf, advance, giveItem });
   const woodenCart = createWoodenCart(api, { startTranscript, stageOf, advance, giveItem });
+  const finish = createFinish(api, { startTranscript, stageOf, advance, giveReward, refresh: applyVarbits, complete: (player) => quest.complete(player) });
   const mineDoor = createMineDoor(api, {
     stageOf, advance, guards: camp.guards,
     passesAsSlave: (player) => wearingSlaveClothes(player) || quest.isComplete(player),
@@ -794,6 +738,7 @@ module.exports = function registerTouristTrapQuest(api) {
   tenti.attach();
   barrels.attach();
   woodenCart.attach();
+  finish.attach();
   dart.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
@@ -805,7 +750,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onObjectInteraction("Tent door", { "Walk-through": walkThroughTent });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onNpcDeath(handleNpcDeath);

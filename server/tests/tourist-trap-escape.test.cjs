@@ -615,10 +615,10 @@ test("Irena's key is given with a full pack, in the slot Ana leaves", async (t) 
   const irena = h.spawn(f, IRENA, [3304, 3113, 0]);
   irena.getMovementCoordinator().setRadius(0);
   h.ticks(f, 2);
-  const lines = await talk(f, irena, ["Agility.", "Smithing."]);
+  const lines = await talk(f, irena);
   assert.equal(has(f, I.WROUGHT_IRON_KEY), 1, JSON.stringify(lines));
   assert.equal(has(f, I.ANA_IN_A_BARREL), 0);
-  assert.equal(h.stage(f), 30);
+  assert.equal(h.stage(f), 27, "the two skills are still to choose");
   assert.ok(lines.includes("ItemStatementDialogue: Ana gives you a wrought iron key..."), JSON.stringify(lines));
 });
 

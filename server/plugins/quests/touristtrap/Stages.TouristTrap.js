@@ -30,6 +30,9 @@ const Stage = Object.freeze({
   ANA_PICKED_UP: 24,
   ANA_ON_CAMP_CART: 25,
   ESCAPED: 26,
+  KEY_GIVEN: 27,
+  FIRST_SKILL_CHOSEN: 28,
+  SECOND_SKILL_CHOSEN: 29,
   COMPLETE: 30,
 });
 

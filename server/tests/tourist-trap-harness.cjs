@@ -86,6 +86,7 @@ const LEAVING = {
 };
 
 const FADE_OVERLAY = 174;
+const QUEST_SCROLL = 153, RATING_BOX = 983;
 /** Whether a fade's overlay is still up on the client: opened in its slot, and not closed since. */
 function fadeOpen(f) {
   let slot = null;
@@ -95,13 +96,15 @@ function fadeOpen(f) {
   }
   return slot !== null;
 }
+/** The box that asks to rate the quest is up, beside its scroll: it holds nobody, and closes with the scroll. */
+const rating = (f) => f.player.getInterfaceId() === QUEST_SCROLL && f.player.getPacketSender().getChatboxGroupId() === RATING_BOX;
 /** A scene is over and has let go: not busy, free to walk, the screen not black, and no box up that has no continue. */
 function letGo(f, label) {
   assert.equal(f.player.getPacketSender().getVarbit(12393), 0, `busy: ${label}`);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `movement: ${label}`);
   assert.equal(fadeOpen(f), false, `fade: ${label}`);
   // A player who has logged out has no client left to close a box on.
-  if (f.player.isRegistered()) assert.ok(f.player.getPacketSender().getChatboxGroupId() === -1 || h.shown(f), `a box with no continue: ${label}`);
+  if (f.player.isRegistered()) assert.ok(f.player.getPacketSender().getChatboxGroupId() === -1 || h.shown(f) || rating(f), `a box with no continue: ${label}`);
 }
 
 /** Continues an open conversation, answering menus with `picks`, until `stop(line)` or the chat has closed. */
@@ -148,4 +151,4 @@ const clickLoc = (f, id, [x, y], clickType = 1) => f.connection.dispatch([{ type
 /** Math.random answers `value` for the rest of the test. */
 const roll = (t, value) => t.mock.method(Math, "random", () => value);
 
-module.exports = { h, PASS, CAMP, GATE, MINE, BEDABIN, PLAYER_HEAD, NPC_HEAD, setup, enter, where, has, nearest, sentAt, saidAt, writtenAt, until, play, walk, roll, train, LEAVING, fadeOpen, letGo, useOnLoc, useOnItem, useOnNpc, clickLoc };
+module.exports = { h, PASS, CAMP, GATE, MINE, BEDABIN, PLAYER_HEAD, NPC_HEAD, setup, enter, where, has, nearest, sentAt, saidAt, writtenAt, until, play, walk, roll, train, LEAVING, fadeOpen, letGo, QUEST_SCROLL, RATING_BOX, useOnLoc, useOnItem, useOnNpc, clickLoc };

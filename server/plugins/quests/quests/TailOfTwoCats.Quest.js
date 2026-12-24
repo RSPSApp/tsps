@@ -1016,6 +1016,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return request.complete !== true;
   }
 
+  /** Live names the hat the player has on: "Good day Unferth, I am Nurse ..." (rsprox 243/921217 tick 3156). */
+  function nameDisguise(event) {
+    const { player, text } = event;
+    if (!player || typeof text !== "string" || !text.includes("[Doctor/Nurse]")) return;
+    const head = player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() ?? -1;
+    const nurse = head === NURSE_HAT_ITEM_ID || (head !== DOCTORS_HAT_ITEM_ID && hatType(player) === HAT_NURSE);
+    event.text = text.replaceAll("[Doctor/Nurse]", nurse ? "Nurse" : "Doctor");
+  }
+
   function handleReclaimLine(event) {
     const { player, npcId, text } = event;
     if (!BOB_NPC_IDS.has(npcId) || text !== "You're welcome!"
@@ -1446,6 +1455,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", nameDisguise);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);

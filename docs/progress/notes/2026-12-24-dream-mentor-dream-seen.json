@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dream Mentor",
+  "note": "2026-12-24, Once the dream has been entered, varbit 3625 (dream_cutscene_seen) is set and kept: a dreamer who died or left by the lectern is sent by Quest Helper to the brazier and Cyrisus again, not to make a second potion. The name and Quest Helper's use of it are the evidence; no main-game recording of a second dream was found. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DreamMentor.Quest.js",
+    "server/tests/dream-mentor-cave.test.cjs"
+  ]
+}

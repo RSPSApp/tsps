@@ -96,6 +96,8 @@ module.exports = function registerDreamMentorQuest(api) {
   const VARBIT_SPIRIT = 3622; // dream_spirit, bits 16-22
   const VARBIT_ARMAMENT = 3623; // dream_armament, bits 23-29
   const VARBIT_BANKER_INTRO = 3624; // dream_banker_intro, bit 30
+  /** Set from the first dream on: Quest Helper then sends the dreamer back in by the brazier and Cyrisus, not to make another potion. */
+  const VARBIT_DREAM_SEEN = 3625; // dream_cutscene_seen
   const VARBIT_CYRIS_MULTI = 3634; // dream_cyris_multi, varp 1005 bits 8-10
   const VARBIT_BRAZIER_LIT = 2430; // lunar_brazier_lit, varp 675 bit 9
 
@@ -441,6 +443,7 @@ module.exports = function registerDreamMentorQuest(api) {
     sender.sendVarbit(VARBIT_SPIRIT, spiritOf(player));
     sender.sendVarbit(VARBIT_ARMAMENT, armamentOf(player));
     sender.sendVarbit(VARBIT_BANKER_INTRO, player.getAttribute(BANKER_INTRO_ATTRIBUTE) === true ? 1 : 0);
+    sender.sendVarbit(VARBIT_DREAM_SEEN, stage >= STAGE_DREAM ? 1 : 0);
     sendChestVarbits(player);
     const style = player.getAttribute(ARMOUR_STYLE_ATTRIBUTE);
     let cyris = 0;

@@ -30338,62 +30338,364 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:317",
+              "npc:4118",
+              "npc:4119",
+              "npc:4133",
+              "npc:4134",
+              "obj:3136",
+              "obj:3137",
               "text:Troll Stronghold"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Troll Stronghold core flows, refusal/failure states, and logout/recovery edge cases."
+                "Pickpocket Twig and Berry until an attempt fails, with the Thieving level noted; try with a full inventory, and with the key already held.",
+                "Kill Dad after he surrenders. Attack him with a spell first. Talk to him before the fight and after it.",
+                "Leave the arena by both leaves of the exit; walk back through the pass tunnel and out of the stronghold's exits.",
+                "Free Godric and wait by his cell until he is back. Free a prisoner while another player's is still walking out. Try each cell with the wrong key.",
+                "Go back in through the Secret Door, before and after freeing the prisoners.",
+                "Decline the quest; ask for it below 15 Agility; talk to Denulth, Dunstan and Tenzing again between steps; open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ddea51bff7a64971af5b0ad9cd810bb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 317: 10 with \"You've started a new quest\" as the player says \"I'll get Godric back!\" (t323), 20 at Dad's surrender (t611), 30 as the prison door unlocks (t972), 40 as Godric's cell unlocks (t1191), 50 at the end (t1282).",
+                      "Varp 318: varbit 4 at the arena's entrance (t506), 3 at the first Attack on Dad (t515), 5 at his surrender (t611), 2 in the stronghold (t808), 0 as Eadgar's cell unlocks (t1090)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ddea51bff7a64971af5b0ad9cd810bb4/?from=314&to=1282"
+                  },
+                  {
+                    "id": "rsprox.com:eccb0e8991794333b2b680e655c7bfc1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t277, t1077, t1301, t1504; varbits t467, t479, t601, t811, t1196), and varbit 1 at the prison's back exit (t1330)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=265&to=1504"
+                  },
+                  {
+                    "id": "rsprox.com:13e499ba511e42998cd4ae7c54da083c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the first, with Godric freed before Eadgar (t7200, t8011, t8196, t8286; varbits t7426, t7433, t7474, t7730, t8203)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/13e499ba511e42998cd4ae7c54da083c/?from=7189&to=8286"
+                  },
+                  {
+                    "id": "rsprox.com:6246aaf50a0b49e09046af97d38ae021",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the third (t21742, t22744, t22878, t22975; varbits t22021, t22032, t22137, t22420, t22885)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6246aaf50a0b49e09046af97d38ae021/?from=21730&to=22975"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "On main varbit 1, which live sets at the prison's back exit (eccb0e89 t1330), is not sent.",
+                  "A refused or declined start: no public recording found. Main warns a player below 15 Agility or combat level 50 in place of refusing: from the Wiki, with the box as in Rag and Bone Man II (rsprox.com 2f5a2889 t1630, 2b821256 t1794).",
+                  "Live sends varp 6230 as 0 and back with every change of varp 317; main does not."
+                ],
+                "notes": "The quest starts, with its message, on \"I'll get Godric back!\" (#9865). Varp 317 is 30 as the prison door unlocks (#9780) and 40 as Godric's cell does (#9811). Varbits 4 (#9822), 3 and 5 (#9865), 2 (#9821) and 0 are sent at the recorded steps.",
+                "audit": {
+                  "ref": "docs/quests/troll-stronghold/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ddea51bff7a64971af5b0ad9cd810bb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the route with its menus and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ddea51bff7a64971af5b0ad9cd810bb4/?from=300&to=1282"
+                  },
+                  {
+                    "id": "rsprox.com:eccb0e8991794333b2b680e655c7bfc1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=250&to=1504"
+                  },
+                  {
+                    "id": "rsprox.com:13e499ba511e42998cd4ae7c54da083c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/13e499ba511e42998cd4ae7c54da083c/?from=7170&to=8286"
+                  },
+                  {
+                    "id": "rsprox.com:6246aaf50a0b49e09046af97d38ae021",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6246aaf50a0b49e09046af97d38ae021/?from=21700&to=22975"
+                  },
+                  {
+                    "id": "740",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Eadgar's and Godric's lines from their cells, with their chat animations (t1789, t1851)."
+                    ],
+                    "excerptRef": "docs/quests/troll-stronghold/README.md"
+                  },
+                  {
+                    "id": "741",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: a prisoner's line from his cell (t68)."
+                    ],
+                    "excerptRef": "docs/quests/troll-stronghold/README.md"
+                  },
+                  {
+                    "id": "3250",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-15",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Denulth's other answers and goodbye (t11572-11694, t11767-11776, t11965-11966)."
+                    ],
+                    "excerptRef": "docs/quests/troll-stronghold/README.md"
+                  },
+                  {
+                    "id": "3252",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-16",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Dunstan on the spikes, the anvil and his son (t827, t1948-2291) and Tenzing's menu (t6079-6080, t6332-6368, t6576-6702, t6797)."
+                    ],
+                    "excerptRef": "docs/quests/troll-stronghold/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Lines no public recording shows keep the default chat animation (589) on main; docs/quests/troll-stronghold/README.md lists them. That lines recorded only after the quest look the same during it is inferred.",
+                  "Repeat talks between steps, taking up Dad's challenge by talking to him and his death after his surrender: no public recording found.",
+                  "After the quest Dunstan says on main that his son was captured; live says \"He is getting on fine! ...\" (3252 t2062). Paying for his law talisman ends the talk on main before the coins go; live hands it over (3252 t1953-1954).",
+                  "Live has busy (varbit 12393) on while a line waits; main sends it in no talk."
+                ],
+                "notes": "The words and menus on main are the recorded ones. 79 lines have live's chat animations (#9865: the four rsprox.com recordings, which agree, and 740, 741, 3250 and 3252). At the arena's entrance Dad says only his first line (ddea51bf t506, eccb0e89 t467, 13e499ba t7426, 6246aaf5 t22021; #9822). The first Attack on him brings \"Tiny human brave. Dad squish!\" (ddea51bf t515; #9865).",
+                "audit": {
+                  "ref": "docs/quests/troll-stronghold/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ddea51bff7a64971af5b0ad9cd810bb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The arena: the clicked leaf alone opens with sound 71 (t506); the fight starts after Dad's answer (t522-523); he surrenders at under 20 hitpoints (t611).",
+                      "The pass tunnel and the stronghold's entrance (t690, t808); the prison door (t972); each guard's key on the floor two ticks before his other drops (t1080, t1177); the cell doors and the prisoners' walk out (t1090-1122, t1191-1203); Eadgar back 59 ticks later (t1181)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ddea51bff7a64971af5b0ad9cd810bb4/?from=506&to=1203"
+                  },
+                  {
+                    "id": "rsprox.com:eccb0e8991794333b2b680e655c7bfc1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t467, t479-488, t601, t684, t811, t1077, t1183, t1290, t1196-1227, t1301-1330, t1286); the prison's back exit with \"You open the door.\" (t1330)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=467&to=1330"
+                  },
+                  {
+                    "id": "rsprox.com:13e499ba511e42998cd4ae7c54da083c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the first, with no return seen (t7426, t7433-7437, t7474, t7568, t7730, t8011, t8129, t8185, t8196, t8203)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/13e499ba511e42998cd4ae7c54da083c/?from=7426&to=8217"
+                  },
+                  {
+                    "id": "rsprox.com:6246aaf50a0b49e09046af97d38ae021",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same without the kills (t22021, t22137, t22239, t22420, t22744, t22878, t22885); both guards pickpocketed, the key a tick after the attempt with animation 881 and sound 2581 (t22786-22787, t22866-22867)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6246aaf50a0b49e09046af97d38ae021/?from=22021&to=22900"
+                  },
+                  {
+                    "id": "740",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: a guard's empty pocket with animation 881 and sound 2581 a tick after the attempt (t1738-1739); Eadgar and Godric talking from their cells (t1789, t1851)."
+                    ],
+                    "excerptRef": "docs/quests/troll-stronghold/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Dad gives in on main below 20 hitpoints whatever dealt the hit; the recorded health bars give ranges, and only \"on at 20, stopped at 19\" fits them all. A second challenger is refused while he fights: ours.",
+                  "That the prison door stays unlocked for the player without the key is inferred: no public recording comes back to it during the quest.",
+                  "The guards' death sound (866), at the six ticks where a guard falls (ddea51bf t1080, t1177; eccb0e89 t1183, t1290; 13e499ba t8129, t8185), is not on main.",
+                  "On main the prison's back exit is silent; live says \"You open the door.\" (eccb0e89 t1330).",
+                  "Dad's knock-back (6246aaf5 t22049, t22113; 13e499ba t7474) is not on main.",
+                  "The step through a gate or door comes a tick after it opens; live's comes with it.",
+                  "A failed pickpocket, a wrong cell key, the Secret Door and the ways back out of the stronghold and the tunnel: no public recording found. Godric is back in his cell after Eadgar's 59 ticks on main: inferred, as no recording shows his return."
+                ],
+                "notes": "Now as recorded: the clicked leaf alone opens with sound 71 (#9822); Dad's fight starts as his answer goes and he gives in on the hit that leaves him under 20 hitpoints (#9865); the pass tunnel leads through (#9715) and the stronghold's entrance lands on live's tile (#9743); the prison door's line, the key used up on that tick and an ordinary step (#9780); one cell key on the floor for a killed guard (#9810); the pickpocketed key a tick after the attempt with animation 881 and sound 2581, and the sound of an empty pocket (#9865); the cell door's line and the prisoner's walk out (#9811).",
+                "audit": {
+                  "ref": "docs/quests/troll-stronghold/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ddea51bff7a64971af5b0ad9cd810bb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll at t1282 with jingle 152: 1 Quest Point, 2,000 Agility XP, A Law Talisman."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ddea51bff7a64971af5b0ad9cd810bb4/?from=1270&to=1290"
+                  },
+                  {
+                    "id": "rsprox.com:eccb0e8991794333b2b680e655c7bfc1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1504)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/eccb0e8991794333b2b680e655c7bfc1/?from=1495&to=1510"
+                  },
+                  {
+                    "id": "rsprox.com:13e499ba511e42998cd4ae7c54da083c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t8286)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/13e499ba511e42998cd4ae7c54da083c/?from=8275&to=8295"
+                  },
+                  {
+                    "id": "rsprox.com:6246aaf50a0b49e09046af97d38ae021",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t22975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6246aaf50a0b49e09046af97d38ae021/?from=22965&to=22985"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "On the scroll's tick live also fills the run energy, silences the area's music (song 147) and opens the quest rating prompt (interface 983), three ticks later in 6246aaf5; main does none of these.",
+                  "The journal and a completion with a full inventory: no public recording found."
+                ],
+                "notes": "The jingle (152), the talisman's size and place and the three lines are the recorded ones (#9820; four recordings).",
+                "audit": {
+                  "ref": "docs/quests/troll-stronghold/README.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

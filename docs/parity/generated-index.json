@@ -2616,17 +2616,17 @@
       }
     },
     "Quests/Troll Stronghold": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Troll_Stronghold",
-        "revid": 15410562,
-        "pageTimestamp": "2026-11-21T03:26:46Z",
+        "revid": 15438720,
+        "pageTimestamp": "2026-12-21T02:58:14Z",
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Troll Stronghold",
-        "totalHits": 28,
-        "qualifyingHits": 4,
+        "query": "varp:317 OR npc:4118 OR npc:4119 OR npc:4133 OR npc:4134 OR obj:3136 OR obj:3137 OR text:Troll Stronghold",
+        "totalHits": 35,
+        "qualifyingHits": 9,
         "newestQualifyingId": "3952",
         "newestQualifyingDate": "2026-03-06",
         "newestQualifyingRevision": 236,

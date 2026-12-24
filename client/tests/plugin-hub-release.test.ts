@@ -69,10 +69,8 @@ async function main() {
 
     const signed = JSON.stringify({ data, signature });
     globalThis.fetch = async url => new Response(String(url).endsWith("release.json") ? signed : "plugin");
-    await fetchHubRelease(key);
     await fetchPackage("https://example.com/test.mjs", sha256, false, await caches.open(""));
-    await fetchHubRelease(key);
-    await new Promise(resolve => setTimeout(resolve));
+    await (await fetchHubRelease(key)).keep(true);
     assert.equal(storage.has("https://raw.example/old.mjs"), false, "obsolete packages are still removed");
 
     globalThis.fetch = offline;
@@ -80,6 +78,29 @@ async function main() {
     assert.deepEqual(saved.plugins, data.plugins);
     assert.equal(saved.revision, data.revision);
     await fetchPackage("https://example.com/test.mjs", sha256, false, await caches.open(""));
+
+    // A new release whose plugin cannot be loaded leaves the saved catalogue and its package in place.
+    const next = { ...data, revision: "d".repeat(40), plugins: [{ ...item, id: "ground-marker", sha256: changed }] };
+    const nextSigned = JSON.stringify({ data: next, signature: sign("sha256", Buffer.from(JSON.stringify(next)), {
+        key: privateKey, dsaEncoding: "ieee-p1363",
+    }).toString("base64") });
+    globalThis.fetch = async url => {
+        if (String(url).endsWith("release.json")) return new Response(nextSigned);
+        throw new Error("offline");
+    };
+    await prepareHubPlugins(key);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(HUB_PLUGINS.length, 1);
+    globalThis.fetch = offline;
+    const kept = await fetchHubRelease(key);
+    assert.equal(kept.revision, data.revision);
+    await fetchPackage("https://example.com/test.mjs", sha256, false, await caches.open(""));
+
+    // A start from the saved catalogue does not remove what another tab has just downloaded.
+    const other = "https://raw.example/new.mjs";
+    storage.set(other, new Response("new"));
+    await kept.keep(true);
+    assert.ok(storage.has(other));
 
     globalThis.fetch = async () => new Response(JSON.stringify({ data: { ...data, plugins: [] }, signature }));
     assert.deepEqual((await fetchHubRelease(key)).plugins, data.plugins, "a bad catalogue does not replace the saved one");

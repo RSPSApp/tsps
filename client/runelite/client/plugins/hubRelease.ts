@@ -52,14 +52,9 @@ const RELEASE_URL = RAW_HUB + "/packages-v1/release.json";
 // Cache keys are independent of GitHub's per-release download URLs.
 const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
 
-async function openPackageCache(packages: Package[]): Promise<Cache | undefined> {
+async function openPackageCache(): Promise<Cache | undefined> {
     try {
-        const cache = await caches.open(PACKAGE_CACHE);
-        const current = new Set(packages.map(p => packageKey(p.sha256)));
-        for (const request of await cache.keys()) {
-            if (request.url !== RELEASE_URL && !current.has(request.url)) void cache.delete(request).catch(() => {});
-        }
-        return cache;
+        return await caches.open(PACKAGE_CACHE);
     } catch {
         // Private browsing or storage policy may block Cache Storage.
         return undefined;
@@ -105,7 +100,7 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
                 throw new Error("Unsupported plugin dependency " + dep);
         }
     }
-    const cache = preview ? undefined : openPackageCache(packages);
+    const cache = preview ? undefined : openPackageCache();
     function load(p: Package, parents: string[]): Promise<Module> {
         if (parents.includes(p.id)) throw new Error("Circular plugin dependency");
         const existing = loaded.get(p.id);
@@ -141,7 +136,8 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
 
 function openRelease(data: Release, base: string, preview: boolean) {
     if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
-    return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
+    return { ...data, base, preview, load: packageLoader(data.plugins, base, preview),
+        keep: async (_complete: boolean): Promise<void> => {} };
 }
 
 async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
@@ -149,10 +145,19 @@ async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
     return openRelease(signed.data, RAW_HUB + "/" + signed.data.build, false);
 }
 
-async function saveRelease(signed: SignedRelease): Promise<void> {
+/**
+ * Saves a downloaded catalogue and drops the packages it no longer lists. When an enabled plugin of it could not be
+ * loaded, an older saved catalogue and its packages stay: those still work without a connection.
+ */
+async function keepRelease(signed: SignedRelease, complete: boolean): Promise<void> {
     try {
         const cache = await caches.open(PACKAGE_CACHE);
+        if (!complete && await cache.match(RELEASE_URL)) return;
         await cache.put(RELEASE_URL, new Response(JSON.stringify(signed)));
+        const current = new Set([RELEASE_URL, ...signed.data.plugins.map(p => packageKey(p.sha256))]);
+        for (const request of await cache.keys()) {
+            if (!current.has(request.url)) await cache.delete(request);
+        }
     } catch {
         // Without browser storage the hub needs a connection at every start.
     }
@@ -178,8 +183,7 @@ export async function fetchHubRelease(key: JsonWebKey = publicKey) {
     try {
         const signed: SignedRelease = await (await download(RELEASE_URL, 3000)).json();
         const release = await openSignedRelease(signed, key);
-        await saveRelease(signed);
-        return release;
+        return { ...release, keep: (complete: boolean) => keepRelease(signed, complete) };
     } catch (error) {
         // Keep installed plugins working while GitHub is unreachable. A saved
         // catalogue passes the same signature check as a fresh one.

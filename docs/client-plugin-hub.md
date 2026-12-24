@@ -68,7 +68,8 @@ Dependencies can load alongside plugins, including Bank Tags for Clue Scroll.
 Plugin-only updates appear on refresh once GitHub caches update. New host APIs need
 a client release with an updated `releaseApi.js`.
 
-The client keeps the last valid signed catalogue in Cache Storage. If the catalogue is
+The client keeps the last valid signed catalogue in Cache Storage, once the enabled plugins
+of that release have loaded; until then the previous one and its packages stay. If the catalogue is
 unreachable, invalid or incompatible, the client checks the saved copy's signature and
 uses it, so plugins it has already downloaded start without a connection. Installing a
 plugin that was never downloaded, icons and remote plugin assets still need one. With no

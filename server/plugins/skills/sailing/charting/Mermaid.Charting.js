@@ -22,6 +22,8 @@ const common = require("./Common.Charting");
 const NPC_FIRST = 15155; // sailing_charting_mermaid_guide_1 (Victoria) .. _5 (Christina)
 const NAMES = ["Victoria", "Marina", "Selina", "Gloria", "Christina"].map((name) => `${name} Kebbit-Monkfish`);
 const DIVING_GEAR = Object.freeze([7534, 7535]); // fishbowl helmet, diving apparatus
+/** Worn in place of both (Wiki: Mermaid guide, Sea charting). */
+const MEDALLION_OF_THE_DEEP = 32386;
 const LEVEL = 38;
 const SEQ_DIVE = 13191; // mermaid_dive
 const SOUNDS = Object.freeze([10797, 10798]);
@@ -66,7 +68,7 @@ function say(player, npcId, lines, then) {
 
 function wearsDivingGear(player) {
   const equipment = player.getEquipment();
-  return DIVING_GEAR.every((id) => equipment.contains(id));
+  return equipment.contains(MEDALLION_OF_THE_DEEP) || DIVING_GEAR.every((id) => equipment.contains(id));
 }
 
 function dive(event) {

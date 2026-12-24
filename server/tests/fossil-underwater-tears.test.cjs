@@ -67,6 +67,7 @@ function createPlayer({ x = 3732, y = 10281, z = 1, thieving = 99, agility = 99,
       getMaxLevel: (skill) => (skill === core.Skill.THIEVING ? thieving : agility),
       addExperiences: (skill, amount) => { state.xp[skill === core.Skill.THIEVING ? "thieving" : "agility"] += amount; },
     }),
+    getEquipment: () => ({ contains: () => false }),
     getInventory: () => ({
       getAmount: (id) => held.get(id) ?? 0,
       adds: (id, n) => held.set(id, (held.get(id) ?? 0) + n),

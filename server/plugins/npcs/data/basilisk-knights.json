@@ -1,7 +1,8 @@
 {
   "meta": {
     "about": "Basilisk Knights in combat (docs/basilisk-knights.md). Wiki (Basilisk Knight, Basilisk Knight/Strategies): slash and magic, both max 20; out of melee range only magic, at the player's attack speed but no faster than 4 ticks. Everything else is from the rsprox capture of recording 1862 (rev 227, ticks 9670-10030): the animations, the projectile, the impact graphic (sent with the cast, at the projectile's end, on 597 of 603 casts at the recorder, hit or miss), the sounds and the hit delays.",
-    "ids": "basilisk_knight 9293. The Basilisk Sentinel (9258, 12566) has its own attacks and is not one of these."
+    "ids": "basilisk_knight 9293; under sentinel, superior_basilisk_knight 9258 and Trailblazer Reloaded's bloodthirsty 12566.",
+    "sentinel": "The Basilisk Sentinel. Its attacks are the knight's, every 4 ticks (recording 1862, 61 of them); that recording has the cast's heights in plugin units, 24 and 26, here in packet units as the knight's. stone.orb is 1862 ticks 11509 and 12825: animation 8500 and projectile 1744 from the footprint tile nearest the player to the player's tile, no sound, landing 3 ticks on. No recording shows the Sentinel's stone itself, which the Wiki says works as the Jormungand's: stone.held is the Jormungand's, recording 1768 ticks 4306-4318 (not broken out of) and 4366-4371 (broken out of). Messages: Wiki, Basilisk Sentinel. Timing: the first orb came 48 and 52 ticks after the first attack; the Wiki gives about 30 seconds from the first attack, 'not guaranteed to be used immediately off cooldown'. Ours: chance, and damage from the one recorded explosion (29) to the Wiki's 74."
   },
   "ids": [9293],
   "speed": 4,
@@ -18,5 +19,33 @@
     "impact": {"id": 1736, "height": 104},
     "sounds": [[4210, 6], [157, 12]],
     "landSound": 158
+  },
+  "sentinel": {
+    "ids": [9258, 12566],
+    "projectile": {"startHeight": 96, "endHeight": 104},
+    "stone": {
+      "cooldown": 48,
+      "chance": 0.5,
+      "orb": {"anim": 8500, "id": 1744, "start": 15, "end": 90, "angle": 2, "progress": 0, "startHeight": 80, "endHeight": 28},
+      "held": {
+        "ticks": 12,
+        "struggles": 5,
+        "anim": 8503,
+        "poses": [8504, 8504, 8504, 8505, 8505],
+        "freedAnim": 8507,
+        "freedGraphic": 1743,
+        "sound": 4207,
+        "struggleSound": 4200,
+        "freedSound": [977, 3],
+        "explodeSound": [4205, 3],
+        "damage": [29, 74]
+      },
+      "messages": {
+        "held": "You have been entombed in stone!",
+        "struggle": "You feel the stone break slightly as you try to move.",
+        "freed": "<col=06600c>You manage to escape from the stone!</col>",
+        "explodes": "<col=ef1020>The stone around you violently explodes!</col>"
+      }
+    }
   }
 }

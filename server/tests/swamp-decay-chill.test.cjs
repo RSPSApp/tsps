@@ -109,6 +109,10 @@ test("Filliman's camp turns the decay away with its own line", () => {
   listeners["swamp-decay:protect"](request);
   assert.equal(request.protected, true);
   assert.deepEqual(camper.messages, ["The aura of Fillimans camp protects you from the swamp."]);
+  const below = { player: fakePlayer(3442, 9734), protected: false };
+  listeners["swamp-decay:protect"](below);
+  assert.equal(below.protected, true, "in the grotto too (rsprox.com 246a7568 t4962, e4757109 t1650)");
+  assert.equal(below.player.messages.length, 1);
   const outside = { player: fakePlayer(3440, 3350), protected: false };
   listeners["swamp-decay:protect"](outside);
   assert.equal(outside.protected, false);
@@ -226,6 +230,19 @@ test("a decay strike waits for an open chat or a jump, comes as it ends and coun
   away.interfaceOpen = false;
   decay(away);
   assert.deepEqual(away.messages, ["The swamp decay effect is now over."], "b63de824 t3309-3317");
+});
+
+test("the timer comes round in Filliman's grotto, and does not start there", () => {
+  const { decay, timers } = SwampDecay._test;
+  const player = fakePlayer(3440, 3337);
+  decay(player);
+  player.at = new Location(3442, 9734, 0);
+  repeat(200, () => decay(player));
+  assert.deepEqual(player.messages, ["The swamp decays you!"], "a strike, for the camp's aura to turn away");
+  assert.equal(timers.has(player), true);
+  const inside = fakePlayer(3442, 9734);
+  decay(inside);
+  assert.equal(timers.has(inside), false);
 });
 
 test("the cold drains every skill by 1 each ten ticks, never below 1, empties run first and special every time, and hits 1 a tick on", () => {

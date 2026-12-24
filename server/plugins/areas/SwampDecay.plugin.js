@@ -41,6 +41,8 @@ const OVER_MESSAGE = "The swamp decay effect is now over.";
 const SWAMP = { minX: 3392, maxX: 3518, minY: 3329, maxY: 3457 };
 /** The decay area is whole map squares: 53-54 x 52-53 (Wiki; rsprox 101, 1000230 and 1636 run timers east of x 3455). */
 const SQUARES = new Set(["53,52", "53,53", "54,52", "54,53"]);
+/** Filliman's grotto, under his camp: a running timer comes round there too (rsprox.com 246a7568 t4962, e4757109 t1650). */
+const GROTTO_SQUARE = "53,152";
 const GATE_X = [3443, 3444];
 /** The southern bridge's map zone, one of the Wiki's entrances. */
 const BRIDGE_ZONE = { x: 3424 >> 3, y: 3328 >> 3 };
@@ -64,7 +66,8 @@ function inSwamp(location) {
 }
 
 function inDecayArea(location) {
-  return location.getZ() === 0 && SQUARES.has(`${location.getX() >> 6},${location.getY() >> 6}`);
+  const square = `${location.getX() >> 6},${location.getY() >> 6}`;
+  return location.getZ() === 0 && (SQUARES.has(square) || square === GROTTO_SQUARE);
 }
 
 /** A step north through the gate: onto the Canifis side, from beside it. */

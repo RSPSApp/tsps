@@ -747,9 +747,9 @@ module.exports = function registerNatureSpiritQuest(api) {
     player.performGraphic(new Graphic(DRUIDS_SHIELD_GRAPHIC, 30));
   }
 
-  /** `swamp-decay:protect` { player, protected }. */
+  /** `swamp-decay:protect` { player, protected }: his camp and the grotto under it (rsprox.com 246a7568 t4962, e4757109 t1650). */
   function campWardsDecay(request) {
-    if (request.protected || !ISLAND_BOUNDS.inside(request.player.getLocation())) return;
+    if (request.protected || !(ISLAND_BOUNDS.inside(request.player.getLocation()) || inGrotto(request.player))) return;
     fillimanAura(request.player);
     request.protected = true;
   }

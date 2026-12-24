@@ -158,7 +158,7 @@ altar's middle star is always 106.
   2108-2309, 4388-4589; f2d78b67 11236-11437, e4757109 1832-2033). The north gate does so too, 200 ticks on (bf485a95 1923, 246a7568
   4476, 1638 1014-1214). A strike due during a talk or the jump comes the tick it ends
   (b63de824 3309-3317, bf485a95 1773-1801, e4757109 972-1041, 1616-1650, 7be30aa0 7432-7510, f2d78b67 10579-10637, 11188-11207,
-  1638 2909-2913), and the next two minutes count from there.
+  1638 2909-2913), and the next two minutes count from there. The grotto is under the camp's aura too (246a7568 4962, e4757109 1650).
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,

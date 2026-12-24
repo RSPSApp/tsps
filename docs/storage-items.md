@@ -90,12 +90,13 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
 - **Check:** "Your meat pouch is currently holding # meat." (0 included).
 - **Open / Close:** "You open your small meat pouch." / "You close your large meat pouch.", the item
   swapped in place.
-- **Catches** (trap collection, falconry and noose-wand tracking, through `catchExchange` in
+- **Catches** (trap collection and noose-wand tracking, through `catchExchange` in
   `Context.Hunter.js`): the catch needs inventory room for all of its loot, meat and fur included,
   even with an open pouch that has room (captured: "You don't have enough inventory space. You need 3
   more free slots." on a deadfall; rsprox.net rev 237 recordings 01102, 01108 and 01115 show it on
   bird snares and net traps, "1 more free slot." for one). Once it fits, an open pouch takes the meat or fur
-  (`storage:gather`, skill Hunter), silently, also when that fills it.
+  (`storage:gather`, skill Hunter), silently, also when that fills it. Falconry gives its loot item by item: what
+  doesn't fit is discarded, but an open fur pouch with room still takes the fur ([falconry.md](falconry.md)).
 - **Empty:** an empty pouch says "Your meat pouch is empty." anywhere. Away from a bank, "You can't
   empty your meat pouch here."; next to one with the bank closed (`league:near-bank`, as the chugging
   barrel asks it) or on the Hunters' Guild's top floor (Wiki; plane 2 inside the guild's walls, x

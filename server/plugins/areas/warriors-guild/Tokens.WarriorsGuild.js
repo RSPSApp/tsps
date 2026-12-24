@@ -112,13 +112,14 @@ function fillGuildBlanks(request) {
   if (SPEAKERS.has(request.npcId)) fillBlanks(request);
 }
 
+/** Who has "Claim-Tokens". */
+const CLAIM_FROM = ["Gamfred", "Ajjat", "Kamfreena", "Shanomi", "Ref", "Lorelai", "Sloane", "Yadech Strongarm"];
+
 module.exports = function attachTokens(api) {
   STAFF = staff();
   SPEAKERS = new Set([...STAFF.keys(), Guild.NPCS.GHOMMAL, Guild.NPCS.HARRALLAK, Guild.NPCS.JIMMY]);
   api.persistAttribute(Guild.LEDGER_ATTRIBUTE);
-  for (const name of ["Gamfred", "Ajjat", "Kamfreena", "Shanomi", "Ref", "Lorelai", "Sloane", "Yadech Strongarm"]) {
-    api.onNpcInteraction(name, { "Claim-Tokens": claimTokens });
-  }
+  for (const name of CLAIM_FROM) api.onNpcInteraction(name, { "Claim-Tokens": claimTokens });
   api.onNpcDialogueCondition(tokenCondition);
   api.onCustomEvent("npc-dialogue:action", payTokens);
   api.onCustomEvent("npc-dialogue:line", fillGuildBlanks);

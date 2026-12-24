@@ -390,6 +390,11 @@ function openSkullyPrompt(api, player) {
   );
 }
 
+function talkToSkully(api, { player }) {
+  openSkullyPrompt(api, player);
+  return true;
+}
+
 /** Skully's "Settings" (Wiki, Loot key): the same settings as his talk, for a player who has bought the enchantment. */
 const SKULLY_NOT_BOUGHT = { page: "Skully", variant: "standard-dialogue-using-settings-option-without-loot-keys-access" };
 
@@ -624,10 +629,7 @@ module.exports = {
       }
     });
     api.onItemAction((event) => checkOrDestroy(api, event));
-    api.onNpcInteraction("Skully", {
-      "Talk-to": ({ player }) => { openSkullyPrompt(api, player); return true; },
-      Settings: skullySettings.bind(null, api),
-    });
+    api.onNpcInteraction("Skully", { "Talk-to": talkToSkully.bind(null, api), Settings: skullySettings.bind(null, api) });
     api.onRegionLoaded(installFeroxChest);
     api.onObjectInteraction(CHEST_NAME, { Loot: ({ player }) => openKeySelection(api, player) });
     api.onItemOnObject("Loot key", CHEST_NAME, useKeyOnChest);

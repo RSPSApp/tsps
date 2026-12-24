@@ -214,31 +214,41 @@ for (const [who, leave] of Object.entries(WAYS_OUT)) {
   });
 }
 
-/** The Catalytic Guardian's word that she is ready: the rift takes the player to the Scar sixteen ticks on. */
-async function atRift(t) {
+/** The Catalytic Guardian's last word before the rift: it takes the player 16 ticks on the first time, 3 on the way back in. */
+const RIDES = { "the first time": ["Then may your death come quick, human. Good luck.", 16], "on the way back in": ["Very well. Good luck.", 3] };
+async function atRift(t, ride) {
   const v = await visit(t, [3213, 3424], {});
-  const line = { player: v.player, npcId: v.core.NpcIdentifiers.CATALYTIC_GUARDIAN, text: "Very well. Good luck." };
+  v.titles = 0;
+  const sender = v.player.getPacketSender();
+  const { sendString } = sender;
+  t.mock.method(sender, "sendString", function (text, ...rest) { if (text === "The Scar") v.titles++; return sendString.call(this, text, ...rest); });
+  const line = { player: v.player, npcId: v.core.NpcIdentifiers.CATALYTIC_GUARDIAN, text: RIDES[ride][0] };
   v.PM.emitCustomEvent("npc-dialogue:line", line);
   assert.equal(typeof line.after, "function", "her word opens the rift");
   v.input(() => line.after());
   return v;
 }
 
-test("the Catalytic Guardian's rift takes the player to the Scar", async (t) => {
-  const v = await atRift(t);
-  v.ticks(20);
-  assert.ok(!outside(v), "they are in the Scar");
-});
-
-for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  test(`the Catalytic Guardian's rift takes no player ${who}`, async (t) => {
-    const v = await atRift(t);
-    leave(v);
-    v.ticks(24);
-    assert.ok(outside(v), "the rift does not take them");
-    v.neverInArea("they were never in the Scar");
-    v.screenOpen("after the rift");
+for (const [ride, [, ticks]] of Object.entries(RIDES)) {
+  test(`the Catalytic Guardian's rift takes the player to the Scar ${ticks} ticks on ${ride}`, async (t) => {
+    const v = await atRift(t, ride);
+    v.ticks(ticks - 1);
+    assert.ok(outside(v), "not a tick early");
+    v.ticks(1);
+    assert.ok(!outside(v), "they are in the Scar");
+    assert.equal(v.titles > 0, ticks === 16, "the title is for the first ride");
   });
+
+  for (const [who, leave] of Object.entries(WAYS_OUT)) {
+    test(`the Catalytic Guardian's rift takes no player ${who} ${ride}`, async (t) => {
+      const v = await atRift(t, ride);
+      leave(v);
+      v.ticks(24);
+      assert.ok(outside(v), "the rift does not take them");
+      v.neverInArea("they were never in the Scar");
+      v.screenOpen("after the rift");
+    });
+  }
 }
 /** The Scar's ship burn: the gunpowder is lit, and ten ticks on the Scar puts the player out at its camp. */
 const CAMP = [1920, 6430, 0];

@@ -20,7 +20,16 @@ A Pre-roll row that a quest refuses (`npc-drops:quest-item` answered with `allow
 
 A fossil that comes up asks `fossil-island:fossil-drop`, so what the player had Peter turn off is not dropped, and nothing comes in its place ([fossil-drop-toggles.md](fossil-drop-toggles.md)). A worn strung rabbit foot takes 5 of the `birdNest` table's 65 seed nest slots out, leaving 60 of 95, as it does for nests from trees. A Venator shard takes the Phantom Muspah's regular loot and supplies away, with the items of its shared tables. A row's `quantity_step` makes its amounts go up in steps.
 
-Rows the Wiki limits to a place ("Only dropped in Ruins of Tapoyauik", "only dropped by giants not on the Giants' Plateau"; nine places from the Iorwerth Dungeon to Karamja) are read from the row's note and roll only when the NPC stands in that place's boxes in `plugins/npcs/data/drop-locations.json`; elsewhere the row is an empty slot, so the other rows keep their published rates. A test fails when a note names a place with no boxes.
+Rows the Wiki limits to a place ("Only dropped in Ruins of Tapoyauik", "only dropped by giants not on the Giants' Plateau"; nine places from the Iorwerth Dungeon to Karamja) are read from the row's note and roll only when the NPC stands in that place's boxes in `plugins/npcs/data/drop-locations.json`; elsewhere the row is an empty slot, so the other rows keep their published rates. A test fails when a note names a place with no boxes. "Not dropped in the Forgotten Cemetery" bars a place, and a row can have several.
+
+Other rows depend on the player, and the Wiki lists both sides of the choice on the same slots of the main table. `withoutOtherPlayers` takes the side the player can't get out before the roll:
+
+- **Monkey Madness II:** the chromatic and metal dragons' coins (or the larger share of runes, knives and javelin tips) before it, dragon javelin tips after it. The Observatory Quest decides the chaos druids' unholy moulds and one slot of their mithril bolts, the Fremennik Trials the Rellekka fighters' Fremennik blade, shield and helm.
+- **Barbarian Training:** the brutal dragons' spear, or the hasta once Otto has heard of the smithing part. The Wiki says "completed Barbarian training"; the smithing part, which hastae need to be wielded, is our reading.
+
+A row without another side leaves an empty slot. If nobody answers, every row stays and the roll grows by what is over, so the last rows are never cut off. The drop viewer shows what that player can get.
+
+A `shared_table` row can carry `bonus_drops`: items that come with that roll whatever it gives. A lizard's 42 fire runes are 4/128 alone and 10/128 with its herb, a tortoise's cabbages and arrows the same with herbs and seeds.
 
 Tertiary drops can be made likelier per kill on `npc-drops:tertiary-chance` { player, npc, npcId, rules }, emitted once per kill before the tertiary rolls (only when the table has any): a listener pushes `{ pattern, multiplier }`, and each entry whose name matches is that many times as likely. An imbued ring of wealth adds ×2 for clue scrolls in the Wilderness; Mortimer's clue tasks add theirs ([slayer.md](slayer.md)).
 
@@ -97,6 +106,7 @@ cp docs/drops-json/subtables.json ../tsps/server/data/definitions/npc-drop-subta
 
 - **Never edit generated files or repair them through an override:** fix the canonical source/parser, add a regression, regenerate twice, and import exact output. Generated conflicts are resolved by regeneration.
 - **The drop dumper reads monster pages** already fetched by the monster updater (`scripts.monsters.update`), and takes NPC ids from osrsreboxed-db's monster database. A monster that's new since the last monster update gets no table until that runs.
+- **One pool per table:** every weighted row of the main roll, shared tables included, has `out_of` equal to the table's `main_max_roll`; `tests/npc-drops-main-pool.test.cjs` fails otherwise. Until December 2026 51 tables had shared tables over another number, which the roller read as slots of the pool (the bloodveld's gem table came at 1/128 for 4/128).
 - **Noted drops:** the dump marks entries the Wiki shows as "(noted)" (`noted: true`).
 
 ## Forthos tattered pages

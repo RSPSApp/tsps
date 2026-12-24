@@ -141,13 +141,16 @@ function buildDrops(source, itemName) {
     if (entry.quantity_alternatives?.length) reasons.push('Amount varies with the kill conditions.');
     if (entry.quantity_selection === 'unknown') reasons.push('The amount distribution is not supplied; the server chooses the listed amounts uniformly.');
     if (entry.quest_requirement && !entry.notes?.length) reasons.push(`Requires ${entry.quest_requirement.key}: ${entry.quest_requirement.mode}.`);
-    if (entry.location_requirement) reasons.push(`Location: ${entry.location_requirement.not ? 'outside ' : ''}${entry.location_requirement.place}.`);
+    for (const { place, not } of entry.location_requirements ?? []) reasons.push(`Location: ${not ? 'outside ' : ''}${place}.`);
     if (entry.shared_table || entry.ref) {
       const key = entry.shared_table ?? entry.ref;
       const split = source.categories?.[key];
       const branches = split?.categories ?? [{ entries: source.shared?.[key], probability: 1 }];
       const multiple = entry.roll_count_weights?.some(row => row.rolls !== 1);
       const path = [...(context.path ?? []), { key: visits, name: tableName(key) }];
+      each(entry.bonus_drops, bonus => visit(bonus, probability,
+        { group: 'conditional', path: context.path, sourceGroup: context.sourceGroup,
+          reasons: [...reasons, `Awarded together with a roll of the ${tableName(key).toLowerCase()}.`] }, depth + 1));
       if (multiple) reasons.push(`This table is rolled ${rollCounts(entry.roll_count_weights)}; the rates are for one of those rolls.`);
       for (const branch of branches) {
         if (branch.probability === 0) continue;

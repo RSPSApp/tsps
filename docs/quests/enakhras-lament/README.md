@@ -65,6 +65,8 @@ prayer is on no public recording read.
 
 **Lazim.** The offer is "Start the Enakhra's Lament quest?" with "Yes." and "No." (545344de 2733, 7471478c 3793); after "No." ours keeps the Wiki's words, which no recording shows. Asked where the statue's head is he says "Ah, it fell off when the statue dropped through the ceiling..." and gives it as the talk closes, with 1567 = 1 (7471478c 4411-4422). By way of the pedestal he says only the first line, and the head comes with that. A lost head comes back the same way, with the last of the Wiki's lines for it (no public recording shows it). A player without the four levels is told so after "Yes." and the talk ends; no recording shows that. 1566 rises as the player asks for the way on (3492, 4282) and 1618 on the way to the middle floor (3890, 4796).
 
+**Chat heads** are the recordings' for the 129 lines they show, in plugins/quests/data/enakhras-lament-chatheads.json; four recordings show no line with two different heads. Lines no recording shows keep the default: the other heads for the statue, Pentyn's talk before he is fed and what he says to other food, his hints, the first boneguard, Enakhra, and everything after the quest.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

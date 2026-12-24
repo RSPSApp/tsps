@@ -80,6 +80,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
   const { createDoorScenes } = require("../enakhraslament/DoorScenes.EnakhrasLament");
+  const CHATHEADS = require("../data/enakhras-lament-chatheads.json");
   const { createDarkRoom } = require("../enakhraslament/DarkRoom.EnakhrasLament");
   const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
@@ -1291,6 +1292,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     menu.options = menu.options.map((option, index) => ({ ...option, text: [START_YES, START_NO][index] }));
   }
 
+  /** The recorded chat head of each line; the weights in it do not change it. */
+  function animateHead(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE || !step || event.expression !== undefined) return;
+    const heads = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS.npc;
+    event.expression = heads[String(step.player ?? step.text).replace(/\[1-\d+\]|\b\d+(?= kg)/g, "#")];
+  }
+
   function handleDialogueLine(request) {
     if (request?.npcId !== LAZIM_NPC_ID || typeof request.text !== "string") return;
     if (quest.getStage(request.player) === STAGE_IN_TEMPLE &&
@@ -1470,7 +1479,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const line = said === pick ? "There, that looks good."
       : pick === 4 ? "Was it supposed to look like that?" : null;
     if (!line) return false;
-    startDialogue(api, player, { npcId: LAZIM_NPC_ID }, [{ player: [line] }]);
+    startDialogue(api, player, { npcId: LAZIM_NPC_ID }, [{ player: [line], expression: CHATHEADS.player[line] }]);
     return true;
   }
 
@@ -2375,6 +2384,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:menu", askToStart);
   api.onCustomEvent("npc-dialogue:line", handleBoneguardLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

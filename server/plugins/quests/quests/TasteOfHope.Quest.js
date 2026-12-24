@@ -123,7 +123,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     [STAGE_TRAP, 95],
     [STAGE_ABOMINATION, 100],
     [STAGE_ABANDONED, 110],
-    [STAGE_NEW_BASE, 115],
+    [STAGE_NEW_BASE, 120], // QH talk to Vertida (110 and 115 are still Safalaan)
     [STAGE_NOTES_RECEIVED, 120],
     [STAGE_NOTES_READ, 125],
     [STAGE_FLAIL, 130],

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Mountain Daughter",
+  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: the talks as seven public recordings play them. The start is asked with its own Yes/No prompt; each stage and varbit (260, 262, 263, 264, 266, 270) is sent with its recorded line or as the talk's last line is continued. Hamal keeps one menu while the two tasks are open and drops each topic once it is told. A Fremennik is called by their Fremennik name and gets Brundt's own lines; five lines and a box the transcript lacks are said; seven transcript talks that never played now do. An item dropped before it is handed over ends the talk with nothing set. Verified by server/tests/mountain-daughter-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/mountaindaughter/Talks.MountainDaughter.js",
+    "server/plugins/quests/quests/MountainDaughter.Quest.js"
+  ]
+}

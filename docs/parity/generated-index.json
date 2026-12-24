@@ -2130,7 +2130,7 @@
       }
     },
     "Quests/Mountain Daughter": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mountain_Daughter",
         "revid": 15389202,
@@ -2138,8 +2138,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Mountain Daughter",
-        "totalHits": 1,
+        "query": "varp:423 OR text:Mountain Daughter",
+        "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1512",
         "newestQualifyingDate": "2024-09-02",

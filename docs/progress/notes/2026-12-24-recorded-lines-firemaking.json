@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Firemaking",
-  "note": "2026-12-24, branch fix/recorded-chat-lines: Logs above the player's level are refused by name: \"You need a Firemaking level of 15 to burn Oak logs.\" (rsprox d197c6b7 t2109). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/firemaking/Logs.Firemaking.js",
-    "server/tests/recorded-refusal-lines.test.cjs"
-  ]
-}

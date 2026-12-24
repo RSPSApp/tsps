@@ -1,9 +1,0 @@
-{
-  "item": "Economy, trading & banking/Deposit boxes",
-  "note": "2026-12-24, branch feat/deposit-box-containers: a container's bank option works in the deposit box as in the bank (Wiki, changes of 27 September 2018): the storage containers, rune pouch, essence pouches, herb sack, seed box, giant egg sac, fish crates and nest boxes. A coal bag no longer fills there (Wiki, changes of 30 September 2020). Verified by server/tests/deposit-box-containers.test.cjs and coal-bag-bank.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/BankDepositBooth.plugin.js",
-    "server/plugins/items/storage/Events.StorageItems.js",
-    "server/tests/deposit-box-containers.test.cjs"
-  ]
-}

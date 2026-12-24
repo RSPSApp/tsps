@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-24, branch fix/recorded-chat-lines: The seed, wine and spice stalls and Keldagrim's baker's stall send their recorded attempt lines (rsprox 80acaac9 t9160, 86a230fd t5050, 00e42ea4 t499, f1c93c9e t22736); the spice stall refuses a low level in a message box (b7fa5bfe t4517). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/thieving/Stalls.Thieving.js",
-    "server/tests/recorded-refusal-lines.test.cjs"
-  ]
-}

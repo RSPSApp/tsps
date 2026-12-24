@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: The completion scroll opens on the tick the quest completes, and \"Welcome to my Altar to Nature!\" comes a tick after it is closed, as rsprox.com b63de824bdba4e69aa92d65753388aa8 t3851-3861 and d30354628ae147f1862ab1a8685d2e2a t500-532 have it; before, the line came first and held the scroll back. The reward's level-ups wait for the line to be continued. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/NatureSpirit.Quest.js",
-    "server/tests/nature-spirit-rsprox-parity.test.cjs"
-  ]
-}

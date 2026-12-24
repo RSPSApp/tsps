@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Motherlode Mine",
-  "note": "2026-12-24, branch feat/mining-rates-and-runite: the elite Falador Diary adds 1% to runite's chance, 2% to adamantite's and 1% to mithril's as pay-dirt is mined (Wiki, quoting Mod Ash on 27 January 2022). Verified by server/tests/motherlode-mine.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/motherlode/State.MotherlodeMine.js",
-    "server/plugins/areas/motherlode/Veins.MotherlodeMine.js",
-    "server/tests/motherlode-mine.test.cjs"
-  ]
-}

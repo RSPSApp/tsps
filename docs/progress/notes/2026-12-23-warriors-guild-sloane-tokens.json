@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Warriors' Guild",
-  "note": "2026-12-23, branch fix/npc-options-that-do-nothing: Claim-Tokens works on the staff whose look depends on the player (Sloane did nothing) and on Yadech Strongarm, who takes Sloane's place during While Guthix Sleeps. The staff keep tokens that no longer fit on the player's stack; before, those were lost. Verified by server/tests/npc-quick-options.test.cjs.",
-  "implementedIn": [
-    "server/plugins/areas/warriors-guild/Common.WarriorsGuild.js",
-    "server/plugins/areas/warriors-guild/Tokens.WarriorsGuild.js"
-  ]
-}

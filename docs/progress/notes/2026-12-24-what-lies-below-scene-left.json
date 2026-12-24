@@ -1,8 +1,0 @@
-{
-  "item": "Quests/What Lies Below",
-  "note": "2026-12-24, branch fix/what-lies-below-rsprox-parity: A player who is taken out of the library fight's copy by a move, a teleport or a death while a line of its scenes is open no longer keeps that line. Continuing it played the cure on around them, pulled them back to the library and sealed Surok, or took them to Zaff's shop. The line now closes with the scene. Our choice: no public recording shows it. Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
-    "server/tests/what-lies-below-recordings.test.cjs"
-  ]
-}

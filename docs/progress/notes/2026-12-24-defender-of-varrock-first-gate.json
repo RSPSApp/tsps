@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Defender of Varrock",
-  "note": "2026-12-24, After the first balcony's cutscene the first mist gate was gone from the player's view, so it could not be given the three bottles of mist without leaving Zemouregal's Base and coming back. The gate is drawn again when the cutscene ends. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Scenes.DefenderOfVarrock.js",
-    "server/tests/defender-of-varrock-cutscene-step.test.cjs"
-  ]
-}

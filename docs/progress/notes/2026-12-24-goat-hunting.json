@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-24, branch feat/goat-hunting: goat hunting on Wyrmscraig (60 Hunter, Sheep Herder) can be played: spikes and a cattleprod from the supplies beside Geoff, a pit of the player's own for 16 to 24 goats by Hunter level, goats driven in with the cattleprod, Telekinetic Grab or Dark Lure, one goat cleared a tick for a horn or fur and 100 to 179 XP, Mr McGroot, Geoff's conversations, and the goat rumour of Gilman, Cervus and Teco. The island's 21 goats had the id of the mainland's retired goat, without Prod. Values from the Wiki, the cache and the rev 243 recording described in #10149, the rest of the timing from six videos; what is ours is listed in server/plugins/skills/hunter/README.md. Verified by server/tests/goat-hunting.test.cjs. Letvek and Stymphalak are still missing. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/hunter/Goats.Hunter.js",
-    "server/tests/goat-hunting.test.cjs"
-  ]
-}

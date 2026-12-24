@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-24, branch fix/quests-akd-puzzles: the Forthos stone piles, vines and four digit lock, and the Legless Faun's five statues, as rsprox 243/970867 has them (ticks 5268-5410 and 6484-6759), with Martin arrested at 76 and the final note read at 78. Includes stages 44, 46, 48 and 72 and varbits 12306-12309 and 12312. Ours: the answers to a wrong code, a wrong order and a missing axe. Verified by server/tests/akd-riddles.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/AKingdomDivided.Quest.js",
-    "server/plugins/quests/akd/Riddles.AKingdomDivided.js"
-  ]
-}

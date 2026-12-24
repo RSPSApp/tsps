@@ -7,6 +7,8 @@ const { MAIN_MODAL_UID, cacheDefinitions, track } = require("../../runtime/Sdk.P
 const { NO_MODEL, PUZZLE_GROUPS } = require("../../../quests/questhelper/CacheWidgets.QuestHelper");
 const { PLAYER_INTERACTION_OFFSET } = require("../mirror/ClientScene.PlayerSdk");
 const SCENE_TILES = 104;
+/** RuneLite's name for a skill, where it is not the game's. */
+const RUNELITE_SKILL = { RUNECRAFTING: "RUNECRAFT" };
 
 /** The child of a window's frame that the client's frame script writes the title in. */
 const TITLE_CHILD = 1;
@@ -69,7 +71,10 @@ class SdkReadQuestHelper {
     const inScene = ({ x, y }) => x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
-    for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    for (const skill of this.getSkills()) {
+      const name = String(skill.name).toUpperCase();
+      skills[RUNELITE_SKILL[name] ?? name] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    }
     const modals = [...view.widgets.mounts].filter(([group, mount]) => mount.targetUid === MAIN_MODAL_UID || PUZZLE_GROUPS.has(group)); // Balloon Controls is a side panel
     const open = new Set([...modals, ...[...view.widgets.opened].filter(([, opened]) => opened?.modal)].map(([group]) => group));
     const widgets = [...open].flatMap((group) => drawnComponents(view, group));

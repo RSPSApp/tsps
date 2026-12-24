@@ -58,6 +58,14 @@ test("the player's own combat level is what its appearance block shows (The Bloo
   assert.equal((await snapshot()).localPlayer.combatLevel, bot.player.getSkillManager().getCombatLevel());
 });
 
+test("the skills go by RuneLite's names, which Quest Helper looks them up by", async (t) => {
+  const { snapshot } = await open(t);
+  assert.deepEqual(Object.keys((await snapshot()).skills).sort(), [
+    "AGILITY", "ATTACK", "CONSTRUCTION", "COOKING", "CRAFTING", "DEFENCE", "FARMING", "FIREMAKING", "FISHING", "FLETCHING", "HERBLORE", "HITPOINTS",
+    "HUNTER", "MAGIC", "MINING", "PRAYER", "RANGED", "RUNECRAFT", "SAILING", "SLAYER", "SMITHING", "STRENGTH", "THIEVING", "WOODCUTTING",
+  ]);
+});
+
 test("an object of more than one tile is sent with its size, one of a single tile without", async (t) => {
   const { snapshot } = await open(t);
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");

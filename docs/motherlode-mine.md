@@ -24,10 +24,10 @@ The plugin lives under `areas/` so that its "Ladder" handler runs before the gen
   - It only moves while at least one water wheel turns: "any pay-dirt that was making its way to the sack will stop in place" (Wiki). Pay-dirt deposited while both wheels are jammed still appears at the top of the channel and waits there.
   - The channel's water only shows while a wheel turns. When both are jammed it is removed, and it comes back after a repair.
 - **The struts:**
-  - A broken strut is repaired with a hammer, or with an Imcando hammer or its off-hand version, carried or wielded (`items/Hammers.js`; Wiki, Imcando hammer and Imcando hammer (off-hand)). Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 Smithing XP per level (Wiki).
+  - A broken strut is repaired with a hammer, or with an Imcando hammer or its off-hand version, carried or wielded (`items/Hammers.js`; Wiki, Imcando hammer and Imcando hammer (off-hand)). Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 times the current Smithing level in XP, so a boost counts (Wiki, Strut, revision 15329807).
   - While a wheel is jammed, Percy calls out one of his transcript's overhead lines every 6 ticks, from the lines for one wheel or for both.
 - **The sack** gives the nuggets first, then each ore into the free inventory slots. Varbit 5558 is its count, which the HUD and the sack loc (26688, empty or full) both read.
-- **Leaving:** mining a vein, clearing a rockfall and hammering a strut end when any teleport begins, with a teleport of one tile (a cave-in's push too) and at 0 Hitpoints (`State.MotherlodeMine.js`, `takenAway`; ours).
+- **Leaving:** mining a vein, clearing a rockfall and hammering a strut end when any teleport begins, with a teleport of one tile (a cave-in's push too) and at 0 Hitpoints (`State.MotherlodeMine.js`, `takenAway`; ours). They also end, with the line a click gives, once the pickaxe or the hammer is gone (ours).
 - **Rockfalls** (26679/26680) are mined away for 10 XP (Wiki). They come back down later and hit whoever stands on the tile for 1-4 (Wiki), moving them off it.
 - **Prospector Percy's unlocks** run through his Wiki transcript. The plugin answers its "If the player..." conditions (`api.onNpcDialogueCondition`) and makes each purchase on its "You pay Percy N nuggets." step:
   - the upper level, 100 nuggets and 57 Mining;

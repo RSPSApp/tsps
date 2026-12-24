@@ -40,9 +40,10 @@ const STRUTS = [
 /** OpenRune's (ISC) strut timer: each breaks 2-4 rounds of 97 ticks after its repair. */
 const STRUT_ROUND_TICKS = 97;
 const STRUT_ROUNDS = [2, 4];
-/** Wiki: a 12% chance to repair each tick at Smithing 1, up to 27% at 99, for 1.5 XP per level. */
+/** Wiki: a 12% chance to repair each tick at Smithing 1, up to 27% at 99, for "1.5 times the player's current Smithing level" (Strut), so a boost counts. */
 const REPAIR_CHANCE = { min: 0.12, max: 0.27 };
 const REPAIR_XP_PER_LEVEL = 1.5;
+const NEEDS_HAMMER = "You need a hammer to repair the strut.";
 const HAMMER_ANIMATION = 3971;
 /** swan_hammer_imcando_hammer: rsprox.com 8b2796bbe2c94e4bb5f6819a0a3e44a9 ticks 142 and 146, the off-hand version worn. */
 const IMCANDO_HAMMER_ANIMATION = 8947;
@@ -146,7 +147,7 @@ function hammerStrut({ player, location }) {
   const strut = struts.find(({ strut: [x, y] }) => x === location.x && y === location.y);
   if (!strut?.broken) return;
   if (!holdsHammer(pluginApi.core, player)) {
-    player.sendMessage("You need a hammer to repair the strut.");
+    player.sendMessage(NEEDS_HAMMER);
     return;
   }
   hammering.set(player, { strut, nextAnimationIn: 0, ...Mine.workStart(player) });
@@ -167,6 +168,11 @@ function tickHammering(player, work, now) {
     stopHammering(player);
     return;
   }
+  if (!holdsHammer(pluginApi.core, player)) { // dropped since the click; ours, as a vein asks for the pickaxe again
+    player.sendMessage(NEEDS_HAMMER);
+    stopHammering(player);
+    return;
+  }
   if (--work.nextAnimationIn <= 0) {
     work.nextAnimationIn = HAMMER_ANIMATION_TICKS;
     player.performAnimation(new Animation(holdsImcandoHammer(pluginApi.core, player) ? IMCANDO_HAMMER_ANIMATION : HAMMER_ANIMATION, 10));
@@ -176,7 +182,7 @@ function tickHammering(player, work, now) {
   repairStrut(strut, now);
   stopHammering(player); // on the same tick, as captured
   pluginApi.emitCustomEvent?.("motherlode:strut-repaired", { player, strut: strut.strut });
-  const level = player.getSkillManager().getMaxLevel(Skill.SMITHING);
+  const level = player.getSkillManager().getCurrentLevel(Skill.SMITHING);
   player.getSkillManager().addExperiences(Skill.SMITHING, level * REPAIR_XP_PER_LEVEL);
 }
 

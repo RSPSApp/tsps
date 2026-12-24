@@ -492,6 +492,54 @@ test("a summoned thrall does not hurt the King once the ring is operated, neithe
   }
 });
 
+test("no hit takes the King below 1, and a hit on him there is a 0 without Hitpoints XP (e091c3bf ticks 1750-1767, 38f9b57f 2207-2214)", async (t) => {
+  const f = await fighting(t, 6);
+  const { Skill } = h.core;
+  const experience = () => f.player.getSkillManager().getExperience(Skill.HITPOINTS);
+  assert.equal(strike(f, 20).getTotalDamage(), 5);
+  land(f);
+  assert.equal(f.king.getHitpoints(), 1);
+  const before = experience();
+  assert.equal(strike(f, 20).getTotalDamage(), 0);
+  land(f);
+  assert.equal(f.king.getHitpoints(), 1);
+  assert.equal(experience(), before);
+});
+
+test("two hits on their way together also leave the King on 1, with one message", async (t) => {
+  const f = await fighting(t, 10);
+  strike(f, 6);
+  h.tick(f);
+  const second = strike(f, 6);
+  assert.deepEqual(f.hints, [], "neither attack is his last by itself");
+  land(f);
+  assert.equal(f.king.getHitpoints(), 1);
+  assert.equal(second.getTotalDamage(), 3);
+  assert.equal(f.hints.length, 1);
+});
+
+test("damage dealt straight to the King, as a thrall's is, also stops at his last hitpoint and brings the message", async (t) => {
+  const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+  const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+  for (const origin of ["thrall", "recoil", "vengeance", null]) {
+    const f = await fighting(t, 5);
+    /** The splat and its colour for `damage` from `origin`, landed as ArceuusThralls lands its own. */
+    const direct = (damage) => {
+      const hit = new HitDamage(damage, HitMask.RED).setSource(f.player).setOrigin(origin);
+      f.king.getCombat().getHitQueue().addPendingDamage([hit]);
+      h.tick(f);
+      f.king.getCombat().getHitQueue().process(h.core.World.getProcessCycle());
+      return [hit.getDamage(), hit.getHitmask()];
+    };
+    assert.deepEqual(direct(2), [2, HitMask.RED], origin);
+    assert.deepEqual([f.king.getHitpoints(), f.hints.length], [3, 0], origin);
+    assert.deepEqual(direct(3), [2, HitMask.RED], `${origin}: only what leaves him on 1 shows`);
+    assert.deepEqual([f.king.getHitpoints(), f.hints.length], [1, 1], origin);
+    assert.deepEqual(direct(3), [0, HitMask.BLUE], `${origin}: a 0 on his last hitpoint`);
+    assert.deepEqual([f.king.getHitpoints(), f.hints.length], [1, 1], origin);
+  }
+});
+
 /** Every overhead line of the fight's actors from here on, as [ticks since `from`, text]. */
 function listen(f, from) {
   const said = [];

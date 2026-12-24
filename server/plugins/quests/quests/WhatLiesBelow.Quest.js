@@ -1415,7 +1415,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function hintSummon(player, fight) {
-    if (fight.hinted) return;
+    if (fight.hinted || fight.phase !== "combat") return;
     fight.hinted = true;
     player.sendMessage(SUMMON_ZAFF_MESSAGE);
   }
@@ -1430,23 +1430,39 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   /**
-   * The message comes with the attack that will leave the King on his last hitpoint, before its hit lands (recordings
-   * 3250b988 tick 17089, 38f9b57f 2207, e091c3bf 1750, fe9462fb 5995, 4a6117eb 2290; a hit that left him 3 had none).
+   * No hit shows more than what leaves the King on his last hitpoint: 0 once he is there, which pays no Hitpoints XP.
+   * The message comes with the attack that will leave him on it, before its hit lands (recordings 3250b988 tick 17089,
+   * 38f9b57f 2207, e091c3bf 1750, fe9462fb 5995, 4a6117eb 2290; a hit that left him 3 had none).
    */
-  function hintOnLastHit(king, hit) {
+  function stopAtLastHitpoint(king, hit) {
     const owned = fightOwnerOf(king);
     if (!owned) return;
-    if (king.getHitpoints() - hit.getTotalDamage() <= KING_LAST_HITPOINT) hintSummon(owned.player, owned.fight);
+    let room = Math.max(0, king.getHitpoints() - KING_LAST_HITPOINT);
+    for (const part of hit.getHits()) {
+      part.capTo(room);
+      room -= part.getDamage();
+    }
+    hit.updateTotalDamage();
+    if (room === 0) hintSummon(owned.player, owned.fight);
   }
 
-  /** "combat:hit-queued": a player's hit on the attack's tick. */
+  /** "combat:hit-queued": a player's hit on the attack's tick, before its XP. */
   function handleHitQueued({ target, hit }) {
-    hintOnLastHit(target, hit);
+    stopAtLastHitpoint(target, hit);
+  }
+
+  /** "combat:damage-apply": what is dealt straight to him, such as a thrall's hit, passes neither hook above. */
+  function handleDamageApply({ target, hit }) {
+    const owned = fightOwnerOf(target);
+    if (!owned) return;
+    const room = Math.max(0, target.getHitpoints() - KING_LAST_HITPOINT);
+    hit.capTo(room);
+    if (room === hit.getDamage()) hintSummon(owned.player, owned.fight);
   }
 
   /** The landing, for hits that were on their way together. */
   function handleNpcHitModify({ npc, hit }) {
-    if (hit) hintOnLastHit(npc, hit);
+    if (hit) stopAtLastHitpoint(npc, hit);
   }
 
   // ==========================================================================
@@ -1933,6 +1949,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcHitModify(handleNpcHitModify);
   api.onCustomEvent("combat:hit-queued", handleHitQueued);
+  api.onCustomEvent("combat:damage-apply", handleDamageApply);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);

@@ -98,6 +98,7 @@ The older dialogue-dump and uncaptured failure-path findings above remain open.
   client has rebuilt the map (1 tick in 71635062, 6 in 38f9b57f, 2 in the other six); here it is always two ticks after
   the player is back. The tabs, minimap, camera and movement come back with the light.
 - The reward scroll shows the ring at zoom 400.
+- No hit takes the King below 1 hitpoint, a thrall's included, and hits on him there are 0 without Hitpoints XP.
 - "Now would be a good time to summon Zaff!" comes with the attack that leaves the King on 1 hitpoint, before it lands
   (e091c3bf tick 1750, fe9462fb tick 5995, 4a6117eb tick 2290, 71635062 tick 2247). The ring works from that tick on.
 - The dig, the climb into the tunnel and the fade before the fight let go of a player who has died or been moved

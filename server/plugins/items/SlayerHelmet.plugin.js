@@ -28,7 +28,7 @@
  * Soul Wars and Emir's Arena imbued helmets keep their own copy of each colour and of the
  * imbued black mask. The Tztok, Vampyric and Tzkal colours come from Ghommal and Laidee
  * Gnonock (combatachievements/SlayerHelmets.CombatAchievements.js) and give back no head; the Radiant colour is made
- * from the Oathplate one.
+ * from the Oathplate one (OrnamentKits.plugin.js) and gives its demonic quill back, not the aether runes (Wiki).
  *
  * Uncharge on a charged black mask, (1) to (10), asks "Remove the charges from this item?" and,
  * on "Yes.", turns it into the plain black mask with an objectbox and sound 2672 (rsprox
@@ -113,7 +113,8 @@ const league6 = (n) => (helm) => helm.replace("slayer_helm", `league_6_slayer_he
 
 /**
  * Every recolour: its item name prefix, its helmet gameval per form, and the head and unlock
- * that make it (none for the colours an NPC gives, or Radiant, which is made from Oathplate).
+ * that make it (none for the colours an NPC gives, or Radiant, which the purifying sigil makes from
+ * Oathplate: OrnamentKits.plugin.js). `returns` is the head Disassemble gives back for such a one.
  */
 const RECOLOURS = [
   { name: "Black", item: suffixed("black"), head: "poh_trophydrop_kbd", unlock: "slayer_unlock_helm_black" },
@@ -129,8 +130,7 @@ const RECOLOURS = [
   { name: "Tztok", item: suffixed("jad") },
   { name: "Vampyric", item: suffixed("verzik") },
   { name: "Tzkal", item: suffixed("zuk") },
-  // Ours: what taking a Radiant helmet apart gives back isn't known, so it has no Disassemble.
-  { name: "Radiant", item: league6(2), disassemble: false },
+  { name: "Radiant", item: league6(2), returns: "league_6_demonic_quill" },
 ];
 
 /** Every helmet's item name, for its options. */
@@ -151,7 +151,8 @@ function helmetTable() {
   if (helmets?.api === pluginApi) return helmets;
   const byId = new Map();
   const heads = new Map();
-  const recolours = RECOLOURS.map((recolour) => ({ ...recolour, headId: recolour.head ? objId(recolour.head) : null }));
+  const recolours = RECOLOURS.map((recolour) => ({ ...recolour, headId: recolour.head ? objId(recolour.head) : null,
+    returnsId: objId(recolour.returns ?? recolour.head ?? "") }));
   for (const form of FORMS) {
     const base = objId(form.helm);
     const mask = form.mask ? objId(form.mask) : ItemIdentifiers.BLACK_MASK;
@@ -483,8 +484,8 @@ function openKillLog(event) {
 function disassemble(event) {
   const { player, item } = event;
   const entry = helmetTable().byId.get(Number(item.getId()));
-  if (!entry || entry.recolour?.disassemble === false) return true;
-  const head = entry.recolour?.headId ?? null;
+  if (!entry) return true;
+  const head = entry.recolour?.returnsId ?? null;
   const inventory = player.getInventory();
   const slot = inventory.getItems().indexOf(item);
   if (slot < 0) return true;

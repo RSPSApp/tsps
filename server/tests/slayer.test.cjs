@@ -1166,6 +1166,7 @@ function gearVictim(slots, hitpoints = 99) {
   const current = new Map([["ATTACK", 99], ["DEFENCE", 99], ["STRENGTH", 99]]);
   const player = equip(createPlayer(), slots);
   player.isNpc = () => false;
+  player.getHitpoints = () => hitpoints;
   const said = [];
   player.forceChat = (text) => said.push(text);
   player.said = said;

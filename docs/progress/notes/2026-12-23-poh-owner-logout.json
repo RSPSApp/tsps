@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/poh-owner-logout: when the house owner logs out or disconnects, each guest gets the message box \"The house owner has logged out.\" and is taken out to the house portal. Live: rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 1255, rev 242, world 330 normal. Wiki House party agrees guests are kicked on owner logout. Kick and Expel Guests still use \"The house owner has expelled you.\"; walking out of the house leaves guests inside. Landing tiles in the recording (2953, 3221 and nearby) are not matched; guests still use the portal exit. Verified by server/tests/construction-owner-logout.test.cjs; see docs/construction.md. Task statuses unchanged.",
+  "implementedIn": ["server/tests/construction-owner-logout.test.cjs", "docs/construction.md"]
+}

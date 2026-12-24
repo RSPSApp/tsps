@@ -965,6 +965,20 @@ The owner's own drops don't ask. An item that has another warning too, such as t
 one, asks both in turn. Ours, not recorded: "Don't put it down." only closes the box, and a yes
 counts for that owner's house alone.
 
+**The owner logs out.** Live (rsprox.com
+[5b9207d6c0634e9f9c5525b89a48e311](https://rsprox.com/recordings/5b9207d6c0634e9f9c5525b89a48e311/?from=1255#t1255)
+tick 1255, rev 242, world 330 normal, house-party world) sends the guest a message box
+"The house owner has logged out.", then rebuilds them outside: the recorded guest lands at
+(2953, 3221, 0) by the Rimmington portal they entered from at tick 23. The Wiki's House party
+page says the same: if the house owner logs out, guests are kicked out. Kick and Expel Guests
+still say "The house owner has expelled you." as a chat line. If the owner walks out of the
+house, guests stay (Wiki: Player-owned house, Guest access: "Guests will remain in a house if
+the host leaves."). The recording does not say whether the owner clicked Logout or lost the
+connection; this server uses the same path for both. Ours: guests land on the house portal
+tile (Rimmington 2954, 3224), the same exit as leaving, not the recorded nearby tiles; the
+message box is opened after the guest is moved out, because leaving the house closes the
+chatbox. Verified by `server/tests/construction-owner-logout.test.cjs`.
+
 A new house's save lists its garden's exit portal by hotspot only; loading a house now places
 such furniture, so the portal shows, and you arrive in front of it.
 

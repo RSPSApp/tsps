@@ -60,7 +60,12 @@ Live's own values, each moved where live moves it:
 
 - He is owner-only and comes on demand: the grotto entrance (3516) before the ritual brings him
   to 3440,3336 with sound 432 (364, 473, 607, 933); Searching the grotto water (3520) brings him
-  to 3443,9738 before and after the transformation (1069), and to 3441,9736 with sound 1490 once
+  to a tile of the floor, another each time: 3443,9738 (1069) and 3441,9736 (1460) here, 3441,9736 and 3439,9736 in b63de824,
+  3439,9736 and 3442,9736 in bf485a95 (2091, 2451), 3441,9734 in d3035462, 3441,9738 in 59a6ff70 (2023), 3440,9735 and
+  3441,9736 in 7be30aa0 (8011, 8459), 3440,9739 and 3441,9738 in e4757109 (1535, 2068), 3437,9736 in f2d78b67 (11681),
+  3440,9741 and 3446,9736 in 246a7568 (4653, 4968). The grotto's 64 free tiles are 3437-3446, 9734-9743, so here he comes to
+  any of them but the player's (the even choice is an inference). While he is up a search leaves him where he is
+  (b63de824 3569-3575). There is sound 1490 once
   the ghasts are dead (1460).
 - He stays 100 ticks after he appears or transforms (364-464, 473-573, 933-1033, 1075-1175), and
   goes when his owner crosses back off the island (607-639). Ours: the island's bounds.

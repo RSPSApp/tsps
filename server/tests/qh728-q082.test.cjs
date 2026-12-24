@@ -183,7 +183,7 @@ function harness({ nativeActors = false, player = makePlayer() } = {}) {
     TaskManager: nativeActors ? core.TaskManager : { submit: (task) => task.execute?.(), cancelTasks: noop },
     World: { getObjects: () => worldObjects, getProcessCycle: () => clock.tick },
     MapObjects: { mapObjects: new Map(), getHash: (x, y, z) => `${x},${y},${z}` },
-    RegionManager: { loadMapFiles: noop },
+    RegionManager: { loadMapFiles: noop, blocked: () => false },
     GameObject: FakeGameObject,
     ObjectManager: {
       register: (object) => registered.push(object),

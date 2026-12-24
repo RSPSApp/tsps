@@ -284,10 +284,10 @@ module.exports = function registerNatureSpiritQuest(api) {
   // rsprox 227/01846.txt tick 4478 (also 226/01638, 226/01695, 227/00101, NatureSpirit 1178): the exit lands here.
   const GROTTO_SURFACE = { x: 3440, y: 3337, z: 0 };
   const FILLIMAN_CAMP = { x: 3440, y: 3336, z: 0 };
-  /** Capture 1069: where Searching the grotto brings Filliman before he transforms (and after, 1099). */
-  const GROTTO_SPIRIT_TILE = { x: 3443, y: 9738, z: 0 };
-  /** Capture 1460: where he comes once the three ghasts are dead. */
-  const GROTTO_RETURN_TILE = { x: 3441, y: 9736, z: 0 };
+  /** The grotto's floor: a search brings him to any free tile of it (docs/quests/nature-spirit/README.md). */
+  const GROTTO_FLOOR = { west: 3437, east: 3446, south: 9734, north: 9743 };
+  /** Where the scenes play should he have gone (capture 1460). */
+  const GROTTO_SPIRIT_TILE = { x: 3441, y: 9736, z: 0 };
   /** Capture 1474-1482: where he stands on the finished grotto's plane. */
   const ALTAR_SPIRIT_TILE = { x: 3441, y: 9738, z: 1 };
   const WASHING_BOWL_TILE = { x: 3437, y: 3337, z: 0 };
@@ -413,13 +413,15 @@ module.exports = function registerNatureSpiritQuest(api) {
     });
   }
 
+  /** The form he is in: Filliman or the Nature Spirit. */
+  const spiritForm = (npc) => (npc.getNpcTransformationId?.() >= 0 ? npc.getNpcTransformationId() : npc.getId());
+
   /** Brings up Filliman for his owner, replacing one elsewhere (another tile, plane or form). */
   function summonSpirit(player, npcId, at, { lease = true } = {}) {
     const current = spiritOf(player);
     if (current) {
       const where = current.getLocation();
-      const id = current.getNpcTransformationId?.() >= 0 ? current.getNpcTransformationId() : current.getId();
-      if (id === npcId && where.getX() === at.x && where.getY() === at.y && where.getZ() === at.z) return current;
+      if (spiritForm(current) === npcId && where.getX() === at.x && where.getY() === at.y && where.getZ() === at.z) return current;
       removeSpawn(player, current);
     }
     const npc = trackSpawn(player, api.spawnNpc({
@@ -427,6 +429,25 @@ module.exports = function registerNatureSpiritQuest(api) {
     }));
     if (npc && lease) leaseSpirit(player, npc);
     return npc ?? null;
+  }
+
+  /** The spirit a search of the grotto water calls: the one already there (b63de824 t3569-3575), or on a free tile of the floor. */
+  function summonGrottoSpirit(player, npcId) {
+    const current = spiritOf(player);
+    const { west, east, south, north } = GROTTO_FLOOR;
+    if (current && spiritForm(current) === npcId) {
+      const at = current.getLocation();
+      if (at.getZ() === 0 && at.getX() >= west && at.getX() <= east && at.getY() >= south && at.getY() <= north) return current;
+    }
+    RegionManager.loadMapFiles(west, south);
+    const free = [];
+    for (let x = west; x <= east; x++) {
+      for (let y = south; y <= north; y++) {
+        const at = new Location(x, y, 0);
+        if (!RegionManager.blocked(at, null) && !at.equals(player.getLocation())) free.push({ x, y, z: 0 });
+      }
+    }
+    return summonSpirit(player, npcId, free[Math.floor(Math.random() * free.length)] ?? GROTTO_SPIRIT_TILE);
   }
 
   /**
@@ -1113,7 +1134,7 @@ module.exports = function registerNatureSpiritQuest(api) {
    * greets them there once they have closed the scroll.
    */
   function altarScene(player, spirit) {
-    const at = spirit?.getLocation?.() ?? new Location(GROTTO_RETURN_TILE.x, GROTTO_RETURN_TILE.y, 0);
+    const at = spirit?.getLocation?.() ?? new Location(GROTTO_SPIRIT_TILE.x, GROTTO_SPIRIT_TILE.y, 0);
     spirit?.performAnimation?.(new Animation(CAST_ANIMATION));
     later(player, 2, () => {
       for (const [from, end] of ALTAR_STARS) star(tile(from, 0), at, null, 30, end ?? starEnd(from, at, SPIRIT_STAR_END), 0, 168);
@@ -1802,20 +1823,15 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * Searching the grotto water (capture 1068, 1459) calls Filliman to his tile: as Filliman to
-   * transform, as the Nature Spirit after, and to the water's edge once the ghasts are dead.
+   * Searching the grotto water (capture 1068, 1459) calls Filliman into the grotto: as Filliman to
+   * transform, as the Nature Spirit after.
    */
   function searchGrotto(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ENTERED_GROTTO || stage >= STAGE_COMPLETE) return false;
-    let spirit;
-    if (stage >= STAGE_KILLED_GHAST_3) {
-      spirit = summonSpirit(player, NATURE_SPIRIT_NPC_ID, GROTTO_RETURN_TILE);
-      sound(player, SPIRIT_TRANSFORM_SOUND);
-    } else {
-      spirit = summonSpirit(player, stage >= STAGE_FULL_TRANSFORM ? NATURE_SPIRIT_NPC_ID : FILLIMAN_NPC_ID, GROTTO_SPIRIT_TILE);
-    }
     const npcId = stage >= STAGE_FULL_TRANSFORM ? NATURE_SPIRIT_NPC_ID : FILLIMAN_NPC_ID;
+    const spirit = summonGrottoSpirit(player, npcId);
+    if (stage >= STAGE_KILLED_GHAST_3) sound(player, SPIRIT_TRANSFORM_SOUND);
     startTranscript(api, player, npcId, PAGE, fillimanVariant(stage, player), null, spirit);
     return true;
   }

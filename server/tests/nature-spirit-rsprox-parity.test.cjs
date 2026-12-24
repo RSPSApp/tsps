@@ -316,3 +316,36 @@ test("the ritual that works is cast twice, on the continue and a tick later (b63
   assert.deepEqual(casts, [[start, 811, 30], [start + 1, 811, 30]]);
   assert.equal(h.stage(f), 60);
 });
+
+test("a search of the grotto water brings him to any free tile of the floor, and leaves him where he is while he is up (15 recorded tiles, b63de824 t3548-3575)", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const RECORDED = [[3443, 9738], [3441, 9736], [3439, 9736], [3441, 9734], [3441, 9738], [3440, 9735], [3440, 9739], [3437, 9736], [3446, 9736], [3442, 9736], [3440, 9741]];
+  for (const [stage, form] of [[65, N.FILLIMAN_TARLOCK], [70, N.NATURE_SPIRIT], [105, N.NATURE_SPIRIT]]) {
+    const f = actor(t, { stage });
+    const seen = new Set();
+    let first;
+    for (let i = 0; i < 63; i++) {
+      Math.random = () => (i + 0.5) / 63;
+      await h.clickObject(f, O.GROTTO_2, WATER);
+      Math.random = random;
+      const spirit = npcs(f, [form])[0];
+      assert.ok(spirit, `stage ${stage}, search ${i}`);
+      if (i === 0) {
+        first = spirit;
+        const at = tileOf(spirit);
+        Math.random = () => 0.99;
+        f.player.getPacketSender().sendInterfaceRemoval();
+        await h.clickObject(f, O.GROTTO_2, WATER);
+        Math.random = random;
+        assert.deepEqual([npcs(f, [form]).length, npcs(f, [form])[0], tileOf(first)], [1, first, at], "he stays");
+      }
+      seen.add(tileOf(spirit).join());
+      f.player.getPacketSender().sendInterfaceRemoval();
+      spirit.setLocation(new h.core.Location(3440, 3336, 0)); // away: the next search calls him again
+    }
+    for (const [x, y] of RECORDED) assert.ok(seen.has(`${x},${y},0`), `stage ${stage}: ${x},${y}`);
+    assert.equal(seen.size, 63, "every free tile but the player's");
+    assert.ok(!seen.has(IN_GROTTO.join()));
+  }
+});

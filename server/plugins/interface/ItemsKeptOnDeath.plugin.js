@@ -159,16 +159,17 @@ function itemState(player, item, { lostOnDeath, makesGrave, left, parts }, setti
 }
 
 /**
- * What one lost item adds to the guide risk value: coins and platinum tokens at their face value,
- * any other item at the price a death ranks it by (Grand Exchange price, else its alchemy value),
- * untradeables included. Ours: the Wiki gives no formula for untradeables.
+ * What one lost item adds to the guide risk value: coins and platinum tokens at their face value, any other at the price
+ * a death ranks it by (Grand Exchange price, else its alchemy value), and an untradeable at what `gravestones:risk-worth`
+ * answers: what it is made of, if that is more. Recorded: the untradeables of rsprox 2979 and 4266 (a Ring of suffering
+ * (ri), crystal armour) add 49.7m and 62.1m, where their alchemy values come to 1.9m and 2.0m.
  */
 function riskValue(item) {
   const definition = item.getDefinition();
-  const value = CURRENCY.has(definition.getName())
-    ? definition.getValue()
-    : core.PlayerDeathTask.keepValue(item);
-  return Math.max(0, Number(value) || 0);
+  if (CURRENCY.has(definition.getName())) return Math.max(0, Number(definition.getValue()) || 0);
+  const query = { itemId: item.getId(), worth: Math.max(0, Number(core.PlayerDeathTask.keepValue(item)) || 0) };
+  if (!definition.isTradeable()) pluginApi.emitCustomEvent("gravestones:risk-worth", query);
+  return query.worth;
 }
 
 /**

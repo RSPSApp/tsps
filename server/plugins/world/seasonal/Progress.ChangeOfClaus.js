@@ -86,8 +86,12 @@ function take(api, player, symbol) {
   return true;
 }
 
-/** Where Anti-Santa stands: 0 by the palace gate, 1 decorating once the first box is up, 2 gone from both. */
+/** Every one of an event item the player carries. */
+function takeAll(api, player, symbol) { while (take(api, player, symbol)); }
+
+/** Where Anti-Santa stands: 0 by the palace gate, at both ends of the event, 1 decorating once the first box is up, 2 gone from both. */
 function squareSpot(state) {
+  if (state.stage >= STAGE.RETREAT) return 0;
   if (state.stage >= STAGE.PRESENTS) return 2;
   return state.decorations > 0 ? 1 : 0;
 }
@@ -98,7 +102,7 @@ function varbits(state) {
     xmas26_anti_santa_varrock_square: squareSpot(state),
     xmas26_anti_santa_presents: stage === STAGE.PRESENTS ? 1 : 0,
     xmas26_anti_santa_house: stage === STAGE.DELIVERED ? 1 : 0,
-    xmas26_anti_santa_stopping_minions: stage >= STAGE.INVASION ? 1 : 0,
+    xmas26_anti_santa_stopping_minions: stage === STAGE.INVASION ? 1 : 0,
   };
   for (let index = 0; index < PRESENTS; index++) values["xmas26_present_" + (index + 1)] = has(state.delivered, index) ? 1 : 0;
   for (let index = 0; index < DECORATIONS; index++) values["xmas26_decoration_" + (index + 1)] = has(state.decorations, index) ? 1 : 0;
@@ -110,5 +114,5 @@ function varbits(state) {
 
 module.exports = {
   BUNDLE, PROGRESS_ATTRIBUTE, CHANGED, STAGE, CHILDREN, MINION_ROLES, LETTER, DUST, DECORATIONS, PRESENTS, MINIONS,
-  all, present, initial, read, update, advance, decorate, deliver, dust, has, itemId, holds, fits, give, take, varbits,
+  all, present, initial, read, update, advance, decorate, deliver, dust, has, itemId, holds, fits, give, take, takeAll, varbits,
 };

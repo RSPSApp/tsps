@@ -40,7 +40,13 @@ Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https:
   (29393), the hammer taken 9 (29449), given 10 (29503), complete 11 (29906).
 - **The start.** Live asks its own prompt, "Start The Forsaken Tower quest?" Yes./No. (26707), in place
   of the transcript's two options; Yes plays "I'm looking for a quest." on. The heads are the spawned
-  multinpcs: Lady Lovakengj 11145, Unkar 11146, Jorra 11147, Undor 8626.
+  multinpcs: Lady Lovakengj 11145, Unkar 11146, Jorra 11147, Undor 8626, whatever variant shows. The quest's
+  recorded lines carry live's animations: `chathead-animations.json` has the NPCs' and the player's from the first
+  two runs, `the-forsaken-tower-chatheads.json` the rest (7880cf74, Ignisia's first talk and the
+  hammer handed over in talk included; Undor's topics from rsprox.net 3265 ticks 864-1830 and Ignisia's from 727
+  ticks 2856-4087, revision 233). After the quest Lady Lovakengj's head is still 11145
+  ([9405d683](https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=9082&to=9087#t9084)) and Undor's
+  8626 (3265); Unkar's and Jorra's there, and a recorded line repeated in a talk no public recording shows, are inferred.
 - **Ignisia.** The first talk is her first-time transcript ("Welcome, brother.", 26825); having had it
   is what Undor waits for before his briefing. Its menu is "Tell me about the Wintertodt.|Tell me about the
   Pyromancers.|Tell me about yourself.|That's all thanks." (26955; 7880cf74 tick 377, cbed7c4d tick 469): she has

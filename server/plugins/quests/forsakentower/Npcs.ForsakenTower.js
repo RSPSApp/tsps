@@ -15,16 +15,26 @@
  *   quest." (the Wiki's transcript); the stage is 10 with "You give Dinh's Hammer to Undor." (t29503).
  * - Ignisia: her first talk is the transcript's first-time one (live played it, t26825); having had
  *   it is what Undor waits for.
- * - Chatheads: live shows the spawned multinpcs' heads (11145, 11146, 11147, 8626).
+ * - Chatheads: live shows the spawned multinpcs' heads (11145, 11146, 11147, 8626), here and after the quest.
  */
 module.exports = function attachForsakenTowerNpcs(api, ft) {
   const { state, common } = ft;
   const { STAGE, VARBIT } = state;
-  const { NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
+  const { NPC, VULCANA_IDS, UNKAR_IDS, JORRA_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
   const { Skill, NpcDialogue, DialogueChainBuilder, ActionDialogue } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
 
+  const CHATHEADS = require("../data/the-forsaken-tower-chatheads.json");
+
   const ASSEMBLY_IDS = new Set([...VULCANA_IDS, ...UNKAR_IDS]);
+  /** The quest's NPCs by the name their lines carry. */
+  const TALKERS = new Map([
+    ...[...VULCANA_IDS].map((id) => [id, "Lady Vulcana Lovakengj"]),
+    ...[...UNKAR_IDS].map((id) => [id, "Councillor Unkar"]),
+    ...[...UNDOR_IDS].map((id) => [id, "Undor"]),
+    ...[...JORRA_IDS].map((id) => [id, "Jorra"]),
+    [NPC.IGNISIA, "Ignisia"],
+  ]);
   const quest = () => ft.quest();
   const stage = (player) => state.stage(player);
 
@@ -195,12 +205,31 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     if (current >= STAGE.STARTED && current < STAGE.FIND_HAMMER) quest().setStage(player, STAGE.FIND_HAMMER);
   }
 
+  /**
+   * The head and its animation as live sends them, on the quest's page and in these NPCs' talks after it: the spawned
+   * multinpc whatever it shows (rsprox.com 9405d6837b8244138374f753124a1f84 t9084 has 11145 with the quest complete),
+   * and the recorded animation of a line data/chathead-animations.json does not have. A recorded line the talks repeat
+   * where no public recording plays it keeps that animation (inferred).
+   */
+  function recordedHead(request) {
+    const { step } = request;
+    const spoken = typeof step?.player === "string";
+    const speaker = spoken ? "player" : step?.speaker ?? TALKERS.get(request.npcId);
+    const head = spoken ? undefined : HEAD_BY_SPEAKER[speaker];
+    if (head !== undefined && head !== null) {
+      request.speakerId = head;
+      request.speakerName ??= speaker; // the spawned NPC's own name is "null"
+    }
+    const animation = CHATHEADS[speaker]?.[step?.player ?? step?.npc ?? step?.text];
+    if (animation !== undefined) request.expression = animation;
+  }
+
   function handleLine(request) {
-    const { player, step, text } = request;
+    const quests = ownsPage(request.pages);
+    if (quests || TALKERS.has(request.npcId)) recordedHead(request);
+    const { player, text } = request;
     if (request.npcId === NPC.IGNISIA && String(text).startsWith(WELCOME_BACK)) request.steps = ignisiaLaterMenu();
-    if (!ownsPage(request.pages)) return;
-    const head = HEAD_BY_SPEAKER[step?.speaker];
-    if (head !== undefined && head !== null) request.speakerId = head;
+    if (!quests) return;
     if (typeof text !== "string") return;
     if (text.startsWith(START_LINE)) request.before = () => startQuest(player);
     else if (text.startsWith(SENT_LINE) || text.startsWith(SENT_AGAIN_LINE)) request.before = () => sendToUndor(player);

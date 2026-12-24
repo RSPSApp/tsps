@@ -6,7 +6,7 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const ALTAR = 34771, ALTAR_AT = [2157, 3863], BESIDE = [2156, 3863, 0];
-const IMBUED = 24260, GLASS = 24261, ASTRAL = 9075, PURE_ESSENCE = 7936;
+const IMBUED = 24260, GLASS = 24261, ASTRAL = 9075, PURE_ESSENCE = 7936, DAEYALT_ESSENCE = 24704;
 const COMPONENTS = 50;
 
 before(async () => {
@@ -29,7 +29,9 @@ test("the altar's own click enchants the glass for 100 astral runes", async (t) 
   assert.deepEqual([amount(IMBUED), amount(GLASS), amount(ASTRAL)], [0, 1, 30]);
 });
 
-test("without the runes the glass stays, and essence still binds", async (t) => {
-  const amount = await crafted(t, [[IMBUED, 1], [PURE_ESSENCE, 2]]);
-  assert.deepEqual([amount(IMBUED), amount(GLASS), amount(PURE_ESSENCE)], [1, 0, 0]);
+test("without the runes the glass stays, and pure or daeyalt essence still binds", async (t) => {
+  for (const essence of [PURE_ESSENCE, DAEYALT_ESSENCE]) {
+    const amount = await crafted(t, [[IMBUED, 1], [essence, 2]]);
+    assert.deepEqual([amount(IMBUED), amount(GLASS), amount(essence)], [1, 0, 0]);
+  }
 });

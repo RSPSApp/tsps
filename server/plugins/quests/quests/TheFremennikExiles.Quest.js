@@ -38,11 +38,11 @@
  *  - The market fight is a private multi-combat copy of Rellekka (13 x 13 chunks from (2600, 3616),
  *    as live's rebuild_region, rsprox_transcripts/227/01768.txt ticks 3464-3702) opened by QuestScenes. It
  *    opens with the 12 recorded basilisks, a new one follows each kill, and varbit 9466 counts 1 per
- *    basilisk and 3 per Monstrous Basilisk to 31 (stage 85, the fight stays up until the boat).
+ *    basilisk and 3 per Monstrous Basilisk to 30 (stage 85, the fight stays up until the boat).
  *    Brundt at stage 77/80 enters it again. Guesses: the Fremennik allies only stand in it (live's
  *    fight NPC-against-NPC, so no kills but the player's, no replacements for them), the foes that
  *    are not "huntplayer" wait for the player, a kill keeps its points when the fight is left, a
- *    reinforcement comes two ticks after the kill and none after 31, and the re-entry skips the
+ *    reinforcement comes two ticks after the kill and none after 30, and the re-entry skips the
  *    cutscene. The new-music-track unlock and the opening Brundt overhead timings are not done.
  *  - Stage 110 is entered on the first Jormungand hit. The captured gaze warning drains
  *    Magic/Defence when the player is not facing away; the stone bind and Typhor's magic stay
@@ -388,10 +388,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const STAGE_FINISHING = 125;
   const STAGE_COMPLETE = 130;
 
-  // varbit 9466 is the 0-100% invasion counter stored as 0-31; capture ends at 31.
+  // Varbit 9466 counts the points. The messages are out of 30 (28 is 93%), and both recorded fights go from 28 to 31 with a
+  // Monstrous Basilisk (rsprox 227/01768 tick 3671, 227/910302), so 30 ends it and the last kill may go past it.
   const BASILISK_POINTS = 1;
   const MONSTROUS_POINTS = 3;
-  const BASILISK_TARGET = 31;
+  const BASILISK_TARGET = 30;
   const SECOND_KEG_LINE = "The chieftain quickly drinks the second keg and stumbles off.";
   const SECOND_KEG_STEP_ID = "F4atZx";
   const SEAL_OPTION = "Ask about a Seal of Passage.";
@@ -779,7 +780,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function setKillPercent(player, value) {
-    const capped = Math.max(0, Math.min(BASILISK_TARGET, value | 0));
+    const capped = Math.max(0, Math.min(BASILISK_TARGET + MONSTROUS_POINTS - 1, value | 0));
     player.setAttribute(BASILISK_KILLS_ATTRIBUTE, capped);
     player.getPacketSender().sendVarbit(VARBIT_BASILISK_KILLS, capped);
     return capped;
@@ -1080,7 +1081,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     player.getPacketSender().sendCameraReset();
   }
 
-  /** 31 points: stage 85, Brundt calls for the boat and the arrow points at it; the fight stays up until then. */
+  /** 30 points: stage 85, Brundt calls for the boat and the arrow points at it; the fight stays up until then. */
   function finishMarketFight(player) {
     const fight = marketFightOf(player);
     setStage(player, STAGE_MARKET_DONE);
@@ -2124,7 +2125,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (objectId === ASTRAL_ALTAR && String(event.option ?? "").toLowerCase() === "craft-rune"
       && hasItem(player, MOLTEN_GLASS_I_ITEM)
       && stageOf(player) >= STAGE_COMPONENTS && stageOf(player) < STAGE_MARKET
-      && (hasItem(player, ASTRAL_RUNE_ITEM, 100) || !hasItem(player, ItemIdentifiers.PURE_ESSENCE))) {
+      && (hasItem(player, ASTRAL_RUNE_ITEM, 100) || ![ItemIdentifiers.PURE_ESSENCE, ItemIdentifiers.DAEYALT_ESSENCE].some((id) => hasItem(player, id)))) {
       event.handled = true;
       startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-lunar-glass-enchanting-the-molten-glass-i");
       return;
@@ -2734,7 +2735,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       if (stage < STAGE_MARKET || stage >= STAGE_MARKET_DONE) return;
       const points = MARKET_MONSTROUS_IDS.has(npcId) ? MONSTROUS_POINTS : BASILISK_POINTS;
       const total = setKillPercent(player, killPercent(player) + points);
-      player.sendMessage(`You have defeated ${Math.min(100, Math.floor((total * 100) / (BASILISK_TARGET - 1)))}% of the basilisks.`);
+      player.sendMessage(`You have defeated ${Math.min(100, Math.floor((total * 100) / BASILISK_TARGET))}% of the basilisks.`);
       const fight = marketFightOf(player);
       fight?.foes.delete(event.npc);
       if (total >= BASILISK_TARGET) {

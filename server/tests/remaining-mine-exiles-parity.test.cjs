@@ -543,8 +543,10 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
   h.tick(2);
   assert.equal(h.spawned.length, before + 1, 'a new foe follows each kill (BASILISK_6 at 2648,3674 first)');
   assert.equal(h.spawned.at(-1).getId(), 9286);
-  for (let i = 0; i < 30; i++) h.death(N.BASILISK, null);
-  assert.equal(h.quest.getStage(h.player), 85, 'the 0-31 counter completes at 100%');
+  for (let i = 0; i < 28; i++) h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 80, '29 points are 96%');
+  h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 85, 'the kill that says 100% ends the fight');
   assert.ok(h.messages.includes('You have defeated 100% of the basilisks.'));
   assert.equal(h.player.getArea(), copy, 'the fight stays up until the boat');
   h.line(N.BRUNDT_THE_CHIEFTAIN_6, "Dalkar! Get to the boat. It's time for us to go!");
@@ -962,7 +964,10 @@ test('Fremennik Exiles market death callback advances killPercent and stage', ()
   assert.equal(h.player.getAttribute('quest.the_fremennik_exiles.basilisk-kills'), 3);
   assert.equal(h.varbits.get(9466), 3);
   assert.equal(h.quest.getStage(h.player), 80);
-  for (let i = 0; i < 28; i++) h.death(N.BASILISK, null);
+  // As recorded: 28 points and a Monstrous Basilisk (rsprox 227/01768 tick 3671).
+  for (let i = 0; i < 25; i++) h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 80);
+  h.death(N.MONSTROUS_BASILISK_2, null);
   assert.equal(h.player.getAttribute('quest.the_fremennik_exiles.basilisk-kills'), 31);
   assert.equal(h.varbits.get(9466), 31);
   assert.equal(h.quest.getStage(h.player), 85);

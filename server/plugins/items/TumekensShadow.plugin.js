@@ -141,6 +141,11 @@ function shadowBonuses({ player, bonuses, target }) {
   bonuses[MAGIC_DAMAGE] = Math.min(MAX_MAGIC_DAMAGE, bonuses[MAGIC_DAMAGE] * multiplier);
 }
 
+/** Whether a hit on `target` counts other bonuses than the worn totals. */
+function shadowBonusesDiffer(player, target) {
+  return !passiveWorksOn(target) && wieldsShadow(player, true);
+}
+
 // ------------------------------------------------------------------ charges
 
 function aetherOf(item) {
@@ -270,10 +275,7 @@ module.exports = {
     staff = defineShadow();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", staff.fillCharges);
-    pluginApi.registerBonusProvider({
-      apply: shadowBonuses,
-      differsAgainst: (player, target) => !passiveWorksOn(target) && wieldsShadow(player, true),
-    });
+    pluginApi.registerBonusProvider({ apply: shadowBonuses, differsAgainst: shadowBonusesDiffer });
     for (const rune of ["Soul rune", "Aether rune", "Chaos rune"]) {
       pluginApi.onItemOnItem(rune, "Tumeken's shadow", chargeShadow);
       pluginApi.onItemOnItem(rune, "Tumeken's shadow (uncharged)", chargeShadow);

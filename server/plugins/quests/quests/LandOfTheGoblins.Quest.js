@@ -1290,6 +1290,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         ? { page: PAGE, variant: "imposter-among-goblins-talking-to-the-makeover-mage" }
         : null;
     }
+    // The keys send the player to her: her dyes, and the white one there is no such thing as.
+    if (AGGIE_NPC_IDS.has(npcId)) {
+      return questActive(player) && stage >= STAGE_KEYS ? { page: PAGE, variant: "keys-to-the-crypt-talking-to-aggie" } : null;
+    }
     const priestTribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (priestTribe !== undefined) {
       if (!questActive(player) || stage < STAGE_KEYS) return null;

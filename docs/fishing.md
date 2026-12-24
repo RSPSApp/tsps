@@ -191,6 +191,9 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   of [rsprox.net](https://rsprox.net/database) and [rsprox.com](https://rsprox.com). Its last run read
   572 recordings (491 from rsprox.com), added 43 sites, gave tiles to six and joined three pairs
   whose spots go between them. Both leave out instances, boats and Leagues, event and beta worlds.
+  Wyrmscraig's two are from a contributor's recording of revision 243, described in
+  [#10202](https://github.com/RSPSApp/tsps/issues/10202) and not public: one move in view, at tick 4795
+  (16336), and the others while the player was away. The report doesn't say what kind of world it was.
 - **What makes a site:** NPC indexes last for a whole recording, and each recording is one login. So a
   place moves if one of these is on film:
   1. a jump (`jumps`);
@@ -235,9 +238,9 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
 - **Diaries:** the tasks for the Fishing Platform (Ardougne) and Burgh de Rott's barehanded shark
   (Morytania) go by place. Their areas hold every tile of those sites, so a tile added to a site has
   to be in its task's area too.
-- **How many:** of our 482 spots 343 move, 28 stand on a still site and the Isle of Souls' four
+- **How many:** of our 482 spots 347 move, 28 stand on a still site and the Isle of Souls' four
   Cage/Harpoon spots fill theirs. Before the spawns were corrected ([npc-spawns.md](npc-spawns.md),
-  "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 107:
+  "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 103:
   - **Never move by their tool (9):** the karambwan spots, Civitas illa Fortis and the Stranglewood.
     The six boat spots don't move either: one was watched for 740 ticks.
   - **Handled elsewhere (44):** the minnow platform, Lake Molch's aerial fishing, Tempoross, both
@@ -246,7 +249,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   - **Too little on film (15):** the lantern spots of Laguna Aurorae, Wintumber Island and Buccaneers'
     Haven, Vatrachos Island, Mistrock, Shipwreck Cove's Big Net spot and the river at (1447, 3331).
     They were in view for 80 ticks at a time at most, with no move and no recorded tile left empty.
-  - **On no recording (33):** Tal Teklan, the Stalker Den, Wyrmscraig and its cavern, the Charred
+  - **On no recording (29):** Tal Teklan, the Stalker Den, the Wyrmscraig Cavern, the Charred
     Dungeon, and the copies of live shores in other map squares: Prifddinas's coast and rivers around
     (3240, 5995), (3298, 6000), (3189, 6020) and (2722, 6192), and the Isle of Souls around
     (1972, 5853), (2092, 5914) and (2090, 6047).

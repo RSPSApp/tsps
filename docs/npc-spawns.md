@@ -142,7 +142,7 @@ Added with the command above: 84 spawns on the island and in the Wyrmscraig Cave
 
 The existing Mad Angel matched and wasn't doubled. All of them that fight have drop tables and stats.
 
-- **Standing still:** the fishing spots (as existing ones) and the broken golem (no walk animation).
+- **Not wandering:** the broken golem (no walk animation) and the fishing spots, which jump between tiles instead ([fishing.md](fishing.md), "Spot movement"); the cavern's lava eel spot stays where it is.
 - **Sandy looking out of the window (6537):** a revision 242 run of The Hand in the Sand (rsprox local 1002235, tick 8266) adds him on the desk Sandy's own tile, 2788,3176, when `handsand_sandy_multi` turns them; the row stood a tile west.
 - **Mortimer:** live spawns the parent `slayer_master_mortimer` (4462), which transforms on `ffg` into the post-quest version with Assignment and Trade (16175), and wanders one tile around 2590, 8614 (rsprox captures). The client animates an NPC from its parent: 4462 has `mortimer_idle` and a walk animation, while 16175 has none, so spawned as 16175 he stood in the default pose and couldn't walk.
 - **Mountain trolls:** the Wiki lists 936–942 and 16330–16332 under one version, identical in the cache; the script used 936, which existing spawns use.
@@ -210,10 +210,11 @@ The Wiki pins every tile a spot was ever seen on, not one pin a spot, and its Lo
 | Tlati Rainforest | 3418 x2 | 14521 |
 | Vatrachos Island | 1510 x4 | 15075 |
 | Wintumber Island | 15078 x5 | 15078 x2 |
+| Wyrmscraig | 1510 x2, 4476 x2 | 16336 x2, 16335 x2 |
 
 - **Tiles only:** spots at Land's End, Hosidius, Corsair Cove, Piscatoris, the Fishing Guild, the Fishing Platform, Burgh de Rott and Camdozaal (one each), Rellekka (two), Shilo Village (three) and Port Piscarilius (five) stood where no recording has one, and took recorded tiles.
-- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
-- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan, the Stalker Den and Wyrmscraig, whose cache names give them types of their own (14523, 14522, 16335 and 16336); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
+- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view. Wyrmscraig's come from one contributor's recording, described in [#10202](https://github.com/RSPSApp/tsps/issues/10202).
+- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan and the Stalker Den, whose cache names give them types of their own (14523 and 14522); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
 
 ## Varlamore's underground
 

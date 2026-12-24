@@ -224,12 +224,17 @@ const RECORDED_SPOTS = {
   14526: 2, 14527: 3, 15067: 1, 15068: 3, 15069: 3, 15070: 3, 15071: 3, 15072: 1, 15073: 2, 15074: 2, 15075: 1, 15076: 2, 15077: 2,
   15078: 2, 15079: 3, 15080: 3, 15082: 1, 15083: 1, 15084: 3, 15085: 1, 15086: 2, 15087: 3,
   14528: 2, 15066: 1, 8525: 4,
+  16335: 2, 16336: 2, // Wyrmscraig (issue #10202)
 };
 
 test("the places recordings count have their own spot type, and as many spots as live", () => {
   const Relocation = require("../plugins/skills/fishing/Relocation.Fishing");
   for (const [id, count] of Object.entries(RECORDED_SPOTS)) {
     assert.equal(SPAWNS.filter((row) => row.id === Number(id)).length, count, `spots of type ${id}`);
+  }
+  for (const row of SPAWNS.filter((spawn) => spawn.id === 16335 || spawn.id === 16336)) {
+    const site = Relocation.siteFor(row.id, row.x, row.y, row.level);
+    assert.ok(site?.id === row.id && !site.still, `Wyrmscraig's ${row.id} at ${row.x},${row.y} is on a site of its own that moves`);
   }
   // No spot of another place's type stands on a tile of a place that has its own.
   for (const site of Relocation.SITES) {

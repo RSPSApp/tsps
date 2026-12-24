@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: Lighting an origami balloon and taking off on the quest's own flight need level 20 Firemaking, boosts counting (Wiki: Origami balloon and the quest page). The words of both refusals are our own. Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs and server/tests/enlightened-journey-flight.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs",
+    "server/tests/enlightened-journey-flight.test.cjs",
+    "server/tests/enlightened-journey-preferences.test.cjs"
+  ]
+}

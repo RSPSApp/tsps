@@ -986,7 +986,7 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   /**
    * Zanik as the player's follower: follower_npc names lotg_zanik_follower (11261) from the arrival in the Goblin Cave until
    * the guards refuse the human (stage 10-12, rsprox 1694 ticks 569-636), and in Yu'biusk (stage 52, ticks 2568-2599, where
-   * ours lasts to the box). Ours keeps her standing at her tile; a pet keeps the slot it has.
+   * ours lasts to the box, and she stands at her tile there). She walks after the player to the guards; a pet keeps the slot it has.
    */
   function showZanikFollowing(player, npc) {
     const sender = player.getPacketSender();
@@ -1004,12 +1004,38 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
 
   function grubfootFollows(player) {
     const from = tracked(player).get("grubfoot")?.getLocation() ?? player.getLocation();
-    const npc = grubfootFollower(player, { x: from.getX(), y: from.getY() });
+    follows(player, "grubfoot", grubfootFollower(player, { x: from.getX(), y: from.getY() }));
+  }
+
+  const following = (player, key) => {
+    const npc = tracked(player).get(key);
+    return npc?.getFollowing?.() === player ? npc : null;
+  };
+  const inGoblinCave = (tile) => tile.getX() >= 2560 && tile.getX() < 2624 && tile.getY() >= 9792 && tile.getY() < 9856;
+
+  /** Outside the Goblin Cave she waits at her tile, to be asked "Follow me." again (ours; the guide has the same talk). */
+  function zanikFollows(player) {
+    const npc = tracked(player).get("zanik-cave")
+      ?? spawnTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+    if (inGoblinCave(player.getLocation())) follows(player, "zanik-cave", npc, zanikWaits);
+    return npc;
+  }
+
+  function zanikWaits(player) {
+    if (inGoblinCave(player.getLocation())) return false;
+    tracked(player).get("zanik-cave")?.setFollowing(null);
+    moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE);
+    showZanikFollowing(player, null);
+    return true;
+  }
+
+  /** The tracked NPC walks after the player, and joins them again when lost; `waits(player)` ends it. */
+  function follows(player, key, npc, waits = () => false) {
     if (!npc || npc.getFollowing?.() === player) return;
     npc.setFollowing(player);
     npc.setMobileInteraction(player);
     const keepUp = () => {
-      if (tracked(player).get("grubfoot") !== npc || npc.getFollowing() !== player) return;
+      if (tracked(player).get(key) !== npc || npc.getFollowing() !== player || waits(player)) return;
       const at = player.getLocation();
       const tile = npc.getLocation();
       if (tile.getZ() !== at.getZ() || !tile.isWithinDistance(at, FOLLOWER_LOST_DISTANCE)) npc.moveTo(at.clone());
@@ -1046,7 +1072,12 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
     }
 
     if (questActive(player) && stage >= STAGE_CAVE && stage < STAGE_TEMPLE) {
-      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+      if (stage < STAGE_REFUSED) {
+        zanikFollows(player);
+      } else {
+        tracked(player).get("zanik-cave")?.setFollowing?.(null);
+        moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+      }
       moveTracked(player, "entrance-guard-1", NpcIdentifiers.GOBLIN_GUARD_2, ENTRANCE_GUARD_TILES[0]);
       moveTracked(player, "entrance-guard-2", NpcIdentifiers.GOBLIN_GUARD_3, ENTRANCE_GUARD_TILES[1]);
     } else {
@@ -1101,7 +1132,7 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
     }
 
     const zanikWith = questActive(player)
-      ? (stage >= STAGE_CAVE && stage < STAGE_REFUSED ? tracked(player).get("zanik-cave")
+      ? (stage >= STAGE_CAVE && stage < STAGE_REFUSED ? following(player, "zanik-cave")
         : stage === STAGE_YUBIUSK ? tracked(player).get("zanik-yubiusk") : null)
       : null;
     showZanikFollowing(player, zanikWith ?? null);
@@ -1535,6 +1566,9 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
     const { player, npcId, option } = event;
     if (!option) return;
     const text = String(option);
+    if (npcId === ZANIK_CAVE_NPC_ID && text === "Follow me." && quest.getStage(player) < STAGE_REFUSED) {
+      showZanikFollowing(player, zanikFollows(player));
+    }
     if (GRUBFOOT_NPC_IDS.has(npcId) && text === "Follow me.") {
       setBit(player, BIT_FOLLOWING);
       syncQuestNpcs(player);

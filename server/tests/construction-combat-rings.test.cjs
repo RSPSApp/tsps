@@ -231,3 +231,46 @@ test("a combat ring refuses a teleport", async t => {
   assert.equal(allowed, false);
   assert.ok(f.messages.includes("You can't teleport while in a combat ring."), f.messages.join(" | "));
 });
+
+test("dying in a combat ring does not play sequence 836 and respawns in the house seven ticks later", async t => {
+  const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
+  const rope = ropeOf(f.house, [13137, 13138, 13139, 13140]);
+  standOutside(f, rope);
+  await act(f, climbPacket(rope), () => f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return [13138, 13139, 13140].includes(object.getId())
+      && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  }));
+  waitUntilClear(f);
+  const deathTile = [f.p.getLocation().getX(), f.p.getLocation().getY()];
+  const anims = [];
+  const animate = f.p.performAnimation.bind(f.p);
+  f.p.performAnimation = (animation) => { anims.push(animation.getId()); return animate(animation); };
+  const jingles = [];
+  const sender = f.p.getPacketSender();
+  const jingle = sender.sendJingle.bind(sender);
+  t.mock.method(sender, "sendJingle", (id) => { jingles.push(id); return jingle(id); });
+  f.messages.length = 0;
+  f.p.setHitpoints(0);
+  assert.equal(f.p.getHitpoints(), 0);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], deathTile);
+  assert.equal(anims.includes(836), false);
+  assert.equal(House.houseFor(f.p), f.house);
+  for (let tick = 0; tick < 6; tick++) turn(f);
+  assert.equal(f.p.getHitpoints(), 0, "still down before the seventh tick");
+  assert.equal(anims.includes(836), false);
+  turn(f);
+  // rsprox.net 2773 tick 8623: the only recorded combat-room death. No ring-mat death is public.
+  assert.equal(f.messages.includes("Oh dear, you are dead!"), true, f.messages.join(" | "));
+  assert.equal(f.messages.includes("You have been defeated. Better luck next time!"), false);
+  assert.ok(jingles.includes(90), JSON.stringify(jingles));
+  assert.equal(anims.includes(836), false);
+  assert.equal(f.p.getHitpoints(), f.p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.equal(House.houseFor(f.p), f.house);
+  const stillInside = f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return [13138, 13139, 13140].includes(object.getId())
+      && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  });
+  assert.equal(stillInside, false, "moved off the ring mat");
+});

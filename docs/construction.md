@@ -566,8 +566,18 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   spells excepted). Climbing into a fencing or combat ring shows Attack, and climbing out clears
   it (2772 ticks 901, 3224, 3234). Live sends that as player option 2. This client attacks on
   slot 1 and trades on slot 2, so Attack is sent on slot 1; the menu then shows Attack, Follow
-  and Trade with, and a click attacks. Kick stays on slot 7. Players inside the same ring can fight;
-  one beaten there is put outside at full health with their items (Wiki). A death elsewhere in
+  and Trade with, and a click attacks. Kick stays on slot 7. Players inside the same ring can fight.
+  The only public combat-room death is the balance beam in rsprox.net 2773 (rev 229.1, world 367,
+  30 Mar 2025): hitpoints reach 0 at tick 8616, ticks 8618-8622 have no packets, and tick 8623
+  sends "Oh dear, you are dead!" (`type=gamemessage`), jingle 90, sequence -1, a teleport from
+  the beam at (2010, 5733, 2) to the rail at (2014, 5734, 2), the pugel off the weapon slot, and
+  hitpoints and agility back to 99. An ordinary death plays `human_death` 836 three ticks after
+  0 hitpoints (rsprox.net 2508 tick 1708); 2773 never sends 836. No public recording dies on a
+  boxing, fencing or combat-ring mat (searches for those locs with "Oh dear, you are dead!" or
+  sequence 836 return none; 2770's seq search hits are other ids). A ring death uses the same
+  seven-tick death, message, jingle and stay in the house, and is put on a tile beside the ring;
+  the beam's landing tile and pugel unequip stay on the beam. "You have been defeated. Better
+  luck next time!" is not in the public recordings and is not sent. A death elsewhere in
   the house is the existing safe house death: items stay, stats return, and the player leaves
   by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on leave stay
   as the earlier burns fix.
@@ -581,8 +591,9 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Not done:** boxing-ring and fencing-ring teleport refusals (no recording); ranging-pedestal
   Walk-through exactmove (same climb path, unrecorded); combat magic inside a boxing ring.
 - **Balance beam:** Stand-on at an end wields the pugel ("Climbing on to beam.", captured
-  checks), Get-down jumps off. Pugel blows don't hurt; a landed one knocks the other player off
-  a third of the time (ours).
+  checks), Get-down jumps off. 2773 shows pugel hits reducing hitpoints and agility, and a
+  hitpoints-0 death on the beam; pugel blows here still deal no damage, and a landed one knocks
+  the other player off a third of the time (ours). The recorded death is the ring death above.
 
 ### Games room
 
@@ -1036,6 +1047,19 @@ league's own "You haven't unlocked that area yet." (no recording has the refusal
 House's Cast, like its Outside and the house tablet, goes by the house portal in the house's own
 town (`construction:house-tablet`), so a league asks about that town rather than the spell's fixed
 Rimmington.
+
+Friend's house on a house portal opens script 109 "Enter name:" (`resume_p_namedialog`). A name
+that cannot be visited answers "That player is offline, or has privacy mode enabled." as chat
+type 4 (`type=engine`), with the comma (rsprox.net 2567 ticks 309, 327, 355, 476 and 495, rev
+229.1, world 367, names `07 corey` and `07_corey`; 2579 tick 1015, Pollnivneach portal 15479,
+name `asklg`). Neither capture records whether that player was online or what their private
+chat was. A visit that is allowed starts the house load: `minimap_state` 6719 goes 0 to 2 and
+synth 984 plays (2568 tick 1784, world 368, the same name `07 corey` after the 2567 refusals;
+2822 tick 435 name `grianndn`; 2529 and 2530 name `ttoz`; 3951 name `c5`). Those successes also
+do not record the host's private-chat setting. An owner found online is refused with that same
+line when `canReceivePrivateMessageFrom` is false, which is private chat Off, and is visited
+when private chat is On. Friends-only and the ignore list use that same check; no visit capture
+covers them.
 
 The exit portal's Lock and Remove board advert (rsprox captures local 1001005, local 1001008 and
 248, rev 229): Lock answers on the click's tick in a message box, "Your house is now locked to all

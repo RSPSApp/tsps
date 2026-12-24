@@ -463,6 +463,18 @@ function groupMateHouse(player, owner) {
 }
 
 /**
+ * The privacy refusal is chat type 4 (rsprox `type=engine`): rsprox.net 2567 ticks 309, 327, 355,
+ * 476 and 495, and 2579 tick 1015. The other visit refusals stay ordinary game messages.
+ */
+function refuseVisit(player, refusal) {
+  if (refusal === VISIT_OFFLINE) {
+    player.getPacketSender().sendTypedMessage(4, refusal);
+    return;
+  }
+  Menu.refuse(player, refusal);
+}
+
+/**
  * Why `player` can't visit `owner`'s house (at portal `location`, when given), or null.
  * Ours: the line for an owner who is online but not at home in that town.
  */
@@ -494,7 +506,7 @@ function visitHouse(player, name, location = nearbyHouseLocation(player), diaryE
   if (owner === player) { enterAtPortal(player, false, location, diaryEntryContext); return; }
   const house = owner && activeHouses.get(owner);
   const refusal = visitRefusal(player, owner, house, location);
-  if (refusal) { Menu.refuse(player, refusal); return; }
+  if (refusal) { refuseVisit(player, refusal); return; }
   if (houseFor(player) === house) return;
   if (!loading) { arriveAsGuest(player, owner, house); return; }
   if (loadingHouses.has(player)) return;
@@ -504,7 +516,7 @@ function visitHouse(player, name, location = nearbyHouseLocation(player), diaryE
       // The owner may have left, locked up or gone into building mode since.
       const current = activeHouses.get(owner);
       const late = visitRefusal(player, owner, current, location);
-      if (late) { hideHouseLoading(player); Menu.refuse(player, late); return; }
+      if (late) { hideHouseLoading(player); refuseVisit(player, late); return; }
       arriveAsGuest(player, owner, current);
     },
     2: () => hideHouseLoading(player),

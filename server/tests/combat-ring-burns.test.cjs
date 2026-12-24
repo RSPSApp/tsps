@@ -80,11 +80,14 @@ test("losing a ring fight moves the loser out without the burns", (t) => {
   const died = [];
   PM.createApi("RingDeathTest").onCustomEvent("player:died", (death) => died.push(death));
   PM.emitPlayerBeforeDeath(event);
+  assert.equal(event.preventDeath, true, "the ring's own defeat runs");
+  assert.equal(player.getLocation().getX(), 3001, "still on the ring until the respawn tick");
+  assert.equal(died.length, 0);
+  for (let tick = 0; tick < 7; tick++) core.TaskManager.process();
   // Wiki (Player-owned house): a death "via the combat room" is one in the house, which the Hardcore groups' rules count.
   assert.equal(died.length, 1);
   assert.ok(died[0].player === player && died[0].area === House.houseFor(player));
   assert.equal(died[0].itemsLost, false);
-  assert.equal(event.preventDeath, true, "the ring's own defeat runs");
   assert.notEqual(player.getLocation().getX(), 3001, "moved outside");
   assert.equal(remaining(player), 0);
 });

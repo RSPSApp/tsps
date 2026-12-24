@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CombatType, Equipment, EquipPacketListener, ForceMovement, ForceMovementTask, Location, Skill, TaskManager } = require("./Core.Construction");
+const { api, Animation, CombatType, Equipment, EquipPacketListener, ForceMovement, ForceMovementTask, Location, Skill, Task, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 
@@ -11,13 +11,17 @@ const House = require("./House.Construction");
 // "You can't equip any item other than the boxing gloves in the boxing ring." once inside. The
 // fencing ring refuses "You can't wear any armour in the fencing ring." The combat ring takes
 // anything and refuses a teleport with "You can't teleport while in a combat ring." Players inside
-// the same ring can fight, and a player beaten there is put outside it at full health with their
-// items (Wiki). Racks offer "What do you want to take?" with gloves, "Wooden sword", shield and the
-// pugel by tier. The balance beam: "Climbing on to beam." (balance_beam_getup, wields the pugel:
-// "You must have a pugel stick to fight on the balance beam.", "You must free your hands so you can
-// wield the pugel stick.") only at an end ("You should get on the balance beam at one end."), and
-// Get-down plays balance_beam_jumpoff and takes the pugel off. Pugel blows knock the other player
-// off instead of hurting; how often, and the defeat and knock-off messages, are this server's.
+// the same ring can fight. A death on the balance beam (2773 ticks 8616-8623) stays in the house:
+// hitpoints stay 0, sequence 836 is not played, and seven ticks later "Oh dear, you are dead!"
+// and jingle 90 land with a teleport off the beam, stats restored and the pugel taken off. No
+// public recording dies on a ring mat; the same death is used for a ring, without the beam's
+// pugel and landing tile. Racks offer "What do you want to take?" with gloves, "Wooden sword",
+// shield and the pugel by tier. The balance beam: "Climbing on to beam." (balance_beam_getup,
+// wields the pugel: "You must have a pugel stick to fight on the balance beam.", "You must free
+// your hands so you can wield the pugel stick.") only at an end ("You should get on the balance
+// beam at one end."), and Get-down plays balance_beam_jumpoff and takes the pugel off. Pugel
+// blows knock the other player off instead of hurting; how often, and the knock-off messages,
+// are this server's.
 const RED_GLOVES = Ids.obj("poh_boxing_gloves_red");
 const BLUE_GLOVES = Ids.obj("poh_boxing_gloves_blue");
 const WOODEN_SWORD = Ids.obj("poh_wooden_sword");
@@ -151,10 +155,16 @@ function canFight(attacker, target, house) {
   return a || b ? sameFight(a, b) : null;
 }
 
+// rsprox.net 2773 tick 8616 hitpoints 0, tick 8623 the respawn: seven ticks, the same wait as an
+// ordinary death (rsprox 2508 ticks 1705 and 1712). Ticks 8618-8622 have no packets, so sequence
+// 836, which an ordinary death plays three ticks after 0 (2508 tick 1708), was not sent.
+const RING_DEATH_TICKS = 7;
+const ringDeaths = new WeakMap();
+
 /**
- * onPlayerBeforeDeath: losing a ring fight puts the player outside it, healed, with their items. The Wiki counts a
- * death in the combat room as one in the house (Player-owned house), so "player:died" is told as for any other there,
- * once healed (they may be saved with it) and still in the ring.
+ * onPlayerBeforeDeath: a death on a ring or the beam stays in the house. The Wiki counts it as a
+ * death in the house (Player-owned house), so "player:died" is told once the respawn has healed
+ * them. The ordinary death task is not started, so sequence 836 is not played.
  */
 function beatenInRing(event) {
   const player = event.player;
@@ -162,14 +172,65 @@ function beatenInRing(event) {
   const fight = house && fightTileOf(house, player);
   if (!fight) return;
   event.preventDeath = true;
-  const killer = player.getCombat().getKiller?.(false) ?? null;
-  player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, player.getSkillManager().getMaxLevel(Skill.HITPOINTS), true);
-  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
+  if (ringDeaths.has(player)) return;
+  const death = {
+    house, fight, from: player.getLocation().clone(),
+    killer: player.getCombat().getKiller?.(false) ?? null,
+    ticks: 0, done: false,
+  };
+  ringDeaths.set(player, death);
   player.getCombat().reset();
-  player.moveTo(outsideOf(house, player.getLocation()));
-  syncAttack(player);
-  api.emitCustomEvent("combat:clear-burn", { target: player });
-  player.sendMessage("You have been defeated. Better luck next time!");
+  player.getCombat().setUnderAttack(null);
+  player.setFollowing(null);
+  player.getMovementQueue().setBlockMovement(true).reset();
+  player.setUntargetable(true);
+  TaskManager.submit(new RingDeathTask(player, death));
+}
+
+class RingDeathTask extends Task {
+  constructor(player, death) {
+    super(1, player, false);
+    this.player = player;
+    this.death = death;
+  }
+  execute() {
+    const { player, death } = this;
+    if (death.done) { this.stop(); return; }
+    if (House.houseFor(player) !== death.house) {
+      finishRingDeath(player, death, false);
+      this.stop();
+      return;
+    }
+    death.ticks++;
+    if (death.ticks < RING_DEATH_TICKS) return;
+    finishRingDeath(player, death, true);
+    this.stop();
+  }
+}
+
+/** The respawn tick of rsprox.net 2773 tick 8623, kept to what that capture shows. */
+function finishRingDeath(player, death, inHouse) {
+  if (death.done) return;
+  death.done = true;
+  ringDeaths.delete(player);
+  player.getMovementQueue().setBlockMovement(false);
+  player.setUntargetable(false);
+  for (const skill of Skill.values()) {
+    player.getSkillManager().setCurrentLevel(skill, player.getSkillManager().getRestingLevel(skill), true);
+  }
+  player.performAnimation(new Animation(65535));
+  if (inHouse && death.fight.ring === "beam"
+    && player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() === PUGEL) {
+    EquipPacketListener.unequip(player, Equipment.WEAPON_SLOT);
+  }
+  if (inHouse) {
+    player.sendMessage("Oh dear, you are dead!");
+    player.getPacketSender().sendJingle(90);
+    player.moveTo(outsideOf(death.house, death.from));
+    syncAttack(player);
+    api.emitCustomEvent("combat:clear-burn", { target: player });
+  }
+  api.emitCustomEvent("player:died", { player, killer: death.killer, itemsLost: false, area: death.house });
 }
 
 /** The nearest tile beyond the ring's ropes. */
@@ -313,6 +374,8 @@ function processOccupant(player, house) {
 }
 
 function leftCombatRoom(player) {
+  const death = ringDeaths.get(player);
+  if (death) finishRingDeath(player, death, false);
   if (attackVisible.has(player)) {
     const house = House.houseFor(player);
     const Dungeon = require("./Dungeon.Construction");

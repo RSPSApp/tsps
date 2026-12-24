@@ -14,13 +14,14 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
-const STAGE_DART_TIP = 13;
+const STAGE_DART_TIP = 14;
 const STAGE_PROTOTYPE_DART = 15;
 
 let core;
 let next = 7500;
 
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
@@ -212,7 +213,7 @@ test('the cache tent door walks both ways, the guard responds without taking the
   await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
   t.mock.method(Math,'random',()=>0);f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
   await packet(f,{type:'item_on_object',objectId:2672,x:3171,y:3048,itemId:core.ItemIdentifiers.BRONZE_BAR,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.BRONZE_BAR),widgetId:149<<16},20);
-  await chooseForge(f,true);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),13);
+  await chooseForge(f,true);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),14);
   f.p.setLocation(new core.Location(3169,3046,0));f.p.setAttribute(PERMISSION,false);quest().setStage(f.p,30);
   await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045],'exit always remains available');
 });
@@ -225,7 +226,7 @@ test('permission does not permit entry without plans or after completion; legacy
   const f=tentActor(t,12,3169,3045);supplies(f);f.p.setAttribute(PERMISSION,true);f.p.getInventory().deleteNumber(core.ItemIdentifiers.TECHNICAL_PLANS,1);
   await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
   await finishTentDialogue(f);supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
-  await finishTentDialogue(f);quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);
+  await finishTentDialogue(f);quest().setStage(f.p,14);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);
 });
 test('the curtain opens while crossing, closes again and allows a direct diagonal exit',async t=>{
   const f=tentActor(t,12,3170,3046), changes=[], sounds=[];
@@ -301,7 +302,7 @@ test('the slave resumes his trade only after actually offering it, and lost-clot
   line.step={npc:line.text};
   PM.emitCustomEvent('npc-dialogue:line',line);assert.equal(typeof line.after,'function');line.after();
   assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
-  quest().setStage(f.p,7);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
+  quest().setStage(f.p,8);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
 });
 test('Read technical plans shows the live item box mid-quest and after completion',async t=>{
   // Live rev 243 (923641 tick 2052, 923978 tick 5918; varp 197 = 14): objectbox 193 with the plans and "Some technical looking plans...".

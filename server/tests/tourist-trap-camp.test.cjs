@@ -8,6 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 let I;
 let E;
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   await h.setup([[3274, 3028], [3290, 3034], [3265, 3039], [3279, 9427], [3290, 9435]]);
   h.key = "the_tourist_trap";
   I = h.core.ItemIdentifiers;
@@ -43,17 +44,17 @@ const PRISON = [3290, 9435, 0];
 
 for (const [id, y] of [[2674, 3028], [2673, 3029]]) {
   test(`gate ${id}: shut without the metal key, and one step through with it`, async (t) => {
-    const f = actor(t, { at: [3272, y, 0], stage: 2 });
+    const f = actor(t, { at: [3272, y, 0], stage: 4 });
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3273, y, 0]);
     assert.ok(heard(f).includes("This gate needs a key in order to be opened."));
-    assert.equal(h.stage(f), 2);
+    assert.equal(h.stage(f), 4);
 
     f.player.getInventory().adds(I.METAL_KEY, 1);
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3274, y, 0]);
     assert.ok(heard(f).includes("The guards search you thoroughly as you go through the gates."));
-    assert.equal(h.stage(f), 4);
+    assert.equal(h.stage(f), 5);
 
     await click(f, id, [3273, y]);
     assert.deepEqual(where(f), [3273, y, 0], "leaving needs no key");

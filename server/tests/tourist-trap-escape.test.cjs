@@ -24,6 +24,7 @@ const [ANA_NPC, SHABIM, IRENA, SLAVE, CAVE_GUARD] = [6230, 4637, 4640, 4632, 466
 let I;
 let E;
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   await h.setup([[3274, 3028], [3290, 3034], [3279, 3017], [3302, 3036], [3180, 3040], [3279, 9427], [3290, 9435], [3303, 9417], [3318, 9430], [3302, 9465]]);
   h.key = "the_tourist_trap";
   I = h.core.ItemIdentifiers;
@@ -445,7 +446,7 @@ const SCENES = {
   "the winch": { at: [3281, 3019, 0], stage: 23, lift: true, click: object(...WINCH, "Operate"), other: object(2676, [3302, 3036], "Open"), ticks: 11 },
   "the cave going in": { at: [3280, 9414, 0], stage: 17, click: object(2698, [3281, 9414], "Walk through"), ticks: 5 },
   "the cave going out": { at: [3284, 9414, 0], stage: 21, click: object(2699, [3283, 9414], "Walk through"), ticks: 5 },
-  "the mine door going in": { at: [3302, 3035, 0], stage: 7, click: object(2676, [3302, 3036], "Open"), ticks: 5 },
+  "the mine door going in": { at: [3302, 3035, 0], stage: 8, click: object(2676, [3302, 3036], "Open"), ticks: 5 },
   "the mine door going out": { at: [3279, 9427, 0], stage: 9, click: object(2691, [3279, 9426], "Open"), ticks: 1 },
 };
 const move = ([x, y]) => (f) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
@@ -666,11 +667,11 @@ test("the slave's trade is talked through before the clothes change hands", asyn
   assert.deepEqual(chat(f).filter((line) => line.startsWith("The slave takes")),
     ["robe", "shirt", "boots"].map((clothes) => `The slave takes your desert ${clothes}.`));
   assert.deepEqual([I.SLAVE_ROBE, I.SLAVE_SHIRT, I.SLAVE_BOOTS, ...desert].map((id) => has(f, id)), [1, 1, 1, 0, 0, 0]);
-  assert.equal(h.stage(f), 7);
+  assert.equal(h.stage(f), 8);
 });
 
 test("only the guards at the cave opening ask for a pineapple or take one", async (t) => {
-  const f = actor(t, { at: [3282, 3029, 0], stage: 7, items: [I.TENTI_PINEAPPLE] });
+  const f = actor(t, { at: [3282, 3029, 0], stage: 8, items: [I.TENTI_PINEAPPLE] });
   const stand = (tile) => { const npc = h.spawn(f, CAVE_GUARD, tile); npc.getMovementCoordinator().setRadius(0); return npc; };
   const surface = stand([3283, 3029, 0]);
   h.ticks(f, 2);
@@ -678,7 +679,7 @@ test("only the guards at the cave opening ask for a pineapple or take one", asyn
   assert.ok(!other.some((line) => /pineapple/i.test(line)), JSON.stringify(other));
   await itemOnNpc(I.TENTI_PINEAPPLE, surface)(f);
   h.ticks(f, 5);
-  assert.equal(h.stage(f), 7);
+  assert.equal(h.stage(f), 8);
   assert.equal(has(f, I.TENTI_PINEAPPLE), 1);
 
   const cave = actor(t, { at: [3278, 9416, 0], stage: 16, items: [I.TENTI_PINEAPPLE] });
@@ -700,5 +701,5 @@ test("the mine door doesn't start the quest, and clothes traded for early don't 
   const started = actor(t, { at: [3301, 3036, 0], stage: 1 });
   await object(2676, [3302, 3036], "Open")(started);
   h.ticks(started, 8);
-  assert.equal(h.stage(started), 7, JSON.stringify(chat(started)));
+  assert.equal(h.stage(started), 8, JSON.stringify(chat(started)));
 });

@@ -27,6 +27,7 @@ let core;
 let next = 7530;
 
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // keeps the shared save file out of it
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
@@ -237,19 +238,19 @@ for (const stage of [17, 18, 21, 23, 24]) {
 }
 
 test('the pineapple request unlocks Shabim before teleporting out; mere greeting does not',async t=>{
-  const f=actor(t,3279,9415,7),npc=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(npc);f.npcs.push(npc);
+  const f=actor(t,3279,9415,8),npc=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(npc);f.npcs.push(npc);
   await send(f,{type:'npc_option',index:npc.getIndex(),clickType:1},()=>f.p.getDialogueManager().isActive());
   const wanted=[/I'd like to mine/,/Yes sir, you're quite right/];
-  for(let i=0;i<30&&quest().getStage(f.p)<9;i++){
+  for(let i=0;i<30&&quest().getStage(f.p)<10;i++){
     const pending=core.MultiChatboxPrompt.getPending(f.p);
     if(pending){const options=pending.options.map(o=>o.text??o),which=options.findIndex(s=>wanted.some(r=>r.test(s)));assert.ok(which>=0,JSON.stringify(options));await send(f,{type:'dialogue_continue',widgetId:core.OptionDialogue.OPTIONS_WIDGET_ID,childIndex:which+1},()=>true,1);}
     else {const group=f.p.getPacketSender().getChatboxGroupId();await send(f,{type:'dialogue_continue',widgetId:(group<<16)|(CONTINUE_CHILD[group]??0),childIndex:-1},()=>true,1);}
   }
-  assert.equal(quest().getStage(f.p),9,'request is saved before leaving the mine');
+  assert.equal(quest().getStage(f.p),10,'request is saved before leaving the mine');
   f.p.moveTo(new core.Location(3173,3026,0)); // a teleport, with no mine-door/camp-gate handler
   assert.equal(PM.emitNpcDialogueVariant({player:f.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
-  const other=actor(t,3279,9415,7);PM.emitCustomEvent('npc-dialogue:action',{player:other.p,npcId:4667,stepId:'UW10f3'});
-  assert.equal(quest().getStage(other.p),8);assert.notEqual(PM.emitNpcDialogueVariant({player:other.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
+  const other=actor(t,3279,9415,8);PM.emitCustomEvent('npc-dialogue:action',{player:other.p,npcId:4667,stepId:'UW10f3'});
+  assert.equal(quest().getStage(other.p),9);assert.notEqual(PM.emitNpcDialogueVariant({player:other.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
 });
 
 test('seated Captain Siad stays at his chair and respawn copies inherit zero wander radius',t=>{

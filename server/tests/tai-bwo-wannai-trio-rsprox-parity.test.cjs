@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const Graves = require("../plugins/world/gravestones/Storage.Gravestones");
 h.key = "tai_bwo_wannai_trio";
 
 const TIMFRAKU = 4698, TIADECHE = 4699, TINSAY = 4701, TAMAYU = 4703, LUBUFU = 4707;
@@ -12,7 +13,7 @@ const [HUNTER, VICTOR, BEAST, PELICAN, CORMORANT] = [4705, 4706, 4709, 283, 282]
 const SCROLL = 153, POTION = 3032, SEAWEED = 401, RUM = 3164, SANDWICH = 3168, BONES = 3130, COINS = 995;
 const JOGRE_BONES = 3125, BURNT_BONES = 3127, TINDERBOX = 590, BURNING_BONES = 3862;
 const BY_TIMFRAKU = [2782, 3088, 1], BY_TIADECHE = [2911, 3117, 0], BY_TINSAY = [2767, 2971, 0], BY_TAMAYU = [2842, 3044, 0], BY_LUBUFU = [2773, 3171, 0];
-const BONES_TILE = [2919, 3065, 0];
+const BONES_TILE = [2919, 3065, 0], TABLET = 8007;
 const K = (name) => `quest.tai_bwo_wannai_trio.${name}`;
 const [SPIKE, PARRY, CLAW, FLINCH] = [428, 430, 1199, 1200];
 let S;
@@ -283,4 +284,245 @@ for (const [luck, burns] of [[0, 35], [0.999, 47]]) test(`the burning bones: ${b
   const item = burnt();
   assert.ok(item);
   assert.deepEqual([item.getgoesGlobal(), item.getDespawnDelay()], [false, 75]);
+});
+
+// ------------------------------------------------------------------ the hunt
+
+const READY = { [K("tamayu")]: 3, [K("agility")]: 4, [K("spear")]: 7 };
+/** The NPCs only this player sees, by id. */
+const seen = (f, id) => [...h.core.World.getNpcs()].filter((npc) => npc?.getId() === id && npc.getPrivateArea() && npc.getPrivateArea() === f.player.getPrivateArea());
+
+/** Sets off on a hunt with `attributes`; `f.left` is the tick the player is moved to the arena, `f.blows` each actor's animations from there. */
+async function setOff(t, { win = false, items = [], luck = null, attributes = win ? READY : { [K("tamayu")]: 2 } } = {}) {
+  if (luck !== null) t.mock.method(Math, "random", () => luck);
+  const f = actor(t, { at: BY_TAMAYU, stage: 3, items, attributes });
+  const again = attributes[K("tamayu")] >= 3;
+  await h.talk(f, h.spawn(f, TAMAYU, [2841, 3044, 0]));
+  await h.choose(f, again ? "Take me on your next hunt for the Shaikahan." : "When will you succeed?");
+  if (!again) {
+    await until(f, "Yes|No");
+    await h.choose(f, "Yes");
+  }
+  await until(f, again ? "Very well, but you must not interfere." : "Lead the way.");
+  f.sent.length = 0;
+  f.calls.length = 0;
+  await h.continueLine(f);
+  f.left = f.tick;
+  f.blows = [];
+  watch(f);
+  return f;
+}
+const watched = new WeakSet();
+function watch(f) {
+  for (const id of [HUNTER, VICTOR, BEAST]) for (const npc of seen(f, id)) {
+    if (watched.has(npc)) continue;
+    watched.add(npc);
+    const animate = npc.performAnimation.bind(npc), say = npc.forceChat.bind(npc), tile = npc.getLocation().getX();
+    npc.performAnimation = (animation) => { f.blows.push([f.tick - f.left, id, tile, animation.getId()]); return animate(animation); };
+    npc.forceChat = (text) => { f.blows.push([f.tick - f.left, id, tile, text]); return say(text); };
+  }
+}
+const pass = (f, count) => { for (let i = 0; i < count; i++) { h.tick(f); watch(f); } };
+const sounds = (f) => sent(f, "sendSound").map(([tick, , id]) => [tick - f.left, id]);
+
+test("a watched hunt: a blow every 3 ticks, his with sounds 2556 and 1264 (fbeb42e0 t7097-7122)", async (t) => {
+  const f = await setOff(t, { luck: 0 });
+  assert.deepEqual(at(f), [2520, 4568, 0]);
+  pass(f, 25);
+  const ticks = [1, 4, 7, 10, 13, 16, 19, 22];
+  assert.deepEqual(f.blows.slice(0, 16), ticks.flatMap((tick) => [[tick, HUNTER, 2523, SPIKE], [tick, BEAST, 2524, FLINCH]]));
+  assert.deepEqual(sounds(f), [...ticks, 25].flatMap((tick) => [[tick, 2556], [tick, 1264]]), "the last as the player leaves (t7122)");
+  assert.equal(h.shown(f)?.text, "I simply cannot match the Shaikahan's agility!", "one of his two (8c29c761 t17868)");
+  assert.deepEqual(at(f), [2845, 3040, 0], "by the mine (t7122)");
+  assert.equal(state(f, "tamayu"), 3);
+});
+
+test("a watched hunt ends by the mine wherever the player set off from (ec55f06b t1913, f4b5faa8 t1918, 8c29c761 t17868, ad3d17b3 t21206)", async (t) => {
+  const f = await setOff(t, { luck: 0.99 });
+  pass(f, 25);
+  assert.equal(h.shown(f)?.text, "Shaikhan is at present far too agile for me!");
+  assert.deepEqual(at(f), [2843, 3048, 0]);
+});
+
+test("the beast's blows: his parry, its attack, sound 1262 and one of his four cries (fbeb42e0 t7098, ec55f06b t1887, f4b5faa8 t1893)", async (t) => {
+  const f = await setOff(t, { luck: 0.6 });
+  pass(f, 1);
+  assert.deepEqual(f.blows, [[1, HUNTER, 2523, PARRY], [1, BEAST, 2524, CLAW]]);
+  assert.deepEqual(sounds(f), [[1, 1262], [1, 515]]);
+});
+
+test("his win: four blows of his own, the last the beast's death, its cries and jingle 190, then beside the mine (fbeb42e0 t7223-7253, ec55f06b t2002-2033, f4b5faa8 t2010-2045)", async (t) => {
+  const f = await setOff(t, { win: true, luck: 0.6 });
+  pass(f, 14);
+  assert.deepEqual(at(f), [2537, 4568, 0]);
+  pass(f, 15);
+  assert.deepEqual(f.blows.filter(([, , tile]) => tile >= 2540), [
+    [16, VICTOR, 2541, SPIKE], [16, BEAST, 2540, FLINCH], [16, VICTOR, 2541, "The end approaches, Shaikahan!"],
+    [19, VICTOR, 2541, SPIKE], [19, BEAST, 2540, FLINCH],
+    [22, VICTOR, 2541, SPIKE], [22, BEAST, 2540, FLINCH], [22, VICTOR, 2541, "Gods! Witness this triumph!"],
+    [25, VICTOR, 2541, SPIKE], [25, BEAST, 2540, FLINCH],
+  ]);
+  assert.deepEqual(f.blows.filter(([, id]) => id === HUNTER).map(([tick]) => tick), [1, 4, 7, 10, 13, 16, 19, 22, 25, 28], "the first pair fights on");
+  assert.deepEqual(sounds(f).filter(([tick]) => tick > 14), [[16, 2556], [16, 1264], [19, 2556], [19, 1264], [22, 2556], [22, 1264], [25, 2556], [25, 1263]]);
+  assert.deepEqual(sent(f, "sendJingle").map(([tick, , id]) => [tick - f.left, id]), [[22, 190]]);
+  assert.equal(state(f, "tamayu"), 3);
+  pass(f, 1);
+  assert.deepEqual(at(f), [2848, 3040, 0]);
+  assert.equal(state(f, "tamayu"), 4);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+});
+
+test("the arena: its birds and seaweed are there, and the side tabs and the minimap stay (fbeb42e0 t7097, t7237)", async (t) => {
+  const f = await setOff(t);
+  assert.equal(seen(f, PELICAN).length, 2);
+  assert.equal(seen(f, CORMORANT).length, 1);
+  const seaweed = (area) => [[2529, 4583], [2542, 4582], [2512, 4591], [2555, 4545], [2556, 4574]]
+    .filter(([x, y]) => h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), SEAWEED, new h.core.Location(x, y, 0), area)).length;
+  assert.equal(seaweed(f.player.getPrivateArea()), 5);
+  assert.deepEqual(sent(f, "closeSubInterface").filter(([, , uid]) => uid >> 16 === 161), [], "no tab closed");
+  assert.deepEqual(f.calls.filter((call) => call.name === "sendVarbit" && [542, 6719].includes(call.args[0]) && call.args[1]), [], "no minimap or cutscene state");
+  pass(f, 26);
+  assert.equal(seaweed(null), 0, "gone with the hunt");
+});
+
+/** The spellbook's component of `name`, with the levels and runes to cast it. */
+function spell(f, name) {
+  for (const id of [556, 557, 554, 563]) f.player.getInventory().add(new h.core.Item(id, 100), false);
+  f.player.getSkillManager().setMaxLevels(S.MAGIC, 99).setCurrentLevel(S.MAGIC, 99, false);
+  for (let child = 0; child < 400; child++) if (h.core.CacheDefinitions.getSpellName((218 << 16) | child, -1) === name) return child;
+  return assert.fail(name);
+}
+const cast = (child) => ({ type: "widget_action", widgetId: (218 << 16) | child, groupId: 218, childId: child, slot: -1, itemId: -1, buttonNum: 1, option: "Cast" });
+const walkTo = (x, y) => ({ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false });
+const drop = (itemId, slot = 0) => ({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, slot, itemId, buttonNum: 7, option: "Drop" });
+const RUN = 173;
+const EMOTE = { type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, slot: 0, itemId: -1, buttonNum: 1 }; // "Yes"
+
+test("these packets work outside the arena: a step, the drop, the spell, the tablet, the emote, the run orb", async (t) => {
+  const f = actor(t, { at: [3222, 3222, 0], items: [RUM] }), child = spell(f, "Varrock Teleport"), running = f.player.isRunningReturn();
+  await f.connection.dispatch([walkTo(3222, 3221)]);
+  h.ticks(f, 2);
+  assert.deepEqual(at(f), [3222, 3221, 0]);
+  await f.connection.dispatch([{ type: "varp_transmit", varpId: RUN, value: running ? 0 : 1 }]);
+  h.tick(f);
+  assert.equal(f.player.isRunningReturn(), !running);
+  await f.connection.dispatch([drop(RUM)]);
+  h.tick(f);
+  assert.equal(f.player.getInventory().getAmount(RUM), 0);
+  await f.connection.dispatch([cast(child)]);
+  h.ticks(f, 8);
+  assert.notDeepEqual(at(f), [3222, 3221, 0], "teleported");
+  const g = actor(t, { at: [3222, 3222, 0], items: [TABLET] });
+  await g.connection.dispatch([EMOTE]);
+  h.ticks(g, 8);
+  assert.ok(g.animations.length > 0, "the emote");
+  await g.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: TABLET, slot: 0, option: "Break" }]);
+  h.ticks(g, 8);
+  assert.notDeepEqual(at(g), [3222, 3222, 0], "teleported by the tablet");
+});
+
+for (const win of [false, true]) test(`clicks on every tick of ${win ? "the win" : "a watched hunt"} do nothing: a step, a far walk, a drop, a teleport spell and tablet, Escape, the run orb, an emote, a side tab`, async (t) => {
+  const f = await setOff(t, { win, items: [RUM, TABLET] });
+  const child = spell(f, "Varrock Teleport"), running = f.player.isRunningReturn(), played = f.animations.length;
+  const sideTab = { type: "widget_action", widgetId: (399 << 16) | 7, groupId: 399, childId: 7, slot: 0, itemId: -1, buttonNum: 1 }; // the quest list
+  for (let tick = 1; tick < (win ? 30 : 25); tick++) {
+    const [x, y] = at(f);
+    await f.connection.dispatch([walkTo(x - 1, y)]);
+    await f.connection.dispatch([walkTo(2510, 4560)]);
+    await f.connection.dispatch([drop(RUM)]);
+    await f.connection.dispatch([cast(child)]);
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    await f.connection.dispatch([{ type: "varp_transmit", varpId: RUN, value: running ? 0 : 1 }]);
+    await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: TABLET, slot: 1, option: "Break" }]);
+    await f.connection.dispatch([EMOTE]);
+    await f.connection.dispatch([sideTab]);
+    pass(f, 1);
+    assert.deepEqual(at(f), win && tick >= 14 ? [2537, 4568, 0] : [2520, 4568, 0], `tick ${tick}`);
+  }
+  assert.deepEqual([RUM, TABLET].map((id) => f.player.getInventory().getAmount(id)), [1, 1]);
+  assert.deepEqual(f.animations.slice(played), [], "no emote");
+  assert.equal(f.player.isRunningReturn(), running);
+  pass(f, 1);
+  assert.equal(state(f, "tamayu"), win ? 4 : 3);
+  if (win) assert.deepEqual(at(f), [2848, 3040, 0]);
+  else assert.match(h.shown(f)?.text, /Shaikhan is at present far too agile|I simply cannot match/);
+});
+
+/** The Wiki's outcomes: [spear key (1 iron or better, 2 poisoned, 4 Karambwan-poisoned), doses, lines]. */
+const TOO_AGILE = "Shaikhan is at present far too agile for me!", HEALS = "... but it seems to be healing too quickly!";
+const MATCHED = "I have matched the Shaikahan in agility! He can no longer avoid my strikes!", ENOUGH = "I can do enough damage ...";
+for (const [name, spear, doses, lines] of [
+  ["an iron spear, no potion", 1, 0, [TOO_AGILE, ENOUGH, HEALS]],
+  ["an iron spear and three doses", 1, 3, [TOO_AGILE, ENOUGH, HEALS]],
+  ["a poisoned spear and two doses", 3, 2, [TOO_AGILE, ENOUGH, HEALS]],
+  ["a Karambwan-poisoned spear and three doses", 7, 3, [TOO_AGILE, ENOUGH, HEALS]],
+  ["an iron spear and four doses", 1, 4, [MATCHED, ENOUGH, HEALS]],
+  ["a poisoned spear and four doses", 3, 4, [MATCHED, ENOUGH, "... and it does seem quite sick! Perhaps another poison would be more effective?"]],
+  ["a potion and no spear", 0, 4, ["I am beginning to match Shaikahan's agility!", "I cannot do enough damage ...", "... and it seems to be healing too quickly!"]],
+]) test(`the next hunt with ${name}: the Wiki's three lines once the player is back`, async (t) => {
+  const f = await setOff(t, { luck: 0, attributes: { [K("tamayu")]: 3, [K("spear")]: spear, [K("agility")]: doses } });
+  pass(f, 25);
+  const heard = [];
+  for (let i = 0; i < 6 && h.shown(f); i++) {
+    heard.push(h.shown(f).text);
+    await h.continueLine(f);
+  }
+  assert.deepEqual(heard, lines);
+  assert.equal(state(f, "tamayu"), 3);
+});
+
+for (const tick of [2, 15, 29]) test(`a logout ${tick} ticks into the win: saved where the player set off, the hunt still to come`, async (t) => {
+  const f = await setOff(t, { win: true });
+  pass(f, tick);
+  f.player.onLogout();
+  assert.deepEqual(at(f), BY_TAMAYU);
+  assert.equal(state(f, "tamayu"), 3);
+  assert.deepEqual([...h.core.World.getNpcs()].filter((npc) => npc && [HUNTER, VICTOR].includes(npc.getId())), []);
+});
+
+const HOME = [3222, 3218, 0];
+const DEATH_JINGLE = 90;
+/** What the hunt still shows or plays after `mark`, a mark of `sent` and `blows`. */
+const marks = (f) => [f.sent.length, f.blows.length];
+const heardSince = (f, [sentAt, blowsAt]) => [
+  ...f.sent.slice(sentAt).filter(([, name, id]) => name === "sendSound" || name === "sendCameraMoveTo" || (name === "sendJingle" && id !== DEATH_JINGLE)),
+  ...f.blows.slice(blowsAt),
+];
+
+for (const win of [false, true]) test(`moved away on any tick of ${win ? "the win" : "a watched hunt"}: it ends in silence, no talk is left and it can be watched again`, async (t) => {
+  for (let tick = 0; tick < (win ? 30 : 25); tick++) {
+    const f = await setOff(t, { win }), before = state(f, "tamayu");
+    pass(f, tick);
+    f.player.moveTo(new h.core.Location(...HOME));
+    const mark = marks(f);
+    pass(f, 35);
+    assert.deepEqual(heardSince(f, mark), [], `tick ${tick}`);
+    assert.deepEqual(at(f), HOME);
+    assert.equal(state(f, "tamayu"), before);
+    assert.equal(f.player.getDialogueManager().isActive(), false, `tick ${tick}: no talk left`);
+    assert.ok(sent(f, "sendCameraReset").length > 0);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+  }
+});
+
+const WHIP = 4151;
+for (const win of [false, true]) test(`a real death on any tick of ${win ? "the win" : "a watched hunt"}: silence, the grave where the player set off, and nothing counted`, async (t) => {
+  for (let tick = 0; tick < (win ? 30 : 25); tick++) {
+    const f = await setOff(t, { win, items: Array(5).fill(WHIP) }), before = state(f, "tamayu");
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    pass(f, tick);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    const mark = marks(f);
+    pass(f, 35);
+    assert.deepEqual(heardSince(f, mark), [], `tick ${tick}`);
+    const grave = Graves.grave(f.player);
+    assert.deepEqual([grave?.x, grave?.y, grave?.z], BY_TAMAYU, `tick ${tick}: the grave`);
+    assert.equal(grave.items.reduce((sum, item) => sum + (item?.id === WHIP ? item.amount : 0), 0) + f.player.getInventory().getAmount(WHIP), 5);
+    assert.equal(state(f, "tamayu"), before);
+    assert.equal(f.player.getDialogueManager().isActive(), false);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.ok(!(at(f)[1] > 4500), "out of the arena");
+  }
 });

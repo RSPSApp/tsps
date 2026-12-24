@@ -97,10 +97,17 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   Wiki's "Well, hand it here then." is kept for a player who has something else, or nothing.
 - **Tamayu.** The watched hunt: the player at 2520,4568, Tamayu (4705) at 2523,4567 facing the Shaikahan (4709)
   at 2524,4567, the camera on 2523,4567 (height 160) from (2518,4571), (2524,4575), (2525,4563), (2529,4567),
-  (2530,4571), (2528,4564) at height 350, rates 232; back 25 ticks later with his three lines (t7097-7130).
+  (2530,4571), (2528,4564) at height 350, rates 232; back 25 ticks later with his three lines (t7097-7130), the first of them "Shaikhan
+  is at present far too agile for me!" (fbeb42e0, ec55f06b, f4b5faa8) or "I simply cannot match the Shaikahan's agility!"
+  (8c29c761 t17868, ad3d17b3 t21206). A blow falls every 3 ticks: his (428, the beast's 1200) with sounds 2556 and 1264, or
+  the beast's (1199, his 430) with 1262 and one of 513-516. The side tabs, the minimap and the cutscene state stay as they
+  were. The player is put down by the mine, not where they set off: 2845,3040, 2842,3042, 2846,3041, 2841,3040 or 2843,3048.
   The win: 14 ticks in the player is at 2537,4568 and Tamayu (4706) at 2541,4565, the camera at (2552,4566)
   height 700 on (2541,4565) height 320; "The end approaches, Shaikahan!" 2 ticks later, "Gods! Witness this
-  triumph!" and jingle 190 6 after that; back at 30 (t7223-7253). The potion and the spear are item boxes;
+  triumph!" and jingle 190 6 after that; every blow of this pair is his, the fourth with the beast's death, 1263, for
+  1264, while the first pair fights on; back at 30, always at 2848,3040 (t7223-7253; ec55f06b t2002-2033, f4b5faa8
+  t2010-2045, 8c29c761 t17952-17980, ad3d17b3 t21290-21328). About the arena: two pelicans, a cormorant and seaweed at
+  2529,4583, 2542,4582, 2512,4591, 2555,4545 and 2556,4574 (the last two fbeb42e0 t7237). The potion and the spear are item boxes;
   after the potion's "Thank you Bwana. Now I must prepare for my next hunt." he drinks it (human_eat) and speaks
   4 ticks later (t7168-7172); with a four-dose potion before any spear the player says only "I've noticed you
   commenting on the Shaikahan's agility. Try drinking this potion." (t7155; 75 t4569). The monkey corpse box:
@@ -181,7 +188,13 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 
 - Ours: the timings of the other titles' welcome-backs and rewards, the Wiki's failure branches (wrong bones,
   wrong rum, the partial potions, the plain and poisoned spear hunts' outcome lines are the Wiki's, played
-  after the same 25-tick hunt), and the return tile after a hunt (the tile the player left from; live's varies).
+  after the same 25-tick hunt).
+- Ours, in the hunt: his blows and the beast's come equally often, as do his two first lines; which of the recorded tiles
+  the player comes back to; and that the hunt is the player's own, where live's arena is shared. Live starts the camera one
+  to seven ticks after the move, once the client has the map; here it is always one (two for the win), as fbeb42e0.
+- Ours: clicks are held in the arena, a teleport out of it is refused, and a death there (poison) leaves the grave where
+  the player set off and the hunt unwatched. Once the player is dead or moved away nothing more of the hunt is seen or
+  heard, and the talk it was in is over.
 - Ours: that Lubufu still says "Keep off my fishing spot, whippersnapper!" during the quest, up to his lesson
   (the Wiki has it before the quest), and the message at his spot once the quest is complete.
 - Inferred: that Lubufu's offer needs "What do you use to catch Karambwan?" as the question after two answers. In all six

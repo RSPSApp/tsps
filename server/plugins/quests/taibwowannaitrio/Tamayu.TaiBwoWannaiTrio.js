@@ -7,7 +7,7 @@
  *   25 ticks later, where Tamayu says how it went. With the Karambwan-poisoned spear and four doses of
  *   Agility potion it is his win instead: 14 ticks in the player is at 2537,4568 watching him at 2541,4565,
  *   "The end approaches, Shaikahan!" 2 ticks later, "Gods! Witness this triumph!" and jingle 190 6 after
- *   that, back at 30. Which outcome plays is the Wiki's, by the spear he has and his doses of potion.
+ *   that, back at 30. A blow falls every 3 ticks with its two sounds; the side tabs and the minimap stay. Which outcome plays is the Wiki's, by the spear he has and his doses of potion.
  * - A potion or a spear handed over is an item box of it, taken as it shows; after "Thank you Bwana. Now I
  *   must prepare for my next hunt." he drinks the potion (human_eat) as it is continued and speaks 4 ticks
  *   later.
@@ -18,7 +18,8 @@
 module.exports = function attachTamayu(api, t) {
   const { STAGE, NPC, ITEM, KEY, TAMAYU } = t;
   const { Skill, Location, Animation, ItemIdentifiers: I } = api.core;
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { died } = require("../../world/Landing");
   const Scenes = createQuestScenes(api, { onEnd: huntEnded });
   const IDS = new Set(NPC.TAMAYU);
   const POTIONS = ITEM.AGILITY_POTIONS;
@@ -36,7 +37,8 @@ module.exports = function attachTamayu(api, t) {
   const NOT_FOUR_DOSES = "00nHbC";
   const NEXT_BATTLE = "llAaP1";
   const SPEAR_USED = "cD80SB";
-  const SPEAR_HUNT = "ETiuMR";
+  const SPEAR_HUNT = "ETiuMR"; // its lines hang under its scene, zgrp9r
+  const SPEAR_HUNT_LINES = "zgrp9r";
   const POTION_AFTER_SPEAR = "LFPz54";
   const DOSE_CONDITIONS = new Map([["WxLz4a", 1], ["zXZ1_x", 2], ["HDRqLH", 3], ["2SJ62x", 4]]);
   const POTION_BOXES = new Set(["DHN2LM", "GVkJzh", "QceuSt", "-pLuPZ"]);
@@ -44,7 +46,7 @@ module.exports = function attachTamayu(api, t) {
   const POISON_HUNT = "rNs2hM";
   const WINNING_HUNT = "XMmbfP";
   const SPEAR_BOX = "uM0CUJ";
-  const HUNT_ACTIONS = new Set(["cMkbX1", "zgrp9r", "xSocoz", "KekPyC", "Ve2N_Y", "qnTEqZ"]);
+  const HUNT_ACTIONS = new Set(["cMkbX1", SPEAR_HUNT_LINES, "xSocoz", "KekPyC", "Ve2N_Y", "qnTEqZ"]);
   const WATCH_HUNT = "cMkbX1";
   const MONKEY_USED = "4tWPCu";
   const CORPSE_AFTER_HELPING = "Nlbvib";
@@ -64,6 +66,8 @@ module.exports = function attachTamayu(api, t) {
   const READY = "Thank you Bwana. Now I must prepare for my next hunt.";
   const JOIN = "Very well, but you must not interfere.";
   const MORE_POTION = "Tamayu, I have brought you more agility potion.";
+  const TOO_AGILE = "Shaikhan is at present far too agile for me!";
+  const CANNOT_MATCH = "I simply cannot match the Shaikahan's agility!";
   const DRINK = 829; // human_eat
   const SKINNING = 896; // human_cooking
 
@@ -86,13 +90,32 @@ module.exports = function attachTamayu(api, t) {
   const LOOK = [2523, 4567, 160];
   const RATES = { rate: 232, rate2: 232 };
   const WATCH_TICKS = 25;
-  const WIN = { at: 14, player: new Location(2537, 4568, 0), tamayu: [2541, 4565, 0], camera: [2552, 4566, 700], look: [2541, 4565, 320], firstSay: 16, secondSay: 22, ticks: 30 };
+  const WIN = { at: 14, player: new Location(2537, 4568, 0), tamayu: [2541, 4565, 0], beast: [2540, 4566, 0], camera: [2552, 4566, 700], look: [2541, 4565, 320], firstSay: 16, secondSay: 22, lastBlow: 25, ticks: 30 };
   const WIN_JINGLE = 190;
-  const SPEAR_SPIKE = 428;
-  const SPEAR_BLOCK = 430;
+  /** Every recorded win puts the player here, and the watched hunts on one of these, wherever they set off from. */
+  const BESIDE_THE_WIN = new Location(2848, 3040, 0);
+  const WATCHED_FROM = [[2845, 3040], [2842, 3042], [2846, 3041], [2841, 3040], [2843, 3048]].map(([x, y]) => new Location(x, y, 0));
+  /** A blow falls every 3 ticks: his on the beast, or the beast's on him, as often. */
+  const BLOW_TICKS = 3;
+  const HIS_BLOWS = 0.5;
+  const SPEAR_SPIKE = 428; // human_spear_spike
+  const SPEAR_BLOCK = 430; // human_spear_block
   const BEAST_ATTACK = 1199;
   const BEAST_BLOCK = 1200;
+  const SPEAR_SOUND = 2556;
+  const BEAST_ATTACK_SOUND = 1262;
+  const BEAST_DEATH_SOUND = 1263;
+  const BEAST_HIT_SOUND = 1264;
+  const TAMAYU_HIT_SOUNDS = [513, 514, 515, 516]; // human_hit, one of four
+  /** What else is about the arena: its birds, on their own spawns, and the seaweed on its shore. */
+  const PELICAN = 283;
+  const CORMORANT = 282;
+  const BIRDS = [[PELICAN, 2530, 4578], [CORMORANT, 2547, 4580], [PELICAN, 2550, 4577]];
+  const BIRD_RADIUS = 5;
+  const SEAWEED_TILES = [[2529, 4583], [2542, 4582], [2512, 4591], [2555, 4545], [2556, 4574]];
   const returnTiles = new WeakMap();
+  /** The held entry of the talk a watched hunt plays in the middle of. */
+  const heldTalks = new WeakMap();
 
   const progress = (player) => t.state(player, KEY.TAMAYU);
   const agility = (player) => t.state(player, KEY.AGILITY);
@@ -162,6 +185,8 @@ module.exports = function attachTamayu(api, t) {
     // Both captures hand a four-dose potion before any spear: the player says only "I've noticed you
     // commenting on the Shaikahan's agility. Try drinking this potion." (local 1001562 tick 7155).
     if (text === MORE_POTION && !(flags(player) & 1)) event.skip = true;
+    // His word on the first hunt is one of two (8c29c761 t17868); how often each comes is ours. With a spear it is the Wiki's.
+    if (text === TOO_AGILE && !(flags(player) & 1) && Math.random() < 0.5) event.text = CANNOT_MATCH;
     if (text === JOIN) {
       event.after = () => {
         player.getPacketSender().sendInterfaceRemoval();
@@ -188,10 +213,13 @@ module.exports = function attachTamayu(api, t) {
     }
     if (stepId === WATCH_HUNT) {
       // "Lead the way.": the hunt, then his lines once the player is back (local 1001562 tick 7122).
-      event.wait = (resume) => playHunt(player, false, () => {
-        t.raise(player, KEY.TAMAYU, TAMAYU.WATCHED);
-        resume();
-      });
+      event.wait = (resume) => {
+        heldTalks.set(player, player.getDialogueManager().getCurrent());
+        playHunt(player, false, () => {
+          t.raise(player, KEY.TAMAYU, TAMAYU.WATCHED);
+          resume();
+        });
+      };
       return;
     }
     if (HUNT_ACTIONS.has(stepId)) {
@@ -262,7 +290,7 @@ module.exports = function attachTamayu(api, t) {
     }
     const outcome = (bits & 2) && agile ? POISON_HUNT
       : (bits & 1) && agile ? AGILE_HUNT
-        : bits & 1 ? SPEAR_HUNT
+        : bits & 1 ? SPEAR_HUNT_LINES
           : agility(player) > 0 ? NEXT_BATTLE
             : null;
     playHunt(player, false, () => {
@@ -274,45 +302,75 @@ module.exports = function attachTamayu(api, t) {
     });
   }
 
+  /** One blow between a Tamayu and a beast: their animations and, for the pair the player watches, its two sounds. */
+  function blow(player, tamayu, beast, { his, heard, last = false }) {
+    tamayu?.performAnimation?.(new Animation(his ? SPEAR_SPIKE : SPEAR_BLOCK));
+    beast?.performAnimation?.(new Animation(his ? BEAST_BLOCK : BEAST_ATTACK));
+    if (!heard) return;
+    const sender = player.getPacketSender();
+    const cry = last ? BEAST_DEATH_SOUND : BEAST_HIT_SOUND;
+    const hurt = TAMAYU_HIT_SOUNDS[Math.floor(Math.random() * TAMAYU_HIT_SOUNDS.length)];
+    sender.sendSound(his ? SPEAR_SOUND : BEAST_ATTACK_SOUND, 1, 0);
+    sender.sendSound(his ? cry : hurt, 1, 0);
+  }
+
+  /** The arena's birds and seaweed, which live's share with the hunt. */
+  function furnish(scene) {
+    const { Item, ItemOnGroundManager } = api.core;
+    for (const [id, x, y] of BIRDS) Scenes.actor(scene, id, [x, y, 0], null, { wanderRadius: BIRD_RADIUS });
+    for (const [x, y] of SEAWEED_TILES) {
+      Scenes.prop(ItemOnGroundManager.registerLocation(scene.owner, new Item(ITEM.SEAWEED, 1), new Location(x, y, 0), scene.area, { goesGlobal: false }));
+    }
+  }
+
   function playHunt(player, victory, onEnd) {
     if (Scenes.get(player)) return;
     returnTiles.set(player, player.getLocation().clone());
     const scene = Scenes.open(player, "tbwt-hunt", ARENA);
-    Scenes.controls(player, true, true);
+    // Live leaves the side tabs and the minimap as they are; the clicks are held instead (holdSceneClicks below).
+    player.getMovementQueue().reset().setBlockMovement(true);
+    player.setUntargetable(true);
     player.moveTo(PLAYER_TILE);
+    player.setPositionToFace(new Location(LOOK[0], LOOK[1], 0));
     const tamayu = Scenes.actor(scene, NPC.HUNT_TAMAYU, [2523, 4567, 0], [2524, 4567]);
     const beast = Scenes.actor(scene, NPC.HUNT_SHAIKAHAN, [2524, 4567, 0], [2523, 4567]);
+    furnish(scene);
     const cameraTicks = victory ? [2, 5, 8, 11] : [1, 5, 9, 13, 17, 21];
-    cameraTicks.forEach((tick, index) => Scenes.later(scene, tick, () => Scenes.camera(player, CAMERA[index], LOOK, RATES)));
+    cameraTicks.forEach((tick, index) => during(scene, tick, () => Scenes.camera(player, CAMERA[index], LOOK, RATES)));
     const ticks = victory ? WIN.ticks : WATCH_TICKS;
-    let victor = null;
-    if (victory) {
-      Scenes.later(scene, WIN.at, () => {
-        player.moveTo(WIN.player);
-        victor = Scenes.actor(scene, NPC.HUNT_TAMAYU_VICTOR, WIN.tamayu, [2540, 4566]);
-        Scenes.actor(scene, NPC.HUNT_SHAIKAHAN, [2540, 4566, 0], [2541, 4565]);
-        Scenes.camera(player, WIN.camera, WIN.look, RATES);
-      });
-      Scenes.later(scene, WIN.firstSay, () => victor?.forceChat?.("The end approaches, Shaikahan!"));
-      Scenes.later(scene, WIN.secondSay, () => {
-        victor?.forceChat?.("Gods! Witness this triumph!");
-        player.getPacketSender().sendJingle(WIN_JINGLE, 0);
-      });
+    for (let tick = 1; tick <= ticks; tick += BLOW_TICKS) {
+      during(scene, tick, () => blow(player, tamayu, beast, { his: Math.random() < HIS_BLOWS, heard: !victory || tick < WIN.at }));
     }
-    for (let tick = 1; tick < ticks; tick += 3) {
-      Scenes.later(scene, tick, () => {
-        const strike = tick % 6 === 1;
-        tamayu?.performAnimation?.(new Animation(strike ? SPEAR_BLOCK : SPEAR_SPIKE));
-        victor?.performAnimation?.(new Animation(SPEAR_SPIKE));
-        beast?.performAnimation?.(new Animation(strike ? BEAST_ATTACK : BEAST_BLOCK));
-      });
-    }
-    Scenes.later(scene, ticks, () => {
-      const back = returnTiles.get(player);
+    if (victory) playWin(player, scene);
+    // Leaving the arena ends the scene, and the hunt is still to be watched.
+    during(scene, ticks, () => {
+      heldTalks.delete(player);
       Scenes.end(player);
-      if (back) player.moveTo(back);
+      player.moveTo(victory ? BESIDE_THE_WIN : WATCHED_FROM[Math.floor(Math.random() * WATCHED_FROM.length)]);
       returnTiles.delete(player);
       onEnd?.();
+    });
+  }
+
+  /** The win, a little east of the first pair: every blow is his, and the fourth is the beast's last. */
+  function playWin(player, scene) {
+    const [tx, ty] = WIN.tamayu;
+    const [bx, by] = WIN.beast;
+    let victor = null;
+    let beaten = null;
+    during(scene, WIN.at, () => {
+      player.moveTo(WIN.player);
+      victor = Scenes.actor(scene, NPC.HUNT_TAMAYU_VICTOR, WIN.tamayu, [bx, by]);
+      beaten = Scenes.actor(scene, NPC.HUNT_SHAIKAHAN, WIN.beast, [tx, ty]);
+      Scenes.camera(player, WIN.camera, WIN.look, RATES);
+    });
+    for (let tick = WIN.firstSay; tick <= WIN.lastBlow; tick += BLOW_TICKS) {
+      during(scene, tick, () => blow(player, victor, beaten, { his: true, heard: true, last: tick === WIN.lastBlow }));
+    }
+    during(scene, WIN.firstSay, () => victor?.forceChat?.("The end approaches, Shaikahan!"));
+    during(scene, WIN.secondSay, () => {
+      victor?.forceChat?.("Gods! Witness this triumph!");
+      player.getPacketSender().sendJingle(WIN_JINGLE, 0);
     });
   }
 
@@ -354,12 +412,39 @@ module.exports = function attachTamayu(api, t) {
       && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
   }
 
-  /** A logout ends the hunt before the logout hooks run; it is saved where the player set off from. */
+  /**
+   * A logout ends the hunt before the logout hooks run; it is saved where the player set off from. A death or a move out of
+   * the arena ends the talk the hunt was in, unless another has begun.
+   */
   function huntEnded(player, _scene, logout) {
-    if (!logout) return;
+    const talk = heldTalks.get(player);
+    heldTalks.delete(player);
+    if (!logout) {
+      const dialogues = player.getDialogueManager();
+      if (talk && dialogues.getCurrent() === talk) dialogues.reset();
+      return;
+    }
     const back = returnTiles.get(player);
     returnTiles.delete(player);
     if (back && inArena(player)) player.setLocation(back);
+  }
+
+  const watching = (player) => Boolean(Scenes.get(player));
+
+  /** Neither dead nor moved away on the tick a scene step runs: the area only notices after it. */
+  const stillWatching = (player) => !died(player) && inArena(player);
+
+  /** A step of the hunt, `tick` ticks in; none is played to a player who has died or been moved away. */
+  function during(scene, tick, step) {
+    Scenes.later(scene, tick, () => {
+      if (stillWatching(scene.owner)) step();
+    });
+  }
+
+  /** A death in the arena (poison) leaves its grave where the player set off from: nobody walks to the arena. */
+  function graveOutside(request) {
+    const back = request.player && watching(request.player) ? returnTiles.get(request.player) : null;
+    if (back) request.tile = { x: back.getX(), y: back.getY(), z: back.getZ() };
   }
 
   /** Nothing leads out of the arena on foot: a player saved in it starts beside Tamayu. */
@@ -377,5 +462,7 @@ module.exports = function attachTamayu(api, t) {
   api.onItemOnNpc(useOn);
   api.onNpcDeath(shaikahanDied);
   api.onPlayerLogin(login);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
+  holdSceneClicks(api, watching);
   return { VARIANT, playHunt };
 };

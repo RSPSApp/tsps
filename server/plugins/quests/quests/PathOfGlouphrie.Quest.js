@@ -167,8 +167,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [ItemIdentifiers.MAGIC_LAMP_MAGIC_, { skill: Skill.MAGIC, amount: 5000, label: "Magic" }],
   ]);
 
-  const DYING_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_24; // 49592
-  const HEALTHY_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_27; // 49595
+  // The map's own tree, 49598 at 2338,3110: each client draws it dying (49592) or healed (49594, 49595) from varbit 15288,
+  // so one player's healing never shows for another (rsprox 243/970523 tick 5655).
+  const SPIRIT_TREE_OBJECT_IDS = new Set([
+    49598, ObjectIdentifiers.SPIRIT_TREE_24, ObjectIdentifiers.SPIRIT_TREE_26, ObjectIdentifiers.SPIRIT_TREE_27, // 49592, 49594, 49595
+  ]);
   // Map raw loc 49910 transforms on varbit 15289: 0 -> 49610 Inspect, 1 -> 49611 Sing-crystal.
   const SINGING_BOWL_PARENT_OBJECT_ID = 49910;
   const WOOD_CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_230; // 49612
@@ -295,7 +298,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
-  const SPIRIT_TREE_TILE = new Location(2339, 3111, 0);
   const LONGRAMBLE_TILE = new Location(2340, 3094, 0);
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
   // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
@@ -335,8 +337,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
 
   let quest;
-  let treeObject = null;
-  let treeHealed = false;
   let gateUnlocked = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
@@ -444,23 +444,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const object = new GameObject(objectId, location.clone(), type, face, null);
     ObjectManager.register(object, true);
     return object;
-  }
-
-  function ensureTree() {
-    if (treeObject) return;
-    const id = treeHealed ? HEALTHY_SPIRIT_TREE_OBJECT_ID : DYING_SPIRIT_TREE_OBJECT_ID;
-    treeObject = ensureObject(id, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function replaceTree() {
-    if (treeObject) ObjectManager.deregister(treeObject, true);
-    treeObject = null;
-    treeHealed = true;
-    treeObject = ensureObject(HEALTHY_SPIRIT_TREE_OBJECT_ID, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function ensureQuestObjects() {
-    ensureTree();
   }
 
   function syncVarbits(player) {
@@ -844,7 +827,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function healTree(player) {
     playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (!treeHealed) replaceTree();
     if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
     setBit(player, BIT_TREE_HEALED);
     ensureBirds(player);
@@ -852,17 +834,16 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function handleTreeTalk(event) {
     const { player, objectId } = event;
-    if (objectId === HEALTHY_SPIRIT_TREE_OBJECT_ID) {
-      if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+    if (!SPIRIT_TREE_OBJECT_IDS.has(objectId)) return false;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_TREE_CHIMED) {
+      if (stage === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
       return false;
     }
-    if (objectId !== DYING_SPIRIT_TREE_OBJECT_ID) return false;
-    const stage = quest.getStage(player);
     if (stage < STAGE_LONGRAMBLE_MET) {
       player.sendMessage("The tree doesn't look very well, or talkative.");
       return true;
     }
-    if (stage >= STAGE_TREE_HEALED) return false;
     if (!hasBit(player, BIT_TREE_SPOKEN)) {
       setBit(player, BIT_TREE_SPOKEN);
       // rsprox 243/970523 ticks 5489-5637: 32 and 34 within the first talk, 36 in the second.
@@ -1165,7 +1146,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       makeChime(player);
       return;
     }
-    if (objectId === DYING_SPIRIT_TREE_OBJECT_ID) {
+    if (SPIRIT_TREE_OBJECT_IDS.has(objectId)) {
       if (itemId !== CRYSTAL_CHIME_ITEM_ID) return;
       useChimeOnTree(player);
       return;
@@ -1789,8 +1770,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
     if (hasBit(player, BIT_GATE)) removeStrongroomGate();
-    if (stage >= STAGE_TREE_CHIMED) treeHealed = true;
-    ensureQuestObjects();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);

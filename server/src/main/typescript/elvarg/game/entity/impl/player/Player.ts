@@ -96,6 +96,10 @@ const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
 /** The switches a bot's plan sets on it (`Player.setBotRules`). */
 export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
 
+/** The empty animation: the client stops what plays. */
+const isReset = (animation: Animation): boolean =>
+    animation.getId() < 0 || animation.getId() === Animation.DEFAULT_RESET_ANIMATION.getId();
+
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
     public static readonly BANK_NOTE_WITHDRAWAL_ATTRIBUTE = "bank:note-withdrawal";
@@ -322,6 +326,7 @@ export class Player extends Mobile {
 
     public resetUpdating(): void {
         super.resetUpdating();
+        this.endedPose = null;
         this.temporaryMovementType = undefined;
         const location = this.getLocation();
         // A respawn or a teleport is no way across, however near it ends.
@@ -603,6 +608,9 @@ export class Player extends Mobile {
             return;
         }
         this.arrivalAnimation = null;
+        // This tick's reset ends a pose the client would keep over this one, so the reset is what it must get.
+        if (animation != null && this.endedPose != null && !isReset(animation) &&
+            getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
         super.performAnimation(animation);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
@@ -616,14 +624,17 @@ export class Player extends Mobile {
 
     /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
     private heldPose: { forcedPriority: number; from: number; until: number } | null = null;
+    /** The interrupt priority of the held pose this tick's reset ends, until the tick is sent. */
+    private endedPose: number | null = null;
 
     private trackHeldPose(animation: Animation): void {
         const id = animation.getId();
         const now = World.getProcessCycle();
-        const reset = id < 0 || id === Animation.DEFAULT_RESET_ANIMATION.getId();
+        const reset = isReset(animation);
+        const held = this.heldPose != null && now < this.heldPose.until ? this.heldPose : null;
         // As the client does it: a weaker animation leaves the one playing as it is.
-        if (!reset && this.heldPose != null && now < this.heldPose.until &&
-            getSequenceForcedPriority(id) < this.heldPose.forcedPriority) return;
+        if (!reset && held && getSequenceForcedPriority(id) < held.forcedPriority) return;
+        if (reset && held) this.endedPose = held.forcedPriority;
         const hold = reset ? null : getSequenceHold(id);
         const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
         this.heldPose = hold && { forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };

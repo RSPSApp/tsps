@@ -94,6 +94,36 @@ test("a weaker animation leaves the pose on, as in the client; one as strong, or
   assert.deepEqual(played(f), [], "nothing left to end");
 });
 
+test("what the player does on the tick their pose ends does not take the end's place", (t) => {
+  const f = actor(t);
+  const BURY = 827;
+  const sent = () => f.player.getAnimation()?.getId();
+  play(f, TELE_OTHER);
+  h.ticks(f, 4);
+  play(f, RESET);
+  play(f, BURY); // the client would ignore it under the tele-other, and keep that
+  assert.equal(sent(), RESET);
+  h.tick(f);
+  play(f, BURY);
+  assert.equal(sent(), BURY, "a tick later nothing is in its way");
+  h.ticks(f, 6);
+
+  play(f, TELE_OTHER);
+  h.ticks(f, 4);
+  play(f, RESET);
+  play(f, DEATH);
+  assert.equal(sent(), DEATH, "one the client would show over the pose takes over from it by itself");
+  h.tick(f);
+  play(f, RESET);
+  h.tick(f);
+
+  play(f, EAT);
+  h.tick(f);
+  play(f, RESET);
+  play(f, BURY);
+  assert.equal(sent(), BURY, "an animation that holds nothing is replaced as before");
+});
+
 test("a pose that has run out needs no reset", async (t) => {
   const f = actor(t);
   play(f, TELE_OTHER);

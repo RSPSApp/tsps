@@ -3595,12 +3595,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   // cache stages as the story flags change so NPC/object morphs see real progress.
   // rsprox 239/04288: 18 as Ivan asks where to start, 20 after Roy, 22 entering the manor, 24 with it cleared, 26 as Ivan departs,
   // 28 with the journal in hand, 30 once read, 32 when the monks are to be cleared out and 34 as that fight begins.
+  // 36 with the monks dead, 38 as the search for the writings starts, 40 with the six books placed, 42 with the writings in
+  // hand, 44 once read and 46 on the way to the tomb.
   function derivedSlepeNativeStage(story) {
-    if (story.tombRouteStarted) return 44;
-    if (story.writingsRead) return 42;
-    if (story.writingsGiven) return 40;
-    if (story.booksPlaced) return 38;
-    if (story.monksCleared) return 36;
+    if (story.tombRouteStarted) return 46;
+    if (story.writingsRead) return 44;
+    if (story.writingsGiven) return 42;
+    if (story.booksPlaced) return 40;
+    if (story.monksCleared) return story.upstairsTalked ? 38 : 36;
     if (story.monksRequested) return story.monksBattleStarted ? 34 : 32;
     if (story.upstairsTalked) return 30;
     if (story.journalRead) return 30;

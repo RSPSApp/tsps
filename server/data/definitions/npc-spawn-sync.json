@@ -4,6 +4,7 @@
     "2353": {"label": "Sailing sea creature", "skip": false, "why": "Sea encounters for Sailing (sharks, rays, krakens, seabirds) in open water; reachable only by boat."}
   },
   "ids": {
+    "1": {"label": "Spawned by a plugin", "skip": true, "why": "A molanisk is a loc of the map on the wall until a Slayer bell brings it down (Molanisk.Slayer.js); the Wiki maps the ten walls."},
     "14476": {"label": "Cutscene form", "skip": true, "why": "Scrambled!'s silent cutscene forms (no ops). The world holds the cache's varbit forms instead (14474, 14497, 14499, 14501), as both live captures send (rsprox 3072, 1106)."},
     "14506": {"label": "Cutscene form", "skip": true, "why": "Scrambled!'s silent cutscene forms (no ops). The world holds the cache's varbit forms instead (14474, 14497, 14499, 14501), as both live captures send (rsprox 3072, 1106)."},
     "14507": {"label": "Cutscene form", "skip": true, "why": "Scrambled!'s silent cutscene forms (no ops). The world holds the cache's varbit forms instead (14474, 14497, 14499, 14501), as both live captures send (rsprox 3072, 1106)."},

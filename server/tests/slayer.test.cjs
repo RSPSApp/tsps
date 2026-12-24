@@ -431,6 +431,24 @@ test("every Konar task has spawns inside each of its areas", () => {
   assert.deepEqual(missing, []);
 });
 
+test("every task a master can give has a monster in the world", () => {
+  // Molanisks are locs on the dungeon's walls until a Slayer bell brings one down (Molanisk.Slayer.js).
+  const { MOLANISK } = core.NpcIdentifiers;
+  const ids = new Set(require("../data/definitions/npc-spawns.json").map((spawn) => spawn.id));
+  if (require("../plugins/skills/data/molanisks.json").walls.length > 0) ids.add(MOLANISK);
+  // A task here can be given and never done. Take a row out once its monsters exist; add none.
+  const KNOWN_MISSING = new Set(["Warped Creatures"]);
+  const missing = new Set();
+  for (const id of Object.keys(Data.config.masters)) {
+    for (const { task, weight } of master(Number(id)).tasks) {
+      if (weight <= 0 || task.id === Data.BOSS_TASK_ID || KNOWN_MISSING.has(task.displayName)) continue;
+      const found = [...ids].some((npcId) => Data.npcCountsFor(task.id, npcId, CacheDefinitions.getNpc(npcId)?.name));
+      if (!found) missing.add(task.displayName);
+    }
+  }
+  assert.deepEqual([...missing], []);
+});
+
 test("Krystilia's kills only count in the Wilderness", () => {
   const player = createPlayer();
   giveTask(player, 7, "Bears", 5);

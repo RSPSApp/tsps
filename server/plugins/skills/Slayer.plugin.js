@@ -22,6 +22,7 @@ const UNITS = [
   require("./slayer/WallBeast.Slayer"),
   require("./slayer/SlaughterBracelet.Slayer"),
   require("./slayer/ExpeditiousBracelet.Slayer"),
+  require("./slayer/Molanisk.Slayer"),
   require("./slayer/Finishers.Slayer"),
   require("./slayer/Superiors.Slayer"),
   require("./slayer/Keys.Slayer"),

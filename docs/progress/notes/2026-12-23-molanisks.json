@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-23, branch feat/molanisks: ringing a Slayer bell within 3 tiles of one of the ten molanisks on the walls of the Dorgesh-Kaan South Dungeon brings it down to fight, so a molanisk task can be done; it goes back on its wall after its death or when nobody fights it. The bell's chat message is missing, as no source has its words. Verified by server/tests/molanisks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/slayer/Molanisk.Slayer.js",
+    "server/plugins/skills/data/molanisks.json"
+  ]
+}

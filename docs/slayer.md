@@ -26,6 +26,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
+| `Molanisk.Slayer.js` | Molanisks on their walls, and the Slayer bell that brings them down |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
 | `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
@@ -271,6 +272,22 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   Protect from Melee blocks them (Wiki: Magical melee).
 - **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
   already in combat with it; no capture shows it. Cave abominations are not covered.
+
+### Molanisks
+
+Ten molanisks cling to the walls of the Dorgesh-Kaan South Dungeon as locs of the map (22545), on the
+Wiki's ten places (`Molanisk.Slayer.js`, `molanisks.json`). Ringing a Slayer bell within 3 tiles of one
+(Wiki), with the 39 Slayer to fight it, brings it down: the loc plays the jump that starts from its pose
+(6019) and becomes the empty wall (22544), and the molanisk attacks the ringer. A monster already
+fighting them stops (Wiki), and in single combat no longer holds them.
+
+- No recording shows a molanisk: the ids are the cache's, by their reference names (rsprox searches for
+  22544, 22545, 6083 and the bell found none).
+- **Left out:** the bell's chat message. The Wiki mentions that there is one ("resounding loudly
+  throughout the cavern"), not its words.
+- **Ours:** a ring calls only the nearest, and none while one is already out for that player; below 39
+  Slayer nothing comes down; it climbs back 20 ticks after it was last fought, and is on its wall again
+  20 ticks after it died or left (Wiki: "relatively quickly").
 
 ### Wall beasts
 

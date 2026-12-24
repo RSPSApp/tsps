@@ -33,6 +33,7 @@
     "1736": {"name": "Brawler", "blockWalk": "all"},
     "1737": {"name": "Brawler", "blockWalk": "all"},
     "1738": {"name": "Brawler", "blockWalk": "all"},
+    "1": {"name": "Molanisk", "anims": {"attack": 6012, "block": 6013, "death": 6014}, "sounds": {"attack": 3492, "death": 3493, "hit": 3494}, "$comment": "The cache's slug_* sequences and sounds, by name; no recording shows one. Spawned by plugins/skills/slayer/Molanisk.Slayer.js"},
     "73": {"name": "Skeleton", "anims": {"attack": 5485, "block": 5489, "death": 5491}},
     "86": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "87": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},

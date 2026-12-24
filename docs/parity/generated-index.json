@@ -1770,7 +1770,7 @@
       }
     },
     "Quests/The Forsaken Tower": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Forsaken_Tower",
         "revid": 15316647,
@@ -1778,13 +1778,13 @@
         "latestChangeDate": "2024-01-10"
       },
       "publicArchive": {
-        "query": "text:The Forsaken Tower",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:2066 OR varbit:7796 OR npc:8626 OR npc:11145 OR interface:623 OR interface:624 OR loc:34588 OR text:The Forsaken Tower",
+        "totalHits": 16,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "738",
+        "newestQualifyingDate": "2025-09-20",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/The Fremennik Trials": {

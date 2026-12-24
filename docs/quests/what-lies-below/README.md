@@ -103,6 +103,8 @@ The older dialogue-dump and uncaptured failure-path findings above remain open.
   (e091c3bf tick 1750, fe9462fb tick 5995, 4a6117eb tick 2290, 71635062 tick 2247). The ring works from that tick on.
 - The dig, the climb into the tunnel and the fade before the fight let go of a player who has died or been moved
   (our choice; no public recording shows it).
+- A player who is taken out of the library during the fight's scenes, by a move, a teleport or a death, stays where that
+  puts them: the open line closes with the scene, so continuing it no longer plays the scene on (our choice).
 
 Rare wording: in 38f9b57f Surok says "Never you mind! It's a secret!" (tick 717) and "...let you in on a secret, if you
 like?" (tick 724). The other recordings have the transcript's words, which are kept.

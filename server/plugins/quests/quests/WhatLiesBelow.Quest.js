@@ -1378,7 +1378,11 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   /** Ends the fight's scene and puts the player on `tile`; an unfinished fight goes back to the arrest. */
   function leaveFight(player, tile, { release = true } = {}) {
-    if (fights.has(player)) Scenes.end(player, false, { release });
+    const fight = fights.get(player);
+    if (fight) {
+      fight.letOut = true;
+      Scenes.end(player, false, { release });
+    }
     player.moveTo(new Location(tile.x, tile.y, tile.z));
   }
 
@@ -1388,6 +1392,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     fights.delete(player);
     if (!fight.sealed && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
     if (logout || fight.leavingDark) return; // returnLight gives the screen back
+    if (!fight.letOut) closeChat(player); // a line of the scene left open would play it on around a player who has left
     if (fight.tabsHidden) Scenes.restoreTabs(player);
     Scenes.closeFade(player);
   }

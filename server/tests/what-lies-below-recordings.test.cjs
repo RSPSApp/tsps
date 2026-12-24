@@ -565,7 +565,7 @@ test("Surok tries to teleport away 10 ticks after Zaff's threat is continued (32
 
 const DARK_AGAIN = "The room grows dark again and you sense objects moving...";
 const SEALED = 140;
-const LIBRARY_AFTER = [3208, 3496, 0];
+const LIBRARY_AFTER = [3208, 3496, 0], ZAFF_SHOP = [3204, 3434, 0];
 
 /** Plays from the ring to the continue of Zaff's farewell; `f.tick` is then the tick the room goes dark. */
 async function farewell(t) {
@@ -661,6 +661,78 @@ test("a player moved out of the library while it is dark gets the light back wit
   assert.deepEqual(tile(f), ELSEWHERE);
   assert.ok(seen.tab.length && seen.fade.length);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+/** Whatever happened to them, the player is out of the scene and can see, click and walk. */
+function assertFree(f, name) {
+  assert.ok(!f.player.getPrivateArea(), `${name}: the private area is gone`); // not `equal`, whose message would print the area
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${name}: they can walk`);
+  assert.equal(f.player.isUntargetable(), false, name);
+  assert.deepEqual([varbit(f, CUTSCENE_STATUS) ?? 0, varbit(f, MINIMAP_STATE) ?? 0], [0, 0], name);
+  assert.equal(f.player.getDialogueManager().isActive(), false, `${name}: no box is open`);
+}
+
+test("a player moved out of the copied library while it goes dark is let go there, with no box left open", async (t) => {
+  for (const ticks of [0, 1]) {
+    const f = await farewell(t);
+    const seen = watchScreen(f);
+    h.ticks(f, ticks);
+    moveTo(f, ELSEWHERE);
+    h.ticks(f, 6);
+    assertFree(f, `${ticks} ticks into the dark`);
+    assert.deepEqual(tile(f), ELSEWHERE);
+    assert.ok(seen.tab.length && seen.camera.length && seen.fade.length);
+  }
+});
+
+/** Continues whatever is still open, as a player would, and ticks on. */
+async function clickOn(f, ticks) {
+  for (let i = 0; i < ticks; i++) if (f.player.getDialogueManager().isActive()) await h.continueLine(f); else h.tick(f);
+}
+
+/** The ways out of the scene the quest does not choose; each returns the tile the player ends on. */
+const WAYS_OUT = {
+  "a move": (f) => { moveTo(f, ELSEWHERE); return ELSEWHERE; },
+  "a teleport": (f) => {
+    const { TeleportHandler, TeleportType } = h.core;
+    TeleportHandler.teleport(f.player, new h.core.Location(...ELSEWHERE), TeleportType.NORMAL, false);
+    for (let i = 0; i < 10 && f.player.isTeleportingReturn(); i++) h.tick(f);
+    return ELSEWHERE;
+  },
+  "a death": (f) => { dieAndRespawn(f); return tile(f); },
+};
+
+test("a player who leaves the library at a line of the cure stays where they are, and the scene does not go on around them", async (t) => {
+  for (const [way, leave] of Object.entries(WAYS_OUT)) {
+    for (const start of ["The king's mind", "No! All is lost!", "You will not escape", "Your teleport spell"]) {
+      const name = `${way} at "${start}"`;
+      const f = await facingTheKing(t);
+      await ringForZaff(f);
+      const lines = await play(f, [], ({ text }) => text.startsWith(start));
+      assert.ok(lines.at(-1)?.text.startsWith(start), name);
+      const at = leave(f);
+      await clickOn(f, 40);
+      assertFree(f, name);
+      assert.deepEqual(tile(f), at, name);
+      assert.equal(h.stage(f), ARREST, `${name}: Surok is not sealed in`);
+    }
+  }
+});
+
+test("a player who leaves the library as Zaff explains why he pulls them out is not taken to his shop", async (t) => {
+  for (const [way, leave] of Object.entries(WAYS_OUT)) {
+    const f = await facingTheKing(t);
+    await h.continueLine(f);
+    h.ticks(f, 2);
+    await operateRing(f);
+    for (let i = 0; i < 10 && !h.shown(f)?.text; i++) h.tick(f);
+    assert.ok(h.shown(f)?.text, `${way}: he explains`);
+    const at = leave(f);
+    await clickOn(f, 20);
+    assertFree(f, way);
+    assert.deepEqual(tile(f), at, way);
+    assert.equal(h.stage(f), ARREST);
+  }
 });
 
 test("the reward scroll shows the ring at live's size and place, with live's jingle (3250b988 tick 17373)", async (t) => {

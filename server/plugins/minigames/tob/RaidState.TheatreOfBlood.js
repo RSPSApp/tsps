@@ -976,7 +976,7 @@ class Raid {
       // theirs: a wipe in a room they aren't in must not take anything off them.
       if (this.member(player).jailed) {
         Retrieval.storeAfterWipe(player, { free: this.isEntry });
-        player.sendMessage("A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood.");
+        player.sendMessage(Retrieval.RETRIEVED_LINE);
       }
       this.leave(player, "Your party has failed.", { heal: true });
     }

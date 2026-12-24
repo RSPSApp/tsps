@@ -509,6 +509,16 @@ test("a tutorial door walks the player through and closes again; the step moves 
   assert.equal(progress(player), 20);
 });
 
+test("nothing on the island kills, and the Items Kept on Death screen calls it a safe area; off it the screen doesn't", () => {
+  const openDeathScreen = require("./helpers/death-screen.cjs");
+  const { player } = tutorialPlayer(420);
+  assert.match(openDeathScreen(PluginManager, player).message, /^You're in a <col=ff0000>safe area<\/col>\./);
+  player.setHitpoints(0);
+  assert.ok(!player.isDyingReturn(), "no death began");
+  assert.equal(player.getHitpoints(), 1);
+  assert.equal(openDeathScreen(PluginManager, tutorialPlayer(1000, 3222, 3218).player).message, "");
+});
+
 test("the player can't walk away while fishing", () => {
   const { player } = tutorialPlayer(40, 3101, 3093);
   player.getInventory().adds(ITEM.NET, 1);

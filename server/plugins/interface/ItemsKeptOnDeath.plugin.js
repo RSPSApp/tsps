@@ -26,6 +26,12 @@ const DELETED_ITEM_STATE = 368;
 const LOOTING_BAG = "Looting bag";
 // Priced at face value in the guide risk value.
 const CURRENCY = new Set(["Coins", "Platinum token"]);
+// Recorded in Pest Control (rsprox 4030 t29).
+const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you will keep all the items you brought with you.";
+// Ours, as no recording shows either: a gravestone and a retrieval service, or two services, in one short warning. The two
+// recorded ones together take seven lines, which push the last toggle over the guide risk value: there is room for four.
+const GRAVE_AND_SERVICE = "Some of your items are held in a gravestone and an item retrieval service. If you <col=ffffff>die again</col> before collecting them, those in the service will be <col=ff0000>deleted</col>, and your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
+const TWO_SERVICES = "You have items stored in more than one item retrieval service.<br>If you <col=ffffff>die again</col> before collecting those items, they will be <col=ff0000>deleted</col>, and cannot be retrieved.";
 const previewSettings = new WeakMap();
 
 /**
@@ -62,6 +68,31 @@ function costsHere(player, settings) {
   }
   return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
+}
+
+/**
+ * The message over the items, "" for none. The items under it are an ordinary death's, in a safe area too, as recorded.
+ * `items-kept-on-death:notice` { player, place, safe, grave, held }: a safe area with words of its own sets `place` (a house,
+ * Clan Wars), one that calls a death off as it starts (`onPlayerBeforeDeath`), so that no death is left to ask about, sets
+ * `safe`, a gravestone sets its warning as `grave`, and a retrieval service that keeps items adds its own to `held`.
+ * Ours: the safe area's comes first, and alone; a gravestone and a service share one short warning.
+ */
+function noticeFor(player) {
+  const notice = { player, place: "", safe: false, grave: "", held: [] };
+  pluginApi.emitCustomEvent("items-kept-on-death:notice", notice);
+  if (notice.place) return notice.place;
+  if (notice.safe || losesNothing(player)) return SAFE_AREA;
+  const { grave, held } = notice;
+  if (grave) return held.length > 0 ? GRAVE_AND_SERVICE : grave;
+  return held.length > 1 ? TWO_SERVICES : held[0] ?? "";
+}
+
+/** A death to nobody here would lose no items, by the death's own questions. A raid that takes them itself later calls it dangerous. */
+function losesNothing(player) {
+  if (core.PluginManager.emitShouldDropItemsOnDeath(player, null, true) !== false) return false;
+  const danger = { player, killer: null, itemsLost: false, dangerous: false, groupDangerous: false, preview: true };
+  pluginApi.emitCustomEvent("player:death-dangerous", danger);
+  return !danger.dangerous;
 }
 
 function getAmountToKeep(player, settings) {
@@ -274,7 +305,7 @@ function open(player, settings = getSettings(player)) {
         settings.protectItemPrayer ? 1 : 0,
         settings.wildernessLevel,
         settings.playerKill ? 1 : 0,
-        "",
+        noticeFor(player),
         toKeep.length,
         ...keptItemIds,
       ],
@@ -329,4 +360,5 @@ module.exports = {
     api.onInterfaceActionButton(OPEN_ITEMS_KEPT_ON_DEATH_BUTTON, openFromWornItems);
     api.onInterfaceActionButton(ITEMS_KEPT_SETTINGS_COMPONENT, toggleSetting);
   },
+  NOTICES: { SAFE_AREA, GRAVE_AND_SERVICE, TWO_SERVICES },
 };

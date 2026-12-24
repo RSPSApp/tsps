@@ -334,11 +334,23 @@ module.exports = function registerSucellusPrison(api) {
     npc.getCombat?.().attack?.(player);
   }
 
+  /** Whether a death here is Jhallan's catch, and not a death. */
+  function wakesInPrison(player) {
+    if (!player?.getAttribute(ESCAPED) || !atArea(player, player.getAttribute(AREA))) return false;
+    const progress = state(player);
+    return progress >= 38 && progress < 58;
+  }
+
+  /** The Items Kept on Death screen: a safe area. */
+  function deathNotice(notice) {
+    if (wakesInPrison(notice.player)) notice.safe = true;
+  }
+
   function handlePrisonBeforeDeath(event) {
     const player = event?.player;
-    const area = player?.getAttribute(AREA);
-    const progress = player && state(player);
-    if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || progress < 38 || progress >= 58) return;
+    if (!wakesInPrison(player)) return;
+    const area = player.getAttribute(AREA);
+    const progress = state(player);
     // Wiki: Jhallan's victim wakes in the emerald-key room, retaining prison progress.
     event.preventDeath = true;
     clearPursuer(player, area);
@@ -845,6 +857,7 @@ module.exports = function registerSucellusPrison(api) {
   api.onCustomEvent("dt2:sucellus-prison-process", handleProcess);
   api.onCustomEvent("food:area", allowPrisonFood);
   api.onPlayerBeforeDeath(handlePrisonBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onNpcInteraction("Assassin", { "Talk-to": handlePrisonAssassinInteraction });
   api.onNpcInteraction("Jhallan", { "Talk-to": talkJhallan });
   api.onObjectInteraction(handlePrisonObject);

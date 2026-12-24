@@ -23,7 +23,7 @@ unlock every item in Diango's Holiday-items list (cache enum 708) but the last o
 | Mystic cards | Diango's Redeem-code |
 | Holiday tool | Nobody: on live only Jagex staff hand it out |
 
-Holiday music unlocks with its holiday's event ([music.md](../server/docs/music.md)).
+Holiday music unlocks with its holiday's event ([music.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)).
 
 **Known gaps.** Diango's Toy Store lacks the painted shortsword, kiteshield and shortbow that the Wiki lists
 (`shops.json` is generated, so this needs a new osrsreboxed-db export). These item options do nothing yet, because no
@@ -38,7 +38,7 @@ planting and trapping are not refused as on live.
 - **Left in the cache** counts names that carry the event's own prefix (`hw24_`, `osb10_`) in the cache of
   9 December 2026, noted and placeholder items included. Early events have no prefix, so "–" says nothing about their
   items, which all still exist. Where no NPCs or objects are left, a rebuild needs them from an archived cache
-  ([definition-archives.md](../server/docs/definition-archives.md)).
+  ([definition-archives.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/definition-archives.md)).
 - **Here** is whether the event itself can be played on this server.
 
 ### Christmas
@@ -57,7 +57,7 @@ planting and trapping are not refused as on live.
 | [2022](https://oldschool.runescape.wiki/w/2022_Christmas_event) | – | 671 | 1 NPC, 111 objects, 36 items, 12 varbits | no |
 | [2023](https://oldschool.runescape.wiki/w/2023_Christmas_event) | Boredom with icing on top | 166 | 7 objects, 4 items, 18 varbits | no |
 | [2024](https://oldschool.runescape.wiki/w/2024_Christmas_event) | A dog's not just for Christmas | 228 | 5 NPCs, 61 objects, 16 items, 12 varbits | no |
-| [2025](https://oldschool.runescape.wiki/w/2025_Christmas_event) | Christmas Din-Dins at the Blue Moon Inn | 203 | 21 objects, 10 items, 13 varbits | yes, [source](../server/docs/christmas-2025-source.md) |
+| [2025](https://oldschool.runescape.wiki/w/2025_Christmas_event) | Christmas Din-Dins at the Blue Moon Inn | 203 | 21 objects, 10 items, 13 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2025-source.md) |
 
 ### Halloween
 
@@ -75,7 +75,7 @@ planting and trapping are not refused as on live.
 | [2022](https://oldschool.runescape.wiki/w/2022_Halloween_event) | – | 333 | 13 NPCs, 119 objects, 46 items, 16 varbits | no |
 | [2023](https://oldschool.runescape.wiki/w/2023_Halloween_event) | Trick-or-treating Reloaded | 138 | 1 NPC, 13 items, 14 varbits, 1 animation | no |
 | [2024](https://oldschool.runescape.wiki/w/2024_Halloween_event) | Pumpkin by numbers | 195 | 7 NPCs, 294 objects, 142 items, 24 varbits, 9 animations | no |
-| [2025](https://oldschool.runescape.wiki/w/2025_Halloween_event) | Spook-a-thon Decoration Contest | 131 | 1 NPC, 6 objects, 13 items, 12 varbits | yes, [source](../server/docs/halloween-2025-source.md) |
+| [2025](https://oldschool.runescape.wiki/w/2025_Halloween_event) | Spook-a-thon Decoration Contest | 131 | 1 NPC, 6 objects, 13 items, 12 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2025-source.md) |
 
 ### Easter
 
@@ -94,7 +94,7 @@ planting and trapping are not refused as on live.
 | [2023](https://oldschool.runescape.wiki/w/2023_Easter_event) | The Egg Mould Hunt | 263 | 11 objects, 23 items, 1 varbit | no |
 | [2024](https://oldschool.runescape.wiki/w/2024_Easter_event) | Eggregious sin, shellfless redemption | 455 | 122 objects, 17 items, 18 varbits, 7 animations | no |
 | [2025](https://oldschool.runescape.wiki/w/2025_Easter_event) | One glum bunny | 890 | 62 objects, 36 items, 24 varbits, 3 animations | no |
-| [2026](https://oldschool.runescape.wiki/w/2026_Easter_event) | The brave chocolate egg | 98 | 3 objects, 19 items, 11 varbits | yes, [source](../server/docs/easter-2026-event.md) |
+| [2026](https://oldschool.runescape.wiki/w/2026_Easter_event) | The brave chocolate egg | 98 | 3 objects, 19 items, 11 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/easter-2026-event.md) |
 
 ### Birthdays and anniversaries
 
@@ -113,7 +113,7 @@ planting and trapping are not refused as on live.
 | [2023](https://oldschool.runescape.wiki/w/2023_Birthday_event) | The Great Gielinor Cake Off | 279 | 13 NPCs, 102 objects, 37 items, 12 varbits | no |
 | [2024](https://oldschool.runescape.wiki/w/2024_Birthday_event) | – | 7 | 1 varbit | no |
 | [2025](https://oldschool.runescape.wiki/w/2025_Birthday_event) | – | 34 | 4 items, 1 varbit | no |
-| [2026, 25th](https://oldschool.runescape.wiki/w/25th_Anniversary_event) | 25 Years, 25 Mementos | 296 | 2 NPCs, 3 objects, 9 items, 28 varbits | yes, [source](../server/docs/anniversary-2026-source.md) |
+| [2026, 25th](https://oldschool.runescape.wiki/w/25th_Anniversary_event) | 25 Years, 25 Mementos | 296 | 2 NPCs, 3 objects, 9 items, 28 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/anniversary-2026-source.md) |
 
 ### Pride
 

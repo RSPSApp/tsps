@@ -160,6 +160,9 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const GHOSTSPEAK_AMULET_ITEM_ID = ItemIdentifiers.GHOSTSPEAK_AMULET; // 552
   const SPADE_ITEM_ID = ItemIdentifiers.SPADE; // 952
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
+  const SCROLL_SECATEURS_ZOOM = 400;
+  const SCROLL_SECATEURS_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 154; // quest complete 3
   const SECATEURS_PRICE = 40000;
   const SECATEURS_BUY_OPTION = "Ok, great.";
 
@@ -1106,6 +1109,9 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     // The scroll (4181): the Queen's secateurs as its model, "Some Magic Secateurs" after the XP.
     rewardItemLabel: "Some Magic Secateurs",
     scrollItemId: QUEENS_SECATEURS_ITEM_ID,
+    scrollItemZoom: SCROLL_SECATEURS_ZOOM,
+    scrollItemPosition: SCROLL_SECATEURS_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

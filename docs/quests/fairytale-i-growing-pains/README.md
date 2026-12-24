@@ -76,7 +76,9 @@ meeting, set after her "What do you do around here?" talk (1602).
   deal any damage..." and lands a 0 (1001455 ticks 3033, 3037; a baby: 424 tick 18688); a Wind Blast
   lands a 0 with no message (1001455 tick 3064). Its drop is announced "Untradeable drop: Queen's
   secateurs" (3994).
-- **Completion (4181):** the scroll shows the Queen's secateurs and "Some Magic Secateurs".
+- **Completion (4181):** the scroll shows the Queen's secateurs (zoom 400, at 78,128) and "Some Magic
+  Secateurs", with jingle 154, quest complete 3
+  ([39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=400&to=411#t408) tick 408).
 - **Dig (2216):** the player says "I can't believe I'm about to do this!" as the dig starts.
 
 ## Recorded differences and not covered
@@ -90,7 +92,6 @@ meeting, set after her "What do you do around here?" talk (1602).
   Vasquen) answer their quest=No options with nothing; Nuff's healing for gems is not implemented;
   "No reason, really." to the Nature Spirit has no captured answer; the Wiki's Tanglefoot damage
   formula (Farming and Strength) is still the normal melee roll.
-- The quest-complete scroll opens a tick after the completion, as QuestRuntime does for every quest.
 
 ## Runs
 

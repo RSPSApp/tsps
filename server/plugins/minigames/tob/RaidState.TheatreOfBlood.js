@@ -852,8 +852,11 @@ class Raid {
     player.getCombat().reset();
     player.setRenderAnimations?.(JAIL_RENDER);
     player.getUpdateFlag().flag(Shared.core().Flag.APPEARANCE);
-    const sender = player.getPacketSender();
-    for (const { uid } of JAIL_TABS) sender.closeSubInterface(uid);
+    this.closeJailTabs(player);
+  }
+
+  closeJailTabs(player) {
+    for (const { uid } of JAIL_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
   /** Out of the jail, back where they crossed into the fight (Verzik: where they fell). */
@@ -1122,8 +1125,8 @@ class Raid {
     } else {
       this.arrive(player, room);
     }
-    this.openHud(player);
-    Shared.fade(player, 255, "You have rejoined your party.");
+    // Their name is back in the others' panels. Their own comes with their game window (`showAfterLogin`).
+    for (const other of this.players) if (other !== player) this.openHud(other);
     const member = this.member(player);
     if (member.wonAway) {
       // Once the login is done; gone again by then, it keeps waiting.
@@ -1135,6 +1138,16 @@ class Raid {
       });
     }
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the panel and has every side tab, also those the dead don't have.
+   */
+  showAfterLogin(player) {
+    this.openHud(player);
+    if (this.member(player).jailed) this.closeJailTabs(player);
+    Shared.fade(player, 255, "You have rejoined your party.");
   }
 
   dispose() {

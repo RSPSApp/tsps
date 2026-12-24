@@ -128,7 +128,7 @@ function prayerDisabled(event) {
   event.message = Rules.describe(game.rules, "prayer");
 }
 
-/** A fighter arrives with nothing running that the terms forbid. */
+/** Nobody arrives, to fight or to watch, with anything running that the terms forbid. */
 function prepare(player, rules) {
   const { PrayerData, PrayerHandler, CombatSpecial } = C.core;
   for (const [id, prayer] of PrayerData.prayerData) {
@@ -141,7 +141,7 @@ function prepare(player, rules) {
   }
 }
 /**
- * TSPS policy: hits still in the air when a fighter joins, falls, leaves or the battle ends land on nobody, and a bleed
+ * TSPS policy: hits still in the air when somebody goes in, falls, leaves or the battle ends land on nobody, and a bleed
  * or burn ends there. At Ferox they would kill for real. Their ammunition, runes and charges stay spent.
  */
 function discardQueuedHits(player) {

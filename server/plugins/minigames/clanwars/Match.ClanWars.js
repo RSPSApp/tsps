@@ -10,6 +10,7 @@ const Layout = require("./Layout.ClanWars");
 const Rules = require("./Rules.ClanWars");
 const Viewing = require("./Viewing.ClanWars");
 const Restrictions = require("./Restrictions.ClanWars");
+const Keeping = require("./Keeping.ClanWars");
 const Oddskull = require("./Oddskull.ClanWars");
 const Hill = require("./Hill.ClanWars");
 const Symbols = require("./Symbols.ClanWars");
@@ -28,8 +29,6 @@ const NOT_NOW = "You cannot enter this battle now.";
 const MAX_HUD_KILLS = 65535;
 const active = new Set();
 const dying = new Map();
-/** When the Tele Block a player came in with runs out: player -> performance.now(). */
-const blockedOutside = new WeakMap();
 const joining = new Map();
 let Arena;
 
@@ -189,9 +188,7 @@ class Game {
     if (!this.returnReady(player)) return false;
     if (!this.hasRoom(player, side)) return refused(player, TEAM_FULL);
     this.returning.delete(player);
-    Restrictions.discardQueuedHits(player);
     this.fighters.set(player, side);
-    Restrictions.prepare(player, this.rules);
     this.admit(player, side, this.layout.landings[side]);
     player.getPacketSender().sendPlayerOption(1, "Attack", true);
     return true;
@@ -208,11 +205,14 @@ class Game {
     this.admit(player, side, this.layout.jails[side]);
     return true;
   }
+  /** Fighters and watchers alike: no hit follows them in, and nothing the terms forbid is still running. */
   admit(player, side, tile) {
+    Restrictions.discardQueuedHits(player);
+    Restrictions.prepare(player, this.rules);
     this.members.set(player, side);
     C.matches.set(player, this);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, true);
-    blockedOutside.set(player, performance.now() + player.getCombat().getTeleblockTimer().millisRemaining());
+    Keeping.arrive(player);
     Capes.wear(player, side);
     player.getCombat().reset();
     this.area.enter(player);
@@ -378,7 +378,7 @@ class Game {
     else player.moveTo(C.location(C.RETURN));
     // Logging out too, before the save. A queued death keeps its own reset; restoring Hitpoints under it would race the
     // death task.
-    if (!player.isDyingReturn()) restore(player);
+    if (!player.isDyingReturn()) Keeping.restore(player);
   }
   finish(winner) {
     if (this.phase === "over") return;
@@ -423,18 +423,6 @@ function start(session) {
   }
   return game;
 }
-/**
- * Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent), and with no freeze
- * or Tele Block. Ferox is no safe ground for the Tele Blocked, so on a PvP world a battle's would leave them open to attack.
- * One they came in with runs on, so a battle is no way out of it.
- */
-function restore(player) {
-  const { TeleBlock, TimerKey } = C.core;
-  player.getTimers().cancel(TimerKey.FREEZE);
-  player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
-  if (TeleBlock.isBlocked(player) && performance.now() >= (blockedOutside.get(player) ?? 0)) TeleBlock.remove(player);
-  C.api.emitCustomEvent("ferox:restore", { player });
-}
 function enter({ player }) {
   if (!C.inLobby(player) || C.negotiations.has(player)) return false;
   const teams = C.teams(player);
@@ -477,6 +465,8 @@ function joinClicked(event) {
 function joinClosed({ player, interfaceId }) {
   if (interfaceId === C.group("clanwars_confirm")) joining.delete(player);
 }
+/** Until a death that began in a battle is over, it is that battle's, wherever the player has gone since. */
+const inBattle = (player) => C.matches.has(player) || dying.has(player);
 function dyingStarts({ player, killer }) {
   const held = dying.get(player);
   const game = held?.game ?? C.matches.get(player);
@@ -491,9 +481,13 @@ function dyingStarts({ player, killer }) {
   if (state.wasFighter && scoringSide != null && scoringSide !== state.side) game.score(scoringSide);
 }
 function keepItems(event) {
-  if (C.matches.has(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (inBattle(event.player)) event.shouldDrop = false;
 }
-function noBones(event) { if (C.matches.has(event.player) || dying.has(event.player)) event.allow = false; }
+function deathBegan({ player }) {
+  if (inBattle(player)) Keeping.rememberForDeath(player);
+  else Keeping.forgetDeath(player);
+}
+function noBones(event) { if (inBattle(event.player)) event.allow = false; }
 function died(event) {
   const state = dying.get(event.player);
   if (!state) return;
@@ -505,6 +499,7 @@ function died(event) {
     state.game.returnAt.set(event.player.getLongUsername(), C.now() + REJOIN_DELAY_TICKS);
   }
   event.handled = true;
+  Keeping.giveBackAfterDeath(event.player);
   if (state.game.phase === "over" || !state.game.members.has(event.player)) event.player.moveTo(C.location(C.RETURN));
   else {
     state.game.jailed.add(event.player);
@@ -512,10 +507,18 @@ function died(event) {
     hud(state.game, event.player);
   }
 }
-/** "player:death-failed": it still ends as a battle's death does. Once the death hooks have run, only the mark is left. */
+/**
+ * "player:death-failed": it still ends as a battle's death does, also when it stopped before "player:dying". Once the
+ * death hooks have run, the player is where `died` put them, unless another hook took the death and left the mark.
+ */
 function deathFailed(event) {
-  if (event.hooksRan) dying.delete(event.player);
-  else died(event);
+  const { player } = event;
+  if (!event.hooksRan) {
+    dyingStarts({ player, killer: null });
+    died(event);
+  }
+  const takenElsewhere = dying.delete(player);
+  if (Keeping.giveBackAfterDeath(player) && !takenElsewhere) event.handled = true;
 }
 function leave({ player }) { const game = C.matches.get(player); if (!game) return false; game.remove(player, false); return true; }
 function forfeit(event) {
@@ -551,11 +554,11 @@ function recover({ player }) {
   if (player.getAttribute(C.IN_MATCH_ATTRIBUTE) !== true) return;
   player.setAttribute(C.IN_MATCH_ATTRIBUTE, false);
   player.setLocation(C.location(C.RETURN));
-  restore(player);
+  Keeping.restore(player);
 }
-function presets(event) { if (C.matches.has(event.player) || dying.has(event.player)) { event.allow = false; event.message = "Leave Clan Wars before loading a preset."; } }
+function presets(event) { if (inBattle(event.player)) { event.allow = false; event.message = "Leave Clan Wars before loading a preset."; } }
 function noPvpRewards(event) {
-  if (C.matches.has(event.victim) || dying.has(event.victim)) event.allow = false;
+  if (inBattle(event.victim)) event.allow = false;
 }
 /** The battle's own rules still decide who may attack. */
 function inOneBattle({ attacker, target }) {
@@ -579,6 +582,7 @@ function attach(api) {
   api.onCustomEvent("interface:closed", joinClosed);
   api.onCustomEvent("player:dying", dyingStarts);
   api.onCustomEvent("player:death-failed", deathFailed);
+  api.onCustomEvent("player:death-began", deathBegan);
   api.onCustomEvent("player:death-bones", noBones);
   api.onCustomEvent("presets:can-use", presets);
   api.onCustomEvent("pvp:count-stats", noPvpRewards);

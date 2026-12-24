@@ -17,6 +17,7 @@ The code is `server/plugins/minigames/ClanWars.plugin.js` and its units in
 | `Match` | A battle from the last Accept to its result; the Challenge portal |
 | `Layout` | The fourteen arenas |
 | `Restrictions` | What the agreed terms forbid |
+| `Keeping` | What leaving and dying take from a player, and what stays theirs |
 | `Hill`, `Oddskull` | The two objectives |
 | `Symbols`, `Ghasts` | What only Ethereal and Ghastly Swamp have |
 | `Viewing` | The viewing orbs |
@@ -276,12 +277,13 @@ No source settles these. A recording of a team battle would replace them.
 | Chat-channel or clan | The chat-channel first, for somebody in both |
 | Magic Disabled | Also shuts the other spellbooks' spells on oneself and friends, such as Vengeance and Heal Other |
 | Spells from the jail | The jailed and the watching can cast the standard spellbook only, so nobody heals or empowers a fighter from outside the team |
-| Hits in the air | Dropped when a fighter joins, dies or leaves, or the battle ends, so none lands at Ferox. What they cost stays spent |
+| Hits in the air | Dropped when somebody goes in, to fight or to watch, and when they die, leave or the battle ends, so none lands at Ferox. What they cost stays spent |
 | Bleeds and burns | End there too: a Morrigan's javelin's bleed, burning claws' burn. A Blood Sacrifice ends by its own rule: it "will no longer be affected upon teleporting or leaving an instance" ([Wiki, Ancient godsword](https://oldschool.runescape.wiki/w/Ancient_godsword?oldid=15318997)). Ours is what counts as teleporting: every teleport cast, any other move of five tiles or more (a ladder or a cave entrance too) and a death's own move. A hop over the Wilderness Ditch, an Agility shortcut and the Chaos Elemental's or an Elder Chaos druid's teleport of under five tiles don't count: they go by the distance alone |
-| Freezes and Tele Blocks | End on leaving, with the restore. Ferox doesn't protect a Tele Blocked player, so on a PvP world a battle's would leave its target open to attack there. There a Tele Block from before the battle runs on; elsewhere it ends on entering, as it does wherever one leaves the Wilderness (`server/plugins/combat/TeleBlock.plugin.js`) |
-| A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving |
-| Skulls, on a PvP world | Attacking in a battle gives one, and it stays, as in the free-for-all arena |
-| Power of Death from before | Runs out as usual; joining doesn't end it |
+| Freezes and Tele Blocks | End on leaving, with the restore. Ferox doesn't protect a Tele Blocked player, so on a PvP world a battle's would leave its target open to attack there. There a Tele Block from before the battle runs on, through a death in it too, until its time is up or its target logs out, which ends any Tele Block. Elsewhere it ends on entering, as it does wherever one leaves the Wilderness (`server/plugins/combat/TeleBlock.plugin.js`) |
+| A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving. A death ends it, as anywhere |
+| Skulls | A battle takes none away: one brought in stays, through a death too, as in the free-for-all arena. On a PvP world attacking in a battle gives one, and it stays as well |
+| A ring of recoil | A death doesn't charge it again: what it has left stays as it was |
+| Power of Death from before | Runs out by its own rules. Joining, dying and leaving don't end it |
 | No Food | A phoenix necklace still heals: it is worn, not eaten |
 
 ## Tests

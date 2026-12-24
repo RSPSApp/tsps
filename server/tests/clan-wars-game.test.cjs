@@ -7262,6 +7262,99 @@ test('a battle death that stops on an error still ends in the jail, and leaves n
   PM.emitCustomEvent('player:death-failed',{player:b,handled:false,hooksRan:true});assert.equal(Match.dying.has(b),false);
 });
 
+// Every way out of a battle, for somebody alive, at each tick of a death, and with a death that stops on an error.
+const WAYS_FOR_ONE={
+  'a forfeit':(game,p)=>assert.equal(Match.leave({player:p}),true),
+  'leaving the channel':(game,p)=>game.channelLeft(p),
+  'a logout':(game,p)=>PM.emitPlayerLogout({player:p,username:p.getUsername()}),
+  'a lost connection':(game,p)=>PM.emitPlayerDisconnect({player:p,username:p.getUsername(),source:'removed'}),
+  'the end of the battle':game=>game.finish(null),
+  'a server stop':()=>Match.shutdown(),
+};
+const DEATH_TICKS=7;
+const brokenEvent=(event,after=false)=>t=>{
+  const real=PM.emitCustomEvent.bind(PM);
+  return t.mock.method(PM,'emitCustomEvent',(name,...args)=>{if(name!==event||after)real(name,...args);if(name===event)throw new Error(`${event} broke`);});
+};
+const brokenHook=(hook,after)=>t=>{
+  const real=PM[hook].bind(PM);
+  return t.mock.method(PM,hook,(...args)=>{if(after)real(...args);throw new Error(`${hook} broke`);});
+};
+const BROKEN_DEATHS={
+  'before the animation':brokenEvent('player:death-held'),
+  'at the animation':brokenEvent('player:dying',true),
+  'before the reset':brokenEvent('player:death-bones'),
+  'after the reset':brokenHook('emitPlayerDefeated',false),
+  'in the death hooks':brokenHook('emitPlayerDeath',true),
+  'after the respawn':brokenEvent('player:respawned',true),
+};
+/** A Tele Block, skull and part of a ring of recoil's charge: brought in, or got inside. */
+async function marked() {
+  const {teams:[[a],[b,ally]],game}=await battle({},{allies:[0,1],start:false,before:([,[b]])=>mark(b,core.SkullType.RED_SKULL,700,17)});
+  begin(game);nmPlace(game,a,b);mark(ally,core.SkullType.WHITE_SKULL,500,9);CombatFactory.freezeTicks(ally,32,null,a,'ice');
+  return {a,b,ally,game};
+}
+function mark(p,type,ticks,recoil) {
+  p.setSkullType(type);p.setSkullTimer(ticks);p.setAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE,recoil);core.TeleBlock.apply(p,'mage');
+}
+const marksOf=p=>[p.getSkullType(),p.getSkullTimer(),p.getAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE),core.TeleBlock.isBlocked(p),p.getTimers().has(core.TimerKey.FREEZE)];
+function assertMarks({b,ally},way) {
+  assert.deepEqual(marksOf(b),[core.SkullType.RED_SKULL,700,17,true,false],`${way}: what was brought in stays`);
+  const left=b.getCombat().getTeleblockTimer().secondsRemaining();assert.ok(left>core.TeleBlock.DURATION_SECONDS-30&&left<=core.TeleBlock.DURATION_SECONDS,`${way}: ${left} seconds left`);
+  assert.deepEqual(marksOf(ally),[core.SkullType.WHITE_SKULL,500,9,false,false],`${way}: a skull from the battle stays, a Tele Block and a freeze end`);
+}
+for(const [way,leave] of Object.entries(WAYS_FOR_ONE))test(`${way}, alive or at any tick of a death, leaves a Tele Block from outside, a skull and a ring of recoil's charge as they were`,async()=>{
+  for(let ticks=-1;ticks<=DEATH_TICKS;ticks++) {
+    const f=await marked(),players=[f.b,f.ally],when=ticks<0?`${way}, alive`:`${way}, ${ticks} ticks into a death`;
+    if(ticks>=0){for(const p of players)p.setHitpoints(0);tick(ticks);}
+    for(const p of players)if(f.game.members.has(p))leave(f.game,p);
+    tick(DEATH_TICKS+3);
+    for(const p of players){lobby(p);assert.ok(!p.isDyingReturn(),when);assert.equal(p.getHitpoints(),99,when);assert.equal(Match.dying.has(p),false,when);}
+    assertMarks(f,when);if(f.game.phase!=='over')f.game.finish(null);
+  }
+});
+test("a death and then the jail's portal leave them too, and so does a second death",async()=>{
+  const f=await marked(),{b,ally,game}=f;
+  for(const p of [b,ally])p.setHitpoints(0);tick(DEATH_TICKS);
+  for(const p of [b,ally])assert.equal(game.jailed.has(p),true);
+  assertMarks(f,'in the jail');
+  for(const p of [b,ally])await jailExit(p,game);assertMarks(f,'out of the jail');
+  await join(b);assert.equal(game.fighters.has(b),true);b.setHitpoints(0);tick(DEATH_TICKS);assert.equal(game.jailed.has(b),true);assertMarks(f,'after a second death');
+});
+test('the killing blow still spends a ring of recoil, and the death does not charge it again',async()=>{
+  const {a,b,game}=await marked();b.getEquipment().setItem(core.Equipment.RING_SLOT,new core.Item(core.ItemIdentifiers.RING_OF_RECOIL));
+  await lethalMelee(a,b,game,false);const used=b.getAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE);assert.equal(used,27,'10% + 1 of 99, on top of 17');
+  tick(DEATH_TICKS);assert.equal(game.jailed.has(b),true);assert.equal(b.getAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE),27);
+  assert.equal(b.getEquipment().get(core.Equipment.RING_SLOT).getId(),core.ItemIdentifiers.RING_OF_RECOIL);game.finish(null);
+});
+for(const [when,breaks] of Object.entries(BROKEN_DEATHS))test(`a battle death that stops on an error ${when} ends in the jail, with the same marks as any other`,async t=>{
+  const f=await marked(),{a,b,ally,game}=f,broken=breaks(t);
+  for(const p of [b,ally]){p.setHitpoints(0);}
+  tick(DEATH_TICKS);broken.mock.restore();tick(2);assert.ok(errors.splice(0).some(line=>line.includes('broke')));
+  for(const p of [b,ally]){assert.equal(game.jailed.has(p),true);assert.equal(game.fighters.has(p),false);assert.equal(p.getPrivateArea(),game.area);assert.equal(p.getHitpoints(),99);assert.equal(Match.dying.has(p),false);}
+  assertMarks(f,when);assert.equal(game.fighters.has(a),true);
+  for(const p of [b,ally])assert.equal(Match.leave({player:p}),true);assertMarks(f,`${when}, then out`);
+});
+test('a Tele Block that ended inside does not come back with a death, and no other death gives a skull back',async t=>{
+  const f=await marked(),{b,game}=f;core.TeleBlock.remove(b);b.setHitpoints(0);tick(DEATH_TICKS);
+  assert.deepEqual(marksOf(b),[core.SkullType.RED_SKULL,700,17,false,false]);
+  // Off the battle: an ordinary death, and one that stops on an error.
+  Match.leave({player:b});b.setHitpoints(0);tick(DEATH_TICKS+1);assert.equal(b.isSkulled(),false);
+  for(const [when,breaks] of Object.entries(BROKEN_DEATHS)){b.setSkullTimer(50);b.setHitpoints(0);const broken=breaks(t);tick(DEATH_TICKS);broken.mock.restore();tick(2);errors.splice(0);assert.equal(b.getHitpoints(),99);assert.equal(b.isSkulled(),false,when);}
+  game.finish(null);
+});
+for(const watching of [false,true])test(`somebody who goes in to ${watching?'watch':'fight'} leaves hits, bleeds, burns and forbidden prayers behind`,async t=>{
+  t.after(()=>{magicTurns=false;});
+  const outsider=actor(true),{teams:[[a,ally],[b]],game}=await battle({prayer:1},{allies:[1,0]}),P=core.PrayerHandler;ruleStats(outsider,99);
+  Match.leave({player:ally});tick();const effects=slowEffects(outsider,ally),hit=(from,to)=>CombatFactory.addPendingHit(new core.PendingHit(from,to,CombatFactory.RANGED_COMBAT,{damage:20,rollAccuracy:false,experience:false,handleAfterHitEffects:false}));
+  P.activatePrayerPrayerId(ally,P.PROTECT_FROM_MELEE);P.activatePrayerPrayerId(ally,P.PIETY);assert.deepEqual([P.PROTECT_FROM_MELEE,P.PIETY].map(id=>ally.getPrayerActive()[id]),[true,true]);
+  effects["a javelin's bleed"]();effects['a burn']();hit(outsider,ally);hit(ally,outsider);
+  assert.equal(watching?game.observe(ally):game.enter(ally),true);
+  assert.deepEqual([P.PROTECT_FROM_MELEE,P.PIETY].map(id=>ally.getPrayerActive()[id]),[false,true]);
+  magicTurns=true;for(let n=0;n<45;n++){tick();assert.deepEqual([ally.getHitpoints(),outsider.getHitpoints()],[99,99],`${n+1} ticks later`);}
+  assert.equal(game.jailed.has(ally),watching);game.finish(null);
+});
+
 test('one refused join, one line', async () => {
   const a=actor(),extra=actor(),b=actor();channel(a,[extra]);channel(b);
   const game=await negotiate(a,b,1,1,{rejoiningdelay:1});await join(b);
@@ -8363,10 +8456,10 @@ function walkable(game,from){
 function put(p,game,tile){p.moveTo(game.area.at(tile));p.setNeedsPlacement(false);p.resetUpdating();AreaManager.process(p);}
 function begin(game){tick(game.starts-C.now());assert.equal(game.phase,'combat');}
 /** Two captains, each with the allies asked for, in a battle that has begun. */
-async function battle(terms={},{arena=1,mode=1,cap=null,allies=[0,0],start=true}={}){
+async function battle(terms={},{arena=1,mode=1,cap=null,allies=[0,0],start=true,before=null}={}){
   const teams=allies.map(count=>[actor(true),...Array.from({length:count},()=>actor(true))]);
   for(const[owner,...rest]of teams){channel(owner,rest);for(const p of[owner,...rest])ruleStats(p,99);}
-  const game=await negotiate(teams[0][0],teams[1][0],cap,mode,terms,arena);
+  const game=await negotiate(teams[0][0],teams[1][0],cap,mode,terms,arena);before?.(teams);
   for(const p of teams.flat())await join(p);
   assert.equal(game.fighters.size,teams.flat().length);
   if(start)begin(game);

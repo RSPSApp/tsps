@@ -33,6 +33,21 @@
       "message": "Occupied!",
       "sound": 2402,
       "delay": 1
+    },
+    {
+      "locs": ["fai_varrock_resting_broken_door"],
+      "where": "The broken door resting against a wall in west Varrock 3152,3403",
+      "recordings": "rsprox 232/03219 tick 11200 (gamemessage, no sound)",
+      "message": "It looks about as open as it's ever going to be.",
+      "box": false
+    },
+    {
+      "locs": ["vmq1_prisondoor"],
+      "where": "The cell on the roof of Varrock Palace 3205,3471,2",
+      "recordings": "rsprox 232/03220 tick 11400",
+      "message": "The gate is securely locked.",
+      "box": true,
+      "sound": 2402
     }
   ]
 }

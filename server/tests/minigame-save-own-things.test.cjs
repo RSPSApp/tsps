@@ -151,7 +151,8 @@ test("Last Man Standing: a Spellbook Swap cast in a game ends with it, and never
   const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
   game.start();
   h.ticks(fs[0], 3);
-  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+  // The game's build is drawn, and one has too little Defence for a Lunar spell.
+  for (const skill of [core.Skill.MAGIC, core.Skill.DEFENCE]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
   player.setSpellbook(MagicSpellbook.LUNAR);
   player.getInventory().resetItems();
   for (const rune of [I.ASTRAL_RUNE, I.COSMIC_RUNE, I.LAW_RUNE]) player.getInventory().add(new core.Item(rune, 10), false);

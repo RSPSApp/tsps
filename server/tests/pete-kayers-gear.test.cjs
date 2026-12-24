@@ -390,6 +390,9 @@ test("in practice the scoreboard keeps the best streak, and he is faster or slow
   assert.deepEqual([score(f), best(f)], [2, 2]);
   await answer(f, session, (style) => style);
   assert.deepEqual([score(f), best(f)], [0, 2]);
+  await answer(f, session, counter);
+  assert.deepEqual([score(f), best(f)], [1, 2], "a shorter streak doesn't replace it");
+  await answer(f, session, (style) => style);
   assert.equal(Common.saved(f.p, "pvptut_gear_switch_highest_count"), 2);
   f.p.getCombat().reset();
   said.length = 0;
@@ -462,7 +465,7 @@ test("an attack before he has changed for the new stage counts for nothing, and 
   await answer(f, session, () => "MELEE");
   await tick(f, session);
   assert.equal(session.stage, 2);
-  assert.equal(f.p.getCombat().getTarget(), null, "the player has stopped");
+  assert.equal(f.p.getCombat().getTarget() === null, true, "the player has stopped");
   while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
   const said = overheads(session);
   await tick(f, session, strike(session, "MELEE"));
@@ -522,7 +525,7 @@ test("prayer points are full again at each stage, once it is done and when Pete 
   drain();
   await tick(f, session);
   assert.deepEqual([session.practice, points()], [true, full]);
-  assert.equal(f.p.getCombat().getTarget(), null, "and the fight is over");
+  assert.equal(f.p.getCombat().getTarget() === null, true, "and the fight is over");
 });
 
 for (const [name, book, staff] of [["Fire Blast", "NORMAL", "STAFF_OF_FIRE"], ["Ice Barrage", "ANCIENT", "ANCIENT_STAFF"]]) {

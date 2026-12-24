@@ -739,7 +739,7 @@ test('a pipe piece turned into its solved rotation on its target locks (review: 
   assert.equal(h.varbits.get(3343), 0, 'no longer in hand');
 });
 
-test('a slow reader of "Wait! What about-" gets the fade out before the fade in, and tol_prog 10 between (#6485; ticks 2656-2659)', () => {
+test('a slow reader of "Wait! What about-" gets the fade out before the fade in, and tol_prog 10 between (#6485; rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2102-2104)', () => {
   const h = setup();
   at(h, 8);
   // The line event comes as the chain is built; the player then reads for as long as they like.
@@ -748,9 +748,10 @@ test('a slow reader of "Wait! What about-" gets the fade out before the fade in,
   assert.equal(h.quest.getStage(h.player), 8);
   assert.deepEqual(h.fades, []);
   request.after();
-  assert.equal(request.pauseTicks, 3);
-  // The fade a tick after the continue, tol_prog 10 and the fade in three after it.
-  assert.deepEqual(h.queuedTicks(), [1, 3]);
+  // The fade on the continue's tick, tol_prog 10 and the fade in two after it.
+  assert.deepEqual(h.fades, ['out']);
+  assert.equal(request.pauseTicks, 2);
+  assert.deepEqual(h.queuedTicks(), [2]);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 10);
   assert.deepEqual(h.fades, ['out', 'in']);
@@ -817,7 +818,7 @@ test('a death mid-scare lets the scene go: input, controls and camera come back,
   assert.equal(h.selectVariant(N.EFFIGY), 'finished-work-freeing-the-homunculus-effigy');
 });
 
-test('"Flee for your lives!" fades a tick after its continue, leaves the copy at +4 and moves tol_prog to 11 at +6 (rsprox.net 1002189 ticks 9290-9296)', () => {
+test('"Flee for your lives!" fades as it is continued, leaves the copy at +3 and moves tol_prog to 11 at +5 (rsprox.net 1002189 ticks 9291-9296; rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2352)', () => {
   const h = setup();
   at(h, 10);
   const climb = { player: h.player, objectId: 17974, object: { getLocation: () => new core.Location(2647, 3221, 2) }, handled: false };
@@ -831,8 +832,9 @@ test('"Flee for your lives!" fades a tick after its continue, leaves the copy at
   assert.equal(h.quest.getStage(h.player), 10);
   assert.deepEqual(h.fades, []);
   flee.after();
-  assert.equal(flee.pauseTicks, 6);
-  assert.deepEqual(h.queuedTicks(), [1, 4, 6]);
+  assert.deepEqual(h.fades, ['out']);
+  assert.equal(flee.pauseTicks, 5);
+  assert.deepEqual(h.queuedTicks(), [3, 5]);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 11);
   assert.deepEqual(h.fades, ['out', 'in']);

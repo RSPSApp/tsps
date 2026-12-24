@@ -31,6 +31,7 @@ const NPC = Object.freeze({
   TRANSMUTE_STILL: 3593, // tol_npc_mage01_still
   CURRENCY_STILL: 3595, // tol_npc_mage02_still
   HOMUNCULUS: 3589, // tol_homonculus
+  HOMUNCULUS_FREE: 3590, // the form it takes as it breaks the cage (2339)
 });
 /** Where the player and the three alchemists all face on arriving (capture ticks 2721-2722): the cage. */
 const CAGE_TILE = [2649, 3218];
@@ -54,6 +55,10 @@ const SOUND = Object.freeze({ APPEAR: 3422, CRY: 3424, EXPLOSIONS: 3428, BREAK_C
 const VARBIT_CAGE_STATE = 3354; // tol_cage_state
 const VARBIT_HOMONC_PRES = 3359; // tol_homonc_pres
 const CREATION_VARIANT = "finished-work-going-to-the-top-of-the-tower";
+
+/** The Homunculus's first cry: over its head two ticks after "Beautiful." is continued, the talk going on four later (2251-2257). */
+const CRY_WAIT_TICKS = 2;
+const CRY_TICKS = 4;
 
 /** `ctx`: { setStage(player, stage), sendVarbit(player, id, value), startTranscript(player, npcId, variant) }. */
 function createScenes(api, ctx) {
@@ -99,21 +104,21 @@ function createScenes(api, ctx) {
   // ------------------------------------------------------------------ Effigy sends the alchemists up
 
   /**
-   * "Wait! What about-": continued (capture tick 2656), the fade a tick on (2657), and tol_prog 10 and the fade in two
-   * after that (2659), then the player's last line. The line event comes as the chain is built, before the line is
+   * "Wait! What about-": the fade as it is continued, and two ticks on tol_prog 10, the fade in and the player's last
+   * line (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2102, 2104). The line event comes as the chain is built, before the line is
    * even shown, so every timer starts in `after`: started here, a slow reader got the fade in before the fade out
    * and was left on a black screen (#6485).
    */
   function toTheTop(request) {
     const { player } = request;
     request.after = () => {
-      Scenes.later(player, 1, () => Scenes.fade(player, true, 15));
-      Scenes.later(player, 3, () => {
+      Scenes.fade(player, true, 15);
+      Scenes.later(player, 2, () => {
         ctx.setStage(player, 10);
         Scenes.fade(player, false);
       });
     };
-    request.pauseTicks = 3;
+    request.pauseTicks = 2;
   }
 
   // ------------------------------------------------------------------ the creation
@@ -167,6 +172,7 @@ function createScenes(api, ctx) {
   }
 
   function blast(player, state) {
+    state.homunculus?.setNpcTransformationId(NPC.HOMUNCULUS_FREE);
     state.homunculus?.performGraphic(new Graphic(GFX.MAGIC, 0, 102));
     state.homunculus?.performAnimation(new Animation(ANIM.BREAK));
     player.getPacketSender().sendSound(SOUND.EXPLOSIONS, 1, 0).sendSound(SOUND.BREAK_CAGE, 1, 0);
@@ -174,29 +180,28 @@ function createScenes(api, ctx) {
   }
 
   /**
-   * "Flee for your lives!": a tick after the continue the fade, out of the copy three ticks on, tol_prog 11 and the tabs
-   * two after (rsprox.net 1002189 ticks 9290-9296). Recorded difference: the user's TowerOfLife.bin fades on the
-   * continue's tick (2867), with the same gaps after the fade.
+   * "Flee for your lives!": the fade as it is continued, out of the copy three ticks on, tol_prog 11 and the tabs two after
+   * (rsprox.net 1002189 ticks 9291-9296; rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 fades at 2352 and is out at 2355).
    */
   function flee(request, state) {
     const { player } = request;
     request.before = () => player.getPacketSender().sendSound(SOUND.EXPLOSIONS, 1, 0);
     request.after = () => {
       if (playing.get(player) !== state) return;
-      Scenes.later(player, 1, () => Scenes.fade(player, true));
-      Scenes.later(player, 4, () => {
+      Scenes.fade(player, true);
+      Scenes.later(player, 3, () => {
         Scenes.end(player, false);
         Scenes.place(player, [...TOP_FLOOR_EXIT]);
         Scenes.controls(player, true, true);
       });
-      Scenes.later(player, 6, () => {
+      Scenes.later(player, 5, () => {
         if (playing.get(player) !== state) return;
         ctx.setStage(player, 11);
         endPlaying(player);
         Scenes.fade(player, false);
       });
     };
-    request.pauseTicks = 6;
+    request.pauseTicks = 5;
   }
 
   /**
@@ -212,9 +217,14 @@ function createScenes(api, ctx) {
       request.pauseTicks = 12;
     } else if (text === "It's alive!") {
       request.before = () => camera(player, [2649, 3224, 1275], [2649, 3218, 25], 1);
+    } else if (text === "Beautiful.") {
+      request.pauseTicks = CRY_WAIT_TICKS;
     } else if (text.startsWith("Nwwooo!") || text.startsWith("Where me?") || text.startsWith("Whyeee cage?")) {
       request.before = sounds(SOUND.CRY);
-      if (text.startsWith("Nwwooo!")) request.actors = state.homunculus ? [state.homunculus] : request.actors;
+      if (text.startsWith("Nwwooo!")) {
+        request.actors = state.homunculus ? [state.homunculus] : request.actors;
+        request.overheadTicks = CRY_TICKS;
+      }
     } else if (text.startsWith("This is terrible")) {
       request.before = () => cameraMove(player, [2654, 3218, 1275], 1);
     } else if (text === "Silence, creature!") {

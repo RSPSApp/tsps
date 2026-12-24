@@ -141,11 +141,14 @@ fade out and a black screen, and the scare ended (tabs and camera back, tol_prog
 plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death
 mid-scene (ours: none captured) lets the scene go, with its timers, and the scene plays again.
 
-The scenes' timers follow Bandit-HaxUnit's local rsprox recording 1002189 (revision 242): the hand-off fades a tick
-after "Wait! What about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
-the copy three on and moves tol_prog to 11 two after that (9290-9296); the scare fades on its continue's tick and ends
-three on (9672-9675). The user's TowerOfLife.bin has the same gaps after every fade but differs by a tick on two
-continues (recorded differences): Flee fades on its continue's tick (2867), the scare a tick after it (3384 -> 3385).
+Every scene fades on the tick its last line is continued: the hand-off (tol_prog 10 and the fade in two ticks on), Flee
+(out of the copy three on, tol_prog 11 two after that; live waits for the client's map there, 2355-2360) and the scare
+(tol_prog 17 three on), as rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 sends them (2102-2104, 2352-2360, 2709-2712). Two older recordings each show
+a tick more before a fade: Bandit-HaxUnit's local rsprox recording 1002189 (revision 242) before the hand-off's and
+Flee's (9032-9035, 9290-9296), the user's TowerOfLife.bin before the scare's (3384 -> 3385).
+
+The Homunculus's first cry comes over its head two ticks after "Beautiful." is continued, and the talk goes on four
+after it (2251-2257); on "Oh no..." it takes its form out of the cage, 3590 (2339).
 
 ## The Homunculus
 

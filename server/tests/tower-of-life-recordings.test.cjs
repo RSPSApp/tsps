@@ -117,7 +117,7 @@ test("'No fingers' is asked with his refusal, not as the talk starts (424)", asy
   const asked = () => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === NO_FINGERS_ASKED_VARBIT && args[1] === 1).length;
   await h.talk(f, h.spawn(f, NPC.NO_FINGERS, beside(YARD)));
   while (!h.shown(f).text.startsWith("But there's no way")) {
-    assert.equal(asked(), 0, h.shown(f).text);
+    assert.equal(asked(), 0, h.shown(f)?.text);
     await h.continueLine(f);
   }
   assert.equal(asked(), 1);
@@ -200,4 +200,93 @@ test("the first way in speaks on the tick the door opens, and the line stays up 
   h.ticks(f, 3);
   assert.ok(f.player.getLocation().getY() < TOWER_DOOR_TILE[1], "inside");
   assert.equal(h.shown(f)?.text, line);
+});
+
+const TOP_LADDER = 17974, TOP_LADDER_TILE = [2647, 3221];
+const CRY_SOUND = 3424, HOMUNCULUS = 3589, HOMUNCULUS_FREE = 3590;
+const FADE_GROUP = 174, FADE_SCRIPT = 948;
+const MACHINE_WORKS = 2;
+const MACHINES_WORKING = { "quest.tower_of_life.pressure": MACHINE_WORKS, "quest.tower_of_life.pipe": MACHINE_WORKS, "quest.tower_of_life.cage": MACHINE_WORKS };
+
+/** What a scene sends besides its boxes: { tick, what, value } for songs, sounds and the screen's fades out and in. */
+function watchScene(f) {
+  const sender = f.player.getPacketSender(), sent = [];
+  const wrap = (name, note) => {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      const seen = note(...args);
+      if (seen) sent.push({ tick: f.tick, what: seen[0], value: seen[1] });
+      return original(...args);
+    };
+  };
+  wrap("sendSong", (track) => ["song", track]);
+  wrap("sendSound", (id) => ["sound", id]);
+  wrap("mountSubInterface", (uid, group, type, { postScripts = [] } = {}) => {
+    const script = group === FADE_GROUP && postScripts.find(({ scriptId }) => scriptId === FADE_SCRIPT);
+    return script ? ["fade", script.args[1] === 255 ? "out" : "in"] : null;
+  });
+  return sent;
+}
+
+/** The harness sends no NPC updates, so the player's local list is filled with the scene's own actors here. */
+function seeActors(f) {
+  const local = f.player.getLocalNpcs();
+  for (const npc of h.core.World.getNpcs()) {
+    if (npc?.__questSceneOwner === f.player && !local.includes(npc)) local.push(npc);
+  }
+  return local;
+}
+
+/** Continues to the box with `text`; the box is up on return. */
+async function readTo(f, text) {
+  for (let i = 0; i < 400; i++) {
+    seeActors(f);
+    const box = h.shown(f);
+    if (box?.text === text) return;
+    if (box) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.fail(`"${text}" never came; said ${JSON.stringify(f.said.slice(-4))}`);
+}
+
+/** Continues `text` and waits for the next box: the sounds and fades sent and the box, in ticks from the continue. */
+async function continued(f, sent, text) {
+  await readTo(f, text);
+  sent.length = 0;
+  const from = f.tick + 1;
+  await h.continueLine(f);
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+  return { sent: sent.filter(({ what }) => what !== "song").map(({ tick, what, value }) => [tick - from, what, value]), shown: [f.tick - from, h.shown(f)?.text], stage: h.stage(f) };
+}
+
+test("Effigy's alchemists go up: the fade on the continue, tol_prog 10 and the last line two ticks on (2102-2104)", async (t) => {
+  const f = builder(t, 8, { attributes: MACHINES_WORKING });
+  const sent = watchScene(f);
+  await h.talk(f, h.spawn(f, NPC.EFFIGY, beside(YARD)));
+  assert.deepEqual(await continued(f, sent, "Wait! What about-"), {
+    sent: [[0, "fade", "out"], [2, "fade", "in"]],
+    shown: [2, "Why does nobody listen? Best if I follow them, I suppose."],
+    stage: 10,
+  });
+});
+
+test("the creation: its cry, the form that breaks the cage and the way out (2251-2257, 2339, 2352-2360)", async (t) => {
+  const f = builder(t, 10, { at: [2646, 3221, 2] });
+  const sent = watchScene(f);
+  await h.clickObject(f, TOP_LADDER, TOP_LADDER_TILE);
+  assert.deepEqual(await continued(f, sent, "Beautiful."), {
+    sent: [[2, "sound", CRY_SOUND]], shown: [6, "It can talk! A real success."], stage: 10,
+  });
+  const homunculus = seeActors(f).find((npc) => npc.getId() === HOMUNCULUS);
+  const form = () => homunculus.getNpcTransformationId();
+  await readTo(f, "Arghhh!");
+  assert.notEqual(form(), HOMUNCULUS_FREE);
+  await readTo(f, "Oh no...");
+  assert.equal(form(), HOMUNCULUS_FREE);
+  assert.deepEqual(await continued(f, sent, "Flee for your lives!"), {
+    sent: [[0, "fade", "out"], [5, "fade", "in"]],
+    shown: [5, "They've run away. I must go confront those alchemists downstairs."],
+    stage: 11,
+  });
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [2648, 3221, 2]);
 });

@@ -218,7 +218,7 @@ module.exports = function registerTouristTrapQuest(api) {
 
   const GUARDS_SEARCH = "The guards search you thoroughly as you go through the gates.";
   const MINE_SURFACE_TILE = { x: 3301, y: 3036, z: 0 };
-  /** Under the inner doors, which open for the player to step north through them (923978 t5161-5169, 970707 t4070-4077). */
+  /** Under the inner doors, which open for the player to step north through them (rsprox.com 8292afa5 t5161-5169, 002fadcb t4070-4077). */
   const MINE_DOOR_TILE = { x: 3278, y: 9426, z: 0 };
   /** The inner doors: closed loc, its tile, and the open loc with its face, one tile north. */
   const INNER_DOORS = [[2690, 3278, 1527, 0], [2691, 3279, 1528, 2]];
@@ -265,7 +265,7 @@ module.exports = function registerTouristTrapQuest(api) {
     ["thieving.", Skill.THIEVING],
   ]);
   const QUEST_XP = 4650;
-  /** Hand-ins and hand-outs live shows in a box with the item (923978 t5130-5138, t5972-6015, t6173 and t7049). */
+  /** Hand-ins and hand-outs live shows in a box with the item (rsprox.com 8292afa5 t5130-5138, t5972-6015, t6173 and t7049). */
   const ITEM_BOXES = new Map([
     [SLAVE_ROBE_MESSAGE_ID, SLAVE_ROBE_ITEM_ID], ["Nfv9MG", SLAVE_SHIRT_ITEM_ID], ["49XR2t", SLAVE_BOOTS_ITEM_ID],
     ["nOCB76", PROTOTYPE_DART_ITEM_ID], [SHABIM_DARTS_MESSAGE_ID, BRONZE_DART_ITEM_ID], ["VHsUQA", PROTOTYPE_DART_ITEM_ID],
@@ -835,7 +835,7 @@ module.exports = function registerTouristTrapQuest(api) {
     event.handled = true;
     if (ObstacleRunner.isBusy(player)) return;
     if (!leaving) advance(player, STAGE_IN_DEEP_MINE);
-    // 970707 t4158-4164 going in, 923978 on the way back.
+    // rsprox.com 002fadcb t4158-4164 going in, 8292afa5 on the way back.
     ObstacleRunner.run({ player }, [
       { msg: [GUARDS_SEARCH, leaving ? "You walk into the darkness of the cavern..." : "You walk into the dark of the cavern..."] },
       { fade: "out" }, { sound: CAVE_IN_SOUND }, { wait: 3 },

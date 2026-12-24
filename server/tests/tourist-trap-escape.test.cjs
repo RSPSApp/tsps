@@ -1,10 +1,11 @@
 // From server/: node --test tests/tourist-trap-escape.test.cjs
 // The Tourist Trap: Ana's way out of the mine, and the talks around it. Every click, drop, item use and dialogue
 // button is a packet on the real map; the words are the transcript's (Transcript:The Tourist Trap), and the waits,
-// landings, animations and sounds are live's (rev 243, rsprox.net 923978, 970707, 970705, 970021 and 923641).
+// landings, animations and sounds are live's (rev 243, the five rsprox.com recordings named in Ana.TouristTrap.js).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { inDesert } = require("../plugins/quests/touristtrap/Places.TouristTrap");
 const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 
 const PACK = 149 << 16;
@@ -121,8 +122,8 @@ test("the barrel goes over Ana as her complaint is continued, with the player's 
 
 for (const stage of [21, 23, 24, 27]) {
   test(`outside the desert Ana climbs out of a dropped barrel at stage ${stage}, and she is back in the mine`, async (t) => {
-    // Lumbridge, Musa Point, and the first tile north of the Shantay Pass.
-    for (const at of [[3222, 3218, 0], [2954, 3146, 0], [3304, 3117, 0]]) {
+    // Lumbridge, Musa Point, the first tile north of the Shantay Pass, and the Chasm of Tears, mapped beside the desert's caves.
+    for (const at of [[3222, 3218, 0], [2954, 3146, 0], [3304, 3117, 0], [3252, 9512, 2]]) {
       const f = actor(t, { at, stage, items: [I.ANA_IN_A_BARREL], attributes: { [RETRIEVED]: stage > 21 } });
       const lines = await play(f, dropAna);
       assert.deepEqual(lines, ["Ana (in a Barrel): You drop the barrel on the floor, Ana gets out."], "no guard is there to come");
@@ -134,6 +135,39 @@ for (const stage of [21, 23, 24, 27]) {
     }
   });
 }
+
+test("the desert is where its heat strikes and the caves below it, to the tile", () => {
+  const desert = {
+    "the strip west of the pass": [[3225, 3132], [3225, 3133]],
+    "the strip east of the pass": [[3450, 3116], [3450, 3117]],
+    "the Shantay Pass": [[3304, 3115], [3304, 3116]],
+    "the desert's east edge": [[3519, 2971], [3520, 2971]],
+    "the desert east of Tutorial Island": [[3166, 3100], [3165, 3100]],
+    "the Agility Pyramid's top": [[3052, 4695], [3053, 4695]],
+    "the Kalphite Lair": [[3456, 9520], [3455, 9520]],
+    "the Kalphite Cave": [[3264, 9500], [3263, 9500]],
+    "the Kalphite Cave's north": [[3320, 9545], [3320, 9600]],
+    "the Smoke Dungeon": [[3263, 9400], [3263, 9408]],
+    "the Desert Mining Camp's mine": [[3302, 9466], [3263, 9466]],
+    "Enakhra's Temple": [[3104, 9309], [3104, 9279]],
+    "the Ruins of Uzer": [[2722, 4890], [2722, 4928]],
+    "the Sophanem Dungeon's maze": [[2166, 4409], [2176, 4409]],
+    "the Sophanem Dungeon's cavern": [[2400, 4250], [2400, 4400]],
+    "the bank below Sophanem": [[2799, 5169], [2799, 5184]],
+    "the Scabaras Dungeon": [[3410, 9239], [3456, 9239]],
+    "the Water Ravine Dungeon": [[3360, 9568], [3360, 9600]],
+    "the desert eagle's eyrie": [[3422, 9571], [3456, 9571]],
+    "the genie's cave below Nardah": [[3371, 9310], [3392, 9310]],
+    "the Tombs of Amascut": [[3345, 9110], [3392, 9110]],
+    "Pyramid Plunder": [[1927, 4477], [1927, 4480]],
+    "the Ancient Pyramid": [[2912, 4953], [2944, 4953]],
+    "the Ancient Vault": [[3161, 6431], [3200, 6431]],
+  };
+  const at = ([x, y]) => inDesert(new h.core.Location(x, y, 0));
+  for (const [name, [inside, outside]] of Object.entries(desert)) assert.deepEqual([at(inside), at(outside)], [true, false], name);
+  // Al Kharid and its mine, and the caves that aren't the desert's: Tears of Guthix, and Lumbridge Swamp's.
+  for (const place of [[3293, 3174], [3299, 3300], [3252, 9512], [3170, 9570]]) assert.equal(at(place), false, String(place));
+});
 
 test("a second click on Drop, and walking off from the talk, don't bring her back twice or leave her gone", async (t) => {
   const f = actor(t, { at: [3302, 9465, 0], stage: 21, items: [I.ANA_IN_A_BARREL] });
@@ -147,8 +181,9 @@ test("a second click on Drop, and walking off from the talk, don't bring her bac
 });
 
 test("in the desert Ana won't be dropped, before the cart ride and after it, and she is an ordinary item once the quest is over", async (t) => {
-  // The desert, the last tile before the Shantay Pass, Pollnivneach, and the Smoke Dungeon below the desert.
-  for (const [at, stage] of [[[3270, 3060, 0], 24], [[3304, 3115, 0], 27], [[3355, 2990, 0], 27], [[3206, 9379, 0], 27]]) {
+  // The desert, the last tile before the Shantay Pass, Pollnivneach, the Agility Pyramid's top, and four places below.
+  const [pyramid, smoke, lair, temple, uzer] = [[3041, 4695, 3], [3206, 9379, 0], [3500, 9520, 2], [3104, 9309, 0], [2722, 4890, 0]];
+  for (const [at, stage] of [[[3270, 3060, 0], 24], [[3304, 3115, 0], 27], [[3355, 2990, 0], 27], ...[pyramid, smoke, lair, temple, uzer].map((place) => [place, 27])]) {
     const f = actor(t, { at, stage, items: [I.ANA_IN_A_BARREL] });
     const lines = await play(f, dropAna);
     assert.ok(lines.some((line) => line.includes("You can't drop me here! I'll die in the desert on my own.")), JSON.stringify(lines));
@@ -315,7 +350,7 @@ test("the lift: the guard helps with the barrel, and only then does the winch br
     else h.tick(f);
   }
   assert.ok(f.said.some((line) => line.text === "The guard places the barrel carefully on the lift platform."), JSON.stringify(f.said));
-  assert.equal(has(f, I.ANA_IN_A_BARREL), 1, "not before the guard's last line is continued (970021 t693)");
+  assert.equal(has(f, I.ANA_IN_A_BARREL), 1, "not before the guard's last line is continued (rsprox.com 294bc829 t693)");
   await h.continueLine(f);
   assert.equal(has(f, I.ANA_IN_A_BARREL), 0);
   assert.equal(h.stage(f), 23);

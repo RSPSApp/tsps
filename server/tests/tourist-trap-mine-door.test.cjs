@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/tourist-trap-mine-door.test.cjs
 //
 // The mine door's landing, by real packets and real walks of the map's clipping. Live sets the player down under the
-// inner doors and walks them north through (rev 243, rsprox.net 923978 t5161-5169, 970707 t4070-4077). Bots off. No client ran.
+// inner doors and walks them north through (rev 243, rsprox.com 8292afa5 t5161-5169, 002fadcb t4070-4077). Bots off. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

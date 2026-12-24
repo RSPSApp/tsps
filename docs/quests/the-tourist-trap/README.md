@@ -25,14 +25,18 @@ No native playthrough recorded; natural completion pending.
   into one can fail: the player falls off for 3 damage. The guard at the lift takes the barrel, and only then does the
   winch raise it, once, in twelve ticks. The six bronze darts, the replacement pineapple, the slave's talk, the cave
   guards, the unstarted player at the mine door and Irena's key with a full pack are fixed with it.
+  - The desert, for her refusal: where its heat strikes (`desert-heat.json`: its towns inside, Al Kharid outside), and the
+    dungeons below it, named by map square in `Places.TouristTrap.js` from the areas and dungeons the Wiki lists for the
+    Kharidian Desert. The Tears of Guthix cave is not one. The rooms of the Tombs of Amascut raid are not listed.
   - Words: the imported transcript, and the Wiki's "Ana in a barrel", which has a teleporting player drop her first where
     the transcript refuses the teleport; the transcript is followed.
-  - Order, waits, animations and sounds of the carts, lift, winch, barrels, cave and mine doors: five live recordings, rev
-    243, by rsprox.net number and rsprox.com id: 923978 (8292afa5a81342a999bd711229848baf), 970707
-    (002fadcbc3784031bff52c7ae9f75e85), 970705 (c4d5249a9b7c4705a3eb9f0c0816b148), 970021
-    (294bc8295cd847f58509ad03f54636ba) and 923641 (a17834c9dc0d47048b76d86e705849bd).
-  - Ours: the chance of a failed jump, 2 in 9, is an estimate from those recordings (923978 tick 6245 and 970707 tick 4259
-    fail, seven others land). None shows Ana dropped, taken by the guards, teleported with or banked.
+  - Order, waits, animations and sounds of the carts, lift, winch, barrels, cave and mine doors: five live recordings of
+    rev 243 on rsprox.com, in brackets the number the maintainers know them by: 8292afa5a81342a999bd711229848baf (923978),
+    002fadcbc3784031bff52c7ae9f75e85 (970707), c4d5249a9b7c4705a3eb9f0c0816b148 (970705),
+    294bc8295cd847f58509ad03f54636ba (970021) and a17834c9dc0d47048b76d86e705849bd (923641).
+  - Ours: the chance of a failed jump, 2 in 9, is an estimate from those recordings (8292afa5 tick 6245 and 002fadcb tick
+    4259 fail, seven others land). Live counts a failed jump until the next ride (varbit 2806); that is not built. None
+    shows Ana dropped, taken by the guards, teleported with or banked.
   - Differs from live: each cart ride is a scene on the track there and only a fade here; the transcript's other failed
     jump, a banged head, is not recorded and left out; the wooden cart out of the camp has its own talk and lands
     elsewhere; the stage numbers between 17 and 27 are our own.

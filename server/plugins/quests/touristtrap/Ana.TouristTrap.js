@@ -9,9 +9,13 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
  *
  * The words are the transcript's (Transcript:The Tourist Trap, "The deeper mine" and "Returning to the surface"). The
- * order, waits, animations and sounds are live's, rev 243, rsprox.net 923978, 970707, 970705, 970021 and 923641. None of
- * them shows her dropped or taken by the guards; wherever that happens she is back at her place in the mine, for the
- * barrel to be used on her "a second time". Live plays each cart ride as a scene on the track, which is not built here.
+ * order, waits, animations and sounds are live's, from five recordings of rev 243 on rsprox.com (in brackets the number
+ * the maintainers know them by), cited below by the start of their ids:
+ *   8292afa5a81342a999bd711229848baf (923978), 002fadcbc3784031bff52c7ae9f75e85 (970707),
+ *   c4d5249a9b7c4705a3eb9f0c0816b148 (970705), 294bc8295cd847f58509ad03f54636ba (970021) and
+ *   a17834c9dc0d47048b76d86e705849bd (923641).
+ * None of them shows her dropped or taken by the guards; wherever that happens she is back at her place in the mine, for
+ * the barrel to be used on her "a second time". Live plays each cart ride as a scene on the track, not built here.
  */
 const PAGE = "The Tourist Trap";
 const ANA_NPC = 4629;
@@ -20,7 +24,7 @@ const LIFT_GUARD_NPC = 4666;
 const MINE_CART_ID = 2684;
 const WINCH_BUCKET_ID = 18951;
 const WINCH_ID = 18888;
-/** The two ends of the track, and where a ride sets the player down (923978, 970707). Past the divider is Ana's side. */
+/** The two ends of the track, and where a ride sets the player down (8292afa5, 002fadcb). Past the divider is Ana's side. */
 const CART_DIVIDER_X = 3310;
 const EAST_LANDING = [3319, 9431, 0];
 const WEST_LANDING = [3302, 9417, 0];
@@ -33,8 +37,10 @@ const WINCHING_ANIMATION = 5054; // tourtrap_qip_human_winching
 const WINCH_SOUND = 3212; // tt_winching_loop
 const HURT_SOUND = 519; // human_hit_2
 /**
- * Our estimate: 2 of the 9 jumps in the five recordings fail (923978 t6245, 970707 t4259), both from the west side at
- * the first try. No source gives the chance, nor what changes it.
+ * Our estimate: 2 of the 9 jumps in the five recordings fail (8292afa5 t6245, 002fadcb t4259), both from the west side at
+ * the first try. No source gives the chance. Live also counts failed jumps, which isn't built: varbit 2806
+ * (tourtrap_qip_cart_attempts) is 1 from the damage until the next ride. Both next jumps landed, and no recording fails
+ * twice, so whether the count changes the chance isn't known.
  */
 const JUMP_FAIL_CHANCE = 2 / 9;
 
@@ -159,7 +165,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     return true;
   }
 
-  /** The stage moves with the jump (923978 t6267); the box comes on landing. */
+  /** The stage moves with the jump (8292afa5 t6267); the box comes on landing. */
   function ride(player, landing, text) {
     const stage = stageOf(player);
     if (landing === WEST_LANDING) {
@@ -171,14 +177,14 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     ]);
   }
 
-  /** 923978 t6245-6254, 970707 t4259-4268. */
+  /** 8292afa5 t6245-6254, 002fadcb t4259-4268. */
   function fallOff(player) {
     ObstacleRunner.run({ player }, [
       { anim: CART_FALL_ANIMATION }, { wait: 9 }, { hit: 3 }, { sound: HURT_SOUND, delay: 20 },
     ]);
   }
 
-  /** The transcript lists the player's overhead line last; live says it between Ana's two (923978, 970707). */
+  /** The transcript lists the player's overhead line last; live says it between Ana's two (8292afa5, 002fadcb). */
   function squeezeIn(player) {
     read(player, player.getAttribute(TAKEN_BACK_ATTRIBUTE) === true ? BARREL_ON_ANA_AGAIN : BARREL_ON_ANA, ANA_NPC,
       ([complaint, squeezed, hush]) => [complaint, hush, squeezed]);
@@ -228,7 +234,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     return true;
   }
 
-  /** 970021 t785-797, and the same in 923978, 970707 and 970705. The box, and with it the stage, comes 12 ticks later. */
+  /** 294bc829 t785-797, and the same in 8292afa5, 002fadcb and c4d5249a. The box, and with it the stage, comes 12 ticks later. */
   function turnWinch({ player, object }) {
     const sender = player.getPacketSender();
     ObstacleRunner.run({ player, object }, [
@@ -278,7 +284,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     event.box = stepId === "etQ5Eh" ? { items: [ANA_IN_A_BARREL] } : { statement: true };
   }
 
-  /** The barrel leaves the pack as these two lines are continued (923978 t6370 and t6639). */
+  /** The barrel leaves the pack as these two lines are continued (8292afa5 t6370 and t6639). */
   function playLine(event) {
     const { player, playing, text } = event;
     if (playing?.page !== PAGE) return;

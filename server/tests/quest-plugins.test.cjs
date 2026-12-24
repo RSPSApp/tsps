@@ -12835,10 +12835,10 @@ test('WGS catacomb crossings bind the native Jump-to and Jump-down options', () 
 
 test('WGS spawns jailed Silif only for the player’s rescue stage and transforms his earned disguise', () => {
  const {api,player,attributes}=movarioFixture();let progress=480,mapChange,login,logout;const spawned=[],removed=[];
- const sender={sendVarbit:(id,n)=>{player.varbits.set(id,n);return sender;}};player.getPacketSender=()=>sender;
+ const varps=new Map(),sender={sendVarbit:(id,n)=>{player.varbits.set(id,n);return sender;},getVarp:id=>varps.get(id),sendConfig:(id,n)=>varps.set(id,n)};player.getPacketSender=()=>sender;
  player.getLocation=()=>new api.core.Location(4133,4791,2);
  api.onPlayerMapSquareChange=h=>mapChange=h;api.onPlayerLogin=h=>login=h;api.onPlayerLogout=h=>logout=h;
- api.spawnNpc=args=>{const n={args,setNpcTransformationId:id=>n.transformed=id};spawned.push(n);return n;};api.removeNpc=n=>removed.push(n);
+ api.spawnNpc=args=>{const n={args,getIndex:()=>spawned.indexOf(n)+1,setNpcTransformationId:id=>n.transformed=id};spawned.push(n);return n;};api.removeNpc=n=>removed.push(n);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
  login({player});assert.equal(spawned.length,0);
  progress=520;mapChange({player});assert.equal(spawned.length,1);assert.equal(spawned[0].args.id,13524);assert.equal(spawned[0].args.owner,player);

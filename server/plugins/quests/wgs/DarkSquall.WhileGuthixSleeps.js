@@ -19,6 +19,15 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const ARMOUR_GIVEN_ATTRIBUTE='while-guthix-sleeps:silif-armour',SHORTCUT_ATTRIBUTE='while-guthix-sleeps:catacomb-shortcut';
  ATTRIBUTES.push(ICE_TELEPORT_ATTRIBUTE,ORB_ATTRIBUTE,ARMOUR_ATTRIBUTE,FOOD_ATTRIBUTE,POTION_ATTRIBUTE,ARMOUR_GIVEN_ATTRIBUTE,SHORTCUT_ATTRIBUTE);
  const guards=new WeakMap(),followers=new WeakMap(),captives=new WeakMap();
+ // follower_npc (varp 447) = id << 16 | index, -1 for none: live names wgs_silif_follower_armour (13522) from "Very well. I'm right
+ // behind you." until the teleorb is handed over (rsprox 1698, ticks 4692-4739). A pet keeps the slot it has.
+ const FOLLOWER_VARP=447,SILIF_FOLLOWER=13522;
+ function showSilif(p,npc){
+  const sender=p.getPacketSender(),current=sender.getVarp(FOLLOWER_VARP)|0,own=current>0&&current>>>16===SILIF_FOLLOWER;
+  const value=npc?(SILIF_FOLLOWER<<16)|(npc.getIndex()&0xffff):-1;
+  if(current===value||(!own&&(!npc||current>0)))return;
+  sender.sendConfig(FOLLOWER_VARP,value);
+ }
  const dressed=(p,ids)=>ids.every(id=>p.getEquipment().contains(id));
  const disguise=p=>dressed(p,ELITE)||dressed(p,SQUALL);
  const active=p=>stage(p)>=400;
@@ -34,7 +43,8 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   }else if(captives.has(p)){api.removeNpc(captives.get(p));captives.delete(p);}
   if(s<560||s>=610||followers.has(p)||l.getX()<4096||l.getX()>4163||l.getY()<4660||l.getY()>4863||![1,2].includes(l.getZ()))return;
   const position=s>=580&&l.getZ()===1?new Location(4120,4840,1):l.transform(-1,0);
-  followers.set(p,api.spawnNpc({id:ARMOURED_SILIF,x:position.getX(),y:position.getY(),z:position.getZ(),wanderRadius:0,owner:p,ownerOnly:true}));
+  const npc=api.spawnNpc({id:ARMOURED_SILIF,x:position.getX(),y:position.getY(),z:position.getZ(),wanderRadius:0,owner:p,ownerOnly:true});
+  followers.set(p,npc);if(s<580||!held(p,TELEORB))showSilif(p,npc);
  }
 
  function group({player,npcId}){
@@ -51,8 +61,8 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   p.setAttribute(ICE_TELEPORT_ATTRIBUTE,1);p.getCombat().reset();p.moveTo(new Location(3006,3499,0));
  }
  function sync(p){if(!active(p))return;p.getPacketSender().sendVarbit(10803,val(p,ORB_ATTRIBUTE)?2:0).sendVarbit(10780,val(p,ARMOUR_GIVEN_ATTRIBUTE)?3:2);}
- function cleanup({player}){const c=captives.get(player);if(c)api.removeNpc(c);captives.delete(player);const n=followers.get(player);if(n)api.removeNpc(n);followers.delete(player);}
- function follow(p){cleanup({player:p});const l=p.getLocation();followers.set(p,api.spawnNpc({id:ARMOURED_SILIF,x:l.getX(),y:l.getY(),z:l.getZ(),wanderRadius:0,owner:p,ownerOnly:true}));advance(p,560);}
+ function cleanup({player}){const c=captives.get(player);if(c)api.removeNpc(c);captives.delete(player);const n=followers.get(player);if(n)api.removeNpc(n);followers.delete(player);showSilif(player,null);}
+ function follow(p){cleanup({player:p});const l=p.getLocation();const npc=api.spawnNpc({id:ARMOURED_SILIF,x:l.getX(),y:l.getY(),z:l.getZ(),wanderRadius:0,owner:p,ownerOnly:true});followers.set(p,npc);showSilif(p,npc);advance(p,560);}
  class CatacombsArea extends Area{
   constructor(){super([new Boundary(4096,4163,4660,4863,1),new Boundary(4096,4163,4660,4863,2)]);}
   npcAggression(p,n){return KINSHRA.includes(n.getId())?!disguise(p):null;}
@@ -61,6 +71,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
    if(!m.isPlayer?.())return;const p=m.getAsPlayer(),f=followers.get(p);if(!f)return;
    const l=p.getLocation(),n=f.getLocation();
    if(stage(p)>=580)return;
+    showSilif(p,f);
    if(l.getZ()!==n.getZ()||l.getDistance(n)>12)f.moveTo(l.transform(-1,0));
    else if(l.getDistance(n)>1)api.core.PathFinder.calculateWalkRoute(f,l.getX(),l.getY());
    if(stage(p)===560&&l.getZ()===1&&Math.abs(l.getX()-4120)<=3&&Math.abs(l.getY()-4840)<=3){
@@ -148,7 +159,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(stepId==='V0u4qK'&&!val(p,FOOD_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>i?.getId()>=0&&api.core.CacheDefinitions.getItem(i.getId())?.inventoryActions?.includes('Eat'));if(item)feed(p,item.getId());}
   if(stepId==='Fe1qbj'&&!val(p,POTION_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>/^Restore potion\([1-4]\)$/.test(i?.getDefinition().getName()||''));if(item)feed(p,item.getId());}
   if(stepId==='HNclnD'&&hasArmour(p)){for(const item of ELITE)p.getInventory().deleteNumber(item,1);mark(p,ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});}
-  if(stepId==='IjPhKv')give(p,TELEORB);
+  if(stepId==='IjPhKv'){give(p,TELEORB);showSilif(p,null);}
  }
  function condition({player:p,stepId,pages}){
   if(!active(p)||!pages?.some(v=>v.page.replace(/^Transcript:/,'')==='While Guthix Sleeps'))return;

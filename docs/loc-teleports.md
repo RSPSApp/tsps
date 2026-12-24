@@ -337,10 +337,11 @@ the tile it was clicked from (`loc-teleports.test.cjs`).
   tower ladder, Enakhra's temple ladder, the Clock Tower cellar ladder, the Last Light and Lovakengj
   quest spiral staircases.
 
-**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped: it leads into the
-Slayer-only area (Wiki), and the one recording (local 1001569) only crosses in, leaving by teleport,
-so an entry would be one-way and strand the player. The Fremennik warrior ladder (4187) is skipped for the
-same reason: only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
+**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped by the sync: the one
+recording (local 1001569) only crosses in, leaving by teleport. It leads into the Slayer-only area
+(Wiki), so its rows were added by hand, both ways, together with that area's guard
+([task-only-slayer-rooms.md](task-only-slayer-rooms.md)). The Fremennik warrior ladder (4187) is skipped
+because only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
 (`enterPrison`); its one capture is the quest's prison-entry scene. The Taverley Dungeon cave into Cerberus's lair is skipped (`skip.names`): the lair is
 a boss area tsps has no plugin for, and the one capture is a Leagues world's.
 

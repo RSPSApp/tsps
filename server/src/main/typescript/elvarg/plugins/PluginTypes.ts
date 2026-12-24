@@ -1855,6 +1855,7 @@ export interface PluginCoreApi {
   Sound: any;
   Sounds: any;
   NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

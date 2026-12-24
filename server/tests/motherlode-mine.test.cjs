@@ -8,6 +8,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+const { Animation } = require("../dist/game/model/Animation");
 const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { ItemIds } = require("../dist/util/IdEnums");
@@ -591,7 +592,7 @@ test("the pay-dirt stops in the channel while both wheels are broken", () => {
   smith.inventory.add({ getId: () => ItemIdentifiers.HAMMER, getAmount: () => 1 });
   interact("Broken strut", "Hammer", { player: smith, objectId: Machine.BROKEN_STRUT, location: { x: 3742, y: 5669, z: 0 } });
   withRandom(0, () => ticks(1));
-  assert.equal(smith.animations.at(-1), 3971);
+  assert.deepEqual(smith.animations, [3971, Animation.DEFAULT_RESET_ANIMATION.getId()], "the swing ends on the tick of the repair (rsprox)");
   assert.equal(Machine.struts[0].broken, false, "repaired");
   assert.deepEqual(smith.xp.at(-1), ["Smithing", 148.5], "1.5 XP per Smithing level");
   ticks(12);

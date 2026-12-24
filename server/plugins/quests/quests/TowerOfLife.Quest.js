@@ -27,6 +27,7 @@
  */
 const { died } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
+const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
 const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
 
@@ -108,7 +109,6 @@ module.exports = function registerTowerOfLifeQuest(api) {
     ItemIdentifiers.BEER_TANKARD, ItemIdentifiers.BEER_TANKARD_2, ItemIdentifiers.KEG_OF_BEER,
     ItemIdentifiers.KEG_OF_BEER_2, ItemIdentifiers.KEG_OF_BEER_3,
   ]);
-  const HAMMER_ITEM_IDS = [ItemIdentifiers.HAMMER, ItemIdentifiers.IMCANDO_HAMMER]; // 2347/25644
   const OUTFIT_SLOTS = [
     [Equipment.HEAD_SLOT, HARD_HAT_ITEM_ID],
     [Equipment.BODY_SLOT, SHIRT_ITEM_ID],
@@ -339,7 +339,6 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   const Puzzles = createPuzzles(api, { sendVarbit, working: machineWorking });
 
-  const hasHammer = (player) => holdsAny(player, HAMMER_ITEM_IDS);
   /** Held or wielded, Amy's saw included (items/Saws.js, the one rule for a saw). */
   const hasSaw = (player) => Saws.holdsSaw(api.core, player);
 
@@ -348,7 +347,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     for (const [itemId, count, words] of MACHINE_MATERIALS[machine]) {
       if (!held(player, itemId, count)) return words;
     }
-    if (!hasHammer(player)) return "a hammer"; // Ours: no capture without a hammer or saw
+    if (!holdsHammer(api.core, player)) return "a hammer"; // Ours: no capture without a hammer or saw
     if (!hasSaw(player)) return "a saw";
     return null;
   }

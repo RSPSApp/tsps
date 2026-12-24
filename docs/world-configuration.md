@@ -921,6 +921,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `NoveltyUses` | NoveltyUses | items | yes | Consuming Saradomin's light, a gold ring in the Volcanic Forge and a herring on the Grand Tree. |
 | `NoxiousHalberd` | NoxiousHalberd | items | yes | Combine the noxious point, blade, and pommel into the noxious halberd. (members only) |
 | `Obligator` | Obligator | items | yes | Adds the Obligator chain mace's multi-roll Thrust with reach behind the target and single-target Smash, plus charging with shards and runes. (members only) |
+| `OffHandTools` | OffHandTools | items | yes | Swap turns an Imcando hammer or Amy's saw into its off-hand version and back, in the pack or in the other hand. (members only) |
 | `OilLights` | OilLights | items | yes | Handles oil lamps and lanterns: assembling them, distilling lamp oil at the Rimmington still, lighting with a tinderbox and extinguishing them. (members only) |
 | `OpenableItems` | OpenableItems | items | yes | Gives the Open option on item packs, caskets, oysters, gem bags, sacks and similar items that hand over fixed or random contents. |
 | `OrnamentKits` | OrnamentKits | items | yes | Lets ornament kits and colour recolours be applied to their base items and reverted, with refunds where the Wiki says the kit is returned. |

@@ -2855,6 +2855,7 @@ export class PluginManager {
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
       NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
+      EquipmentSounds: require("../game/definition/EquipmentSounds").EquipmentSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,

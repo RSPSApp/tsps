@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
 import { InputManager } from "../game/InputManager";
-import { touchDragAt } from "../game/widgets/input/widgetTouchDrag";
+import { processWidgetDragInput } from "../game/widgets/input/widgetDragInput";
+import { cancelTouchDrag, touchDragAt } from "../game/widgets/input/widgetTouchDrag";
+import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
 import { FLAG_TRANSMIT_OP1 } from "../widgets/WidgetFlags";
 
 const DRAG_DEPTH_1 = 1 << 17;
@@ -79,6 +81,37 @@ assert.equal(at(pane, child(pane, { itemId: 9244, isDraggable: true, eventHandle
     input.onTouchEnd(event(160, 100, true));
     assert.equal(input.isDragging(), false, "and dropped on release");
     input.touchAdapter.destroy();
+}
+
+// A second finger or the system ends a drag: a scrollbar finishes where it is, an item goes back.
+for (const [what, itemId, finished] of [["a scrollbar's thumb", -1, true], ["an item", 385, false]] as const) {
+    const manager: any = { ...widgetManager, invalidateWidgetRender() {} };
+    const interaction: any = new WidgetInteractionController({
+        getWidgetManager: () => manager,
+        getInputManager: () => undefined,
+        getRendererCanvas: () => undefined,
+        getChatRequestsByName: () => new Map(),
+    });
+    const runs: any[] = [];
+    const vm: any = { invokeEventHandler: (_w: any, name: string, ctx: any) => runs.push([name, ctx.mouseX, ctx.mouseY]) };
+    const widget: any = child(pane, { itemId, isDraggable: true, width: 10, height: 10, x: 0, y: 0, _absX: 0, _absY: 0,
+        eventHandlers: { onDrag: {}, onDragComplete: {} } });
+    const drag = (my: number) => processWidgetDragInput(
+        { getTransmitCycles: () => ({ cycleCntr: 100 }), getCs2Vm: () => vm } as any,
+        { mx: 5, my, allRoots: [], visibleMap: new Map(), getStaticChildren: () => [], getInterfaceParentRoots: () => [] } as any,
+        manager, interaction, true);
+    interaction.clickedWidget = widget;
+    interaction.clickedWidgetX = interaction.clickedWidgetY = 5;
+    interaction.widgetDragDuration = 100;
+    drag(65);
+    assert.equal(interaction.isDraggingWidget, true, `${what} is being dragged`);
+    const last = runs.at(-1);
+    cancelTouchDrag(interaction, vm);
+    assert.deepEqual(runs.at(-1), finished ? ["onDragComplete", last[1], last[2]] : last, `${what}, taken away`);
+    assert.equal(interaction.clickedWidget, null, "and nothing is held any more");
+    const count = runs.length;
+    cancelTouchDrag(interaction, vm);
+    assert.equal(runs.length, count, "a touch that dragged nothing runs nothing");
 }
 
 console.log("Touch drag of non-items test passed");

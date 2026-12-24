@@ -1,6 +1,8 @@
+import type { Cs2Vm } from "../../../rs/cs2/Cs2Vm";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import type { TouchItemDrag } from "../../input/TouchGestureRecognizer";
 import { isWidgetDraggable } from "../interaction/widgetDragHelpers";
+import type { WidgetInteractionController } from "../WidgetInteractionController";
 import { offersMenuOp } from "./widgetClickInput";
 import { isInTouchScrollLayer } from "./widgetTouchScrollInput";
 
@@ -42,4 +44,21 @@ export function touchDragAt(hits: readonly any[], widgetManager: WidgetManager):
         );
     }
     return false;
+}
+
+/**
+ * A second finger or the system takes a touch away in the middle of a drag. An item goes back to
+ * its slot. A scrollbar or a slider has already moved what it controls, so its drag ends where it
+ * is, dropped on nothing: only going back would leave the thumb and its list apart.
+ */
+export function cancelTouchDrag(widgetInteraction: WidgetInteractionController, cs2Vm: Pick<Cs2Vm, "invokeEventHandler">): void {
+    const widget = widgetInteraction.clickedWidget;
+    if (widget && widgetInteraction.isDraggingWidget && !(widget.itemId >= 0)) {
+        cs2Vm.invokeEventHandler(widget, "onDragComplete", {
+            mouseX: widgetInteraction.dragScriptX,
+            mouseY: widgetInteraction.dragScriptY,
+            dragTarget: null,
+        });
+    }
+    widgetInteraction.clearWidgetInteractionState();
 }

@@ -345,7 +345,7 @@ import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
 import { type SequenceSoundContext, SoundEffectSystem } from "./audio/SoundEffectSystem";
 import { ChatTextMetrics } from "./chat/ChatTextMetrics";
-import { touchDragAt } from "./widgets/input/widgetTouchDrag";
+import { cancelTouchDrag, touchDragAt } from "./widgets/input/widgetTouchDrag";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
@@ -2730,7 +2730,7 @@ export class OsrsClient {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
             return touchDragAt(collectInputWidgetsAtPoint(this.widgetManager, x, y), this.widgetManager);
         };
-        this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        this.inputManager.onCanvasTouchCancel = () => cancelTouchDrag(this.widgetInteraction, this.cs2Vm);
         // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
         // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;

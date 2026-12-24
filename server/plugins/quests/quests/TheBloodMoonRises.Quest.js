@@ -143,6 +143,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // 61698 Empty mount -> 61700 Mounted shield (Search) via varbit 15526.
   const CASTLE_SHIELD_MOUNT_VARBIT = 15526;
   const CASTLE_BOOKCASE_INTERFACE = 962;
+  // The dining room's clocks (rsprox 239/04288 ticks 3316-4206): castle_drakan_clock (963) draws the clock that
+  // castle_drakan_puzzle_current_clock names, and its four arrows turn the hands an hour at a time.
+  const CASTLE_CLOCK_INTERFACE = 963;
+  const CASTLE_MAP_INTERFACE = 964;
+  const CASTLE_CURRENT_CLOCK_VARBIT = 15520;
+  const CASTLE_CLOCKS = Object.freeze({
+    west: { index: 0, missing: "small", item: ItemIdentifiers.SMALL_CLOCK_HAND, installed: 15509, small: 15513, large: 15514 },
+    east: { index: 1, missing: "large", item: ItemIdentifiers.LARGE_CLOCK_HAND, installed: 15510, small: 15515, large: 15517 },
+  });
+  const CASTLE_CLOCK_ARROWS = Object.freeze({ 10: ["large", 1], 11: ["large", -1], 14: ["small", 1], 15: ["small", -1] });
   // The eight books (962:5, slots 0-7) only have a Drag option: each can be dragged onto another
   // (IF_SETEVENTS_V2 0x120000 with op 1, rsprox 4288, ticks 11252 and 11331).
   const CASTLE_BOOKS_UID = (CASTLE_BOOKCASE_INTERFACE << 16) | 5;
@@ -218,6 +228,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     gildedBookcase: [2455, 7395], vampyreBookcase: [2458, 7388],
     westernBookcase: [2451, 7391], passage: [2455, 7386], secretKey: [2433, 7416] });
   const CASTLE_ACTORS = new Map();
+  const openClocks = new WeakMap(); // player -> the side whose clock window is open
   const CASTLE_ACTOR_OWNERS = new Map();
   // Cache gamevals from client/runelite/api/gameval/NpcID.ts. These Castle
   // variants have quest actions that are absent from the generic NPC IDs.
@@ -4290,7 +4301,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.DINING ||
       (Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR) !== CASTLE_GROUND_FLOOR ||
-      hasItem(player, CASTLE_POEM_SCROLL)) return;
+      hasItem(player, CASTLE_POEM_SCROLL) || clocksSolved(clockState(player))) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const { x, y, z } = CASTLE_POEM_SCROLL_TILE;
@@ -4356,6 +4367,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         castleStory(player).bookPuzzleComplete || bookPuzzle.solved ? 2 : bookPuzzle.prepared ? 1 : 0);
     }
     syncCastleKeyVarbits(player);
+    syncCastleClocks(player);
     syncCastleBookKey(player);
     syncCastleGibbousKey(player);
     syncCastleSyringeBarrel(player);
@@ -8012,13 +8024,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       "No.", () => {});
   }
 
-  function setClockValue(player, side, hand, value) {
-    const state = player.getAttribute(CLOCK_ATTRIBUTE) ?? { west: {}, east: {}, emblem: false };
-    const clock = { ...(state[side] ?? {}), [hand]: value };
-    player.setAttribute(CLOCK_ATTRIBUTE, { ...state, [side]: clock });
-    player.sendMessage(`You set the ${hand === "large" ? "large" : "small"} clock hand to ${value}.`);
-  }
-
   function syncCastleExplosiveBarrel(player) {
     if (!player || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.EXPLOSIVE_ROOM ||
@@ -8047,17 +8052,75 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.sendMessage("The explosive barrel needs a tinderbox before you can take it.");
   }
 
-  function promptClockValue(player, side, hand, page = 0) {
-    const choices = [];
-    const first = [0, 4, 7, 10][page];
-    const count = [4, 3, 3, 2][page];
-    for (let value = first; value < first + count; value++) choices.push(String(value),
-      () => setClockValue(player, side, hand, value));
-    if (page > 0) choices.push("Previous", () => promptClockValue(player, side, hand, page - 1));
-    if (page < 3) choices.push("More...", () => promptClockValue(player, side, hand, page + 1));
-    api.sendMultiChatboxPrompt(player, `Set the ${side} ${hand} clock hand`, ...choices);
+  const { ActionDialogue, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue } = api.core;
+
+  function clockState(player) {
+    return player.getAttribute(CLOCK_ATTRIBUTE) ?? { west: {}, east: {}, emblem: false };
   }
 
+  function clocksSolved(state) {
+    return Boolean(state.solved) || (state.west?.installed && state.east?.installed && state.west.large === 11 &&
+      state.west.small === 9 && (state.east.large ?? 0) === 0 && state.east.small === 4);
+  }
+
+  /** The client draws the fitted hands and their times from these. */
+  function syncCastleClocks(player) {
+    const state = clockState(player);
+    for (const [side, clock] of Object.entries(CASTLE_CLOCKS)) {
+      player.getPacketSender().sendVarbit(clock.installed, state[side]?.installed ? 1 : 0);
+      for (const hand of ["small", "large"]) player.getPacketSender().sendVarbit(clock[hand], state[side]?.[hand] ?? 0);
+    }
+  }
+
+  function promptClock(player, side) {
+    api.sendMultiChatboxPrompt(player, "Change the time on the clock?",
+      "Yes.", () => {
+        openClocks.set(player, side);
+        syncCastleClocks(player);
+        player.getPacketSender().sendVarbit(CASTLE_CURRENT_CLOCK_VARBIT, CASTLE_CLOCKS[side].index);
+        player.getPacketSender().sendInterface(CASTLE_CLOCK_INTERFACE);
+      },
+      "No.", () => {});
+  }
+
+  function turnClockHand(event) {
+    const { player } = event;
+    const uid = Number(event.buttonId ?? 0);
+    if (!player || (event.groupId ?? (uid >>> 16)) !== CASTLE_CLOCK_INTERFACE) return;
+    const arrow = CASTLE_CLOCK_ARROWS[event.childId ?? (uid & 0xffff)];
+    const side = openClocks.get(player);
+    if (!arrow || !side || stage(player) !== STAGE.CASTLE || player.getInterfaceId() !== CASTLE_CLOCK_INTERFACE) return;
+    event.handled = true;
+    const [hand, step] = arrow;
+    const before = clockState(player);
+    const value = ((before[side]?.[hand] ?? 0) + step + 12) % 12;
+    const state = { ...before, [side]: { ...before[side], [hand]: value } };
+    const solvedNow = !clocksSolved(before) && clocksSolved(state);
+    player.setAttribute(CLOCK_ATTRIBUTE, solvedNow ? { ...state, solved: true } : state);
+    player.getPacketSender().sendVarbit(CASTLE_CLOCKS[side][hand], value);
+    if (!solvedNow) return;
+    // Tick 4173: the window closes, the poem scroll is used up and the fireplace clicks.
+    openClocks.delete(player);
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getInventory().deleteNumber(CASTLE_POEM_SCROLL, player.getInventory().getAmount(CASTLE_POEM_SCROLL));
+    player.getPacketSender().sendSound(2193, 1, 0);
+    player.getPacketSender().sendSound(2419, 1, 40);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new StatementDialogue(0, "You hear a click come from the nearby fireplace.")));
+  }
+
+  function searchDiningFireplace(player) {
+    const state = clockState(player);
+    if (!clocksSolved(state)) {
+      player.sendMessage("You search the fireplace but find nothing of interest."); // ours: no recording searches it early
+      return;
+    }
+    if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
+    player.setAttribute(CLOCK_ATTRIBUTE, { ...state, solved: true, emblem: true });
+    player.getPacketSender().sendSound(2582, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
+      ItemIdentifiers.DRAKAN_EMBLEM_2, "You search the fireplace and find an emblem of House Drakan. You take it.")));
+  }
   function handleCastleClocks(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
@@ -8108,30 +8171,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       event.objectId === 61657 && x === 2350 && y === 7372 ? "east" : null;
     if (side) {
       event.handled = true;
-      const clock = state[side] ?? {};
-      if (!clock.installed) {
-        player.sendMessage("The clock is missing its hand. Fit the small hand to the western clock and the large hand to the eastern clock.");
-        return;
-      }
-      api.sendMultiChatboxPrompt(player, `Adjust the ${side} grandfather clock`,
-        "Set the large hand", () => promptClockValue(player, side, "large"),
-        "Set the small hand", () => promptClockValue(player, side, "small"));
+      if (state[side]?.installed) promptClock(player, side);
+      else player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,
+        `It's a very old and ornate grandfather clock, but the ${CASTLE_CLOCKS[side].missing} hand is missing.`)));
       return;
     }
     if (event.objectId === 61662 && x === 2346 && y === 7372) {
       event.handled = true;
-      const west = state.west ?? {};
-      const east = state.east ?? {};
-      if (west.large !== 11 || west.small !== 9 || east.large !== 0 || east.small !== 4) {
-        player.sendMessage("The fireplace mechanism remains locked. The western clock must show 11:45 and the eastern clock 12:20.");
-        return;
-      }
-      if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
-      player.setAttribute(CLOCK_ATTRIBUTE, { ...state, emblem: true });
-      player.sendMessage("You search the fireplace and take a second Drakan emblem.");
+      api.sendMultiChatboxPrompt(player, "A large map hangs above the fireplace.",
+        "Inspect the map.", () => player.getPacketSender().sendInterface(CASTLE_MAP_INTERFACE),
+        "Search the fireplace.", () => searchDiningFireplace(player));
     }
   }
-
   function handleClockHandOnClock(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE || event.location?.z !== 0) return;
@@ -8151,7 +8202,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     inventory.deleteNumber(itemId, 1);
     player.setAttribute(CLOCK_ATTRIBUTE, { ...state, [side]: { ...(state[side] ?? {}), installed: true } });
-    player.sendMessage(`You fit the ${side === "west" ? "small" : "large"} clock hand to the ${side} clock.`);
+    syncCastleClocks(player);
+    player.getPacketSender().sendSound(50, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, itemId, "You replace the missing clock hand."))
+      .add(new ActionDialogue(1, { execute: () => promptClock(player, side) })));
   }
 
   function promptGalleryChest(player) {
@@ -9117,6 +9172,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectInteraction(handleCastleChapelLever);
   api.onObjectInteraction(handleSolidKeyObjects);
   api.onObjectInteraction(handleCastleClocks);
+  api.onInterfaceActionClick(turnClockHand);
   api.onObjectInteraction(handleGalleryChest);
   bloodHuntPursuitArea = new BloodHuntPursuitArea();
   api.registerArea(bloodHuntPursuitArea);

@@ -54,6 +54,7 @@ module.exports = {
     api.onCustomEvent("hunter:impling-caught", ImplingTracker.caught);
     api.onCustomEvent("hunter:rumours-completed", Rumours.completedCount);
     api.onPlayerLogin(Runtime.login);
+    api.onCustomEvent("teleport:landed", Catching.leaveGrounds);
     api.onCustomEvent("agent:advance-time", Birdhouses.advanceTime);
     api.onPlayerLogout(Runtime.leave);
     api.onPlayerDisconnect(Runtime.leave);

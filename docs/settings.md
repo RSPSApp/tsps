@@ -16,6 +16,7 @@ The client only reports the click. The server sets the variable and sends it bac
 - **A category clicked while searching** ends the search: `floater_is_searching` and `floater_search_listen_for_keyboard` go to 0, the category and selection are sent, then script 2158 (`chatdefault_restoreinput`) runs, as when All Settings closes.
 - **The first open of a session** (the side button or the quest list's settings button) sends `settings_category` (9656) 4 and `settings_first_load` (9648) 1 before the interface opens, whatever category was shown last session (normal-world rsprox 242/900232 tick 272, 242/900308 tick 39).
 - **Reopening** All Settings later in the session shows the category shown last; live sends nothing for it.
+- **Opening it over itself during a search** (the side panel's button again) ends the search first, with the varbits and script of closing it: no close is sent then, and the client would go on showing search results while the server read the rows in the category. I found no recording of this during a search. Live closes the window first when it is opened over itself (rsprox 3133 tick 37, a beta world, no search on).
 - **A toggle** flips its variable between 0 and 1, on the same tick as the selection.
 - **A dropdown option** (`settings:dropdown_buttons`, 134:29, three components per option, so option = slot / 3) sets its variables, then clears the selection.
 

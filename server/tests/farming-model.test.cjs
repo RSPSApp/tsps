@@ -2,10 +2,12 @@
 // Run after `yarn build`: node --test tests/farming-model.test.cjs
 // The plugin hands the farming files api.core; outside the server the test does it.
 require("../dist/game/World");
+require("../dist/Server").Server.installProductionPathResolver(); // a plugin file the patches load requires a src/ path
 const { PluginManager } = require("../dist/plugins/PluginManager");
 require("../plugins/skills/farming/Core.Farming").init({ core: PluginManager.getCoreApi() });
 const Data = require("../plugins/skills/farming/Data.Farming");
 const Model = require("../plugins/skills/farming/Model.Farming");
+const { FURNACES } = require("../plugins/skills/farming/Charcoal.Farming");
 const assert = require("node:assert/strict");
 
 const now = Date.UTC(2026, 8, 30);
@@ -234,13 +236,13 @@ try {
     try { player.location.setX(3200); mapSquareChanged({ player }); Patches.tick(); }
     finally { Data.CACHE.patches[Symbol.iterator] = iterator; }
 
-    // Compare the indexed selection to the original full scan, including reused varbits.
+    // Compare the indexed selection to the original full scan, including reused varbits (the charcoal furnaces use two).
     for (const base of Data.CACHE.patches) for (const delta of [-65, -64, -1, 0, 64, 65]) {
         const visitor = testPlayer(), nearest = new Map();
         const x = Math.floor((Data.patchMinX(base) + base.maxX) / 2) + delta;
         const y = Math.floor((Data.patchMinY(base) + base.maxY) / 2) + delta;
         visitor.location = new core.Location(x, y, base.z);
-        for (const patch of Data.CACHE.patches) {
+        for (const patch of [...Data.CACHE.patches, ...FURNACES]) {
             const distance = Math.max(Math.abs((Data.patchMinX(patch) + patch.maxX) / 2 - x), Math.abs((Data.patchMinY(patch) + patch.maxY) / 2 - y));
             if (patch.z === base.z && distance <= 64 && (!nearest.has(patch.varbit) || nearest.get(patch.varbit).distance > distance)) {
                 nearest.set(patch.varbit, { patch, distance });
@@ -248,7 +250,7 @@ try {
         }
         login({ player: visitor });
         assert.deepEqual(Object.keys(Patches.farmFor(visitor).patches).sort(),
-            [...nearest.values()].map(({ patch }) => Data.patchKey(patch)).sort(), `nearby patches at ${x},${y},${base.z}`);
+            [...nearest.values()].filter(({ patch }) => !patch.furnace).map(({ patch }) => Data.patchKey(patch)).sort(), `nearby patches at ${x},${y},${base.z}`);
     }
 
     // Issue 6602: Hosidius's north allotment is L-shaped, with locs down to y 3554 below its first loc

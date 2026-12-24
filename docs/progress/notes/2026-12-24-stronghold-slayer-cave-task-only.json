@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Slayer",
-  "note": "2026-12-24, branch fix/nieve-cave-and-tower-chain: the Stronghold Slayer Cave's monsters can only be attacked on a Slayer task for them; Nieve (Steve after Monkey Madness II) stops everyone else with the recorded message, line and chat head, once and then quietly while the player only hits back. Ours: the 100 quiet ticks (recorded: between 35 and 156), Steve's words and the answer to a click. Verified by server/tests/stronghold-slayer-cave.test.cjs and server/tests/stronghold-slayer-cave-fight.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": ["server/plugins/areas/StrongholdSlayerCave.plugin.js"]
-}

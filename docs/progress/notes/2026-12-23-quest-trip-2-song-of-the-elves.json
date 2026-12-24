@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Song of the Elves",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: Lord Amlodd's teleport from the valley to Lletya follows the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SongOfTheElves.Quest.js"
-  ]
-}

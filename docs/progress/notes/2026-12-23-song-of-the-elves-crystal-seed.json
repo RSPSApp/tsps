@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Song of the Elves",
-  "note": "2026-12-23, branch fix/crystal-seed-teleport: the enchanted crystal seed is a standard teleport, as in a revision 236 recording: the cast, three ticks, landing at 3050,4484 in the Enchanted Valley with the Mysterious Figure at 3051,4486, and no talk until he is spoken to. Once Lord Amlodd is in Lletya the valley is empty; no recording shows a rub then. Verified by server/tests/quest-item-teleports.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/quest-item-teleports.test.cjs"
-  ]
-}

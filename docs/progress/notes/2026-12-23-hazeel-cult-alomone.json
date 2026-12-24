@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Alomone turns on the player with his threat rather than as the talk begins, strikes first two ticks after it is continued, fights with his recorded animations and sounds, and the stage moves on the tick he leaves the world whatever killed him. From five rsprox.com recordings on normal worlds, among them 27244c3571ca431f87a34e7dd54baf61 ticks 6052-6094. Verified by server/tests/hazeel-cult-alomone.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/hazeel-cult-alomone.test.cjs"
-  ]
-}

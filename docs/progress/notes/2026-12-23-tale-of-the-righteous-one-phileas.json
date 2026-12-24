@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-23, branch fix/tale-of-the-righteous-rest-rsprox-parity: one Phileas Rimor is in his house instead of two. The static spawn 7596 already turns into him by the quest's varbit; the private second one is gone (public rsprox.com recordings 44d8e050b28d435994838b4c3f8d6dbf t879 and 4489e72b748545f59b1bfe4957adf49f t2288, docs/quests/tale-of-the-righteous/README.md). Verified by server/tests/tale-of-the-righteous-one-phileas.test.cjs. He walks about the room, as in the recordings (the spawn loader's default radius). Task statuses are unchanged.",
-  "implementedIn": ["server/tests/tale-of-the-righteous-one-phileas.test.cjs"]
-}

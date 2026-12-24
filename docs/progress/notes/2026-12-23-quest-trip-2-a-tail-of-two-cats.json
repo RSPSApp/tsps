@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Tail of Two Cats",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: The Sphinx's teleport to Unferth's house and the end of Bob's voyage follow the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TailOfTwoCats.Quest.js"
-  ]
-}

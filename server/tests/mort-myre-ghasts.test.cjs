@@ -8,10 +8,10 @@ const h = require("./quest-capture-harness.cjs");
 
 h.key = "nature_spirit";
 
-let I, N;
+let I, N, O;
 before(async () => {
-  await h.setup([[3440, 3337]], { definitions: true });
-  ({ ItemIdentifiers: I, NpcIdentifiers: N } = h.core);
+  await h.setup([[3440, 3337], [3442, 9734]], { definitions: true });
+  ({ ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = h.core);
 });
 after(h.teardown);
 
@@ -254,4 +254,35 @@ test("a reveal: a ghast the pouch answers strikes, one it is used on stands stil
   const [used, still, block] = await reveal(true);
   assert.deepEqual([used, still], [[block], []]);
   assert.deepEqual((await reveal(false)).slice(0, 2), [[block], [1093]]);
+});
+
+const AURA = "The aura of Fillimans camp protects you from the swamp.";
+
+/** Goes down into the grotto by its entrance with a decay timer that has one tick left. */
+async function enterGrottoDecaying(t, stage) {
+  const { timers, nearSwamp } = require("../plugins/areas/SwampDecay.plugin")._test;
+  const f = actor(t, { stage, at: [3222, 3218, 0] });
+  f.player.moveTo(new h.core.Location(3440, 3336, 0));
+  h.ticks(f, 2);
+  assert.equal(nearSwamp.has(f.player), true);
+  assert.ok(timers.get(f.player)?.left > 1, "the timer runs on the island");
+  await h.clickObject(f, O.GROTTO, [3440, 3337]);
+  const at = f.player.getLocation();
+  assert.equal(nearSwamp.has(f.player), false, "the grotto is outside the swamp's map squares");
+  timers.get(f.player).left = 1;
+  return { f, timers, tile: [at.getX(), at.getY(), at.getZ()] };
+}
+
+test("in the grotto during the quest each decay strike is Filliman's aura, 200 ticks apart (246a7568 t4962, e4757109 t1650)", async (t) => {
+  const { f, timers, tile } = await enterGrottoDecaying(t, 65);
+  assert.deepEqual(tile, [3442, 9734, 0]);
+  h.tick(f);
+  const [first] = sent(f, AURA);
+  assert.equal(first, f.tick);
+  assert.equal(timers.get(f.player).left, 200);
+  h.ticks(f, 199);
+  assert.deepEqual(sent(f, AURA), [first], "the second is still a tick away");
+  assert.equal(timers.get(f.player).left, 1);
+  h.tick(f);
+  assert.deepEqual(sent(f, AURA), [first, first + 200]);
 });

@@ -167,14 +167,18 @@ function decay(player) {
   }
   state.y = location.getY();
   if (--state.left > 0 || occupied(player)) return;
-  timers.delete(player);
   if (!inDecayArea(location)) {
+    timers.delete(player);
     player.sendMessage(OVER_MESSAGE);
     return;
   }
-  if (player.getHitpoints() <= 0) return;
+  if (player.getHitpoints() <= 0) {
+    timers.delete(player);
+    return;
+  }
+  // In place: deleted and set again, the player would come up a second time in decayTick's pass over the timers.
+  state.left = TIMER_TICKS;
   strike(player);
-  timers.set(player, { left: TIMER_TICKS, y: location.getY() });
 }
 
 function decayTick() {

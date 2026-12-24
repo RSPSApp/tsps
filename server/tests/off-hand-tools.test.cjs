@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/off-hand-tools.test.cjs
-// Swap on the Imcando hammer and Amy's saw, in the pack and worn, and the quests that take either hammer. The rules that
-// the bruma torch shares are run for it too. A whole world: every plugin loaded, a real Player, the native client packets
+// Swap on the Imcando hammer and Amy's saw, in the pack and worn, and the quests and the Motherlode Mine that take either
+// hammer. The rules that the bruma torch shares are run for it too. A whole world: every plugin loaded, a real Player, the native client packets
 // and World.process ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -23,6 +23,7 @@ const { DuelRule, DuelState } = require("../dist/game/content/Duelling");
 const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 const Hammers = require("../plugins/items/Hammers");
 const Saws = require("../plugins/items/Saws");
+const Machine = require("../plugins/areas/motherlode/Machine.MotherlodeMine");
 const { questNamed } = require("../plugins/quests/QuestRuntime");
 
 const HOME = [3222, 3218, 0];
@@ -437,5 +438,48 @@ test("four quests take the Imcando hammer and its off-hand version, in the pack 
       });
       assert.equal(done, where !== "none", `${job}: ${where} ${hammer}`);
     }
+  }
+});
+
+// rsprox.com 8b2796bbe2c94e4bb5f6819a0a3e44a9 (rev 242): at the strut at tick 140 with the off-hand hammer worn beside a
+// pickaxe, swings at 142 and 146, fixed at 148. The plain hammer keeps the same time (06f19e11ff784c11a4c0d7e9ad24e71d, rev 241,
+// ticks 7526, 7528 and 7532). Ours: either Imcando hammer shows its own animation, wherever it is and with a hammer beside it.
+test("a Motherlode Mine strut takes the Imcando hammer and its off-hand version, worn or in the pack, and still asks for a hammer", async (t) => {
+  const HAMMERING = 3971, IMCANDO_HAMMERING = 8947, HAMMER_SOUND = 1786;
+  const RESET = core.Animation.DEFAULT_RESET_ANIMATION.getId();
+  let dice = 0.99;
+  t.mock.method(Math, "random", () => dice);
+  for (const [animation, held] of [
+    [IMCANDO_HAMMERING, { weapon: I.DRAGON_PICKAXE, shield: I.IMCANDO_HAMMER_OFF_HAND_ }],
+    [IMCANDO_HAMMERING, { weapon: I.IMCANDO_HAMMER }],
+    [IMCANDO_HAMMERING, { items: [[I.IMCANDO_HAMMER_OFF_HAND_]] }],
+    [IMCANDO_HAMMERING, { items: [[I.IMCANDO_HAMMER]] }],
+    [IMCANDO_HAMMERING, { items: [[I.HAMMER]], shield: I.IMCANDO_HAMMER_OFF_HAND_ }],
+    [HAMMERING, { items: [[I.HAMMER]] }],
+    [null, { weapon: I.DRAGON_PICKAXE }],
+  ]) {
+    const f = actor(t, { at: [3742, 5672, 0], ...held });
+    const [strut] = Machine.struts;
+    if (!strut.broken) Machine.forceBreak({ player: f.p });
+    const shown = [];
+    const perform = f.p.performAnimation.bind(f.p);
+    f.p.performAnimation = (it) => { shown.push(it.getId()); return perform(it); };
+    const xp = f.xp("SMITHING");
+    await f.c.dispatch([{ type: "object_option", id: Machine.BROKEN_STRUT, x: 3742, y: 5669, clickType: 1 }]);
+    const seen = [];
+    let there = null;
+    for (let tick = 0; tick < 14; tick++) {
+      dice = there !== null && tick === there + 8 ? 0 : 0.99;
+      f.turn();
+      if (there === null && f.p.getLocation().equals(new core.Location(3741, 5669, 0))) there = tick;
+      for (const id of shown.splice(0)) seen.push([tick - there, id]);
+      for (const id of f.sounds.splice(0)) if (id === HAMMER_SOUND) seen.push([tick - there, "sound"]);
+      if (!strut.broken && !seen.some(([, what]) => what === "fixed")) seen.push([tick - there, "fixed"]);
+    }
+    const name = JSON.stringify(held);
+    assert.notEqual(there, null, name);
+    assert.deepEqual(seen, animation === null ? [] : [[2, animation], [2, "sound"], [6, animation], [6, "sound"], [8, RESET], [8, "fixed"]], name);
+    assert.equal(f.xp("SMITHING") > xp, animation !== null, name);
+    assert.equal(f.messages.includes("You need a hammer to repair the strut."), animation === null, name);
   }
 });

@@ -24,7 +24,7 @@ The plugin lives under `areas/` so that its "Ladder" handler runs before the gen
   - It only moves while at least one water wheel turns: "any pay-dirt that was making its way to the sack will stop in place" (Wiki). Pay-dirt deposited while both wheels are jammed still appears at the top of the channel and waits there.
   - The channel's water only shows while a wheel turns. When both are jammed it is removed, and it comes back after a repair.
 - **The struts:**
-  - A broken strut is repaired with a hammer. Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 Smithing XP per level (Wiki).
+  - A broken strut is repaired with a hammer, or with an Imcando hammer or its off-hand version, carried or wielded (`items/Hammers.js`; Wiki, Imcando hammer and Imcando hammer (off-hand)). Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 Smithing XP per level (Wiki).
   - While a wheel is jammed, Percy calls out one of his transcript's overhead lines every 6 ticks, from the lines for one wheel or for both.
 - **The sack** gives the nuggets first, then each ore into the free inventory slots. Varbit 5558 is its count, which the HUD and the sack loc (26688, empty or full) both read.
 - **Rockfalls** (26679/26680) are mined away for 10 XP (Wiki). They come back down later and hit whoever stands on the tile for 1-4 (Wiki), moving them off it.
@@ -97,7 +97,9 @@ Bold is captured; the rest are OpenRune's.
 
 - **Breaking:** the strut becomes 26670 (shape 10, rotation 0) and the wheel 26672 (rotation 2), the same as the map's locs. The waterfall foam beside it (2016) is removed.
 - **Repairing:**
-  - The hammer animation 3971 and sound 1786 (delay 10) play every 4 ticks.
+  - The hammer animation 3971 and sound 1786 (delay 10) play every 4 ticks, from two ticks after the player arrives ([`06f19e11`](https://rsprox.com/recordings/06f19e11ff784c11a4c0d7e9ad24e71d/?from=7526&to=7532#t7528) t7526, t7528 and t7532).
+  - With the off-hand Imcando hammer worn beside a pickaxe the animation is 8947, at the same times ([`8b2796bb`](https://rsprox.com/recordings/8b2796bbe2c94e4bb5f6819a0a3e44a9/?from=136&to=148#t142): there at t140, swings at t142 and t146, fixed at t148).
+  - The animation ends on the tick the strut is fixed ([`07961119`](https://rsprox.com/recordings/07961119e6b14c6d89421ad7aea7de2a/?from=2111&to=2114#t2114) t2114).
   - The strut was fixed 6 ticks after the first swing.
   - The fixed strut 26669 (rotation 0), the wheel 26671 (rotation 0) and the foam 2016 (rotation 1) were sent, with Smithing XP.
 - **Where:** the northern strut is at (3742, 5669), its wheel at (3743, 5668) and its foam at (3743, 5671). The southern strut's foam is at (3743, 5665).
@@ -118,6 +120,7 @@ Bold is captured; the rest are OpenRune's.
 - **Two of the crates:** that (3756, 5668) holds a hammer and (3758, 5671) a bronze pickaxe follows the Wiki map's pin colours, which match the four captured crates.
 - **A crate with a full inventory** says "You don't have enough inventory space.", and a worn bronze pickaxe doesn't count as having one. Neither was captured.
 
+- **The Imcando hammer's animation** (8947) for the main version, for either version in the pack, and with a plain hammer in the pack as well. Every repairer whose gear a recording shows wears the off-hand version.
 - **How often a strut breaks:** 2-4 rounds of 97 ticks after its repair (OpenRune).
 - **The pay-dirt roll** (OpenRune's 60/256 at level 1 to 105/256 at 99, every pickaxe interval) and the rockfall's respawn (78-100 ticks).
 - **The messages for:**

@@ -337,25 +337,32 @@ function line(h, npcId, text) {
   PluginManager.emitCustomEvent('npc-dialogue:line', request);
   return request;
 }
+/** The line shown and continued: what it does then comes with neither its event nor its chain's build. */
+function played(h, npcId, text) {
+  const request = line(h, npcId, text);
+  request.before?.();
+  request.after?.();
+}
 const tally = (list, text) => list.filter((entry) => entry === text).length;
 
 test('stages are tol_prog values, moved on the lines the capture moves them on (ticks 378, 460, 1130, 2955, 3291)', () => {
   const h = setup();
   at(h, 0);
   PluginManager.emitCustomEvent('npc-dialogue:hook', { player: h.player, npcId: N.EFFIGY, hook: 'quest:tower-of-life:start' });
+  played(h, N.EFFIGY, 'Sure, why not.');
   assert.equal(h.quest.getStage(h.player), 2);
   assert.equal(h.varbits.get(STAGE_VARBIT), 2);
-  line(h, N.BONAFIDO, 'Only builders are allowed in there, like.');
+  played(h, N.BONAFIDO, 'Only builders are allowed in there, like.');
   assert.equal(h.quest.getStage(h.player), 2);
-  line(h, N.BONAFIDO, "Okay. Come to me kitted out like a builder - hard hat, some boots, scruffy trousers and shirt - and I'll let ya try out ta be one ov us.");
+  played(h, N.BONAFIDO, "Okay. Come to me kitted out like a builder - hard hat, some boots, scruffy trousers and shirt - and I'll let ya try out ta be one ov us.");
   assert.equal(h.quest.getStage(h.player), 4);
-  line(h, N.BONAFIDO, "Cosmic! I canna see no reason why ya can't go in t'tower now.");
+  played(h, N.BONAFIDO, "Cosmic! I canna see no reason why ya can't go in t'tower now.");
   assert.equal(h.quest.getStage(h.player), 6);
   at(h, 11);
-  line(h, N.EFFIGY, 'Good on you! I knew you would help us!');
+  played(h, N.EFFIGY, 'Good on you! I knew you would help us!');
   assert.equal(h.quest.getStage(h.player), 12);
   at(h, 14);
-  line(h, N.HOMUNCULUS_2, 'Easy. You run down and I watching from here. I surprise right moment.');
+  played(h, N.HOMUNCULUS_2, 'Easy. You run down and I watching from here. I surprise right moment.');
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(STAGE_VARBIT), 16);
 });

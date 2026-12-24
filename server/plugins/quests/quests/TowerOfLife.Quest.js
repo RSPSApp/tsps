@@ -8,7 +8,7 @@
  * (the alchemists heading up, the creation cutscene and the scare) in toweroflife/Scenes.TowerOfLife.js.
  *
  * Stages are tol_prog's own values (varbit 3337, varp 977 bits 0-4), each set where the capture sets it:
- *   2  "Sure, why not." to Effigy's start question
+ *   2  "Sure, why not." to Effigy's start question, as it is continued
  *   4  Bonafido's "Okay. Come to me kitted out like a builder..."
  *   6  Bonafido's "Cosmic! ..." after the builder's quiz
  *   8  first time through the tower door
@@ -36,7 +36,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     Animation, Bank, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
     ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Tower of Life";
   const START_HOOK = "quest:tower-of-life:start";
@@ -511,17 +511,34 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stageOf(player) === from) quest.setStage(player, to);
   }
 
-  /** The capture moves tol_prog with these lines, as they are shown. */
+  /** tol_prog 2 and the start message, on one tick (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 246). */
+  function start(player) {
+    if (stageOf(player) !== 0) return;
+    quest.setStage(player, STAGE.STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  /** Runs `move` as the line is shown: the line event comes as the chain is built, up to a whole talk earlier. */
+  function withLine(request, move) {
+    const { before } = request;
+    request.before = () => {
+      before?.();
+      move();
+    };
+  }
+
+  /** The recordings move tol_prog with these lines, as they are shown; the start waits for "Sure, why not." to be continued. */
   function handleLine(request) {
     const { player } = request;
     if (Scenes.handleLine(request)) return;
     const text = String(request.text ?? "");
     const npcId = request.npcId;
-    if (npcId === BONAFIDO_NPC_ID && text.startsWith("Okay. Come to me kitted out")) advanceOn(player, STAGE.STARTED, STAGE.OUTFIT);
-    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Cosmic!")) advanceOn(player, STAGE.OUTFIT, STAGE.BUILDER);
-    else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Good on you! I knew you would help us!")) advanceOn(player, STAGE.CREATED, STAGE.HELPING);
+    if (EFFIGY_NPC_IDS.has(npcId) && text === "Sure, why not.") request.after = () => start(player);
+    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Okay. Come to me kitted out")) withLine(request, () => advanceOn(player, STAGE.STARTED, STAGE.OUTFIT));
+    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Cosmic!")) withLine(request, () => advanceOn(player, STAGE.OUTFIT, STAGE.BUILDER));
+    else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Good on you! I knew you would help us!")) withLine(request, () => advanceOn(player, STAGE.CREATED, STAGE.HELPING));
     else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Wait! What about-") && stageOf(player) === STAGE.ENTERED) Scenes.toTheTop(request);
-    else if (HOMUNCULUS_NPC_IDS.has(npcId) && text.startsWith("Easy. You run down")) advanceOn(player, STAGE.MIND, STAGE.MIND_FIXED);
+    else if (HOMUNCULUS_NPC_IDS.has(npcId) && text.startsWith("Easy. You run down")) withLine(request, () => advanceOn(player, STAGE.MIND, STAGE.MIND_FIXED));
     else if (text === "Stay calm, let's do this." && stageOf(player) === STAGE.MIND) {
       // The re-talk's "jump above" goes back to the message box and the questions (capture ticks 3145-3152).
       request.after = () => api.emitCustomEvent("npc-dialogue:start", {
@@ -704,15 +721,17 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (index !== undefined) answerMind(player, index, option);
   }
 
+  /**
+   * "Yes." with too low a Construction level (Wiki: 10, not boostable) ends the talk there. Ours: the message and the
+   * end, as no recording shows a refusal. Otherwise the quest starts on the continue of "Sure, why not." (handleLine).
+   */
   function handleStartHook(event) {
     if (event.hook !== START_HOOK || !EFFIGY_NPC_IDS.has(event.npcId)) return;
     const { player } = event;
     if (stageOf(player) !== 0) return;
-    if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < CONSTRUCTION_REQUIREMENT) {
-      player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to start this quest.`);
-      return;
-    }
-    quest.setStage(player, STAGE.STARTED);
+    if (player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) >= CONSTRUCTION_REQUIREMENT) return;
+    player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to start this quest.`);
+    event.end = true;
   }
 
   /** Statement boxes the capture shows as message boxes (the rest of the page's messages are chat lines). */
@@ -871,8 +890,10 @@ module.exports = function registerTowerOfLifeQuest(api) {
   /** "But there's no way I'm giving any to you." sets tol_nofingers_asked (capture tick 679). */
   function noFingersAsked(request) {
     if (request.npcId !== NO_FINGERS_NPC_ID || !String(request.text ?? "").startsWith("But there's no way I'm giving any to you")) return;
-    setFlag(request.player, FLAG_NOFINGERS_ASKED);
-    sendVarbit(request.player, VARBIT_NOFINGERS, 1);
+    withLine(request, () => {
+      setFlag(request.player, FLAG_NOFINGERS_ASKED);
+      sendVarbit(request.player, VARBIT_NOFINGERS, 1);
+    });
   }
 
   function handleItemOnNpc(event) {

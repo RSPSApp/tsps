@@ -1,0 +1,117 @@
+// Run after `yarn build`: node --test tests/tower-of-life-recordings.test.cjs
+//
+// Tower of Life against the public recordings in docs/quests/tower-of-life/README.md ("Public recordings"). Ticks are
+// rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2's (revision 243, a normal world) where no other recording is named. Real packets, every plugin and the
+// real transcripts: what is compared is what the client is sent.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const NPC = { EFFIGY: 6154, BONAFIDO: 3587, BLACK_EYE: 3596, NO_FINGERS: 3597, GUNS: 3599 };
+const ITEM = { HARD_HAT: 10862, SHIRT: 10863, TROUSERS: 10864, BOOTS: 10865, BEER: 1917 };
+const YARD = [2649, 3230, 0];
+const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2;
+const NO_FINGERS_ASKED_VARBIT = 3376;
+const SAVED = { "quest.tower_of_life.stage-scale": 1 };
+const QUIZ_ANSWERS = ["Tea", "Whistle for attention", "Your legs are getting a bit cold", "Carry on, it'll fix itself"];
+
+before(async () => {
+  h.key = "tower_of_life";
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // no star goes to the world's save
+  await h.setup([[2649, 3225], [3038, 4376]], { definitions: true });
+});
+after(h.teardown);
+
+function builder(t, stage, { items = [], done = [], attributes = {}, dressed = false, construction = 50, at = YARD } = {}) {
+  const f = h.actor(t, { at, stage, items, done, attributes: { ...SAVED, ...attributes } });
+  const { Skill, Equipment, Item } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.CONSTRUCTION, construction);
+  if (dressed) {
+    const worn = [[Equipment.HEAD_SLOT, ITEM.HARD_HAT], [Equipment.BODY_SLOT, ITEM.SHIRT], [Equipment.LEG_SLOT, ITEM.TROUSERS], [Equipment.FEET_SLOT, ITEM.BOOTS]];
+    for (const [slot, id] of worn) f.player.getEquipment().setItem(slot, new Item(id, 1));
+  }
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  f.heads = {};
+  sender.sendInterfaceAnimation = (uid, animation) => { f.heads[uid] = animation; return animate(uid, animation); };
+  return f;
+}
+
+const beside = ([x, y, z]) => [x + 1, y, z];
+
+/** Plays the chat on to its end or `picks`': each box as { who, head, words, stage }, the stage as the box shows. */
+async function play(f, picks = []) {
+  const seen = [], queue = [...picks];
+  for (let i = 0, idle = 0; i < 200 && idle < 10; i++) {
+    const box = h.shown(f);
+    if (!box) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (box.who === "menu") {
+      if (!queue.length) break;
+      await h.choose(f, queue.shift());
+      continue;
+    }
+    const group = box.who === "PLAYER" ? PLAYER_BOX : NPC_BOX;
+    seen.push({ who: box.who, head: f.heads[(group << 16) | HEAD_CHILD], words: box.text, stage: h.stage(f) });
+    await h.continueLine(f);
+  }
+  return seen;
+}
+
+async function talk(f, id, picks) {
+  await h.talk(f, h.spawn(f, id, beside([f.player.getLocation().getX(), f.player.getLocation().getY(), 0])));
+  return play(f, picks);
+}
+
+/** The words of the last box before the stage moves and of the box it moves with. */
+function moved(seen, to) {
+  const at = seen.findIndex((box) => box.stage === to);
+  return [seen[at - 1]?.words, seen[at]?.words];
+}
+const words = (seen) => seen.map((box) => box.words);
+
+test("the quest starts as \"Sure, why not.\" is continued (243-246)", async (t) => {
+  const f = builder(t, 0);
+  assert.deepEqual(moved(await talk(f, NPC.EFFIGY, ["Yes."]), 2), ["Sure, why not.", "That's fantastic! Oh, I'm so pleased."]);
+  assert.equal(f.messages.filter(({ text }) => /started a new quest/.test(text)).length, 1);
+});
+
+test("below 10 Construction, boosted or not, the start ends at the answer (Wiki)", async (t) => {
+  const f = builder(t, 0, { construction: 9 });
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.CONSTRUCTION, 12, false);
+  const seen = await talk(f, NPC.EFFIGY, ["Yes."]);
+  assert.equal(h.stage(f), 0);
+  assert.equal(words(seen).includes("Sure, why not."), false);
+  assert.ok(f.messages.some(({ text }) => text === "You need a Construction level of 10 to start this quest."));
+});
+
+test("leaving on \"Sure, why not.\" starts nothing", async (t) => {
+  const f = builder(t, 0);
+  await h.talk(f, h.spawn(f, NPC.EFFIGY, beside(YARD)));
+  for (let i = 0; i < 30 && h.shown(f)?.text !== "Sure, why not."; i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, "Yes.");
+    else await h.continueLine(f);
+  }
+  assert.equal(h.shown(f).text, "Sure, why not.");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 5);
+  assert.equal(h.stage(f), 0);
+});
+
+test("Bonafido's own lines move the quest on (342, 765)", async (t) => {
+  const seen = await talk(builder(t, 2), NPC.BONAFIDO);
+  assert.match(moved(seen, 4)[1], /^Okay\. Come to me kitted out like a builder/);
+  const quiz = await talk(builder(t, 4, { dressed: true }), NPC.BONAFIDO, QUIZ_ANSWERS);
+  assert.match(moved(quiz, 6)[1], /^Cosmic! I canna see no reason/);
+});
+
+test("'No fingers' is asked with his refusal, not as the talk starts (424)", async (t) => {
+  const f = builder(t, 4);
+  const asked = () => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === NO_FINGERS_ASKED_VARBIT && args[1] === 1).length;
+  await h.talk(f, h.spawn(f, NPC.NO_FINGERS, beside(YARD)));
+  while (!h.shown(f).text.startsWith("But there's no way")) {
+    assert.equal(asked(), 0, h.shown(f).text);
+    await h.continueLine(f);
+  }
+  assert.equal(asked(), 1);
+});

@@ -28,7 +28,7 @@
 module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const { Animation, HitDamage, HitMask, Location, ObjectIdentifiers, Skill } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
-  const { onTheWay } = require("../../world/Landing");
+  const { died, onTheWay } = require("../../world/Landing");
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { I, T, FLAG, NPC, STAGE_STARTED, STAGE_COMPLETE } = ctx;
 
@@ -64,6 +64,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const EXPLOSION_TILE = { x: 2659, y: 3685, z: 0 };
   const EXPLOSION_RANGE = 10;
   const DRUNK_SHAKE = [3, 0, 20, 2]; // cam_shake axis=3 random=0 amplitude=20 rate=2 (t3294)
+  const SEQ_PUT_INSIDE = 827; // the click on the pipe (rsprox.com b1a6e22d t2385)
   const CHATHAP3 = 569; // the player's pipe line (t5697)
 
   /** Ticks after the "As you wish" continue (1002236 t3285 / t5836). */
@@ -76,6 +77,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     sober: "You drink from your keg. You don't feel at all drunk.",
     won: "Congratulations! You have completed the Revellers' trial.",
     lit: "You light the string of the strange object. It starts to hiss slightly.",
+    putInside: "You put the lit strange object in the pipe.",
     bang: "You hear a loud bang from outside. It echoes through the drain.",
     switched: "You empty the keg and refill it with low alcohol beer.",
     exploded: "The strange object you lit earlier explodes in your inventory!",
@@ -370,12 +372,41 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     if (event.objectId !== PIPE || !ctx.inRellekka(event.player)) return false;
     const { player } = event;
     if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
+    // The message and the player's line (t5697); the bang waits for the keg switch.
+    placed(player, branch("8t8UoA"));
+    return true;
+  }
+
+  /**
+   * The pipe's own Put-inside (rsprox.com b1a6e22d t2384-2386, 1ceb8397 t2236-2238): the reach a tick after
+   * the player turns to it, then a tick later the object goes, with "in the pipe" for "into the pipe".
+   */
+  function putInside(event) {
+    const { player } = event;
+    if (event.objectId !== PIPE || !ctx.inRellekka(player) || !ctx.held(player, I.LIT_STRANGE_OBJECT)) return false;
+    const from = player.getLocation().clone();
+    const here = () => !died(player) && player.getLocation().equals(from);
+    ctx.later(player, 1, () => {
+      if (!here()) return;
+      player.performAnimation(new Animation(SEQ_PUT_INSIDE));
+      ctx.later(player, 1, () => {
+        if (!here() || !ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
+        placed(player, clickedBranch);
+      });
+    });
+    return true;
+  }
+
+  /** The lit object's branch, with the click's own message. */
+  function clickedBranch(steps) {
+    return branch("8t8UoA")(steps).map((step) => (step.type === "message" ? { ...step, text: MSG.putInside } : step));
+  }
+
+  function placed(player, steps) {
     ctx.take(player, I.LIT_STRANGE_OBJECT, 1);
     fuses.get(player)?.shift();
     ctx.setFlag(player, FLAG.FIRECRACKER);
-    // The message and the player's line (t5697); the bang waits for the keg switch.
-    ctx.play(player, MANNI_ID, V.distraction, branch("8t8UoA"));
-    return true;
+    ctx.play(player, MANNI_ID, V.distraction, steps);
   }
 
   /** Wiki: anything else in the pipe. An unlit strange object keeps "Nothing interesting happens.". */
@@ -557,6 +588,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   api.onItemOnItem("Tinderbox", "Strange object", lightStrangeObject);
   api.onItemOnItem("Keg of beer", "Low alcohol keg", kegOnKeg);
   api.onItemOnObject("Lit strange object", "Pipe", placeObject);
+  api.onObjectInteraction("Pipe", { "Put-inside": putInside });
   api.onItemOnObject(placeOther, { fallback: true });
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

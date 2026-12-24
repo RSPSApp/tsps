@@ -375,6 +375,45 @@ test("lighting the strange object, the pipe: message and line, no bang (t5690-56
   assert.equal(callsNamed(f, "sendAreaSound").length, 0, "no bang yet");
 });
 
+test("the pipe's own Put-inside: the reach, then \"in the pipe\" a tick later (rsprox.com b1a6e22d t2384-2386)", async (t) => {
+  const putInside = (f) => f.connection.dispatch([{ type: "object_option", id: ID.PIPE, x: PIPE_TILE[0], y: PIPE_TILE[1], clickType: 1 }]);
+  const reach = (f) => f.animations.find((a) => a.who === "player" && a.id === 827);
+  const f = actor(t, { state: 1, items: [ID.LIT], at: [2663, 3674, 0] });
+  await putInside(f);
+  for (let i = 0; i < 10 && !reach(f); i++) tick(f);
+  assert.ok(reach(f), "the player reaches in");
+  assert.equal(amount(f, ID.LIT), 1);
+  assert.deepEqual(f.messages, []);
+  tick(f);
+  assert.equal(f.tick, reach(f).tick + 1);
+  assert.equal(amount(f, ID.LIT), 0);
+  assert.ok(flag(f, FLAG.FIRECRACKER));
+  assert.deepEqual(f.messages.map((m) => m.text), ["You put the lit strange object in the pipe."]);
+  assert.ok(shown(f).text.startsWith("That is going to make a really loud bang when it goes off!"));
+
+  // Off the tile, by a step or a teleport, or dead before the second tick: the object stays, nothing is placed.
+  const ways = {
+    step: (g) => g.player.setLocation(new core.Location(2662, 3674, 0)),
+    teleport: (g) => g.player.moveTo(new core.Location(3222, 3218, 0)),
+    death: (g) => { g.player.setHitpoints(0); g.player.appendDeath(); },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    const g = actor(t, { state: 1, items: [ID.LIT], at: [2663, 3674, 0] });
+    await putInside(g);
+    for (let i = 0; i < 10 && !reach(g); i++) tick(g);
+    assert.ok(reach(g), way);
+    leave(g);
+    ticks(g, 2);
+    assert.ok(!flag(g, FLAG.FIRECRACKER), way);
+    assert.ok(!g.messages.some((m) => m.text.includes("in the pipe")), way);
+  }
+
+  const bare = actor(t, { state: 1, items: [ID.OBJECT], at: [2663, 3674, 0] });
+  await putInside(bare);
+  ticks(bare, 4);
+  assert.ok(!reach(bare), "nothing lit, nothing put inside");
+});
+
 test("anything else in the pipe gets the player's line (Wiki)", async (t) => {
   const f = actor(t, { items: [ID.TINDERBOX], at: [2662, 3675, 0] });
   await useOnPipe(f, ID.TINDERBOX);

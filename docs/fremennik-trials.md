@@ -121,7 +121,10 @@ the win), 1001364 (rev 241).
 - **Pipe** (viking_pipe_end_longhall 4162, t5697): the lit object gives "You put the lit strange
   object into the pipe." and the player's line (chathap3), with no bang. Wiki: anything else gets
   "I don't have anything I really want to put inside a smelly old drain pipe.". An unlit object gets
-  "Nothing interesting happens.".
+  "Nothing interesting happens.". The pipe's own Put-inside, with the lit object held: seq 827 a tick after
+  the player turns to it, and a tick later "You put the lit strange object in the pipe." and the same line
+  (rsprox.com b1a6e22d t2383-2386, 1ceb8397 t2235-2238). Ours: walking off before that keeps the object;
+  without a lit object it does nothing (no capture).
 - **The switch** (t5811-5813), 3711 on 3712 in either order, with the object in the pipe:
   - Same tick: "You hear a loud bang from outside. It echoes through the drain." and area sound 1487
     (range 10, at 2659,3685,0).

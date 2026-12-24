@@ -193,6 +193,10 @@ const CASES = [
     start: (f, id) => { use(f, id, "Rub"); pick(f, /./); },
   },
   {
+    name: "the sailors' amulet", give: (f) => charged(f, I.SAILORS_AMULET, "sailors-amulet:charges", 5),
+    start: (f, id) => use(f, id, "The Pandemonium", { worn: true }),
+  },
+  {
     name: "Xeric's talisman", give: (f) => charged(f, I.XERICS_TALISMAN, "xerics-talisman:charges", 5),
     start: (f, id) => { use(f, id, "Rub"); pick(f, /Lookout/); },
   },

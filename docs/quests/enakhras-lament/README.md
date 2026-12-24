@@ -63,6 +63,8 @@ prayer is on no public recording read.
 
 **The dark room** (varbit 278 with overlays 97, 98 and 96) deepens a level a tick from the doorway to level 3, 2, 2, 2, 1, 1 or 0 by how many braziers burn, one level less with a light source carried. The room is 3110-3121,9305-9310 (545344de 4015-4057, 7471478c 4961-5011, 83712eb7 2424-2465). The insects without a light or a burning brazier are the Wiki's; their timing is that of the server's other dark areas. The recordings also send the overlay again with each brazier that changes nothing; ours does not.
 
+**Lazim.** The offer is "Start the Enakhra's Lament quest?" with "Yes." and "No." (545344de 2733, 7471478c 3793); after "No." ours keeps the Wiki's words, which no recording shows. Asked where the statue's head is he says "Ah, it fell off when the statue dropped through the ceiling..." and gives it as the talk closes, with 1567 = 1 (7471478c 4411-4422). By way of the pedestal he says only the first line, and the head comes with that. A lost head comes back the same way, with the last of the Wiki's lines for it (no public recording shows it). A player without the four levels is told so after "Yes." and the talk ends; no recording shows that. 1566 rises as the player asks for the way on (3492, 4282) and 1618 on the way to the middle floor (3890, 4796).
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

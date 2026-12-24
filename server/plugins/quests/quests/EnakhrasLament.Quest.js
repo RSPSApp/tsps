@@ -86,6 +86,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const { died, aboard } = require("../../world/Landing.js");
 
   const PAGE = "Enakhra's Lament";
+  const START_YES = "Yes.";
+  const START_NO = "No.";
   /** The limb doors' cutscenes, the pedestal's and the last one, as recorded. */
   const doorScenes = createDoorScenes(api, { released: sceneReleased });
   const boneguards = createBoneguards(api, { onSpiritFreed: freeSpirit, onWon: winBoneguard, onAkthanakosFreed: freeAkthanakos });
@@ -105,6 +107,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ["3ytddX", "south-east"],
   ]);
   const PEDESTAL_CUTSCENE_ACTION = "jgyd4R";
+  /** "If the player never got the statue's head", in his talk about the pedestal. */
+  const PEDESTAL_ANSWER = "iNbY4_";
+  /** "If the player lost the statue's head", in the same talk. */
+  const PEDESTAL_ANSWER_LOST = "yiasHG";
   /** The second boneguard's answers the transcript joins to another's: where each carries on. */
   const JOINED_ANSWERS = new Map([["Ny920A", "Who's trapped you in this form?"], ["J-O8po", "Of course, I'll help you out."]]);
   const ENDING_CUTSCENE_ACTIONS = new Set(["qyIeWP", "Nbd15u"]);
@@ -188,6 +194,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
   const VARBIT_WHERE_IS_LAZIM = 1604;
   const VARBIT_RUBBLE_TAKEN = 8067;
+  const VARBIT_HEAD_HANDED = 1567;
   const VARBIT_BUSY = 12393;
   const VARBIT_ENAKHRA_FORM = 1605;
   const VARBIT_AKTHANAKOS_FORM = 1606;
@@ -226,6 +233,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_HEAD_MADE = "quest.enakhras_lament.head-made";
   const ATTR_WALL_TAKEN = "quest.enakhras_lament.wall-taken";
   const ATTR_RUBBLE_TAKEN = "quest.enakhras_lament.rubble-taken";
+  const ATTR_HEAD_HANDED = "quest.enakhras_lament.head-handed";
   const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
@@ -519,7 +527,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const fallScene = createFallScene(api, {
     ground: showHole, landed: landInTemple, arrival: TEMPLE_ARRIVAL_TILE, statue: STATUE_TILE,
   });
-  /** Lazim's last words on a head that is the one the player promised; he fits it himself as they are continued. */
+  /** Lazim's last words on the statue's head, which comes as they are continued. */
+  const HEAD_HANDOVERS = new Set(["Try not to lose it, adventurer.", "This time, try not to drop it."]);
+  /** And all he says of it by way of the pedestal: never handed over before, or lost. */
+  const HEAD_AT_PEDESTAL = ["Ah, it fell off when", "You didn't get far from here before you mislaid it."];
   const HEAD_APPROVALS = new Set([
     "Hmm. I don't think much of your artistic skills, adventurer, but it's a passable likeness.",
     "Hmm. You're not a particularly good sculptor, adventurer, but it's at least recognisable.",
@@ -577,6 +588,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** Transient food/brazier context per player, never persisted. */
   const pentynFood = new WeakMap();
   const brazierContext = new WeakMap();
+  /** Who Lazim is telling about the head by way of the pedestal, and by which of its answers: until his next line. */
+  const askedAtPedestal = new WeakMap();
   /** Who is asked whether to split a block. */
   const askedToSplit = new WeakSet();
 
@@ -655,6 +668,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK || attrNumber(player, ATTR_BODY_TOLD) > 0 ? 1 : 0],
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
+      [VARBIT_HEAD_HANDED, headHanded(player) ? 1 : 0],
       [VARBIT_BLOOD_ROOM, hasBit(player, BIT_BLOOD) ? 1 : 0],
       [VARBIT_ICE_ROOM, hasBit(player, BIT_ICE) ? 1 : 0],
       [VARBIT_SMOKE_ROOM, hasBit(player, BIT_SMOKE) ? 1 : 0],
@@ -682,7 +696,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_M_DOOR, (bitfield & BIT_M_DOOR) !== 0 ? 1 : 0],
       [VARBIT_R_DOOR, (bitfield & BIT_R_DOOR) !== 0 ? 1 : 0],
       [VARBIT_K_DOOR, (bitfield & BIT_K_DOOR) !== 0 ? 1 : 0],
-      [VARBIT_SEEN_PEDESTAL, stage >= STAGE_PEDESTAL_DONE ? 1 : 0],
+      [VARBIT_SEEN_PEDESTAL, stage >= STAGE_INNER_OPEN ? 1 : 0], // 3890 and 4796, on the way up
       [VARBIT_LARGEWALL_NEEDS_TRIMMING, (bitfield & BIT_WALL_PLACED) !== 0 ? 1 : 0],
       ...Object.entries(VARBIT_BOULDER_IDS).map(([key, id]) => [id, entrances(player) & ENTRANCE_BITS[key] ? 1 : 0]),
       // Must follow VARBIT_FALLEN_STATUE_MULTIVAR: the two varbits share varp 642 bits 16-17.
@@ -788,6 +802,20 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function headChoice(player) {
     return attrNumber(player, ATTR_HEAD_CHOICE);
+  }
+
+  const headHanded = (player) => attrNumber(player, ATTR_HEAD_HANDED) > 0 || hasBit(player, BIT_TRIED_HEAD);
+
+  /** Whether the statue's head, or the one carved from it, is nowhere on the player or in the bank. */
+  function wantsHead(player) {
+    return !hasOriginalHead(player) && !bankHasAny(player, ORIGINAL_HEAD_IDS) && !has(player, HEAD_CAVITY) && !bankHas(player, HEAD_CAVITY);
+  }
+
+  /** 7471478c 4422: Lazim's words, then the head as the talk closes. */
+  function handHead(player) {
+    if (quest.getStage(player) < STAGE_TEMPLE_BRIEFED || !wantsHead(player)) return;
+    const item = HEAD_ITEM_BY_CHOICE.get(headMade(player));
+    if (item !== undefined && give(player, item, 1)) setAttrNumber(player, ATTR_HEAD_HANDED, 1);
   }
 
   function headMade(player) {
@@ -940,7 +968,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         // The lost-limb variant is the only one with the four return conditions.
         if (hasLostLimb(player)) return "bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-losing-the-stone-limbs";
         if (hasAnyLimb(player)) return "bottom-floor-of-enakhra-s-temple-talking-to-lazim-while-holding-the-stone-limbs";
-        return "bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-getting-the-stone-head-once";
+        return headHanded(player)
+          ? "bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-getting-the-stone-head-once"
+          : "bottom-floor-of-enakhra-s-temple-talking-to-lazim-again";
       }
       // Variant selection can be interrupted before the briefing is seen. The
       // milestone is committed after its final line instead.
@@ -1051,14 +1081,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         return true;
       }
       // Where is the statue's head.
-      if (stepId === "jsyT6r" || stepId === "yiasHG") {
-        return !hasOriginalHead(player) && !bankHasAny(player, ORIGINAL_HEAD_IDS)
-          && !has(player, HEAD_CAVITY) && !bankHas(player, HEAD_CAVITY) && hasBit(player, BIT_TRIED_HEAD);
+      // The page's other two answers follow this one, and the head it gives must not call them up.
+      if ((stepId === PEDESTAL_ANSWER_LOST || stepId === "Nt6C09") && askedAtPedestal.get(player) === PEDESTAL_ANSWER) return false;
+      if (stepId === "jsyT6r" || stepId === PEDESTAL_ANSWER_LOST) {
+        const lost = wantsHead(player) && headHanded(player);
+        if (lost && stepId === PEDESTAL_ANSWER_LOST) askedAtPedestal.set(player, stepId);
+        return lost;
       }
       if (stepId === "GO2zrU" || stepId === "Nt6C09") return hasOriginalHead(player);
-      if (stepId === "iNbY4_") {
-        return !hasOriginalHead(player) && !bankHasAny(player, ORIGINAL_HEAD_IDS)
-          && !hasBit(player, BIT_TRIED_HEAD);
+      if (stepId === PEDESTAL_ANSWER) {
+        const owed = wantsHead(player) && !headHanded(player);
+        if (owed) askedAtPedestal.set(player, stepId);
+        return owed;
       }
       // Lost limbs (bottom floor).
       if (stepId === "JtVWqW") return recoverLimb(player, RIGHT_ARM, BIT_RIGHT_ARM);
@@ -1249,6 +1283,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     boneguards.heard(request);
   }
 
+  /** 545344de 2733 and 7471478c 3793: the offer is a question of its own, and the player's words follow the answer. */
+  function askToStart(menu) {
+    if (menu.npcId !== LAZIM_NPC_ID || quest.getStage(menu.player) !== STAGE_NOT_STARTED) return;
+    if (menu.options[0]?.text !== "Of course!" || menu.options.length !== 2) return;
+    menu.prompt = "Start the Enakhra's Lament quest?";
+    menu.options = menu.options.map((option, index) => ({ ...option, text: [START_YES, START_NO][index] }));
+  }
+
   function handleDialogueLine(request) {
     if (request?.npcId !== LAZIM_NPC_ID || typeof request.text !== "string") return;
     if (quest.getStage(request.player) === STAGE_IN_TEMPLE &&
@@ -1258,6 +1300,15 @@ module.exports = function registerEnakhrasLamentQuest(api) {
           quest.setStage(request.player, STAGE_TEMPLE_BRIEFED);
         }
       };
+    }
+    // Asked by way of the pedestal, one line is all he says, so the head comes with it.
+    const atPedestal = askedAtPedestal.has(request.player) && HEAD_AT_PEDESTAL.some((words) => request.text.startsWith(words));
+    if (!atPedestal) askedAtPedestal.delete(request.player);
+    if (HEAD_HANDOVERS.has(request.text) || atPedestal) {
+      request.after = () => handHead(request.player);
+    }
+    if (request.text === "How do I get further into the temple?") {
+      request.before = () => request.player.getPacketSender().sendVarbit(VARBIT_LAZIM_REALLYAMAGE, 1); // 3492 and 4282
     }
     if (request.text.startsWith("Well, then, bring me enough smaller blocks")) {
       request.after = () => setBit(request.player, BIT_BASE_TOLD); // 2765
@@ -1349,18 +1400,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (stepId === "61YBoM") return takeLimb(player, LEFT_LEG, BIT_LEFT_LEG);
     if (stepId === "osLsmW") return takeLimb(player, RIGHT_LEG, BIT_RIGHT_LEG);
 
-    if (option === "Of course!" || option === "Okay, I'll get on with it.") {
-      clearBit(player, BIT_DECLINED);
+    if (option === START_YES || option === "Okay, I'll get on with it.") {
       if (quest.getStage(player) === STAGE_NOT_STARTED) {
         if (missingSkillRequirements(player).length > 0) {
           notifySkillRequirements(player);
-          return;
+          return true; // the talk ends there
         }
         quest.setStage(player, STAGE_STARTED);
       }
+      clearBit(player, BIT_DECLINED);
       return;
     }
-    if (option === "I don't know, that sounds like a lot of work.") {
+    if (option === START_NO && quest.getStage(player) === STAGE_NOT_STARTED) {
       setBit(player, BIT_DECLINED);
       return;
     }
@@ -1390,16 +1441,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
           setAttrNumber(player, ATTR_HEAD_MADE, pick);
           advanceTo(player, STAGE_HEAD_MADE);
           return carveHeadFeedback(player, pick, said);
-        }
-      }
-      return;
-    }
-    if (option === "Do you know where the statue's head is?" && quest.getStage(player) >= STAGE_TEMPLE_BRIEFED) {
-      if (!hasOriginalHead(player) && !bankHasAny(player, ORIGINAL_HEAD_IDS)
-        && !has(player, HEAD_CAVITY) && !bankHas(player, HEAD_CAVITY)) {
-        const item = HEAD_ITEM_BY_CHOICE.get(headMade(player));
-        if (item !== undefined && give(player, item, 1)) {
-          player.sendMessage("Lazim hands you the statue's head.");
         }
       }
       return;
@@ -2315,6 +2356,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_MADE);
   api.persistAttribute(ATTR_WALL_TAKEN);
   api.persistAttribute(ATTR_RUBBLE_TAKEN, 0);
+  api.persistAttribute(ATTR_HEAD_HANDED, 0);
   api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
@@ -2333,6 +2375,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:menu", askToStart);
   api.onCustomEvent("npc-dialogue:line", handleBoneguardLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

@@ -539,7 +539,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.variant(N.LAZIM), 'starting-out-talking-to-lazim');
 
   // Start.
-  h.choice(N.LAZIM, 'Of course!');
+  h.choice(N.LAZIM, 'Yes.');
   assert.equal(h.quest.getStage(h.player), 1);
 
   // 32 kg base in batches, chisel, place.
@@ -796,7 +796,7 @@ test('banked statue limb is not re-granted as lost', () => {
   h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_RIGHT_ARM) }];
   assert.equal(
     h.variant(N.LAZIM),
-    'bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-getting-the-stone-head-once',
+    'bottom-floor-of-enakhra-s-temple-talking-to-lazim-again',
     'a banked limb is not the lost-limb variant',
   );
   assert.equal(h.condition('JtVWqW', N.LAZIM), false);
@@ -839,11 +839,11 @@ test('banked stone head is not duplicated by Lazim, but a genuinely lost head is
   h.inventory.delete(I.STONE_HEAD);
   h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_HEAD) }];
   assert.equal(h.condition('jsyT6r', N.LAZIM), false, 'a banked head is not lost');
-  h.choice(N.LAZIM, "Do you know where the statue's head is?");
+  h.line(N.LAZIM, 'This time, try not to drop it.');
   assert.equal(h.inventory.get(I.STONE_HEAD) ?? 0, 0, 'no duplicate from the bank case');
   h.player.getBanks = () => [];
   assert.equal(h.condition('jsyT6r', N.LAZIM), true);
-  h.choice(N.LAZIM, "Do you know where the statue's head is?");
+  h.line(N.LAZIM, 'This time, try not to drop it.');
   assert.equal(h.inventory.get(I.STONE_HEAD), 1);
 });
 

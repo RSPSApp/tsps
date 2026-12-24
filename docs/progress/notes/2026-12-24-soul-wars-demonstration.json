@@ -1,5 +1,5 @@
 {
   "item": "Minigames/Soul Wars",
-  "note": "2026-12-24, branch fix/soul-wars-demonstration-stuck: in Nomad's demonstration the player is seen, and can walk, as soon as each teleport lands and after the fall. The poses the client went on showing now end on the ticks of rsprox recording 3277. Verified by server/tests/soul-wars.test.cjs and in the web client, before and after. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/minigames/soulwars/Tutorial.SoulWars.js", "server/tests/soul-wars.test.cjs"]
+  "note": "2026-12-24, branch fix/soul-wars-demonstration-stuck: in Nomad's demonstration the player is seen, and can walk, as soon as each teleport lands and after the fall. The poses the client went on showing now end on the ticks of rsprox recording 3277, and nothing clicked on the same tick can take that end's place. Verified by server/tests/soul-wars.test.cjs and soul-wars-demonstration-clicks.test.cjs, and in the web client, before and after. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/minigames/soulwars/Tutorial.SoulWars.js", "server/tests/soul-wars.test.cjs", "server/tests/soul-wars-demonstration-clicks.test.cjs"]
 }

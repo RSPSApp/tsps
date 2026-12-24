@@ -262,9 +262,12 @@ function animate(mobile, id, delay = 0) {
  * Ends what the player is playing. The tele-other (1816), the teleport cast (714) and the death
  * (836) hold their last frame for 40 seconds, 23 seconds and over 6 minutes: until this, the client
  * shows the player folded away (or dead) and withholds their every step, wherever they are moved.
+ * High priority, so nothing the player does on the same tick replaces it: the client would ignore a
+ * bone's burying (827) under the held pose, and go on showing that.
  */
 function endPose(player) {
-  animate(player, -1);
+  const { Animation, Priority } = Common.core;
+  player.performAnimation(new Animation(-1, Priority.HIGH));
 }
 
 function graphic(mobile, id, delay = 0, height = 0) {
@@ -667,12 +670,11 @@ function angryTalk(player, npc) {
         camera(player, "move", [2095, 5975], 475, RATE(1, 20));
         camera(player, "look", [2095, 5982], 225, RATE(1, 20));
       });
-      // Recorded [318]: out of sight until now, while the camera is on the avatar.
-      later(player, 19, () => {
-        player.moveTo(state.area.at(tut().redBaseWalk));
-        endPose(player);
+      later(player, 19, () => player.moveTo(state.area.at(tut().redBaseWalk))); // recorded [317]
+      later(player, 20, () => {
+        endPose(player); // recorded [318]: out of sight until now, while the camera is on the avatar
+        hintNomad(player, 13);
       });
-      later(player, 20, () => hintNomad(player, 13));
       later(player, 25, () => {
         sender(player).sendCameraReset();
         openHud(player);

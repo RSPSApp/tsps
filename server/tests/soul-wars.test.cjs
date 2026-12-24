@@ -1055,11 +1055,11 @@ test("tutorial: the Nomad's teleport animation ends on arrival (234/03277 [100])
 test('tutorial: the teleport to the red base ends beside the Nomad there (234/03277 [318]), not before the look at the avatar', () => {
   const p = atRedBase();
   talkThrough(p);
-  ticks(18);
+  ticks(19);
   assert.equal(step(p), 13);
+  assert.deepEqual(Tutorial.states.get(p).area.templateOf(p.getLocation()), T().redBaseWalk, '[317]');
   assert.equal(heldPose(p), 714, 'out of sight while the camera is on the avatar');
   ticks(1);
-  assert.deepEqual(Tutorial.states.get(p).area.templateOf(p.getLocation()), T().redBaseWalk);
   assert.equal(heldPose(p), -1);
 });
 

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-24, branch fix/quests-twilights-promise: varp 447 (follower_npc) names Azali while following the player to the fountain and goes back to -1 when the escort ends (rsprox 242/900261, 243/971058). Not checked in game; the clearing has no test. Verified by server/tests/qh728-q121.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TwilightPromise.Quest.js",
+    "server/tests/qh728-q121.test.cjs"
+  ]
+}

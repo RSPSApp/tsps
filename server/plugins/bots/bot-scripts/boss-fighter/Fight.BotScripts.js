@@ -36,6 +36,8 @@ const SLAYER_TOO_LOW = "You need a higher Slayer level to know how to wound this
 const CANNOT_HURT = "its Slayer level is too low for this boss";
 /** A lair whose boss comes up once each time the player goes in (`oneKill`). */
 const KILLED = "it is dead for this visit";
+/** A spell cast at a minion gets this long to land. */
+const SPELL_TICKS = 5;
 const UNDER_ATTACK = "I'm already under attack.";
 const BAG_SLOTS = 28;
 
@@ -340,12 +342,13 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const pruning = boss.minionWeapon && minions.length > 0 && !visit.leaving;
   if (pruning ? wieldFor(sdk, boss.minionWeapon) : Supplies.wearAgain(sdk, state.worn)) return;
 
-  const step = Cues.dodgeTile(visit.memory, boss, {
-    tick, me, corner: main, reach,
-    blocked: (tile) => queries.tileBlocked(read.self(), tile),
-  });
+  const blocked = (tile) => queries.tileBlocked(read.self(), tile);
+  const striding = Cues.mustKeepMoving(visit.memory, tick);
+  const step = striding
+    ? Cues.strideTile(visit.memory, boss, { tick, me, corner: main, blocked })
+    : Cues.dodgeTile(visit.memory, boss, { tick, me, corner: main, reach, blocked });
   if (step) {
-    write.walk(step.x, step.y, true);
+    write.walk(step.x, step.y, !striding);
     return;
   }
 
@@ -367,6 +370,15 @@ function turn(ctx, onMap, skill, random = Math.random) {
   }
   const target = holder(sdk, visit, main, attackers) ?? minions.sort((a, b) => a.distance - b.distance)[0] ?? main;
   if (looting && !minions.length) return;
+  if (boss.minionSpell && minions.length && queries.canCast(read.self(), boss.minionSpell)) {
+    if (clickDue(visit, "spell", tick, SPELL_TICKS)) write.spellOnNpc(minions[0].index, boss.minionSpell);
+    return;
+  }
+  if (target === main && main && Cues.isImmune(visit.memory, tick)) {
+    // A click on its own tile stops the swings.
+    if (me.targetIndex === main.index) write.walk(me.x, me.y, true);
+    return;
+  }
   if (target && boss.arena && !within(boss.arena, me)) {
     clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
   } else if (!target) {

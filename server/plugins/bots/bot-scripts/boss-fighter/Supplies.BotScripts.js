@@ -15,7 +15,7 @@ const BOOSTS = Object.freeze({
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
 /** Drinks a boost again once the level is this close to the unboosted one. */
 const BOOST_LEFT = 3;
-const CURES = Object.freeze(["Antipoison", "Superantipoison", "Antidote+", "Antidote++", "Sanfew serum"]);
+const CURES = Object.freeze(["Extended anti-venom+", "Anti-venom+", "Anti-venom", "Antipoison", "Superantipoison", "Antidote+", "Antidote++", "Sanfew serum"]);
 /** Dragonfire potions and how many ticks a dose lasts (Wiki), the strongest first. */
 const ANTIFIRES = Object.freeze([["Extended super antifire", 600], ["Super antifire", 300], ["Super antifire potion", 300], ["Extended antifire", 1200], ["Antifire potion", 600]]);
 const ANTIFIRE_MARGIN = 10;

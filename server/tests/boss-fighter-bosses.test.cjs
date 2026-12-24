@@ -12,6 +12,7 @@ const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.s
 
 // Where the fight starts, and the NPC id of a boss that npc-spawns.json places (a lair of its own spawns its own).
 const FIGHTS = {
+  vorkath: { at: [2272, 4052] },
   "shellbane-gryphon": { at: [3176, 2476] },
   scurrius: { at: [3277, 9870] },
   "chaos-fanatic": { at: [2979, 3826], boss: 6619 },
@@ -61,6 +62,7 @@ async function twoTrips(t, id, { at, minFood, maxTicks = 4000, passes = [], skil
     },
   });
   assert.equal(run.reached, true, run.why);
+  assert.deepEqual(run.logs.map(String).filter((line) => /ran short/.test(line)), [], "the kit's bank restocks everything it packs");
   return food;
 }
 
@@ -177,6 +179,11 @@ test("Skotizo: a dark totem a kill, straight back in while it has one, then home
 
 test("a whole trip: from the Great Conch's bank into the Shellbane gryphon's cave, home and back", async (t) => {
   const food = await twoTrips(t, "shellbane-gryphon", { at: [3182, 2418], minFood: 16 });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from Seers' Village by boat to Vorkath, poked awake kill after kill, home and back", async (t) => {
+  const food = await twoTrips(t, "vorkath", { at: [2725, 3493], minFood: 13, maxTicks: 6000 });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

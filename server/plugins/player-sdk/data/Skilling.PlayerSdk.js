@@ -34,11 +34,12 @@ class QueriesDataSkilling {
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
    * `{ minions, minionWeapon?, healers?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, entrance?, exit?, arena?, calledBy?, wokenBy?, haunts?, healing?, quest? }`. `projectiles` and
-   * `fallingGraphics` are by id: the `style` to protect from, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
+   * `fallingGraphics` are by id: the `style` to protect from, `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
    * whoever stands on them. `fromAfar`: the style it uses on a player
    * out of its melee reach. `oneKill`: it comes up once each time the player goes in. `animations` are the boss's wind-ups by id: a `style`, or the `shape` of what it hits (`front`: the tiles
-   * before it, `dash`: `length` tiles it runs over), and `landsAfter`. `entrance` and `exit` are the objects and options to click. `centre` is where to wait for a boss that is out
+   * before it, `dash`: `length` tiles it runs over), or `keepMoving` for as many ticks (a volley at wherever the player stands), and `landsAfter`. `minionSpell` is the
+   * spell that kills its minions. `entrance` and `exit` are the objects and options to click. `centre` is where to wait for a boss that is out
    * of sight. `arena` is the part of the lair the boss
    * is fought in, with the object that is the way in and out of it; `calledBy` the object that brings the boss back after a kill;
    * `minionWeapon` the kind of weapon only which kills the minions; `wokenBy` the NPCs (ids, in order) to use

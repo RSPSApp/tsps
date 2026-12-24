@@ -1,0 +1,16 @@
+{
+  "id": "vorkath",
+  "name": "Vorkath",
+  "npc": "Vorkath",
+  "restingStyle": "magic",
+  "safeHitpoints": 50,
+  "bank": {
+    "x": 2725,
+    "y": 3493,
+    "z": 0
+  },
+  "alwaysLoot": [
+    "Superior dragon bones",
+    "Blue dragonhide"
+  ]
+}

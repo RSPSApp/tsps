@@ -2275,6 +2275,259 @@
                 "Swordfish"
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "vorkath",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Dragon hunter lance",
+                "Dragonfire shield",
+                "Salve amulet(ei)",
+                "Barrows gloves"
+              ],
+              "skills": {
+                "magic": 99
+              },
+              "inventory": [
+                [
+                  "Earth rune",
+                  200
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                "Extended super antifire(4)",
+                "Anti-venom+(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Extended super antifire(4)",
+                  100
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Earth rune",
+                  5000
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Chaos rune",
+                  2500
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "vorkath",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Dragon hunter lance",
+                "Anti-dragon shield",
+                "Salve amulet(ei)"
+              ],
+              "skills": {
+                "magic": 70
+              },
+              "inventory": [
+                [
+                  "Earth rune",
+                  200
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                "Extended super antifire(4)",
+                "Anti-venom+(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Extended super antifire(4)",
+                  100
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Earth rune",
+                  5000
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Chaos rune",
+                  2500
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "vorkath",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Dragon scimitar",
+                "Anti-dragon shield",
+                "Salve amulet (e)"
+              ],
+              "skills": {
+                "magic": 60
+              },
+              "inventory": [
+                [
+                  "Earth rune",
+                  200
+                ],
+                [
+                  "Air rune",
+                  200
+                ],
+                [
+                  "Chaos rune",
+                  100
+                ],
+                "Antifire potion(4)",
+                "Anti-venom+(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Extended super antifire(4)",
+                  100
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Antifire potion(4)",
+                  100
+                ],
+                [
+                  "Earth rune",
+                  5000
+                ],
+                [
+                  "Air rune",
+                  5000
+                ],
+                [
+                  "Chaos rune",
+                  2500
+                ]
+              ]
+            }
           }
         ]
       }

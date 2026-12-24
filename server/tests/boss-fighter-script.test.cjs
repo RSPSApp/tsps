@@ -137,6 +137,33 @@ test("cues: a pool on the floor hurts at once: stepped out of, and never stepped
   assert.equal(Cues.landsOnIn(memory, me, 101), null, "gone with the pool");
 });
 
+test("cues: a volley after its wind-up: never standing still, never into a pool, and noticed late at worst", () => {
+  const boss = { ...scurrius, size: 3, floor: { minX: 0, maxX: 9, minY: 0, maxY: 9 }, animations: { 5: { keepMoving: 20, landsAfter: 3 } } };
+  const memory = Cues.newMemory();
+  const bodies = [{ index: 7, animation: 5, animationTick: 100, x: 5, y: 5 }];
+  Cues.remember(memory, boss, { ...seen(100), bodies, pools: [{ x: 1, y: 2 }] }, { reactionTicks: [2, 2], mistakePercent: 100 }, () => 0);
+  assert.deepEqual([101, 102, 119, 120].map((tick) => Cues.mustKeepMoving(memory, tick)), [false, true, true, false]);
+  // The click counts a tick after it is made, as on a live server.
+  let me = { x: 2, y: 2, z: 0 };
+  let going = null;
+  const towards = (from, to) => ({ x: from.x + Math.sign(to.x - from.x), y: from.y + Math.sign(to.y - from.y), z: 0 });
+  for (let tick = 102; tick < 120; tick++) {
+    const clicked = Cues.strideTile(memory, boss, { tick, me, corner: { x: 5, y: 5 }, blocked: () => false });
+    const next = going ? towards(me, going) : me;
+    if (going) assert.notDeepEqual([next.x, next.y], [me.x, me.y], `stood still at ${tick}`);
+    assert.notDeepEqual([next.x, next.y], [1, 2]);
+    me = next;
+    going = clicked;
+  }
+});
+
+test("cues: a shot that begins an immune phase: known until it ends", () => {
+  const boss = { ...scurrius, projectiles: { 9: { immuneFor: 7 } } };
+  const memory = Cues.newMemory();
+  Cues.remember(memory, boss, { ...seen(100), projectiles: [{ id: 9, tick: 100, target: { index: 1 }, speed: 60 }] }, SHARP, never);
+  assert.deepEqual([100, 106, 107].map((tick) => Cues.isImmune(memory, tick)), [true, true, false]);
+});
+
 test("leaving: a boss up again at full health is no reason to stay", () => {
   const low = { looting: false, hurt: false, food: 1, minFood: 4, enoughKills: false };
   assert.equal(reasonToLeave({ ...low, fighting: true }), null);

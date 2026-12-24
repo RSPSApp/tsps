@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-  return { seen: new Map(), attacks: [], falling: [], pools: new Set() };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null };
 }
 
 /** One roll per cue: the tick it is noticed on, or Infinity for one the player misses. */
@@ -98,6 +98,9 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
       }
       continue;
     }
+    if (attack?.immuneFor && aimedAt(projectile, myIndex) && firstSight(`i${projectile.id}@${projectile.tick}`)) {
+      memory.immune = { from: tick + randomBetween(skill.reactionTicks, random), until: projectile.tick + attack.immuneFor };
+    }
     if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}`)) continue;
     memory.attacks.push({ style: attack.style, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, skill, random) });
   }
@@ -109,7 +112,10 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   for (const body of bodies) {
     const windUp = boss.animations?.[body.animation];
     if (!windUp || tick - body.animationTick > windUp.landsAfter || !firstSight(`a${body.index}:${body.animation}@${body.animationTick}`)) continue;
-    if (windUp.style) {
+    if (windUp.keepMoving) {
+      // Nobody misses a volley: at worst it is noticed late.
+      memory.moving = { from: tick + randomBetween(skill.reactionTicks, random), until: body.animationTick + windUp.keepMoving };
+    } else if (windUp.style) {
       memory.attacks.push({ style: windUp.style, landsAt: body.animationTick + windUp.landsAfter, noticedAt: noticedAt(tick, skill, random) });
     } else {
       falls(body.animationTick, windUp.landsAfter, SHAPES[windUp.shape]({ corner: body, size: boss.size, target: me, length: windUp.length }));
@@ -160,6 +166,48 @@ function inReach(tile, corner, size, reach) {
   return tiles >= 1 && tiles <= reach && (reach > 1 || dx + dy === 1);
 }
 
+/** Whether a volley aimed at where the player stands is on: standing still for a tick is being hit. */
+const mustKeepMoving = (memory, tick) => !!memory.moving && tick >= memory.moving.from && tick < memory.moving.until;
+
+/** Whether the boss is known to take no damage now: a blow at it would only delay the next one that counts. */
+const isImmune = (memory, tick) => !!memory.immune && tick >= memory.immune.from && tick < memory.immune.until;
+
+const NEIGHBOURS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))).filter(({ dx, dy }) => dx || dy);
+
+/** Tiles of one leg of a walk that must not stop, and how near its end the next leg is clicked: a click takes a tick or two to count. */
+const STRIDE_TILES = 4;
+const STRIDE_AHEAD = 2;
+
+/**
+ * Where to walk while standing still hurts: the end of a straight leg clear of pools and landings, with the most ways on
+ * from it. The leg under way is kept until its end is near.
+ */
+function strideTile(memory, boss, { tick, me, corner, blocked }) {
+  const open = (x, y) => {
+    const tile = { x, y, z: me.z };
+    return x >= boss.floor.minX && x <= boss.floor.maxX && y >= boss.floor.minY && y <= boss.floor.maxY
+      && landsOnIn(memory, tile, tick) === null && !(corner && distanceTo(tile, corner, boss.size).tiles === 0) && !blocked(tile);
+  };
+  const leg = memory.moving.leg;
+  if (leg && open(leg.x, leg.y) && Math.max(Math.abs(leg.x - me.x), Math.abs(leg.y - me.y)) > STRIDE_AHEAD) return leg;
+  let best = null;
+  for (const { dx, dy } of NEIGHBOURS) {
+    let length = 0;
+    while (length < STRIDE_TILES && open(me.x + dx * (length + 1), me.y + dy * (length + 1))) length++;
+    if (!length) continue;
+    const [x, y] = [me.x + dx * length, me.y + dy * length];
+    const ways = NEIGHBOURS.filter((next) => open(x + next.dx, y + next.dy)).length;
+    // Turning straight back would stand still for a tick.
+    const back = memory.moving.way && dx === -memory.moving.way.dx && dy === -memory.moving.way.dy;
+    const score = length * 10 + ways - (back ? 25 : 0);
+    if (!best || score > best.score) best = { tile: { x, y, z: me.z }, way: { dx, dy }, score };
+  }
+  if (!best) return null;
+  memory.moving.leg = best.tile;
+  memory.moving.way = best.way;
+  return best.tile;
+}
+
 const MAX_STEP = 3;
 /** Out of reach of the boss, a dodge can wait until this many ticks before the landing. */
 const LAST_MOMENT_TICKS = 3;
@@ -187,4 +235,4 @@ function dodgeTile(memory, boss, { tick, me, corner, reach, blocked }) {
   return best.tile;
 }
 
-module.exports = { newMemory, remember, incomingStyle, landsOnIn, landsNear, dodgeTile, inReach, distanceTo, LAST_MOMENT_TICKS };
+module.exports = { newMemory, remember, incomingStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, inReach, distanceTo, LAST_MOMENT_TICKS };

@@ -119,13 +119,11 @@ function items() {
 
 /**
  * What the screen gets wrong on an ordinary world as well, so not this mode's: untradeable food, potions and phoenix
- * necklaces, which any death in the Wilderness destroys, and the fee of an unlocked Dizana's quiver, which a monster's
- * kill breaks there too.
+ * necklaces, which any death in the Wilderness destroys.
  */
-function wrongEverywhere(player, item, byPlayer) {
+function wrongEverywhere(player, item) {
   if (!core.Wilderness.isIn(player) || item.isPlayerTradeable()) return false;
-  const name = item.getDefinition().getName();
-  return Graves.isSupply(item.getId()) || name === "Phoenix necklace" || (!byPlayer && /Dizana's quiver/.test(name));
+  return Graves.isSupply(item.getId()) || item.getDefinition().getName() === "Phoenix necklace";
 }
 
 /**
@@ -161,7 +159,7 @@ for (const [name, at, byPlayer, options] of DEATHS) {
     const wrong = [];
     let compared = 0;
     for (const item of items()) {
-      if (wrongEverywhere(victim, item, byPlayer)) continue;
+      if (wrongEverywhere(victim, item)) continue;
       carry(victim, [item]);
       const [row] = screen(victim, byPlayer);
       carry(victim, [item]);

@@ -2,7 +2,8 @@
 
 /**
  * Which deaths make a grave, and what goes in it (Wiki: Grave, Death):
- * - a PvM death puts every lost item in the grave, untradeables included;
+ * - a PvM death puts every lost item in the grave, untradeables included, but for one its plugin leaves with its owner
+ *   (`gravestones:pvm-stays`: a broken Dizana's quiver up to level 20 Wilderness);
  * - a death to a player drops the tradeable items for the killer, and the untradeable ones that neither break nor come
  *   apart go "in a grave where the victim died", below and above level 20 Wilderness (Wiki: Items Kept on Death, "Player
  *   versus Player death"; a recording at revision 242 marks a Saradomin staff for the grave with both toggles on). It is
@@ -46,11 +47,16 @@ function makesGrave(player, killer) {
 /** Optional item scopes the preview to an unprotected copy; the owner gates PvP exceptions.
  * `gravestones:pvp-item` { player, item, makesGrave }: read-only content decision, no item mutation.
  * `byPlayer` false: ground where a death to no player costs what a player's kill does, without a grave.
- * Answers `tradeablesToFloor` too, for a death that makes a grave: a mode's rule that only untradeables go there.
+ * Answers a mode's rules too, for a death that makes a grave: `tradeablesToFloor`, only untradeables go there, and
+ * `everyUntradeable`, all of them do, so none stays with its owner (`pvm-stays`).
  */
 function queryMakesGrave(query) {
   query.makesGrave = !query.playerKill && makesGrave(query.player, null);
-  if (query.makesGrave) query.tradeablesToFloor = rulesFor(query.player, null).tradeablesToFloor === true;
+  if (query.makesGrave) {
+    const rules = rulesFor(query.player, null);
+    query.tradeablesToFloor = rules.tradeablesToFloor === true;
+    query.everyUntradeable = rules.untradeablesToGrave === true;
+  }
   if (!query.playerKill || !query.item || !makesGrave(query.player, null)) return;
   const { player, item } = query;
   if (item.isPlayerTradeable() || item.isLostOnDeath()) return;
@@ -153,6 +159,20 @@ function takePvpUntradeables(event) {
   return { lost, layout };
 }
 
+/**
+ * What goes to the grave of a death to no player: its untradeables, but for those `gravestones:pvm-stays` { player, item,
+ * wildernessLevel, stays } leaves with their owner. The Items Kept on Death screen asks it too, with the item still whole.
+ */
+function takePvmUntradeables({ player, untradeables }, rules) {
+  const wildernessLevel = Common.core().PlayerDeathTask.deathWildernessLevel(player, false);
+  const stays = rules.untradeablesToGrave === true ? [] : untradeables.filter((item) => {
+    const query = { player, item, wildernessLevel, stays: false };
+    Common.api().emitCustomEvent("gravestones:pvm-stays", query);
+    return query.stays === true;
+  });
+  return untradeables.splice(0, untradeables.length, ...stays).filter((item) => !stays.includes(item));
+}
+
 function takeDeathDrops(event) {
   const { player, killer, location } = event;
   const rules = rulesFor(player, killer);
@@ -171,7 +191,7 @@ function takeDeathDrops(event) {
   let layout = event.layout;
   let lost;
   if (usualPvp) ({ lost, layout } = takePvpUntradeables(event));
-  else lost = [...event.items.filter((item) => !toFloor.includes(item)), ...event.untradeables.splice(0)];
+  else lost = [...event.items.filter((item) => !toFloor.includes(item)), ...takePvmUntradeables(event, rules)];
   const toGrave = [];
   for (const item of lost) {
     const supply = Common.isSupply(item.getId());

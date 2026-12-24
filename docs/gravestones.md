@@ -28,7 +28,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
   - the `gravestone_<style>_<n>` multinpcs.
 
 ## Which deaths make a grave
-- **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
+- **PvM deaths** put every lost item in the grave, untradeables included, but for a broken Dizana's quiver up to level 20 Wilderness, which stays with its owner ([broken items](broken-items.md#which-items-and-the-costs); `gravestones:pvm-stays`). Before, untradeables outside the kept ones were always kept.
 - **A death to a player** drops the tradeable items for the killer and puts the untradeable ones that neither break nor come apart in the grave ([items kept on death](items-kept-on-death.md#a-players-kill-untradeables-in-the-grave)).
 - **No grave:** a death to a monster in the Revenant Caves, which counts as a PvP one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)), a death in Bounty Hunter's arena, Ultimate Ironmen's deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.

@@ -6,6 +6,8 @@
  *
  * - `gravestones:makes-grave` { player, playerKill } -> makesGrave: whether this death makes
  *   a grave (handled by Death.Gravestones); default false if the plugin is disabled.
+ * - `gravestones:pvm-stays` { player, item, wildernessLevel } -> stays: asked of other plugins, an untradeable that a
+ *   death to no player leaves with its owner (Death.Gravestones).
  * - `gravestones:state` { player } -> grave ({ items, fee, officeFee } or null), office
  *   (120 slots of { id, amount, fee } or null), coffer, style, metDeath, inTutorial, ironman.
  * - `world-map:markers` { player } -> grave: the { x, y, z } the world map marks (the grave's own

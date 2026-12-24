@@ -215,10 +215,10 @@ test("the elite Falador Diary adds about 1% runite, 2% adamantite and 1% mithril
   assert.notEqual(rolled(84, "runite", 0, true), "runite", "still 85 Mining for runite");
 });
 
-test("mining a vein asks for the elite Falador Diary: the same roll is adamantite with it and coal without", () => {
+test("a vein and the hopper ask for the elite Falador Diary: the same roll is adamantite with it and coal without", () => {
   const adamantite = Mine.ORES.find((ore) => ore.key === "adamantite");
   const draw = Mine.successChance(adamantite.low, adamantite.high, 99) + 0.01;
-  const mined = (complete) => {
+  const rolledWith = (complete, roll) => {
     const p = player(3730, 5669);
     const asked = [];
     const answer = (event) => {
@@ -231,16 +231,24 @@ test("mining a vein asks for the elite Falador Diary: the same roll is adamantit
     const real = Math.random;
     Math.random = () => draws.shift() ?? 0.9999;
     try {
-      Veins._test.awardPayDirt(p, {}, 0);
+      roll(p);
     } finally {
       Math.random = real;
       hooks.events["diary:is-complete"].splice(hooks.events["diary:is-complete"].indexOf(answer), 1);
     }
     assert.deepEqual(asked, [["falador", "elite"]], "only the elite tier");
-    return Mine.stateOf(p).held;
+    return Mine.stateOf(p);
   };
-  assert.deepEqual(mined(true), ["adamantite"]);
-  assert.deepEqual(mined(false), ["coal"]);
+  const mine = (p) => Veins._test.awardPayDirt(p, {}, 0);
+  assert.deepEqual(rolledWith(true, mine).held, ["adamantite"]);
+  assert.deepEqual(rolledWith(false, mine).held, ["coal"]);
+  // Pay-dirt that was never mined (a command's) is rolled as it goes in.
+  const deposit = (p) => {
+    p.inventory.add({ getId: () => Mine.PAY_DIRT, getAmount: () => 1 });
+    interact("Hopper", "Deposit", { player: p, objectId: Machine.HOPPER, location: { x: 3748, y: 5672, z: 0 } });
+  };
+  assert.deepEqual(rolledWith(true, deposit).machine, ["adamantite"]);
+  assert.deepEqual(rolledWith(false, deposit).machine, ["coal"]);
 });
 
 test("the live veins are spawned over the map's depleted ones", () => {

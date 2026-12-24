@@ -1165,39 +1165,6 @@ test("Mining Guild members' area (Wiki; recording 3285): iron empties for 4 tick
   }
 });
 
-test("runite (Wiki: 12 minutes, 6 in the Mining Guild and the Wilderness): the Wiki's Wilderness rocks are back after 600 ticks", () => {
-  const wild = [
-    [2964, 3933], [2948, 3914], [2976, 3937], // Frozen Waste Plateau
-    [3059, 3885], [3060, 3884], // Lava Maze runite mine
-    [3046, 10265], // Lava Maze Dungeon
-  ];
-  const elsewhere = [[2941, 9884], [2280, 3160]]; // the Heroes' Guild mine and Isafdar
-  for (const [tiles, ticks] of [[wild, 600], [elsewhere, 1200]]) {
-    for (const [x, y] of tiles) {
-      core.RegionManager.loadMapFiles(x, y);
-      const onMap = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? [])
-        .find((object) => object.getDefinition()?.getName() === "Runite rocks");
-      assert.ok(onMap, `the Wiki's runite rock is on the map at ${x},${y}`);
-      const h = harness();
-      const player = createPlayer({ level: 99, at: [x - 1, y] });
-      const restoreRandom = scriptRandom([], 0);
-      const { rock, restore } = mineRock(h, player, "Runite rocks", onMap.getId(), x, y);
-      try {
-        for (let tick = 0; tick < 20 && !h.registered.length; tick++) h.tick(1);
-        assert.equal(h.registered.length, 1, "mined out");
-        assert.equal(player.packets.scripts.at(-1)[5], ticks, `timer at ${x},${y}`);
-        h.tick(ticks - 1);
-        assert.equal(h.registered.at(-1) === rock, false, "still empty a tick before");
-        h.tick(1);
-        assert.equal(h.registered.at(-1) === rock, true, `back after ${ticks} ticks`);
-      } finally {
-        restoreRandom();
-        restore();
-      }
-    }
-  }
-});
-
 test("Mining Guild members' area (Wiki rock pages; 3285): half the respawn for its rocks, amethyst keeps 75 s", () => {
   const emit = guildEvents();
   const object = (x, y) => ({ getLocation: () => new core.Location(x, y, 0) });

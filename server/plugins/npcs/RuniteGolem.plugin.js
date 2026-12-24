@@ -5,7 +5,7 @@
  *
  * No capture shows a death or the rock: 1444 and 3886 have golem 6600 walking and leaving view, and NPC search
  * finds neither 6601 nor 7722. So all of this is the Wiki, and these are ours:
- * - One ore per rock, then it turns into the cache's no-ore form 7722 ("Rocks") for what is left of the minute.
+ * - One ore per rock (expert mining gloves, below, aside), then it turns into the cache's no-ore form 7722 ("Rocks") for what is left of the minute.
  *   Supported, not stated: the Wiki's 14 October 2026 change speaks of "successfully mining" and of receiving "at
  *   least one Runite Ore from a Runite Golem before it respawns", and the cache has that form.
  * - The chance per swing is the Runite rocks chart: the golem's Mining info gives only level 85 and 125 XP. That
@@ -63,8 +63,8 @@ function mineRock(event) {
 }
 
 /**
- * Wiki: "The player's Mining skill modifies melee accuracy and maximum hit ... base stats x (mining level / 90)", before
- * flat armour and not for ranged or magic. Ours: the current level, as the Guardians of the Chambers of Xeric count it.
+ * Wiki: "The player's Mining skill modifies melee accuracy and maximum hit", by approximately "base stats x (mining level /
+ * 90)", before flat armour and not for ranged or magic. Ours: the current level, as the Guardians of the Chambers of Xeric count it.
  */
 function byMiningLevel(entity, value) {
   const player = asPlayer(entity);

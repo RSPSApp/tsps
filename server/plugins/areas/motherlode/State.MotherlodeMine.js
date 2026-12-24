@@ -137,11 +137,18 @@ function space(state) {
  * The ores of `count` deposited pay-dirt: those rolled as it was mined, then a roll now for any
  * pay-dirt that came from elsewhere. Once none is carried, nothing is left held.
  */
-function takeHeld(player, state, count) {
+function takeHeld(player, state, count, elite = false) {
   const ores = state.held.splice(0, count);
-  while (ores.length < count) ores.push(rollOre(miningLevel(player)).key);
+  while (ores.length < count) ores.push(rollOre(miningLevel(player), Math.random, 1, elite).key);
   if (player.getInventory().getAmount(PAY_DIRT) === 0) state.held = [];
   return ores;
+}
+
+/** The elite Falador Diary, which adds to the better ores' chances. */
+function hasEliteDiary(api, player) {
+  const diary = { player, diary: "falador", tier: "elite", complete: false };
+  api?.emitCustomEvent?.("diary:is-complete", diary);
+  return diary.complete === true;
 }
 
 function miningLevel(player) {
@@ -166,5 +173,5 @@ module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
   isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
-  miningLevel, baseMiningLevel, syncVarbits,
+  miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits,
 };

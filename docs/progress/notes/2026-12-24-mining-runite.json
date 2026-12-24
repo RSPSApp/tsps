@@ -1,10 +1,9 @@
 {
   "item": "Skills/Mining",
-  "note": "2026-12-24, branch feat/mining-rates-and-runite: Runite rocks in the Wilderness are back after 6 minutes instead of 12, melee against a Runite Golem goes by Mining level / 90, and expert mining gloves let its rock be mined twice (all from the OSRS Wiki). Verified by server/tests/mining-parity.test.cjs and runite-golem.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch feat/mining-rates-and-runite: melee against a Runite Golem goes by about Mining level / 90, and expert mining gloves let its rock be mined twice (all from the OSRS Wiki). Verified by server/tests/runite-golem.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/Mining.plugin.js",
     "server/plugins/npcs/RuniteGolem.plugin.js",
-    "server/tests/mining-parity.test.cjs",
     "server/tests/runite-golem.test.cjs"
   ]
 }

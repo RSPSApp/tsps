@@ -60,7 +60,7 @@
  *    statue/council scenes remain transcript prose.
  */
 module.exports = function registerGiantDwarfQuest(api) {
-  const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, ItemOnGroundManager, Location, MagicSpellbook,
+  const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, Location, MagicSpellbook,
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
@@ -2156,7 +2156,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
-    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) {
+      joinBootsAfterPickup(player);
+      return;
+    }
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
@@ -2167,7 +2170,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOT_BEFORE_VARIANT);
       return;
     }
-    if (event.casting || (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM))) return;
+    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, DROMUND_NPC_ID, PAGE, SIMILAR_BOOT_VARIANT);
+      return;
+    }
+    if (event.casting) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2179,10 +2187,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (watching) event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, LEFT_BOOT_VARIANT);
       watchState.delete(player);
-      if (!watching && hasItem(player, RIGHT_BOOT_ITEM)) {
-        event.handled = true; // taken here, so that the pair is made with the boot in the pack
-        if (ItemOnGroundManager.transferToInventory(player, event.groundItem) > 0) joinBoots(player);
-      }
+      if (!watching) joinBootsAfterPickup(player);
       return;
     }
     // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
@@ -2205,6 +2210,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (!hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return;
     pairBoots(player);
     player.sendMessage("You now have the perfect pair of boots to bring to the sculptor's model!");
+  }
+
+  /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
+  function joinBootsAfterPickup(player) {
+    const { TaskManager, CountdownTask } = api.core;
+    TaskManager.submit(new CountdownTask({}, 1, () => joinBoots(player)));
   }
 
   /** Return a boot the telekinetic grab should not have awarded. */

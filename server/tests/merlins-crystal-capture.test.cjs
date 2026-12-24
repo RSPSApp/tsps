@@ -764,6 +764,7 @@ test("Excalibur used on the crystal from the bag shatters it (the Wiki's walkthr
   await useOnObject(f, LOC.CRYSTAL, [2767, 3493], I.EXCALIBUR);
   assert.ok(texts(f).includes("... and it shatters under the force of Excalibur!"), JSON.stringify(texts(f)));
   assert.equal(stage(f), S.FREED);
+  assert.deepEqual(f.animations.map((a) => a.id), [], "no swing: only Smash has one");
 });
 
 test("the crystal without the boon, without the sword, with a hammer (Wiki); after the quest 'already freed' (t2263)", async (t) => {

@@ -92,7 +92,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   about 32 ticks later. A box closed by a second drop (1001800 23238) leaves him there a while.
 - **The crystal (2052-2059):** Smash with Excalibur wielded (tick 2047): the two game messages, the swing (390)
   and sound 2656, the crystal gone (loc_del) and Merlin on its tile facing the player, his three
-  lines, the box, Merlin gone as it closes. After the quest the crystal is back: "You have already
+  lines, the box, Merlin gone as it closes. The sword used on the
+  crystal swings nothing (P1 1500, P2 1555, P3 11173, P4 11807). After the quest the crystal is back: "You have already
   freed Merlin from the giant crystal." (2263).
 - **The end (2093-2103):** 6 quest points, 1,000 Firemaking XP and the scroll: Excalibur at zoom
   400, placed at 78,128, with jingle 153 (P1 1549, P2 1607, P3 11212, P4 11844);

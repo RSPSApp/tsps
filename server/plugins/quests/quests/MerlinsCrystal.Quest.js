@@ -114,7 +114,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
 
   // --- Capture facts -------------------------------------------------------------------------------
   const SEQ_CLIMB_INTO_CRATE = 827; // human_pickupfloor, delay 10 (tick 926)
-  const SEQ_SMASH = 390; // human_sword_slash (tick 2053)
+  const SEQ_SMASH = 390; // human_sword_slash (tick 2053), only with Smash: the sword used on the crystal swings nothing
   const SOUND_SMASH = 2656; // mine
   const SOUND_LIGHT_CANDLE = 3226;
   const GFX_SMOKEPUFF = 86; // Morgan (height 124, ticks 1080, 1153) and Thrantax (height 0, tick 1948)
@@ -1206,7 +1206,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   /** "... and it shatters": the stage, the swing, the crystal gone and Merlin in its place, facing the player. */
   function shatterCrystal(player) {
     advanceTo(player, STAGE_MERLIN_FREED);
-    player.performAnimation(new Animation(SEQ_SMASH));
+    if (smashingWith.get(player) !== "use") player.performAnimation(new Animation(SEQ_SMASH));
     player.getPacketSender().sendSound(SOUND_SMASH, 0, 0);
     player.setPositionToFace(GIANT_CRYSTAL_TILE);
     hideCrystal(player);

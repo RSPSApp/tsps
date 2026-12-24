@@ -200,7 +200,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       openMemorial(player, object, BELOW_ISLAND);
       return true;
     }
-    if (at(location, ...STAR_MEMORIAL) && state.get(player, FIELD.COFFIN)) {
+    // Completion clears the star's varbit, and the memorial opens all the same (rsprox.net 370 ticks 2130-2135, 2597-2602).
+    if (at(location, ...STAR_MEMORIAL) && (state.get(player, FIELD.COFFIN) || state.stage(player) >= STAGE.COMPLETE)) {
       openMemorial(player, object, BELOW_STAR);
       return true;
     }

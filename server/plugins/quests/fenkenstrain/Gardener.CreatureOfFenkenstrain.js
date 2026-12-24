@@ -162,11 +162,11 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   // The shed (Doors.plugin opens it as a pass-through gate)
   // ------------------------------------------------------------------------------------------
 
-  /** The rusty key opens it once and goes into the lock (tick 1515); after that it opens freely (1524). */
+  /** The rusty key opens it once and goes into the lock (tick 1515); after that it opens freely (1524), after the quest too (rsprox.net 369 ticks 2619-2625, 3174-3177). */
   function shedDoor(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.SHED_DOOR) return;
-    const unlocked = state.get(player, FIELD.UNLOCKED_SHED);
+    const unlocked = state.stage(player) >= STAGE.COMPLETE || state.get(player, FIELD.UNLOCKED_SHED);
     if (!unlocked && !held(player, ITEM.SHED_KEY)) {
       event.handled = true;
       player.sendMessage("The door is locked.");

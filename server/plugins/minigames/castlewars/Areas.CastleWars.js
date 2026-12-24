@@ -110,6 +110,9 @@ function defineAreas() {
   }
 
   class CastleWarsGameArea extends core.Area {
+    /** The respawn room gives two minutes, and a door is hit every few ticks. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super(data.GAME_BOUNDS);
     }

@@ -614,6 +614,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SwampDecay` | SwampDecay | areas | yes | Mort Myre's swamp decay: every two minutes in the swamp, 1-3 damage unless a blessed sickle or the Rod of Ivandis wards it off. (members only) |
 | `TaskOnlySlayerRooms` | TaskOnlySlayerRooms | areas | yes | Stops anyone without the right Slayer task from attacking the kurasks, skeletal wyverns and metal dragons kept for tasks, with each room's guard warning them off. (members only) |
 | `TaverleyDungeon` | TaverleyDungeon | areas | yes | Taverley Dungeon's key doors, dusty key, animated suits of armour and Slieve's task-only black-dragon lair. (members only) |
+| `TempleOfLight` | TempleOfLight | areas | yes | The Temple of Light: the beam across its entrance walks players through. (members only) |
 | `TempleOfMarimbo` | TempleOfMarimbo | areas | yes | The Temple of Marimbo Dungeon's locked room: its bamboo door lets players who have completed the hard Western Provinces Diary in, and everyone out. (members only) |
 | `Trollheim` | Trollheim | areas | yes | Holds Trollheim's thrower trolls in place while they throw rocks at players passing below their ledge. (members only) |
 | `TutorialIsland` | TutorialIsland | areas | yes | The Tutorial Island onboarding for new players: guided steps, starter items and the route to Lumbridge. |
@@ -871,6 +872,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FerociousGloves` | FerociousGloves | items | yes | Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; the broken machinery by the Alchemical Hydra's door; and the leather's Inspect. (members only) |
 | `Fishbowl` | Fishbowl | items | yes | Fishbowls: seaweed on a bowl of water, Empty, and a pet fish's Talk-At, Play-With and Feed. (members only) |
 | `Food` | Food | items | yes | Eating: heals, boosts, drains and cures from data/food.json, with eat delays, multi-bite foods, combo foods and the food-eaten counter. |
+| `FoundBooks` | FoundBooks | items | yes | Search finds the books that lie in crates and on shelves: the Farming Guild's seven volumes of Gielinor's Flora, Ohn's diary in Zul-Andra and the Ballad of the Basilisk in Rellekka. (members only) |
 | `GhommalsHilts` | GhommalsHilts | items | yes | Ghommal's hilts and avernic defenders: Trollheim and Mor Ul Rek teleports with the tiers' daily limits, Destinations, the Combat Achievement tier check on wielding and combining, and combining with or dismantling from an Avernic defender. (members only) |
 | `GiantEggSac` | GiantEggSac | items | yes | Giant egg sac: cut open in a bank for 100 red spiders' eggs, Remove-eggs, Check-eggs and bank Empty. (members only) |
 | `GiantsoulAmulet` | GiantsoulAmulet | items | yes | Charges the giantsoul amulet with big bones and law runes and teleports to Bryophyta's, Obor's or the Royal Titans' lairs, one charge each. (members only) |
@@ -945,13 +947,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `RockCake` | RockCake | items | yes | Adds the Dwarven rock cake, which is never used up: Eat costs 1 Hitpoint and Guzzle costs 10% of current Hitpoints plus 1. (members only) |
 | `RottenPotato` | RottenPotato | items | yes | The Rotten potato, the moderators' testing item: stats, inventory, house, teleports, random events, rares and transmogrification, for owners and developers. |
 | `RunePouch` | RunePouch | items | yes | Adds the rune pouch and divine rune pouch: storing up to 16,000 of three or four rune types, the interface, bank deposits, loadouts and the Rune-picking setting. (members only) |
-| `SailorsAmulet` | SailorsAmulet | items | yes | Charges the sailors' amulet with law and water runes, ten charges for one law and ten water runes, up to 10,000, and Check shows its charges. (members only) |
+| `SailorsAmulet` | SailorsAmulet | items | yes | Charges the sailors' amulet with law and water runes, ten charges for one law and ten water runes, up to 10,000, Check shows its charges, and Teleport spends one to go to The Pandemonium or a dock whose Sailors' Marker the player has inspected. (members only) |
 | `Salamanders` | Salamanders | items | yes | Adds the salamander weapons, whose Scorch, Flare and Blaze styles burn one tar per attack and give Blaze a magic maximum hit by creature. (members only) |
 | `SalveAmulet` | SalveAmulet | items | yes | Salve amulet scroll imbuing and returning the scroll on uncharge. (members only) |
 | `SanguinestiStaff` | SanguinestiStaff | items | yes | Adds the Sanguinesti staff: its built-in spell with its projectile and graphics, blood rune charging, uncharging and the chance to heal the caster. (members only) |
 | `SaradominsBlessedSword` | SaradominsBlessedSword | items | yes | Saradomin's blessed sword: made from Saradomin's tear and a Saradomin sword, 10,000 charges (one per attack), Check, Revert, and the tear back when it runs out or is lost on death. (members only) |
 | `ScalyBlueDragonhide` | ScalyBlueDragonhide | items | yes | Scaly blue dragonhide: a knife on it in a bank scrapes 50 noted blue dragon scales. (members only) |
-| `ScrollOfImbuing` | ScrollOfImbuing | items | yes | Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge giving the scroll back. (members only) |
+| `ScrollOfImbuing` | ScrollOfImbuing | items | yes | Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge on every imbued item, giving back its points, Zeal Tokens or scroll. (members only) |
 | `ScytheOfVitur` | ScytheOfVitur | items | yes | Adds the Scythe of Vitur's multi-hit sweeps on large targets, charging at the Theatre of Blood vyre well, and reverting to uncharged. (members only) |
 | `SeekingArrows` | SeekingArrows | items | yes | Makes successful bow hits with seeking arrows deal at least three damage. (members only) |
 | `SerpentineHelm` | SerpentineHelm | items | yes | Charges the serpentine helm with Zulrah's scales for poison and venom immunity and a chance to envenom targets, spending scales in combat. (members only) |

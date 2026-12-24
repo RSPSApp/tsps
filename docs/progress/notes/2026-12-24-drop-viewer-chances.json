@@ -1,9 +1,0 @@
-{
-  "item": "Economy, trading & banking/Loot tables",
-  "note": "2026-12-24, branch fix/drop-viewer-chances: a Suqah gives its main drops on every kill unless its player is after the special tiara, whose roll took half of them before. The drop viewer lists the gem table's talisman, with the mega-rare slot until Legends' Quest is done, and says how often a herb table is rolled. Verified by server/tests/drop-viewer-chances.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/NpcDrops.plugin.js",
-    "server/plugins/interface/monsterexamine/Drops.MonsterExamine.js",
-    "server/tests/drop-viewer-chances.test.cjs"
-  ]
-}

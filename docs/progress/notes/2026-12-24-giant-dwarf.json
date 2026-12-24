@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Giant Dwarf",
-  "note": "2026-12-24, branch fix/quests-giant-dwarf: the left and right boot become the exquisite boots when the second is picked up (Wiki), a company counts as the player's once joined, the director invites only a player he would accept, and he names the metal of the bars once. Remaining: the limits listed for this item before. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/GiantDwarf.Quest.js",
-    "server/tests/remaining-varrock-keldagrim-parity.test.cjs"
-  ]
-}

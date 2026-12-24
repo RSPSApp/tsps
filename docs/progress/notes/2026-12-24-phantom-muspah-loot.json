@@ -1,9 +1,0 @@
-{
-  "item": "Bosses/Phantom Muspah",
-  "note": "2026-12-24, branch fix/phantom-muspah-loot: a kill gives exactly one of ancient essence, frozen cache, ancient icon and Venator shard, then two rolls on the secondary table, with the three supplies (2/9) in place of one of them, as the Wiki says and recorded kills show (rsprox 227/01767, 235/03329). Each was a roll of its own, over one secondary roll. Verified by server/tests/phantom-muspah-loot.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/NpcDrops.plugin.js",
-    "server/plugins/bosses/phantommuspah/Loot.PhantomMuspah.js",
-    "server/tests/phantom-muspah-loot.test.cjs"
-  ]
-}

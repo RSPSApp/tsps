@@ -234,6 +234,14 @@ test('remains need wood good enough (Riyl: willow or better), and the quest step
   assert.equal(early.messages.at(-1), Common.message('needQuest'));
 });
 
+test('Build without pyre logs says so and leaves the pyre empty (rsprox.com b5bbd1948aff454991da6dec76adf5d9 t18867)', () => {
+  Pyres.pyres.clear();
+  const p = burner();
+  assert.equal(hooks.objects.get('Funeral Pyre:Build')({ player: p, object: pyre('temple_pyre') }), true);
+  assert.deepEqual(p.messages, ['You do not have any suitable pyre logs for building a funeral pyre here.']);
+  assert.equal(Pyres.pyres.size, 0);
+});
+
 test('the reward (Wiki): a key from the remains\' groups, else 21% coins', () => {
   const remains = { keys: Common.data.pyres.remains.shade_bones2.keys, coins: [400, 500] };
   const random = Math.random;

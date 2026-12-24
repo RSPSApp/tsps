@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/Brutus",
-  "note": "2026-12-23, branch fix/bottomless-milk-bucket: the bottomless milk bucket (a Brutus drop) follows two rsprox.com recordings, c5a8b14a8630465fb7eff1c279d8d404 and 87d9e9d39b924716ac9dd6639105c82f. Filling an empty bucket with several milks asks how much first, with (1 - n), and warns after; noted milk pours and gives noted empty buckets back; another kind of milk used on it is refused by name; pouring plays 2401 and discarding 4951; a dairy cow fills it two ticks after the op, then every 7, with the milking line and sound. Not recorded: the full line, chocolate dust on it, the cowbell amulet's 6 ticks and part of a noted stack without a free slot.",
-  "implementedIn": ["server/plugins/items/BottomlessMilkBucket.plugin.js", "server/plugins/objects/DairyCow.plugin.js", "server/tests/bottomless-milk-bucket.test.cjs"]
-}

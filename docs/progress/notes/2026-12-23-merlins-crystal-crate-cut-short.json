@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: a teleport or a death on any tick of climbing into or out of the crate is final; before, a player who had teleported away was carried into the crate or to Keep Le Faye. Ours: no recording leaves the ride. Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
-  ]
-}

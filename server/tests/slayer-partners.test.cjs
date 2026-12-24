@@ -38,6 +38,7 @@ before(async () => {
   // The two mode questions the refusals ask, answered from the fake players themselves.
   api.onCustomEvent("ironman:mode", (query) => { query.mode = query.player.ironMode ?? "none"; });
   api.onCustomEvent("grouping:get", (query) => { query.group = query.player.group ?? null; });
+  api.onCustomEvent("player:can-answer", require("../plugins/bots/Spawn.Bots").answerForBot);
 });
 
 beforeEach(() => {

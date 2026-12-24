@@ -56,6 +56,11 @@ const CASES = [
     message: "The trapdoor seems locked from the inside.", box: false, sound: null, delay: 1, anim: 827 },
   { loc: "mm_eastern_warehouse_trapdoor", at: [2749, 2768, 0], from: [2749, 2767, 0],
     message: "The trapdoor seems locked from the inside.", box: false, sound: null, delay: 1, anim: 827 },
+  // Varrock: the broken door resting against a wall (rsprox 3219 tick 11200) and the palace roof's cell (3220 tick 11400).
+  { loc: "fai_varrock_resting_broken_door", at: [3152, 3403, 0], from: [3152, 3403, 0],
+    message: "It looks about as open as it's ever going to be.", box: false, sound: null },
+  { loc: "vmq1_prisondoor", at: [3205, 3471, 2], from: [3205, 3472, 2],
+    message: "The gate is securely locked.", box: true, sound: LOCKED_SOUND },
 ];
 
 let core;
@@ -207,19 +212,21 @@ function clickAndRun(actor, id, at, ticks = 8) {
 
 // Recorded start tiles. rsprox 323 tick 4897: idle at 3012,3196, the reply on the click tick;
 // tick 4202: one step 3012,3187 -> 3188, the reply the next tick. local 1000321 tick 11928:
-// 2349,3801 -> 2348,3801, then the reply. rec 1695 tick 2556: walks to 1500,3222.
+// 2349,3801 -> 2348,3801, then the reply. rec 1695 tick 2556: walks to 1500,3222. rsprox 3219 tick
+// 11200: runs from 3154,3403 onto the door's own tile (nothing to turn to), then the reply.
 const ROUTES = [
   { loc: "prisonbarsdoor_locked", at: [3012, 3195, 0], from: [3012, 3196, 0], end: [3012, 3196], tick: 0 },
   { loc: "prisonbarsdoor_locked", at: [3012, 3189, 0], from: [3012, 3187, 0], end: [3012, 3188], tick: 1 },
   { loc: "frisb_abode_door_locked", at: [2347, 3801, 0], from: [2349, 3801, 0], end: [2348, 3801], tick: 1 },
   { loc: "fortis_door_l_locked", at: [1500, 3223, 0], from: [1500, 3221, 0], end: [1500, 3222], tick: 1 },
+  { loc: "fai_varrock_resting_broken_door", at: [3152, 3403, 0], from: [3154, 3403, 0], end: [3152, 3403], tick: 1, face: null },
 ];
 
 for (const r of ROUTES) {
-  test(`from ${r.from.slice(0, 2)} the ${r.loc} at ${r.at.slice(0, 2)} answers from ${r.end} on tick ${r.tick}, facing it`, () => {
+  test(`from ${r.from.slice(0, 2)} the ${r.loc} at ${r.at.slice(0, 2)} answers from ${r.end} on tick ${r.tick}${r.face === null ? "" : ", facing it"}`, () => {
     const actor = player(r.from);
     const result = clickAndRun(actor, core.CacheDefinitions.getLocId(r.loc), r.at);
-    assert.deepEqual(result, { replied: r.tick, at: r.end, face: r.at.slice(0, 2) });
+    assert.deepEqual(result, { replied: r.tick, at: r.end, face: r.face === null ? null : r.at.slice(0, 2) });
   });
 }
 

@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch fix/prifddinas-bells-fountainheads: ringing a Prifddinas bell plays that bell's note at all eight bells, as in recording 237/01105. Using a container on the Blood Moon's or Eclipse Moon's ancient fountainhead gives the player's remark from the Wiki transcript and fills nothing. Verified by server/tests/prifddinas-bells.test.cjs and server/tests/water-sources.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/PrifddinasBells.plugin.js",
+    "server/plugins/world/WaterSources.plugin.js",
+    "server/tests/prifddinas-bells.test.cjs",
+    "server/tests/water-sources.test.cjs"
+  ]
+}

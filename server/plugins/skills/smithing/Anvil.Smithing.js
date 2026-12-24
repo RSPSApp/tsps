@@ -210,7 +210,7 @@ function openBluriteMenu(player, provenance) {
   );
 }
 
-function openInterface(player, preferredBarId = null, station = null) {
+function openInterface(player, preferredBarId = null, station = null, { quiet = false } = {}) {
   const provenance = stationSnapshot(player, station);
   const blurite = Core.ItemIdentifiers.BLURITE_BAR;
   if (preferredBarId === blurite || preferredBarId == null && chooseBar(player, null) == null && player.getInventory().contains(blurite)) {
@@ -219,7 +219,7 @@ function openInterface(player, preferredBarId = null, station = null) {
   }
   const bar = chooseBar(player, preferredBarId);
   if (bar == null) {
-    messageBox(player, NO_BAR_MESSAGE);
+    if (!quiet) messageBox(player, NO_BAR_MESSAGE);
     return false;
   }
   OPEN_MENUS.set(player, bar);
@@ -318,21 +318,22 @@ function anvilAccess(event) {
  * Smith on an anvil. Content that makes something of its own there takes the click first through
  * "smithing:anvil-smith" { player, object, handled, proceed } (Between a Rock's golden helmet, whose
  * live Smith click with gold bars asks "Would you like to make a golden helmet?"). A handler that
- * sets handled and then turns its own offer down calls proceed() for the usual Smith click.
+ * sets handled and then turns its own offer down calls proceed() for the usual Smith click, or
+ * proceed({ quiet: true }) to say nothing when no bar is left to smith.
  */
 function smith(event) {
   if (!anvilAccess(event)) return;
   const { player } = event;
-  const proceed = () => smithNormally(player, event.object);
+  const proceed = (options) => smithNormally(player, event.object, { quiet: options?.quiet === true });
   const request = { player, object: event.object, handled: false, proceed };
   Core.api.emitCustomEvent("smithing:anvil-smith", request);
   if (request.handled) return;
   proceed();
 }
 
-function smithNormally(player, object) {
+function smithNormally(player, object, options) {
   if (Godswords.smithAtAnvil(player) || DragonShields.smithAtAnvil(player)) return;
-  openInterface(player, null, object);
+  openInterface(player, null, object, options);
 }
 
 function smithRustedAnvil(event) {

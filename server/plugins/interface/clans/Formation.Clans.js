@@ -50,6 +50,13 @@ function init(api) {
   api.persistAttribute(PLAYTIME_ATTRIBUTE, 0);
 }
 
+/** Whether someone is there to answer an invitation ("player:can-answer"). */
+function canAnswer(player) {
+  const query = { player, canAnswer: true };
+  emit("player:can-answer", query);
+  return query.canAnswer;
+}
+
 function startSession(player) {
   sessionStart.set(player, Date.now());
 }
@@ -172,8 +179,7 @@ function invite(player, target) {
     player.sendMessage(`${target.getDisplayName()} is already in a clan.`);
     return;
   }
-  // A bot can't answer the invitation.
-  if (target.getDialogueManager?.()?.isActive?.() || target.isPlayerBot?.() === true) {
+  if (target.getDialogueManager?.()?.isActive?.() || !canAnswer(target)) {
     player.sendMessage(`${target.getDisplayName()} is busy at the moment.`);
     return;
   }
@@ -251,6 +257,7 @@ function reset() {
 
 module.exports = {
   advanceTime,
+  canAnswer,
   clickPanel,
   endSession,
   init,

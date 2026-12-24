@@ -10,14 +10,15 @@
  * words as Transcript:Bouquet Mac Hyacinth). In 227/910352 the Oneiromancer still hands out her clue's challenge and
  * takes its answer, so clue talks go first: this file loads after the Treasure Trails.
  *
- * Ours: the landing, at Lokar's dock. The ship's crew, 'Birds-Eye' Jack, the port master, Cyrisus and Bob don't ask.
+ * The Wiki's Rellekka page puts the landing in "the Rellekka marketplace"; the exact tile, where the Fremennik sea boots
+ * land, is ours. So is that the ship's crew, 'Birds-Eye' Jack, the port master, Cyrisus and Bob don't ask.
  */
 const { startTranscript } = require("../quests/QuestRuntime");
 
 const PAGE = "Selene";
 const VARIANT = "standard-dialogue-without-the-seal-of-passage";
 const SENT_BACK_STEP = "1toZah"; // "The player is teleported to Rellekka."
-const RELLEKKA_DOCK = [2621, 3686, 0];
+const RELLEKKA_MARKETPLACE = [2645, 3672, 0];
 /** The recorded faces of "Hi, I..." (chatneu1) and "What are you doing here, Fremennik?!" (chatang1). */
 const FACES = [588, 614];
 /** The clan member can wander a tile or two during the talk. */
@@ -52,13 +53,13 @@ function sendBack(event) {
   event.handled = true;
   const { player, npc } = event;
   // Whatever holds them (a stun, a scene) keeps them here too.
-  const dock = new api.core.Location(...RELLEKKA_DOCK);
+  const marketplace = new api.core.Location(...RELLEKKA_MARKETPLACE);
   if (player.busy() || !player.getMovementQueue().getMobilityIgnoringFreeze().canMove() || !npc
-    || !player.getLocation().isWithinDistance(npc.getLocation(), STILL_WITH_THEM) || !api.core.TeleportHandler.destinationAllowed(player, dock)) {
+    || !player.getLocation().isWithinDistance(npc.getLocation(), STILL_WITH_THEM) || !api.core.TeleportHandler.destinationAllowed(player, marketplace)) {
     event.end = true;
     return;
   }
-  player.moveTo(dock);
+  player.moveTo(marketplace);
 }
 
 module.exports = {

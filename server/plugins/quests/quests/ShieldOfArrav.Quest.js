@@ -294,6 +294,12 @@ module.exports = function registerShieldOfArravQuest(api) {
     player.setAttribute(GANG_ATTRIBUTE, value);
   }
 
+  /** `shield-of-arrav:default-gang` { player, gang: "phoenix" | "black-arm" }: the gang of a completion not played through, for one who has not picked. */
+  function defaultGang({ player, gang: name }) {
+    if (!player || gangChosen(player) || quest.isComplete(player)) return;
+    setGang(player, name === "phoenix" ? GANG_PHOENIX : GANG_BLACKARM);
+  }
+
   function giveItem(player, itemId, message) {
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
@@ -1355,6 +1361,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction(handleNpcInteraction);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("shield-of-arrav:default-gang", defaultGang);
   api.onItemAction(readBook);
   api.onItemAction(inspectQuestItem);
   api.onItemAction(readCertificate);

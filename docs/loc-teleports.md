@@ -337,10 +337,11 @@ the tile it was clicked from (`loc-teleports.test.cjs`).
   tower ladder, Enakhra's temple ladder, the Clock Tower cellar ladder, the Last Light and Lovakengj
   quest spiral staircases.
 
-**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped: it leads into the
-Slayer-only area (Wiki), and the one recording (local 1001569) only crosses in, leaving by teleport,
-so an entry would be one-way and strand the player. The Fremennik warrior ladder (4187) is skipped for the
-same reason: only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
+**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped by the sync: the one
+recording (local 1001569) only crosses in, leaving by teleport. It leads into the Slayer-only area
+(Wiki), so its rows were added by hand, both ways, together with that area's guard
+([task-only-slayer-rooms.md](task-only-slayer-rooms.md)). The Fremennik warrior ladder (4187) is skipped
+because only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
 (`enterPrison`); its one capture is the quest's prison-entry scene. The Taverley Dungeon cave into Cerberus's lair is skipped (`skip.names`): the lair is
 a boss area tsps has no plugin for, and the one capture is a Leagues world's.
 
@@ -533,6 +534,17 @@ lair"; every capture of screen 574 follows this entrance, and none follows the K
 (`dagannoth_ladder_base_ext2`), so the recordings decide where it shows. All the captures are from
 Leagues V worlds.
 
+## Jormungand's Prison
+
+The Fremennik Exiles answered every click on the Island of Stone's cave (37433) and did nothing from the Jormungand's
+death on, though the prison stays open ([Wiki](https://oldschool.runescape.wiki/w/Jormungand%27s_Prison?oldid=15271568)).
+The quest now takes the click only until then. The cave, the exit steps (37411) and the inner steps (37417) have rows
+added by hand, with a `source` on each. The way in is recording 1862's (revision 227, a Leagues world), of a player who
+has finished the quest: the fade out two ticks after arriving, the landing on the fourth and the fade back in on the
+fifth. No recording clicks either pair of steps, so their landings are the agent `transports.json`'s and their timing is
+ours: one tick for the exit, and two for the inner steps, as nearly every two-way row takes (in one, a double click can
+lead straight back). An old save left at Brundt's talk finds him inside.
+
 ## Araxxor's web tunnels
 
 The tunnel into Araxxor's lair (54161) and the one out (54274) are loc teleports, not crawls:
@@ -604,3 +616,20 @@ tower's animation and ticks, and lands on the tile in front of the ladder (west 
 north of the other two), as the captured tower does and as the agent `transports.json` gives both
 ways. rsprox's LOC search finds 21395 and 21396 only in recordings 3027 and 1858, and the sync took
 no entry for these four from either, so none of them is captured.
+
+## Miscellania and Etceteria dungeon
+
+Royal Trouble answered the dungeon's crevices during the quest only, and the hole in Etceteria (15203) had no code, so
+from the quest's completion on neither end led in, though the dungeon stays open
+([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
+(15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
+from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
+quest's, and shut.
+
+The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
+(120); until the quest is done, clicking it brings the guard's "You can't go down there."
+([Wiki](https://oldschool.runescape.wiki/w/Hole_(Etceteria)?oldid=14728822)).
+
+Recording 91 (revision 227, a Leagues world) shows the way in from Miscellania as far as the exit by the rope (15193). It
+shows none of the ways out nor the climb down the hole, so those landings are the agent `transports.json`'s, played as
+the captured other side of each. Each row says so in its `source`.

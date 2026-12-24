@@ -29,9 +29,12 @@ function component(api, name) {
   return mustId(api.core.CacheDefinitions.getComponentId(name), name);
 }
 
-/** A bot has no one to answer the window: it is told the same as a player who isn't accepting aid, and nothing is spent. */
-function acceptsAid(player) {
-  return player.getAttribute("accept-aid") !== false && player.isPlayerBot?.() !== true;
+/** A target who can't answer the window ("player:can-answer") is refused as one who isn't accepting aid, and nothing is spent. */
+function acceptsAid(api, player) {
+  if (player.getAttribute("accept-aid") === false) return false;
+  const query = { player, canAnswer: true };
+  api.emitCustomEvent("player:can-answer", query);
+  return query.canAnswer;
 }
 
 function inDuel(player) {
@@ -130,7 +133,7 @@ function onCast(api, event) {
   event.handled = true;
   const { player, target } = event;
   if (!target || target === player) return;
-  if (!acceptsAid(target)) {
+  if (!acceptsAid(api, target)) {
     player.sendMessage(NOT_ACCEPTING_AID(target.getDisplayName()));
     return;
   }

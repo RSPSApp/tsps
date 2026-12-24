@@ -10,9 +10,9 @@
  * purple one on the right, second last box counting from left to right". The server sends the interface and runs
  * script 171 for the toggle, and hears a box as an ordinary component click.
  *
- * Not recorded: no rsprox capture of the interface was found, so that the server (not the client) runs script 171 on
- * the Show/Hide click and the interface staying open after a wrong click until the teleport are inference. The
- * client's varc 40 is not readable here, so the first run after opening assumes the boxes side comes up.
+ * Recorded (local 1003265, rev 243): the server runs script 171 on the Show/Hide click, and component 18 closes the
+ * table. onChoose returns what happens once the pick has closed it, or nothing to leave it open. The client's varc 40 is not readable here, so the first run
+ * after opening assumes the boxes side comes up.
  */
 const SHOW_RIDDLE_SCRIPT = 171;
 /** Child of group 390: "Show riddle" / "Hide riddle". */
@@ -20,6 +20,7 @@ const TOGGLE_CHILD = 8;
 /** Children 9..17: the nine boxes from the left. */
 const FIRST_BOX_CHILD = 9;
 const BOX_COUNT = 9;
+const CLOSE_CHILD = 18;
 
 module.exports = function createGrailBoxes(api, { onChoose, isActive }) {
   const { CacheDefinitions } = api.core;
@@ -32,7 +33,6 @@ module.exports = function createGrailBoxes(api, { onChoose, isActive }) {
   function show(player) {
     open.add(player);
     player.getPacketSender().sendInterface(GROUP);
-    player.getPacketSender().sendClientScript(SHOW_RIDDLE_SCRIPT);
   }
 
   function click({ player, buttonId }) {
@@ -42,18 +42,26 @@ module.exports = function createGrailBoxes(api, { onChoose, isActive }) {
       player.getPacketSender().sendClientScript(SHOW_RIDDLE_SCRIPT);
       return;
     }
+    if (buttonId === uid(CLOSE_CHILD)) {
+      open.delete(player);
+      player.getPacketSender().closeInterface(GROUP);
+      return;
+    }
     const box = buttonId - uid(FIRST_BOX_CHILD) + 1;
     if (box < 1 || box > BOX_COUNT) return;
+    // An empty or junk box leaves the table open for the next pick (recording local 1003265, tick 3208 on).
+    const then = onChoose(player, box);
+    if (!then) return;
     open.delete(player);
     player.getPacketSender().sendInterfaceRemoval();
-    onChoose(player, box);
+    then();
   }
 
   function leave({ player }) {
     open.delete(player);
   }
 
-  api.onInterfaceActionButton(Array.from({ length: BOX_COUNT + 1 }, (_, i) => uid(TOGGLE_CHILD + i)), click);
+  api.onInterfaceActionButton([...Array.from({ length: BOX_COUNT + 1 }, (_, i) => uid(TOGGLE_CHILD + i)), uid(CLOSE_CHILD)], click);
   api.onPlayerLogout(leave);
   api.onPlayerDisconnect(leave);
   return { show };

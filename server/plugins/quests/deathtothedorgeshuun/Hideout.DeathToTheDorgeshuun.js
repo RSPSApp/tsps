@@ -92,7 +92,7 @@ function createHideout(api, ctx) {
     return false;
   }
 
-  /** The cave goblins are asked about in the first menu of a talk, not in those after an answer (rsprox 930057, 923654). */
+  /** The cave goblins are asked about in the first menu of a talk, not in those after an answer (rsprox 923654 and another recording). */
   function menu(notice) {
     const { player } = notice;
     if (ctx.stage(player) !== STAGE.INFILTRATING || typeof notice.chosen !== "string") return;
@@ -170,7 +170,7 @@ function createHideout(api, ctx) {
       ctx.tour.once(player, "deacon", near(player, DEACON, SPEAKER_RANGE), () => hearDeacon(player));
       return;
     }
-    // Neither player in the recordings (rsprox 930057, 923654) spoke to a guard first.
+    // Neither player in the recordings (rsprox 923654 and another recording) spoke to a guard first.
     if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS)) return;
     ctx.tour.once(player, "rubble", near(player, TRAPDOOR_TILE, RUBBLE_RANGE), () => spotTrapdoor(player));
   }

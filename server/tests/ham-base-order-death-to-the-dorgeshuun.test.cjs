@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/ham-base-order-death-to-the-dorgeshuun.test.cjs
 //
-// In the H.A.M. base both recorded players (rsprox 930057, 923654) spoke to Johanhus and heard the deacon, in either order
+// In the H.A.M. base both recorded players (rsprox 923654 and another recording) spoke to Johanhus and heard the deacon, in either order
 // and with no guard spoken to, and Zanik then noticed the trapdoor. Johanhus is asked about the cave goblins in the first
-// menu of a talk, before the deacon too; after another answer the menu comes back without it (930057).
+// menu of a talk, before the deacon too; after another answer the menu comes back without it (as recorded).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

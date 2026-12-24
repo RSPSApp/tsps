@@ -8,7 +8,7 @@
  * comes before any duplicate. Wave 12 also always gives Dizana's quiver and rolls the Smol
  * Heredit pet at 1/200. Each wave's loot is rolled before the wave and shown on the
  * intermission screen (the capture's preview of wave 1 was the 80 splinters).
- * Not included: the Varlamore token on wave 3 (its rate "varies").
+ * Wave 3's Varlamore token joins through "drops:rolled" (areas/varlamoretokens/Sources.VarlamoreTokens.js).
  * A league's boosted drops ("drops:chance" with source "Fortis Colosseum") make the echo
  * crystal, sunfire fanatic and Tonalztics rows that many times as likely; the pet is not boosted.
  */
@@ -256,8 +256,8 @@ function roll(wave, player, random = Math.random) {
   const amount = min + Math.floor(random() * (max - min + 1));
   const items = [{ id: id === FANATIC ? fanaticPiece(player, random) : id, amount }];
   if (wave >= 12) items.push({ id: DIZANAS_QUIVER, amount: 1 });
-  // "drops:rolled" { player, source, drops }: content may change the wave's loot before it is kept (a league's finished items).
-  if (player) require("./Shared.Colosseum").api()?.emitCustomEvent?.("drops:rolled", { player, source: CHANCE_SOURCE, drops: items });
+  // "drops:rolled" { player, source, wave, drops }: content may change the wave's loot before it is kept (a league's finished items).
+  if (player) require("./Shared.Colosseum").api()?.emitCustomEvent?.("drops:rolled", { player, source: CHANCE_SOURCE, wave, drops: items });
   return items;
 }
 

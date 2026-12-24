@@ -56,19 +56,32 @@ function distanceFrom(npc, target) {
   return Math.max(dx, dy);
 }
 
-function freeTileNear(npc, session) {
+/** canMoveIsBlocked's directions for a straight step (true: the step can be taken). */
+const STEPS = [[0, 1, 1], [-1, 0, 3], [1, 0, 4], [0, -1, 6]];
+
+/**
+ * The tiles around her a growthling can come up on: those walked to from where she stands. The void behind her
+ * lair's walls is not blocked, but nobody could reach a growthling there, and she takes no damage while it lives.
+ */
+function tilesNear(npc, session) {
   const { Location, RegionManager } = core;
   const { radius } = DATA.growthlings;
   const centre = npc.getLocation();
   const { minX, maxX, minY, maxY } = LAIR.area;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const x = centre.getX() + 1 + Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    const y = centre.getY() + 1 + Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    if (x < minX || x > maxX || y < minY || y > maxY) continue;
-    const tile = new Location(x, y, 0);
-    if (!RegionManager.blocked(tile, session.area)) return tile;
+  const near = (x, y) => x >= minX && x <= maxX && y >= minY && y <= maxY
+    && Math.max(Math.abs(x - centre.getX() - 1), Math.abs(y - centre.getY() - 1)) <= radius;
+  const tiles = [centre];
+  const seen = new Set([`${centre.getX()},${centre.getY()}`]);
+  for (const from of tiles) {
+    for (const [dx, dy, direction] of STEPS) {
+      const x = from.getX() + dx;
+      const y = from.getY() + dy;
+      if (seen.has(`${x},${y}`) || !near(x, y) || !RegionManager.canMoveIsBlocked(from, direction, session.area)) continue;
+      seen.add(`${x},${y}`);
+      tiles.push(new Location(x, y, 0));
+    }
   }
-  return null;
+  return tiles;
 }
 
 /** The Wiki: after she has lost ~25% of her hitpoints, each attack (or hit on her) may summon. */
@@ -85,9 +98,9 @@ function maybeSummon(npc, target, hitpoints = npc.getHitpoints()) {
   if (liveGrowthlings(session).length > 0 || now - growth.lastSummon < DATA.growthlings.cooldown) return;
   growth.lastSummon = now;
   const summoned = [];
+  const tiles = tilesNear(npc, session);
   for (let i = 0; i < DATA.growthlings.count; i++) {
-    const tile = freeTileNear(npc, session);
-    if (!tile) continue;
+    const tile = tiles[Math.floor(Math.random() * tiles.length)];
     const growthling = api.spawnNpc({ id: DATA.growthling, x: tile.getX(), y: tile.getY(), z: 0, wanderRadius: 0 });
     if (!growthling) continue;
     growthling.__skipDefaultRespawn = true;
@@ -266,4 +279,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, removePruneDelay, takeAxe, canPrune, maybeSummon, liveGrowthlings });
+Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, removePruneDelay, takeAxe, canPrune, maybeSummon, liveGrowthlings, tilesNear });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Any level could cut the swaying tree's branch and carve it. The Wiki (Swaying tree, Unstrung lyre) asks for 40 Woodcutting and 40 Crafting, and lets boosts count, as they now do for the 25 Fletching of the stringing too. The words of the carving's refusal are ours.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs"
+  ]
+}

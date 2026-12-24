@@ -101,6 +101,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const STRING_LYRE_XP = 1;
   const GOLDEN_WOOL_XP = 2.5;
   const STRING_FLETCHING_LEVEL = 25;
+  /** Wiki (Swaying tree, Unstrung lyre): the levels for the branch and the carving; like the Fletching, boosts count. */
+  const BRANCH_WOODCUTTING_LEVEL = 40;
+  const CARVE_CRAFTING_LEVEL = 40;
   const CHAMPIONS_GUILD_QUEST_POINTS = 32;
 
   const WORTHY_FISH = [I.RAW_SHARK, I.RAW_MANTA_RAY, I.RAW_SEA_TURTLE];
@@ -345,6 +348,11 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   function cutBranch(event) {
     const { player } = event;
     if (busy.has(player)) return true;
+    if (ctx.skill(player, Skill.WOODCUTTING) < BRANCH_WOODCUTTING_LEVEL) {
+      // The line every tree answers with; no capture at this one.
+      player.sendMessage(`You need a Woodcutting level of ${BRANCH_WOODCUTTING_LEVEL} to chop down this tree.`);
+      return true;
+    }
     const request = { player, itemId: null, axe: null };
     api.emitCustomEvent("woodcutting:axe", request);
     if (!request.axe) {
@@ -380,6 +388,11 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const used = event.usedItemId === I.BRANCH ? event.usedItemSlot : event.usedWithItemSlot;
     const slot = slotOf(player, I.BRANCH, used);
     if (slot < 0) return true;
+    if (ctx.skill(player, Skill.CRAFTING) < CARVE_CRAFTING_LEVEL) {
+      // Ours: the words, after the stringing's line; no capture is under the level.
+      player.sendMessage(`You need to have a Crafting level of ${CARVE_CRAFTING_LEVEL} to craft the lyre.`);
+      return true;
+    }
     player.sendMessage("You craft an unstrung lyre out of the branch.");
     animate(player, SEQ_FLETCHING);
     ctx.later(player, 1, () => {
@@ -397,7 +410,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    */
   function stringLyre(event) {
     const { player } = event;
-    if (player.getSkillManager().getMaxLevel(Skill.FLETCHING) < STRING_FLETCHING_LEVEL) {
+    if (ctx.skill(player, Skill.FLETCHING) < STRING_FLETCHING_LEVEL) {
       player.sendMessage("You need to have a Fletching level of 25 to string the lyre.");
       return true;
     }

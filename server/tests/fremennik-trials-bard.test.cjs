@@ -189,7 +189,7 @@ async function play(f, itemId) {
 }
 
 test("the swaying tree: no axe refuses; an axe swings, then a branch every cut", async (t) => {
-  const bare = actor(t, { at: TREE.stand });
+  const bare = actor(t, { at: TREE.stand, levels: { WOODCUTTING: 40 } });
   await objectOption(bare, TREE, 1);
   ticks(bare, 4);
   assert.deepEqual(bare.messages, ["You need an axe to chop down this tree.<br>You do not have an axe that you have the Woodcutting level to use."]);
@@ -216,7 +216,7 @@ test("the swaying tree: no axe refuses; an axe swings, then a branch every cut",
 });
 
 test("knife on the branch: message and fletching seq at once, the unstrung lyre in its slot a tick later", async (t) => {
-  const f = actor(t, { at: TREE.stand, items: [I.KNIFE, I.BRANCH] });
+  const f = actor(t, { at: TREE.stand, items: [I.KNIFE, I.BRANCH], levels: { CRAFTING: 40 } });
   const slot = slotOf(f, I.BRANCH);
   const before = xp(f, "CRAFTING");
   await useOnItem(f, I.KNIFE, I.BRANCH);
@@ -711,6 +711,32 @@ test("Olaf mid-trial: the long walkthrough once, then the short reminder whose m
   await choose(f, "Remind me about crafting a lyre");
   for (let i = 0; i < 20 && shown(f)?.who !== "menu"; i++) await continueLine(f);
   assert.deepEqual(shown(f).options, ["Remind me about Fossegrimen", "Remind me about playing on stage", "I don't need another reminder"]);
+});
+
+test("the lyre's levels: 40 Woodcutting for the branch, 40 Crafting to carve it, and a boost counts (Wiki)", async (t) => {
+  const low = actor(t, { at: TREE.stand, items: [I.BRONZE_AXE, I.KNIFE, I.BRANCH], levels: { WOODCUTTING: 39, CRAFTING: 39 } });
+  await objectOption(low, TREE, 1);
+  ticks(low, 4);
+  assert.deepEqual(low.messages, ["You need a Woodcutting level of 40 to chop down this tree."]);
+  assert.equal(held(low, I.BRANCH), 1, "no new branch");
+  await useOnItem(low, I.KNIFE, I.BRANCH);
+  ticks(low, 2);
+  assert.equal(held(low, I.UNSTRUNG_LYRE), 0);
+  assert.equal(low.messages.at(-1), "You need to have a Crafting level of 40 to craft the lyre.");
+
+  const boosted = actor(t, { at: TREE.stand, items: [I.BRONZE_AXE, I.KNIFE, I.GOLDEN_WOOL], levels: { WOODCUTTING: 37, CRAFTING: 37, FLETCHING: 22 } });
+  for (const name of ["WOODCUTTING", "CRAFTING", "FLETCHING"]) {
+    const skills = boosted.player.getSkillManager();
+    skills.setCurrentLevel(core.Skill[name], skills.getMaxLevel(core.Skill[name]) + 3, false);
+  }
+  await objectOption(boosted, TREE, 1);
+  ticks(boosted, 3);
+  assert.equal(held(boosted, I.BRANCH), 1);
+  await useOnItem(boosted, I.KNIFE, I.BRANCH);
+  tick(boosted);
+  assert.equal(held(boosted, I.UNSTRUNG_LYRE), 1);
+  await useOnItem(boosted, I.GOLDEN_WOOL, I.UNSTRUNG_LYRE);
+  assert.equal(held(boosted, I.LYRE), 1);
 });
 
 const fill = (f) => {

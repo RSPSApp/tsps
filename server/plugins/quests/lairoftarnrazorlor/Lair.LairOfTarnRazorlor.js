@@ -416,7 +416,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   }
 
   function summonDue(run) {
-    const standing = [...run.armours].filter((npc) => npc?.isRegistered?.() && !npc.isDying?.()).length;
+    const standing = [...run.armours].filter((npc) => npc?.isRegistered?.() && !npc.isDying).length;
     return run.casts % SUMMON_EVERY === 1 && run.casts > 1 && standing < MAX_ARMOURS && run.piles.length > 0;
   }
 

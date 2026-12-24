@@ -1499,7 +1499,7 @@ module.exports = function registerWatchtowerQuest(api) {
     if (ObstacleRunner.isBusy(player)) return true;
     // The pour lands only on a player still where it began, alive, with the potion (a teleport or death cancels it).
     const from = player.getLocation().clone();
-    const stillThere = () => !player.isDying?.() && player.getHitpoints() > 0 && held(player, ITEMS.MAGIC_POTION)
+    const stillThere = () => !player.isDying && player.getHitpoints() > 0 && held(player, ITEMS.MAGIC_POTION)
       && player.getLocation().getZ() === from.getZ() && player.getLocation().getDistance(from) <= 1;
     ObstacleRunner.run({ player }, [{ anim: SEQ.POUR_POTION }, { wait: 8 }, { run: () => { if (stillThere()) shamanDestroyed(player, shaman); } }]);
     return true;

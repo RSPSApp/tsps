@@ -250,6 +250,11 @@ test("magic damage nodes: +1% magic damage each (tripled by Tumeken's shadow) an
   assert.equal(modifiers.magicDamage(pacts, 40), 60, "two nodes: +20 permille");
   wield(pacts, I().TUMEKENS_SHADOW);
   assert.equal(modifiers.magicDamage(pacts, 40), 100, "x3 with the shadow");
+  // "This bonus is multiplied by the Tumeken's Shadow special effect", which multiplies nothing against a player.
+  pacts.getCombat().setTarget(others[0]);
+  assert.equal(modifiers.magicDamage(pacts, 40), 60, "against a player");
+  pacts.getCombat().setTarget(npc());
+  assert.equal(modifiers.magicDamage(pacts, 40), 100, "against a monster");
   for (const modifier of [modifiers.magicAccuracy, modifiers.meleeAccuracy, modifiers.rangedAccuracy]) {
     assert.equal(Math.round(modifier(pacts, 1000)), 1200);
   }

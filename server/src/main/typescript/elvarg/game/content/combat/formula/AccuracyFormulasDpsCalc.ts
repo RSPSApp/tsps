@@ -6,7 +6,7 @@ import { Misc } from "../../../../util/Misc";
 import { Mobile } from "../../../entity/impl/Mobile";
 import { BonusManager } from "../../../model/equipment/BonusManager";
 import { Skill } from "../../../model/Skill";
-import { withHitVictim, hitVictimOf, applyCombatEffectiveLevelModifiers, applyMeleeAttackAccuracyModifiers, applyRangedAttackAccuracyModifiers, applyMagicAttackAccuracyModifiers, applyMagicAccuracyPercentModifiers, applyMeleeDefenseModifiers, applyRangedDefenseModifiers, applyMagicDefenseModifiers } from "../EquipmentEffects";
+import { withHitVictim, hitVictimOf, hitTargetOf, applyCombatEffectiveLevelModifiers, applyMeleeAttackAccuracyModifiers, applyRangedAttackAccuracyModifiers, applyMagicAttackAccuracyModifiers, applyMagicAccuracyPercentModifiers, applyMeleeDefenseModifiers, applyRangedDefenseModifiers, applyMagicDefenseModifiers } from "../EquipmentEffects";
 import type { Player } from '../../../entity/impl/player/Player';
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
@@ -735,9 +735,9 @@ export class AccuracyFormulasDpsCalc {
         const cache = this.getRollCache(entity);
         let accuracyBonus = (entity.isNpc()
             ? AccuracyFormulasDpsCalc.npcAttackBonus(entity, 7)
-            : entity.getAsPlayer().getBonusManager().getAttackBonus()[BonusManager.ATTACK_MAGIC]);
+            : BonusManager.against(entity.getAsPlayer(), targetOverride ?? hitTargetOf(entity)).getAttackBonus()[BonusManager.ATTACK_MAGIC]);
 
-        // Cache only the actor's raw roll, never a target/spell-dependent bonus.
+        // Cache only the actor's raw roll (the cache is per victim), never a spell-dependent bonus.
         const baseAttackRoll = cache.attackMagicRoll ??= Math.floor(AccuracyFormulasDpsCalc.effectiveMagicLevel(entity) * (accuracyBonus + 64));
         let attRoll = baseAttackRoll;
         if (entity.isPlayer()) {

@@ -1,16 +1,18 @@
 "use strict";
 
-const { api, Animation, CombatType, Equipment, EquipPacketListener, Location, Skill } = require("./Core.Construction");
+const { api, Animation, CombatType, Equipment, EquipPacketListener, ForceMovement, ForceMovementTask, Location, Skill, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 
-// Combat room rings (rsprox captures, Wiki): Climb-over on the ropes plays
-// human_get_over_combatring_nogloves (redgloves/bluegloves when wearing boxing gloves) and moves
-// the player a tile across. The boxing ring refuses "You can't wear weapons or armour in the boxing
-// ring (except boxing gloves).", the fencing ring "You can't wear any armour in the fencing ring.";
-// the combat ring and the ranging pedestals' barrier (Walk-through) take anything. Players inside
+// Combat room rings (rsprox.net 2770-2773, rev 229.1, world 367; Wiki): Climb-over on the ropes
+// plays human_get_over_combatring_nogloves (redgloves/bluegloves when those gloves are worn) with
+// sequence delay 30 and an exactmove of delays 30/69 onto the tile across. The boxing ring refuses
+// "You can't wear weapons or armour in the boxing ring (except boxing gloves)." on the way in and
+// "You can't equip any item other than the boxing gloves in the boxing ring." once inside. The
+// fencing ring refuses "You can't wear any armour in the fencing ring." The combat ring takes
+// anything and refuses a teleport with "You can't teleport while in a combat ring." Players inside
 // the same ring can fight, and a player beaten there is put outside it at full health with their
-// items (Wiki). Racks offer "What do you want to take?" with gloves, wooden sword and shield and the
+// items (Wiki). Racks offer "What do you want to take?" with gloves, "Wooden sword", shield and the
 // pugel by tier. The balance beam: "Climbing on to beam." (balance_beam_getup, wields the pugel:
 // "You must have a pugel stick to fight on the balance beam.", "You must free your hands so you can
 // wield the pugel stick.") only at an end ("You should get on the balance beam at one end."), and
@@ -48,9 +50,11 @@ const BEAM_ENDS = [Ids.loc("poh_balancebeam_endl"), Ids.loc("poh_balancebeam_end
 const BEAM_MIDDLE = Ids.loc("poh_balancebeam_middle");
 const RACKS = {
   GLOVE_RACK: [["Red boxing gloves", RED_GLOVES], ["Blue boxing gloves", BLUE_GLOVES]],
-  WEAPONS_RACK: [["Red boxing gloves", RED_GLOVES], ["Blue boxing gloves", BLUE_GLOVES], ["Wooden shortsword", WOODEN_SWORD], ["Wooden shield", WOODEN_SHIELD]],
-  EXTRA_WEAPONS_RACK: [["Red boxing gloves", RED_GLOVES], ["Blue boxing gloves", BLUE_GLOVES], ["Wooden shortsword", WOODEN_SWORD], ["Wooden shield", WOODEN_SHIELD], ["Pugel stick", PUGEL]],
+  WEAPONS_RACK: [["Red boxing gloves", RED_GLOVES], ["Blue boxing gloves", BLUE_GLOVES], ["Wooden sword", WOODEN_SWORD], ["Wooden shield", WOODEN_SHIELD]],
+  EXTRA_WEAPONS_RACK: [["Red boxing gloves", RED_GLOVES], ["Blue boxing gloves", BLUE_GLOVES], ["Wooden sword", WOODEN_SWORD], ["Wooden shield", WOODEN_SHIELD], ["Pugel stick", PUGEL]],
 };
+const BOXING_GLOVES = new Set([RED_GLOVES, BLUE_GLOVES]);
+const CLIMB_DELAY = 30, CLIMB_LAND = 69;
 
 const tileKey = (x, y, z) => `${x},${y},${z}`;
 
@@ -115,12 +119,27 @@ function climbOver(event) {
     if (!allowedIn(player, ring.rule)) return true;
     to = new Location(x + step[0], y + step[1], z);
   }
-  const gloves = player.getEquipment().getItems()[Equipment.HANDS_SLOT]?.getId?.();
-  player.performAnimation(new Animation(CLIMB[gloves] ?? CLIMB.none));
+  const gloves = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
+  const seq = CLIMB[gloves] ?? CLIMB.none;
+  const from = here.clone();
+  const dx = to.getX() - from.getX(), dy = to.getY() - from.getY();
   player.moveTo(to);
+  player.performAnimation(new Animation(seq, CLIMB_DELAY));
+  const movement = new ForceMovement(from, new Location(dx, dy, 0), CLIMB_DELAY, CLIMB_LAND, climbAngle(dx, dy), seq);
+  player.setForceMovement(movement);
+  TaskManager.submit(new ForceMovementTask(player, 1, movement));
   // Wiki (Burn): leaving a POH combat ring removes burns.
   if (inside) api.emitCustomEvent("combat:clear-burn", { target: player });
   return true;
+}
+
+/** Live exactmove angle: east 1536, west 512, north 0, south 1024 (rsprox.net 2770/2772). */
+function climbAngle(dx, dy) {
+  if (dx > 0) return 1536;
+  if (dx < 0) return 512;
+  if (dy > 0) return 2; // PlayerSession remaps direction 2 to angle 0, as the chairs do.
+  if (dy < 0) return 1024;
+  return 2;
 }
 
 /** Instance.canAttack: players in the same ring, or both on the beam, may fight. */
@@ -277,6 +296,65 @@ function allowBountyHunterWeapons(event) {
   if (from?.ring === RINGS.COMBAT_RING && sameFight(from, to)) event.allowed = true;
 }
 
+function inRing(player) {
+  const house = House.houseFor(player);
+  return house ? fightTileOf(house, player) : null;
+}
+
+/** Wear in a boxing or fencing ring: the enter rules still apply once the player is inside. */
+function canEquipInRing(event) {
+  const fight = inRing(event.player);
+  if (!fight || fight.ring === "beam") return;
+  const id = event.item?.getId?.() ?? event.item;
+  if (fight.ring === RINGS.BOXING_RING) {
+    if (BOXING_GLOVES.has(id)) {
+      unequipHandsForGloves(event.player);
+      return;
+    }
+    event.player.sendMessage("You can't equip any item other than the boxing gloves in the boxing ring.");
+    event.allow = false;
+    return;
+  }
+  if (fight.ring === RINGS.FENCING_RING && event.slot !== Equipment.WEAPON_SLOT && event.slot !== Equipment.AMMUNITION_SLOT) {
+    event.player.sendMessage("You can't wear any armour in the fencing ring.");
+    event.allow = false;
+  }
+}
+
+function unequipHandsForGloves(player) {
+  const hands = player.getEquipment().getItems()[Equipment.HANDS_SLOT];
+  if ((hands?.getId?.() ?? -1) <= 0) return;
+  if (player.getInventory().getFreeSlots() === 0) {
+    player.getInventory().full();
+    return false;
+  }
+  EquipPacketListener.unequip(player, Equipment.HANDS_SLOT);
+}
+
+function canEquipBoxingGloves(event) {
+  const id = event.item?.getId?.() ?? event.item;
+  if (!BOXING_GLOVES.has(id)) {
+    if (event.slot === Equipment.HANDS_SLOT && BOXING_GLOVES.has(event.player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.())) {
+      event.allow = false;
+    }
+    return;
+  }
+  if (unequipHandsForGloves(event.player) === false) event.allow = false;
+}
+
+function canEquip(event) {
+  canEquipBoxingGloves(event);
+  if (event.allow === false) return;
+  canEquipInRing(event);
+}
+
+function canTeleport(event) {
+  const fight = inRing(event.player);
+  if (fight?.ring !== RINGS.COMBAT_RING) return;
+  event.player.sendMessage("You can't teleport while in a combat ring.");
+  event.allow = false;
+}
+
 function describeSafePvp(event) {
   const { attacker, target } = event;
   const house = House.houseFor(attacker);
@@ -299,6 +377,8 @@ function attachCombatRings(api) {
   api.onPlayerBeforeDeath(beatenInRing);
   api.onCombatHitDamage(pugelBlow);
   api.onCombatAttackDistance(beamReach);
+  api.onCanEquip(canEquip);
+  api.onCanTeleport(canTeleport);
 }
 
 Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom });

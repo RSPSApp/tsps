@@ -168,8 +168,8 @@ of Falador, so it needs no private area. A maintainer has to choose when it runs
 **Not without a recording:**
 
 - Halloween 2022, Christmas 2022, Christmas 2024, Easter 2024, Easter 2025 and Birthday 2023 have full transcripts and most of
-  their objects, but searching rsprox.net for up to 48 objects and 16 varbits of each found nobody playing them. Tiles,
-  timings and cutscenes would be guesses.
+  their objects, but searching rsprox.net for up to 48 objects and 16 varbits of each found nobody playing them, and
+  rsprox.com starts on 12 October 2026, after all of them. Tiles, timings and cutscenes would be guesses.
 - Older events have also lost their NPCs and objects from the cache. Their rewards are all a player would miss, and those are
   obtainable.
 - April Fools 2013, 2017, 2018, 2020 and 2021 were short jokes (fake rares, chat messages, XP drops, website posts, a video), not events to play.

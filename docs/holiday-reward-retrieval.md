@@ -123,19 +123,35 @@ alternate rule is an inference from the shared family.
 
 ## Rewards that need no event
 
+Recordings 240/911348 and 240/911378 are the maintainers' own; what is cited from them here is what the
+[review of the pull request](https://github.com/RSPSApp/tsps/pull/10004) quotes. Neither rsprox.net nor rsprox.com has a hand-over of
+Gilbert's or of the banana hat.
+
 - **Everyone has them** (`UNLOCKED_BY_DEFAULT`, read when Diango's list opens and never saved): the Runefest shield and the
   Oculus orb. The Wiki has the shield as "now unlocked by default" and the orb as free from Diango's Holiday Item Retrieval. All seven recorded lists
   (229/259, 260 and 2592, 230/2850 and 2923, 232/3200, 237/3988) hold the shield, and all but 260 the orb; that list also lacks
-  three items the others have, which fits an account that owns them. None is a new account's.
+  three items the others have, which fits an account that owns them. An eighth, 240/911348 (ticks 128-132), is of an
+  account that had only just taken the banana hat, and holds exactly these two.
   The Premier Shield emote is the same (`"granted": true` in `emotes.json`): its varbit is sent at login.
 - **Gilbert** (`Gilbert.HolidayRewards.js`), in the meadow south-east of Barbarian Village, hands over the five rainbow items, one at a
-  time or all that the player lacks. Asking for them also puts the love crossbow and the poet's jacket in Diango's
-  list, with the live unlock message. The Wiki only says they are "unlocked by speaking to Gilbert", so which of his
-  lines does it is our choice. Without room he gives what fits, the rest waits at Diango, and the usual full-inventory
-  message shows; no source shows that case. Nobody here has done the 2022 or 2024 Pride event, so he and Sir Kit
+  time or all that the player lacks. Nobody here has done the 2022 or 2024 Pride event, so he and Sir Kit
   Breaker speak as to such a player: rev 232 recording 3219 shows that menu.
+  - **"Do you have any rainbow items I can claim?"** unlocks all five, the love crossbow and the poet's jacket at Diango, each with
+    `You've unlocked a holiday item: <col=ef1020>Rainbow cape</col> - collect it from Diango.` It happens as "Absolutely! ..." is
+    continued and the item menu opens (240/911378, ticks 1776-1778: crown shirt, cape, love crossbow, poet's jacket, jumper). That
+    player already had the crown and scarf, so their place after those is our choice.
+  - **"Can I have a flower crown?"** gives the crown and the scarf, with `You've received a holiday item: ` and the name for each,
+    and a box showing both (240/911378, ticks 1762-1767). Ours: the player says the question aloud first, as with the
+    page's other questions; a player who has the scarf gets the crown alone; and one who lost the crown can ask again.
+  - **Ours, as no recording found shows them:** without room he gives what fits, the rest waits at Diango and the usual full-inventory
+    message shows; and an item picked from his menu comes with its box alone, since the menu has just announced it.
 - **Diango offers the banana hat** (`BananaHat.HolidayRewards.js`) before his usual talk until the player takes it, as in his
-  Wiki transcript. With a full inventory he keeps it in his list.
+  Wiki transcript, with the options and the `You've received a holiday item: ` line of 240/911348 (ticks 104-108). A player who
+  walks away from it is offered it again (rsprox.com, rev 242, `86a230fdbb2f4499abfb537cad8c2fa3`, ticks 2212 and 3211). With a
+  full inventory he keeps it in his list.
+- **His list from his talk** opens straight after "I'd like to check holiday items please!", without the Wiki's "Sure thing, let me
+  just see what you're missing.", in the same recording. With nothing to give back he says "It looks as if you already have
+  everything!" instead of opening it (tick 138). An item kept in the costume room is still his to give, so it opens the list.
 - **The 25th Anniversary event** unlocks the 35 items of the birthdays from 2014 to 2025 and of the 20th Anniversary. The Wiki's
   page of the event: "All other birthday rewards from previous years can be (re)obtained from Diango." A save that finished it earlier gets them at its next login, without a
   message.

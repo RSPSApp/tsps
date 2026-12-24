@@ -22,6 +22,11 @@ const UNLOCKED = 'holiday-rewards:unlocked';
 const RAINBOW = { Cape: 'pride24_cape', Shirt: 'pride24_shirt', Jumper: 'pride23_jumper', 'Flower Crown': 'pride22_flower_crown', Scarf: 'pride17_scarf' };
 const NO_SPACE = "You don't have enough inventory space to take that.";
 const CLAIM = 'Do you have any rainbow items I can claim?';
+const MEADOW = 'The meadow is looking lovely!', ASK = 'Can I have a flower crown?';
+const TAKE_HAT = "Sure, I'll take the hat.", NO_HAT = "No thanks, I don't want it right now.";
+const CHECK_ITEMS = "I'd like to check holiday items please!";
+const received = name => `You've received a holiday item: <col=ef1020>${name}</col>`;
+const unlockedAtDiango = name => `You've unlocked a holiday item: <col=ef1020>${name}</col> - collect it from Diango.`;
 let core, nextIndex = 9900;
 
 before(async () => {
@@ -123,14 +128,19 @@ test('a banked rainbow item counts as owned, and a lost one is handed over again
   assert.equal(amount(f, RAINBOW.Shirt), 1);
 });
 
-test('asking for the rainbow items puts the love crossbow and poet\'s jacket in Diango\'s list, once', async (t) => {
+test("opening Gilbert's item menu unlocks every rainbow item, the love crossbow and poet's jacket at Diango, once", async (t) => {
   const f = fixture(t), { GILBERT } = core.NpcIdentifiers;
   await talk(f, GILBERT);
-  assert.ok(!unlocked(f).includes('pride23_crossbow'), 'saying hello is not enough');
-  await choose(f, CLAIM);
-  const lines = ['Love crossbow', "Poet's jacket"].map(name => `You've unlocked a holiday item: <col=ef1020>${name}</col>`);
+  assert.deepEqual(unlocked(f), [], 'saying hello is not enough');
+  await resume(f, options(f).indexOf(CLAIM) + 1);
+  while (!options(f).length) {
+    assert.deepEqual([f.messages, unlocked(f)], [[], []], 'nor is asking, until his answer is continued');
+    await resume(f);
+  }
+  // Rev 240 recording 911378, ticks 1776-1778: the first five in this order.
+  const lines = ['Rainbow crown shirt', 'Rainbow cape', 'Love crossbow', "Poet's jacket", 'Rainbow jumper', 'Flower crown', 'Rainbow scarf'].map(unlockedAtDiango);
   assert.deepEqual(f.messages, lines);
-  assert.ok(unlocked(f).includes('pride23_crossbow') && unlocked(f).includes('pride23_poets_jacket'));
+  for (const symbol of [...Object.values(RAINBOW), 'pride23_crossbow', 'pride23_poets_jacket']) assert.ok(unlocked(f).includes(symbol), symbol);
   await choose(f, 'Cape'); await talk(f, GILBERT); await choose(f, CLAIM);
   assert.deepEqual(f.messages, lines);
 });
@@ -149,7 +159,7 @@ test('an item kept in the costume room asks for the bank PIN, then comes from th
   const pin = require('../plugins/interface/bankpin/Common.BankPin');
   const keypad = core.CacheDefinitions.getInterfaceId('bankpin_keypad');
   const asks = [[RAINBOW.Cape, CLAIM, 'Cape'], [RAINBOW.Cape, CLAIM, 'All of them'],
-    [RAINBOW['Flower Crown'], 'The meadow is looking lovely!', 'Can I have a flower crown?']];
+    [RAINBOW.Scarf, MEADOW, ASK]];
   for (const [symbol, ...path] of asks) {
     const f = fixture(t), box = { hotspotKey: 'TOY_BOX', storage: { [id(symbol)]: 1 } };
     f.player.setAttribute(HOUSE_ATTRIBUTE, { rooms: [[[{ furnitureByLocation: { box } }]]] });
@@ -162,35 +172,48 @@ test('an item kept in the costume room asks for the bank PIN, then comes from th
     f.connection.processTurnPackets(); core.TaskManager.process(); core.TaskManager.process();
     assert.equal(amount(f, symbol), 1, path.at(-1));
     assert.deepEqual(box.storage, {}, 'moved, not copied');
+    if (symbol === RAINBOW.Scarf) assert.deepEqual(f.messages.filter(line => !/PIN/.test(line)), [received('Flower crown'), received('Rainbow scarf')], 'each once');
   }
 });
 
-test("Gilbert's meadow talk ends in a flower crown for someone without one, and speaks of colours to someone with one", async (t) => {
+test("Gilbert's meadow talk ends in a flower crown and scarf for someone without a crown, and speaks of colours to someone with one", async (t) => {
   const f = fixture(t), { GILBERT } = core.NpcIdentifiers;
   await talk(f, GILBERT);
-  const first = await choose(f, 'The meadow is looking lovely!');
+  const first = await choose(f, MEADOW);
   assert.ok(first.includes("I know! It didn't always look like this though. It used to be dull and grey!"), 'nobody here did the 2022 event');
   assert.ok(!first.some(line => /Thank you again for your help/.test(line)));
-  assert.deepEqual(options(f), ['Can I have a flower crown?', 'Sounds very colourful!']);
-  assert.equal((await choose(f, 'Can I have a flower crown?')).at(-1), 'Gilbert hands you a rainbow flower crown.');
-  assert.equal(amount(f, RAINBOW['Flower Crown']), 1);
+  assert.deepEqual(options(f), [ASK, 'Sounds very colourful!']);
+  // Rev 240 recording 911378, ticks 1762-1767.
+  assert.deepEqual(await choose(f, ASK), [ASK, "Of course you can. I'll even give you a lovely rainbow scarf to go with it!",
+    'Gilbert hands you a flower crown and rainbow scarf.', 'There you go.', "Thank you, I'll wear them with Pride!"]);
+  assert.deepEqual(f.messages, [received('Flower crown'), received('Rainbow scarf')]);
+  assert.deepEqual([amount(f, RAINBOW['Flower Crown']), amount(f, RAINBOW.Scarf)], [1, 1]);
   await talk(f, GILBERT);
-  assert.equal((await choose(f, 'The meadow is looking lovely!')).at(-1), "I'll make sure not too!");
+  assert.equal((await choose(f, MEADOW)).at(-1), "I'll make sure not too!");
+
+  const scarfed = fixture(t);
+  scarfed.player.getBank(0).addItem(new core.Item(id(RAINBOW.Scarf), 1));
+  await talk(scarfed, GILBERT); await choose(scarfed, MEADOW);
+  assert.ok((await choose(scarfed, ASK)).includes('Gilbert hands you a rainbow flower crown.'));
+  assert.deepEqual(scarfed.messages, [received('Flower crown')]);
+  assert.equal(amount(scarfed, RAINBOW.Scarf), 0, 'the banked scarf is his one');
 });
 
 test('a flower crown refused for want of room can be asked for again, and one kept in the costume room was received', async (t) => {
   const f = fixture(t), { GILBERT } = core.NpcIdentifiers, crown = RAINBOW['Flower Crown'];
-  const MEADOW = 'The meadow is looking lovely!', ASK = 'Can I have a flower crown?', RECEIVED = "I'll make sure not too!";
+  const RECEIVED = "I'll make sure not too!";
   const askAbout = async () => { await talk(f, GILBERT); return choose(f, MEADOW); };
   fillInventory(f);
   await askAbout();
-  assert.deepEqual(await choose(f, ASK), []);
+  assert.match((await choose(f, ASK)).at(-1), /^Of course you can\./, 'the talk ends there');
   assert.deepEqual([f.messages, amount(f, crown)], [[NO_SPACE], 0]);
 
   f.player.getInventory().deleteAtSlot(0, 1);
   await askAbout();
   assert.ok(options(f).includes(ASK), 'he has not handed it over yet');
-  assert.equal((await choose(f, ASK)).at(-1), 'Gilbert hands you a rainbow flower crown.');
+  f.messages.length = 0;
+  await choose(f, ASK);
+  assert.deepEqual(f.messages, [received('Flower crown'), NO_SPACE], 'room for the crown alone');
   assert.equal(amount(f, crown), 1);
   assert.equal((await askAbout()).at(-1), RECEIVED);
 
@@ -211,29 +234,49 @@ test('Sir Kit Breaker introduces himself to a player who never knighted him', as
 test('Diango offers the banana hat until it is taken, then goes on to his usual menu', async (t) => {
   const f = fixture(t), { DIANGO } = core.NpcIdentifiers;
   assert.equal((await talk(f, DIANGO)).at(-1), 'A banana hat! Would you like it?');
-  assert.equal((await choose(f, 'No.')).at(-1), 'No problem amigo, come back to me to claim it if you change your mind.');
+  assert.deepEqual(options(f), [TAKE_HAT, NO_HAT]);
+  assert.equal((await choose(f, NO_HAT)).at(-1), 'No problem amigo, come back to me to claim it if you change your mind.');
   assert.equal(amount(f, 'osb8_banana_hat'), 0);
   await talk(f, DIANGO);
-  const taken = await choose(f, 'Yes.');
+  const taken = await choose(f, TAKE_HAT);
   assert.ok(taken.includes('There you go amigo, enjoy!'));
+  assert.deepEqual(f.messages, [received('Banana hat')]);
   assert.equal(taken.at(-1), 'So what else can I do for you partner? Want to see my spinning plates? Or did ya want a holiday item back?');
   assert.equal(amount(f, 'osb8_banana_hat'), 1);
   const usual = [...options(f)];
-  assert.ok(!usual.includes('Yes.'), usual.join(' | '));
+  assert.ok(!usual.includes(TAKE_HAT), usual.join(' | '));
   f.player.closeInterruptibleInterfaces();
   assert.match((await talk(f, DIANGO))[0], /^Howdy there partner! Want to see my spinning plates\?/);
   assert.deepEqual(options(f), usual);
-  assert.equal((await choose(f, "I'd like to check holiday items please!")).at(-1), "Sure thing, let me just see what you're missing.");
-  assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId('rareitems_diango'), 'and his list opens');
+  assert.deepEqual(await choose(f, CHECK_ITEMS), [CHECK_ITEMS], 'rev 240 recording 911348: no line of his in between');
+  assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId('rareitems_diango'), 'his list opens');
+});
+
+test('with nothing to give back Diango says so, from Holiday-items and from his talk', async (t) => {
+  const f = fixture(t), { DIANGO } = core.NpcIdentifiers, list = core.CacheDefinitions.getInterfaceId('rareitems_diango');
+  const EVERYTHING = 'It looks as if you already have everything!';
+  const ask = async () => {
+    PM.emitNpcInteraction({ player: f.player, npc: core.NPC.create(DIANGO, new core.Location(3081, 3247)), npcId: DIANGO, action: 'Holiday-items', clickType: 4, handled: false });
+    return f.player.getInterfaceId() === list ? list : readLines(f);
+  };
+  await talk(f, DIANGO); await choose(f, TAKE_HAT);
+  f.player.closeInterruptibleInterfaces();
+  for (const symbol of ['runefest17_shield', 'oculus']) f.player.getInventory().addItem(new core.Item(id(symbol), 1));
+  assert.deepEqual(await ask(), [EVERYTHING]);
+  await talk(f, DIANGO);
+  assert.deepEqual(await choose(f, CHECK_ITEMS), [CHECK_ITEMS, EVERYTHING]);
+  f.player.getInventory().deleteNumber(id('oculus'), 1);
+  assert.equal(await ask(), list, 'one lost item opens the list');
 });
 
 test('with a full inventory Diango holds the banana hat for Holiday-items', async (t) => {
   const f = fixture(t), { DIANGO } = core.NpcIdentifiers;
   fillInventory(f);
   await talk(f, DIANGO);
-  const lines = await choose(f, 'Yes.');
+  const lines = await choose(f, TAKE_HAT);
   assert.ok(lines.some(line => /I'll hold onto it till you do/.test(line)));
   assert.ok(!lines.includes('There you go amigo, enjoy!'));
+  assert.deepEqual(f.messages, []);
   assert.equal(amount(f, 'osb8_banana_hat'), 0);
   assert.ok(unlocked(f).includes('osb8_banana_hat'));
 });

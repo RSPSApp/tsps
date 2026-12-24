@@ -263,3 +263,28 @@ test("the museum's talisman case fills as Terry takes it (f363cd11 t3469: varp 1
   assert.deepEqual(said(f), ["The expert hands you a letter."]);
   assert.deepEqual([bit(f, MUSEUM_TALISMAN), bit(f, MUSEUM_TABLET)], [1, 0]);
 });
+
+const WINCHES = [
+  ["west", 2350, [3352, 3417], [3352, 3416, 0], "You tie the rope to the bucket.", ["You try to climb down the rope.", "You lower yourself into the shaft."], [3369, 9827]],
+  ["north-east", 2351, [3370, 3428], [3370, 3427, 0], "You tie the rope to the bucket...", ["You try to climb down the rope...", "You lower yourself into the shaft..."], [3352, 9817]],
+];
+for (const [name, id, loc, at, tied, climbing, landing] of WINCHES) test(`the ${name} winch: tying the rope, 2 Agility XP on the way down, and the climb's animation on landing (f363cd11 t3561-3694)`, async (t) => {
+  const f = actor(t, { stage: 6, at, items: [ROPE] });
+  await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16, objectId: id, itemId: ROPE, slot: 0, x: loc[0], y: loc[1] }]);
+  h.ticks(f, 4);
+  assert.deepEqual(said(f), [tied]);
+  assert.deepEqual([count(f, ROPE), f.animations.map((animation) => animation.id)], [0, [832]]);
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY), before = xp();
+  f.messages.length = f.animations.length = 0;
+  await h.dispatch(f, { type: "object_option", id, x: loc[0], y: loc[1], clickType: 1 });
+  h.ticks(f, 6);
+  assert.deepEqual(said(f).slice(0, 2), climbing);
+  assert.equal(xp() - before, 2);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], landing);
+  f.animations.length = 0;
+  const rope = id === 2350 ? [2353, 3369, 9826] : [2352, 3352, 9816];
+  await f.connection.dispatch([{ type: "object_option", id: rope[0], x: rope[1], y: rope[2], clickType: 1 }]);
+  for (let i = 0; i < 8 && !f.animations.length; i++) h.tick(f);
+  assert.deepEqual([f.animations[0]?.id, f.player.getLocation().getY() < 4000], [828, true], "animated on the surface");
+  assert.equal(xp() - before, 2, "none on the way up");
+});

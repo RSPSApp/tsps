@@ -21,11 +21,13 @@ const WORKMAN_NPC_ID = 3628;
 const WINCHES = {
   2350: { // digwinch1, west
     rope: S.WEST_ROPE_ATTRIBUTE,
+    tied: "You tie the rope to the bucket.",
     lines: ["You try to climb down the rope.", "You lower yourself into the shaft.", "You find yourself in a cavern..."],
     landing: (stage) => [3369, stage >= STAGE.TABLET ? 9763 : 9827],
   },
   2351: { // digwinch2, north-east
     rope: S.EAST_ROPE_ATTRIBUTE,
+    tied: "You tie the rope to the bucket...",
     lines: ["You try to climb down the rope...", "You lower yourself into the shaft...", "You find yourself in a cavern."],
     landing: () => [3352, 9817],
     // Wiki (Winch): the private dig's sign, in place of the workman.
@@ -38,6 +40,7 @@ const BRICKS_ID = 2362; // digblastbrick
 
 const ROPE_DOWN_ANIMATION = 832;
 const ROPE_UP_ANIMATION = 828;
+const CLIMB_XP = 2; // each climb down either rope, rsprox.com f363cd11 ticks 3563, 3633 and 3996
 const POUR_COMPOUND_ANIMATION = 827; // RSProx 243/f363cd11 tick 4010
 const LIGHT_FUSE_ANIMATION = 733; // human_createfire, RSProx 243/97746f92 tick 1061
 const LIGHT_FUSE_SOUND = 1488;
@@ -299,6 +302,7 @@ function climbDown(player, winch) {
   player.sendMessage(trying);
   player.sendMessage(lowering);
   player.performAnimation(new Animation(ROPE_DOWN_ANIMATION));
+  player.getSkillManager().addExperiences(Skill.AGILITY, CLIMB_XP);
   S.laterIfStill(player, 3, () => {
     // A tablet lost since (dropped, or on death) is back on its plinth.
     S.syncVarbits(player);
@@ -328,15 +332,25 @@ function ropeOnWinch(player, winch) {
   if (S.stageOf(player) >= STAGE.COMPLETE || player.getAttribute(winch.rope) === true) return climbDown(player, winch);
   if (!S.takeOne(player, items().ROPE)) return;
   S.setFlag(player, winch.rope);
-  player.sendMessage("You tie the rope to the bucket.");
+  player.sendMessage(winch.tied);
+  player.performAnimation(new S.shared.core.Animation(ROPE_DOWN_ANIMATION)); // f363cd11 ticks 3561 and 3631
 }
 
 function climbRope({ player, objectId }) {
   const surface = SURFACE[objectId];
   if (!surface) return false;
-  player.performAnimation(new S.shared.core.Animation(ROPE_UP_ANIMATION));
-  S.laterIfStill(player, 1, () => moveTo(player, surface));
+  // The animation comes with the arrival (rsprox.com f363cd11 ticks 3606 and 3694).
+  S.laterIfStill(player, 1, () => {
+    if (died(player)) return;
+    moveTo(player, surface);
+    animateClimbUp({ player, objectId });
+  });
   return true;
+}
+
+/** Also as the loc-teleport table's two ropes (Doug's and the opened temple's) land: it has no animation for them. */
+function animateClimbUp({ player, objectId }) {
+  if (SURFACE[objectId]) player.performAnimation(new S.shared.core.Animation(ROPE_UP_ANIMATION));
 }
 
 function searchBricks({ player, objectId }) {
@@ -428,6 +442,7 @@ function attach(api) {
   api.onObjectInteraction("Stone Tablet", { Take: takeTablet });
   api.onItemAction("Invitation letter", { Read: readInvitation });
   api.onItemAction("Stone tablet", { Read: readTablet });
+  api.onCustomEvent("loc-teleports:arrived", animateClimbUp);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", buckleLine);

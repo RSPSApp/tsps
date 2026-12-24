@@ -445,6 +445,35 @@ test("the engorged tree: one click fills it, the next drains it into a bucket ov
   assert.equal(xp(f), full, "draining gives no XP");
 });
 
+test("the engorged tree stops when a teleport is cast, not when it lands", async (t) => {
+  always(t, 0);
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  const cast = (f) => TeleportHandler.teleport(f.player, new Location(3213, 3424, 0), TeleportType.NORMAL, false);
+  const f = player(t, { at: ENGORGED.from });
+  await click(f, ENGORGED);
+  const start = xp(f);
+  for (let i = 0; i < 20 && xp(f) === start; i++) h.tick(f);
+  assert.ok(xp(f) > start, "a first cut");
+  h.ticks(f, 3);
+  const [paid, bar] = [xp(f), varbit(f, "afk_bloodwood_tree_progress")];
+  cast(f);
+  const animations = t.mock.method(f.player, "performAnimation").mock;
+  h.tick(f);
+  assert.equal(animations.callCount(), 0, "nothing cuts the teleport's own animation short");
+  h.ticks(f, 6);
+  assert.deepEqual([xp(f), varbit(f, "afk_bloodwood_tree_progress")], [paid, bar], "the roll of the next tick doesn't come");
+  assert.equal(own(f, BAR).length, 0);
+
+  const g = player(t, { at: ENGORGED.from, attributes: { "engorged-bloodwood:progress": 400, "engorged-bloodwood:draining": true } });
+  await click(g, ENGORGED);
+  for (let i = 0; i < 20 && varbit(g, "afk_bloodwood_tree_progress") > 110; i++) h.tick(g);
+  assert.ok(varbit(g, "afk_bloodwood_tree_progress") <= 110, "nearly drained");
+  cast(g);
+  h.ticks(g, 6);
+  assert.equal(count(g, "BUCKET_OF_BLOODWOOD_SAP"), 0, "no bucket of sap once the teleport is on its way");
+  assert.ok(varbit(g, "afk_bloodwood_tree_progress") > 0, "what is left stays in the tree");
+});
+
 test("the engorged tree keeps its bar over a logout, and a full pack still gets the sap", async (t) => {
   const f = player(t, { at: ENGORGED.from, attributes: { "engorged-bloodwood:progress": 3800, "engorged-bloodwood:draining": true },
     items: { DRAGON_AXE: 1, BUCKET: 1, LOGS: 26 } });

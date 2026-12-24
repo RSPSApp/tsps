@@ -49,8 +49,8 @@ three tiles are 4 apart, as the Wiki says of the trees.
    they last worked this tree swaps in their next empty bucket with the same click. With no room for the full bucket it
    stays where it is.
 
-A step takes the axe away. Moving more than 15 tiles off, teleporting, dying or logging out also undoes the chopping and
-draining of every tree; the buckets stay.
+A step takes the axe away. Moving more than 15 tiles off, a teleport of any length, dying or logging out also undoes the
+chopping and draining of every tree; the buckets stay.
 
 ## The engorged tree
 
@@ -58,6 +58,7 @@ One click chops: a roll every 4 ticks, 165 XP a success (the lumberjack outfit a
 The bar fills by 40 with each roll and 100 more with each success, so it takes about 110 seconds with a crystal axe and
 118 with a dragon axe at level 99, as the Wiki has it. With the bar full, the next click drains the tree into an empty
 bucket over 75 ticks, without XP. The bar stays when the player walks off, dies or logs out.
+Casting a teleport stops the work at once; a home or minigame teleport only in the last ticks of its long cast.
 
 After a full bucket there is a chance that a letvek crawls into another empty bucket in the pack. The engorged tree can't
 be chopped while the player carries it. Release gives the bucket back; using a bucket of sap on it asks first, and Yes

@@ -111,7 +111,7 @@ function click(event) {
   const at = object.getLocation();
   const bar = api.spawnNpc({ id: BAR_NPC, x: at.getX() + 1, y: at.getY() + 1, z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
   bar?.setFlag?.("combat:no-retaliate");
-  const session = { draining, bar, at: player.getLocation().clone(), nextRoll: 0, nextAnimation: 0 };
+  const session = { draining, bar, at: player.getLocation().clone(), teleports: player.getTeleportSerial(), nextRoll: 0, nextAnimation: 0 };
   sessions.set(player, session);
   begin(player, session);
   return true;
@@ -223,6 +223,8 @@ function drainTick(player, session) {
 }
 
 function processPlayer(player, session) {
+  // From the cast on, so nothing is paid while it plays; the reset would cut the teleport's own animation short.
+  if (player.isTeleportingReturn() || player.getTeleportSerial() !== session.teleports) return stop(player, false);
   if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(session.at)
     || player.getMovementQueue().size() > 0) {
     return stop(player);

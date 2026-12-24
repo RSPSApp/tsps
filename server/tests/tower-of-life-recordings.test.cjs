@@ -6,13 +6,18 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
+const RECORDED = require("./fixtures/tower-of-life-recorded-talks.json");
 
 const NPC = { EFFIGY: 6154, BONAFIDO: 3587, BLACK_EYE: 3596, NO_FINGERS: 3597, GUNS: 3599 };
 const ITEM = { HARD_HAT: 10862, SHIRT: 10863, TROUSERS: 10864, BOOTS: 10865, BEER: 1917 };
 const TOWER_DOOR = 21814, TOWER_DOOR_TILE = [2649, 3225];
 const PLANT = 21924; // tol_plant4
 const YARD = [2649, 3230, 0];
-const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2;
+const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2, WORDS_CHILD = 6;
+const DEFAULT_HEAD = 589;
+const NAME = "[player name]", BREAK = "<br>";
+const CAGED = 6155, FREED = 3588; // the Homunculus at the top of the tower and in the dungeon
 const PIPE_MACHINE = 21943, PIPE_MACHINE_TILE = [2649, 3214], PIPE_PUZZLE = 511;
 const PIPE_PARTS = [[10866, 6], [10871, 4], [10872, 5]].flatMap(([id, count]) => Array(count).fill(id));
 const HAMMER = 2347, SAW = 8794;
@@ -296,7 +301,7 @@ test("the creation: its cry, the form that breaks the cage and the way out (2251
 test("the Homunculus is heard in its cage (2502, 2507, 2545)", async (t) => {
   const f = builder(t, 12, { at: [2649, 3220, 3] });
   const sent = watchScene(f);
-  await h.talk(f, h.spawn(f, 6155, [2649, 3219, 3]));
+  await h.talk(f, h.spawn(f, CAGED, [2649, 3219, 3]));
   const heard = [];
   for (let i = 0; i < 40 && h.stage(f) === 12; i++) {
     const text = h.shown(f)?.text;
@@ -342,10 +347,83 @@ test("the completion's jingle and scroll model (2791)", async (t) => {
   const placed = [];
   const place = sender.sendInterfacePosition.bind(sender);
   sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
-  await talk(f, 3588);
+  await talk(f, FREED);
   assert.equal(h.stage(f), 18);
   assert.deepEqual(jingles.slice(0, 1), [152]);
   const model = f.calls.find(({ name, args }) => name === "sendItemOnInterfaces" && args[1] === ITEM.SHIRT);
   assert.deepEqual(model?.args, [(153 << 16) | 5, ITEM.SHIRT, 400]);
   assert.deepEqual(placed, [[(153 << 16) | 5, 78, 128]]);
+});
+
+/** Plays the chat on, answering menus with `picks`: every speaking box as the client is sent it, [speaker, words, head]. */
+async function boxesOf(f, picks = []) {
+  const seen = [], queue = [...picks];
+  for (let i = 0, idle = 0; i < 400 && idle < 40; i++) {
+    seeActors(f);
+    const box = h.shown(f);
+    if (!box) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (box.who === "menu") {
+      if (!queue.length) break;
+      await h.choose(f, queue.shift());
+      continue;
+    }
+    if (box.who === "PLAYER" || box.npcId !== undefined) {
+      const group = box.who === "PLAYER" ? PLAYER_BOX : NPC_BOX;
+      const sent = f.calls.findLast(({ name, args }) => name === "sendString" && args[1] === ((group << 16) | WORDS_CHILD));
+      seen.push([box.who === "PLAYER" ? "player" : box.who, sent?.args[0], f.heads[(group << 16) | HEAD_CHILD]]);
+    }
+    await h.continueLine(f);
+  }
+  return seen;
+}
+
+/** How each recorded talk is reached here: the actor, the talk's start and the menus' answers. */
+const near = (f, id, [x, y, z] = YARD) => h.talk(f, h.spawn(f, id, [x + 1, y, z]));
+const MAGIC_ANSWERS = [
+  "With the aid of 5 fire runes.", "With the help of the magical dragonstones!", "Runecraft, enchant jewellery, perform alchemy.",
+  "Turn them into bananas or peaches!", "Depends where you are headed, but teleport spells are a safe bet.",
+  "Yes, you can make magic potions to boost your skills.", "By harnessing the power of the gods!",
+];
+const LOGIC_ANSWERS = [
+  "Get some logs and a tinderbox.", "By ignition of gas in their belly as they exhale.", "Fletching, Crafting, Smithing.", "Bury them.",
+  "Run, run as fast as you can.", "People mix together ingredients in vials. The nutrients will help you.",
+  "Take some essence to an altar and use a talisman.",
+];
+const TALKS = {
+  "Effigy's start": [(t) => builder(t, 0, { done: ["making_history"] }), (f) => near(f, NPC.EFFIGY), ["Yes."]],
+  "Bonafido's offer": [(t) => builder(t, 2), (f) => near(f, NPC.BONAFIDO)],
+  "'Black-eye' and the hard hat": [(t) => builder(t, 4), (f) => near(f, NPC.BLACK_EYE), ["Three", "Torn curtains", "10 clay pieces"]],
+  "'No fingers' and the boots": [(t) => builder(t, 4), (f) => near(f, NPC.NO_FINGERS)],
+  "'The Guns' and the shirt": [(t) => builder(t, 4, { items: [ITEM.BEER] }), (f) => near(f, NPC.GUNS)],
+  "Bonafido's quiz": [(t) => builder(t, 4, { dressed: true }), (f) => near(f, NPC.BONAFIDO), QUIZ_ANSWERS],
+  "the first way in": [(t) => builder(t, 6, { dressed: true, at: [2649, 3225, 0] }), (f) => h.clickObject(f, TOWER_DOOR, TOWER_DOOR_TILE)],
+  "the hand-off": [(t) => builder(t, 8, { attributes: MACHINES_WORKING }), (f) => near(f, NPC.EFFIGY)],
+  "the creation": [(t) => builder(t, 10, { at: [2646, 3221, 2] }), (f) => h.clickObject(f, TOP_LADDER, TOP_LADDER_TILE)],
+  "confronting Effigy": [(t) => builder(t, 11), (f) => near(f, NPC.EFFIGY)],
+  "the Homunculus's mind": [(t) => builder(t, 12, { at: [2649, 3220, 3] }), (f) => near(f, CAGED, [2649, 3219, 3]), MAGIC_ANSWERS],
+  "the scare": [(t) => builder(t, 16), (f) => near(f, NPC.EFFIGY)],
+  "the dungeon": [(t) => builder(t, 17, { at: [3041, 4394, 0] }), (f) => near(f, FREED, [3041, 4394, 0])],
+};
+
+for (const [name, { recording, ticks, lines }] of Object.entries(RECORDED)) {
+  test(`${name}: every box and chat head as recorded (${recording} ${ticks.join("-")})`, async (t) => {
+    const [actor, start, picks] = TALKS[name];
+    const f = actor(t);
+    await start(f);
+    // A line with the player's name wraps by its length, so its breaks are not compared.
+    const own = (words) => words.includes(f.player.getUsername())
+      ? words.replaceAll(BREAK, " ").replaceAll(f.player.getUsername(), NAME)
+      : words.split(BREAK).flatMap((part) => ChatTextLayout.wrap(part)).join(BREAK);
+    const named = (words) => words.includes(NAME) ? words.replaceAll(BREAK, " ") : words;
+    assert.deepEqual((await boxesOf(f, picks)).map(([who, words, head]) => [who, own(words), head]), lines.map(([who, words, head]) => [who, named(words), head]));
+  });
+}
+
+test("a mind rooted for logic says so with the default head, as no recording shows it", async (t) => {
+  const f = builder(t, 12, { at: [2649, 3220, 3] });
+  await near(f, CAGED, [2649, 3219, 3]);
+  const said = await boxesOf(f, LOGIC_ANSWERS);
+  assert.deepEqual(said.find(([, words]) => words.startsWith("I decided to root")), ["player", "I decided to root for logic.", DEFAULT_HEAD]);
+  assert.equal(h.stage(f), 16);
 });

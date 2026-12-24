@@ -16,8 +16,21 @@ travel:
 The plugin (`server/plugins/quests/quests/TowerOfLife.Quest.js`, with `toweroflife/Puzzles.TowerOfLife.js` and
 `toweroflife/Scenes.TowerOfLife.js`) follows one whole run of the quest on live OSRS: the user's RSProx capture
 `TowerOfLife.bin` (revision 242.1, SHA-256 `05d16331089ad679508d79b71a80eb17db86e4c1e62849f84fc340dd8249c51a`).
-Ticks below are that capture's. The words are the "Tower of Life" transcript page's (OSRS Wiki); where the Wiki
-and the recording word a line differently the Wiki's is kept (see "Recorded differences").
+Ticks below are that capture's unless a public recording is named. The "Tower of Life" transcript page (OSRS Wiki) gives
+the talks' order and menus; the words, the lines one chatbox holds and the chat heads are the public recordings'.
+
+## Public recordings
+
+Both are whole quests on rsprox.com, revision 243:
+
+- f82409b7009a44c5a18eb9b3e21e8fa2, ticks 202-2791, read from start to end;
+- 0aa6caa37b274465b89edc1f63b2a2e1, ticks 5470-7830, the second reading of each talk and scene.
+
+Two things are in one of them only: the plant's line with the trousers had (the first, tick 662) and the first three boxes
+of Effigy's start (the second, ticks 5470-5477; the first begins at the fourth).
+
+Every talk they show is in `server/tests/fixtures/tower-of-life-recorded-talks.json`, and
+`server/tests/tower-of-life-recordings.test.cjs` plays each of them with real packets.
 
 ## Stages (tol_prog, varbit 3337)
 
@@ -174,12 +187,14 @@ upstairs or a loop, is not built.
   (78,128)) and "Creature Creation Access", with jingle 152 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791). The dungeon ladder
   goes back to (2649,3212,0) (3493).
 
-## Recorded differences (the Wiki's kept)
+## Recorded differences
 
-Where the transcript and the capture word or split a line differently, the transcript's words play: e.g. "made just
-for my fellow alchemists and I!" (capture: "...and me!"), "What a keen eye this chap has!" (capture: "What a keen
-eye you have!"), "6 rivets, 4 metal pipes and 5 metal rings." (capture: "pipes, and 5"), and lines the Wiki splits
-in two that the capture shows in one box.
+`server/plugins/quests/data/tower-of-life-talks.json` lists each recorded chatbox with the page's lines it stands for,
+where the two differ: words ("...and me!" for the page's "...and I!", "E's tellin' porkies!" for "E's got it all wrong,
+mate."), lines the page splits that live shows in one box ("Exactly. They've gone on strike..."), and two boxes the page
+leaves out ("Fair enough." to 'Black-eye', "How do I look?" to Bonafido). A line no recording shows keeps the
+page's words and the server's default chat head: the wrong answers, the declined start, the talks again and the talks
+after the quest.
 
 Bandit-HaxUnit's local rsprox recordings 1002189 and 1002285 (revision 242) have the boots on three of four
 attempts; the Wiki's flat 1 in 4 is kept.

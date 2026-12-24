@@ -2,10 +2,11 @@
  * Tower of Life (members), aligned with a whole revision 242.1 run of the quest (the user's RSProx capture
  * TowerOfLife.bin; every fact and tick is in docs/quests/tower-of-life/README.md).
  *
- * The words come from the "Tower of Life" transcript page and the builders' own pages; this plugin picks the
- * variants, answers the transcript's conditions, runs the hand-outs and machine builds, and moves the stage on
- * the lines the capture moves it on. The puzzles are in toweroflife/Puzzles.TowerOfLife.js and the scenes
- * (the alchemists heading up, the creation cutscene and the scare) in toweroflife/Scenes.TowerOfLife.js.
+ * The words come from the "Tower of Life" transcript page and the builders' own pages, as live boxes and words them
+ * (toweroflife/Talks.TowerOfLife.js); this plugin picks the variants, answers the transcript's conditions, runs the
+ * hand-outs and machine builds, and moves the stage on the lines the capture moves it on. The puzzles are in
+ * toweroflife/Puzzles.TowerOfLife.js and the scenes (the alchemists heading up, the creation cutscene and the scare) in
+ * toweroflife/Scenes.TowerOfLife.js.
  *
  * Stages are tol_prog's own values (varbit 3337, varp 977 bits 0-4), each set where the capture sets it:
  *   2  "Sure, why not." to Effigy's start question, as it is continued
@@ -30,6 +31,7 @@ const Saws = require("../../items/Saws");
 const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
 const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
+const Talks = require("../toweroflife/Talks.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
@@ -560,6 +562,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     else if (HOMUNCULUS_NPC_IDS.has(npcId) && text === "I decided to root for magic." && mindAlign(player) === MIND_LOGIC) {
       request.text = "I decided to root for logic.";
+      request.unrecorded = true;
     }
   }
 
@@ -1321,6 +1324,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", noFingersAsked);
+  // After the two above, which know the page's own words.
+  api.onCustomEvent("npc-dialogue:line", Talks.speak);
   // A scene ends from its last line's continue, so no other click closes one.
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
   api.registerArea(upperFloorsArea());

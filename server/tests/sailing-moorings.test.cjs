@@ -48,7 +48,8 @@ test("every boat floats where it is put, bow and all, at every dock", () => {
   assert.deepEqual(aground, []);
 });
 
-// [dock, type, x, y, angle], x and y the tile whose middle the boat's centre is on. rsprox recording and tick.
+// [dock, type, x, y, angle], x and y the tile whose middle the boat's centre is on. rsprox recording and tick;
+// those named by a hash were found in the review of #9944.
 const RECORDED = [
   ["port_sarim", "sloop", 3054, 3193, 0], // 945, 3838
   ["port_sarim", "skiff", 3054, 3193, 0], // 3448, 3450, 3651, 3838
@@ -77,6 +78,13 @@ const RECORDED = [
   ["lunar_isle", "sloop", 2157, 3881, 1536], // 949 t1123
   ["rainbows_end", "sloop", 2350, 2270, 1024], // 941 t74
   ["laguna_aurorae", "sloop", 1209, 2729, 1536], // 1203 t1290
+  ["musa_point", "raft", 2964, 3146, 1536], // 3461, 3467; 85480c88 t4838
+  ["musa_point", "skiff", 2965, 3147, 1536], // 3451, 3455, 3467; 2280aa37 t10544
+  ["musa_point", "sloop", 2966, 3147, 1536], // 8d0903cc t11101, 623cd003 t15106
+  ["lands_end", "raft", 1511, 3400, 1536], // 5e7e23e0 t4952, 6f2d0236 t26011
+  ["lands_end", "skiff", 1512, 3399, 1536], // f1c93c9e t35834, fa1a85db t9593
+  ["void_knights_outpost", "sloop", 2651, 2682, 512], // 3837 t8669
+  ["port_khazard", "skiff", 2690, 3162, 0], // 302a5d08 t3779
 ];
 
 test("boats are put where live puts them, where that is recorded", () => {

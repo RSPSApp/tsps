@@ -209,3 +209,29 @@ test("Auguste's list has one material on each line of its box", async (t) => {
   await playTo(f, "Yellow dye Red dye Ten pieces of silk A clay bowl");
   assert.ok(sent.includes("Yellow dye<br>Red dye<br>Ten pieces of silk<br>A clay bowl"), JSON.stringify(sent.slice(-6)));
 });
+
+// Recordings bcc1c3e98acf4e3ebfe2ab5190bfe919 tick 2750 and 55eb951085de40f1bdfe8a34ded7649e tick 2243.
+test("teleported out of Taverley after the quest: Assistant Stan is there from the tick of the landing", async (t) => {
+  const { Location, TeleportHandler, TeleportType } = h.core;
+  const teleport = (f, x, y) => TeleportHandler.teleport(f.player, new Location(x, y, 0), TeleportType.NORMAL, false);
+  const PICCARD = 2868;
+  for (const [stage, from, to, stan] of [
+    [200, [2938, 3422, 0], [3222, 3218], true],
+    [100, [2938, 3422, 0], [3222, 3218], false], // Auguste still has the reward to give
+    [200, [3210, 3424, 0], [3222, 3218], false], // not from Taverley
+    [200, [2938, 3422, 0], [2930, 3425], false], // still there
+  ]) {
+    const f = actor(t, { stage, at: from });
+    h.ticks(f, 2);
+    const sent = [];
+    const sender = f.player.getPacketSender(), send = sender.sendVarbit.bind(sender);
+    sender.sendVarbit = (id, value) => {
+      if (id === PICCARD) sent.push([value, f.player.getLocation().getX() === to[0]]);
+      return send(id, value);
+    };
+    teleport(f, ...to);
+    h.ticks(f, 10);
+    assert.equal(f.player.getLocation().getX(), to[0], "arrived");
+    assert.deepEqual(sent, stan ? [[2, true]] : [], `${stage} ${from} ${to}`);
+  }
+});

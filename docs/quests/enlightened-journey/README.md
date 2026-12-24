@@ -132,7 +132,9 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
   message box "You can only open new locations from Entrana." (2223). The first Entrana trip is Auguste's "Weapons are
   not allowed on Entrana. I must search you first." and the box "You are quickly searched.", zep_already_searched 1833
   set as it is continued (2241-2246); later trips only send the chat line (2967). Three ticks after that first trip
-  lands, zep_multi_piccard is 2: Assistant Stan keeps Taverley's balloon (2253).
+  lands, zep_multi_piccard is 2: Assistant Stan keeps Taverley's balloon (2253). A player who teleports away from Taverley
+  instead has him on the tick they land (rsprox bcc1c3e9 tick 2750, 55eb9510 tick 2243, and the same step of varp 912 in
+  0dd7e0e5 tick 1713 and 077a870d tick 12138). Leaving on foot is not recorded.
 - Entrana's Auguste explains the enterprise the first time (Auguste page, "Initial dialogue"), zep_return_check 2886
   set as "I have also hired assistants..." is continued (2983); after that his short menu.
 - Asked to combine the cap and goggles while either is worn, he says "I can't combine them if you are wearing them." and

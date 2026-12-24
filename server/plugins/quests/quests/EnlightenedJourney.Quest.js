@@ -366,8 +366,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return CONTRABAND_SLOTS.some((slot) => (equipment.get(slot)?.getId?.() ?? -1) > 0);
   }
 
-  function nearTaverley(player) {
-    const location = player.getLocation();
+  function nearTaverley(location) {
     return (
       location.getZ() === TAVERLEY_LANDING.getZ() &&
       Math.max(
@@ -429,7 +428,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     if (scene) return { page: PAGE, variant: scene.variant };
     const stage = stageOf(player);
     if (stage >= STAGE.COMPLETE) {
-      if (nearTaverley(player)) {
+      if (nearTaverley(player.getLocation())) {
         return {
           page: PAGE,
           variant: "landing-in-taverley-talking-to-auguste-again-before-he-is-replaced-with-assistant-stan",
@@ -892,7 +891,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         return;
       case LINES.ENTRANA_SEARCH:
         // Taverley's "Yes.": live opens the balloon map; the search is the Entrana trip's (capture ticks 2218-2245).
-        if (stage >= STAGE.COMPLETE && nearTaverley(player)) event.skip = true;
+        if (stage >= STAGE.COMPLETE && nearTaverley(player.getLocation())) event.skip = true;
         return;
       default:
         break;
@@ -982,6 +981,17 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       if (player.isRegistered?.() === false) return;
       player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_PICCARD, PICCARD_STAN);
     }));
+  }
+
+  /**
+   * Teleported away from Taverley after the quest: Assistant Stan is there from the landing's own tick (rsprox bcc1c3e9
+   * tick 2750, 55eb9510 tick 2243).
+   */
+  function teleportedAway({ player, from, to }) {
+    if (!quest.isComplete(player) || player.getAttribute(STAN_ATTRIBUTE)) return;
+    if (!from || !to || !nearTaverley(from) || nearTaverley(to)) return;
+    player.setAttribute(STAN_ATTRIBUTE, 1);
+    player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_PICCARD, PICCARD_STAN);
   }
 
   /** The plank at the sea crash site swims the player back to Entrana. */
@@ -1610,6 +1620,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("balloon-transport:flight-landed", flightLanded);
   api.onCustomEvent("balloon-transport:flight-crashed", flightCrashed);
   api.onCustomEvent("balloon-transport:passenger-arrival", passengerArrived);
+  api.onCustomEvent("teleport:landed", teleportedAway);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", sendWorldVarbits);

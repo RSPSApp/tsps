@@ -576,7 +576,7 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function answerCondition({ player, stepId }) {
     switch (stepId) {
-      // The Fremennik Trials state (Hamal, Ragnar, Brundt, the post-quest menu).
+      // The Fremennik Trials state (Hamal, Ragnar, Brundt, the post-quest menu, the guard at the rockslide).
       case "r3V1Co":
       case "KMyoRo":
       case "Vlftst":
@@ -585,12 +585,14 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "VH-IKj":
       case "EhwZoV":
       case "k7aov_":
+      case "SbH3xA":
         return hasQuest(player, FREMENNIK_TRIALS_KEY);
       case "Du9HrG":
       case "Eeyk_-":
       case "sONtGs":
       case "Zk_it4":
       case "AdDojf":
+      case "hmwc7E":
         return !hasQuest(player, FREMENNIK_TRIALS_KEY);
       // Brundt's first answer to a Fremennik is missing from the page: Talks.MountainDaughter.js has it.
       case "hJKpGK":

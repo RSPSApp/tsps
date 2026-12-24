@@ -32,6 +32,7 @@ All on rsprox.com, normal worlds. "To a Fremennik": the player had finished The 
 ## Findings
 
 - **fixed** The rope, the rockslide, the tree, the clump of rocks, the plank and the fall off the flat stones play with their exact moves, animations, sounds and locs (a35486c4 t322-331, t539-574, t900; a9ef9779 t475-483).
+- **fixed** Before the quest the guard at the rockslide refuses the way in, with other words for a Fremennik, and lets a player who came in by the rope climb out. From the transcript; no public recording found.
 - **fixed** One Kendal stands in his cave, for everyone. His talk sets varbits 274, 267, 268 and stage 40 with its lines; the player's own Attack opens the fight, he appears in the shared one's place (varbit 269) and swings three ticks later (a9ef9779 t554-713). The stage, the bearhead and the message come with his death animation, however he dies.
 - **fixed** The start is asked with "Start the Mountain Daughter quest?" (a35486c4 t434), and stages 10, 20, 30 and 60 and varbits 262, 263, 264, 266 and 270 come with the line or the end of the talk that sets them. Hamal keeps one menu while the two tasks are open, without the topics already told (3ac3fac3 t13895-13957, a9ef9779 t293-348).
 - **fixed** The Ancient Rock takes six ticks and stands split for nine (a35486c4 t1265-1283); the fruit is eaten where it lies in the pack (a9ef9779 t89-96); the burial, the cairn and the scroll follow a9ef9779 t1157-1175.

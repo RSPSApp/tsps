@@ -170,6 +170,51 @@ for (const [name, at, stage, line, more, to, move] of [
   assert.deepEqual(tile(f), to);
 });
 
+/** Clicks the rockslide and continues every line; the lines said, once the chat has closed and any climb is over. */
+async function atRockslide(t, at, options) {
+  const f = actor(t, at, options);
+  const said = await h.converse(f, async () => {
+    await click(f, 5847, [2760, 3658]);
+    for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  });
+  h.ticks(f, 15);
+  assert.equal(h.shown(f), null);
+  return { f, said };
+}
+
+test("the rockslide into the camp before the quest: the guard refuses an outerlander", async (t) => {
+  const { f, said } = await atRockslide(t, [2761, 3657], { stage: 0, done: [] });
+  assert.deepEqual(said, ["Guard: You stay right there, outerlander.", "PLAYER: Why, what's beyond here?",
+    "Guard: Our camp, outerlander, and we don't want any trouble there."]);
+  assert.deepEqual([tile(f), f.moves, messages(f)], [[2761, 3657], [], []]);
+});
+
+test("the rockslide into the camp before the quest: he refuses a Fremennik too, who gives their name", async (t) => {
+  const { f, said } = await atRockslide(t, [2761, 3657], { stage: 0, done: ["fremennik_trials"] });
+  const asked = { player: f.player, name: null };
+  h.PM.emitCustomEvent("fremennik-trials:name", asked);
+  assert.ok(asked.name);
+  assert.deepEqual(said, ["Guard: You stay right there, outerlander.",
+    `PLAYER: Don't worry, I'm not an outerlander, I am ${asked.name}, a Fremennik!`,
+    "Guard: I said stay there, outerlander! You are not welcome in our camp."]);
+  assert.deepEqual([tile(f), f.moves, messages(f)], [[2761, 3657], [], []]);
+});
+
+test("the rockslide at every stage, both ways: only the way in before the quest is refused", async (t) => {
+  const IN = [2761, 3660], OUT = [2761, 3657];
+  const leave = ["Guard: Go, outerlander, and do not hurry back."];
+  const enter = ["Guard: I suppose I might as well let you pass now, since I can't seem to stop you anyway.", "Guard: Just remember that I'm watching you."];
+  const after = ["Guard: You may pass freely, outerlander."];
+  for (const done of [[], ["fremennik_trials"]]) for (const stage of [0, 10, 20, 30, 40, 50, 60, 70]) {
+    const where = `stage ${stage}, ${done.length ? "a Fremennik" : "an outerlander"}`;
+    const out = await atRockslide(t, IN, { stage, done });
+    assert.deepEqual([out.said, tile(out.f)], [stage === 70 ? after : leave, OUT], `out at ${where}`);
+    const into = await atRockslide(t, OUT, { stage, done });
+    assert.deepEqual(tile(into.f), stage === 0 ? OUT : IN, `in at ${where}`);
+    if (stage > 0) assert.deepEqual(into.said, stage === 70 ? after : enter, `in at ${where}`);
+  }
+});
+
 test("walking off while the guard talks leaves the rockslide unclimbed", async (t) => {
   const f = actor(t, [2761, 3660]);
   await click(f, 5847, [2760, 3658]);

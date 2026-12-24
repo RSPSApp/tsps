@@ -32,6 +32,7 @@ const WOOD_NPC = {
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const ownerName = (house) => house.owner.getDisplayName();
 const ownerHim = (house) => (house.owner.getAppearance?.()?.isMale?.() === false ? "she" : "he");
 const ownerPronoun = (house) => ["him", "her", "them"][house.owner.getAppearance?.()?.getPronouns?.() ?? 0] ?? "him";
 

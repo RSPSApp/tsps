@@ -124,4 +124,3 @@ test("kicking a guest takes them out and does not show the logout box", (t) => {
   assert.equal(guest.seen.messages.some((text) => /expelled you/.test(text)), false);
   assert.equal(guest.seen.boxes.includes(LOGOUT_LINE), false);
 });
-

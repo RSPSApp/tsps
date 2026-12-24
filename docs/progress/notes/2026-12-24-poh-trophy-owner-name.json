@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-24, branch fix/poh-house-fixes: Talk-to on a mounted head names the house owner for a guest. The dialogue already called ownerName, but that helper was missing, so Talk-to threw and started no dialogue. The name is the owner's display name. Verified by server/tests/construction-trophy-heads.test.cjs and server/tests/desert-diary-finish.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/TrophyTalk.Construction.js",
+    "server/tests/construction-trophy-heads.test.cjs"
+  ]
+}

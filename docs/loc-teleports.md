@@ -616,3 +616,20 @@ tower's animation and ticks, and lands on the tile in front of the ladder (west 
 north of the other two), as the captured tower does and as the agent `transports.json` gives both
 ways. rsprox's LOC search finds 21395 and 21396 only in recordings 3027 and 1858, and the sync took
 no entry for these four from either, so none of them is captured.
+
+## Miscellania and Etceteria dungeon
+
+Royal Trouble answered the dungeon's crevices during the quest only, and the hole in Etceteria (15203) had no code, so
+from the quest's completion on neither end led in, though the dungeon stays open
+([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
+(15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
+from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
+quest's, and shut.
+
+The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
+(120); until the quest is done, clicking it brings the guard's "You can't go down there."
+([Wiki](https://oldschool.runescape.wiki/w/Hole_(Etceteria)?oldid=14728822)).
+
+Recording 91 (revision 227, a Leagues world) shows the way in from Miscellania as far as the exit by the rope (15193). It
+shows none of the ways out nor the climb down the hole, so those landings are the agent `transports.json`'s, played as
+the captured other side of each. Each row says so in its `source`.

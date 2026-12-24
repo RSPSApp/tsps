@@ -39489,60 +39489,372 @@
             "searchHints": [
               "text:Temple of Ikov"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0c7dfde0a4ceaa699f2eb40ae045bece4712d041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Temple of Ikov core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start without 42 Thieving or 40 Ranged, decline Lucien, and open the journal at every step.",
+                "Cross the unsteady bridge weighing more than 0 kg, and try the dark stairs without a light and the ice gate before the lever is pulled.",
+                "Meet Winelda without the limpwurt roots, and talk to the Fire Warrior instead of attacking him.",
+                "Give the Guardians every other answer, and lose each pendant and ask for another.",
+                "After the quest talk to Lucien, Winelda and the Guardians, on each side.",
+                "Leave through McGrubor's Wood with and without the shiny key."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 26 on Lucien's side: 10 (t343), 20 (t875), 30 (t882), 40 (t1092), 60 (t1484) and 90 (t1819)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=343&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lucien's side: 10 (t1368), 20 (t1982), 30 (t1989), 40 (t2224), 60 (t2655) and 90 (t3037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1368&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Guardians' side: 10 (t15324), 20 (t16008), 30 (t16112), 40 (t16642), 60 (t16838), 70 (t16944) and 80 (t17045)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15324&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t26693), 20 (t27882), 30 (t27888), 40 (t28435), 60 (t28613), 70 (t28722) and 80 (t28825)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26693&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t833), 20 (t2027), 30 (t2032), 40 (t2723), 60 (t2918), 70 (t3040) and 80 (t3143)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=833&to=3143"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t253), 20 (t1236), 30 (t1240), 40 (t1875), 60 (t2063) and 70 (t2203)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=253&to=2203"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The start without 42 Thieving and 40 Ranged, and the quest declined: no public recording found.",
+                  "Stage 50, after Winelda's introduction: no public recording found; all six players had the limpwurt roots with them and went from 40 to 60."
+                ],
+                "notes": "Every stage comes on the recorded action. Giving Lucien the staff ends the quest on 90 and leaves him at his house (varbit 10753 stays 1: 7746f46d t3037, 20d69018 t1819); the Guardians' side ends on 80 and hides him (fd848627 t3143, 32f1e798 t28825, 5d4fad13 t17045). That Lucien leaves once While Guthix Sleeps is complete is the Wiki's; no public recording found. The start sends the recent-quests varps as live does (7746f46d t1368)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"What's the reward?\" (t1328-1368), the Fire Warrior's boast (t2175) and the talk that hands Lucien the staff (t3014-3037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1322&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"What's the reward?\" (t292-343) and the hand-over (t1794-1819)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=292&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"Why can't you get it yourself?\" (t179-253), Winelda with the roots (t2048-2063) and the Guardians up to the pendant (t2121-2213)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=179&to=2213"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t15276-15324), Winelda (t16826-16838), the Guardians (t16881-16958) and Lucien beaten (t17035)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15276&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t26653-26693), Winelda (t28602-28613) and the Guardians (t28666-28737)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26653&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t778-833) and the Guardians and Lucien beaten (t2880-3143)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=778&to=3143"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Winelda's introduction, the Guardians' other answers, the talk to the Fire Warrior, Lucien's refusals and lost pendant, and every talk after the quest: no public recording found. They have the Wiki's words and the default chat animation.",
+                  "Live holds varbit busy (12393) through talks and boxes; not sent."
+                ],
+                "notes": "Every line the six recordings show has its recorded words and chat animation; where two recordings share a line they agree. The talk after giving Lucien the staff, with its replacement pendant, follows the Wiki's transcript. A talk continued after its player was moved away, died, logged out or began a teleport does nothing, and a lost pendant is given again only to a player who has none anywhere, graves and the ground included (one that finds the inventory full lies on the floor for the ordinary 300 ticks); both are our own rules (no public recording)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole dungeon: boots, lever and bracket, ice chests, trapped lever, the Fire Warrior's door (t919-930) and fight, Winelda's teleport with the camera on 2654,9876 (t1484), the wall, and the staff (t1606-1696)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=343&to=1794"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon again, the Fire Warrior's door (t2035-2047) and boast (t2175), and the staff: the Guardian's words (t2786), turning on the player (t2787)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1529&to=2913"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Fire Warrior's door (t1776-1789) and fight, and Winelda's teleport."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=1696&to=2074"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice arrow, the trapped lever, the Fire Warrior's door (t16544-16558), Winelda's teleport (t16838-16849) and Lucien beaten (t17028-17045)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15440&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice chests, the Fire Warrior's door (t28347-28361), Winelda's teleport (t28613-28624) and the wall (t28652)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26752&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice chests, the Fire Warrior's door (t2596-2609) and Winelda's teleport with the camera on 2658,9876 (t2918)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=943&to=3143"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The unsteady bridge stops a player above 0 kg at its edge; the Wiki's fall with 20 damage is not built. No public recording found.",
+                  "The shiny key and the shed door in McGrubor's Wood are not built. No public recording found.",
+                  "The refusals at the dark stairs and at the locked ice gate are boxes because the Wiki's transcript marks them so. No public recording found.",
+                  "The lever pulled without a search, the door of fear without the pendant, telegrabbing the staff, and leaving a scene halfway: no public recording found.",
+                  "In 7746f46d a second Take makes the Guardian say its line again on the tick it turns on the player (t2787); here the line comes again a tick after the turn, which is on the recorded tick."
+                ],
+                "notes": "The smoke and the camera come a tick before the Fire Warrior (20d69018 t920-921, 7746f46d t2037-2038, a147ceb3 t1779-1780); Winelda's teleport turns the camera to the tile the player stands on (20d69018 t1484, fd848627 t2918); the staff's Guardian turns on the player the tick after its words (20d69018 t1607-1608, 7746f46d t2786-2787). A scene cut short by a teleport, a death or a logout lets go of the player and their camera, and a defeat of Lucien cut short by one, or by a teleport only begun before the quest completes, gives nothing and can be had again; another chat opened during the Fire Warrior's door, Lucien's defeat or the staff's Guardian's words ends the scene and stays on screen, and one opened on the way to that door or to the staff's table keeps the scene from starting; those are our own rules (no public recording). The rest of the route was as recorded already."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward on Lucien's side: scroll, jingle 153, varp 26 on 90."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=1819&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=3037&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward on the Guardians' side: a yew longbow at zoom 400, placed at 78,128, jingle 153, varp 26 on 80."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=3143&to=3143"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=17045&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=28825&to=28825"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "At the reward live also sends varp 4226 (varbit 10800, the Draynor outsider), varp 456's pulse and scripts 5931, 4871, 917 and 2379 (5d4fad13 t17045); not sent by this quest.",
+                  "The journal's lines: no public recording with it open was found."
+                ],
+                "notes": "The completion scroll shows the longbow at the recorded size and place with the recorded jingle, on both sides. The recent-quests varps (6230 to 6239), varps 904 and 4227, song 147 and the full run energy come with it as recorded."
               }
             ]
           }

@@ -57,7 +57,9 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   with "Trufitus sent me." (JunglePotion t1429). "Timfraku appears to concentrate very deeply." comes as "Then
   it must be true." is continued; the chatbox closes and "I cannot thank you enough..." follows 4 ticks later
   (t5511-5515). A refused start: "Are you ready to help me?", "What do I have to do?", the request and the
-  prompt again (JunglePotion t1462-1469).
+  prompt again (JunglePotion t1462-1469). During the quest "Ask about Village." opens the village menu, whose answers come
+  back to it, and each answer about a son comes back to the menu of the three, as the transcript says (the village menu also
+  in 1102, a Leagues recording, t15002-15024).
 - **The reward.** The coins box shows coins_1000 (1003); once its scroll is closed Timfraku says "You should go
   and see my sons in the village. I think they have something for you." and the village menu follows (t8103).
   The scroll's model is the raw Karambwan at zoom 400, position 78,128, with jingle 153 (fbeb42e0 t8101, ec55f06b t2986,

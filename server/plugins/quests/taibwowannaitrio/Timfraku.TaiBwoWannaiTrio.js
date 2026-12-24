@@ -30,6 +30,9 @@ module.exports = function attachTimfraku(api, t) {
   /** Tai Bwo Wannai Cleanup's progress isn't this quest's: its villager question answers "not been doing". */
   const CLEANUP_IDLE = new Set(["0vRZC4", "zn1npS", "fFb-gR"]);
   const CLEANUP_DONE = new Set(["xNYAnZ", "rR-Pf3", "z6UDqv"]);
+  const VILLAGE_MENU_ACTION = "NtsPyC"; // "Shows previous village questions."
+  const SONS_MENU_ACTIONS = new Set(["m_7AEH", "lSMZb3", "JjaeFj"]); // "Shows initial brother queries"
+  const SAME_MENU = { type: "jump", reference: "same" };
   const REFUSED_PROMPT_ACTION = "8xLhN9"; // "Shows quest start confirmation"
   const COIN_BOXES = new Set(["kQApU7", "GjYkNQ", "a_818f", "eFbd8R"]);
   const COIN_ACTIONS = new Set(["wbjEas", "ETkhWv", "DplpFj", "NortHx"]);
@@ -103,6 +106,15 @@ module.exports = function attachTimfraku(api, t) {
     player.sendMessage(questStartMessage(player, t.PAGE));
   }
 
+  /** The village menu asked from the talk about his sons: its answers' "initial options" are its own, not that talk's. */
+  function comingBack(step) {
+    if (step?.type === "jump" && step.reference === "initial") return SAME_MENU;
+    const copy = { ...step };
+    if (step?.steps) copy.steps = step.steps.map(comingBack);
+    if (step?.options) copy.options = step.options.map(comingBack);
+    return copy;
+  }
+
   function action(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
@@ -112,6 +124,18 @@ module.exports = function attachTimfraku(api, t) {
       if (!prompt) return;
       event.handled = true;
       event.steps = [prompt];
+      return;
+    }
+    if (stepId === VILLAGE_MENU_ACTION) {
+      const village = t.findStep((step) => step?.type === "choice" && step.options?.some((option) => option?.text === "What do you do here?"));
+      if (!village) return;
+      event.handled = true;
+      event.steps = [comingBack(village)];
+      return;
+    }
+    if (SONS_MENU_ACTIONS.has(stepId)) {
+      event.handled = true;
+      event.steps = [SAME_MENU];
       return;
     }
     if (stepId === CONCENTRATE_MESSAGE) {

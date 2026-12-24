@@ -535,3 +535,36 @@ for (const win of [false, true]) test(`a real death on any tick of ${win ? "the 
     assert.ok(!(at(f)[1] > 4500), "out of the arena");
   }
 });
+
+// ------------------------------------------------------------------ Timfraku's menus
+
+test("Timfraku during the quest: \"Ask about Village.\" opens the village menu, and an answer comes back to it", async (t) => {
+  const VILLAGE = "What do you do here?|Is there anything interesting to do here?|I've been doing some work around the village.|Ok, thanks.";
+  const f = actor(t, { at: BY_TIMFRAKU, stage: 3 });
+  await h.talk(f, h.spawn(f, TIMFRAKU, [2782, 3089, 1]));
+  await until(f, "Ask about Village.");
+  await h.choose(f, "Ask about Village.");
+  assert.equal(h.shown(f)?.text, VILLAGE);
+  for (const question of VILLAGE.split("|").slice(1, 3)) {
+    await h.choose(f, question);
+    await until(f, "Ok, thanks.");
+    assert.equal(h.shown(f).text, VILLAGE, question);
+  }
+  await h.choose(f, "Ok, thanks.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+});
+
+test("Timfraku on his sons: each answer comes back to the menu of the three", async (t) => {
+  const f = actor(t, { at: BY_TIMFRAKU, stage: 3 });
+  await h.talk(f, h.spawn(f, TIMFRAKU, [2782, 3089, 1]));
+  await until(f, "Ask about Village.");
+  await h.choose(f, "Can you tell me more about your sons?");
+  for (const son of ["Tamayu", "Tinsay", "Tiadeche"]) {
+    await until(f, "Return to previous menu");
+    await h.choose(f, `Can you tell me more about ${son}?`);
+  }
+  await until(f, "Return to previous menu");
+  await h.choose(f, "Return to previous menu");
+  await until(f, "Ask about Village.");
+});

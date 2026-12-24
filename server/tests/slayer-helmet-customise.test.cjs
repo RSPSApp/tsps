@@ -205,6 +205,7 @@ test("anything else used on them, and a helmet with no look to offer, gets their
 /** Uses the helmet in the first slot on `npc` and continues to the menu of looks. */
 async function useToMenu(f, npc) {
   assert.equal(use(f, npc, 0), true);
+  assert.equal(npc.getInteractingMobile(), f.p, "he turns to the player");
   while (!core.MultiChatboxPrompt.getPending(f.p)) {
     assert.ok(f.p.getDialogueManager().getCurrent(), "he is talking");
     const group = f.p.getPacketSender().getChatboxGroupId();
@@ -234,8 +235,12 @@ test("a look picked once the two are no longer together changes nothing", async 
   for (const name of ["Laidee Gnonock", "Ghommal"]) {
     for (const part of [
       (f, npc) => core.World.getNpcs().remove(npc),
+      (f, npc) => npc.setHitpoints(0),
       (f) => f.p.setHitpoints(0),
-      (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0)),
+      (f) => {
+        f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0));
+        f.p.needsPlacement = false; // as after the next tick
+      },
     ]) {
       const usedOn = doorman(t, name);
       const f = actor(t, GRANDMASTER, [I.SLAYER_HELMET]);

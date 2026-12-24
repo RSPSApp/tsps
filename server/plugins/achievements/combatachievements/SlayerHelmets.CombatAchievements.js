@@ -150,6 +150,8 @@ function useOnDoorman(event) {
   };
   api.emitCustomEvent("npc-dialogue:start", request);
   event.handled = request.handled;
+  // As a talk does: he faces the player and stays, instead of wandering off with the menu open.
+  if (request.handled) event.target.setMobileInteraction(player);
 }
 
 function forget({ player }) {

@@ -160,7 +160,8 @@ Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer h
 - A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).
 - **Ours:**
   - the menu has only the looks whose rewards are claimed (the transcript lists all three);
-  - the helmet changes as "There you go." opens;
+  - the helmet changes as "There you go." opens, and not at all if he is gone, the player is dead or they are more than 5
+    tiles apart when the look is picked;
   - a talk changes the first plain helmet carried, a helmet used on them that very one, also when it has been moved to
     another slot since;
   - while another tier waits to be claimed, both have only the claim talk (see above), and the option follows its one

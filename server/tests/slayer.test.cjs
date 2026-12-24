@@ -2283,7 +2283,7 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(screaming.attackSpeed(scream.npc), 5, "a scream is followed by a 5-tick wait");
     screaming.start(scream.npc, scream.player);
     assert.deepEqual(scream.played, [["npc", 4237], ["player", 2835]]);
-    assert.equal(screaming.guaranteed, false, "the scream rolls as a regular attack");
+    assert.equal(screaming.icon, true, "the scream rolls as a regular attack");
     assert.equal(screaming.playsBlockAnimation(), false, "the scream keeps its own player animation");
 
     Math.random = () => 0.75;

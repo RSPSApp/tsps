@@ -286,3 +286,57 @@ test("the scream spares a bystander already teleporting or behind Spear Wall, as
   World.tick();
   assert.deepEqual([target, walled, leaving].map(lost), [9, 0, 0]);
 });
+
+const HOWL = 4237;
+
+/** A player in the icon, easily hit by magical melee. */
+function iconWearer(t, at) {
+  const it = World.player(t, at);
+  it.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 1).setCurrentLevel(core.Skill.DEFENCE, 1);
+  World.wear(it, "WITCHWOOD_ICON");
+  return it;
+}
+
+/** What each player lost on every attack of the monster, over `ticks` ticks: `howls` and `kicks`, one list per attack. */
+function byAttack(monster, players, ticks) {
+  const seen = { howls: [], kicks: [] };
+  let made = monster.played.length;
+  for (let i = 0; i < ticks; i++) {
+    World.tick();
+    const taken = players.map(lost);
+    if (monster.played.length > made) seen[monster.played[made][1] === HOWL ? "howls" : "kicks"].push(taken);
+    made = monster.played.length;
+  }
+  return seen;
+}
+
+test("a witchwood icon nullifies the cave abomination's howl, for its target and beside it, but not its other attack", (t) => {
+  const abomination = spawn(t, core.NpcIdentifiers.CAVE_ABOMINATION, FIELD);
+  const target = iconWearer(t, [FIELD[0] - 1, FIELD[1]]);
+  const beside = iconWearer(t, [FIELD[0] + abomination.getSize(), FIELD[1]]);
+  const bare = World.player(t, [FIELD[0], FIELD[1] - 1]);
+  abomination.getCombat().attack(target);
+  const { howls, kicks } = byAttack(abomination, [target, beside, bare], 160);
+  assert.ok(howls.length > 5 && kicks.length > 5, `${howls.length} howls, ${kicks.length} other attacks`);
+  for (const taken of howls) assert.deepEqual(taken, [0, 0, 9]);
+  assert.ok(kicks.some(([taken]) => taken > 0), "its magical melee still gets through");
+});
+
+test("beside a player without the icon, the abomination's howl spares the one who wears it", (t) => {
+  const abomination = spawn(t, core.NpcIdentifiers.CAVE_ABOMINATION, FIELD);
+  const target = World.player(t, [FIELD[0] - 1, FIELD[1]]);
+  const beside = iconWearer(t, [FIELD[0] + abomination.getSize(), FIELD[1]]);
+  abomination.getCombat().attack(target);
+  const { howls, kicks } = byAttack(abomination, [target, beside], 60);
+  assert.ok(howls.length > 10 && kicks.length === 0, `${howls.length} howls, ${kicks.length} other attacks`);
+  for (const taken of howls) assert.deepEqual(taken, [9, 0]);
+});
+
+test("the ordinary horror's scream can still hurt a player who wears the icon", (t) => {
+  const horror = spawn(t, core.NpcIdentifiers.CAVE_HORROR, FIELD);
+  const target = World.player(t, [FIELD[0] - 1, FIELD[1]]);
+  const beside = iconWearer(t, [FIELD[0] + horror.getSize(), FIELD[1]]);
+  horror.getCombat().attack(target);
+  const { howls } = byAttack(horror, [target, beside], 60);
+  assert.ok(howls.some(([, taken]) => taken > 0), `${howls}`);
+});

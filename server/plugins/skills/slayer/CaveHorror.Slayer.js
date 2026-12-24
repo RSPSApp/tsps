@@ -8,7 +8,8 @@
  *   Melee stops it. The horror plays its howl, the player the steam-head animation, on the tick
  *   the hit lands, every 4 ticks.
  * - With the icon the horror picks between a kick (4 ticks) and the scream (5 ticks) at random,
- *   and the scream rolls as a regular attack. The abomination attacks every 4 ticks either way.
+ *   and the scream rolls as a regular attack. The abomination attacks every 4 ticks either way, and
+ *   the icon nullifies its scream (Wiki: Cave abomination).
  * - The scream reaches everyone: a player beside the horror who isn't fighting it is hit by it too, even
  *   in a single-way area (Wiki). Ours: it hurts them without starting a fight, so their own fight goes on. Their hit
  *   is settled as it screams, before their clicks of that tick (NPCs go first); the target's is read after them.
@@ -47,6 +48,10 @@ function isPlayer(target) {
   return target?.isPlayer?.() === true;
 }
 
+function isAbomination(npc) {
+  return npc.getId() === core.NpcIdentifiers.CAVE_ABOMINATION;
+}
+
 /** The scream's damage: a tenth of the base Hitpoints level, rounded down. */
 function screamDamage(player) {
   return Math.floor(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS) / SCREAM_DAMAGE_DIVISOR);
@@ -68,7 +73,7 @@ function createMethod() {
     constructor() {
       super();
       this.scream = false;
-      this.guaranteed = false;
+      this.icon = false;
     }
 
     /** Which attack comes next: without the icon always the scream, with it a coin toss. */
@@ -81,7 +86,7 @@ function createMethod() {
 
     attackSpeed(npc) {
       const target = npc.getCombat?.()?.getTarget?.();
-      if (!isPlayer(target) || !wearsIcon(target) || npc.getId() === core.NpcIdentifiers.CAVE_ABOMINATION) return ATTACK_SPEED;
+      if (!isPlayer(target) || !wearsIcon(target) || isAbomination(npc)) return ATTACK_SPEED;
       return this.nextIsScream(npc, target) ? ICON_ATTACK_SPEED.scream : ICON_ATTACK_SPEED.kick;
     }
 
@@ -92,7 +97,7 @@ function createMethod() {
 
     start(npc, target) {
       this.scream = this.nextIsScream(npc, target);
-      this.guaranteed = this.scream && !wearsIcon(target);
+      this.icon = wearsIcon(target);
       upcoming.delete(npc);
       if (!this.scream) {
         super.start(npc, target);
@@ -102,8 +107,7 @@ function createMethod() {
       this.screamAt(target);
       for (const player of bystanders(npc, target)) {
         this.screamAt(player);
-        // An icon makes it a regular attack that may miss, as it does for the horror's target.
-        const rolled = this.screamHit(npc, player, !wearsIcon(player));
+        const rolled = this.screamHit(npc, player, wearsIcon(player));
         CombatFactory.applyHitTimeDefences(rolled);
         const damage = player.manipulateHit(rolled)?.getTotalDamage();
         if (damage === undefined) continue;
@@ -116,9 +120,10 @@ function createMethod() {
       player.performAnimation(new Animation(SCREAM_PLAYER_ANIMATION));
     }
 
-    screamHit(npc, target, guaranteed) {
-      if (!guaranteed) return new PendingHit(npc, target, this);
-      return new PendingHit(npc, target, this, { damage: screamDamage(target.getAsPlayer()), rollAccuracy: false });
+    /** With an icon on, the horror's scream is a regular attack that may miss, and the abomination's does nothing (Wiki). */
+    screamHit(npc, target, icon) {
+      if (icon && !isAbomination(npc)) return new PendingHit(npc, target, this);
+      return new PendingHit(npc, target, this, { damage: icon ? 0 : screamDamage(target.getAsPlayer()), rollAccuracy: false });
     }
 
     /** The scream plays its own player animation; a block animation would overwrite it. */
@@ -127,7 +132,7 @@ function createMethod() {
     }
 
     hits(npc, target) {
-      return [this.screamHit(npc, target, this.guaranteed)];
+      return [this.scream ? this.screamHit(npc, target, this.icon) : new PendingHit(npc, target, this)];
     }
   };
 }

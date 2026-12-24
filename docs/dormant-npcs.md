@@ -98,9 +98,16 @@ Picking needs no Slayer level: the capture's player had under 57 Slayer and stil
 ### Their attacks
 
 `server/plugins/npcs/Zygomites.plugin.js`, data in `server/plugins/npcs/data/zygomites.json`; the Ancient Zygomites' too. From 431 attacks on
-a player beside them in three rsprox.com recordings (revision 243): [0f640796](https://rsprox.com/recordings/0f6407961d144893b71c463a2e93497a/?from=6430&to=6440#t6434)
-and [e03768d8](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=5925&to=5935#t5931) (level 86) and
-[72d0bbd4](https://rsprox.com/recordings/72d0bbd4ec4a45cb8606077c22ea3690/?from=6950&to=6960#t6954) (level 74).
+a player beside them in three rsprox.com recordings, all revision 243 on normal worlds:
+
+| Recording | Zygomites | Ticks | Blows | Spores |
+| --- | --- | --- | --- | --- |
+| [0f640796](https://rsprox.com/recordings/0f6407961d144893b71c463a2e93497a/?from=6430&to=6440#t6434) | level 86 | 6434-7228 | 82 | 83 |
+| [e03768d8](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=5925&to=5935#t5931) | level 86 | 5931-6721 | 87 | 63 |
+| [72d0bbd4](https://rsprox.com/recordings/72d0bbd4ec4a45cb8606077c22ea3690/?from=6950&to=6960#t6954) | level 74 | 6954-7540 | 66 | 50 |
+
+That is 235 blows and 196 spores. The Wiki's Zygomite page says "mostly" headbutts and "occasionally" spores; live recordings come first
+here, so it is half and half.
 
 | | Blow | Spores |
 | --- | --- | --- |
@@ -114,7 +121,7 @@ and [e03768d8](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?f
 
 Both roll against Magic defence (Wiki: Magical melee, Magical ranged), and there are four ticks from one attack to the next. An Ancient
 Zygomite shooting from four tiles away shows the flight's length and that its hit too is on the next tick
-([f3b3009c](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=20640&to=20645#t20642)); its shot reaches five tiles (Wiki).
+([f3b3009c](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=20640&to=20645#t20642), a normal world); its shot reaches five tiles (Wiki).
 
 **Ours:** the Zanaris zygomites' spores reach as far as the Ancient ones'. In rsprox 86 (a Leagues V world) the Ancient Zygomites don't
 animate as they shoot; in the revision 242 recording above one does, and here they all do.

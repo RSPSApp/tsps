@@ -302,7 +302,8 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   them: no auto-retaliation, and their own fight goes on. I found no recording of it. Whatever spares the horror's target from
   a hit spares them (a teleport under way, Spear Wall). Their hit is settled as the horror screams, before their clicks
   of that tick, so a prayer or teleport clicked on that very tick is too late for them; the target's is in time.
-- **The cave abomination,** its superior (7401), has the same scream and magical melee (Wiki), with the horror's animations and
+- **The cave abomination,** its superior (7401), has the same scream and magical melee (Wiki), but the icon nullifies its scream, for
+  its target and for anyone beside it; its other attack still gets through. It has the horror's animations and
   sound (rsprox.net 75, ticks 35031-35084 and 35145-35207, and 4066). It attacks every 4 ticks (Wiki), after a scream too: seven
   of nine waits after one in 75, a Leagues V world, where most of the ordinary horror's are 4 as well; the horror keeps its page's 5.
 

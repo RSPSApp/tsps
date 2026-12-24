@@ -47,10 +47,11 @@ function createSouthEastCave() {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       const player = attacker.getAsPlayer();
       if (!this.refusesOffTask(player, target)) return null;
-      // Only the player's own attack is refused aloud, as the other guardians do it: canAttack is
-      // also a permission probe (the dwarf cannon, target scans), and a probe must stay silent.
+      // Only an attack of the player's own, a click or a swing back, is refused aloud, as the other
+      // guardians do it: canAttack is also a permission probe (the dwarf cannon, target scans), and a
+      // probe must stay silent.
       const combat = player.getCombat();
-      if (combat.getTarget() === target && !combat.isAutoRetaliating() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
+      if (combat.getTarget() === target && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }

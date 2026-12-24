@@ -1,8 +1,8 @@
 /**
- * How the Slayer guards (Nieve and Steve, Weve, Kelmo, Buggie, Peeve, Slieve and the guards of the task-only
- * rooms) keep quiet after turning a player away. Live they answer an Attack click or a swing back, then say
+ * How the Slayer guards (Nieve and Steve, Weve, Kelmo, Buggie, Peeve, Slieve, Breive and the guards of the
+ * task-only rooms) keep quiet after turning a player away. Live they answer an Attack click or a swing back, then say
  * nothing to the clicks that follow 1-11 ticks later (rsprox 1077, 1084, 3040) or to 35 ticks of swings
- * (docs/stronghold-slayer-cave.md), and speak again to a click 136 ticks on (rsprox 1084 t2950, t3088).
+ * (docs/stronghold-slayer-cave.md), and speak again to a click 138 ticks on (rsprox 1084 t2950, t3088).
  * The 100 between is ours. The attack itself stays refused throughout: only the words are held back.
  */
 const QUIET_TICKS = 100;

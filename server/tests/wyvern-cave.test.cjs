@@ -32,7 +32,7 @@ before(async () => {
   WyvernCave.register(api);
 });
 
-function fakePlayer({ onTask = false, retaliating = false, target = null } = {}) {
+function fakePlayer({ onTask = false, target = null } = {}) {
   const player = {
     onTask,
     target,
@@ -42,7 +42,7 @@ function fakePlayer({ onTask = false, retaliating = false, target = null } = {})
     isNpc: () => false,
     getAsPlayer: () => player,
     sendMessage: (text) => player.messages.push(text),
-    getCombat: () => ({ isAutoRetaliating: () => retaliating, getTarget: () => player.target ?? null }),
+    getCombat: () => ({ getTarget: () => player.target ?? null }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.chains.push(chain) }),
   };
   return player;
@@ -86,14 +86,6 @@ test("a player whose Slayer task covers the wyverns, or any other target, is lef
   assert.equal(area.canAttack(fakePlayer({ onTask: true }), fakeNpc("Ancient Wyvern")), null);
   assert.equal(area.canAttack(fakePlayer(), fakeNpc("Ice spider")), null);
   assert.equal(area.canAttack(fakePlayer(), fakeNpc("Skeletal Wyvern")), null, "skeletal wyverns have their own task and cave");
-});
-
-test("auto-retaliation against an attacking wyvern is refused without repeating the lines", () => {
-  const npc = fakeNpc("Spitting Wyvern");
-  const player = fakePlayer({ retaliating: true, target: npc });
-  assert.equal(area.canAttack(player, npc), false);
-  assert.deepEqual(player.messages, []);
-  assert.equal(player.chains.length, 0);
 });
 
 test("a permission probe (no target, or another target) is false and silent", () => {

@@ -69,11 +69,11 @@ function refuseOffTask(event) {
   const player = attacker.getAsPlayer?.() ?? attacker;
   if (onTask(player, target)) return;
   event.allow = false;
-  // Only the player's own pending attack is refused aloud, as the other guardians do it: this is also
-  // a permission probe (the dwarf cannon, splash targets, the agent MCP) and a probe stays silent, as
-  // does hitting back at one still attacking them. Not event.message, which would follow the dialogue.
+  // Only an attack of the player's own, a click or a swing back, is refused aloud, as the other guardians
+  // do it: this is also a permission probe (the dwarf cannon, splash targets, the agent MCP) and a probe
+  // stays silent. Not event.message, which would follow the dialogue.
   const combat = player.getCombat?.();
-  if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
+  if (combat?.getTarget?.() === target && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
 }
 
 function attach(pluginApi) {

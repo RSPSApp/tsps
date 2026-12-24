@@ -55,11 +55,11 @@ function createNorthCave(pluginApi) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       const player = attacker.getAsPlayer?.() ?? attacker;
       if (!this.refusesOffTask(player, target)) return null;
-      // Only the player's own pending attack is refused aloud: canAttack is also a permission probe
-      // (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent.
-      // Live (rsprox 3038): wyverns that attack a player Weve has stopped add no further lines.
+      // Only an attack of the player's own, a click or a swing back, is refused aloud: canAttack is also a
+      // permission probe (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent.
+      // Live (rsprox 3038): wyverns that attack a player Weve has just stopped add no further lines.
       const combat = player.getCombat?.();
-      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.() && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
+      if (combat?.getTarget?.() === target && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }

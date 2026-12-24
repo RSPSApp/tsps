@@ -153,7 +153,27 @@ test("the ancient zygomite's fossils are the island's only", () => {
   assert.ok(!rolled(npcAt(1700, 3100)).includes(NUMULITE), "elsewhere");
   assert.ok(!rolled(npcAt(1700, 3100)).includes(SMALL_FOSSIL), "elsewhere");
 });
-test("the monster drop viewer shows the amounts a scaled row gives", () => {
+test("the red dragons' tattered pages are the Forthos Dungeon's only, on the chances the table states", () => {
+  const forthos = npcAt(1820, 9930), brimhaven = npcAt(2710, 9540);
+  for (const [id, chance] of [["red_dragon", 1 / 10], ["baby_red_dragon", 1 / 25]]) {
+    const dragon = table(id);
+    const group = dragon.tertiary_groups[0];
+    const pages = group.entries.map((entry) => entry.item_id);
+    assert.equal(pages.length, 3, id);
+    const inside = __internals.withoutOtherLocations(dragon, forthos);
+    assert.equal(inside, dragon, `${id}: the table is left as it is in the dungeon`);
+    const outside = __internals.withoutOtherLocations(dragon, brimhaven);
+    assert.deepEqual((outside.tertiary_groups ?? []).flatMap((entry) => entry.entries), [], `${id}: no page elsewhere`);
+    assert.deepEqual(outside.entries, dragon.entries, `${id}: the main rows stay`);
+    const count = 20000;
+    const here = kills(id, count, forthos);
+    const anywhere = kills(id, count, brimhaven);
+    const total = pages.reduce((sum, page) => sum + (here.get(page)?.times ?? 0), 0);
+    const mean = chance * count;
+    assert.ok(Math.abs(total - mean) <= 5 * Math.sqrt(mean), `${id}: ${total} pages in ${count} kills in the dungeon, expected about ${mean}`);
+    for (const page of pages) assert.ok(!anywhere.has(page), `${id}: page ${page} elsewhere`);
+  }
+});test("the monster drop viewer shows the amounts a scaled row gives", () => {
   const { buildDrops } = require("../plugins/interface/monsterexamine/Drops.MonsterExamine");
   const source = {
     table: { main_max_roll: 100, entries: [{ shared_table: "seeds", weight: 4, out_of: 100, quantity_multiplier: [2, 3], quantity_overrides: { "Watermelon seed": [30, 45] } }] },

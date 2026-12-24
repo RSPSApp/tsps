@@ -786,18 +786,18 @@ test("level-3 talisman slot becomes ten coins for owned, banked, delivered and f
   assert.equal(count(lost, I.ANCIENT_TALISMAN), 1, "lost/drop-tricked before hand-in remains recoverable");
 });
 
-test("level-3 soil preserves full-bag and coin-cap overflow without losing the selected reward", async (t) => {
+test("level-3 soil fills the last slot, and coins over the cap fall on the ground", async (t) => {
   const I = core.ItemIdentifiers;
   const ground = f => core.World.getItems().filter(pile => pile.getOwner() === f.player.getUsername());
   for (const [slot, initialCoins, expectedCoins, overflowId, overflowAmount] of [
-    [2, 0, 0, I.BELT_BUCKLE, 1],
     [12, 100, 110, null, 0],
     [12, 2147483645, 2147483647, I.COINS, 8],
   ]) {
     const f = level3Soil(t);
     t.mock.method(Math, "random", () => (slot + 0.5) / 20);
     if (initialCoins) f.player.getInventory().adds(I.COINS, initialCoins);
-    while (f.player.getInventory().getFreeSlots()) f.player.getInventory().adds(I.BRONZE_DAGGER, 1);
+    // A full pack digs nothing (f363cd11 tick 2668): the last slot stays free.
+    while (f.player.getInventory().getFreeSlots() > 1) f.player.getInventory().adds(I.BRONZE_DAGGER, 1);
     await f.use(); f.tick();
     assert.equal(count(f, I.COINS), expectedCoins);
     const piles = ground(f);

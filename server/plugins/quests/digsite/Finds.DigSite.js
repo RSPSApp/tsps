@@ -54,6 +54,7 @@ const EMPTY_TRAY_CHAT_EXPRESSION = 554; // chatquiz1, rsprox 232/03231 tick 3074
 const FULL_TRAY_CHAT_EXPRESSION = 576; // chatcon2, rsprox 232/03231 tick 3463
 
 const SIFT_XP = 0.5;
+const FULL_PACK = "You don't have enough space in your inventory to do that.";
 
 const busy = new WeakSet();
 const items = () => S.shared.core.ItemIdentifiers;
@@ -293,7 +294,7 @@ function siftSpecimenTray({ player, objectId }) {
     return true;
   }
   if (player.getInventory().getFreeSlots() === 0) {
-    player.sendMessage("You don't have enough space in your inventory to do that.");
+    player.sendMessage(FULL_PACK);
     return true;
   }
   const { Animation, Skill } = S.shared.core;
@@ -414,6 +415,8 @@ function refusedDig(player, itemId, dig) {
   } else if (dig.level === 3 && (!S.held(player, I.SPECIMEN_JAR) || !S.held(player, I.SPECIMEN_BRUSH))) {
     // The Wiki gives the requirement but no line: the wording is ours.
     player.sendMessage("You need a specimen jar and a specimen brush to dig here.");
+  } else if (player.getInventory().getFreeSlots() === 0) {
+    player.sendMessage(FULL_PACK); // rsprox.com f363cd11 tick 2668
   } else {
     return false;
   }

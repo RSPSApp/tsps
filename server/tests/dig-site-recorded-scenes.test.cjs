@@ -211,3 +211,21 @@ for (const [name, shut, open, loc, at] of [["south", 17302, 17303, [3354, 3332],
     assert.equal(f.tick - from, swing + 1, "the open cupboard");
   });
 }
+
+test("a full pack digs nothing (f363cd11 t2668)", async (t) => {
+  const tools = [676, 669, 670];
+  const f = actor(t, { stage: 5, at: [3374, 3437, 0], items: [...tools, ...Array(25).fill(1205)] });
+  const dig = async () => {
+    await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16, objectId: 2377, itemId: 676, slot: 0, x: 3374, y: 3438 }]);
+    h.ticks(f, 9);
+  };
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.MINING);
+  const before = xp();
+  await dig();
+  assert.deepEqual(said(f), ["You don't have enough space in your inventory to do that."]);
+  assert.deepEqual([xp() - before, f.animations.length], [0, 0]);
+  f.player.getInventory().deleteNumber(1205, 1);
+  await dig();
+  assert.ok(said(f).includes("You dig through the earth..."), "with one free slot");
+  assert.equal(xp() - before, 8);
+});

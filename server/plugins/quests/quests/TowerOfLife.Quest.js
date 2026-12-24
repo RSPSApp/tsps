@@ -26,7 +26,7 @@
  * hammer, saw, a regular beer; rewards: 2 Quest points, 1,000 Construction, 500 Crafting, 500 Thieving and
  * Creature Creation access). "Ours:" marks what neither source covers.
  */
-const { onTheWay } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
 const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
@@ -56,6 +56,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const NO_FINGERS_NPC_ID = NpcIdentifiers.NO_FINGERS; // 3597
   const GUMMY_NPC_ID = NpcIdentifiers.GUMMY; // 3598
   const GUNS_NPC_ID = NpcIdentifiers.THE_GUNS; // 3599
+
+  const QUEST_NPC_IDS = new Set([...EFFIGY_NPC_IDS, ...HOMUNCULUS_NPC_IDS, ...TRANSMUTE_NPC_IDS, ...CURRENCY_NPC_IDS,
+    BONAFIDO_NPC_ID, BLACK_EYE_NPC_ID, NO_FINGERS_NPC_ID, GUMMY_NPC_ID, GUNS_NPC_ID]);
 
   // Varp 977 "tol" / 978 and their varbits.
   const VARBIT_STAGE = 3337; // tol_prog
@@ -315,6 +318,72 @@ module.exports = function registerTowerOfLifeQuest(api) {
       Math.abs((location.x ?? location.getX?.()) - tile.x) <= radius &&
       Math.abs((location.y ?? location.getY?.()) - tile.y) <= radius &&
       ((location.z ?? location.getZ?.() ?? 0) === tile.z);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Talks left behind
+  // ---------------------------------------------------------------------------
+
+  /** The tile each talk is had on, by its transcript (`playing`, one object a talk). */
+  const talkTiles = new WeakMap();
+
+  function talkTile({ player, playing, startedOn }) {
+    if (!playing) return startedOn;
+    if (!talkTiles.has(playing)) talkTiles.set(playing, startedOn ?? player.getLocation().clone());
+    return talkTiles.get(playing);
+  }
+
+  const isQuestTalk = ({ playing, npcId }) => playing?.page === PAGE || QUEST_NPC_IDS.has(npcId);
+
+  /** A scene that takes the player elsewhere mid-talk goes on with it there. */
+  function talkGoesWith({ player, playing }) {
+    if (playing) talkTiles.set(playing, player.getLocation().clone());
+  }
+
+  /**
+   * Whether a step of one of the quest's talks is reached by a player who is no longer at the talk: dead, on their way out by
+   * teleport, or moved. A plain move leaves the last box up, so every kind of step asks this before it does anything. Ours:
+   * no public recording shows it.
+   */
+  function talkLeft(event) {
+    const { player } = event;
+    if (!isQuestTalk(event)) return false;
+    if (died(player) || player.isTeleportingReturn?.() === true) return true;
+    const at = talkTile(event);
+    return Boolean(at) && !atTile(player.getLocation(), { x: at.getX(), y: at.getY(), z: at.getZ() }, STAY_RADIUS);
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * `npc-dialogue:line`, after every other handler: the event comes long before the line is shown, so it is asked as the
+   * line is shown and as it is continued.
+   */
+  function holdLineToTalk(request) {
+    if (request.skip || !isQuestTalk(request)) return;
+    const { player, before, after } = request;
+    const unlessLeft = (then) => () => (talkLeft(request) ? endTalk(player) : then?.());
+    talkTile(request);
+    request.before = unlessLeft(before);
+    if (after) request.after = unlessLeft(after);
+  }
+
+  /** `npc-dialogue:menu`: no menu opens for them either. */
+  function holdMenuToTalk(notice) {
+    if (!talkLeft(notice)) return;
+    notice.handled = true;
+    endTalk(notice.player);
+  }
+
+  /** A choice, an action, a box or a hook of a talk they left: it does nothing and the talk ends. */
+  function stopsTalk(event) {
+    if (!talkLeft(event)) return false;
+    event.handled = true;
+    event.end = true;
+    return true;
   }
 
   /** Message boxes, one after the other, as live sends them with their own continue. */
@@ -774,6 +843,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   }
 
   function handleChoice(event) {
+    if (stopsTalk(event)) return;
     const { player, option } = event;
     const index = pendingQuestion.get(player);
     if (index !== undefined) answerMind(player, index, option);
@@ -784,7 +854,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
    * end, as no recording shows a refusal. Otherwise the quest starts on the continue of "Sure, why not." (handleLine).
    */
   function handleStartHook(event) {
-    if (event.hook !== START_HOOK || !EFFIGY_NPC_IDS.has(event.npcId)) return;
+    if (event.hook !== START_HOOK || !EFFIGY_NPC_IDS.has(event.npcId) || stopsTalk(event)) return;
     const { player } = event;
     if (stageOf(player) !== 0) return;
     if (player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) >= CONSTRUCTION_REQUIREMENT) return;
@@ -816,7 +886,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   function handleTranscriptAction(event) {
     const { player, stepId } = event;
-    if (!stepId) return;
+    if (stopsTalk(event) || !stepId) return;
     if (event.kind === "message") {
       if (stepId === MIND_START_MESSAGE_ID) return startMind(event);
       if (WHISTLES.has(stepId)) return whistle(event, WHISTLES.get(stepId));
@@ -1374,6 +1444,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const Scenes = createScenes(api, {
     setStage: (player, stage) => quest.setStage(player, stage),
     sendVarbit,
+    talkGoesWith,
     startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant),
   });
 
@@ -1386,6 +1457,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("npc-dialogue:line", noFingersAsked);
   // After the two above, which know the page's own words.
   api.onCustomEvent("npc-dialogue:line", Talks.speak);
+  api.onCustomEvent("npc-dialogue:line", holdLineToTalk);
+  api.onCustomEvent("npc-dialogue:menu", holdMenuToTalk);
   // A scene ends from its last line's continue, so no other click closes one.
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
   api.onCustomEvent("player:death-held", Scenes.dying);

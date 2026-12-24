@@ -63,7 +63,10 @@ const CREATION_VARIANT = "finished-work-going-to-the-top-of-the-tower";
 const CRY_WAIT_TICKS = 2;
 const CRY_TICKS = 4;
 
-/** `ctx`: { setStage(player, stage), sendVarbit(player, id, value), startTranscript(player, npcId, variant) }. */
+/**
+ * `ctx`: { setStage(player, stage), sendVarbit(player, id, value), startTranscript(player, npcId, variant),
+ * talkGoesWith(request) }: `talkGoesWith` keeps a line's talk going where the scene has taken its player.
+ */
 function createScenes(api, ctx) {
   const { Animation, Graphic, Location, TaskManager } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE, onEnd: sceneEnded });
@@ -211,6 +214,7 @@ function createScenes(api, ctx) {
           Scenes.end(player, false);
           Scenes.place(player, [...TOP_FLOOR_EXIT]);
         });
+        ctx.talkGoesWith(request);
         Scenes.controls(player, true, true);
       });
       Scenes.later(player, 5, () => {

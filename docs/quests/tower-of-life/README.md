@@ -221,6 +221,9 @@ belong in osrsreboxed-db's dialogue corrections.
   no public recording)
   comes only to a player who is alive and within two tiles of where they clicked: otherwise nothing is given, spent or moved
   on. A puzzle solved that way works at the next Fix.
+- A talk ends for a player who has died, teleported or been moved from where it is had (no public recording): the next
+  continue or menu answer closes it, and moves no stage, hands out nothing, opens no puzzle and completes nothing. It plays
+  again from its start.
 - The mind puzzle's overlay and camera go when the player is moved away with its question still up.
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
 - After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,

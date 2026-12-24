@@ -222,8 +222,9 @@ at 1; Justine and the crate read the same varbit on the server.
   clock stands still while Pete is listened to, that a ranged attack in stage 1 gets the line for clicking him away,
   that the attack which ends a stage gets no praise, that practice without a streak has no "Too slow!", and that prayer
   points are full at each stage and whenever Pete is asked.
-- That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence; in the
-  cache the fighter torso's copy asks for 40 of it, and the rune platelegs' copy for none.
+- That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
+  cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
+  40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.

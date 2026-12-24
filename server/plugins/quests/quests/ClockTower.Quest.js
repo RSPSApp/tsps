@@ -99,7 +99,9 @@ module.exports = function registerClockTowerQuest(api) {
   // The rat cage. Lever A (ctlevera 33 at 2591,9661) opens the cage's gate (ctratgatea 37 at
   // 2595,9657, face 2): tick 11408 sends the lever's up form ctlevera2 35, removes the gate and
   // adds inactiveprisondoor 1548 on the tile east (2596,9657), face 3, with lever (2400) and the
-  // player's lever_switch_up_down (2141). Lever B (ctleverb 34 at 2593,9661) works nothing.
+  // player's lever_switch_up_down (2141). Lever B (ctleverb 34 at 2593,9661) works nothing: it goes up
+  // and down in place with the same animation and no sound (rsprox.com b51d62177e164943872e1cfd8d67b955
+  // ticks 21669-21679).
   const LEVER_A = ObjectIdentifiers.LEVER; // 33 ctlevera
   const LEVER_B = ObjectIdentifiers.LEVER_2; // 34 ctleverb
   const LEVER_A_UP = ObjectIdentifiers.LEVER_3; // 35 ctlevera2
@@ -459,7 +461,7 @@ module.exports = function registerClockTowerQuest(api) {
     const lever = MapObjects.get(objectId, at(location), null);
     if (!lever) return;
     player.performAnimation(new Animation(LEVER_ANIMATION_ID));
-    player.getPacketSender().sendSoundEffect(LEVER_SOUND_ID, 1, 0);
+    if (objectId === LEVER_A || objectId === LEVER_A_UP) player.getPacketSender().sendSoundEffect(LEVER_SOUND_ID, 1, 0);
     swapLoc({ id: objectId, ...location, face: lever.getFace() }, { id: replacement, ...location, face: lever.getFace() });
     // Ours: pulling ctlevera2 back down shuts the cage again (the recording pulls it up once).
     if (objectId === LEVER_A) swapLoc(CAGE_GATE, CAGE_GATE_OPEN);

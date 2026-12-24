@@ -54,6 +54,8 @@ Ticks are the capture's.
 - **The rat cage** (11405-11408): Pull on ctlevera (2591,9661, from its own tile) plays
   `lever_switch_up_down` and `lever` (2400) two ticks after arriving, puts ctlevera2 in its place and
   opens the cage gate: ctratgatea at 2595,9657 goes, inactiveprisondoor 1548 is put on 2596,9657.
+  Lever B (ctleverb, 2593,9661) goes up and down with the same animation, moves nothing else and
+  makes no sound (rsprox.com b51d62177e164943872e1cfd8d67b955 ticks 21669-21679).
 - **The trough** (11414-11464): rat poison on the trough (2586,9654) sends four game messages on arrival:
   "The rats swarm towards the poisoned food...", "... and devour it hungrily.", "You see them smashing
   against the gates in a panic.", "They seem to be dying." The rats walk to the trough, then on towards
@@ -91,7 +93,7 @@ Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) s
 - Ours, from the 2004 script wording, with no OSRS source: "The cog doesn't seem to fit.", "You have
   already placed a cog here.", "The cogs are too heavy to carry more than one at a time.", "You must speak
   to Brother Kojo to begin this quest.", "You have already completed this quest."; a full pack refused
-  before the black cog's box and before the watch's box; lever A pulled back down shuts the cage; lever B only moves itself.
+  before the black cog's box and before the watch's box; lever A pulled back down shuts the cage.
 
 ## Recorded differences
 

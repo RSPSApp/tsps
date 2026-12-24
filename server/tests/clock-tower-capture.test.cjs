@@ -357,6 +357,7 @@ test('the rat cage: lever A up opens the cage gate (ticks 11405-11408); lever B 
   f.step(2);
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
   assert.ok(loc(locId('ctratgatea'), 2595, 9657));
+  const leverB = f.tick() + 1;
   await f.clickLoc(locId('ctleverb'), 2593, 9661, 1);
   f.step(4);
   assert.ok(loc(locId('ctleverb2'), 2593, 9661));
@@ -364,6 +365,8 @@ test('the rat cage: lever A up opens the cage gate (ticks 11405-11408); lever B 
   await f.clickLoc(locId('ctleverb2'), 2593, 9661, 1);
   f.step(4);
   assert.ok(loc(locId('ctleverb'), 2593, 9661));
+  assert.deepEqual(f.anims(leverB), [seq('lever_switch_up_down'), seq('lever_switch_up_down')]);
+  assert.deepEqual(f.sounds(leverB), [], 'lever B is silent (rsprox.com b51d6217 ticks 21672 and 21679)');
 });
 
 test('the gate before the poison: "This door does not seem to be openable." (Wiki)', async (t) => {

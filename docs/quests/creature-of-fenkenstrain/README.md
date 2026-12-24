@@ -118,7 +118,7 @@ From the Wiki, or ours, as the code says at each place:
 
 ## Findings
 
-- **open** The quest-rating box (983) live opens with the scroll does not open; no quest opens it yet (QuestRuntime).
+- **fixed** The quest rating box (983) opens with the scroll ([quest completion](../../quest-completion.md)).
 - **open** `travel_to` routes through the castle's first-floor-side door pair at 3548-3549,3543 and cannot reach it ("I can't reach that!"); the cave's route data needs the bridges (69 Agility) and has no link through the mausoleum door. Route data, not quest code.
 - **fixed** The headless Quest Helper stayed on the start step: it keys on varp 399, which the headless snapshot did not carry. Quests now project extra vars on `quest-helper:project-state`.
 

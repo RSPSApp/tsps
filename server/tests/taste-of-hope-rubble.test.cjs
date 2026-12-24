@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 h.key = "taste_of_hope";
 const RUBBLE = 32650, HARPERT = 8212;
 
-before(() => h.setup([[3642, 3207]], { definitions: true }));
+before(() => h.setup([[3642, 3207], [3600, 9614]], { definitions: true }));
 after(() => h.teardown());
 
 test("after the guard turns the player back at the rubble, Harpert offers his help", async (t) => {
@@ -21,4 +21,12 @@ test("after the guard turns the player back at the rubble, Harpert offers his he
   const harpert = h.spawn(f, HARPERT, [3644, 3207, 0]);
   const lines = await h.converse(f, () => h.talk(f, harpert));
   assert.match(lines.join(), /money|coins/, "Harpert names his price");
+});
+
+test("once Safalaan has explained the new base the guide goes on to Vertida", async (t) => {
+  // Quest Helper has "talk to Safalaan" at myq4 110 and 115 and "talk to Vertida" at 120: at 115 he had nothing more to say.
+  const f = h.actor(t, { stage: 110, at: [3599, 9614, 0], done: ["darkness_of_hallowvale"] });
+  const safalaan = h.spawn(f, 8216, [3600, 9615, 0]);
+  await h.converse(f, () => h.talk(f, safalaan));
+  assert.equal(f.player.getPacketSender().getVarbit(6396), 120);
 });

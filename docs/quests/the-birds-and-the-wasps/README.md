@@ -117,7 +117,7 @@ wasps, 15 Fletching for killer darts, with our wording); the enrage chance (ours
 box's agitation chance (ours, 1 in 2 a cycle); the bird snares' catch rates; Swap-darts (goes straight to the
 darts answer); the journal at stages 20, 30, 40, 50 and after completion; a full inventory at every hand-out;
 a full inventory when Bea hands over a supply bag (ours: the bag goes to the floor, as every quest hand-out
-does). Not sent: the quest list's recent-quest varbits, quest_rating (983) and hidelocops, which no quest in
+does). Not sent: the quest list's recent-quest varbits and hidelocops, which no quest in
 tsps sends yet. Scape Hunter's unlock line (t710) belonged to the recording's account: the cache marks the
 track as unlocked automatically.
 

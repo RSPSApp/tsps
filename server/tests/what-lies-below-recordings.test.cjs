@@ -79,3 +79,29 @@ for (const [name, stage, items, picks] of [
     assert.equal(h.stage(f), BRIEFED);
   });
 }
+
+const VARBIT_SUROK_VIS = 9654;
+const SUROK_IN_LIBRARY = 6186; // the multinpc on the map
+const DEFENDER = "defender_of_varrock", DREAM = 36, INVASION = 38, DEFENDER_COMPLETE = 56;
+
+const surokVis = (f) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === VARBIT_SUROK_VIS).at(-1)?.args[1];
+
+test("Surok is gone from the library from the invasion in Defender of Varrock on (1636 tick 3534; 3172 and 482 at login)", async (t) => {
+  const f = enter(t, { stage: COMPLETE, at: LIBRARY });
+  const surok = beside(f, SUROK_IN_LIBRARY);
+  h.quest(DEFENDER).setStage(f.player, DREAM);
+  assert.equal(surokVis(f), 1);
+  await h.talk(f, surok);
+  assert.ok(h.shown(f), "he still answers before the invasion");
+  await play(f);
+
+  h.quest(DEFENDER).setStage(f.player, INVASION);
+  assert.equal(surokVis(f), 2);
+  await h.talk(f, surok);
+  assert.equal(h.shown(f), null, "nobody is there to talk to");
+
+  h.quest(DEFENDER).setStage(f.player, DEFENDER_COMPLETE);
+  f.calls.length = 0;
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(surokVis(f), 2);
+});

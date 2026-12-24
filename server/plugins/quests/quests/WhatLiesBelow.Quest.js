@@ -13,7 +13,8 @@
  *   60 Surok's letter, 70 Rat read it, 71, 72, 80 sent to Zaff, 81 Zaff's briefing,
  *   110 ring and instructions, 115 arresting Surok, 120 fight, 140 Surok sealed, 150 complete.
  * The rest of varp 992 is sent as live sends it: 3525 folder pages, 3524/3529 the dug statue and
- * 9654 "surok_vis" (1 from stage 80: the library's multinpc 6186 shows Surok's second form).
+ * 9654 "surok_vis" (1 from stage 80: the library's multinpc 6186 shows Surok's second form; 2 once
+ * Defender of Varrock's invasion lets him escape: it shows nobody).
  *
  * Saves from before this plugin used its own values (30 meant briefed, 140 complete); they are
  * converted once at login (STAGE_VERSION_ATTRIBUTE).
@@ -57,7 +58,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARBIT_TUNNEL_CHECK = 3524; // statue 23096: 0 Excavate, 1 Enter
   const VARBIT_FOLDER_CHECK = 3525; // pages in Rat's folder
   const VARBIT_PORTAL = 3529; // set with 3524 by the dig
-  const VARBIT_SUROK_VIS = 9654; // npc 6186: 0 first form, 1 second form
+  const VARBIT_SUROK_VIS = 9654; // npc 6186
+  const SUROK_FIRST_FORM = 0;
+  const SUROK_SECOND_FORM = 1;
+  const SUROK_GONE = 2;
+  const DEFENDER_OF_VARROCK_KEY = "defender_of_varrock";
+  const DEFENDER_STAGE_INVASION = 38; // its first arrival in the invaded palace
 
   const STAGE_STARTED = 10;
   const STAGE_PAGES_RETURNED = 20;
@@ -418,12 +424,23 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_TUNNEL_CHECK, open);
   }
 
+  /**
+   * He escapes in Defender of Varrock: rsprox.net 1636 tick 3534 sends 2 with that quest's 38, and 3172 and 482 have 2 at
+   * login with it complete.
+   */
+  function surokVis(player) {
+    const request = { player, key: DEFENDER_OF_VARROCK_KEY, stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    if (Number(request.stage) >= DEFENDER_STAGE_INVASION) return SUROK_GONE;
+    return quest.getStage(player) >= STAGE_SEE_ZAFF ? SUROK_SECOND_FORM : SUROK_FIRST_FORM;
+  }
+
   function sendSurokVis(player) {
-    player.getPacketSender().sendVarbit(VARBIT_SUROK_VIS, quest.getStage(player) >= STAGE_SEE_ZAFF ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_SUROK_VIS, surokVis(player));
   }
 
   function handleStageChanged({ player, key }) {
-    if (key === QUEST_KEY) sendSurokVis(player);
+    if (key === QUEST_KEY || key === DEFENDER_OF_VARROCK_KEY) sendSurokVis(player);
   }
 
   function migrateStages(player) {

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/leviathan-falling-rocks.test.cjs
 // The rocks of the Leviathan after the quest, ordinary and awakened, against rsprox 100, 550, 555, 1750, 1751 and 1754
-// (revision 227). Every plugin is loaded and the world ticks: rowed out from the camp, climbed in over the brain holds,
+// (revision 227), 788 and 3285. Every plugin is loaded and the world ticks: rowed out from the camp, climbed in over the brain holds,
 // the Awakener's orb used at its prompt, and the boss left to its own volleys. Supplied, not played: the account, its
 // finished quest, where it stands and its hitpoints between ticks.
 const assert = require("node:assert/strict");
@@ -117,7 +117,28 @@ test("the awakened boss drops its five rocks after every volley too, but none be
   assert.deepEqual(v.seen.heard.sort(), landings(v.seen.rocks));
 });
 
-test("the rocks that shatter hurt nobody after the quest, and none is heard once the boss is dead", async (t) => {
+for (const awakened of [false, true]) test(`no rock falls where one lies or is on its way, ${awakened ? "awakened" : "ordinary"}`, async (t) => {
+  const v = await fight(t, awakened), own = SPOTS[1].join();
+  v.volley(SPOTS[0]);
+  assert.ok(tiles(v.volley(SPOTS[1]).rocks).includes(own));
+  // It enrages, and roars again, while the last roar's rocks are in the air; from then on more fall every few ticks.
+  v.ticks(2);
+  v.boss.setHitpoints(Math.floor(v.boss.getMaxHitpoints() / 5));
+  const roars = () => v.seen.seqs.filter(([, seq]) => seq === ROAR).length, before = roars(), from = v.now();
+  v.ticks(4);
+  assert.equal(roars(), before + 1, "it roars as it enrages");
+  const thrown = v.seen.rocks.filter(({ at }) => at > from);
+  assert.equal(thrown.filter(({ stays }) => stays).length, 0, "the player's tile, and the awakened boss's four beside it, have theirs coming");
+  assert.equal(thrown.length > 10, !awakened, "the ordinary boss's shattering ones find other tiles");
+  v.ticks(40);
+  assert.ok(v.seen.rocks.filter(({ at, tile }) => at > from + 4 && tile === own).length > 2, "standing still is no shelter");
+  for (const [n, rock] of v.seen.rocks.entries()) for (const other of v.seen.rocks.slice(0, n)) if (other.tile === rock.tile) {
+    assert.ok(other.at + FALL[other.delay] < rock.at, `one was on its way: ${JSON.stringify([other, rock])}`);
+    assert.ok(!other.stays || rock.tile === own, `one lay there: ${JSON.stringify([other, rock])}`);
+  }
+});
+
+test("the rocks that shatter do no damage here after the quest yet, and none is heard once the boss is dead", async (t) => {
   const v = await fight(t, false);
   for (const spot of SPOTS.slice(0, 2)) {
     const { rocks } = v.volley(spot), of = (rock) => rock.tile.split(",").map(Number);

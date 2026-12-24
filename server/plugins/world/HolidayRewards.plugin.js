@@ -259,6 +259,8 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
   api.persistAttribute(HouseState.DECORATIONS_ATTRIBUTE,{});
   api.onCustomEvent("holiday-rewards:unlock",unlock.bind(null,api));
   api.onCustomEvent("holiday-rewards:used",used.bind(null,api));
+  // { itemId, family }: every style of one of Diango's items, itself included.
+  api.onCustomEvent("holiday-rewards:family",request=>{request.family=[...data(api).families.get(request.itemId) ?? request.family];});
   api.onCustomEvent("equipment:changed",equipped.bind(null,api));
   api.onCustomEvent("construction:costume-retrieve",HouseRetrieval.retrieve.bind(null,api));
   api.onCustomEvent("construction:planted",HouseRetrieval.planted.bind(null,api));

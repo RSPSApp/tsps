@@ -209,7 +209,7 @@ test('Sleeping Giants intro pans with the captured rate pairs in a private works
 });
 
 test('Sleeping Giants grindstone repair retains the chisel and commits after the captured work ticks', () => {
-  const q=register('SleepingGiants','sleeping_giants'),p=player();q.quest.setStage(p,1);p.items.set(1755,1);
+  const q=register('SleepingGiants','sleeping_giants'),p=player();p.moveTo(new core.Location(3366,11483,0));q.quest.setStage(p,1);p.items.set(1755,1);
   q.call('onObjectInteraction',{player:p,objectId:43860,clickType:1});
   const offer={player:p,npcId:11468,text:"Right... now we're agreed, I'll see what I can do to fix it."};q.emit('npc-dialogue:line',offer);offer.after();
   assert.equal(p.vars.get(13905),1);

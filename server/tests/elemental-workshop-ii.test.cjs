@@ -470,6 +470,30 @@ test('the extractor charges the primed bar and drains 20 Magic; the mind helmet 
   assert.equal(p.getSkillManager().getExperience(core.Skill.SMITHING) - smith, 7530);
 });
 
+// rsprox.com a1475de85bcb4b23befb314fd5aed33f t1401 and f0b763e5aca74c989d1341cc686670be t1672 (revision 243): midi_jingle 152,
+// if_setobject 153:5 9733 zoom 400 and if_setposition 153:5 78,128, all on the helmet's tick.
+test('the completion as the client is sent it: jingle 152, the mind helmet at zoom 400 and 78,128', (t) => {
+  const PLAY_JINGLE = 132, WIDGET_SET_ITEM = 107, WIDGET_SET_POSITION = 118; // ServerPackets.ts, a const enum
+  const SCROLL_MODEL = (153 << 16) | 5;
+  const p = actor(t, { items: [[I.PRIMED_MIND_BAR], [I.HAMMER], [I.BEATEN_BOOK]] });
+  ew('elemental_workshop_ii').setStage(p, 10);
+  place(p, 2718, 9887, 0);
+  const sent = [];
+  const session = p.getSession(), send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === PLAY_JINGLE) sent.push(['jingle', frame.readUInt16BE(1)]);
+    if (frame[0] === WIDGET_SET_ITEM && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['item', frame.readUInt16BE(5), frame.readInt32BE(7)]);
+    if (frame[0] === WIDGET_SET_POSITION && frame.readInt32BE(1) === SCROLL_MODEL) sent.push(['place', frame.readInt16BE(5), frame.readInt16BE(7)]);
+    return send(frame);
+  };
+  op(p, 3402, new core.Location(2717, 9887, 0), 'Smith');
+  ticks(3);
+  assert.deepEqual(sent, [], 'nothing before the helmet');
+  ticks(1);
+  assert.equal(amount(p, I.MIND_HELMET), 1);
+  assert.deepEqual(sent, [['jingle', 152], ['item', I.MIND_HELMET, 400], ['place', 78, 128]]);
+});
+
 test('the workbench menu: shield or claw with the crane schematic, mind shield or helmet after the quest', (t) => {
   const p = onFloor(t, [[I.ELEMENTAL_METAL], [I.SLASHED_BOOK], [I.CRANE_SCHEMATIC], [I.HAMMER]]);
   op(p, 18598, at(p, 1953, 5154, 2), 'Climb-up');

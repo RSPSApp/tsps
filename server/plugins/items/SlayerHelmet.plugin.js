@@ -36,7 +36,7 @@
  * A mask the Nightmare Zone imbued (marked IMBUED_BY_NMZ_META, carried through a helmet and back)
  * refunds its whole price in points. Any other (a scroll of imbuing, or one imbued before the mark
  * existed) gives a scroll of imbuing back. No recording shows it, so the plain mask's prompt and
- * sound are used and no line is sent. The Soul Wars and Emir's Arena ids aren't built.
+ * sound are used and no line is sent. ScrollOfImbuing.plugin.js uncharges the Soul Wars and Emir's Arena masks.
  *
  * A black mask (i) a PvP death loses (PlayerDeathTask.isPvpDeath, not protected) loses its imbue:
  * it drops for the killer as the plain mask, charges kept, and the victim gets the imbue back as
@@ -453,6 +453,8 @@ function disassemble(event) {
   if (!entry || entry.recolour?.disassemble === false) return true;
   const head = entry.recolour?.headId ?? null;
   const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(item);
+  if (slot < 0) return true;
   const goggles = gogglesRequired(player);
   // Ours: no message is recorded for a full inventory.
   if (inventory.getFreeSlots() < PARTS.length + (goggles ? 1 : 0) + (head != null ? 1 : 0)) {
@@ -460,7 +462,8 @@ function disassemble(event) {
     return true;
   }
   const nmzImbued = nmzMark(item);
-  inventory.deleteNumber(item.getId(), 1);
+  // The clicked one, also when the pack holds another of the same helmet.
+  inventory.deleteAtSlot(slot, 1);
   if (nmzImbued) inventory.add(new pluginApi.core.Item(entry.mask, 1, nmzImbued), false);
   else inventory.adds(entry.mask, 1);
   for (const part of PARTS) inventory.adds(part, 1);

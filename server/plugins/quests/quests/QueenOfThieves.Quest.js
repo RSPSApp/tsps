@@ -954,14 +954,17 @@ module.exports = function registerQueenOfThievesQuest(api) {
       && item.getOwner() === player.getUsername() && item.getItem().getId() === FISHERS_FLUTE_ITEM_ID);
   }
 
+  function kingdomStageOf(player) {
+    const kingdom = { player, key: "a_kingdom_divided", stage: null };
+    api.emitCustomEvent("quest:get-stage", kingdom);
+    return kingdom.stage ?? Number(player.getAttribute("quest.a_kingdom_divided.stage") ?? 0);
+  }
+
   function syncAppearance(player) {
     const sender = player.getPacketSender();
     // AKD also owns this transform: 1 is Shauna, 2/3 hide the sewer actor.
-    const kingdom = { player, key: "a_kingdom_divided", stage: null };
-    api.emitCustomEvent("quest:get-stage", kingdom);
-    const kingdomStage = kingdom.stage ?? Number(player.getAttribute("quest.a_kingdom_divided.stage") ?? 0);
     const named = quest.getStage(player) >= STAGE_QUEEN_REVEALED || flagged(player, QUEEN_NAMED_ATTRIBUTE);
-    if ((named || kingdomStage >= KINGDOM_DIVIDED_HOUSES_STAGE)
+    if ((named || kingdomStageOf(player) >= KINGDOM_DIVIDED_HOUSES_STAGE)
       && sender.getVarbit(VARBIT_QUEEN_VISIBLE) === 0) {
       sender.sendVarbit(VARBIT_QUEEN_VISIBLE, 1);
     }
@@ -973,8 +976,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     const sender = player.getPacketSender();
     if (sender.getVarbit(VARBIT_PISCQUEST_REWARD) !== 1) sender.sendVarbit(VARBIT_PISCQUEST_REWARD, 1);
     if (sender.getVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE) !== 1) sender.sendVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE, 1);
-    // A Kingdom Divided moves Tomas on from the castle; only an unset location is ours to fill.
-    if (sender.getVarbit(VARBIT_TOMAS_LOCATION) === 0) sender.sendVarbit(VARBIT_TOMAS_LOCATION, TOMAS_AT_CASTLE);
+    // A Kingdom Divided owns Tomas once started, including location 0 while he is away.
+    if (kingdomStageOf(player) === 0 && sender.getVarbit(VARBIT_TOMAS_LOCATION) === 0) {
+      sender.sendVarbit(VARBIT_TOMAS_LOCATION, TOMAS_AT_CASTLE);
+    }
   }
 
   function handleAppearanceStageChanged({ player, key }) {

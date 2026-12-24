@@ -1298,6 +1298,16 @@ test("a reload restores the unlocks and their varbits", () => {
 });
 
 
+test("the Poison Waste Dungeon belongs to Kandarin, the Poison Waste above it to Tirannwn", () => {
+  for (const league of [4, 5, 6]) {
+    // Both floors, the quest's last chamber, and the entrance's other copy.
+    for (const [x, y] of [[1476, 4237], [1510, 4230], [1531, 4342], [1507, 4324], [1348, 4236]]) {
+      assert.equal(areaAt(x, y, { league }), KANDARIN, `league ${league}: dungeon tile ${x},${y}`);
+    }
+    assert.equal(areaAt(2321, 3101, { league }), TIRANNWN, `league ${league}: the sewer entrance`);
+  }
+});
+
 test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
   for (const league of [4, 5, 6]) {
     for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {

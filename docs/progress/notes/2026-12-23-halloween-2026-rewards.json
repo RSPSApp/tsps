@@ -1,0 +1,8 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-23, branch holiday/halloween-2026: finishing the 2026 Halloween event gives the Vampyre costume top, bottom, cape and monocle with two noted pumpkins and halloween masks of each colour, and Diango returns a lost costume piece. The event's foods have their Destroy notes; an old or candy onion is destroyed without asking, as the Wiki describes. Verified in game (reclaiming the cape) and by server/tests/halloween-2026-event.test.cjs. All four tasks remain in-progress: other holiday items still have no handler (issue #783).",
+  "implementedIn": [
+    "server/plugins/world/seasonal/Rewards.AllTrickNoTreats.js",
+    "server/plugins/interface/data/destroy-notes.json"
+  ]
+}

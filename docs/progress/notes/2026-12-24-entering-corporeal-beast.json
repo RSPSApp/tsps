@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Corporeal Beast",
-  "note": "2026-12-24, branch fix/activity-entry-in-combat: the cave is refused while Tele Blocked (Wiki; the line is ours), and a hit on its way counts as combat. Verified by server/tests/entering-during-combat.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/corporealbeast/Lair.CorporealBeast.js",
-    "server/tests/entering-during-combat.test.cjs"
-  ]
-}

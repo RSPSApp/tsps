@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-24, branch fix/death-screen-whole-items (refs https://github.com/RSPSApp/tsps/issues/6002): the guide risk value on the Items Kept on Death screen counts an untradeable at what it is made of, as recorded risks do, where it counted at its alchemy value: an amulet of torture (or) that goes whole to the grave is 15.1m, not 121,200, and a volcanic abyssal whip counts as the whip and its mix. A charged item counts as its tradeable uncharged one and a used Barrows piece as its broken one, which is what the Wiki has a killer get (no recording shows it). Verified by server/tests/death-screen-risk-value.test.cjs, which compares the number with real deaths. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js",
+    "server/plugins/world/gravestones/Fees.Gravestones.js",
+    "server/plugins/world/data/guide-risk-values.json"
+  ]
+}

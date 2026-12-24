@@ -16,14 +16,25 @@ If the map has nothing at the other end, the click does nothing.
 ## What is covered
 
 - **Names:** Ladder (and "ladder"), Staircase, Stairs, Steps, Trapdoor, Manhole, Spiral staircase, Vine ladder, Ship's ladder, Bamboo Ladder, Metal/Iron/Rope/Stone/Copper/Tower/Boney/Troll ladder, Kings' ladder, Ladder top, Rope, Climbing rope, Escape rope, Anchor rope, Rope anchor, Stairs up/down, Wooden Stair, Stone/Crystal/Crypt staircase, Broken stairs, Cellar stairs and Stairwell.
-- **Options:** Climb (asks which way), Climb-up/Climb-down and their spellings (Climb up, Climb Down, Walk-up, Walk-down, Ascend, Descend), Top-floor, Bottom-floor, and a gangplank's Cross.
+- **Options:** Climb (goes the one way it leads, or asks: see below), Climb-up/Climb-down and their spellings (Climb up, Climb Down, Walk-up, Walk-down, Ascend, Descend), Top-floor, Bottom-floor, and a gangplank's Cross.
 
 These come from a survey of every placed object in the cache with a climb option.
+
+## A plain "Climb"
+
+- **With Climb-up and Climb-down beside it** (the middle of a flight, like Lumbridge castle's first floor): the click asks which way. Live asks there too: all 14 "Climb up or down the stairs?" and "... the ladder?" menus on [rsprox.com](https://rsprox.com/) are at such a loc (16672 and 12965).
+- **As the only option:** the click goes the one way the stairs lead, without a question, as live does (rsprox 1049, 1702, 2320 and 3013). `ClimbLinks.directions` finds that way. It looks both up and down for the other end, and an end counts only when it leads back to the clicked loc. Otherwise the foot of the next flight, a few tiles off, would look like a second way.
+- **When neither way or both ways lead somewhere**, the click still asks. Give such a place a row in `loc-teleports.json` or a pair in `climb-links.json` when a source turns up. What is left, and why:
+  - The rope at Weiss (33328 at 2854,3962) belongs to Making Friends with My Arm but does nothing after that quest either. Shortest Path's route data has a way up it, from 2855,3964 to 2853,3961.
+  - No source found for where they lead, though players come by: the watchtowers of Pest Control (14296) and Last Man Standing (29092), the stairs in the Theatre of Blood's treasure room (32995), the stairs out of Ghorrock's asylum (49101; the way in is recorded) and the second copy of Lithkren's stairs that Dragon Slayer II uses (32113 at 3549,10410).
+  - No source either for two flights on the ships of that quest's sea battle (16945). Nothing lies above them on the map.
+  - The raid or quest answers the click itself while a player is in it: the first room's steps in the Chambers of Xeric (29778 and 49999) and the ladder in Movario's base (53892).
+  - No way in on this server: an unused copy of the Castle Wars map (4417 to 4420), the 2025 Easter event (56253), a second copy of the Curse of Arrav tomb (55786 at 3765,4713) and a cave beside the skavids' (2825).
 
 ## Animation and timing
 
 - **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick.
-- **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
+- **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...) and Steps (rsprox 3013, 3250 and 331, and 75 from a Leagues V world): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
 - **Recorded difference:** Serafina's house stairs in Meiyerditch (`myq4_serafina_stairs_*`, 32560/32561) play the climb animation with a sound and a fade in rec 395 (1 attempt each, teleport at +5). They use the generic climb outside the Taste of Hope step, so here they follow the Wiki and climb with no animation.
 - A caller can still choose with `animate: false` or `animate: true` on `ladders:climbUp` / `ladders:climbDown`. The staircases that do animate in live (`myq3_lab_stairs_down`, 827, and the Lunar galleon's) come with their captured animation in the loc teleport data.
 - Two more optional fields of the same events are for a loc whose recordings differ from the timing above. Without them nothing changes. Port Piscarilius' manhole and the ladder below it (The Queen of Thieves) use them:

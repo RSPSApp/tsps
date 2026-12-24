@@ -100,4 +100,20 @@ function restricted(item) {
   return !!item && (item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true);
 }
 
-module.exports = { messageBox, spam, itemBox, hasHammer, smithsUniformChance, smithingLevel, actionsPerCycle, produced, obj, varbit, varp, animation, hammering, restricted, PRESET_TEXT };
+/** How many plain copies of `id` an inventory holds. */
+function plainAmount(inventory, id) {
+  return inventory.getItems().reduce((total, item) => (item?.getId() === id && !restricted(item) ? total + item.getAmount() : total), 0);
+}
+
+/** Takes `amount` plain copies of `id`, slot by slot, so a restricted copy of the same id stays where it is. */
+function takePlain(inventory, id, amount, refresh = true) {
+  let left = amount;
+  inventory.getItems().forEach((item, slot) => {
+    if (left <= 0 || item?.getId() !== id || restricted(item)) return;
+    const taken = Math.min(left, item.getAmount());
+    inventory.deleteAtSlot(slot, taken, refresh);
+    left -= taken;
+  });
+}
+
+module.exports = { messageBox, spam, itemBox, hasHammer, smithsUniformChance, smithingLevel, actionsPerCycle, produced, obj, varbit, varp, animation, hammering, restricted, plainAmount, takePlain, PRESET_TEXT };

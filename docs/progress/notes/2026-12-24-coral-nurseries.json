@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Troubled Tortugans",
+  "note": "2026-12-24, branch fix/coral-nursery-steps: the steps on the Great Conch's eastern dock lead down to the Coral Nurseries and back up (#10094). Going down needs Troubled Tortugans started and a fishbowl helmet with diving apparatus, or the medallion of the deep, worn. Chet and a diving Tool Leprechaun stand by the two coral patches: Chet keeps the player off them until the quest is done, then greets them once and becomes the coral farmer (varbit 18334), and players can only walk down there. Pay (east) and Pay (west) are about the nursery they name, and so is every other gardener's Pay with a direction, such as Pay (north). A gardener's patches are measured from the tile where they belong, not from where they have wandered. Sources: OSRS Wiki (Coral Nurseries, Chet, Transcript:Chet), the shortest-path plugin's landings, RSProx 235/3456 for the varbit after completion. No recording goes down there, so the steps have no animation or sound, and the greeting setting the varbit is ours. Not done: the medallion fragment in the coral reef; taking the diving gear off below. Verified by server/tests/coral-nurseries.test.cjs and server/tests/farming-gardener-talk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/troubledtortugans/Nurseries.TroubledTortugans.js",
+    "server/plugins/skills/farming/Services.Farming.js",
+    "server/tests/coral-nurseries.test.cjs",
+    "server/tests/farming-gardener-talk.test.cjs"
+  ]
+}

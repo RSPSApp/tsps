@@ -121,6 +121,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   const VARP_TROLL_STRONGHOLD = 317;
   const VARBIT_EADGAR_FREED = 0;
+  const VARBIT_PRISON_EXIT_USED = 1;
   const STAGE_STARTED = 10;
   const STAGE_DAD_KILLED = 20;
   const STAGE_HAS_PRISON_KEY = 30; // reached by using it: the prison door is unlocked
@@ -199,6 +200,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const GODRIC_FREED_ATTRIBUTE = "troll-stronghold:godric-freed";
   const EADGAR_FREED_ATTRIBUTE = "troll-stronghold:eadgar-freed";
   const PRISON_DOOR_ATTRIBUTE = "troll-stronghold:prison-door-unlocked";
+  const PRISON_EXIT_ATTRIBUTE = "troll-stronghold:prison-exit-used";
 
   const PAGE = "Troll Stronghold";
   const TWIG_KEY_VARIANT = "entering-the-prison-retrieving-the-keys-from-twig";
@@ -617,10 +619,24 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return true;
   }
 
-  /** The prison's back exit leads out to the Secret Door in the pass. */
+  const usedPrisonExit = (player) => player.getAttribute(PRISON_EXIT_ATTRIBUTE) === true;
+
+  function sendPrisonExitState({ player }) {
+    player.getPacketSender().sendVarbit(VARBIT_PRISON_EXIT_USED, usedPrisonExit(player) ? 1 : 0);
+  }
+
+  /**
+   * The prison's back exit leads out to the Secret Door in the pass: "You open the door.", varbit 1 and the
+   * landing together (rsprox.com eccb0e8991794333b2b680e655c7bfc1 t1330, the one public recording of it).
+   */
   function leavePrison(event) {
     const { player, objectId } = event;
     if (objectId !== PRISON_EXIT_ID) return false;
+    player.sendMessage("You open the door.");
+    if (!usedPrisonExit(player)) {
+      player.setAttribute(PRISON_EXIT_ATTRIBUTE, true);
+      sendPrisonExitState({ player });
+    }
     player.moveTo(new Location(SECRET_DOOR_SURFACE.getX(), SECRET_DOOR_SURFACE.getY(), SECRET_DOOR_SURFACE.getZ()));
     event.handled = true;
     return true;
@@ -1294,6 +1310,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.persistAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, false);
   api.persistAttribute(DAD_CHALLENGED_ATTRIBUTE, false);
   api.persistAttribute(DAD_ACCEPTED_ATTRIBUTE, false);
+  api.persistAttribute(PRISON_EXIT_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -1324,5 +1341,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcDeath(handleNpcDeath);
+  api.onPlayerLogin(sendPrisonExitState);
   api.onPlayerLogin(handleLogin);
 };

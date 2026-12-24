@@ -346,9 +346,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     [42436, { slot: 5, item: BLOODY_KNIFE_ITEM_ID, name: "the dresser" }],
     [42437, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
     [41794, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
-    [42438, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
-    [41797, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
-    [41798, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
+    [42438, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
+    [41797, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
+    [41798, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
     [42439, { slot: 8, item: null, name: "the bed" }],
     [42440, { slot: 9, item: null, name: "the table" }],
     [42441, { slot: 10, item: null, name: "the skeleton" }],
@@ -443,6 +443,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const JORRA_DONE_ATTRIBUTE = "quest.a_kingdom_divided.jorra-assassin-dead";
   const HERBERT_ASKED_ATTRIBUTE = "quest.a_kingdom_divided.herbert-asked";
   const FUGGY_TOLD_ATTRIBUTE = "quest.a_kingdom_divided.fuggy-told";
+  const RECEIPT_READ_ATTRIBUTE = "quest.a_kingdom_divided.receipt-read";
+  const TOMAS_MISLED_ATTRIBUTE = "quest.a_kingdom_divided.tomas-misled";
   const KAHT_ASKED_ATTRIBUTE = "quest.a_kingdom_divided.kaht-asked";
   const FORTHOS_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.forthos-note-seen";
   const SETTLEMENT_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.settlement-note-seen";
@@ -528,6 +530,17 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function setBitAttribute(player, key, bit) {
     player.setAttribute(key, countAttribute(player, key) | (1 << bit));
+  }
+
+  function inspectedReceipt(player) {
+    return countAttribute(player, RECEIPT_READ_ATTRIBUTE) === 1;
+  }
+
+  /** Fullore's directions are optional after sending Tomas away (rsprox.com 832babad1e2b4c2d95c87d16d32050e7). */
+  function knowsOfDeeperLode(player) {
+    const stage = stageOf(player);
+    return stage >= STAGE_FULLORE_KINGSTOWN
+      || (stage === STAGE_HOUSE && inspectedReceipt(player) && countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1);
   }
 
   function clueTaken(player, index) {
@@ -720,7 +733,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
     if (npcId === FUGGY_ID) {
       const stage = stageOf(player);
-      if (stage < STAGE_FULLORE_KINGSTOWN || stage >= STAGE_JUDGE_DEAD) return null;
+      if (!knowsOfDeeperLode(player) || stage >= STAGE_JUDGE_DEAD) return null;
       return countAttribute(player, FUGGY_TOLD_ATTRIBUTE)
         ? "the-disgraced-councillor-s-escape-talking-to-fuggy-talking-to-fuggy-again"
         : "the-disgraced-councillor-s-escape-talking-to-fuggy";
@@ -1020,7 +1033,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
         const copy = { ...step };
         if (Array.isArray(step.steps)) copy.steps = inlineConditions(player, step.steps);
         if (Array.isArray(step.options)) {
-          copy.options = step.options.map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
+          copy.options = step.options.filter((option) => {
+            if (option.text === "I've found something that might be useful.") return inspectedReceipt(player);
+            if (option.text === "The Deeper Lode.") return knowsOfDeeperLode(player);
+            return true;
+          }).map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
         }
         out.push(copy);
         continue;
@@ -1163,7 +1180,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (npcId === FUGGY_ID) {
-      if (stage < STAGE_FULLORE_KINGSTOWN || stage >= STAGE_JUDGE_DEAD) return false;
+      if (!knowsOfDeeperLode(player) || stage >= STAGE_JUDGE_DEAD) return false;
       event.handled = true;
       play(player, FUGGY_ID, selectVariant({ npcId, player }));
       return true;
@@ -1404,7 +1421,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (FULLORE_STORY_IDS.has(npcId)) {
-      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage < STAGE_FULLORE_KINGSTOWN) {
+      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage === STAGE_HOUSE && knowsOfDeeperLode(player)) {
         quest.setStage(player, STAGE_FULLORE_KINGSTOWN);
         player.sendMessage("The Deeper Lode is the pub in Lovakengj, north-west of Kingstown.");
         return;
@@ -1531,8 +1548,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
         }
         return;
       case "NJKmeD": // Tomas departs for Mount Quidamortem
-        player.getPacketSender().sendVarbit(VARBIT_TOMAS_LIE, 1);
-        player.sendMessage("Tomas sets off for Mount Quidamortem, none the wiser.");
+        if (stage !== STAGE_HOUSE || !inspectedReceipt(player)) return;
+        // Recorded: he is gone from the house as this shows, and Fuggy can be asked from here on.
+        player.setAttribute(TOMAS_MISLED_ATTRIBUTE, 1);
+        syncStageVarbits(player);
         return;
       case "m0I43E": // You give Rose's diary to Martin
         take(player, ROSES_DIARY_ITEM_ID, 1);
@@ -1793,9 +1812,14 @@ module.exports = function registerAKingdomDividedQuest(api) {
     api.emitCustomEvent("quest:get-stage", queen);
     const queenStage = queen.stage ?? Number(player.getAttribute("quest.the_queen_of_thieves.stage") ?? 0);
     // The Queen of Thieves leaves Tomas at the castle (1) when it completes (RSProx capture
-    // 106155 tick 4759); this quest only takes him from there to the house and back.
+    // 106155 tick 4759). From this quest's start he is only at the house, until he is sent the wrong way
+    // (rsprox.com 832babad1e2b4c2d95c87d16d32050e7); he is back at the castle as the Judge dies (9405d6837b8244138374f753124a1f84 tick 4179).
     const tomasAfterQueen = queenStage >= QUEEN_OF_THIEVES_COMPLETE_STAGE ? 1 : 0;
-    sender.sendVarbit(VARBIT_TOMAS_LOCATION, stage === STAGE_HOUSE ? 2 : tomasAfterQueen);
+    const misled = stage > STAGE_HOUSE || countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1;
+    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_DEAD ? 0 : tomasAfterQueen;
+    sender.sendVarbit(VARBIT_TOMAS_LOCATION, tomas);
+    sender.sendVarbit(VARBIT_TOMAS_LIE, misled ? 1 : 0);
+    sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || inspectedReceipt(player) ? 1 : 0);
     const appearance = stage >= STAGE_HOUSES || queenStage >= 8 ? 1 : 0;
     sender.sendVarbit(VARBIT_QUEEN_VISIBLE, Math.max(sender.getVarbit(VARBIT_QUEEN_VISIBLE), appearance));
     sender.sendVarbit(VARBIT_ORSON_LOOKOUT, stage >= STAGE_MEETING && stage < STAGE_ACCORD ? 1 : 0);
@@ -1858,6 +1882,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
       (!zone.levels || zone.levels.includes(tile.z));
   }
 
+  function receiptBox(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, RECEIPT_ITEM_ID, text)));
+  }
+
   function searchHughesObject(player, objectId) {
     const stage = stageOf(player);
     if (stage !== STAGE_HOUSE) {
@@ -1866,15 +1894,19 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
     const clue = HUGHES_OBJECTS.get(objectId);
     if (!clue) return;
-    if (clueTaken(player, clue.slot)) {
+    const lostReceipt = clue.slot === HUGHES_DRAWERS_SLOT && !held(player, RECEIPT_ITEM_ID);
+    if (clueTaken(player, clue.slot) && !lostReceipt) {
       player.sendMessage("You have already searched this.");
+      return;
+    }
+    if (clue.item && player.getInventory().isFull()) {
+      player.sendMessage("You need a free inventory space.");
       return;
     }
     markClue(player, clue.slot);
     if (clue.varbit !== undefined) player.getPacketSender().sendVarbit(clue.varbit, 1);
     if (clue.slot === HUGHES_DRAWERS_SLOT) {
-      give(player, RECEIPT_ITEM_ID, 1, "You search the drawers and find a receipt. There is an order for a bed at The Deeper Lode.");
-      player.sendMessage("Read the receipt, then tell Tomas Lawry what you found.");
+      if (give(player, RECEIPT_ITEM_ID, 1)) receiptBox(player, "You search the drawers and find a receipt.");
       return;
     }
     if (clue.item) {
@@ -2300,7 +2332,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function readNotes(player, itemId) {
     const lines = [];
     if (itemId === RECEIPT_ITEM_ID) {
-      lines.push("The receipt is for a bed, ordered to The Deeper Lode in Lovakengj.");
+      player.setAttribute(RECEIPT_READ_ATTRIBUTE, 1);
+      syncStageVarbits(player);
+      receiptBox(player, "It's a receipt for a bed at The Deeper Lode. It lists an arrival date of Fentuary 27th.");
     } else if (itemId === ROSES_DIARY_ITEM_ID) {
       lines.push("You flick through Rose's diary, but find nothing of note.");
     } else if (itemId === ROSE_NOTE_ITEM_IDS[0]) {
@@ -2716,7 +2750,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should look for her at the <col=800000>Port Piscarilius docks</col>.",
       ];
     }
-    if (stage >= STAGE_FULLORE_KINGSTOWN) {
+    if (knowsOfDeeperLode(player)) {
       return [
         "<str>The receipt names The Deeper Lode in Lovakengj.</str>",
         "",
@@ -2827,6 +2861,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(VINES_ATTRIBUTE);
   api.persistAttribute(STATUES_ATTRIBUTE);
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
+  api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
+  api.persistAttribute(TOMAS_MISLED_ATTRIBUTE);
   api.persistAttribute(HERBERT_ASKED_ATTRIBUTE);
   api.persistAttribute(KAHT_ASKED_ATTRIBUTE);
   api.persistAttribute(EGG_SEARCHED_ATTRIBUTE);

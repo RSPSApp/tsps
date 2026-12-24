@@ -10,7 +10,8 @@
  * an option the transcript leaves empty), and each
  * speech line emits "npc-dialogue:line" with a mutable `skip` so a quest can drop
  * lines that no longer apply (e.g. handing over an item the player does not have), a
- * mutable `text` to fill in blanks, an `expression` (the head's animation, or a list with one a page), optional bound scene `actors` for overhead lines, and
+ * mutable `text` to fill in blanks, `boxes` for chatboxes laid out as live sends them, an `expression` (the
+ * head's animation, or a list with one a page), optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
  * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
@@ -1438,7 +1439,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // <col=000080>), unless a handler rewrote the words.
         const shown = request.text === speech && typeof step.styled === "string" ? formatPlayerText(step.styled, player) : formatted;
         // Pages as the chatbox holds them: four lines of font 497 in 380 pixels (ChatTextLayout).
-        const pages = api.core?.ChatTextLayout?.pages(shown) ?? characterPages(shown);
+        // `boxes` (set by a line handler) are the chatboxes as live sends them, blank rows and all.
+        const pages = request.boxes?.length ? request.boxes.map((box) => formatPlayerText(box, player))
+          : api.core?.ChatTextLayout?.pages(shown) ?? characterPages(shown);
         // A typed line spoken by someone other than the NPC being talked to (a
         // paired NPC talking to them, a cutscene actor) gets that speaker's head.
         // An item's own transcript has no NPC; a named speaker still gets their head.

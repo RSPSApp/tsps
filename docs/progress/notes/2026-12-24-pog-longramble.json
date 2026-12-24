@@ -1,0 +1,8 @@
+{
+  "implementedIn": [
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/data/definitions/npc-spawns.json"
+  ],
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-24, branch fix/quests-pog-longramble: Longramble is the one world spawn 12505, shown per player from varbit 15288 at 26, and his talk moves the quest on without the optional toad's legs (rsprox 243/970523 tick 5373, 226/01694 tick 3782). Verified by server/tests/path-of-glouphrie-longramble.test.cjs. Existing task statuses unchanged."
+}

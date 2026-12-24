@@ -204,7 +204,9 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist.
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
 - **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
+- **Longramble** by the Poison Waste is spawned as live does, as the multinpc `pog_gnome_longramble` (12505), which clients show as 12466 once *The Path of Glouphrie* has sent the player to him (varbit 15288 at 26; rsprox 243/970523 tick 5233).
 - **The two Aranei bucket dealers** on Vampyrium are spawned as the multinpc 15736, which varbit 15451 (`bucket_aranei_met`) shows as 15737 before the player has talked to one and as 15738, with Take and Take-many, after it (cache rev 243; the Wiki lists both ids). Both are skipped in `npc-spawn-sync.json`. See [fletching.md](fletching.md#bloodwood-sap-and-seeking-arrows).
+- **Chet** in the Coral Nurseries is spawned as the multinpc 15061 at (3297,8863,1), the middle of the Wiki's map, wandering 2 tiles as that map's square does. Varbit 18334 shows him as 15062 or, once he lets the player use the nurseries, as 15063 with Pay and Trade; both are skipped in `npc-spawn-sync.json`. See [farming.md](farming.md#the-coral-nurseries).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -259,6 +261,8 @@ A handful of rev 230 recordings (local development servers and a few world-367 s
 
 `tool-leprechaun-spawns.test.cjs` checks every moved row and the five Varlamore ids.
 
+The Coral Nurseries' leprechaun wears diving gear, so he is Fossil Island's 7757. No recording on rsprox.net or rsprox.com goes there and the Wiki has no map pin for him; its picture of the nurseries has him on 3294,8863,1, worked out from the two patches and the rocks around him (#10094).
+
 ## Labelled and several maps on one line
 
 The sync read a map line only when it began with `{{Map}}`, and only its first map. Pages that label their places, or give several on one line, lost some or all of their spawns: 35 pages in the Wiki authoring cache gain maps (Cabin Boy Herbert, Veos, Zanik, Captain Barnaby, Jenny Blade, the Gamer and others). They show up on their next sync; none was synced with the fix.
@@ -268,6 +272,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 **Frost Crabs' Ice blocks** on the middle floor of the Ruins of Tapoyauik (plane 1) are placed from rsprox 226/01695 (normal world, rev 226) instead of the Wiki's sixteen: eight Ice blocks, 13790 at 1707,9604, 1709,9604, 1708,9610, 1718,9607 and 1722,9611, and 13792 at 1708,9606, 1719,9609 and 1718,9611, added in one scene load as consecutive npc indices 58503-58510 while the player walked the floor from 1704,9607 to 1714,9632 (tick 4396 on). No other Frost Crab or Ice block appeared, so the Wiki's other eight rows are not placed, and `npc-spawn-sync.json` skips the box so a sync does not add them back. One recording; the bottom floor's seven stay the Wiki's.
 
 **The Observatory dungeon's poison spiders** are no longer placed: the sync had put the Wiki's eleven there as level 64 spiders (3023). They come out of chests, at level 31 (5373), and seven recordings show none about ([Observatory Quest](quests/observatory-quest/README.md#the-other-chests)). `npc-spawn-sync.json` skips the dungeon's box.
+
+**The Poison Waste Dungeon's warped creatures** (36 terrorbirds, 15 tortoises) stand on the Wiki's tiles, with the terrorbird ids rsprox 226/01694 shows ([Warped creatures](slayer.md#warped-creatures)). The tortoise by the entrance (1476, 4237) is on the lower floor there, not the Wiki's upper one, and the two tortoises the Wiki puts in the entrance's copy from before The Path of Glouphrie (1360, 4235 and 1352, 4235) are left out. `npc-spawn-sync.json` skips both places.
 
 ## Doubled spawns
 

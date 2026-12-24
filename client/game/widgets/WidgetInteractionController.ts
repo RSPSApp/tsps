@@ -54,6 +54,9 @@ export class WidgetInteractionController {
     dragClickY: number = 0;
     draggedOnWidget: any = null;
 
+    /** The coordinates the dragged widget's onDrag script was last given. */
+    dragScriptX: number = 0;
+    dragScriptY: number = 0;
     lastDragHitX: number = -1;
     lastDragHitY: number = -1;
 

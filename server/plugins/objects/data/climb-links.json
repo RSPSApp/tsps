@@ -1,5 +1,5 @@
 {
-  "$comment": "Endpoints verified from cache osrs-241_2026-10-20 placements and climb actions; the Lady Lumbridge landing is from a revision 242 capture. The Wizards' Tower surface and basement are 6414 tiles apart, beyond the generic 6400-tile underground search. Each pair's up object offers Climb-up; down offers Climb-down.",
+  "$comment": "Endpoints verified from cache osrs-241_2026-10-20 placements and climb actions; the Lady Lumbridge landing is from a revision 242 capture. The Wizards' Tower surface and basement are 6414 tiles apart, beyond the generic 6400-tile underground search. Each pair's up object offers Climb-up (or a plain Climb); down offers Climb-down (or a plain Climb).",
   "pairs": [
     {
       "name": "Daeyalt essence mine staircase, Darkmeyer (rsprox 1862 tick 18025: down from 3631,3339,0 lands on 3696,9764,2)",
@@ -153,6 +153,11 @@
       "down": { "id": 6243, "x": 3353, "y": 2958, "z": 1 },
       "landing": { "x": 3354, "y": 2958, "z": 1 },
       "downLanding": { "x": 3353, "y": 2961, "z": 0 }
+    },
+    {
+      "name": "Arceuus, the eastern of the two stairs side by side at 1717,3766 (cache names archeuus_stairs_lower_left and archeuus_stairs_upper_left): the search down from the top finds the other stair's foot, at the same distance",
+      "up": { "id": 27854, "x": 1717, "y": 3766, "z": 0 },
+      "down": { "id": 27856, "x": 1717, "y": 3768, "z": 1 }
     }
   ],
   "messages": {

@@ -123,6 +123,8 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 - Fixed: the reward has live's jingle (152), talisman model and three lines (ddea51bf t1282, eccb0e89
   t1504, 13e499ba t8286, 6246aaf5 t22975). Open: on that tick live also silences the area's music (song
   147), refills run energy and opens the rating prompt (983; three ticks later in 6246aaf5).
+- Fixed: the prison's Exit says "You open the door." and sets varbit 1 (saved) as it lands the player in the
+  pass (eccb0e89 t1330, the only public recording that uses it).
 - Open: Berry (sleeping) is aggressive from the generated monster data (the Wiki infobox also
   says so, though its text says he only wakes on a failed pickpocket).
 - Open: Dad's knock-back swing, the 16523 climbing animation and the Secret Door's refusal

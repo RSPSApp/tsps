@@ -44,6 +44,7 @@ function register(api){
   nativeResult:(request,player)=>request.questKey==='recipe_for_disaster'?rfd(request,player):null,
   projectState:projectState,
   varbitDefinition:id=>api.core.CacheDefinitions.getVarbit(id),
+  wrapChat:text=>api.core.ChatTextLayout.wrap(text),
   send:(player,data)=>player.getSession().sendClientPacket(api.core.encodePluginMessage('quest-helper',data))});
  api.onCustomEvent('network:plugin-message',receive);
  api.onPlayerLogout(logout);api.onPlayerDisconnect(logout);api.onServerStartup(startBridge);api.onServerShutdown(shutdown);

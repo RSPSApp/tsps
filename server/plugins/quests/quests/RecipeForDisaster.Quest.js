@@ -206,6 +206,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
     [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
   ]);
+  // A freed guest leaves an empty chair where they sat, on the tile and facing of their loc (loc_add of 12318, and 12319
+  // for Skrach, in the eight rescue recordings, on the hand-in and each entry). The generals leave one between them: they
+  // hold up the chair they fight over (12335), which live swaps for an empty one (RFD-GoblinGenerals tick 1430).
+  const EMPTY_CHAIR = ObjectIdentifiers.CHAIR_55; // empty_chair
+  const EMPTY_CHAIR_OGRE = ObjectIdentifiers.CHAIR_56; // empty_chair_ogre
+  const GENERALS_CHAIR = 12335; // hundred_goblin_chair, no display name so no ObjectIdentifiers entry
+  const GENERALS_FLAG = 2;
 
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
@@ -974,7 +981,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
+    // The room's own empty chair, by the Culinaromancer, and the generals' stand only in the frozen copy.
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys(),
+      GENERALS_CHAIR, EMPTY_CHAIR]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -987,9 +996,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     return frozenRoomLayout = layout;
   }
-  function showFrozenRoom(player) {
+  /** What a loc of the frozen room is for this player: itself, a freed guest's empty chair, or nothing. */
+  function frozenRoomLoc(player, loc) {
+    const flag = loc.id === GENERALS_CHAIR ? GENERALS_FLAG : COUNCIL_LOC_FLAGS.get(loc.id) ?? 0;
+    if (!hasFlag(player, flag) && !(flag && quest.isComplete(player))) return loc;
+    // The two generals go; the chair between them is the one that stays.
+    if (flag === GENERALS_FLAG && loc.id !== GENERALS_CHAIR) return null;
+    return { ...loc, id: loc.id === ObjectIdentifiers.SKRACH_UGLOGWEE_2 ? EMPTY_CHAIR_OGRE : EMPTY_CHAIR };
+  }
+  function emptyChairs(player) {
+    return frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc))
+      .filter((loc) => loc?.id === EMPTY_CHAIR || loc?.id === EMPTY_CHAIR_OGRE);
+  }
+  function showFrozenRoom(player, wanted = frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc)).filter(Boolean)) {
     const { GameObject, Location, ObjectManager } = api.core;
-    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
     const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
     const current = previous.filter(object => {
       if (wanted.some(({ id, x, y, z }) => object.getId() === id
@@ -1014,7 +1034,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (AllFreed.get(player)) return;
     if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
       || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)) {
-      hideFrozenRoom(player);
+      // Ours: the large doors still lead here after the quest. Nobody is frozen then, but the map's own chair for the
+      // feast's squabbling generals (100_goblin_vibrating_chair) would hang in the air, so the empty ones stay.
+      if (quest.isComplete(player) && inZone(player, DINING_DIMENSION)) showFrozenRoom(player, emptyChairs(player));
+      else hideFrozenRoom(player);
       return;
     }
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
@@ -5002,7 +5025,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         aris = AllFreed.actor(scene, NpcIdentifiers.ARIS_3, [1865, 5344, 0], [1864, 5343]);
         culinaromancer = AllFreed.actor(scene, NpcIdentifiers.CULINAROMANCER, [FEAST_HEAD[0], FEAST_HEAD[1], 0], [1863, 5342]);
         allFreedAnim(culinaromancer, 3364);
-        AllFreed.loc(scene, { id: ObjectIdentifiers.CHAIR_56, x: 1863, y: 5352 }, 0);
+        // Every guest's empty chair, as live places them for this half too (RFD-KingAwowogei ticks 4535 and 4569).
+        for (const chair of emptyChairs(player)) AllFreed.loc(scene, chair, 0);
         sender.sendCameraReset();
       });
       at(38, () => allFreedCamera(player, [1863, 5345, 300], [1863, 5341, 300], 232));

@@ -6547,62 +6547,381 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Client of Kourend"
+              "varbit:5619",
+              "npc:2850",
+              "obj:21259",
+              "obj:21260",
+              "obj:21261",
+              "message:You've started a new quest: Client of Kourend"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Client of Kourend core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to a store owner who has already been asked, while others are left, and to all five after the fifth.",
+                "Talk to a store owner without the scroll or the quill, and use a feather on the scroll twice.",
+                "Tell Veos the scroll, and later the orb, is lost, also with a full inventory.",
+                "Activate the orb from 8, 9 and 10 tiles away from the Dark Altar, and the tick after a step where it does not respond.",
+                "Click elsewhere, step away and teleport between the orb's click and its shatter.",
+                "Close the chat at different lines of Veos's last talk, log out there, and talk to him again.",
+                "Finish the quest with a full inventory, and ask Veos for lost memoirs."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c8ae8c829da478b939bae20312d2231",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 5619 through every value: 1 with the scroll (t348), 2 with the fifth owner's notes (t1320), 3 with the agreement (t1498), 4 with the orb (t1509), 5 at the shatter (t1795), 6 at Veos's \"ARGH!\" (t2093), 7 at completion (t2127), 8 and 9 with the lamps (t2140, t2150)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c8ae8c829da478b939bae20312d2231/?from=320&to=2150"
+                  },
+                  {
+                    "id": "rsprox.com:80acaac968e048b783354933a3e92d69",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 491",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t2063, t3381, t3624, t3640, t3993, t4181, t4257, t4281, t4293."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=2021&to=4293"
+                  },
+                  {
+                    "id": "rsprox.com:580bbfa57c3c4f9ab8a3d97b3b2c87d4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t15345, t16414, t16607, t16620, t16925, t17223, t17271, t17289, t17299."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=15310&to=17299"
+                  },
+                  {
+                    "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t3795, t4861, t4997, t5010, t5267, t5391, t5423, t5448, t5461; the chat closed and the talk picked up again at 3 (t4999-t5008) and at 6 (t5394-t5405)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=3769&to=5461"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A start without X Marks the Spot, and logging out part-way: no public recording found."
+                ],
+                "notes": "Main sends the nine values at the recorded steps. The possession (6) is saved, so a relog keeps it (#9764: 68af9cfd t5391-t5423; that it holds over a logout is inferred).",
+                "audit": {
+                  "ref": "docs/quests/client-of-kourend/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c8ae8c829da478b939bae20312d2231",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk on the route with its menus, boxes, heads and chat animations: the start (t320-t393), Leenz (t437), Horace (t618), Jennifer (t837), Munty (t1045), Regath (t1228), Veos again (t1449), Veos possessed (t2074)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c8ae8c829da478b939bae20312d2231/?from=320&to=2127"
+                  },
+                  {
+                    "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with two talks closed part-way (t4999, t5394), Horace after the fifth owner (t4870-t4871) and the orb refused twice (t5054, t5188)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=3769&to=5423"
+                  },
+                  {
+                    "id": "rsprox.com:80acaac968e048b783354933a3e92d69",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 491",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=2021&to=4257"
+                  },
+                  {
+                    "id": "rsprox.com:a6d139491b9347aba9bc1bfa4d65f92c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, Regath second; the player's \"Goodbye.\" to Veos before the quest (t375)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a6d139491b9347aba9bc1bfa4d65f92c/?from=370&to=1818"
+                  },
+                  {
+                    "id": "rsprox.com:fdc9b203a59649b395a57324299c9322",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 441",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, Regath second."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fdc9b203a59649b395a57324299c9322/?from=272&to=1902"
+                  },
+                  {
+                    "id": "rsprox.com:580bbfa57c3c4f9ab8a3d97b3b2c87d4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=15310&to=17271"
+                  },
+                  {
+                    "id": "rsprox.com:362027ef58c84ec5be3910eb33fc1a60",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-12",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Veos in Port Sarim, outside the quest: \"Can you take me somewhere?\" (t696), \"Where would you like to go?\" (t697) and \"As you wish.\" (t704), with their chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/362027ef58c84ec5be3910eb33fc1a60/?from=690&to=708"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Lines no public recording shows keep the default chat animation (589) on main. A recorded line repeated in an unrecorded talk has its recorded one there too: inferred.",
+                  "A talk closed later than the two recorded lines goes on from the same ones on main, also after a logout: inferred, as one recording closes each talk once.",
+                  "The other four owners drop the city question after the fifth interview as Horace does, and keep the greeting of their quest talk: inferred. An owner already asked keeps the question on main while others are left: no public recording shows one.",
+                  "The generated dialogue data differs from live in some words: \"I do...\" (live \"I do.\"), \"Could you give me some advice on Kourend?\" in the first menu (\"Could you tell me more about Kourend?\"), \"Lovakenj\" (\"Lovakengj\"), \"knowledge on life and death\" (\"of\"), Horace's notes \"all of the information\" (\"the information\"), and Veos's option \"Nothing, thanks.\" is missing.",
+                  "Lost items, a missing quill, declining and Veos's other options: no public recording found.",
+                  "Live has busy (varbit 12393) on through every talk; main sends it for none of them."
+                ],
+                "notes": "121 lines have live's chat animations, on which the seven recordings agree (#9724). A talk with Veos closed at 3 or at 6 goes on where live picks it up: \"What should I do now?\" (68af9cfd t5008) and \"Veos, this isn't funny anymore...\" (t5405) (#9764). Once all five owners have been asked, Horace has his ordinary menu and chat animation 555 (68af9cfd t4870-t4871; #9777).",
+                "audit": {
+                  "ref": "docs/quests/client-of-kourend/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c8ae8c829da478b939bae20312d2231",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The feather on the scroll (t401), the notes of all five cities, the burning quill (t1304), the orb held up at once by a player standing still (t1793) and its shatter (t1795)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c8ae8c829da478b939bae20312d2231/?from=397&to=1800"
+                  },
+                  {
+                    "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the orb refused far from the altar (t5054, t5188) and used at 1708,3882 the tick after a run: click t5264, held up t5265, shatter t5267."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=3965&to=5275"
+                  },
+                  {
+                    "id": "rsprox.com:80acaac968e048b783354933a3e92d69",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 491",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, standing still (t3991, t3993)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=2154&to=3995"
+                  },
+                  {
+                    "id": "rsprox.com:a6d139491b9347aba9bc1bfa4d65f92c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, standing still (t1662)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a6d139491b9347aba9bc1bfa4d65f92c/?from=387&to=1667"
+                  },
+                  {
+                    "id": "rsprox.com:fdc9b203a59649b395a57324299c9322",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 441",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, standing still (t1651)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fdc9b203a59649b395a57324299c9322/?from=272&to=1657"
+                  },
+                  {
+                    "id": "rsprox.com:580bbfa57c3c4f9ab8a3d97b3b2c87d4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, standing still (t16923)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=15350&to=16927"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Seven tiles is the furthest use recorded, not live's limit: the nearest refusal recorded is 72 tiles away (68af9cfd t5188).",
+                  "On main busy (varbit 12393) ends with the shatter; live keeps it until the chat closes.",
+                  "Leaving, dying, teleporting or clicking again while the orb is held up: no public recording found. On main a second click does nothing and a player who has gone shatters nothing: ours."
+                ],
+                "notes": "The orb works seven tiles from the altar's tile (1715,3882), and a player who stepped the tick before holds it up a tick after the click: run to 1708,3882 at t5263, click t5264, scan t5265, shatter t5267 (68af9cfd; #9765). The other five stood still and scan on the click's tick.",
+                "audit": {
+                  "ref": "docs/quests/client-of-kourend/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c8ae8c829da478b939bae20312d2231",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion: varbit 5619 at 7, two lamps, Kharedst's memoirs, jingle 152 and the scroll with the quill at zoom 400, at 78,128 (t2127); both lamps (t2140, t2150)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c8ae8c829da478b939bae20312d2231/?from=2121&to=2150"
+                  },
+                  {
+                    "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t5423, t5448, t5461), and the journal at 2 (t4863), 3 (t4999), 4 (t5014) and 6 (t5394)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=4863&to=5461"
+                  },
+                  {
+                    "id": "rsprox.com:80acaac968e048b783354933a3e92d69",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 491",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion (t4257) and lamps (t4281, t4293)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=4254&to=4293"
+                  },
+                  {
+                    "id": "rsprox.com:a6d139491b9347aba9bc1bfa4d65f92c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1818, t1835, t1843)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a6d139491b9347aba9bc1bfa4d65f92c/?from=1815&to=1843"
+                  },
+                  {
+                    "id": "rsprox.com:fdc9b203a59649b395a57324299c9322",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 441",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1902, t1908, t1916)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fdc9b203a59649b395a57324299c9322/?from=1899&to=1916"
+                  },
+                  {
+                    "id": "rsprox.com:580bbfa57c3c4f9ab8a3d97b3b2c87d4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t17271, t17289, t17299)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=17268&to=17299"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live opens the quest rating prompt (interface 983) with the scroll in a6d13949, fdc9b203 and 580bbfa5, and later in 5c8ae8c8 (t2131) and 80acaac9 (t4271); main does not send it.",
+                  "The reward with a full inventory, and lost memoirs or lamps: no public recording found."
+                ],
+                "notes": "The scroll shows the quill at zoom 400 and 78,128 and plays jingle 152, as all six recordings (#9737). The journal at 6 has live's own text (68af9cfd t5394; #9764).",
+                "audit": {
+                  "ref": "docs/quests/client-of-kourend/README.md",
+                  "date": "2026-12-23"
+                }
               }
             ]
           }

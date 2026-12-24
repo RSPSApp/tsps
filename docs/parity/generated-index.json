@@ -618,7 +618,7 @@
       }
     },
     "Quests/Client of Kourend": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Client_of_Kourend",
         "revid": 15384473,
@@ -626,8 +626,8 @@
         "latestChangeDate": "2024-01-10"
       },
       "publicArchive": {
-        "query": "text:Client of Kourend",
-        "totalHits": 0,
+        "query": "varbit:5619 OR npc:2850 OR obj:21259 OR obj:21260 OR obj:21261 OR message:You've started a new quest: Client of Kourend",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

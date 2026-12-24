@@ -24,6 +24,12 @@ const DISABLED_VARIANT = "subsequent-times-following-completion-of-the-hand-in-t
 /** Wiki (Dragon Inn): the building by his house, from where Transcript:Astral_Contact has him refuse to talk by magic. */
 const DRAGON_INN = { minX: 2548, maxX: 2557, minY: 3077, maxY: 3082, z: 0 };
 
+/** How his page's words for a full bank begin, and ours for a stack of sand at its limit, which more free space doesn't help. */
+const FULL_STACK = [
+  ["Eeee, ye've go' no free space in yon bank", "Eeee, ye've go' too much sand in yon bank [player name]. Use some o' it fore ye come back ta me."],
+  ["Ok, I'll make some more space in my bank", "Ok, I'll use some of my sand and come back!"],
+];
+
 function isComplete(player) {
   return Number(player?.getAttribute?.(QUEST_STAGE_ATTRIBUTE)) >= QUEST_COMPLETE_STAGE;
 }
@@ -49,6 +55,13 @@ function deliveryBank(api, player) {
 
 function hasDeliverySpace(api, player) {
   return !isUltimateIronman(api, player) && deliveryBank(api, player) !== null;
+}
+
+/** The sand has its place in the bank, and only the stack's own limit keeps the delivery out. */
+function sandStackFull(api, player) {
+  const { Bank, ItemIdentifiers } = api.core;
+  const bank = player.getBank(Bank.getTabForItem(player, ItemIdentifiers.BUCKET_OF_SAND));
+  return bank.contains(ItemIdentifiers.BUCKET_OF_SAND) && !isUltimateIronman(api, player) && deliveryBank(api, player) === null;
 }
 
 function today(now = () => new Date()) {
@@ -94,9 +107,12 @@ function onDialogueAction(event) {
   if (stepId === INTRO_MESSAGE_ID) player.setAttribute(INTRO_SEEN_ATTRIBUTE, true);
 }
 
-function onDialogueLine(api, { player, npcId, text }) {
+function onDialogueLine(api, request) {
+  const { player, npcId, text } = request;
   if (!player || !isComplete(player)) return;
   if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return;
+  const tooMuch = FULL_STACK.find(([fullBank]) => text?.startsWith(fullBank))?.[1];
+  if (tooMuch && sandStackFull(api, player)) request.text = tooMuch;
   if (text === "I no longer want sand deliveries.") player.setAttribute(ENABLED_ATTRIBUTE, false);
   if (text === "I'd like daily sand deliveries again.") player.setAttribute(ENABLED_ATTRIBUTE, true);
   if (text === "Please don't notify me when you deliver sand.") player.setAttribute(NOTIFY_ATTRIBUTE, false);
@@ -135,7 +151,7 @@ function contactAnswer(api, now, player) {
       { player: "Ok Bert, I'll come back for my sand a bit later on then!" },
     ];
   }
-  // His own page's words for a full bank, or an Ultimate Ironman.
+  // His own page's words for a full bank, or an Ultimate Ironman; onDialogueLine has others for a full stack.
   return [
     { npc: "Eeee, ye've go' no free space in yon bank [player name]. Make some room 'tween the fishes 'n boots fore ye come back ta me." },
     { player: "Ok, I'll make some more space in my bank and come back!" },

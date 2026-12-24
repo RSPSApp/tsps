@@ -303,6 +303,38 @@ test("Bert delivers the day's sand once", async (t) => {
   assert.equal(bankedSand(f), 84);
 });
 
+test("Bert's words when the sand has no room: more space for a full bank, less sand for a stack at its limit", async (t) => {
+  const SAND = core.ItemIdentifiers.BUCKET_OF_SAND, LIMIT = 2147483647;
+  const { MAX_SLOTS, BANK_SEARCH_TAB_INDEX: TABS } = core.Bank;
+  const fill = (f, sand) => {
+    const items = Array.from({ length: MAX_SLOTS }, (_, i) => new core.Item(10000 + i, 1));
+    if (sand) items[0] = new core.Item(SAND, sand);
+    for (let tab = 0; tab < TABS; tab++) f.player.getBank(tab).setItems(items.slice(tab * MAX_SLOTS / TABS, (tab + 1) * MAX_SLOTS / TABS));
+  };
+  const asked = async (f) => (await talk(f, CONTACT.BERT)).slice(-2);
+  const refused = (f, sand) => assert.deepEqual([bankedSand(f), f.player.getAttribute(SAND_DAY) ?? null], [sand, null]);
+
+  const full = player(t);
+  fill(full);
+  const [bert, reply] = await asked(full);
+  assert.match(bert, /^Bert: Eeee, ye've go' no free space in yon bank .* Make some room /);
+  assert.equal(reply, "PLAYER: Ok, I'll make some more space in my bank and come back!");
+  refused(full, 0);
+
+  for (const crowded of [false, true]) {
+    const f = player(t);
+    if (crowded) fill(f, LIMIT - 83);
+    else f.player.getBank(0).add(new core.Item(SAND, LIMIT - 83), false);
+    const [line, answer] = await asked(f);
+    assert.match(line, /^Bert: Eeee, ye've go' too much sand in yon bank .* Use some o' it /);
+    assert.equal(answer, "PLAYER: Ok, I'll use some of my sand and come back!");
+    refused(f, LIMIT - 83);
+    f.player.getBank(0).deleteNumber(SAND, 1);
+    assert.equal((await asked(f)).at(-1), "PLAYER: Thanks!");
+    assert.equal(bankedSand(f), LIMIT);
+  }
+});
+
 test("Bert delivers nothing to an Ultimate Ironman, from the Dragon Inn, or with deliveries turned off", async (t) => {
   const ultimate = player(t, { attributes: { "ironman:mode": "ultimate" } });
   assert.match((await talk(ultimate, CONTACT.BERT)).at(-2), /^Bert: Eeee, ye've go' no free space in yon bank /);

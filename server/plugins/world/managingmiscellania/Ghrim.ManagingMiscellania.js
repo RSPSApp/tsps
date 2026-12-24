@@ -63,11 +63,11 @@ function onLogout({ player }) {
   pending.delete(player);
 }
 
-/** Bank slots the collection needs beyond what the bank has free. */
-function spaceShort(player, collected) {
+/** Bank slots the collection needs beyond what the bank has free, and the stacks too near their limit to take their share. */
+function shortage(player, collected) {
   const { Bank, Item } = Common.getCore();
   let needed = 0;
-  let capped = 0;
+  const capped = [];
   // The tabs share one capacity, so the main tab's free slots are the bank's.
   const free = player.getBank(0).getFreeSlots();
   for (const [key, count] of collected) {
@@ -75,9 +75,22 @@ function spaceShort(player, collected) {
     if (itemId == null) continue;
     const bank = player.getBank(Bank.getTabForItem(player, itemId));
     if (!bank.contains(itemId)) needed++;
-    if (bank.getAddableAmount(new Item(itemId, count)) < count) capped++;
+    else if (bank.getAddableAmount(new Item(itemId, count)) < count) capped.push(itemId);
   }
-  return Math.max(0, needed - free, capped);
+  return { slots: Math.max(0, needed - free), capped };
+}
+
+/** What keeps the collection out of the bank, in Ghrim's sentence "you will need ... in your bank"; null when it fits. */
+function spaceShort(player, collected) {
+  const { slots, capped } = shortage(player, collected);
+  const parts = [];
+  if (slots > 0) parts.push(`${slots} more free space${slots === 1 ? "" : "s"}`);
+  // Ours: more free space doesn't help a stack at its limit.
+  if (capped.length > 0) {
+    const names = capped.map((id) => Common.getCore().ItemDefinition.forId(id).getName().toLowerCase());
+    parts.push(`${names.length === 1 ? "a smaller stack" : "smaller stacks"} of ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}`);
+  }
+  return parts.length > 0 ? parts.join(" and ") : null;
 }
 
 /**
@@ -102,7 +115,7 @@ function collect(player) {
   const kingdom = Common.catchUp(player);
   if (!kingdom || kingdom.points <= 0) return false;
   const collected = pendingFor(player, kingdom);
-  if (spaceShort(player, collected) > 0) return false;
+  if (spaceShort(player, collected) !== null) return false;
   const { Bank, Item } = Common.getCore();
   const lines = [];
   for (const [key, count] of collected) {
@@ -152,15 +165,15 @@ function onDialogueCondition(event) {
     // His book can't be had by NPC Contact (Wiki: Advisor Ghrim), so he doesn't offer it there.
     case COND.lacksBook: return event.npc === null ? false : null;
     case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
-    case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) > 0;
-    case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === 0;
+    case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) !== null;
+    case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === null;
     default: return null;
   }
 }
 
 function shortFor(player) {
   const kingdom = Common.catchUp(player);
-  return kingdom ? spaceShort(player, pendingFor(player, kingdom)) : 0;
+  return kingdom ? spaceShort(player, pendingFor(player, kingdom)) : null;
 }
 
 function isGhrimId(npcId) {
@@ -174,8 +187,7 @@ function onDialogueLine(request) {
     request.text = request.text.replace("[number]", String(Common.approvalPercent(Common.favour(request.player))));
   }
   if (request.text.includes("[amount] more free space[s]")) {
-    const short = shortFor(request.player);
-    request.text = request.text.replace("[amount] more free space[s]", `${short} more free space${short === 1 ? "" : "s"}`);
+    request.text = request.text.replace("[amount] more free space[s]", shortFor(request.player) ?? "0 more free spaces");
   }
 }
 
@@ -279,8 +291,8 @@ function collectOption({ player }) {
     return true;
   }
   const short = shortFor(player);
-  if (short > 0) {
-    player.sendMessage(`You will need ${short} more free space${short === 1 ? "" : "s"} in your bank to hold all the items your subjects have collected.`);
+  if (short !== null) {
+    player.sendMessage(`You will need ${short} in your bank to hold all the items your subjects have collected.`);
     return true;
   }
   collect(player);

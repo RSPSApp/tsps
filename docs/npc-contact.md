@@ -86,7 +86,8 @@ Bert's line when there is sand to send, and Advisor Ghrim's goodbye.
    a menu. He offers a small pouch only to someone who has none.
 9. Honest Jimmy still says a game is ready to start during its 30-second countdown.
 10. Lanthus' words for a waiting room with people in it, and for when no game is coming up.
-11. Bert's own page's words for a full bank, and its menu for a player who has turned the deliveries off.
+11. Bert's own page's words for a full bank, and its menu for a player who has turned the deliveries off. With the bank's stack of sand at its limit
+    he asks for less sand, and Advisor Ghrim for "a smaller stack" of what doesn't fit; both do so in person too.
 12. The words when the kingdom's window, opened by the spell, refuses to deposit or withdraw.
 13. Amy repeats a contract still in hand, as her Contract option does.
 14. The sand by the spell, a repair, a new pouch or book and a contract are given only to a player who is still alive and in

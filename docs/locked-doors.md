@@ -18,6 +18,13 @@ From rsprox captures:
 | `frisb_abode_door_locked` (Door) | Neitiznot houses, 2345,3807 / 2347,3801 / 2352,3801 | chat "The door is locked.", no sound. From 2349,3801 the player steps to 2348,3801 (the wall's end), then the reply, facing west | local 1000321 (rev 227, a Leagues world) tick 11928 |
 | `hos_grape_odddoor` (Door) | Outhouses at the Fossil Island Museum Camp, 3722,3816, and the Hosidius vinery, 1817,3537 | walking up from the south the player stops at 3722,3815 and turns north; the tick after, the man inside (`hosidius_man_on_toilet`, 6776) says "Occupied!" in his chathead (chat_left 231, head animation chatang1 614) with synth 2402. The loc has no open leaf (11764 is the outhouse roof) | rec 3040 (rev 231) tick 5736; local 1000187 (rev 227) tick 4946 |
 
+Without a recording: `mm_bamboo_door` (Bamboo Door, 4807), Marim's western building 2744,2767 and 2769,2748. LostCity's 2004
+rebuild (quest_mm.rs2) answers its Open with the chat line "The door is locked." and never opens it. Ours: no sound. The way
+out of the western building is its ladders and the roof bridges. `mm_eastern_warehouse_trapdoor` (Trapdoor, 4712), beside the
+ropes in Marim's eastern and western buildings: the player reaches down (827), and a tick later the chat says "The trapdoor
+seems locked from the inside." (the same script). Doors would swing it open onto 4713, and the general rule for trapdoors
+then took a player in the eastern building down to the mould room.
+
 Doors routes a closed wall door across its face only, which walked the player onto the door's
 tile; LockedDoors gives these doors ordinary wall reach (an object route hook added at startup,
 after Doors' own) so the player stops on the recorded tile.

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: the sabotage of Oaknock's machine is played as a scene in a copy of the cave, with the cast, walks, camera, sounds, jingles and ticks four public rsprox.com recordings show, in place of chatbox text. Verified by server/tests/eyes-of-glouphrie-sabotage.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/eyesofglouphrie/Sabotage.EyesOfGlouphrie.js",
+    "server/plugins/quests/eyesofglouphrie/Stage.EyesOfGlouphrie.js",
+    "server/tests/eyes-of-glouphrie-sabotage.test.cjs"
+  ]
+}

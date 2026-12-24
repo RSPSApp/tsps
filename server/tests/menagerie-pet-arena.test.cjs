@@ -1,0 +1,108 @@
+const assert = require('node:assert/strict'), path = require('node:path');
+const {before, after, test} = require('node:test');
+const root = path.resolve(__dirname, '..');
+require(root + '/dist/Server').Server.installProductionPathResolver();
+const {CachePipeline} = require(root + '/dist/game/cache/CachePipeline');
+const {PluginManager: PM} = require(root + '/dist/plugins/PluginManager');
+const {Player} = require(root + '/dist/game/entity/impl/player/Player');
+const {PlayerSession} = require(root + '/dist/net/PlayerSession');
+const {ClientConnection} = require(root + '/dist/net/NetworkBuilder');
+
+// Wiki (Menagerie, Arena): use pet items on the arena; two pets attack and never kill.
+// rsprox 2777 (rev 229) ticks 3172-3173: with no pet house, a pet on the arena is refused.
+let core, House, MaxHouse, Data, next = 1960;
+before(async () => {
+  await CachePipeline.initialize(root);
+  PM.loadFromDirectory(root + '/plugins');
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3222, 3218);
+  PM.emitServerStartup({});
+  House = require(root + '/plugins/skills/construction/House.Construction');
+  MaxHouse = require(root + '/plugins/skills/construction/MaxHouse.Construction');
+  Data = require(root + '/plugins/skills/construction/Data.Construction');
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t) {
+  const channel = {kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {}};
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++); p.setUsername('menagarena' + next); p.setRegistered(true);
+  p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
+  const c = new ClientConnection(channel); c.player = p;
+  const messages = [];
+  t.mock.method(p.getPacketSender(), 'sendMessage', m => { messages.push(m); });
+  t.after(() => {
+    House.releaseHouse(p, true);
+    PM.emitPlayerLogout({player: p, username: p.getUsername()});
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+  });
+  return {p, c, messages};
+}
+
+async function send(f, packet) {
+  await f.c.dispatch([packet]);
+  f.c.processTurnPackets();
+  for (let i = 0; i < 15; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    f.p.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+}
+
+function arenaHouse(t, withHouse = true) {
+  const f = actor(t);
+  MaxHouse.maxHouse({player: f.p});
+  if (!withHouse) {
+    for (const room of f.p.getAttribute(Data.HOUSE_ATTRIBUTE).rooms.flat(2)) {
+      for (const [key, furniture] of Object.entries(room?.furnitureByLocation ?? {})) {
+        if (/_HOUSE$/.test(furniture.buildableKey)) delete room.furnitureByLocation[key];
+      }
+    }
+  }
+  House.enterHouse(f.p, false);
+  const h = House.houseFor(f.p);
+  const e = h.furnitureEntries().find(entry => entry.room.roomKey === 'MENAGERIE_INDOORS' && /ARENA$/.test(entry.furniture.buildableKey));
+  const object = h.furnitureObjects.find(o => o.getLocation().equals(e.location) && Data.BUILDABLE_BY_KEY.get(e.furniture.buildableKey).objectIds.includes(o.getId()));
+  f.p.setLocation(e.location.clone().add(-1, 0)); f.p.needsPlacement = false;
+  f.messages.length = 0;
+  return {...f, h, object};
+}
+
+async function use(f, name) {
+  const itemId = core.CacheDefinitions.getObjId(name);
+  f.p.getInventory().add(new core.Item(itemId), true);
+  await send(f, {type: 'item_on_object', objectId: f.object.getId(), x: f.object.getLocation().getX(), y: f.object.getLocation().getY(), itemId, slot: f.p.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16});
+  return itemId;
+}
+
+test('with no pet house, a pet used on the arena still gets the recorded refusal', async t => {
+  const f = arenaHouse(t, false);
+  const pet = await use(f, 'zamorakpet');
+  assert.equal(f.p.getInventory().getAmount(pet), 1);
+  assert.deepEqual(f.messages, ['There does not appear to be a pet house to store pets in this house.']);
+});
+
+test('two pets used on the arena fight, stay alive, and are not stored in the pet house', async t => {
+  const f = arenaHouse(t);
+  const kraken = await use(f, 'krakenpet');
+  const supreme = await use(f, 'supremepet');
+  assert.equal(f.p.getInventory().getAmount(kraken), 0);
+  assert.equal(f.p.getInventory().getAmount(supreme), 0);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie') ?? [], []);
+  const fighters = f.h.getNpcs().filter(n => n.isRegistered());
+  assert.equal(fighters.length, 2);
+  const ids = new Set(fighters.map(n => n.getId()));
+  assert.ok(ids.has(core.CacheDefinitions.getNpcId('poh_kraken_pet')));
+  assert.ok(ids.has(core.CacheDefinitions.getNpcId('poh_supreme_pet')));
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  const [left, right] = f.h.getNpcs().filter(n => n.isRegistered());
+  assert.equal(left.isRegistered(), true);
+  assert.equal(right.isRegistered(), true);
+  assert.ok(left.getHitpoints() > 0 && right.getHitpoints() > 0);
+  assert.equal(left.getInteractingMobile(), right);
+  assert.equal(right.getInteractingMobile(), left);
+  const spoken = [left.getForcedChat(), right.getForcedChat()].filter(Boolean);
+  assert.ok(spoken.length >= 1, 'arena pets speak Wiki overhead lines');
+});

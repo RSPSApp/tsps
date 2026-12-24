@@ -16,7 +16,7 @@ const Special = require(dir + "Special.BotScripts");
 const { profileOf } = require(dir + "Profiles.BotScripts");
 
 const ME = "me", FOE = "foe", OTHER = "other";
-const WHIP = 4151, MAUL = 4153, BOW = 861, STAFF = 11791, SHARK = 385, POTION = 2440, TABLET = 8007, CROSSBOW = 9185, BOLTS = 9244, GODSWORD = 11802, DEFENDER = 12954;
+const WHIP = 4151, MAUL = 4153, BOW = 861, STAFF = 11791, SHARK = 385, POTION = 2440, TABLET = 8007, CROSSBOW = 9185, BOLTS = 9244, GODSWORD = 11802, DEFENDER = 12954, RUNE_2H = 1319;
 const WEAPON = 3, SHIELD = 5, AMMO = 13;
 const ITEMS = {
   [WHIP]: { weaponInterface: "WHIP", actions: ["Wield"] },
@@ -26,9 +26,10 @@ const ITEMS = {
   [CROSSBOW]: { weaponInterface: "CROSSBOW", actions: ["Wield"], ranged: { ammo: [BOLTS] } },
   [GODSWORD]: { weaponInterface: "GODSWORD", actions: ["Wield"], twoHanded: true },
   [DEFENDER]: { actions: ["Wield"] },
+  [RUNE_2H]: { weaponInterface: "TWO_HANDED_SWORD", actions: ["Wield"], twoHanded: true, bonuses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70] },
   [TABLET]: { actions: ["Break", null, null, "Toggle", "Drop"] },
 };
-const COMBAT = { specWeapons: new Set([MAUL, BOW]), koWeapons: new Set([MAUL, BOW]), specAmmo: {}, startPotions: new Set() };
+const COMBAT = { specWeapons: new Set([MAUL, BOW]), koWeapons: new Set([MAUL, BOW, RUNE_2H]), specAmmo: {}, startPotions: new Set() };
 /** PvP ground is y >= 3525, as at the Edgeville ditch. */
 const pvpTile = (tile) => tile.y >= 3525;
 
@@ -50,7 +51,7 @@ function game(over = {}) {
         dying: () => world.hp <= 0, teleporting: () => world.teleporting, frozen: () => world.frozen, forceMoving: false, teleblocked: () => world.teleblocked ?? false, autoRetaliate: () => world.retaliate, casting: false, location: (h) => world.at[h], nearbyPlayers: () => world.nearby,
         target: (h) => (h === ME ? world.target : world.targets[h] ?? null), attacker: (h) => (h === ME ? world.attacker : null),
         inventory: () => world.inventory, equipment: (h) => (h === ME ? worn() : []), runEnergy: 0, runToggled: false, moving: () => world.moving,
-        spellbook: () => world.spellbook ?? "normal", autocastSpell: () => world.autocast ?? null, specialEnergy: 100, specialActive: false,
+        spellbook: () => world.spellbook ?? "normal", autocastSpell: () => world.autocast ?? null, specialEnergy: 100, specialActive: false, prayerActive: (h, prayer) => h === FOE && prayer === "melee" && world.praying === true,
         special: () => (world.weapon === MAUL || world.weapon === BOW ? special(world.weapon) : null),
       }),
       queries: answers({
@@ -64,7 +65,7 @@ function game(over = {}) {
     },
     data: {
       server: {
-        slots: { weapon: WEAPON, shield: SHIELD, ammunition: AMMO }, tickMs: 600, prayers: {}, overheadPrayers: [], protectionPrayers: [], protectingPrayer: () => null,
+        slots: { weapon: WEAPON, shield: SHIELD, ammunition: AMMO }, tickMs: 600, prayers: {}, overheadPrayers: [], protectionPrayers: [], protectingPrayer: (style) => style,
         isFood: (id) => id === SHARK, isComboFood: () => false, foodBite: () => ({ food: { heal: 20 }, bite: 0 }), eatDelay: () => 3, potionName: (id) => (id === POTION ? "Super strength" : null),
         special: (id) => special(id),
       },
@@ -187,6 +188,46 @@ test("a kit whose own weapon has a special remembers it, and goes back to it aft
   assert.equal(state.mainWeapon, BOW);
   assert.equal(Special.switchBack(sdk, state, COMBAT, 1_000), true);
   assert.deepEqual(writes, [["useItem", 0, "Wield"]]);
+});
+
+/** One look at a fight with a rune two-handed sword in the bag (it has no special): its max hit works out at 41, a strong hit at 30. */
+function heavy(over = {}, state = { mainWeapon: WHIP }) {
+  const it = game({ delay: 0, target: FOE, inventory: [{ id: RUNE_2H, amount: 1 }, null], health: { [FOE]: 0.3 }, ...over });
+  rolling(over.roll ?? 0, () => Special.maybeSpec(it.sdk, state, FOE, profileOf("standard"), COMBAT, 1_000));
+  return { ...it, state };
+}
+
+test("a heavy weapon without a special is drawn, and swung on the same turn, when a strong hit could finish the opponent", () => {
+  const { writes, state } = heavy();
+  assert.deepEqual(writes, [["useItem", 0, "Wield"], ["interactPlayer", 1, "attack"]]);
+  assert.ok(state.switchBackAt > 1_000);
+});
+
+test("it stays in the bag when a strong hit could not finish them, they are out of reach or pray against melee, or its attack is not ready", () => {
+  assert.equal(heavy({ health: { [FOE]: 0.4 } }).writes.length, 0, "too healthy, though below half");
+  assert.equal(heavy({ at: { [ME]: { x: 3100, y: 3530, z: 0 }, [FOE]: { x: 3105, y: 3530, z: 0 } } }).writes.length, 0, "out of reach");
+  assert.equal(heavy({ praying: true }).writes.length, 0, "protected from melee");
+  assert.equal(heavy({ delay: 3 }).writes.length, 0, "attack not ready");
+  assert.equal(heavy({ attackable: () => false }).writes.length, 0, "may not be attacked");
+  assert.equal(heavy({ roll: 0.999 }).writes.length, 0, "not every time");
+});
+
+test("after the swing it goes back to its own weapon and the shield it put away", () => {
+  const { sdk, world, writes, state } = heavy({ shield: DEFENDER });
+  world.weapon = RUNE_2H; world.shield = null; world.inventory = [{ id: WHIP, amount: 1 }, { id: DEFENDER, amount: 1 }];
+  writes.length = 0;
+  Gear.rememberMainWeapon(sdk, state, COMBAT);
+  assert.equal(state.mainWeapon, WHIP);
+  assert.equal(Special.switchBack(sdk, state, COMBAT, 1_600), false, "not before the swing");
+  assert.equal(Special.switchBack(sdk, state, COMBAT, 2_600), true);
+  assert.deepEqual(writes, [["useItem", 0, "Wield"], ["useItem", 1, "Wield"]]);
+});
+
+test("a heavy weapon it drew never becomes its main weapon, also when its own has a special", () => {
+  const { sdk, world, state } = heavy({ weapon: BOW }, { mainWeapon: BOW });
+  world.weapon = RUNE_2H;
+  Gear.rememberMainWeapon(sdk, state, COMBAT);
+  assert.equal(state.mainWeapon, BOW);
 });
 
 test("canAttack: never across the edge of PvP ground, also on a PvP world or with the Attack option shown", () => {

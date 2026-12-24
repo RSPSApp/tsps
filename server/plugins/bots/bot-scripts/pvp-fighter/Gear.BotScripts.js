@@ -152,6 +152,21 @@ function offensiveSpell(sdk) {
   return spells.find((spell) => sdk.client.queries.canCast(me, spell)) ?? null;
 }
 
+/** A heavy weapon without a special (a rune two-handed sword, battleaxe or warhammer) in the inventory that it can wield, or null. */
+function heavyWeaponCarried(sdk, combat) {
+  const me = self(sdk);
+  const found = sdk.client.read.inventory(me).find((entry) => combat.koWeapons.has(entry?.id) && !combat.specWeapons.has(entry.id) && sdk.client.queries.canWear(me, entry.id));
+  return found?.id ?? null;
+}
+
+/** Draws a weapon for one blow, and remembers the shield a two-handed one puts away. */
+function draw(sdk, state, itemId) {
+  const shield = wornId(sdk, "shield");
+  if (!equip(sdk, itemId)) return false;
+  if (shield > 0) state.mainShield = shield;
+  return true;
+}
+
 /** A weapon in the inventory whose special it may use: `{ weaponId, slot, special }`, its plan's spec weapon first. */
 function specWeaponCarried(sdk, combat) {
   const inventory = sdk.client.read.inventory(self(sdk));
@@ -167,7 +182,7 @@ function specWeaponCarried(sdk, combat) {
  */
 function rememberMainWeapon(sdk, state, combat) {
   const weapon = weaponId(sdk);
-  if (weapon > 0 && (state.mainWeapon == null || (combat.specWeapons.has(state.mainWeapon) && !combat.specWeapons.has(weapon)))) {
+  if (weapon > 0 && (state.mainWeapon == null || (combat.specWeapons.has(state.mainWeapon) && !combat.koWeapons.has(weapon)))) {
     state.mainWeapon = weapon;
     state.mainAmmo = ammoId(sdk) > 0 ? ammoId(sdk) : null;
   }
@@ -176,5 +191,5 @@ function rememberMainWeapon(sdk, state, combat) {
 
 module.exports = {
   combatIds, weaponId, ammoId, slotOf, styleOf, styleOfInterface, kitStyle, equip, use, equipStyleGear, otherWeapon, offensiveSpell,
-  specWeaponCarried, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
+  specWeaponCarried, heavyWeaponCarried, draw, rememberMainWeapon, BOW_INTERFACES, CROSSBOW_INTERFACES, RANGED_INTERFACES, STAFF_INTERFACES,
 };

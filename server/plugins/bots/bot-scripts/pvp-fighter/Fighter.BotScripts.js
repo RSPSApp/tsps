@@ -226,6 +226,7 @@ function turn(sdk, state, options) {
     // Back up, it wears its kit again: what it had drawn in this fight is not its main weapon any more.
     state.mainWeapon = null;
     state.mainAmmo = null;
+    state.mainShield = null;
     state.drawnFrozen = null;
     state.leftStaff = false;
     return "dead";

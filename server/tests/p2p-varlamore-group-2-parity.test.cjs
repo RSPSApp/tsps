@@ -1523,6 +1523,15 @@ test('DOTI reports every cellar clue without an incorrect missing-evidence warni
   assert.ok(!p.log.some(row => row[0] === 'text' && row[2].includes('Are you sure')));
 });
 
+test('DOTI asking either of Patzi and Adala about the murder counts for the pair', () => {
+  for (const [name, npcId] of [['Patzi', N.PATZI], ['Patzi in the villa', N.PATZI_2], ['Adala', N.ADALA]]) {
+    const { h, p, npc } = doti(); h.quest.setStage(p, 21);
+    assert.ok(!p.varbits.get(11234));
+    npc(npcId);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, talking to Patzi)');
+  }
+});
+
 test('DOTI holds and returns the original inventory and equipment with metadata, across login and repeat visits', () => {
   const { h, p } = doti();
   const container = size => {

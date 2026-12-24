@@ -979,6 +979,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const { player, npcId } = event;
     const variant = selectPatziVariant(player, npcId);
     if (!variant) return false;
+    if (variant === "the-investigation-talking-to-adala-or-patzi") setFlag(player, "investigated.patzi");
     return playVariant(player, npcId, variant);
   }
 

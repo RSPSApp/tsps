@@ -305,7 +305,8 @@ function storedGems(player, id, amount) {
 
 /**
  * Hands the loot over: coins as the target's coin pouch; the rogue outfit may double it, and
- * content's `multiplier` (a league fragment's double loot) multiplies it again. Clues are never more.
+ * content's `multiplier` (a league fragment's double loot) multiplies it again. Clues and a content's `single` item (a
+ * medallion fragment, of which a player holds one) are never more.
  * What the inventory has no room for (a doubled pouch's coins, a doubled item) falls to the floor.
  * Returns the loot as given (amounts doubled), for its lines.
  */
@@ -314,15 +315,15 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1, ex
   const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
   const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
   // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
-  // Ours: nothing is said when there is only a clue, which is never doubled.
-  if (rogueDoubled && loot.some(({ clue }) => !clue)) {
+  // Ours: nothing is said when there is only a clue or a `single` item, which are never doubled.
+  if (rogueDoubled && loot.some(({ clue, single }) => !clue && !single)) {
     say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
     if (stackedLine) say(player, target, stackedLine);
   }
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
-    const { id, amount, clue } = item;
+    const { id, amount } = item;
     if (id === core.ItemIdentifiers.COINS && target.coinPouch) {
       // The full-inventory check ran at the click; worn gear taken off before this resolves can fill the last slot.
       inventory.forceAdd(player, new core.Item(target.coinPouch.id, 1));
@@ -344,7 +345,7 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1, ex
       given.push({ ...item, amount: 1, tracked });
       continue;
     }
-    const total = clue ? amount : amount * times;
+    const total = item.clue || item.single ? amount : amount * times;
     const left = total - storedGems(player, id, total);
     // Wiki (Seed box): "Seeds pickpocketed from Master Farmers will now be directly placed into an open seed box."
     const request = { player, itemId: id, amount: left, stored: 0 };

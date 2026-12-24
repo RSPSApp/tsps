@@ -59,7 +59,7 @@ reason, and activates no content. Dates are not extrapolated into future years.
   `active`. Unknown keys and a stopped scheduler are inactive. No internal Set/Map escapes.
 - `events:grant-reward` is the shared once-per-account reward helper. Content sends
   `{ player, eventKey, completion?, rewards: [{ itemId, amount }], take?: [{ itemId, amount }],
-  unlock?: [cache obj names] }`. `take` lists items the event consumes in the same commit
+  unlock?: [cache obj names], announce? }`. `take` lists items the event consumes in the same commit
   (the serving platter, the runaway egg): they leave the planning copy first, so their slots
   are free for the rewards, and an item that is not held refuses with `missing-items`.
   `completion` defaults to `eventKey`; give each annual run its own key (e.g. `christmas-2025`)
@@ -72,6 +72,9 @@ reason, and activates no content. Dates are not extrapolated into future years.
   and `add` rules before changing anything, so a grant is all or nothing and a refusal never
   records the completion. `unlock` names (cache symbols such as `win05_hat1`) are passed to
   `holiday-rewards:unlock` for Diango's retrieval; an unknown name refuses the whole grant.
+  `announce(unlocked)`, when given, runs once the items are in the inventory and before
+  `events:completion-recorded`: chat lines sent there come before the music track that event
+  unlocks, as on live. `unlocked` is the `unlock` names that were still locked.
   The helper does not check that the player is still online: a delayed caller must.
   Item ids come from the content plugin, never from the scheduler, and the content plugin
   chooses the player-facing message for each `reason`.

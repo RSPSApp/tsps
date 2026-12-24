@@ -6,6 +6,9 @@
 /** From the killing blow to the respawn. */
 const died = (player) => player.isDyingReturn?.() === true;
 
+/** Whether a death (from the blow on) or a teleport (from its cast to its landing) has the player: each moves and frees them itself. */
+const taken = (player) => died(player) || (player.getHitpoints?.() ?? 1) <= 0 || player.isTeleportingReturn?.() === true;
+
 /**
  * For a trip that holds the player on the tile they set off from: called as it starts, it returns the check for the
  * landing, whether they are still on that tile and alive. After a respawn or a teleport they aren't.
@@ -28,4 +31,4 @@ function landing(task, player) {
   return task;
 }
 
-module.exports = { died, aboard, onTheWay, landing };
+module.exports = { died, taken, aboard, onTheWay, landing };

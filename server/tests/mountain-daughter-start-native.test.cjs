@@ -158,6 +158,16 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
     assert.ok(definition.getActions().includes('Talk-to'));
     assert.equal(PluginManager.emitNpcInteraction({player:f.p,npc,npcId:npc.getContentId(f.p),definition,clickType:1,handled:false}),true);
   }
+  /** Continues every line to the end of the talk; his start is asked with "Yes." and "No." (rsprox.com a35486c4 t434-t465). */
+  function finish(f) {
+    const manager=f.p.getDialogueManager();
+    for(let i=0;i<100&&manager.isActive();i++) {
+      const current=manager.getCurrent();
+      if(current instanceof core.ActionDialogue && current.isSelfAdvancing()) core.World.process(); else manager.advance();
+    }
+    assert.equal(core.MultiChatboxPrompt.getPending(f.p)===undefined||core.MultiChatboxPrompt.getPending(f.p)===null,true);
+  }
+  function accept(f) { choose(f,'Yes.');finish(f); }
   function crossRockslide(f) {
     placeReachable(f,rockslide,tile=>tile.getY()<3658);
     const definition=core.ObjectDefinition.forPlayer(rockslide.getId(),f.p),at=rockslide.getLocation();
@@ -202,17 +212,17 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
   });
   for(const level of [10,19,20]) await t.test(`Agility ${level} uses rope and accepts Hamal request`, child => {
     const f=actor(child,level);useRope(f);talk(f);
-    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,'I will search for her!');
+    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');accept(f);
     assert.ok(stageEvents.get(f.p).includes(10));assert.equal(quest.getStage(f.p),10);
   });
   await t.test('after Asleif asks for help Hamal explains the quarrel with Rellekka', child => {
     const f=actor(child,20);useRope(f);quest.setStage(f.p,20);talk(f);
-    choose(f,'About the people of Rellekka...');choose(f,'Why do you hate them so much?');
+    choose(f,'About the people of Rellekka...');finish(f);
     assert.equal(f.p.getAttribute('mountain-daughter:relations'),10);
   });
   await t.test('declining the request does not start the quest', child => {
     const f=actor(child,19);useRope(f);talk(f);
-    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,"I'm sorry to hear that.");
+    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,'No.');finish(f);
     assert.equal(quest.getStage(f.p),0);assert.deepEqual(stageEvents.get(f.p),[]);
   });
   await t.test('rockslide remains guarded before and traversable after starting', child => {
@@ -224,7 +234,7 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
     assert.equal(quest.getStage(f.p),0);
     f.p.getPacketSender().sendInterfaceRemoval();f.p.getDialogueManager().reset();
     useRope(f);talk(f);
-    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,'I will search for her!');
+    choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');accept(f);
     assert.equal(quest.getStage(f.p),10);
     f.p.getPacketSender().sendInterfaceRemoval();f.p.getDialogueManager().reset();
     assert.equal(crossRockslide(f),true);

@@ -40,9 +40,6 @@
  * 4492 muddy rock, 4494 pole, 4496 broken pole, 4502 bearhead.
  *
  * Gaps/approximations:
- * - The transcript dump has no prose branch for a Fremennik greeting at
- *   Brundt's first mountain-camp question (the hJKpGK branch is an unavailable
- *   marker); Fremennik players get the same lines as outlanders.
  * - The transcript's "another corpse" and "rock already split" flavour steps
  *   are unreachable (one corpse and one rock are issued, and re-taking after a
  *   drop would otherwise soft-lock); a dropped half a rock can be mined again.
@@ -242,6 +239,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "TSkyF9", "jq0n0d", "JV0dSu", "rJwhi8"]);
   const STATEMENT_BOX_VARIANTS = [
     "crisis-using-the-mud-on-the-tree-listening-to-the-center-shining-pool",
+    "crisis-using-the-mud-on-the-tree-talking-to-asleif-again",
+    "fighting-the-kendal-shining-pool-talking-to-asleif-again",
     "fighting-the-kendal-shining-pool",
     "fighting-the-kendal-talking-to-shining-pool-before-hamal",
     "fighting-the-kendal-listening-to-the-shining-pool-before-laying-asleif-to-rest",
@@ -265,6 +264,9 @@ module.exports = function registerMountainDaughterQuest(api) {
   const KENDAL_MET_ATTRIBUTE = "mountain-daughter:kendal-met"; // varbit 274
   const KENDAL_UNMASKED_ATTRIBUTE = "mountain-daughter:kendal-unmasked"; // varbit 267
   const KENDAL_CHALLENGED_ATTRIBUTE = "mountain-daughter:kendal-challenged"; // varbit 268
+  const HAMAL_BRIEFED_ATTRIBUTE = "mountain-daughter:hamal-briefed"; // varbit 264
+  const HAMAL_TOLD_PEACE_ATTRIBUTE = "mountain-daughter:hamal-told-peace"; // varbit 266
+  const HAMAL_CONVINCED_ATTRIBUTE = "mountain-daughter:hamal-convinced"; // varbit 270
 
   /** The first swing comes three ticks after he appears (rsprox.com a9ef9779 t691-t694 and three more). */
   const KENDAL_FIRST_SWING_TICKS = 3;
@@ -336,9 +338,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   /**
-   * Varp 423's sibling varbits, derived from the saved state. Bits live sets on a conversation
-   * the server does not record (264, 266-270, 274) follow the stage that comes right after it;
-   * at completion the varp is 0xcfda7946, as live sends it (t24421).
+   * Varp 423's sibling varbits, from the saved state. A save from before 264, 266 to 270 and 274 were
+   * recorded has them from the stage that comes after them; at completion the varp is 0xcfda7946, as live sends it (t24421).
    */
   function sendNativeVarbits(player) {
     const sender = player.getPacketSender?.();
@@ -349,14 +350,14 @@ module.exports = function registerMountainDaughterQuest(api) {
     sender.sendVarbit(VARBIT_MUD_ON_TREE, bit(flag(player, MUD_ATTRIBUTE) || complete));
     sender.sendVarbit(VARBIT_RELATIONS, complete ? 60 : relationsOf(player));
     sender.sendVarbit(VARBIT_FOOD, complete ? 20 : foodOf(player));
-    sender.sendVarbit(VARBIT_HAMAL_BRIEFED, bit(stage >= STAGE_KENDAL || relationsOf(player) >= 10));
-    sender.sendVarbit(VARBIT_HAMAL_TOLD_PEACE, bit(stage >= STAGE_KENDAL || foodOf(player) >= 10));
+    sender.sendVarbit(VARBIT_HAMAL_BRIEFED, bit(hamalBriefed(player)));
+    sender.sendVarbit(VARBIT_HAMAL_TOLD_PEACE, bit(stage >= STAGE_KENDAL || flag(player, HAMAL_TOLD_PEACE_ATTRIBUTE)));
     sender.sendVarbit(VARBIT_KENDAL_MET, bit(stage >= STAGE_FIGHT || flag(player, KENDAL_MET_ATTRIBUTE)));
     sender.sendVarbit(VARBIT_KENDAL_ADVICE, bit(kendalUnmasked(player)));
     sender.sendVarbit(VARBIT_KENDAL_CHALLENGED, bit(stage >= STAGE_CORPSE || kendalChallenged(player)));
     // Hides the shared Kendal (2019) from this player while the one who fights stands in his place, and for good once he is dead.
     sender.sendVarbit(VARBIT_KENDAL_ATTACKED, bit(stage >= STAGE_CORPSE || kendalByPlayer.has(player)));
-    sender.sendVarbit(VARBIT_HAMAL_CONVINCED, bit(stage >= STAGE_BURIAL));
+    sender.sendVarbit(VARBIT_HAMAL_CONVINCED, bit(stage >= STAGE_BURIAL || flag(player, HAMAL_CONVINCED_ATTRIBUTE)));
     sender.sendVarbit(VARBIT_NECKLACE, bit(flag(player, NECKLACE_ATTRIBUTE) || complete));
     sender.sendVarbit(VARBIT_BURIAL, complete ? 2 : flag(player, BURIED_ATTRIBUTE) ? 1 : 0);
   }
@@ -420,6 +421,14 @@ module.exports = function registerMountainDaughterQuest(api) {
     return true;
   }
 
+  /** One item in the other's inventory slot, as live hands the guarantee over for the half rock. */
+  function swapItem(player, from, to) {
+    const inventory = player.getInventory(), slot = inventory.getSlotForItemId(from);
+    if (slot < 0) return false;
+    inventory.setItem(slot, new Item(to, 1)).refreshItems();
+    return true;
+  }
+
   function itemName(itemId) {
     return String(ItemDefinition.forId(itemId)?.getName?.() ?? "");
   }
@@ -456,6 +465,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   // Saves from before these were recorded have the stage alone.
   const kendalUnmasked = (player) => flag(player, KENDAL_UNMASKED_ATTRIBUTE) || quest.getStage(player) >= STAGE_FIGHT;
   const kendalChallenged = (player) => flag(player, KENDAL_CHALLENGED_ATTRIBUTE);
+  const hamalBriefed = (player) => flag(player, HAMAL_BRIEFED_ATTRIBUTE)
+    || relationsOf(player) >= 10 || quest.getStage(player) >= STAGE_KENDAL;
 
   function hasQuest(player, key) {
     const request = { player, key, complete: null };
@@ -484,24 +495,9 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function hamalVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return "talking-to-hamal-after-quest-completion";
-    if (stage >= STAGE_BURIAL) return "fighting-the-kendal-talking-to-hamal-again";
-    if (stage >= STAGE_CORPSE) {
-      return flag(player, BURIAL_TASK_ATTRIBUTE)
-        ? "fighting-the-kendal-talking-to-hamal-again"
-        : "fighting-the-kendal-talking-to-hamal-about-the-kendal-for-the-first-time";
-    }
+    if (stage >= STAGE_CORPSE) return "fighting-the-kendal-talking-to-hamal-about-the-kendal-for-the-first-time";
     if (stage >= STAGE_KENDAL) return "fighting-the-kendal-talking-to-hamal-before-fighting-the-kendal";
-    if (stage >= STAGE_HELPING) {
-      if (has(player, WHITE_PEARL_SEED_ITEM_ID)) return "finding-food-talking-to-hamal-after-obtaining-the-white-pearl";
-      if (relationsOf(player) >= 40) {
-        return foodOf(player) >= 10
-          ? "finding-food-talking-to-hamal-before-obtaining-the-white-pearl"
-          : "making-peace-returning-to-hamal";
-      }
-      // Nobody has asked for the rock before Brundt does: until then Hamal tells of the quarrel and of Svidi.
-      if (relationsOf(player) < 30) return "hamal-the-chieftain";
-      return "making-peace-talking-to-hamal-before-removing-the-rock";
-    }
+    // From STAGE_HELPING to STAGE_KENDAL he answers from one menu, and once convinced he talks on: Talks.MountainDaughter.js.
     if (stage >= STAGE_STARTED) return "hamal-s-daughter-talking-to-hamal-again";
     return "hamal-s-daughter";
   }
@@ -514,9 +510,6 @@ module.exports = function registerMountainDaughterQuest(api) {
       return "finding-food-talking-to-jokul-after-obtaining-the-white-pearl";
     }
     if (foodOf(player) >= 10) return "finding-food-talking-to-jokkul-again";
-    // The first briefing is what unlocks picking the fruit; the transcript has
-    // no post-line hook, so record it when its variant is chosen.
-    setFood(player, 10);
     return "finding-food-talking-to-jokul";
   }
 
@@ -534,10 +527,10 @@ module.exports = function registerMountainDaughterQuest(api) {
   function svidiVariant(player) {
     const stage = quest.getStage(player);
     const relations = relationsOf(player);
-    if (stage >= STAGE_COMPLETE || relations >= 60) {
-      return { page: "Svidi", variant: "after-mountain-daughter" };
-    }
+    if (stage >= STAGE_COMPLETE) return { page: "Svidi", variant: "after-mountain-daughter" };
+    if (relations >= 60) return "making-peace-talking-to-svidi-again";
     if (relations >= 50) return "making-peace-returning-to-svidi-with-the-safety-guarantee";
+    if (has(player, HALF_A_ROCK_ITEM_ID)) return "making-peace-talking-to-svidi-with-half-a-rock";
     if (relations >= 20) return "making-peace-talking-to-svidi-before-receiving-the-safety-guarantee";
     if (stage >= STAGE_HELPING) return "making-peace-svidi";
     return null;
@@ -593,13 +586,16 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "Zk_it4":
       case "AdDojf":
         return !hasQuest(player, FREMENNIK_TRIALS_KEY);
-      // Brundt's first mountain-camp answer has no Fremennik text in the dump
-      // (the branch is an unavailable marker), so Fremennik players read the
-      // outlander explanation rather than the chat closing on them.
+      // Brundt's first answer to a Fremennik is missing from the page: Talks.MountainDaughter.js has it.
       case "hJKpGK":
         return false;
       case "QR9Kpc":
         return true;
+      // Asleif's reminder of what is still to do.
+      case "Y7lx2R":
+        return foodOf(player) < 20;
+      case "LK73FF":
+        return relationsOf(player) < 60;
       case "Cw8Ces":
       case "i5opnr":
       case "n8Be5z":
@@ -683,69 +679,14 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   // ==========================================================================
-  // Dialogue choices
-  // ==========================================================================
-
-  function handleChoice(event) {
-    const { player, npcId, option } = event;
-    if (npcId === HAMAL_NPC_ID) {
-      if (option === "I will search for her!" && quest.getStage(player) === 0) {
-        quest.setStage(player, STAGE_STARTED);
-        return;
-      }
-      if (option === "Why do you hate them so much?" && quest.getStage(player) === STAGE_HELPING) {
-        setRelations(player, 10);
-        return;
-      }
-      if (option === "I will." && quest.getStage(player) === STAGE_CORPSE) {
-        setFlag(player, BURIAL_TASK_ATTRIBUTE, true);
-        quest.setStage(player, STAGE_BURIAL);
-        return;
-      }
-    }
-    if (npcId === SVIDI_NPC_ID && option === "Can't I persuade you to go in there somehow?") {
-      setRelations(player, 20);
-      return;
-    }
-    if (BRUNDT_NPC_IDS.has(npcId) && option === "Ask about the mountain camp." && relationsOf(player) === 20) {
-      setRelations(player, 30);
-      return;
-    }
-    if (option === "I'll get right on it." && quest.getStage(player) === STAGE_STARTED) {
-      quest.setStage(player, STAGE_HELPING);
-    }
-  }
-
-  // ==========================================================================
   // Transcript actions and messages
   // ==========================================================================
 
-  function receiveSafetyGuarantee(player) {
-    if (relationsOf(player) < 50) return;
-    if (!has(player, SAFETY_GUARANTEE_ITEM_ID)) give(player, SAFETY_GUARANTEE_ITEM_ID);
-  }
-
-  function giveHalfRock(player) {
-    if (!has(player, HALF_A_ROCK_ITEM_ID)) return;
-    player.getInventory().deleteNumber(HALF_A_ROCK_ITEM_ID, 1);
-    setRelations(player, 50);
-    // The Fremennik Trials branch of the transcript loses its receive step in
-    // the dump, so Fremennik players get the guarantee here instead.
-    if (hasQuest(player, FREMENNIK_TRIALS_KEY) && !has(player, SAFETY_GUARANTEE_ITEM_ID)) {
-      give(player, SAFETY_GUARANTEE_ITEM_ID);
-    }
-  }
-
-  function giveSafetyGuarantee(player) {
-    if (!has(player, SAFETY_GUARANTEE_ITEM_ID)) return;
-    player.getInventory().deleteNumber(SAFETY_GUARANTEE_ITEM_ID, 1);
-    setRelations(player, 60);
-  }
-
-  function givePearlSeed(player) {
-    if (!has(player, WHITE_PEARL_SEED_ITEM_ID)) return;
-    player.getInventory().deleteNumber(WHITE_PEARL_SEED_ITEM_ID, 1);
-    setFood(player, 20);
+  /** Takes what the player hands over; false when it is gone, which ends the talk with nothing set. */
+  function handOver(player, itemId) {
+    if (!has(player, itemId)) return false;
+    player.getInventory().deleteNumber(itemId, 1);
+    return true;
   }
 
   /** The necklace is still the player's: carried, in a bank tab, in their grave or with Death, or kept by an item retrieval service. */
@@ -783,35 +724,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     return true;
   }
 
-  const raise = (from, to) => (player) => {
-    if (quest.getStage(player) === from) quest.setStage(player, to);
-  };
-  const note = (attribute) => (player) => setFlag(player, attribute, true);
-  const challenged = note(KENDAL_CHALLENGED_ATTRIBUTE);
-
-  /**
-   * What live sets on the tick a line of this quest's page shows, by the line's first words. Every recording of the
-   * Kendal's talk agrees (ticks: rsprox.com a9ef97797f5b42799d7db87cf93980b7). The last two lines of the fight's other
-   * openings are not recorded; they are taken to work as "Come and try!" does.
-   */
-  const LINE_EFFECTS = [
-    ["Errr... hello?", (player, npc) => { setFlag(player, KENDAL_MET_ATTRIBUTE, true); if (npc) player.getPacketSender().sendEntityHint(npc); }], // t554
-    ["I just said you looked like a man wearing a bearsuit", note(KENDAL_UNMASKED_ATTRIBUTE)],
-    ["Yes, she does match the description", raise(STAGE_KENDAL, STAGE_FIGHT)], // t650
-    ["Come and try!", challenged], // t673
-    ["I will not allow you to leave!", challenged],
-    ["I'm afraid I can't allow you to leave either.", challenged],
-  ];
-
-  function handleLine(event) {
-    replaceGuarantee(event);
-    if (event.playing?.page !== PAGE) return;
-    const effect = LINE_EFFECTS.find(([words]) => String(event.text).startsWith(words))?.[1];
-    if (effect) event.before = () => effect(event.player, event.npc);
-  }
-
   /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
-  function replaceGuarantee(event) {
+  function handleLine(event) {
     const { player, npcId, text } = event;
     if (!BRUNDT_NPC_IDS.has(npcId) || !String(text).startsWith("Okay, here's another")) return;
     event.before = () => {
@@ -823,22 +737,22 @@ module.exports = function registerMountainDaughterQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     if (stepId === undefined) return;
-    if (event.kind === "message" && STATEMENT_BOX_STEPS.has(stepId)) event.box = { statement: true };
+    if (event.kind === "message" && (STATEMENT_BOX_STEPS.has(stepId) || stepId === talks.POOL_BOX_ID)) event.box = { statement: true };
+    if (talks.handleAction(event)) return;
     switch (stepId) {
-      case "iKqP0b":
-        receiveSafetyGuarantee(player);
-        event.handled = true;
-        return;
-      case "9VNcQJ":
-        giveHalfRock(player);
+      case "iKqP0b": // the guarantee, handed over as the line before it is continued
+      case "9VNcQJ": // the half rock, which live takes only then
+      case "OQVVow": // Asleif's reminder of the peace: the page has no words for it, and no public recording has the talk
         event.handled = true;
         return;
       case "9oxUoI":
-        giveSafetyGuarantee(player);
+        if (handOver(player, SAFETY_GUARANTEE_ITEM_ID)) setRelations(player, 60);
+        else event.end = true;
         event.handled = true;
         return;
       case "_qEzld":
-        givePearlSeed(player);
+        if (handOver(player, WHITE_PEARL_SEED_ITEM_ID)) setFood(player, 20);
+        else event.end = true;
         event.handled = true;
         return;
       case "kxrT5o":
@@ -907,10 +821,7 @@ module.exports = function registerMountainDaughterQuest(api) {
         event.handled = true;
         if (quest.getStage(player) >= STAGE_BURIAL) quest.complete(player);
         return;
-      // Dump gaps on the path: the first spirit explanation and Brundt's
-      // missing Fremennik branch are wiki "unavailable" markers. Continue the
-      // branch instead of closing the conversation with the fallback line.
-      case "O65y2B":
+      // Brundt's missing Fremennik line (Talks.MountainDaughter.js says it) must not close the talk.
       case "uFH9MS":
         event.handled = true;
         return;
@@ -1399,16 +1310,13 @@ module.exports = function registerMountainDaughterQuest(api) {
       return;
     }
     if (stage === STAGE_HELPING) {
-      if (relationsOf(player) >= 60 && foodOf(player) >= 20) {
-        quest.setStage(player, STAGE_KENDAL);
-        playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-shining-pool");
-        return;
-      }
-      playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-listening-to-the-center-shining-pool");
+      playVariant(player, SCENERY_SPEAKER_NPC_ID, talks.bothTasksDone(player)
+        ? "fighting-the-kendal-shining-pool"
+        : "crisis-using-the-mud-on-the-tree-talking-to-asleif-again");
       return;
     }
     if (stage === STAGE_KENDAL || stage === STAGE_FIGHT) {
-      playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-shining-pool");
+      playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-shining-pool-talking-to-asleif-again");
       return;
     }
     if (stage === STAGE_CORPSE) {
@@ -1492,7 +1400,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (!BRUNDT_NPC_IDS.has(npcId)) return false;
     if (quest.getStage(player) < STAGE_HELPING) return false;
     const relations = relationsOf(player);
-    if (relations < 10 || relations >= 60) return false;
+    if (relations < 10 || flag(player, HAMAL_TOLD_PEACE_ATTRIBUTE) || quest.getStage(player) >= STAGE_KENDAL) return false;
     event.handled = true;
     if (relations < 30) {
       playVariant(player, BRUNDT_NPC_ID, "making-peace-brundt-the-chieftain");
@@ -1506,7 +1414,9 @@ module.exports = function registerMountainDaughterQuest(api) {
       playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-after-obtaining-half-a-rock");
       return true;
     }
-    playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-again");
+    playVariant(player, BRUNDT_NPC_ID, relations < 60
+      ? "making-peace-talking-to-brundt-the-chieftain-again"
+      : "making-peace-talking-to-brundt-the-chieftain-after-delivering-the-guarantee");
     return true;
   }
 
@@ -1631,7 +1541,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.persistAttribute(KENDAL_DEAD_ATTRIBUTE);
   api.persistAttribute(BURIAL_TASK_ATTRIBUTE);
   api.persistAttribute(BURIED_ATTRIBUTE);
-  for (const key of [KENDAL_MET_ATTRIBUTE, KENDAL_UNMASKED_ATTRIBUTE, KENDAL_CHALLENGED_ATTRIBUTE]) api.persistAttribute(key);
+  for (const key of [KENDAL_MET_ATTRIBUTE, KENDAL_UNMASKED_ATTRIBUTE, KENDAL_CHALLENGED_ATTRIBUTE,
+    HAMAL_BRIEFED_ATTRIBUTE, HAMAL_TOLD_PEACE_ATTRIBUTE, HAMAL_CONVINCED_ATTRIBUTE]) api.persistAttribute(key);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [KENDAL_FIGHTING_NPC_ID],
@@ -1653,9 +1564,21 @@ module.exports = function registerMountainDaughterQuest(api) {
     onReward: grantReward,
   });
 
+  const talks = require("../mountaindaughter/Talks.MountainDaughter")(api, {
+    STAGE: { STARTED: STAGE_STARTED, HELPING: STAGE_HELPING, KENDAL: STAGE_KENDAL, FIGHT: STAGE_FIGHT, CORPSE: STAGE_CORPSE, BURIAL: STAGE_BURIAL },
+    ITEM: { HALF_A_ROCK: HALF_A_ROCK_ITEM_ID, SAFETY_GUARANTEE: SAFETY_GUARANTEE_ITEM_ID, WHITE_PEARL: WHITE_PEARL_ITEM_ID, WHITE_PEARL_SEED: WHITE_PEARL_SEED_ITEM_ID },
+    ATTRIBUTE: { KENDAL_MET: KENDAL_MET_ATTRIBUTE, KENDAL_UNMASKED: KENDAL_UNMASKED_ATTRIBUTE, KENDAL_CHALLENGED: KENDAL_CHALLENGED_ATTRIBUTE,
+      HAMAL_BRIEFED: HAMAL_BRIEFED_ATTRIBUTE, HAMAL_TOLD_PEACE: HAMAL_TOLD_PEACE_ATTRIBUTE, HAMAL_CONVINCED: HAMAL_CONVINCED_ATTRIBUTE,
+      BURIAL_TASK: BURIAL_TASK_ATTRIBUTE },
+    HAMAL_NPC_ID, has, flag, setFlag, swapItem, relationsOf, setRelations, foodOf, setFood, hamalBriefed,
+    stage: (player) => quest.getStage(player),
+    setStage: (player, stage) => quest.setStage(player, stage),
+    isFremennik: (player) => hasQuest(player, FREMENNIK_TRIALS_KEY),
+    madeMiscellaniaPeace: (player) => hasQuest(player, THRONE_OF_MISCELLANIA_KEY),
+  });
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

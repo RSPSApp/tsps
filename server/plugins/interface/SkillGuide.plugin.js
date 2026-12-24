@@ -2,6 +2,7 @@
 
 const { hasQuestJournal, openQuestJournal } = require("../quests/QuestRuntime");
 const { ANY_NAILS_OBJ, nailIds } = require("../skills/construction/Core.Construction");
+const { boatMaterials } = require("./skillguide/BoatMaterials.SkillGuide");
 
 /**
  * The skill guide (skill_guide_v2, interface 860), as live OSRS opens it (rsprox captures, see
@@ -9,7 +10,7 @@ const { ANY_NAILS_OBJ, nailIds } = require("../skills/construction/Core.Construc
  * floater, makes its tabs clickable and runs skill_guide_v2_init with the guide's number for
  * that skill. The guide's own scripts draw it and switch its tabs; the server only opens,
  * re-opens (a link to another skill's guide) and closes it, opens a quest's journal from
- * the Quest XP tab, and lists Construction materials.
+ * the Quest XP tab, and lists Construction and Sailing materials.
  *
  * With All Settings' "Enable new-style skill guide interface" (row 360, varbit 15321
  * option_skill_guide, on by default) off, the stat opens the old guide (skill_guide, interface
@@ -48,6 +49,9 @@ const TAB_SLOTS = 200;
 const OP1 = 1 << 1;
 const IF_SCRIPT_TRIGGER = 1 << 23;
 const CONSTRUCTION_GUIDE = 22;
+const SAILING_GUIDE = 24;
+/** What cs2 9344 sends first for "Check materials": Construction's items (script 9345), and the Sailing guide's own. */
+const MATERIAL_REQUESTS = new Set([22, 23]);
 
 const SKILL_GUIDE_V2_INIT = 1902;
 /** skill_guide_v2_init's second argument whenever it highlights new unlocks, as captured. */
@@ -169,7 +173,7 @@ function takeNewUnlocks(player, statChild) {
 }
 
 function materialsFlags(guideSkill) {
-  return guideSkill === CONSTRUCTION_GUIDE ? IF_SCRIPT_TRIGGER : 0;
+  return guideSkill === CONSTRUCTION_GUIDE || guideSkill === SAILING_GUIDE ? IF_SCRIPT_TRIGGER : 0;
 }
 
 function openGuide(player, guideSkill, statChild) {
@@ -260,15 +264,24 @@ function constructionMaterials(itemId) {
   return null;
 }
 
+/** Every line's worth of materials for a display item: a boat part has one for each boat type. */
+function materialsOf(itemId) {
+  const construction = constructionMaterials(itemId);
+  if (construction) return [construction];
+  return (boatMaterials(api.core, itemId) ?? []).map(({ name, materials }) => ({ name, materials: materials.flat() }));
+}
+
 function checkMaterials(event) {
   if (!event.scriptTrigger || !event.player.getPacketSender().isSubInterfaceOpen(event.groupId)) return;
   const args = readTriggerInts(event.argsData, 2);
-  if (!args || args[0] !== CONSTRUCTION_GUIDE) return;
-  const result = constructionMaterials(args[1]);
-  if (!result) return;
-  const { name, materials } = result;
+  if (!args || !MATERIAL_REQUESTS.has(args[0])) return;
+  for (const list of materialsOf(args[1])) if (tellMaterials(event.player, list)) event.handled = true;
+}
+
+/** "Steel keel (skiff): 10 x Steel keel parts, 5 x Lead bar", red where the inventory is short. */
+function tellMaterials(player, { name, materials }) {
   const { CacheDefinitions, ItemIdentifiers, ChatTextLayout } = api.core;
-  const inventory = event.player.getInventory();
+  const inventory = player.getInventory();
   const parts = [];
   for (let i = 0; i + 1 < materials.length; i += 2) {
     const id = materials[i];
@@ -278,15 +291,15 @@ function checkMaterials(event) {
     const held = id === ANY_NAILS_OBJ
       ? nailIds(ItemIdentifiers).reduce((total, nail) => total + inventory.getAmount(nail), 0)
       : inventory.getAmount(id);
-    const label = amount.toLocaleString("en-US") + "\u00a0x\u00a0" + item.name;
+    const label = amount + "\u00a0x\u00a0" + item.name; // "25000 x Air rune": live has no separator, rsprox 937
     parts.push(held < amount ? "<col=ef1020>" + label + "</col>" : label);
   }
-  if (!parts.length) return;
-  event.handled = true;
+  if (!parts.length) return false;
   // Use the game chat font (495) and a fixed-width budget that reproduces the 3947 split.
   for (const line of ChatTextLayout.colouredLines(name + ": " + parts.join(", "), 479, 495)) {
-    event.player.sendMessage(line);
+    player.sendMessage(line);
   }
+  return true;
 }
 
 /** if_triggeroplocal arguments: ints as zigzag varints. */
@@ -332,7 +345,7 @@ function onInterfaceClick(event) {
 
 module.exports = {
   name: "SkillGuide",
-  description: "Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), opens a quest's journal from the Quest XP tab, and lists Construction materials.",
+  description: "Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), opens a quest's journal from the Quest XP tab, and lists the materials of what Construction and Sailing build.",
   STATS,
   SKILLS_TAB_STONES,
   MOVED_VIEW_GUIDE_OP,

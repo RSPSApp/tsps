@@ -50,6 +50,9 @@ module.exports = function registerClockTowerQuest(api) {
   // Cache DB row 14 column 19: native getState completes at varp 10 >= 8 (sent 5 -> 8, tick 11560).
   const WIRE_COMPLETE = 8;
 
+  const COMPLETION_JINGLE_ID = 152; // "quest complete 1"
+  const SCROLL_ITEM_ZOOM = 400;
+
   const PAGE = "Clock Tower";
   const START_HOOK = "quest:clock-tower:start";
   // Live sets varp 10 to 1 as "Well, I'll do my best." is continued, the same tick Kojo's warning
@@ -673,8 +676,11 @@ module.exports = function registerClockTowerQuest(api) {
     questPoints: 1,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemLabel: "500 Coins",
-    // The scroll shows the black cog at 78,125 (tick 11560).
+    // Jingle 152 and the black cog at zoom 400 on 78,125, in all eight recordings (rsprox.com
+    // 36efc1fd9cb24b5da3ae15375a5dbe61 tick 811).
+    completionJingleId: COMPLETION_JINGLE_ID,
     scrollItemId: BLACK_COG_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 125],
     buildJournal,
     onReward: rewardOnCompletion,

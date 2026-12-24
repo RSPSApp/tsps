@@ -65,7 +65,7 @@ Ticks are the capture's.
   `iron_door_open` (71), the player walks west, and the gate is back two ticks later.
 - **The end** (11537-11566): "I have replaced all the cogs!", Kojo's two lines; as the second is continued
   varp 10 5 -> 8, "Congratulations, you've completed a quest: Clock Tower", jingle 152 and the scroll:
-  "You have completed Clock Tower!", the black cog at 78,125, "1 Quest Point", "1,000 Firemaking XP",
+  "You have completed Clock Tower!", the black cog at zoom 400 on 78,125, "1 Quest Point", "1,000 Firemaking XP",
   "500 Coins". Closing it opens the quest rating box (983); since revision 243 that opens with the scroll ([quest completion](../../quest-completion.md)).
 
 ## The watch (capture 2597)

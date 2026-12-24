@@ -469,7 +469,8 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
   const strings = f.since(from).filter((e) => e[1] === 'sendString').map((e) => e[2]);
   assert.ok(strings.includes('You have completed Clock Tower!'));
   for (const line of ['1 Quest Point', '1,000 Firemaking XP', '500 Coins']) assert.ok(strings.includes(line), line);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendItemOnInterfaces' && e[3] === I().BLACK_COG), 'the black cog on the scroll');
+  assert.ok(f.since(from).some((e) => e[1] === 'sendItemOnInterfaces' && e[3] === I().BLACK_COG && e[4] === 400), 'the black cog on the scroll, at the recorded zoom');
+  assert.deepEqual(f.since(from).filter((e) => e[1] === 'sendJingle').map((e) => e[2]), [152], 'the recorded jingle');
   assert.ok(f.since(from).some((e) => e[1] === 'sendInterfacePosition' && e[3] === 78 && e[4] === 125));
 
   // After the quest: Kojo's own line (Wiki), and no more cogs.

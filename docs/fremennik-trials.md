@@ -10,7 +10,9 @@ trial again from just after the start to completion and the unlocks after it (lo
 ferries t7531-8351), the third trial on to completion (local 1001646, rev 241), single trials (local 1002250 and 1002249,
 rev 242; local 1001364, rev 241; local 1002247, rev 242), plus the OSRS Wiki and its transcript for branches no capture
 shows. Ticks below are those recordings' own. Every captured line's chathead animation is in
-`plugins/quests/data/chathead-animations.json` (1002313).
+`plugins/quests/data/chathead-animations.json` (1002313; the council's offers, the poison salesman's pitch and others
+from the rsprox.com recordings in `docs/quests/fremennik-trials/README.md`). The player's short lines that other pages
+share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, by who hears them.
 
 ## Quest state
 

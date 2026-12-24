@@ -227,6 +227,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   require("../fremenniktrials/Navigator.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Seer.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Warrior.FremennikTrials")(api, ctx);
+  require("../fremenniktrials/PlayerHeads.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Name.FremennikTrials")(api, ctx);
 
   api.onNpcDialogueVariant(selectVariant);

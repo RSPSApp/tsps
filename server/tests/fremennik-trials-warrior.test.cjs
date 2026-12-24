@@ -303,8 +303,13 @@ test("form 4 without prayer says only its first sentence", async (t) => {
   const npc = await untilKoschei(f);
   knockOut(f, npc); await continueLine(f);
   knockOut(f, npc); await continueLine(f);
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, id) => { heads.push([uid >>> 16, id]); return animate(uid, id); };
   knockOut(f, npc);
   assert.equal(shown(f).replace(/<br>/g, " "), "You show some skill at combat... I will hold back no longer!");
+  assert.deepEqual(heads.at(-1), [231, 589], "the short line's own head (rsprox.com 8178bcaa t2584)");
 });
 
 test("form 4's would-be killing hit is the pass: kneel, balcony, Thorvald's talk, then the balcony ladder", async (t) => {

@@ -83,6 +83,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const HINT_VARBIT = 14192; // current_hint_arrow
   const HINT_NPC = 7;
   const BUSY_VARBIT = 12393;
+  const CHATNEU2 = 589;
   const CHATLAUGH2 = 606;
 
   /**
@@ -666,6 +667,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
       if (state.form === LAST_FORM && !state.longLine) {
         const end = String(event.text).indexOf("!");
         if (end > 0) event.text = String(event.text).slice(0, end + 1);
+        event.expression = CHATNEU2; // rsprox.com 8178bcaa t2584; the long line's is 590
       }
       event.after = () => resume(player, state);
       return;

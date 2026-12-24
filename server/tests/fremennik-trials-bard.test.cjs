@@ -90,7 +90,7 @@ function actor(t, { at, bard = 1, items = [], levels = {}, points = 0 } = {}) {
   return f;
 }
 
-const RECORDED = /^(sendSound|sendJingle|sendSong|sendObject|sendObjectRemoval|sendObjectAnimation|sendVarbit|sendTypedMessage)$/;
+const RECORDED = /^(sendSound|sendJingle|sendSong|sendObject|sendObjectRemoval|sendObjectAnimation|sendVarbit|sendTypedMessage|sendInterfaceAnimation)$/;
 function record(f) {
   const sender = f.player.getPacketSender();
   const proto = Object.getPrototypeOf(sender);
@@ -590,6 +590,27 @@ test("Olaf: the offer, Yes starts the trial, then the reminder and, once passed,
   assert.equal(variantFor(f, 802), `${P}-talking-to-him-again`);
   f.player.setAttribute("quest.fremennik_trials.trials", 2 << (BARD * 3));
   assert.equal(variantFor(f, 802), `${P}-subsequent-dialogue-with-olaf`);
+});
+
+test("Olaf's offer: the recorded chat heads (rsprox.com b1a6e22d)", async (t) => {
+  const f = actor(t, { at: [2660, 3660, 0], bard: 0 });
+  PM.emitCustomEvent("npc-dialogue:start", { player: f.player, npcId: 802, variant: P });
+  tick(f);
+  const sent = [];
+  for (let i = 0; i < 20 && shown(f) && shown(f).who !== "menu"; i++) {
+    const [head, animation] = callsOf(f, "sendInterfaceAnimation").at(-1).args;
+    sent.push([head >>> 16, animation]);
+    await continueLine(f);
+  }
+  await choose(f, "Yes");
+  for (let i = 0; i < 2; i++) {
+    const [head, animation] = callsOf(f, "sendInterfaceAnimation").at(-1).args;
+    sent.push([head >>> 16, animation]);
+    await continueLine(f);
+  }
+  // The head's own interface (231 Olaf, 217 the player) and its if_setanim, t578-618.
+  assert.deepEqual(sent, [[231, 554], [217, 554], [231, 569], [217, 590], [231, 590], [217, 588], [231, 590],
+    [231, 555], [217, 568], [231, 568]]);
 });
 
 test("Lalli: the plan is a message box; after it Lalli only asks for food; the soup brings the fleece", async (t) => {

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-24, The Kelda hops only finished growing at a login or a click on the patch. They now grow 15 minutes after planting while the player is online, with varbit 823 to 8 and the live message (rsprox 3038ef54154c46ea9989051591be23bb tick 4328, f0da29f3acf84751a16bf9cf54d3e906 tick 13167). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ForgettableTale.Quest.js",
+    "server/plugins/quests/PlantGrowth.Quests.js",
+    "server/tests/quest-plants-grow-online.test.cjs"
+  ]
+}

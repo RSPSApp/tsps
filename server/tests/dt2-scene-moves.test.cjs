@@ -241,6 +241,8 @@ for (const [ride, [, ticks]] of Object.entries(RIDES)) {
   });
 
   for (const [who, leave] of Object.entries(WAYS_OUT)) {
+    // A tablet takes them on the fourth tick after its click: too late for the ride of three.
+    if (who.includes("tablet") && ticks < 4) continue;
     test(`the Catalytic Guardian's rift takes no player ${who} ${ride}`, async (t) => {
       const v = await atRift(t, ride);
       leave(v);

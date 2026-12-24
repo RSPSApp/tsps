@@ -1634,16 +1634,6 @@
     "During The Giant Dwarf:": 1
    }
   },
-  "Dwarven Boatman (ore hauler)": {
-   "items": {
-    "If the player has 1 gold ore:": 1,
-    "If the player has no gold ore:": 1,
-    "If the player is wearing the Ring of Charos(a):": 1
-   },
-   "account": {
-    "If the player does not have sufficient bank space or is an Ultimate Ironman:": 1
-   }
-  },
   "Dwarven Ferryman": {
    "scene": {
     "If the player has fewer than 2 coins:": 1

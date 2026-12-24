@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "290c5dca8c886b8eb4b90d75bf5d62f9fd33e21ea899a12098d08588e7261f28"
+      "sha256": "682f4c8df7692d7f6de1b781b76e29925278ab0274fccc55e1557eea6bb840a2"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6647,6 +6647,8 @@
       [[3237,8882,0],[3234,2418,0],"Exit Cave exit",57916,null,null,null,null,null,2],
       [[3122,2490,0],[3125,8880,0],"Enter Cave entrance",57908,null,null,null,null,null,2],
       [[3125,8880,0],[3122,2490,0],"Exit Cave exit",57909,null,null,null,null,null,2],
+      [[1642,3222,0],[1631,9632,0],"Use Lift Platform",54524,null,null,"The Heart of Darkness",null,null,4],
+      [[1631,9632,0],[1642,3222,0],"Use Lift Platform",54521,null,null,"The Heart of Darkness",null,null,4],
       [[3280,3412,0],[1700,3141,0],"Talk-to Regulus Cento",12884,null,null,"Children of the Sun","9652>0;9652<3",null,6,"Civitas illa Fortis"],
       [[3511,9957,0],[3510,9957,0],"Open Entrance",5170,null,"4184=1",null,null,null,1],
       [[3510,9957,0],[3511,9957,0],"Open Entrance",5170,null,"4184=1",null,null,null,1],

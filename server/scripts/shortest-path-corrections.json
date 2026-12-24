@@ -3,6 +3,22 @@
   "corrections": [
     {
       "table": "transports",
+      "from": [1642, 3222, 0],
+      "to": [1631, 9632, 0],
+      "menu": "Use Lift Platform",
+      "id": 54524,
+      "added": { "quests": "The Heart of Darkness", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1631, 9632, 0],
+      "to": [1642, 3222, 0],
+      "menu": "Use Lift Platform",
+      "id": 54521,
+      "added": { "quests": "The Heart of Darkness", "ticks": 4 }
+    },
+    {
+      "table": "transports",
       "from": [3317, 9602, 0],
       "to": [2747, 5374, 0],
       "menu": "Open Door",

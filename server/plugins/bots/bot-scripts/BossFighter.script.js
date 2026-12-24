@@ -25,6 +25,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/brutus.json"),
   require("./boss-fighter/data/count-draynor.json"),
   require("./boss-fighter/data/elvarg.json"),
+  require("./boss-fighter/data/amoxliatl.json"),
   require("./boss-fighter/data/thermonuclear-smoke-devil.json"),
 ].map((boss) => [boss.id, boss])));
 
@@ -194,7 +195,7 @@ const bossFighter = {
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
-        if (leaving === "kills done" || !ctx.params.restock) return "stop";
+        if (leaving === "kills done" || leaving === Fight.CANNOT_HURT || !ctx.params.restock) return "stop";
         ctx.state.needsRestock = true;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;

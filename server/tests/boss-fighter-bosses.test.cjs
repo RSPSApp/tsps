@@ -27,6 +27,7 @@ const FIGHTS = {
   brutus: { at: [3260, 3290] },
   "count-draynor": { at: [3115, 3356] },
   elvarg: { at: [2845, 9636] },
+  amoxliatl: { at: [1602, 9631] },
   "thermonuclear-smoke-devil": { at: [2379, 9452], boss: 499 },
 };
 
@@ -141,6 +142,18 @@ test("Elvarg, a quest's boss: from Draynor Village by ship and through Crandor's
   const again = await s.runScript("boss_fighter", params, { maxTicks: 300 });
   assert.equal(again.status, "finished", again.why);
   assert.equal(again.logs.some((line) => /^Kill/.test(line)), false);
+});
+
+test("Amoxliatl: from Quetzacalli Gorge down the lift into her chamber and back; without the Slayer level it gives up at once", async (t) => {
+  const food = await twoTrips(t, "amoxliatl", { at: [1519, 3229], minFood: 16, passes: [[1519, 3229]] });
+  assert.equal(food.length, 2);
+  assert.ok(Math.min(...food) >= 20, `it went in with ${food} sharks`);
+  const params = { boss: "amoxliatl", skill: "expert" };
+  const low = await bossScenario(t, { ...FIGHTS.amoxliatl, seed: 1, params });
+  applySetup(low.player, { skills: { slayer: 1 } }, low.core);
+  const run = await low.runScript("boss_fighter", params, { maxTicks: 100 });
+  assert.equal(run.status, "finished", run.why);
+  assert.match(run.logs.at(-1), /Slayer level is too low/);
 });
 
 test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {

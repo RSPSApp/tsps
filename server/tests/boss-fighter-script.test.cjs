@@ -126,6 +126,17 @@ test("cues: a boss's wind-up: the tiles before it, or all it charges over, by wh
   assert.equal(Cues.incomingStyle(winds(3, { x: 11, y: 9 }), boss, 101), "magic");
 });
 
+test("cues: a pool on the floor hurts at once: stepped out of, and never stepped into", () => {
+  const boss = { ...scurrius, size: 1, floor: { minX: 0, maxX: 2, minY: 0, maxY: 0 } };
+  const memory = Cues.newMemory();
+  const me = { x: 1, y: 0 };
+  Cues.remember(memory, boss, { ...seen(100), pools: [{ x: 1, y: 0 }, { x: 0, y: 0 }] }, SHARP, never);
+  assert.equal(Cues.landsOnIn(memory, me, 100), 0);
+  assert.deepEqual(Cues.dodgeTile(memory, boss, { tick: 100, me, corner: null, reach: 1, blocked: () => false }), { x: 2, y: 0, z: undefined });
+  Cues.remember(memory, boss, seen(101), SHARP, never);
+  assert.equal(Cues.landsOnIn(memory, me, 101), null, "gone with the pool");
+});
+
 test("leaving: a boss up again at full health is no reason to stay", () => {
   const low = { looting: false, hurt: false, food: 1, minFood: 4, enoughKills: false };
   assert.equal(reasonToLeave({ ...low, fighting: true }), null);

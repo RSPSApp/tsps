@@ -1,0 +1,13 @@
+{
+  "id": "amoxliatl",
+  "name": "Amoxliatl",
+  "npc": "Amoxliatl",
+  "restingStyle": "magic",
+  "safeHitpoints": 45,
+  "bank": {
+    "x": 1519,
+    "y": 3229,
+    "z": 0
+  },
+  "alwaysLoot": []
+}

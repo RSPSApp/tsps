@@ -20,7 +20,19 @@
       "covers": [
         "Bosses/Amoxliatl"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Quetzacalli Gorge down the lift into the Ruins of Tapoyauik, through the door into her chamber and killed Amoxliatl six times on one trip."
+      },
+      "notes": "Expert and average 8 of 8. It steps off her spikes and out of the icy pools, protects from her icicle and breaks the unstable ice. A learner loses (0 of 8): it reacts in 2 to 5 ticks and the spikes land in 3. The plan's setup gives the Slayer level she asks for."
     },
     {
       "id": "araxxor",

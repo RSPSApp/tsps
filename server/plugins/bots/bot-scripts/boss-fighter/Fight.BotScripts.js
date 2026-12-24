@@ -31,6 +31,9 @@ const RESPAWN_WAIT_TICKS = 30;
 /** Climbing in or out of the arena, and a boss that was called coming up, take this long before a click is made again. */
 const WAY_TICKS = 6;
 const CALL_TICKS = 25;
+const SLAYER_TOO_LOW = "You need a higher Slayer level to know how to wound this monster.";
+/** Why it left, when another trip would end the same way. */
+const CANNOT_HURT = "its Slayer level is too low for this boss";
 const UNDER_ATTACK = "I'm already under attack.";
 const BAG_SLOTS = 28;
 
@@ -38,12 +41,32 @@ function within(bounds, at) {
   return at.z === (bounds.z ?? at.z) && at.x >= bounds.minX && at.x <= bounds.maxX && at.y >= bounds.minY && at.y <= bounds.maxY;
 }
 /** The lair a run plays in: the one asked for where the boss has it, else the one everybody shares. */
-const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.lair : "public");
+const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.lair : Object.keys(boss.entrance.options ?? {})[0] ?? "public");
+
+/** The map tile the player stands on: in a lair that is a copy of the map (an instance), the tile it copies. */
+const mapTile = (sdk) => sdk.client.read.getTemplateTile() ?? sdk.client.read.getPlayer();
+
+/** The boss with its places where they are for this player: moved along when its lair is a copy of the map. */
+function placed(sdk, boss) {
+  const at = sdk.client.read.getPlayer();
+  const map = mapTile(sdk);
+  const by = { x: at.x - map.x, y: at.y - map.y, z: at.z - map.z };
+  if (!by.x && !by.y && !by.z) return boss;
+  const tile = (from) => from && { ...from, x: from.x + by.x, y: from.y + by.y, ...(from.z !== undefined && { z: from.z + by.z }) };
+  const bounds = (from) => from && {
+    ...from, minX: from.minX + by.x, maxX: from.maxX + by.x, minY: from.minY + by.y, maxY: from.maxY + by.y,
+    ...(from.z !== undefined && { z: from.z + by.z }),
+  };
+  return {
+    ...boss, lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
+    exit: boss.exit && { ...boss.exit, tile: tile(boss.exit.tile) },
+  };
+}
 /**
  * Whether the player is in the boss's lair. One laid over open ground (`exit.shows`) covers the same tiles as the world outside
  * it: its way out is there only inside.
  */
-const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer())
+const inLair = (sdk, boss) => within(boss.lair, mapTile(sdk))
   && (!boss.exit?.shows || !!sdk.client.read.findNearbyLoc(boss.exit.object, { radius: EXIT_SIGHT, option: boss.exit.option }));
 
 /** Whether a quest's boss is gone for this player: their quest list shows the quest complete. */
@@ -258,6 +281,13 @@ function attackDue(sdk, visit, me, target, tick) {
   return me.targetIndex !== target.index || (tick - visit.struckAt >= IDLE_TICKS && clickDue(visit, "attack", tick, IDLE_TICKS));
 }
 
+/** Whether the game said this visit that the player cannot hurt the boss. */
+function refused(sdk, visit) {
+  const said = sdk.client.read.getChat({ limit: 10 }).findLast((line) => line.text === SLAYER_TOO_LOW);
+  visit.saidBefore ??= said?.serial ?? -1;
+  return !!said && said.serial !== visit.saidBefore;
+}
+
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
 function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills }) {
   if (hurt && food === 0) return "out of food";
@@ -268,8 +298,9 @@ function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills }) 
 }
 
 /** Plays one tick in the lair. `random` is the player's luck (tests give their own). */
-function turn(ctx, boss, skill, random = Math.random) {
+function turn(ctx, onMap, skill, random = Math.random) {
   const { sdk, state, params, log } = ctx;
+  const boss = placed(sdk, onMap);
   const { read, write, queries } = sdk.client;
   const visit = state.visit;
   const tick = read.tick();
@@ -278,6 +309,7 @@ function turn(ctx, boss, skill, random = Math.random) {
 
   Cues.remember(visit.memory, boss, {
     tick, myIndex: me.index, projectiles: read.getProjectiles(), graphics: read.getGraphics(), me,
+    pools: boss.pools ? read.getNearbyLocs({ radius: SIGHT }).filter((loc) => boss.pools.includes(loc.id)) : [],
     bodies: boss.animations ? read.getNearbyNpcs({ radius: SIGHT }).filter((npc) => npc.name === boss.npc && npc.hitpoints > 0) : [],
   }, skill, random);
   const { main, minions, attackers } = look(sdk, boss, visit, me, lairOf(boss, params), tick);
@@ -315,7 +347,7 @@ function turn(ctx, boss, skill, random = Math.random) {
 
   const looting = !main && !visit.leaving && loot(sdk, boss, visit, me, params.lootValue, tick);
   const awaited = !main && tick - visit.killedAt < LOOT_LANDS_TICKS;
-  const why = visit.leaving ?? reasonToLeave({
+  const why = visit.leaving ?? (refused(sdk, visit) ? CANNOT_HURT : null) ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
     fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
     enoughKills: (params.kills > 0 && state.kills >= params.kills) || beaten(sdk, boss) || (!!boss.quest && (state.kills > 0 || gone(visit, main, tick))),
@@ -346,4 +378,4 @@ function turn(ctx, boss, skill, random = Math.random) {
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };
+module.exports = { CANNOT_HURT, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };

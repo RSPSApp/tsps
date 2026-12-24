@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-  return { seen: new Map(), attacks: [], falling: [] };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set() };
 }
 
 /** One roll per cue: the tick it is noticed on, or Infinity for one the player misses. */
@@ -74,8 +74,9 @@ const SHAPES = {
   },
 };
 
-/** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups. */
-function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [] }, skill, random = Math.random) {
+/** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups, `pools` the objects that hurt whoever stands on them. */
+function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [] }, skill, random = Math.random) {
+  memory.pools = new Set(pools.map(({ x, y }) => `${x},${y}`));
   const firstSight = (key) => {
     if (memory.seen.has(key)) return false;
     memory.seen.set(key, tick);
@@ -128,8 +129,9 @@ function incomingStyle(memory, boss, tick) {
   return next?.style ?? boss.restingStyle;
 }
 
-/** The ticks until something the player noticed lands on a tile, or null when the tile is safe. */
+/** The ticks until something the player noticed lands on a tile (0: it already hurts there), or null when the tile is safe. */
 function landsOnIn(memory, tile, tick) {
+  if (memory.pools.has(`${tile.x},${tile.y}`)) return 0;
   const landings = memory.falling
     .filter((shower) => shower.noticedAt <= tick && shower.tiles.has(`${tile.x},${tile.y}`))
     .map((shower) => shower.landsAt - tick);

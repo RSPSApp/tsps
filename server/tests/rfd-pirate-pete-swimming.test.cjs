@@ -12,7 +12,7 @@ const SWIM = [3418, 3415, 3415, 3415, 3415, 3415, -1];
 const TOPLEVEL = 161;
 const TAB = { combat: 76, stats: 77, journal: 78, inventory: 79, worn: 80, prayer: 81, magic: 82, settings: 87, emotes: 88 };
 const SWIM_CLOSED = ["emotes", "inventory", "magic", "prayer", "worn"];
-const KICK_OFF_CLOSED = ["combat", ...SWIM_CLOSED];
+const KICK_OFF_CLOSED = ["combat", ...SWIM_CLOSED, "stats"].sort();
 const CLIMB = 3421;
 const PEN_DOOR = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
 const ANCHOR = { type: "object_option", id: 12475, x: 2963, y: 9477, clickType: 1 };
@@ -104,7 +104,7 @@ test("the pen: standing and running from the landing, the tabs four ticks later,
   for (let i = 0; i < 14; i++) { await d.step(); landed.push(d.state()); }
   const land = d.anims.find(([, id]) => id === 3416)[0];
   assert.deepEqual(landed[land - 1], { ...LAND, closed: [...KICK_OFF_CLOSED].sort() }, "tick 1174");
-  assert.equal(landed[land + 2].closed.length, 6, "tick 1177");
+  assert.equal(landed[land + 2].closed.length, 7, "tick 1177");
   assert.deepEqual(landed[land + 3], LAND, "tick 1178");
   assert.equal(d.front, 3);
   assert.deepEqual(await walkNorth(d), [2, 2], "the sea bed lets the player run");
@@ -120,21 +120,96 @@ test("the pen: standing and running from the landing, the tabs four ticks later,
   assert.equal(d.front, 9);
 });
 
-test("out and straight back in leaves the player standing with every tab", async (t) => {
+const CAVE_IN = { type: "object_option", id: 12461, x: 2950, y: 9516, clickType: 1 };
+const CAVE_OUT = { type: "object_option", id: 12462, x: 2950, y: 9519, clickType: 1 };
+
+/** Clicks a far run every tick from a door on: the ticks from the door to the release, and the tiles of each step. */
+async function throughDoor(d, door, [x, y]) {
+  const queue = d.player.getMovementQueue();
+  await d.send(door);
+  while (!queue.isMovementBlocked()) { await d.step(); assert.ok(d.tick < 200, "the door opened"); }
+  const opened = d.tick;
+  d.steps.length = 0;
+  let released = null;
+  for (let i = 0; i < 12; i++) {
+    await d.send({ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: true });
+    await d.step();
+    if (released === null && !queue.isMovementBlocked()) released = d.tick - opened;
+  }
+  assert.ok(d.steps.length > 2 && d.steps.every(([tick]) => tick - opened >= released), "no step under the hold");
+  return { released, tiles: [...new Set(d.steps.map(([, tiles]) => tiles))] };
+}
+
+test("the sea bed's doors hold the player as live's do, and nobody runs into the sea", async (t) => {
+  const d = await diver(t, [2975, 9514, 1]);
+  PM.emitCustomEvent("gameframe:ready", { player: d.player });
+  d.player.setAttribute(ROCKS, 5);
+  const penIn = await throughDoor(d, PEN_DOOR, [2975, 9522]);
+  assert.equal(penIn.released, 6, "ticks 1172-1178");
+  assert.ok(penIn.tiles.includes(2), "running on the sea bed");
+  d.player.moveTo(new d.core.Location(2975, 9515, 1));
+  await d.step(2);
+  assert.deepEqual(await throughDoor(d, PEN_DOOR, [2968, 9505]), { released: 5, tiles: [1] }, "ticks 1298-1303");
+  d.player.moveTo(new d.core.Location(2950, 9515, 1));
+  await d.step(2);
+  assert.equal((await throughDoor(d, CAVE_IN, [2950, 9526])).released, 5, "ticks 916-921");
+  d.player.moveTo(new d.core.Location(2950, 9520, 1));
+  await d.step(2);
+  assert.deepEqual(await throughDoor(d, CAVE_OUT, [2951, 9505]), { released: 6, tiles: [1] }, "ticks 1045-1051");
+});
+
+test("a second click on the door while it holds the player does nothing", async (t) => {
   const d = await diver(t, [2975, 9514, 1]);
   d.player.setAttribute(ROCKS, 5);
   await d.send(PEN_DOOR);
-  await d.step(10);
-  for (const wait of [0, 1, 2, 3, 4, 5]) {
+  await d.step(12);
+  for (const wait of [0, 1, 2, 3]) {
     await d.send(PEN_DOOR);
     while (d.player.getLocation().getY() >= 9515) await d.step();
     await d.step(wait);
     await d.send(PEN_DOOR);
     await d.step(12);
-    assert.equal(d.player.getLocation().getY(), 9515, `wait ${wait}`);
-    assert.deepEqual(d.state(), LAND, `wait ${wait}`);
+    assert.equal(d.player.getLocation().getY(), 9514, `wait ${wait}`);
+    assert.deepEqual(d.state(), swimming(KICK_OFF_CLOSED), `wait ${wait}`);
+    await d.send(PEN_DOOR);
+    await d.step(14);
+    assert.deepEqual([d.player.getLocation().getY(), d.state()], [9515, LAND], `wait ${wait}: in again afterwards`);
   }
 });
+
+test("a weapon wielded between the kick-off and the swimming goes back to the pack", async (t) => {
+  const d = await diver(t, [2975, 9515, 1], { equipment: ["Rune scimitar"], skills: { attack: 40 } });
+  const { Equipment, ItemIdentifiers } = d.core;
+  d.player.setAttribute(FLOOR, true);
+  await d.send(PEN_DOOR);
+  while (!d.anims.some(([, id]) => id === 3417) && d.tick < 20) await d.step();
+  const slot = d.player.getInventory().getSlotForItemId(ItemIdentifiers.RUNE_SCIMITAR);
+  assert.ok(slot >= 0, "the kick-off put it in the pack");
+  d.player.getInventory().setItem(slot, new d.core.Item(-1, 0));
+  d.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new d.core.Item(ItemIdentifiers.RUNE_SCIMITAR, 1));
+  await d.step(2);
+  assert.equal(d.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), -1);
+  assert.equal(d.player.getInventory().getAmount(ItemIdentifiers.RUNE_SCIMITAR), 1);
+  assert.deepEqual(d.state(), swimming(KICK_OFF_CLOSED));
+});
+
+for (const [name, leave] of [
+  ["a teleport", (d) => d.player.moveTo(new d.core.Location(2660, 3302, 0))],
+  ["a death", (d) => { d.player.setHitpoints(0); d.player.appendDeath(); }],
+]) {
+  test(`${name} while a door holds the player gives the movement back`, async (t) => {
+    const d = await diver(t, [2975, 9515, 1]);
+    d.player.setAttribute(FLOOR, true);
+    await d.send(PEN_DOOR);
+    while (d.player.getLocation().getY() >= 9515) await d.step();
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), true);
+    leave(d);
+    await d.step(15);
+    assert.equal(d.player.getLocation().getZ(), 0);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual(d.state(), LAND);
+  });
+}
 
 test("the anchor: the climb starts two ticks after the last step, once, and the boat gives every tab back (ticks 1339-1372)", async (t) => {
   const d = await diver(t, [2963, 9484, 1]);

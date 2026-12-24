@@ -1577,8 +1577,28 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function pirateFloorMoveCurrent(player, move) {
     return PIRATE_FLOOR_MOVES.get(player) === move && inZone(player, UNDERWATER_ZONE);
   }
-  function kickOff(player, message) {
+  /** Players going through a sea-bed door: the movement hold they are under. */
+  const PIRATE_DOOR_HOLDS = new WeakMap();
+  const atSeaBedDoor = (player) => PIRATE_DOOR_HOLDS.has(player);
+  /** Live's busy: from a sea-bed door the player is held `ticks` ticks, and walks clicked meanwhile do nothing (1301-1303). */
+  function holdAtDoor(player, ticks) {
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    PIRATE_DOOR_HOLDS.set(player, hold);
+    PirateBoat.later(player, ticks, () => { if (PIRATE_DOOR_HOLDS.get(player) === hold) releaseAtDoor(player); });
+  }
+  function releaseAtDoor(player) {
+    const hold = PIRATE_DOOR_HOLDS.get(player);
+    if (hold === undefined) return;
+    PIRATE_DOOR_HOLDS.delete(player);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+  }
+  /** `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). */
+  function kickOff(player, message, held) {
     setPirateFloor(player, false);
+    holdAtDoor(player, held);
     const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, 3, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
@@ -1586,11 +1606,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
       // Ticks 1049, 1301: swimming a tick after the kick-off.
-      PirateBoat.later(player, 1, () => { if (pirateFloorMoveCurrent(player, move)) Swimming.swim(player, { combat: true }); });
+      PirateBoat.later(player, 1, () => {
+        if (!pirateFloorMoveCurrent(player, move)) return;
+        swimUnequip(player); // the worn and inventory tabs were open until now
+        Swimming.swim(player, { kickOff: true });
+      });
     });
   }
   function landOnFloor(player, ticks, messages) {
     setPirateFloor(player, true);
+    holdAtDoor(player, ticks + 4); // 916-921, 1172-1178
     const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, ticks, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
@@ -1639,6 +1664,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (!inZone(player, UNDERWATER_ZONE) || event.clickType !== 1) return;
+    if (atSeaBedDoor(player)) {
+      event.handled = true;
+      return;
+    }
     if ([ObjectIdentifiers.KELP, ObjectIdentifiers.KELP_2].includes(objectId)) {
       // Ticks 620-622: the pick animation and sound, then the kelp and its spam line two ticks on.
       event.handled = true;
@@ -1659,7 +1688,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const at = player.getLocation();
       player.sendMessage("You exit the cave.");
       moveTo(player, at.getX(), 9515, 1);
-      kickOff(player, "You kick off the sea bed and begin swimming again.");
+      kickOff(player, "You kick off the sea bed and begin swimming again.", 6);
       return;
     }
     if (caveEntrances.includes(objectId)) {
@@ -1686,7 +1715,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (player.getLocation().getY() >= 9515) {
         // Tick 1298: a step out of the pen, then the kick-off.
         moveTo(player, doorX, 9514, 1);
-        kickOff(player, "You kick off from the sea bed and begin swimming again.");
+        kickOff(player, "You kick off from the sea bed and begin swimming again.", 5);
         return;
       }
       const { startTranscript } = require("../QuestRuntime");
@@ -1760,6 +1789,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   function checkLeftSea(player) {
     if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
+    releaseAtDoor(player);
     loseSurfacedHides(player);
     if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
     if (pirateRocks(player) > 0 || pirateOnFloor(player) || Swimming.active(player)) {
@@ -1775,11 +1805,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   function handlePirateLogin({ player }) {
     PIRATE_CLIMBERS.delete(player);
+    releaseAtDoor(player);
     if (!inZone(player, UNDERWATER_ZONE)) return checkLeftSea(player);
     if (pirateOnFloor(player)) Swimming.land(player);
     else {
       swimUnequip(player); // a logout between the pen door and the kick-off
-      Swimming.swim(player, { combat: true });
+      Swimming.swim(player, { kickOff: true });
     }
     showUnderwaterOverlay(player);
   }
@@ -1893,7 +1924,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
     swimUnequip(player);
-    Swimming.swim(player, { combat: false });
+    Swimming.swim(player, { kickOff: false });
     player.performAnimation(new api.core.Animation(PIRATE_SWIM_DIVE_ANIMATION));
     PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
     syncPirateQuestVarbits(player);

@@ -4,8 +4,8 @@
  * From the user's rsprox recording RFD-PiratePete (rev 243.1, a normal world; ticks below are its own).
  * - Swimming (from the dive, 588, and a tick after each kick-off, 1049 and 1301): the swimming stance, every step a walk
  *   whatever the run orb says (all 191 of the recording's steps), and no inventory, worn items, prayer, spellbook or
- *   emotes tab, so nothing can be worn, taken off or dropped. The combat tab goes too at a kick-off, not at the dive. The
- *   friends tab comes forward.
+ *   emotes tab, so nothing can be worn, taken off or dropped. The combat and stats tabs go too at a kick-off, not at the
+ *   dive. The friends tab comes forward.
  * - On the sea bed (the mudskipper cave and the crab pen): the ordinary stance and running again as the player lands (917,
  *   1174, 1578), and the tabs four ticks later (921, 1178, 1582) with the inventory in front.
  * - Out of the sea (the boat, 1345, or a teleport, 1590): all of it goes back at once.
@@ -31,9 +31,9 @@ module.exports = function createSwimming(api) {
     player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
   }
 
-  /** `combat`: whether the combat tab goes as well. */
-  function swim(player, { combat }) {
-    const tabs = combat ? [SIDE_TABS.combat, ...SWIM_TABS] : SWIM_TABS;
+  /** `kickOff`: from the sea bed, which closes the combat and stats tabs as well. */
+  function swim(player, { kickOff }) {
+    const tabs = kickOff ? [SIDE_TABS.combat, SIDE_TABS.stats, ...SWIM_TABS] : SWIM_TABS;
     divers.set(player, tabs);
     setStance(player, true);
     hideSideTabs(player, tabs);

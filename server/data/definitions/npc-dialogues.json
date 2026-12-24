@@ -685598,15 +685598,8 @@
                   "text": "If the player does not have inventory space:",
                   "steps": [
                     {
-                      "type": "line",
-                      "speaker": "Kragen",
-                      "text": "I would give you some, but you don't appear to have room to carry them.",
-                      "speaker_ids": [
-                        2665
-                      ]
-                    },
-                    {
-                      "type": "end"
+                      "type": "call",
+                      "branch": "J4E77O"
                     }
                   ],
                   "id": "IgOElB"
@@ -685711,9 +685704,8 @@
                   "text": "If the player does not have inventory space:",
                   "steps": [
                     {
-                      "type": "jump",
-                      "reference": "above",
-                      "id": "hLJTh5"
+                      "type": "call",
+                      "branch": "J4E77O"
                     }
                   ],
                   "id": "747GEi"
@@ -686251,15 +686243,8 @@
               "text": "If the player does not have inventory space:",
               "steps": [
                 {
-                  "type": "line",
-                  "speaker": "Bernald",
-                  "text": "I would give you some, but you don't appear to have room to carry them.",
-                  "speaker_ids": [
-                    1389
-                  ]
-                },
-                {
-                  "type": "end"
+                  "type": "call",
+                  "branch": "zUKTRn"
                 }
               ],
               "id": "ZyMUXw"
@@ -686318,9 +686303,8 @@
               "text": "If the player does not have inventory space:",
               "steps": [
                 {
-                  "type": "jump",
-                  "reference": "above",
-                  "id": "a2KRdl"
+                  "type": "call",
+                  "branch": "zUKTRn"
                 }
               ],
               "id": "MjQth1"
@@ -694132,6 +694116,32 @@
         {
           "type": "call",
           "branch": "jump-82e9a5da00287602"
+        }
+      ],
+      "J4E77O": [
+        {
+          "type": "line",
+          "speaker": "Kragen",
+          "text": "I would give you some, but you don't appear to have room to carry them.",
+          "speaker_ids": [
+            2665
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "zUKTRn": [
+        {
+          "type": "line",
+          "speaker": "Bernald",
+          "text": "I would give you some, but you don't appear to have room to carry them.",
+          "speaker_ids": [
+            1389
+          ]
+        },
+        {
+          "type": "end"
         }
       ]
     }

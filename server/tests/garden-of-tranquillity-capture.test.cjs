@@ -1595,6 +1595,26 @@ test('Bernald asks how the grapes are once his seeds are planted, and replaces l
   assert.equal(lost.f.amount(core.ItemIdentifiers.VINE_SEED), 4);
 });
 
+test('the farming advice in a later talk returns to that menu', async (t) => {
+  for (const [name, varbit, value, , , question] of REPLACED()) {
+    const { lines } = await gardenerTalk(t, name, { varbits: { [varbit]: value }, choices: [3] });
+    assert.equal(lines[1][2], 'Can you give me any farming advice?');
+    assert.deepEqual(lines.at(-1), ['options', [question, ...GARDENER_OPTIONS]], name);
+  }
+});
+
+test('a full pack gets each gardener\'s own refusal and nothing else (Wiki)', async (t) => {
+  const full = Array(28).fill(952);
+  const states = [...REPLACED().map(([name, varbit, value]) => [name, { [varbit]: value }, [1]]), ['bernald', { 988: 5 }, []]];
+  for (const [name, varbits, choices] of states) {
+    const { f, lines } = await gardenerTalk(t, name, { varbits, items: full, choices });
+    assert.match(lines.at(-1)[2], /^I would give you some/, `${name}: ${JSON.stringify(lines)}`);
+    assert.ok(lines.every(([kind, who]) => kind === 'options' || who === 'player' || who === npcId(name)), `${name} alone speaks`);
+    assert.equal(f.amount(952), 28);
+    for (const [id, value] of Object.entries(varbits)) assert.equal(f.varbit(Number(id)), value);
+  }
+});
+
 test('after the quest the gardeners have their Farming talk again, with no quest seeds (ours)', async (t) => {
   for (const [name, varbit, value, , seeds, question] of [...REPLACED(), ['dantaera', 976, 0, 0, [], 'Do you know how I could grow a White Tree?']]) {
     const { f, lines } = await gardenerTalk(t, name, { stage: 60, varbits: { [varbit]: value } });

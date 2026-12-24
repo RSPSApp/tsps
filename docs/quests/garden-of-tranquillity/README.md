@@ -131,6 +131,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   neither carried, banked nor planted (Wiki: Elstan's and Lyra's "lost", Bernald's "inventory or bank").
   Ours: the same rule for Kragen, whose page has no condition; Elstan's seeds as the first option of the
   gardener menu; Farming's own talk for the gardeners after the quest. No recording has these talks.
+- **fixed** (self-review, osrsreboxed-db#263) with a full pack, Kragen's and Bernald's replacement talks went
+  into Elstan's hand-over and Alain's menu; each refuses with his own line (the Wiki's "above").
 
 ## Runs
 

@@ -81,7 +81,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     Task,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const createQuiz = require("../garden/Quiz.GardenOfTranquillity");
   const createList = require("../garden/List.GardenOfTranquillity");
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
@@ -1029,7 +1029,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
    * the gardener menu, as on Lyra's and Kragen's pages; without a loss the menu is the gardener's own four.
    */
   function elstanLaterMenu(steps) {
-    const { loadTranscripts } = require("../QuestRuntime");
     const again = loadTranscripts(api)[PAGE].variants["talking-to-elstan-talking-to-elstan-again"];
     const own = again.find((step) => step.type === "choice").options.filter((option) => !option.condition);
     const lost = steps.find((step) => step.id === ELSTAN_LOST_SEEDS);
@@ -1313,7 +1312,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // The advice returns to the menu, as the Farming talk does: here the quest's menu, with its own options.
       const variant = option === Gardeners.ADVICE ? choice.pages.find((entry) => entry?.page === PAGE)?.variants?.[0] : null;
       if (variant && startTranscript(api, player, npcId, PAGE, variant, (raw) => {
-        const menu = raw.find((step) => (step?.options ?? []).some((entry) => entry?.text === Gardeners.ADVICE));
+        const menu = (variant === ELSTAN_LATER ? elstanLaterMenu(raw) : raw).find((step) => (step?.options ?? []).some((entry) => entry?.text === Gardeners.ADVICE));
         // The tip ends with a jump to the gardener page's first menu; here that menu is the quest's.
         const tip = own.steps.filter((step) => !(step?.type === "jump" && step.reference === "initial"));
         return menu ? [...tip, menu] : null;

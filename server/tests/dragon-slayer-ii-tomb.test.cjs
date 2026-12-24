@@ -39,8 +39,15 @@ test('the tomb offers Inspect on a first visit, and Inspect starts the puzzle', 
   click(entranceId, entrance, CacheDefinitions.getObject(entranceId));
   world.tick(3);
 
+  assert.equal(sent, 20);
   assert.deepEqual(tomb().actions?.filter(Boolean), ['Inspect']);
   const area = player.getPrivateArea();
   click(TOMB, area.tile(1503 - 1472, 9938 - 9920, 1), tomb());
   assert.ok(player.messages.includes("You inspect Camorra's tomb and study the clues around the table."), player.messages.join(' | '));
+
+  // Told by Amelia but not yet through the tomb: a login sends the value again.
+  player.setAttribute('dragon-slayer-ii:kourend-crypt-inspected', false);
+  sent = 0;
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername() });
+  assert.equal(sent, 20, 'a login after Amelia has told sends it again');
 });

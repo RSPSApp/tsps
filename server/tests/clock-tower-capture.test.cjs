@@ -225,6 +225,9 @@ for (const [label, id, [lx, ly, lz], from, to, animName] of [
   ['the cellar ladder up (tick 10983)', 'ladder_from_cellar', [2566, 9642, 0], [2566, 9641, 0], [2566, 3241, 0], 'human_reachforladder'],
   ['the ladder by Brother Cedric down (tick 11040)', 'ladder_cellar', [2621, 3261, 0], [2621, 3260, 0], [2621, 9660, 0], 'human_pickupfloor'],
   ['the blue cog cell\'s ladder up (tick 11146)', 'ladder_from_cellar', [2572, 9631, 0], [2572, 9632, 0], [2572, 3232, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its west side (rsprox.com 36efc1fd tick 489)', 'ladder_from_cellar', [2572, 9631, 0], [2571, 9631, 0], [2571, 3231, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its south side (rsprox.com d26d02cf tick 920)', 'ladder_from_cellar', [2572, 9631, 0], [2572, 9630, 0], [2572, 3230, 0], 'human_reachforladder'],
+  ['the blue cog cell\'s ladder up from its east side (inferred)', 'ladder_from_cellar', [2572, 9631, 0], [2573, 9631, 0], [2573, 3231, 0], 'human_reachforladder'],
   ['the white cog room\'s ladder up (tick 11475)', 'ladder_from_cellar', [2575, 9655, 0], [2576, 9655, 0], [2576, 3255, 0], 'human_reachforladder'],
 ]) {
   test(`ladders: ${label}`, async (t) => {
@@ -239,6 +242,9 @@ for (const [label, id, [lx, ly, lz], from, to, animName] of [
 
 for (const [label, id, [lx, ly, lz], clickType, from, to] of [
   ['ground floor up (tick 11165)', 'spiralstairs', [2572, 3240, 0], 1, [2572, 3242, 0], [2571, 3241, 1]],
+  ['ground floor up from the east (rsprox.com 36efc1fd tick 522)', 'spiralstairs', [2572, 3240, 0], 1, [2573, 3242, 0], [2571, 3241, 1]],
+  ['ground floor up from the west (rsprox.com d26d02cf tick 1184)', 'spiralstairs', [2572, 3240, 0], 1, [2571, 3240, 0], [2571, 3241, 1]],
+  ['first floor down from the south (rsprox.com 36efc1fd tick 793)', 'spiralstairsmiddle', [2572, 3240, 1], 3, [2572, 3242, 1], [2572, 3242, 0]],
   ['first floor down (tick 11211)', 'spiralstairsmiddle', [2572, 3240, 1], 3, [2571, 3241, 1], [2572, 3242, 0]],
   ['first floor up (tick 11511)', 'spiralstairsmiddle', [2572, 3240, 1], 2, [2571, 3241, 1], [2571, 3241, 2]],
   ['top floor down (tick 11526)', 'spiralstairstop', [2572, 3241, 2], 1, [2571, 3241, 2], [2572, 3242, 1]],
@@ -247,13 +253,21 @@ for (const [label, id, [lx, ly, lz], clickType, from, to] of [
     const f = fixture(t, from);
     await f.clickLoc(locId(id), lx, ly, clickType);
     settle(f);
-    // tsps' staircases land beside where live does (the loc-teleport sync takes one tile as the same
-    // landing, docs/loc-teleports.md); the plane and the tower are what matter.
-    const [x2, y2, z2] = f.at();
-    assert.equal(z2, to[2]);
-    assert.ok(Math.max(Math.abs(x2 - to[0]), Math.abs(y2 - to[1])) <= 1, `${[x2, y2, z2]} next to ${to}`);
+    assert.deepEqual(f.at(), to);
   });
 }
+
+test('stairs: the first floor\'s Climb still asks which way, and both answers land as recorded', async (t) => {
+  for (const [answer, to] of [[1, [2571, 3241, 2]], [2, [2572, 3242, 0]]]) {
+    const f = fixture(t, [2571, 3241, 1]);
+    await f.clickLoc(locId('spiralstairsmiddle'), 2572, 3240, 1);
+    f.step(2);
+    assert.equal(core.MultiChatboxPrompt.getPending(f.p)?.options.length, 2);
+    await f.choose(answer);
+    settle(f);
+    assert.deepEqual(f.at(), to);
+  }
+});
 
 // ----- Cogs, spindles and the cellar -----------------------------------------------------------------------------
 

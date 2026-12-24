@@ -32,12 +32,13 @@ Ticks are the capture's.
   `server/plugins/quests/data/chathead-animations.json`.
 - **Ladders and stairs.** Every cellar ladder lands on the tile across from where the player stood, 6400
   tiles north or south: the tower's (2566,3242 from 2566,3243 to 2566,9643; back up from 2566,9641 to
-  2566,3241), Brother Cedric's (2621,3261 to 2621,9660), the blue cog cell's (2572,9631 to 2572,3232) and
+  2566,3241), Brother Cedric's (2621,3261 to 2621,9660), the blue cog cell's (2572,9631: from 2572,9632, 2571,9631 and 2572,9630 to
+  the same tile 6400 south; its east side is not recorded and does the same) and
   the white cog room's (2575,9655 from 2576,9655 to 2576,3255; a loc-teleports entry). Climb-down plays
   `human_pickupfloor`, Climb-up `human_reachforladder`, 3 ticks to the move. The tower's stairs land on
   fixed tiles: up from the ground floor at 2571,3241,1; down from the first floor at 2572,3242,0; up from
-  it at 2571,3241,2; down from the top at 2572,3242,1. tsps lands within a tile of these, which the loc
-  teleport sync counts as the same landing (docs/loc-teleports.md).
+  it at 2571,3241,2; down from the top at 2572,3242,1, from whichever side they are climbed. tsps lands on the same
+  tiles (`climb-links.json`).
 - **Cogs.** The four cogs and the rat poison are ground spawns (red 2583,9613; blue 2574,9633; black
   2613,9639; white 2577,9655 (the capture; the Wiki says 2578,9655); rat poison
   2564,9662). Taken ones were back 91 ticks later (blue 11143 -> 11234, rat poison 11377 -> 11468), which the blue cog

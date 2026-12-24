@@ -1606,6 +1606,7 @@ module.exports = function registerDragonSlayerII(api) {
       ? "camorra-s-key-piece-talking-to-amelia-talking-to-amelia-again"
       : "camorra-s-key-piece-talking-to-amelia");
     save(p, ATTR_CRYPT_READY, true);
+    setCryptPuzzleVarbits(p, p.getAttribute(ATTR_CRYPT_PLACED) || {});
   }
   function talkKourendHistorian({ player: p, npcId, definition }) {
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE) return false;
@@ -2390,7 +2391,7 @@ module.exports = function registerDragonSlayerII(api) {
     // The tomb keeps its Search from 30 to 35, for a piece that was lost; at 36, once the key is forged, it has no option.
     const nativeStage = (p.getAttribute(ATTR_CRYPT_KEY_COLLECTED) || has(p, KEY_PARTS[3])) ? (stage(p) > S.FORGE ? 36 : 35)
       : Object.keys(placed).length === 4 ? 30
-        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 4;
+        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 20; // Amelia has told: Inspect
     sender?.sendVarbit?.(6105, nativeStage);
   }
   const STONE_PLAQUE = { group: 748, firstLine: 3, lines: 11 };
@@ -3028,7 +3029,8 @@ module.exports = function registerDragonSlayerII(api) {
     syncStory(p);
     syncForgeHeadVarbits(p);
     if (stage(p) >= S.KEYS && (p.getAttribute(ATTR_CRYPT_ORDER) || p.getAttribute(ATTR_CRYPT_PLACED)
-      || p.getAttribute(ATTR_CRYPT_INSPECTED) || p.getAttribute(ATTR_CRYPT_KEY_COLLECTED))) {
+      || p.getAttribute(ATTR_CRYPT_INSPECTED) || p.getAttribute(ATTR_CRYPT_KEY_COLLECTED)
+      || p.getAttribute(ATTR_CRYPT_READY))) {
       setCryptPuzzleVarbits(p, p.getAttribute(ATTR_CRYPT_PLACED) || {});
     }
     if (stage(p) === S.TUNNEL || stage(p) === S.MURAL) {

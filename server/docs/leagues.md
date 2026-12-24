@@ -1558,6 +1558,8 @@ Tier 1 counts once the character chose its first relic.
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+  The Items Kept on Death screen puts the same question with `preview` true, and so opens on that PvM death; Trailblazer
+  Reloaded, whose PvP deaths there lose nothing, answers it then too.
   A Wilderness death more than 30 seconds after the last fight with a player is a PvM one in every league
   ([items kept on death](../../docs/items-kept-on-death.md#long-after-the-last-fight)): the grave stays where the player died.
 - **Closed minigames** (Leagues II, IV, V and VI, always): Nightmare Zone, Last Man Standing and Bounty Hunter answer

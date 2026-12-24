@@ -33,6 +33,8 @@ const CONTAINER_FLAGS = 0x2047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, De
 function refresh(player) {
   const sender = player?.getPacketSender?.();
   if (!sender) return;
+  // "bank:deposit-box-refreshed" { player }: before the items redraw, for content that labels their ops.
+  pluginApi.emitCustomEvent("bank:deposit-box-refreshed", { player });
   sender.clearItemOnInterface(CONTAINER);
   sender.sendItemContainer(player.getInventory(), CONTAINER);
 }
@@ -107,7 +109,14 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
   if (interfaceId !== CONTAINER || player.getInterfaceId?.() !== IFACE) return false;
   if (clickType === Bank.SIDE_ITEM_OP) {
     const item = player.getInventory().forSlot(slot);
-    if (item && item.getId() === itemId) Bank.consumeFromSide(player, itemId, slot);
+    if (!item || item.getId() !== itemId) return true;
+    // "bank:deposit-box-op" { player, item, slot, handled, deposited }: an item's own bank op (a coal bag's Empty). What
+    // banks something asks the can-bank check itself; eating needs no leave.
+    const request = { player, item, slot, handled: false, deposited: false };
+    pluginApi.emitCustomEvent("bank:deposit-box-op", request);
+    if (!request.handled) Bank.consumeFromSide(player, itemId, slot);
+    else refresh(player);
+    if (request.deposited) emitDeposited(player, sources.get(player));
     return true;
   }
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;

@@ -14,6 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
@@ -208,6 +209,27 @@ test("a theft from a Miscellania stall costs 4, from an Etceteria stall nothing"
     assert.ok(f.player.getSkillManager().getExperience(core.Skill.THIEVING) > before, `stole from ${id}`);
     assert.equal(approval(f.player), left, `stall ${id}`);
   }
+});
+
+test("a theft below 25% is made good a day at a time, across logins (steps from rsprox 948)", async (t) => {
+  const now = Date.now();
+  let days = 0;
+  t.mock.method(Date, "now", () => now + days * 86_400_000);
+  const at = [2513, 3862];
+  let f = actor(t, standBeside(4705, at), { value: 12, royalTrouble: true });
+  await send(f, { type: "object_option", id: 4705, x: at[0], y: at[1], clickType: optionOf(4705, "Steal-from") }, 8);
+  assert.equal(approval(f.player), 8);
+  const seen = [];
+  for (const wait of [0, 1, 1, 1, 1, 1, 1]) {
+    const codec = new JsonPlayerPersistence();
+    const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+    days += wait;
+    f = actor(t, standBeside(4705, at));
+    codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(f.player);
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    seen.push(approval(f.player));
+  }
+  assert.deepEqual(seen, [8, 12, 17, 23, 30, 32, 32]);
 });
 
 const optionOf = (id, name) => core.ObjectDefinition.forId(id).getActions().indexOf(name) + 1;

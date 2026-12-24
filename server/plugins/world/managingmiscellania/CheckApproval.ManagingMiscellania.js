@@ -11,8 +11,9 @@
  * Etceteria's ten refuse until Royal Trouble is complete, then answer as Miscellania's do (Wiki transcripts of
  * Haming, Matilda, Farmer Fromund and Fishmonger; Greengrocer's has the refusal alone).
  *
- * Ours: Moldof, Helga, Ashild and Carpenter Kjallak have only the percentage on the Wiki, and Arnor and Gardener
- * Gunnhild no Check-Approval talk at all. They answer as the other islanders do.
+ * Ours: Moldof, Helga, Ashild and Carpenter Kjallak have only the percentage on the Wiki, and Arnor no Check-Approval
+ * talk at all. They answer as the other islanders do. Gardener Gunnhild has none there either; the review of PR #9976
+ * found her "98% of people approve of you." in rsprox 910438 (Leagues V), which isn't public.
  *
  * Wiki: https://oldschool.runescape.wiki/w/Managing_Miscellania#Approval_rating
  */

@@ -27,7 +27,7 @@ function raise(player, amount) {
 
 /**
  * Theft and killing. Ours: a floor of 0. The Wiki's range is 25% to 100%, but it names no floor for these, and its
- * Bottle of the endless night page has ratings stored below 25%.
+ * Bottle of the endless night page has ratings stored below 25%. The days after climb back to it (Common's nextDaysFavour).
  */
 function lower(player, amount) {
   Common.catchUp(player);

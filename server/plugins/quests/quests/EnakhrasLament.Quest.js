@@ -85,10 +85,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
   const { died, aboard } = require("../../world/Landing.js");
+  const { createTalkGuard, stays } = require("../enakhraslament/Talk.EnakhrasLament");
 
   const PAGE = "Enakhra's Lament";
   const START_YES = "Yes.";
   const START_NO = "No.";
+  const Talk = createTalkGuard(new Set([PAGE, "Pentyn"]));
   /** The limb doors' cutscenes, the pedestal's and the last one, as recorded. */
   const doorScenes = createDoorScenes(api, { released: sceneReleased });
   const boneguards = createBoneguards(api, { onSpiritFreed: freeSpirit, onWon: winBoneguard, onAkthanakosFreed: freeAkthanakos });
@@ -1406,6 +1408,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function handleChoice(event) {
+    if (Talk.endsAt(event)) return;
     const { player, stepId, option } = event;
     if (event.npcId === LAZIM_NPC_ID) {
       // A started player line must not be replaced by the option's (emptied) remaining steps.
@@ -1487,7 +1490,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (!option.startsWith("The head of ")) setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
       if (option.startsWith("The head of ")) {
         // Carving from the granite reminder menu: consume the block and make it.
-        if (!has(player, GRANITE_5KG)) return;
+        if (!has(player, GRANITE_5KG) || !has(player, CHISEL)) return;
         // Carved before Lazim asked: the carving is the choice, as on main.
         if (!headChoice(player)) setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
         const said = headChoice(player);
@@ -1568,7 +1571,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function takeLimb(player, limbId, bit) {
     if (quest.getStage(player) < STAGE_TEMPLE_BRIEFED) return;
-    if (hasBit(player, bit) || has(player, limbId)) return;
+    if (hasBit(player, bit) || has(player, limbId) || !carriesChisel(player)) return;
     if (!give(player, limbId, 1)) return;
     setBit(player, bit);
     // Capture 105537: the message and anim 3102 arrive on the menu pick.
@@ -1580,7 +1583,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (!player || !stepId) return;
+    if (!player || !stepId || Talk.endsAt(event)) return;
 
     const feedback = event.kind === "message" ? MESSAGE_FEEDBACK.get(stepId) : undefined;
     if (feedback) {
@@ -1771,8 +1774,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (split) {
       event.handled = true;
       if (!has(player, withChisel)) return;
+      const stayed = stays(player);
       api.sendMultiChatboxPrompt(player, "Do you want to split this block into smaller pieces?",
-        "Yes.", () => splitBlock(player, withChisel, split),
+        "Yes.", () => { if (stayed()) splitBlock(player, withChisel, split); },
         "No.", () => {});
       player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
       askedToSplit.add(player);
@@ -1887,6 +1891,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const definition = api.core.CacheDefinitions?.getItem?.(itemId);
     return PICKAXE_NAMES.test(String(definition?.name ?? ""));
   }
+
+  const carriesChisel = (player) => player.getInventory().getValidItems().some((item) => isChiselItem(item.getId()));
 
   function handlePedestalItem(event) {
     const { player, itemId } = event;
@@ -2453,8 +2459,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:menu", askToStart);
   api.onCustomEvent("npc-dialogue:line", handleBoneguardLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.holdBox);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onItemOnItem(handleItemOnItem);
   api.onCustomEvent("interface:closed", splitQuestionClosed);

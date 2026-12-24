@@ -236,7 +236,7 @@ function setup() {
   const startRequests = [];
   api.onCustomEvent('npc-dialogue:start', (event) => { startRequests.push(event); event.handled = true; });
 
-  const attrs = new Map(), inventory = new Map();
+  const attrs = new Map(), inventory = new Map([[I.CHISEL, 1]]); // the tool every carving needs
   activeHooks = hooks;
   let location = new realCore.Location(3190, 2925, 0), full = false, prayerOn = false, online = true;
   let activeCastSpell = null, playerArea = null, chatActive = false;
@@ -267,6 +267,7 @@ function setup() {
     },
     getItems: () => [...inventory].filter(([, amount]) => amount > 0)
       .map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
+    getValidItems: () => inventoryApi.getItems(),
   };
   let activeInventory = inventoryApi;
   const dialogueErrors = [];
@@ -336,6 +337,7 @@ function setup() {
     setRunningDirection() {},
     setTemporaryMovementType() {},
     isRegistered: () => online,
+    isTeleportingReturn: () => false,
     isPlayer: () => true,
   };
   const fire = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });

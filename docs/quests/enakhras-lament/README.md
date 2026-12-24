@@ -69,6 +69,8 @@ prayer is on no public recording read.
 
 **Chat heads** are the recordings' for the 164 lines they show, in plugins/quests/data/enakhras-lament-chatheads.json: 129 from the five rsprox.com recordings, and 35 of Lazim's and the player's after the quest from rsprox.net 3021, where Pentyn's are the same as before it. No line has two different heads. Lines no recording shows keep the default: the other heads for the statue, Pentyn's talk before he is fed and what he says to other food, his hints, the first boneguard, "Sure, sign me up!" and a lost Camulet with a full inventory.
 
+**Every talk, box, menu and question** of the quest ends when a teleport, a death or any other move takes the player out of it: the line or menu still on screen then gives, takes and starts nothing. One who chisels while walking may still answer where they stop. The chisel (or a pickaxe, for the statue's limbs) must still be there as the menu is answered (no public recording).
+
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
 **A limb lost** before its lock is opened comes back with Lazim's last word on it, if there is room and it is not in the bank. The words are the Wiki's; no recording shows it.

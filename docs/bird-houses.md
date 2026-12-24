@@ -72,11 +72,23 @@ checked against normal-world rev 241–243 captures.
 - Build holding only houses above the player's Hunter level: "You do not have a birdhouse with
   the required hunter level to build here." (recordings 1849, 1851).
 
+## From the Wiki, shown our way
+
+No recording on rsprox.net or rsprox.com shows either of these. The rules are the Wiki's
+([Bird house trapping](https://oldschool.runescape.wiki/w/Bird_house_trapping)), the words and the order ours.
+
+- Emptying before the 50 minutes are up "will save the clockwork but lose the birdhouse, the remaining seeds, and
+  any loot that might have accumulated. A warning message is given". Ours: the warning is an item box ("The
+  birdhouse won't be ready for another 20 minutes. Emptying it now only saves the clockwork: the house, its seeds
+  and its catch are lost.") and a menu ("Empty the birdhouse early?" / "Empty it." / "No, leave it."), the shape of
+  the valuable seeds warning. A house that gets ready while the warning stands is emptied with its catch.
+- Reset gives the same warning (ours; the Wiki only describes Reset on a house that is ready), then rebuilds.
+- "If the player has multiple types of logs in their inventory, there will still be a prompt for the type of log to
+  use." Reset and Build ask "Which logs would you like to use?" on the picture menu. Ours: the words, listing only
+  the logs the player has the Hunter and Crafting levels for, and Reset asking before it empties the house, so
+  closing the menu changes nothing.
+
 ## Not covered
 
-- Emptying before the 50 minutes are up: the Wiki says a warning is given and only the clockwork
-  is kept, but no capture shows the warning, so Empty still refuses until the house is ready.
-- Reset with several kinds of logs: the Wiki says a prompt asks which to use; it uses the best
-  tier the player can build.
 - The seed level while a house is catching counts down one seed per tenth of the 50 minutes;
   only the 3/10 reading is captured.

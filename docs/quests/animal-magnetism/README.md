@@ -119,14 +119,23 @@ None: where the Wiki states a value the capture agrees with it.
 - The journal's pages for stages 200-240 (never opened in the capture) and the wording of the requirement
   refusal at Ava.
 - Hand-overs into a full pack drop the item at the player's feet, a bought chicken included.
+- Every tile a bird nest can land on is equally likely, and the rest of an ordinary nest applies to it: the
+  same kinds and odds, the Woodcutting cape's 10%, the sound and the red message.
 - One Chop a tick: a second click in the same tick is the same swing.
 - The research notes can be translated again at stage 210 when the translated notes are lost.
+
+## Bird nests from undead trees
+
+Wiki ([Undead tree](https://oldschool.runescape.wiki/w/Undead_tree)): "There is approximately a 1/268 to receive
+a bird nest when chopping undead trees", an egg, seed or ring nest, landing "on a tile adjacent to the player,
+including ones not accessible, as well on the same tile as the tree". Each cut twig rolls it, and the twig comes
+as well. The quest asks Woodcutting for the roll (`woodcutting:roll-nest`). No recording of an undead tree has a
+nest: five on rsprox.com cut 2 twigs at most each.
 
 ## Not covered
 
 - Ava's "Can I have more locator orbs, please?" is Dragon Slayer II's and is not offered from her page; the
   cannonball question is offered after Pandemonium only (Wiki, Transcript:Ava).
-- Bird nests from undead trees (Wiki, Undead tree: about 1/268 a chop).
 - Read on the translated notes: the Wiki lists Destroy only and no recording uses it.
 
 - **Commune** on Ava's attractor and accumulator: the device's own mechanic, not recorded on a device.

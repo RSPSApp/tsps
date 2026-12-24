@@ -2,7 +2,8 @@
  * Superheat Item (https://oldschool.runescape.wiki/w/Superheat_Item): 43 Magic, 4 fire and 1
  * nature rune, 53 Magic XP, and the furnace's bar with its Smithing level, coal and XP
  * (Smithing.plugin.js's recipes). Iron ore with two coal (and 30 Smithing) always makes steel,
- * otherwise iron, never failing. A carried coal bag's coal is used after the inventory's
+ * otherwise iron, never failing. Blurite takes 10 Smithing by spell (Wiki: Blurite bar), 13 at a
+ * furnace: the recipe's `superheatLevel`. A carried coal bag's coal is used after the inventory's
  * (docs/storage-items.md). A carried smithing catalyst works as at a furnace (Wiki: Smithing
  * catalyst): half the coal and double the Smithing XP, not the Magic XP.
  *
@@ -64,6 +65,11 @@ function recipeFor(player, oreId) {
   return recipe ? Smithing.resolveCatalyst(player, recipe) : null;
 }
 
+/** The Smithing level the spell asks for a recipe's bar: the furnace's, but for a bar with its own. */
+function smithingLevelFor(recipe) {
+  return recipe.superheatLevel ?? recipe.level;
+}
+
 function fail(player, message) {
   player.sendMessage(message);
   player.performGraphic(new core.Graphic(FAIL_GRAPHIC, 0, core.GraphicHeight.HIGH));
@@ -84,8 +90,8 @@ function castOnItem(event) {
   if (!recipe) return fail(player, MESSAGE.NOT_ORE);
 
   const Smithing = require("../Smithing.plugin");
-  if (require("./Common.Smithing").smithingLevel(player) < recipe.level) {
-    player.sendMessage(`You need a Smithing level of at least ${recipe.level} to smelt this bar.`);
+  if (require("./Common.Smithing").smithingLevel(player) < smithingLevelFor(recipe)) {
+    player.sendMessage(`You need a Smithing level of at least ${smithingLevelFor(recipe)} to smelt this bar.`);
     return;
   }
   if (!Smithing.hasIngredients(player, recipe)) {
@@ -159,4 +165,4 @@ module.exports = function attach(pluginApi) {
   api.onSpellOnItem(castOnItem);
 };
 
-Object.assign(module.exports, { SPELL_NAME, LEVEL, MAGIC_XP, MESSAGE, recipeFor, castOnItem });
+Object.assign(module.exports, { SPELL_NAME, LEVEL, MAGIC_XP, MESSAGE, recipeFor, smithingLevelFor, castOnItem });

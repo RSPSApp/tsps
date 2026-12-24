@@ -194,7 +194,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
 - **Timers (Wiki: [Fishing spots](https://oldschool.runescape.wiki/w/Fishing_spots)):** "Most spots
   take a minimum of 250 ticks (2.5 minutes) and a maximum of 530 ticks (5.3 minutes) to move".
   Sacred and infernal eel spots take 100-300 ticks and anglerfish spots 8-830 (`moveTicks` on their
-  tools). Each spot has its own timer, and the first move after boot comes anywhere in its range.
+  tools). Rum Deal's squid spots take 250-1,100 (`moveTicks` on their site, ours: see below). Each spot has its own timer, and the first move after boot comes anywhere in its range.
   Spots whose tool is `stationary` (karambwan, Civitas illa Fortis) never move. Neither do the
   minnow platform's spots: their own unit moves them.
 - **Where to (recordings):** a spot jumps to a tile of its site, which is the set of tiles live
@@ -234,6 +234,12 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   destination is chosen, independently of the slower discovery scan that enrolls movement timers.
   Late public registrations reserve their tiles immediately; private-area copies do not reserve
   public tiles, and a tracked spot that becomes private or unregisters stops relocating here.
+- **Rum Deal's squid spots (635):** three spots on seven tiles, seen moving 21 times in recordings 1440 (rev
+  224) and 3034 (rev 231): seven jumps in view (1440 ticks 16865 and 17810; 3034 ticks 5886, 5904, 6654,
+  8076 and 9312) and 14 out of it. They wait longer than other spots: one stood on (2150, 5059) for at least
+  1,085 ticks (3034 ticks 6991-8076) and one on (2134, 5061) for 1,037, while another had left its tile within
+  334. The range 250-1,100 is ours: the Wiki's usual shortest wait, and just past the longest stay on film. The
+  quest fishes them itself (`Brewery.RumDeal.js`): one that moves before the catch brings nothing.
 - **Shared tiles:** at four places spots of two or three types jump onto each other's tiles, and
   `SHARED_TILES` allows it there. Land's End has three 7459, one 7460 and one 7461 on five tiles
   (recording 1434, ticks 22849, 23131 and 23457). The others are in recording 1437: Jatizso (7 of 46
@@ -252,14 +258,13 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
 - **Diaries:** the tasks for the Fishing Platform (Ardougne) and Burgh de Rott's barehanded shark
   (Morytania) go by place. Their areas hold every tile of those sites, so a tile added to a site has
   to be in its task's area too.
-- **How many:** of our 482 spots 347 move, 28 stand on a still site and the Isle of Souls' four
+- **How many:** of our 482 spots 350 move, 28 stand on a still site and the Isle of Souls' four
   Cage/Harpoon spots fill theirs. Before the spawns were corrected ([npc-spawns.md](npc-spawns.md),
-  "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 103:
+  "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 100:
   - **Never move by their tool (9):** the karambwan spots, Civitas illa Fortis and the Stranglewood.
     The six boat spots don't move either: one was watched for 740 ticks.
-  - **Handled elsewhere (44):** the minnow platform, Lake Molch's aerial fishing, Tempoross, both
-    Tutorial Islands, the Fishing Contest spots, Rum Deal's three and Fairytale II's fake one.
-    Recordings show the Rum Deal spots moving, which is not built.
+  - **Handled elsewhere (41):** the minnow platform, Lake Molch's aerial fishing, Tempoross, both
+    Tutorial Islands, the Fishing Contest spots and Fairytale II's fake one.
   - **Too little on film (15):** the lantern spots of Laguna Aurorae, Wintumber Island and Buccaneers'
     Haven, Vatrachos Island, Mistrock, Shipwreck Cove's Big Net spot and the river at (1447, 3331).
     They were in view for 80 ticks at a time at most, with no move and no recorded tile left empty.

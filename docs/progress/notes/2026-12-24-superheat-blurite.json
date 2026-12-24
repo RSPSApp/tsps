@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-24, branch fix/small-skill-gaps: Superheat Item smelts blurite at 10 Smithing; a furnace keeps 13 (OSRS Wiki, Blurite bar). Verified by server/tests/superheat-blurite-level.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/Superheat.Smithing.js",
+    "server/plugins/skills/data/smithing.json",
+    "server/tests/superheat-blurite-level.test.cjs"
+  ]
+}

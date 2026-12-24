@@ -30,6 +30,7 @@
       "name": "Blurite bar",
       "bar": "BLURITE_BAR",
       "level": 13,
+      "superheatLevel": 10,
       "xp": 8,
       "ingredients": [["BLURITE_ORE", 1]],
       "barPhrase": "a blurite bar",

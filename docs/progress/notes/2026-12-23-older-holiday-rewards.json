@@ -1,0 +1,11 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-23, branch holiday/older-holiday-rewards: rewards of past events that live still gives. Gilbert and Sir Kit Breaker stand in the meadow south-east of Barbarian Village; Gilbert hands over the rainbow cape, shirt, jumper, flower crown and scarf and opens the love crossbow and poet's jacket at Diango. Diango offers the banana hat. Every account has the Runefest shield and Oculus orb in Diango's list and the Premier Shield emote. The style options of the Nutcracker outfit, slippers, plushies, Oldschool jumpers, Nest hat and Cobweb cape work, and so do the prop sword's worn Slash and the treat cauldron's four options. docs/holiday-events.md lists every past event, what is left of it to build from and how its rewards are reached. Verified by server/tests/older-holiday-rewards.test.cjs and in game. All four tasks remain in-progress: the Easter basket's Fling, the Oculus orb's Scry, the options on other players and three items missing from Diango's shop are still open (docs/holiday-events.md).",
+  "implementedIn": [
+    "server/plugins/world/holidayrewards/Gilbert.HolidayRewards.js",
+    "server/plugins/world/holidayrewards/BananaHat.HolidayRewards.js",
+    "server/plugins/items/data/holiday-toys.json",
+    "server/tests/older-holiday-rewards.test.cjs",
+    "docs/holiday-events.md"
+  ]
+}

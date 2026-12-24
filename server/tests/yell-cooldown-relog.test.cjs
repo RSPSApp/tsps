@@ -57,3 +57,31 @@ test("a relog keeps the yell delay", (t) => {
   yell(again.p, "hello again");
   assert.ok(again.messages.some((message) => /^You must wait another \d+ seconds to do that\.$/.test(message)), "the delay survives the relog");
 });
+
+test("a yell is shown as typed", (t) => {
+  const { World } = require("../dist/game/World");
+  const { p, messages } = donator(t, "yeller2");
+  const { ChatPacketListener } = require("../dist/net/packet/impl/ChatPacketListener");
+  t.mock.method(World, "getPlayers", () => [p]);
+  const say = (typed) => {
+    p.setAttribute("yell:until", 0);
+    messages.length = 0;
+    ChatPacketListener.handleText(p, typed);
+    return messages.at(-1);
+  };
+  const shows = (typed, text) => assert.ok(say(typed)?.endsWith(` yeller2: ${text}</col>`), `${JSON.stringify(typed)}: ${messages.at(-1)}`);
+  shows("::yell Meet @red@ @ <u>GE", "Meet <at>red<at> <at> <lt>u<gt>GE");
+  shows("::Yell 5 < 10 > 3", "5 <lt> 10 <gt> 3");
+  shows("::yell one\r\ntwo\tthree", "one  two three");
+  shows("::yell\nhi", "hi");
+  shows(`::yell ${"<".repeat(90)}`, "<lt>".repeat(73));
+  assert.equal(say("::yell site.c<o>m"), undefined, "the filter reads it without its brackets");
+  assert.equal(say("::yell site\n.com"), undefined, "and on one line");
+
+  // Every other command is read without brackets, as before.
+  const seen = [];
+  t.mock.method(PM, "emitCommand", (event) => { seen.push(event.raw); return true; });
+  say("::it<em> 995 <5>");
+  say("::yelling <b>");
+  assert.deepEqual(seen, ["item 995 5", "yelling b"]);
+});

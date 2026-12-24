@@ -35,8 +35,10 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
   const DAGGERS = [I.CRIMINALS_DAGGER, I.CRIMINALS_DAGGER_2];
   /** The study's two fixed spawns (t1046-1050: the pot at 2747,3579 and the dagger at 2746,3578); a dropped copy takes as any item. */
   const SCENE_ITEMS = new Map([
-    [I.CRIMINALS_DAGGER, { variant: "getting-started-take-criminal-s-dagger", held: DAGGERS, at: [2746, 3578, 0] }],
-    [I.PUNGENT_POT, { variant: "getting-started-take-pungent-pot", held: [I.PUNGENT_POT], at: [2747, 3579, 0] }],
+    [I.CRIMINALS_DAGGER, { variant: "getting-started-take-criminal-s-dagger", held: DAGGERS, at: [2746, 3578, 0],
+      kept: "I cannot take the flimsy dagger. The Guards will need it as evidence." }],
+    [I.PUNGENT_POT, { variant: "getting-started-take-pungent-pot", held: [I.PUNGENT_POT], at: [2747, 3579, 0],
+      kept: "I cannot take the poisoned pot. The Guards will need it for evidence." }],
   ]);
   const SCENE_ITEM_BY_VARIANT = new Map([...SCENE_ITEMS].map(([itemId, item]) => [item.variant, itemId]));
 
@@ -114,6 +116,13 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
     // The study's own static spawn only: a copy the player dropped, even on that tile, takes as any item.
     if (!item || event.groundItem?.isStaticSpawn?.() !== true || x !== item.at[0] || y !== item.at[1] || z !== item.at[2]) return;
     const { player } = event;
+    if (ctx.stage(player) === STAGES.COMPLETE) {
+      // Once the case is closed they stay for the guards (recording local 1003265, t381 and t386).
+      const { DialogueChainBuilder, EndDialogue, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, item.kept), new EndDialogue(1)));
+      event.handled = true;
+      return;
+    }
     // A full bag takes nothing: the core refuses it as for any other item. The item comes with its box.
     if (!has(player, item.held) && inventory(player).isFull()) return;
     // No reach and no sound; the player turns to the item's tile (t1048, t1050).

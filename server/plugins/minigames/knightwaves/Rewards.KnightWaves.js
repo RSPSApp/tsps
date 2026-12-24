@@ -2,7 +2,8 @@
 
 /**
  * Completion rewards (Wiki, Knight Waves Training Ground): 20,000 XP in Attack, Strength,
- * Defence and Hitpoints, the Chivalry/Piety unlock, and the Camelot respawn point. The activity
+ * Defence and Hitpoints, the Chivalry/Piety unlock, and the Camelot respawn point, which
+ * Merlin sets on request (recording local 1003266: varbit 3910 stays 0 until he is asked, t4438). The activity
  * can only be completed once because the squire refuses re-entry, and the reward attribute keeps
  * a server restart in the middle of the final kill from paying twice.
  */
@@ -18,9 +19,8 @@ function complete({ player }) {
       if (skill !== undefined) skills.addExperiences(skill, Common.REWARD_XP);
     }
   }
-  player.sendMessage?.(Common.MESSAGES.reward);
   Common.api.emitCustomEvent("respawn-point:grant", {
-    player, key: Common.CAMELOT_RESPAWN, set: true,
+    player, key: Common.CAMELOT_RESPAWN, set: false,
   });
   Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
 }

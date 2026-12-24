@@ -853,8 +853,6 @@ module.exports = function registerDesertTreasureII(api) {
   const totemRushSpellIds = new Map(TOTEMS.map((totem) => [totem.kind,
     new Set([api.core.CombatSpells[`${totem.kind.toUpperCase()}_RUSH`]?.spellId?.()].filter(Number.isInteger))]));
   const totemSpellIds = new Map(TOTEMS.map((totem) => [totem.kind, new Set(totem.spells.map((name) => api.core.CombatSpells[name]?.spellId?.()).filter(Number.isInteger))]));
-  const LEVIATHAN_SHADOW_SPELL_IDS = new Set(["SHADOW_RUSH", "SHADOW_BURST", "SHADOW_BLITZ", "SHADOW_BARRAGE"]
-    .map(name => api.core.CombatSpells[name].spellId()));
 
   WhispererArea = class DesertTreasureIIWhispererArea extends api.core.PrivateArea {
     constructor(owner) {
@@ -1339,7 +1337,6 @@ module.exports = function registerDesertTreasureII(api) {
       super(7, 8);
       this.owner = owner;
       this.questPlayer = questPlayer;
-      this.lastProcessCycle = -1;
       for (let x = 0; x < 7; x++) {
         for (let y = 0; y < 8; y++) {
           for (let plane = 0; plane < 4; plane++) {
@@ -1366,73 +1363,6 @@ module.exports = function registerDesertTreasureII(api) {
       if (attacker?.__dt2Leviathan) return false;
       if (target?.__dt2Leviathan) return attacker?.isPlayer?.() && attacker === this.questPlayer && !target.__dt2LeviathanResting;
       return null;
-    }
-    process(actor) {
-      if (!actor?.isPlayer?.() || actor.getAsPlayer?.() !== this.questPlayer) return;
-      const cycle = api.core.World.getProcessCycle();
-      if (cycle === this.lastProcessCycle) return;
-      this.lastProcessCycle = cycle;
-      const player = this.questPlayer;
-      const boss = player.getAttribute(ATTR);
-      if (!boss?.__dt2Leviathan || boss.getHitpoints?.() <= 0 || player.getAttribute(SCAR_LEVIATHAN_KILLED)) {
-        // rsprox 1703:162422: the pathfinder goes as the boss starts to die.
-        if (boss?.__dt2LeviathanPathfinder) scarLive.removeLeviathanPathfinder(this, boss.__dt2LeviathanPathfinder);
-        if (boss) boss.__dt2LeviathanPathfinder = null;
-        return;
-      }
-      scarLive.stepLeviathanPathfinder(this, boss.__dt2LeviathanPathfinder);
-      // The encounter owns its projectiles and overhead cues; reset the generic
-      // out-of-combat timer so the cache NPC cannot heal through the real fight.
-      boss.getCombat?.().getLastAttack?.().reset?.();
-      if (cycle < (boss.__dt2LeviathanStunnedUntil ?? 0)) return;
-      if (!Number.isFinite(boss.__dt2LeviathanNextAttack)) boss.__dt2LeviathanNextAttack = cycle + 2;
-      if (boss.__dt2LeviathanPendingAttack && cycle >= boss.__dt2LeviathanPendingAttack.due) {
-        const { style } = boss.__dt2LeviathanPendingAttack;
-        const varbit = style === "magic" ? 4116 : style === "ranged" ? 4117 : 4118;
-        const nearPathfinder = nearLeviathanPathfinder(player, boss);
-        if (player.getPacketSender().getVarbit(varbit) !== 1
-          || (boss.__dt2LeviathanEnraged && !nearPathfinder)) {
-          const damage = nearPathfinder ? 2 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 13);
-          player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack(),
-          ]);
-        }
-        boss.__dt2LeviathanPendingAttack = null;
-      }
-      if (boss.__dt2LeviathanSpecial && cycle >= boss.__dt2LeviathanSpecial.due) {
-        const special = boss.__dt2LeviathanSpecial;
-        const loc = player.getLocation();
-        const dx = loc.getX() - special.x, dy = loc.getY() - special.y;
-        if (special.type === "rocks" ? Math.max(Math.abs(dx), Math.abs(dy)) <= 1
-          : (special.axis === "x" ? loc.getY() === special.y : loc.getX() === special.x)) {
-          player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(12 + Math.floor(Math.random() * 11), api.core.HitMask.RED).markAttack(),
-          ]);
-        }
-        boss.__dt2LeviathanSpecial = null;
-      }
-      if (cycle >= boss.__dt2LeviathanNextAttack && !boss.__dt2LeviathanPendingAttack) {
-        const styles = ["magic", "ranged", "melee"];
-        const style = styles[Math.floor(Math.random() * styles.length)];
-        boss.performAnimation(new api.core.Animation(10278));
-        boss.__dt2LeviathanPendingAttack = { style, due: cycle + 2 };
-        const max = Math.max(1, boss.getMaxHitpoints?.() ?? 593);
-        const healthRatio = boss.getHitpoints() / max;
-        boss.__dt2LeviathanNextAttack = cycle + (healthRatio < 0.2 ? 1 : healthRatio < 0.5 ? 2 : 4);
-      }
-      if (!boss.__dt2LeviathanSpecial && cycle % 13 === 0) {
-        const loc = player.getLocation();
-        const type = Math.random() < 0.5 ? "rocks" : "lane";
-        boss.__dt2LeviathanSpecial = {
-          type, x: loc.getX(), y: loc.getY(), axis: Math.random() < 0.5 ? "x" : "y", due: cycle + 2,
-        };
-      }
-      if (boss.getHitpoints() <= Math.floor((boss.getMaxHitpoints?.() ?? 593) * 0.2) && !boss.__dt2LeviathanEnraged) {
-        boss.__dt2LeviathanEnraged = true;
-        // rsprox 1703:161080-161100: the abyssal pathfinder (12220) north-west of the boss, then clockwise.
-        boss.__dt2LeviathanPathfinder = scarLive.spawnLeviathanPathfinder(player, this);
-        player.sendMessage("<col=ef0083>The Leviathan focuses on you intensely...</col>"); // rsprox 1703, opaque chat
-      }
     }
     destroy() {
       if (this.isDestroyed()) return;
@@ -1620,39 +1550,6 @@ module.exports = function registerDesertTreasureII(api) {
       player.getPacketSender().sendSound(ALTAR_CHARGED_SOUND, 0, 0);
       statement(player, "You empower the last totem and the altar begins to give off magical energy.");
     }
-  }
-
-  function nearLeviathanPathfinder(player, boss) {
-    return !!boss?.__dt2LeviathanEnraged && player === boss.getOwner?.()
-      && scarLive.inLeviathanPathfinderAura(boss.__dt2LeviathanPathfinder, player.getLocation());
-  }
-
-  function leviathanHitRoll(event) {
-    const boss = event.target;
-    if (!boss?.__dt2Leviathan || event.attacker !== boss.getOwner?.()) return;
-    const combat = event.attacker.getCombat?.();
-    const spell = combat?.getCastSpell?.() ?? combat?.getSelectedSpell?.();
-    // Shadow spells always stun this boss, including casts in ranged equipment.
-    if ((!boss.__dt2LeviathanEnraged && event.combatType === api.core.CombatType.MAGIC
-        && LEVIATHAN_SHADOW_SPELL_IDS.has(spell?.spellId?.()))
-      || nearLeviathanPathfinder(event.attacker, boss)) event.forceAccurate = true;
-  }
-
-  function modifyLeviathanHit({ npc, hit }) {
-    const player = hit?.getAttacker?.();
-    if (!npc?.__dt2Leviathan || !nearLeviathanPathfinder(player, npc)) return;
-    const minimum = Math.floor(api.core.DamageFormulas.sourceMaxHit(player, hit.getCombatType()) * 0.2);
-    for (const damage of hit.getHits()) damage.setDamage(Math.max(minimum, damage.getDamage()));
-    hit.updateTotalDamage();
-  }
-
-  function stunLeviathan({ attacker, target, spell }) {
-    if (!attacker?.isPlayer?.() || !target?.__dt2Leviathan || attacker !== target.getOwner?.()
-      || target.__dt2LeviathanEnraged) return;
-    if (!LEVIATHAN_SHADOW_SPELL_IDS.has(spell?.spellId?.())) return;
-    target.__dt2LeviathanStunnedUntil = api.core.World.getProcessCycle() + 15;
-    target.__dt2LeviathanPendingAttack = null;
-    attacker.sendMessage("<col=06600c>Your spell stuns the Leviathan!</col>"); // rsprox 1703
   }
 
   function forceTotemAccuracy(event) {
@@ -2729,8 +2626,10 @@ module.exports = function registerDesertTreasureII(api) {
     let owned = spawned.get(p);
     if (!owned) spawned.set(p, owned = {});
     if (owned.leviathan && area.entities.includes(owned.leviathan)) return owned.leviathan;
-    owned.leviathan = scarLive.spawnRestingLeviathan(p, area, N.THE_LEVIATHAN_2);
-    return owned.leviathan;
+    const boss = owned.leviathan = scarLive.spawnRestingLeviathan(p, area, N.THE_LEVIATHAN_2);
+    // The fight is the Leviathan plugin's own, with the quest's numbers; the kill stays the quest's.
+    api.emitCustomEvent("leviathan:quest-enter", { player: p, area, boss });
+    return boss;
   }
   /** Escape / Quick-escape on the lair's rowboat (49215): back to the Scar camp's boat (inferred, not in 1703). */
   function leaveLeviathanLair(p) {
@@ -2807,8 +2706,11 @@ module.exports = function registerDesertTreasureII(api) {
    */
   const GHORROCK_FADE_OPACITY = 200;
   function enterGhorrockPrison(p) {
+    const stillComing = onTheWay(p);
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY);
     nextTicks(p, 3, () => {
+      // Teleported out or dead meanwhile: the door lets them in again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p, 0, 50, GHORROCK_FADE_OPACITY);
       p.setAttribute(SUCELLUS_PRISON_ENTERED, true);
       // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
       // cell are behind them, and the cell's own way out no longer answers.
@@ -2851,14 +2753,18 @@ module.exports = function registerDesertTreasureII(api) {
   const KNOCKOUT_FADE = { overlay: 174, script: 948, flashCycles: 30, liftAfter: 9, liftCycles: 80 };
   function knockOutInGhorrock(p, area) {
     area.knockout = true;
+    const stillComing = onTheWay(p);
     p.getMovementQueue?.().reset?.();
     p.performGraphic?.(new api.core.Graphic(2286, 0, 110));
     ghorrock.sound(p, 4260);
     ghorrock.sound(p, 122, 30);
     nextTicks(p, 1, () => {
+      // Teleported out or dead meanwhile: nothing is taken from them and nothing moves them; the ambush comes again.
+      if (!stillComing()) return void (area.knockout = false);
       ghorrock.fadeOut(p, ghorrock.WHITE_FLASH, KNOCKOUT_FADE.flashCycles, GHORROCK_FADE_OPACITY);
       nextTicks(p, 2, () => {
         area.knockout = false;
+        if (!stillComing()) return ghorrock.reopen(p, 0, KNOCKOUT_FADE.liftCycles, GHORROCK_FADE_OPACITY);
         storeSucellusPrisonGear(p);
         p.setAttribute(SUCELLUS_CELL_ENTERED, true);
         p.setAttribute(SUCELLUS_CELL_PROGRESS, 0);
@@ -3008,8 +2914,11 @@ module.exports = function registerDesertTreasureII(api) {
   function escapeSucellusCell(p) {
     const area = p.getAttribute(SUCELLUS_AREA);
     if (!(area instanceof SucellusArea) || area.isDestroyed() || p.getAttribute(SUCELLUS_CELL_ESCAPED)) return;
+    const stillComing = onTheWay(p);
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY); // 1703 174187, 174553: 200 both ways
     nextTicks(p, 3, () => {
+      // Teleported out or dead meanwhile: the escape isn't made, the cell's way out answers again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p, 0, 50, GHORROCK_FADE_OPACITY);
       p.getInventory().deleteNumber(I.LOCKPICK_4, p.getInventory().getAmount(I.LOCKPICK_4));
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 7);
       p.setAttribute(SUCELLUS_CELL_ESCAPED, true);
@@ -3067,8 +2976,8 @@ module.exports = function registerDesertTreasureII(api) {
       showChapterTitle(p, "Duke Sucellus");
       nextTicks(p, 20, () => {
         area.enteringAsylum = false;
-        // Teleported out or dead meanwhile: nothing more moves them, and the gate plays the scene again.
-        if (!stillComing()) return;
+        // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene again, and the screen opens.
+        if (!stillComing()) return ghorrock.reopen(p);
         p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
         startSucellusArena(p, area);
         syncNativeProgress(p);
@@ -4093,9 +4002,12 @@ module.exports = function registerDesertTreasureII(api) {
         const p = event.player;
         p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true);
         p.getMovementQueue?.().reset?.();
+        const stillComing = onTheWay(p);
         scarLive.fade(p, true);
         if (scarNow < 6) showChapterTitle(p, "The Scar");
         scarLive.later(p, 16, () => {
+          // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
+          if (!stillComing()) return scarLive.reopen(p);
           enterScar(p);
           scarLive.fade(p, false);
         });
@@ -4781,6 +4693,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
     if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
+    if (owned?.arenaSceneVardorvis) api.removeNpc(owned.arenaSceneVardorvis);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
       if (area && !area.isDestroyed?.()) {
@@ -6269,8 +6182,11 @@ module.exports = function registerDesertTreasureII(api) {
       const first = progress < 6;
       if (first) talk(p, N.GOLEM_3, "carnifex-maximus-vardorvis-travelling-to-the-stranglewood-for-the-first-time");
       p.getMovementQueue?.().reset?.();
+      const stillComing = onTheWay(p);
       ghorrock.fadeOut(p);
       const land = () => {
+        // Teleported out or dead meanwhile: the trip ends without them, the boat takes them again, and the screen opens.
+        if (!stillComing()) return ghorrock.reopen(p);
         if (first && Number(p.getAttribute(VARDORVIS_PROGRESS)) < 6) p.setAttribute(VARDORVIS_PROGRESS, 6);
         // rsprox 1703 [1938]: Kasonde's note leaves the inventory as the first trip lands.
         const notes = first ? p.getInventory().getAmount(KASONDE_NOTE) || 0 : 0;
@@ -6309,8 +6225,10 @@ module.exports = function registerDesertTreasureII(api) {
       }
       if (progress < 12 || !has(p, I.KORBAL_HERB) || !has(p, I.ARGIAN_BERRIES)) return false;
       p.getMovementQueue?.().reset?.();
+      const stillComing = onTheWay(p);
       ghorrock.fadeOut(p);
-      nextTicks(p, 3, () => enterStranglewoodTemple(p));
+      // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
+      nextTicks(p, 3, () => (stillComing() ? enterStranglewoodTemple(p) : ghorrock.reopen(p)));
       return true;
     }
     const templeTile = templeSourceTile(p, location);
@@ -6628,24 +6546,12 @@ module.exports = function registerDesertTreasureII(api) {
     if (!npcs) spawned.set(p, npcs = {});
     if (key === "leviathan") {
       const area = p.getAttribute(ATTR_LEVIATHAN_AREA);
-      if (!(area instanceof LeviathanArea) || area.isDestroyed() || p.getAttribute(SCAR_LEVIATHAN_KILLED)) return;
       // The boss lying there since the lair loaded wakes for the fight.
-      if (npcs[key] && area.entities.includes(npcs[key])) {
-        npcs[key].__dt2LeviathanResting = false;
-        p.setAttribute(ATTR, npcs[key]);
-        return npcs[key];
-      }
-      const npc = api.core.NPC.create(id, area.tile(x - 2056, y - 6336, 0));
-      npc.setOwner?.(p);
-      npc.setOwnerOnly?.(true);
-      npc.setScriptedMovement?.(true);
-      npc.__dt2Leviathan = true;
-      npc.setAttribute?.("combat-achievements:quest-kill", true);
-      npc.__skipDefaultRespawn = true;
-      area.add(npc);
-      api.core.World.getAddNPCQueue().push(npc);
-      npcs[key] = npc;
+      const npc = spawnRestingLeviathan(p, area);
+      if (!npc) return;
+      npc.__dt2LeviathanResting = false;
       p.setAttribute(ATTR, npc);
+      api.emitCustomEvent("leviathan:quest-fight", { area });
       return npc;
     }
     if (key === "sucellus") {
@@ -7778,10 +7684,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCustomEvent("door:toggle", handleLassarDoorToggle);
   api.onCustomEvent("door:toggle", handleSucellusDoorToggle);
   api.onCustomEvent("magic:hit-effects", activateTotem);
-  api.onCustomEvent("magic:hit-effects", stunLeviathan);
   api.onCombatHitRoll(forceTotemAccuracy);
-  api.onCombatHitRoll(leviathanHitRoll);
-  api.onNpcHitModify(modifyLeviathanHit);
   api.onNpcHitModify(modifyGuardianHit);
   api.onNpcHitModify(preventTotemDamage);
   api.onNpcInteraction("Abyssal axon", { Hit: hitScarAxon, Reset: resetScarAxon });
@@ -7835,7 +7738,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onItemOnNpc(handleSucellusFeed);
   api.onCombatHitResolved(handleSucellusHitResolved);
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
-  api.onGroundItemPickup(handleSucellusGroundItemPickup);
+  api.onGroundItemPickup(handleSucellusGroundItemPickup, { atCast: true });
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
   api.onCustomEvent("npc-drops:kept", handleKeptLoot);
   api.onPlayerLogin(handleLogin);

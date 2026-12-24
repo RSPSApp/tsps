@@ -18,7 +18,7 @@
  * `wait`, and the transcript's `end` step closes the scene.
  */
 const { createQuestScenes } = require("../QuestScenes");
-const { died } = require("../../world/Landing");
+const { aboard, died } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const SCENE_EXIT_ATTRIBUTE = "monkey-madness-i:scene-exit";
@@ -209,18 +209,19 @@ module.exports = function createMonkeyMadnessScenes(api, { hangar }) {
    */
   function travel(player, to, { landed, arrived, teleportTicks = FADE_TICKS, fadeInTicks = FADE_TICKS } = {}) {
     if (travelling.has(player) || playing.has(player)) return false;
+    const stillAboard = aboard(player);
     holdStill(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, teleportTicks, () => {
-      const alive = !died(player);
-      if (alive) {
+      const travelled = stillAboard();
+      if (travelled) {
         player.moveTo(to);
         landed?.();
       }
       Scenes.later(player, fadeInTicks, () => {
         Scenes.fade(player, false);
         holdStill(player, false);
-        if (alive) arrived?.();
+        if (travelled) arrived?.();
       });
     });
     return true;

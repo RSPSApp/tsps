@@ -1,0 +1,590 @@
+{
+ "_source": "What each witness says in court, as recording local 1003265 (revision 243, ticks 1394-1784) sends it. `result` is the jury's answer to the last line and `varbit` the proof it sets; the thread's is the quest's own (kr_court_thread). The gardener was not called there.",
+ "witnesses": {
+  "handyman": {
+   "name": "Donovan",
+   "intro": [
+    [
+     "player",
+     "What's your name and occupation?"
+    ],
+    [
+     "npc",
+     "Donovan; I'm the handyman."
+    ]
+   ],
+   "questions": {
+    "dagger": {
+     "lines": [
+      [
+       "player",
+       "Did you ever see Anna in possession of the dagger that was found embedded in Lord Sinclair's body?"
+      ],
+      [
+       "npc",
+       "I seem to remember her looking at it a few days before the murder."
+      ]
+     ],
+     "result": "bad",
+     "varbit": 3911
+    },
+    "thread": {
+     "lines": [
+      [
+       "player",
+       "Could you tell us who this thread belongs to?"
+      ],
+      [
+       "npc",
+       "That thread could be Anna's or David's; they always seemed to be wearing that colour."
+      ],
+      [
+       "player",
+       "So, you can't say for certain who this thread belongs to."
+      ],
+      [
+       "npc",
+       "No, sorry, I can't."
+      ],
+      [
+       "player",
+       "Then this thread could have come from either of Anna or David's clothes, and they had many of this colour. A fact that would be known to anyone of the household."
+      ],
+      [
+       "npc",
+       "Sure, anybody would have seen that."
+      ],
+      [
+       "player",
+       "Then the thread could have been planted by someone else to throw suspicion on my client. I think we can all see this thread is very questionable evidence."
+      ]
+     ]
+    },
+    "poison": {
+     "lines": [
+      [
+       "player",
+       "What can you tell me about the poison?"
+      ],
+      [
+       "npc",
+       "Nothing much. I didn't buy any and I don't remember who did."
+      ],
+      [
+       "player",
+       "You're certain you don't remember anything?"
+      ],
+      [
+       "npc",
+       "Yup, I don't pay heed to salesmen, they're a dodgy lot."
+      ]
+     ]
+    },
+    "night": {
+     "lines": [
+      [
+       "player",
+       "Where did you last see Anna on the night of the murder?"
+      ],
+      [
+       "npc",
+       "I'd finished my work for the day early and headed to bed. I didn't see anyone."
+      ],
+      [
+       "player",
+       "Are you certain?"
+      ],
+      [
+       "npc",
+       "Pretty certain. I was really tired and tried to avoid getting assigned another job to do by one of the Sinclairs."
+      ]
+     ]
+    }
+   }
+  },
+  "dog_handler": {
+   "name": "Pierre",
+   "intro": [
+    [
+     "player",
+     "What's your name and occupation?"
+    ],
+    [
+     "npc",
+     "Pierre; I'm the dog handler."
+    ]
+   ],
+   "questions": {
+    "dagger": {
+     "lines": [
+      [
+       "player",
+       "Did you ever see Anna in possession of the dagger that was found embedded in Lord Sinclair's body?"
+      ],
+      [
+       "npc",
+       "I think Lord Sinclair kept it in the library. It was only decorative, so I never paid much attention to it."
+      ],
+      [
+       "player",
+       "So, any of the family or servants would have had access to it."
+      ],
+      [
+       "npc",
+       "Yes, I suppose they would."
+      ]
+     ]
+    },
+    "thread": {
+     "lines": [
+      [
+       "player",
+       "Could you tell us who this thread belongs to?"
+      ],
+      [
+       "npc",
+       "That thread could be Anna's or David's. They were always wearing something of that colour."
+      ],
+      [
+       "player",
+       "So, you can't say for certain who this thread belongs to."
+      ],
+      [
+       "npc",
+       "No, I can't."
+      ],
+      [
+       "player",
+       "Not only can you not identify exactly who this thread came from, but you also state with certainty that Anna and David always wore this colour. Anyone else in the household would have known that as well."
+      ],
+      [
+       "npc",
+       "Well, yes, any of them with eyes."
+      ],
+      [
+       "player",
+       "Then the thread could have been planted by someone else to throw suspicion on my client. I think we can all see this thread is very questionable evidence."
+      ]
+     ]
+    },
+    "poison": {
+     "lines": [
+      [
+       "player",
+       "What can you tell me about the poison?"
+      ],
+      [
+       "npc",
+       "The poison salesman came around the mansion and practically everyone bought some."
+      ],
+      [
+       "player",
+       "Can you tell me exactly who bought poison from him?"
+      ],
+      [
+       "npc",
+       "Each of the Sinclair kids did; they all had chores they were meant to do. I had a chat with that salesman. Whoo-boy, you any idea how strong that stuff was? Just a small amount would be enough to kill a cow."
+      ],
+      [
+       "player",
+       "So, only a small amount of poison would be enough to kill a man, I suppose?"
+      ],
+      [
+       "npc",
+       "Yeah, I s'pose it would."
+      ],
+      [
+       "player",
+       "Therefore, any one of the Sinclairs who bought poison could have done their chore and poisoned Lord Sinclair as well. Just because my client was too lazy to do her chore doesn't mean she poisoned Lord Sinclair."
+      ]
+     ],
+     "result": "good",
+     "varbit": 3912
+    },
+    "night": {
+     "lines": [
+      [
+       "player",
+       "Where did you last see Anna on that fateful night?"
+      ],
+      [
+       "npc",
+       "Didn't see any of the family. I was outdoors most of the evening, tending to things, then went to town."
+      ]
+     ]
+    }
+   }
+  },
+  "butler": {
+   "name": "Hobbes",
+   "intro": [
+    [
+     "player",
+     "What's your name and occupation?"
+    ],
+    [
+     "npc",
+     "Hobbes; I am the butler."
+    ]
+   ],
+   "questions": {
+    "dagger": {
+     "lines": [
+      [
+       "player",
+       "Did you ever see Anna in possession of the dagger that was found embedded in Lord Sinclair's body?"
+      ],
+      [
+       "npc",
+       "No, I only saw Lord Sinclair handle it. It was on display in the library."
+      ],
+      [
+       "player",
+       "No one else ever touched it?"
+      ],
+      [
+       "npc",
+       "Well, now that you have me thinking about it, I believe I saw Frank handle it once. I'm not really sure what he was doing with it, but I do remember him looking at it."
+      ],
+      [
+       "player",
+       "You are saying that you saw someone other than Anna handle the dagger?"
+      ],
+      [
+       "npc",
+       "Yes, I am."
+      ],
+      [
+       "player",
+       "Not only has a person other than my client been identified handling the weapon, but the dagger was within easy access to anyone in the household."
+      ],
+      [
+       "player",
+       "My client's fingerprints could have been planted on it by another party."
+      ]
+     ],
+     "result": "good",
+     "varbit": 3913
+    },
+    "thread": {
+     "lines": [
+      [
+       "player",
+       "Could you tell us who this thread belongs to?"
+      ],
+      [
+       "npc",
+       "That thread could be from some of Anna's or David's clothes."
+      ],
+      [
+       "player",
+       "So, you can't say for certain who this thread belongs to."
+      ],
+      [
+       "npc",
+       "Well, no, not precisely."
+      ],
+      [
+       "player",
+       "Not only can you not identify exactly who this thread came from, but you also imply that Anna and David often wore this colour. Anyone else in the household would have known that as well."
+      ],
+      [
+       "npc",
+       "Yes, they would if they paid attention"
+      ],
+      [
+       "player",
+       "Then the thread could have been planted by someone else to throw suspicion on my client. I think we can all see this thread is very questionable evidence."
+      ]
+     ]
+    },
+    "poison": {
+     "lines": [
+      [
+       "player",
+       "What can you tell me about the poison?"
+      ],
+      [
+       "npc",
+       "There were various chores around the house that required poison. I believe everyone in the household bought some."
+      ],
+      [
+       "player",
+       "Even the servants?"
+      ],
+      [
+       "npc",
+       "I personally did not, I do not know about the others."
+      ]
+     ]
+    },
+    "night": {
+     "lines": [
+      [
+       "player",
+       "Where did you last see Anna on that fateful night?"
+      ],
+      [
+       "npc",
+       "I'm afraid I didn't see her. I didn't meet anyone when I walked from the bedrooms to the kitchen."
+      ]
+     ]
+    }
+   }
+  },
+  "cook": {
+   "name": "Louisa",
+   "intro": [
+    [
+     "player",
+     "What's your name and occupation?"
+    ],
+    [
+     "npc",
+     "Louisa; I'm the cook."
+    ]
+   ],
+   "questions": {
+    "dagger": {
+     "lines": [
+      [
+       "player",
+       "Did you ever see Anna in possession of the dagger that was found embedded in Lord Sinclair's body?"
+      ],
+      [
+       "npc",
+       "Not that I can remember. None of the children seemed to pay any attention to it, as it was just a replica and not worth anything."
+      ],
+      [
+       "player",
+       "Did you see anyone else in possession of it?"
+      ],
+      [
+       "npc",
+       "I suppose Mary dusted it now and then, but I think it just sat on one of the bookshelves."
+      ]
+     ]
+    },
+    "thread": {
+     "lines": [
+      [
+       "player",
+       "Could you tell us who this thread belongs to?"
+      ],
+      [
+       "npc",
+       "That thread could be Anna's or David's. They were always wearing something of that colour."
+      ],
+      [
+       "player",
+       "So, you can't say for certain who this thread belongs to."
+      ],
+      [
+       "npc",
+       "No, I'm afraid I can't."
+      ],
+      [
+       "player",
+       "In other words, you are stating that there are two people this thread could have belonged to. Anyone else in the household would have known that as well."
+      ],
+      [
+       "npc",
+       "Yes, they would have."
+      ],
+      [
+       "player",
+       "Then the thread could have been planted by someone else to throw suspicion on my client. I think we can all see this thread is very questionable evidence."
+      ]
+     ]
+    },
+    "night": {
+     "lines": [
+      [
+       "player",
+       "Could you tell me about the night of the murder?"
+      ],
+      [
+       "npc",
+       "I was with Hobbes the butler and Mary the maid in the kitchen. We were preparing dinner. I gave Lord Sinclair's meal to Mary and sent her on her way."
+      ],
+      [
+       "player",
+       "So, you didn't see Mary deliver the food to Lord Sinclair?"
+      ],
+      [
+       "npc",
+       "Of course not. I was cooking, she was taking the meal to him. That's when she found the body."
+      ],
+      [
+       "player",
+       "Then someone could have tampered with the meal while she was on the way? Some unknown party?"
+      ],
+      [
+       "npc",
+       "I can't imagine how. Mary carries the meal right in front of her the entire way!"
+      ],
+      [
+       "npc",
+       "But now that you mention it, I do remember seeing Anna Sinclair hanging about the kitchen earlier that day. She looked a bit shifty."
+      ],
+      [
+       "player",
+       "Err, that will be all, thank you."
+      ]
+     ],
+     "result": "bad",
+     "varbit": 3914
+    },
+    "poison": {
+     "lines": [
+      [
+       "player",
+       "What can you tell me about the poison?"
+      ],
+      [
+       "npc",
+       "I told Carol to buy some for the drains. I haven't a clue if she actually did or not, she rarely paid me any heed."
+      ],
+      [
+       "player",
+       "Who else bought poison?"
+      ],
+      [
+       "npc",
+       "I don't know. The Sinclairs were so stingy about money that I'm surprised any of them bought some."
+      ],
+      [
+       "player",
+       "Do you know what was done with all the poison?"
+      ],
+      [
+       "npc",
+       "No, I didn't keep track of it. Obviously some of it was used for murder."
+      ]
+     ]
+    }
+   }
+  },
+  "maid": {
+   "name": "Mary",
+   "intro": [
+    [
+     "player",
+     "What's your name and occupation?"
+    ],
+    [
+     "npc",
+     "Mary; I'm the maid."
+    ]
+   ],
+   "questions": {
+    "dagger": {
+     "lines": [
+      [
+       "player",
+       "Did you ever see Anna in possession of the dagger that was found embedded in Lord Sinclair's body?"
+      ],
+      [
+       "npc",
+       "Not that I can think of."
+      ],
+      [
+       "player",
+       "You are completely certain of that?"
+      ],
+      [
+       "npc",
+       "Not really. I can't remember who handled it, if anyone."
+      ]
+     ]
+    },
+    "thread": {
+     "lines": [
+      [
+       "player",
+       "Could you tell us who this thread belongs to?"
+      ],
+      [
+       "npc",
+       "That thread could be Anna's or David's. Almost all their clothes were of that colour. It made doing laundry a nightmare."
+      ],
+      [
+       "player",
+       "So, you can't say for certain who this thread belongs to."
+      ],
+      [
+       "npc",
+       "No, not for certain."
+      ],
+      [
+       "player",
+       "Not only can you not identify exactly who this thread came from but you also state that almost all their clothes were this colour. Anyone else in the household would have known that as well."
+      ],
+      [
+       "npc",
+       "Yes, I suppose they would have."
+      ],
+      [
+       "player",
+       "Then the thread could have been planted by someone else to throw suspicion on my client. I think we can all see this thread is very questionable evidence."
+      ]
+     ]
+    },
+    "poison": {
+     "lines": [
+      [
+       "player",
+       "Can you tell the court anything about the poison used to kill Lord Sinclair?"
+      ],
+      [
+       "npc",
+       "No, not really. I didn't buy any."
+      ],
+      [
+       "player",
+       "Do you know who did?"
+      ],
+      [
+       "npc",
+       "No, I was upstairs cleaning when the salesman came by, so I didn't know until after he'd left that he'd come by."
+      ]
+     ]
+    },
+    "night": {
+     "lines": [
+      [
+       "player",
+       "Where did you last see Anna on that fateful night?"
+      ],
+      [
+       "npc",
+       "I was in the kitchen with Hobbes and Louisa, helping with dinner. They gave me Lord Sinclair's meal. I went to deliver it and I found him..."
+      ],
+      [
+       "player",
+       "What about on the way to the study? Did you see Anna?"
+      ],
+      [
+       "npc",
+       "No, I didn't pass Anna, I'm sure of that. I think I passed one of the other young Sinclairs, though. A man."
+      ],
+      [
+       "player",
+       "Really? So, you can't place Anna at the murder scene, but there was a man there? David, Bob or Frank?"
+      ],
+      [
+       "npc",
+       "I can't remember. I just remember it being a man."
+      ],
+      [
+       "player",
+       "Indeed. Well, if my client can't be placed at the murder scene, and there is evidence that a man was there, I think it casts a great deal of doubt on the case."
+      ]
+     ],
+     "result": "good",
+     "varbit": 3915
+    }
+   }
+  }
+ }
+}

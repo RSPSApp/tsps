@@ -162,6 +162,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * The feast's casting Aris stays the plain 11891, as live spawns it.
    */
   const FROZEN_ARIS = 4847;
+  // `ids`: the council's own forms only. The Lumbridge Guide in Lumbridge (306) and Sir Amik in Falador (4771) aren't frozen.
   const RESCUES = [
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf",
       // RFD-MountainDwarf tick 1301: the subquest's own scroll (hot cake model at 78,128); Aris speaks once it closes.
@@ -175,7 +176,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // RFD-PiratePete tick 1843: the diving backpack (7535) at zoom 400 and 78,128; Aris speaks at 1850, once it closes.
       scroll: { title: "You have freed Pirate Pete!", model: ItemIdentifiers.DIVING_APPARATUS, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Fishing XP", "1,000 Smithing XP", "1,000 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
-    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide",
+    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide",
       // RFD-LumbridgeGuide tick 2403: the cake at zoom 400, opened on the hand-in; Aris speaks once it closes (2407).
       scroll: { title: "You have freed the Lumbridge Guide!", model: ItemIdentifiers.CAKE_OF_GUIDANCE, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "2,500 Cooking XP", "2,500 Magic XP", "Increased Culinaromancer's", "Chest Access"] } },
@@ -187,7 +188,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // RFD-SkrachUglogwee tick 1868.
       scroll: { title: "You have freed Skrach 'Bone Crusher' Uglogwee!", model: ItemIdentifiers.COOKED_JUBBLY, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "1,500 Cooking XP", "1,500 Woodcutting XP", "1,500 Ranged XP", "1,500 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
-    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze",
+    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze",
       // RFD-SirAmikVarze tick 3145: the Evil Chicken's egg at zoom 400, opened on the hand-in; Aris speaks once it closes (3149).
       scroll: { title: "You have freed Sir Amik Varze!", model: ItemIdentifiers.EVIL_CHICKENS_EGG, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "4,000 Cooking XP", "4,000 Hitpoints XP", "Increased Culinaromancer's", "Chest Access"] } },
@@ -206,6 +207,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
     [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
   ]);
+  // A freed guest leaves an empty chair where they sat, on the tile and facing of their loc (loc_add of 12318, and 12319
+  // for Skrach, in the eight rescue recordings, on the hand-in and each entry). The generals leave one between them: they
+  // hold up the chair they fight over (12335), which live swaps for an empty one (RFD-GoblinGenerals tick 1430).
+  const EMPTY_CHAIR = ObjectIdentifiers.CHAIR_55; // empty_chair
+  const EMPTY_CHAIR_OGRE = ObjectIdentifiers.CHAIR_56; // empty_chair_ogre
+  const GENERALS_CHAIR = 12335; // hundred_goblin_chair, no display name so no ObjectIdentifiers entry
+  const GENERALS_FLAG = 2;
 
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
@@ -296,6 +304,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
   const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
+  const { refuseTelegrab } = require("../../items/NoTelegrab");
   const { died } = require("../../world/Landing");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   // RFD-KingAwowogei ticks 4532-4632: the scene after the last council member is freed.
@@ -973,7 +982,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
+    // The room's own empty chair, by the Culinaromancer, and the generals' stand only in the frozen copy.
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys(),
+      GENERALS_CHAIR, EMPTY_CHAIR]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -986,9 +997,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     return frozenRoomLayout = layout;
   }
-  function showFrozenRoom(player) {
+  /** What a loc of the frozen room is for this player: itself, a freed guest's empty chair, or nothing. */
+  function frozenRoomLoc(player, loc) {
+    const flag = loc.id === GENERALS_CHAIR ? GENERALS_FLAG : COUNCIL_LOC_FLAGS.get(loc.id) ?? 0;
+    if (!hasFlag(player, flag) && !(flag && quest.isComplete(player))) return loc;
+    // The two generals go; the chair between them is the one that stays.
+    if (flag === GENERALS_FLAG && loc.id !== GENERALS_CHAIR) return null;
+    return { ...loc, id: loc.id === ObjectIdentifiers.SKRACH_UGLOGWEE_2 ? EMPTY_CHAIR_OGRE : EMPTY_CHAIR };
+  }
+  function emptyChairs(player) {
+    return frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc))
+      .filter((loc) => loc?.id === EMPTY_CHAIR || loc?.id === EMPTY_CHAIR_OGRE);
+  }
+  function showFrozenRoom(player, wanted = frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc)).filter(Boolean)) {
     const { GameObject, Location, ObjectManager } = api.core;
-    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
     const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
     const current = previous.filter(object => {
       if (wanted.some(({ id, x, y, z }) => object.getId() === id
@@ -1013,7 +1035,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (AllFreed.get(player)) return;
     if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
       || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)) {
-      hideFrozenRoom(player);
+      // Ours: the large doors still lead here after the quest. Nobody is frozen then, but the map's own chair for the
+      // feast's squabbling generals (100_goblin_vibrating_chair) would hang in the air, so the empty ones stay.
+      if (quest.isComplete(player) && inZone(player, DINING_DIMENSION)) showFrozenRoom(player, emptyChairs(player));
+      else hideFrozenRoom(player);
       return;
     }
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
@@ -1585,12 +1610,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takePirateRock(event) {
     const { player, groundItem, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.ROCK_7 || !inZone(player, UNDERWATER_ZONE)) return;
+    if (event.casting && pirateRocks(player) < 5) return;
     event.handled = true;
     if (pirateRocks(player) >= 5) {
       player.sendMessage("You have enough rocks to stand on the sea bed if you need to.");
       return;
     }
-    player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+    if (event.source !== "telegrab") player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
     player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
     PirateBoat.later(player, 2, () => {
       const { ItemOnGroundManager, World } = api.core;
@@ -2452,7 +2478,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // With one left Aris says "one council member" (RFD-SirAmikVarze tick 3149).
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
-    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+    // The last rescue, whoever it is: nobody is left to count, and Aris restarts time (as finishAroundScroll does).
+    const finish = left === 0 ? () => startAllFreed(player) : () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);
@@ -3213,7 +3240,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takeDwarfCake(event) {
     const { player, groundItem } = event;
     // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
-    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
+    // Wiki (Dwarven rock cake): Telekinetic Grab brings a hot one as gloves do.
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || event.source === "telegrab") return;
     const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
     const gloved = hands != null && hands >= 0;
     if (gloved && !hasSpace(player)) return;
@@ -4686,11 +4714,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return request.claimed === true;
   }
 
+  /** The council members freed: the subquests the chest's stock and its weapons count (Wiki: Culinaromancer's Chest). */
+  const rescueCount = (player) => (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
+
+  /** "recipe-for-disaster:subquests" { player, count }: 0 to 8; a finished quest means every rescue. */
+  function answerSubquests(request) {
+    if (request?.player) request.count = quest.isComplete(request.player) ? 8 : rescueCount(request.player);
+  }
+
   function chestShopName(player, food) {
     const variants = food ? CHEST_FOOD_VARIANTS : CHEST_ITEM_VARIANTS;
     if (quest.isComplete(player)) return `${CHEST_SHOP} (${variants[chestDiscount(player) ? 1 : 0]})`;
-    const rescued = (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
-    return `${CHEST_SHOP} (${variants[rescued + 2]})`;
+    return `${CHEST_SHOP} (${variants[rescueCount(player) + 2]})`;
   }
 
   // Apply the canonical full-stock coefficients before rounding. Stock-dependent
@@ -4946,6 +4981,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       for (const npc of COUNCIL_BY_PLAYER.get(player) ?? []) api.removeNpc(npc);
       COUNCIL_BY_PLAYER.delete(player);
+      // A window opened over the scroll (Equipment stats) would cover the whole scene; `hold` below puts the chat back.
+      sender.sendInterfaceRemoval();
       const scene = AllFreed.open(player, "recipe-for-disaster-all-freed", [[1855, 1870, 5338, 5358, 0]]);
       scene.finished = false;
       AllFreed.controls(player, true, true);
@@ -4992,7 +5029,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         aris = AllFreed.actor(scene, NpcIdentifiers.ARIS_3, [1865, 5344, 0], [1864, 5343]);
         culinaromancer = AllFreed.actor(scene, NpcIdentifiers.CULINAROMANCER, [FEAST_HEAD[0], FEAST_HEAD[1], 0], [1863, 5342]);
         allFreedAnim(culinaromancer, 3364);
-        AllFreed.loc(scene, { id: ObjectIdentifiers.CHAIR_56, x: 1863, y: 5352 }, 0);
+        // Every guest's empty chair, as live places them for this half too (RFD-KingAwowogei ticks 4535 and 4569).
+        for (const chair of emptyChairs(player)) AllFreed.loc(scene, chair, 0);
         sender.sendCameraReset();
       });
       at(38, () => allFreedCamera(player, [1863, 5345, 300], [1863, 5341, 300], 232));
@@ -5567,6 +5605,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("recipe-for-disaster:subquests", answerSubquests);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);
@@ -5669,7 +5708,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Iwazaru", { "Talk-to": handleWiseMonkey });
   api.onObjectInteraction(handlePirateObjects);
   api.onObjectInteraction(handlePirateAnchor);
-  api.onGroundItemPickup(takePirateRock);
+  api.onGroundItemPickup(takePirateRock, { atCast: true });
+  refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);

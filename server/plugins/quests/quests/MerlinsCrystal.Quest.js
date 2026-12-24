@@ -382,10 +382,12 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   }
 
   /** After the quest the knights' own pages: after King's Ransom that quest's lines where they have them. */
+  const KINGS_RANSOM_ARTHUR_FREED = 80;
   function knightAfterQuest(slug, player) {
     const page = KNIGHT_PAGES[slug];
     const kingsRansom = getRegisteredQuests().findLast((entry) => entry.key === "kings_ransom");
-    if (kingsRansom?.isComplete(player)) {
+    // Home again once King Arthur is free, before the player has reported to him (local 1003265).
+    if ((kingsRansom?.getStage(player) ?? 0) >= KINGS_RANSOM_ARTHUR_FREED) {
       for (const variant of ["standard-dialogue-after-completing-king-s-ransom", "after-king-s-ransom"]) {
         if (variantExists(page, variant)) return { page, variant };
       }

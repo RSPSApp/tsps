@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: Argento's death and Glouphrie's banishment in Hazelmere's story are played as scenes, with the cast, the tree's forms, camera, overlays, jingles and ticks four public rsprox.com recordings show, in place of chatbox text. Verified by server/tests/eyes-of-glouphrie-banishment.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/eyesofglouphrie/Banishment.EyesOfGlouphrie.js",
+    "server/plugins/quests/eyesofglouphrie/Stage.EyesOfGlouphrie.js",
+    "server/plugins/quests/eyesofglouphrie/Story.EyesOfGlouphrie.js",
+    "server/tests/eyes-of-glouphrie-banishment.test.cjs"
+  ]
+}

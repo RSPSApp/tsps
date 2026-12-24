@@ -92,6 +92,28 @@ Other sources (sink, gold sink, pump and drain, pump and tub) are not captured: 
   https://youtu.be/vC6WvpjA9UM). Ours: a click on the tick between a scoop and its bucket keeps that
   bucket's tick, so clicking every tick is also one bucket per two ticks.
 
+## Charcoal furnaces
+
+`farming/Charcoal.Farming.js`: the two furnaces on Hosidius' beach (locs 14837 and 14838) make juniper charcoal. From the Wiki
+([Charcoal furnace](https://oldschool.runescape.wiki/w/Charcoal_furnace?oldid=15201190)): up to 60 juniper logs, 600 coins for Smoggy
+and a tinderbox to light them, 50 charcoal a log. A burn starts at 1% and gains 1% on each of the player's 10-minute farming ticks,
+the allotments' clock and speed, so 99 ticks, online or not. A world or league that speeds up crops speeds it up too.
+
+- **State:** the persisted attribute `charcoal-furnaces` holds `{ logs }` a filled furnace, plus `percent`, `nextAt` and `period` while it
+  burns, plus `percent` 100 when it is done.
+- **Varbits:** the furnaces draw on 4771 and 4772 (`farming_transmit_a`, `_b`), as many patches do. 0 is empty, 1 filled, 2 to 101 burning
+  and 102 to 127 done (cache multiloc table), so a burn's value is taken to be its percentage plus 2, and 2
+  itself (0%) is never shown. The Hosidius allotments are within 64 tiles, so
+  `syncNearby` looks the furnaces up with the patches and shows the nearest user of each varbit.
+- **Words:** no recording shows a furnace. Check, and a use that cannot work, show the Wiki's examine of the state; Smoggy's fee line is
+  his transcript's; his Astral Contact answer with nothing in the burners is recording 1698's.
+- **Start:** the Wiki page says a burn starts at 1%; a player on its talk page read 0% right after lighting one. This follows the page.
+- **Ours:** the log count or percentage after the examine, one use putting in every log that fits, the fee taken when the furnace is lit
+  and without asking, no animation, sound or XP, and Smoggy's answers to an Astral Contact while
+  something burns or is done (the Check text) or lies unlit (his recorded line).
+
+`node --test tests/charcoal-dynamite.test.cjs`.
+
 ## Bottomless compost bucket (rsprox captures, local recordings 1001537, 1001562, 1001663, 1001664, 1001928)
 
 - **Pour** on a patch: seq 8197 (`farming_pour_water_bottomlessbucket`) and sound 2427 at once; two ticks

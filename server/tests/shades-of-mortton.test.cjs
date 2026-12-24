@@ -119,7 +119,7 @@ test("the hillside's wooden doors: refused without a key; with one, \"You use yo
   const door = loc('shadelairentrancel', 3485, 3320);
   const p = fakePlayer();
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
-  assert.ok(p.messages.includes('You need a key to open this door.'));
+  assert.ok(p.messages.includes('The door seems locked. Perhaps you need a key.'));
   p.inventory.add(new core.Item(key('bronze', 'bloodred'), 1));
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
   assert.ok(p.messages.includes('You use your Shade key to unlock the door.'));
@@ -1009,6 +1009,7 @@ describe('native Shade Catacombs exit', () => {
     const f = actor(t);
     await open(f);
     assert.deepEqual(position(f), OUTSIDE);
+    assert.ok(f.messages.some(({ text }) => text === 'You make your way back out of the Shade tombs.'));
   });
 
   for (const [x, toX] of [[3482, 3481], [3504, 3505]]) {

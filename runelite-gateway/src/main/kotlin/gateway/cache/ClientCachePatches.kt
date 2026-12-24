@@ -67,6 +67,14 @@ object ClientCachePatches {
 
     private const val FOOTPRINT_OPCODE = 126
 
+    /**
+     * Room for the varps that archived varbits are kept in ([ArchivedDefinitions]). The client sizes its
+     * varps by the last varp file, and one that loaded the cache before an event was turned on would
+     * throw on the event's varps. An empty definition past them all gives every client the room.
+     */
+    private val varpRoom =
+        FilePatch(EnumTypes.CONFIG_ARCHIVE, VarTypes.VARP_GROUP, VarTypes.VARP_ROOM - 1) { it ?: byteArrayOf(0) }
+
     /** Every world's patches; a league world's content data comes on top ([ServedCache]). */
-    val ALL: List<FilePatch> = listOf(groupingWorlds, spellQuestBypass) + beltOreFootprints
+    val ALL: List<FilePatch> = listOf(groupingWorlds, spellQuestBypass, varpRoom) + beltOreFootprints
 }

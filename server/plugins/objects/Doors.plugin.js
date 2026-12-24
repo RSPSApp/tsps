@@ -1429,6 +1429,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The house north of Varrock's Zamorakian chapel (vmq1_bandit_door 50048, east edge), rsprox_transcripts
+    // 232/03218.txt ticks 1664-1668 (in) and 1765-1767 (out), 226/01629.txt ticks 69-73 and 74-76: Open plays sound 62,
+    // puts inviswall 38848 on the doorway and vmq1_bandit_door_open (50049) on the tile inside, the player steps across
+    // and the door is back two ticks later. Going in, the player waits on the doorstep for two ticks after the sound.
+    // Children of the Sun's eavesdrop runs before this (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_695, 3259, 3400, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3259, 3400, 0, 2],
+        [core.CacheDefinitions.getLocId("vmq1_bandit_door_open"), 3260, 3400, 0, 3],
+      ],
+      crossX: 3260,
+      walkOver: true,
+      crossDelay: (from) => (from.getX() < 3260 ? 2 : 0),
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Temple of Ikov's trap-lever door (ikov_trapleverdoor 92), rsprox_transcripts/242/912156.txt ticks 1764-1768,
     // 1885-1893 and 2014-2019: Open puts inviswall 38848 on the doorway and inactiveposhdoor (1542) on the tile
     // north, sound 62, the player steps across (either way) and the door is back two ticks later. TempleOfIkov
@@ -3508,11 +3525,12 @@ function holdStandStepInput(event) {
 
 /**
  * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
- * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
- * opener who is not on it when the hold ends leaves the gate shut.
+ * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there. An
+ * opener who is not on that tile, or without one not where the hold began, when it ends (a teleport) leaves the gate shut.
  */
 function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
+  const heldAt = stand ?? player.getLocation().clone();
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
   const stepping = stand != null && !player.getLocation().equals(stand);
@@ -3539,7 +3557,7 @@ function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) 
     if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
     // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
     if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
-    if (stand && !player.getLocation().equals(stand)) return;
+    if (!player.getLocation().equals(heldAt)) return;
     open();
   };
   core.TaskManager.submit(hold);

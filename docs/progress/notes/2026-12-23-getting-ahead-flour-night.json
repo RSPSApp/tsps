@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: the flour's sound and the night's box, minimap and waking place follow the public recordings listed in docs/quests/getting-ahead/README.md (for example rsprox.com d0223739d69a4713837459ba56e6bf40 t8454-8477). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-flour-night.test.cjs"
+  ]
+}

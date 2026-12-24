@@ -2,6 +2,8 @@ import type { ArchiveFile } from "../../cache/ArchiveFile";
 import type { CacheSystem } from "../../cache/CacheSystem";
 import { ConfigType } from "../../cache/ConfigType";
 import { IndexType } from "../../cache/IndexType";
+import { ByteBuffer } from "../../io/ByteBuffer";
+import type { ArchivedDefinitionRegistry } from "../ArchivedDefinitionRegistry";
 import type { DbRow } from "./DbRow";
 import { loadDbRow } from "./DbRowLoader";
 import type { DbTableDefinition } from "./DbTableDefinition";
@@ -11,10 +13,18 @@ export class DbRepository {
     private tables?: Map<number, DbTableDefinition>;
     private rowsByTable?: Map<number, DbRow[]>;
 
-    constructor(private readonly cacheSystem: CacheSystem) {}
+    private archivedRows?: ArchivedDefinitionRegistry;
+
+    /** `getArchivedRows` answers with the bundles that carry DB rows, as one object per state of them. */
+    constructor(
+        private readonly cacheSystem: CacheSystem,
+        private readonly getArchivedRows?: () => ArchivedDefinitionRegistry | undefined,
+    ) {}
 
     private ensureLoaded() {
-        if (this.tables && this.rowsByTable) return;
+        const archived = this.getArchivedRows?.();
+        if (this.tables && this.rowsByTable && archived === this.archivedRows) return;
+        this.archivedRows = archived;
 
         const tables = new Map<number, DbTableDefinition>();
         const rowsByTable = new Map<number, DbRow[]>();
@@ -33,6 +43,7 @@ export class DbRepository {
             const dbRowArchive = configs.getArchive(ConfigType.OSRS.dbRow);
             if (dbRowArchive) {
                 for (const file of dbRowArchive.files as ArchiveFile[]) {
+                    if (archived?.getFile("dbrow", file.id)) continue;
                     const buffer = file.getDataAsBuffer();
                     const row = loadDbRow(file.id, buffer);
                     if (row.tableId >= 0) {
@@ -41,6 +52,13 @@ export class DbRepository {
                         rowsByTable.set(row.tableId, list);
                     }
                 }
+            }
+            for (const id of archived?.fileIds("dbrow") ?? []) {
+                const row = loadDbRow(id, new ByteBuffer(archived!.getFile("dbrow", id)!));
+                if (row.tableId < 0) continue;
+                const list = rowsByTable.get(row.tableId) ?? [];
+                list.push(row);
+                rowsByTable.set(row.tableId, list);
             }
         } catch (err) {
             console.error("DbRepository: failed to load", err);

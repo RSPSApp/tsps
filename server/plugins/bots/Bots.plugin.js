@@ -121,6 +121,8 @@ module.exports = {
     api.onCustomEvent("sdk:collect-scripts", ScriptFiles.register);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
+    api.onCustomEvent("player:can-answer", Spawn.answerForBot);
+    api.onCustomEvent("revenant-caves:counts-as-pvp", Spawn.keepBotGrave);
     api.onCustomEvent("sdk:run-started", Host.noteRun);
   },
 };

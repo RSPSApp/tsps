@@ -2491,7 +2491,6 @@ test("all three Taverley Dungeon caves crawl into the Key Master's hall with the
 
 test("one-way captures and a quest's own staircase are skipped, so no entry strands a player", () => {
   const skipped = [
-    ["brimhaven_slayer_dragon_tunnel", "Crevice", /Slayer-only/],
     ["viking_warrior_ladder", "Ladder", /strand/],
     ["ardougne_prison_entry", "Staircase", /Song of the Elves/],
   ];
@@ -2499,6 +2498,11 @@ test("one-way captures and a quest's own staircase are skipped, so no entry stra
     assert.match(choose(captured({ name }), nothing, display, decisions).reason, why, name);
     assert.equal(data.locs.some((loc) => loc.name === name), false, `${name} has no entry`);
   }
+  // The metal dragons' crevice is captured one way too; its entries were added by hand, both ways, with its guard.
+  const crevice = "brimhaven_slayer_dragon_tunnel";
+  assert.match(choose(captured({ name: crevice }), nothing, "Crevice", decisions).reason, /by hand both ways/);
+  assert.deepEqual(data.locs.filter((loc) => loc.name === crevice).map((loc) => [loc.x, loc.to]),
+    [[2685, [2697, 9436, 0]], [2696, [2684, 9436, 0]]]);
 });
 
 test("a dialogue decided for one option doesn't ask on the loc's other options", () => {

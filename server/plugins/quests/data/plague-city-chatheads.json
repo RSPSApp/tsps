@@ -1,0 +1,119 @@
+{
+  "Alrena": {
+    "I'll make a spare mask for you in case you lose that one. I'll hide it in the cupboard in case the mourners come looking.": 590,
+    "There we go, all done. While in West Ardougne you must wear this at all times, or you could catch the plague.": 590,
+    "Yes he told me. I've begun making your special gas mask, but I need some dwellberries to finish it.": 589
+  },
+  "Bravek": {
+    "Hmmm let me think... Ouch! Thinking isn't clever. Ah here, she did scribble it down for me.": 576,
+    "Hmmm, well I guess they're not taking the issue of a kidnapping seriously enough. They do go a bit far sometimes.": 577,
+    "I can't possibly speak to you with my head spinning like this... I went a bit heavy on the drink again last night. Curse my herbalist, she made the best hang over cures. Darn inconvenient of her catching the plague.": 578,
+    "I suppose they can come in then. If they keep it short.": 575,
+    "I've heard of Elena, she has helped us a lot... Okay, I'll give you this warrant to enter the house.": 589,
+    "My head hurts! I'll speak to you another day...": 575,
+    "Ooh that's much better! Thanks, that's the clearest my head has felt in a month. Ah now, what was it you wanted me to do for you?": 569,
+    "Uurgh! My head still hurts too much to think straight. Oh for one of Trudi's hangover cures!": 576,
+    "Well the mourners deal with that sort of thing...": 588
+  },
+  "Clerk": {
+    "Hello, welcome to the Civic Office of West Ardougne. How can I help you?": 589,
+    "I'll see what I can do I suppose.": 588,
+    "Mr Bravek, there's [a man/a lady/someone] here who really needs to speak to you.": 589,
+    "Rather you than me! The mourners normally deal with that stuff, you should speak to them. Their headquarters are right near the city gate.": 590
+  },
+  "Edmond": {
+    "Alright, let's get to it...": 588,
+    "Elena's a missionary and a healer. Three weeks ago she managed to cross the wall into West Ardougne. No one's allowed to cross the wall in case they spread the plague.": 612,
+    "Good stuff, now for the digging. Beneath us are the Ardougne sewers. I've done some research, and I reckon you can use them to enter West Ardougne.": 590,
+    "I've already tried digging down to them but the soil is rock hard. You'll need to pour on several buckets of water to soften it up. I reckon four buckets should do it.": 591,
+    "I've got to find my daughter. I pray that she is still alive...": 611,
+    "If you're going into West Ardougne you'll need protection from the plague. My wife made a special gas mask for Elena with dwellberries rubbed into it.": 590,
+    "Not that long ago, West Ardougne was hit by a deadly plague. They had the wall built to try and keep it contained. No one is allowed to enter the city now apart from the mourners.": 613,
+    "Now I'd recommend you go and see Elena. She'll want to thank you herself. She lives in the house opposite ours.": 569,
+    "Once you're in the city look for a man called Jethick. He's an old friend of the family. Hopefully he can help you.": 590,
+    "Really, would you? I've been working on a plan to get into West Ardougne, but I'm too old and tired to carry it through. But you on the other hand, you should have no problem.": 578,
+    "Sorry, I can't stop to talk...": 610,
+    "Thank you, thank you! Elena beat you back by minutes. Now I said I'd give you a reward. What can I give you as a reward I wonder? Here take this magic scroll, I have little use for it but it may help you.": 570,
+    "The foresters keep a close eye on it, but there is a back way in.": 589,
+    "The only place I know of is McGrubor's Wood, just west of Seers' Village. The berries are bright blue so they're easy to spot.": 590,
+    "They help to repel the plague apparently. We need some more though...": 589,
+    "They say the plague is a horrible way to go... That's why Elena felt she had to go help. She said she'd be gone for a few days but we've heard nothing since.": 612
+  },
+  "Elena": {
+    "Go and see my father, I'll make sure he adequately rewards you. Now I'd better leave while I still can.": 589,
+    "Thank you, being kidnapped was so inconvenient. I was on my way back to East Ardougne with some samples, I want to see if I can diagnose a cure for this plague.": 590
+  },
+  "Jethick": {
+    "Ah yes. She came over here to help the plague victims. I think she is staying over with the Rehnison family.": 589,
+    "All you'll find here now are the dead and the dying. Even our own king has abandoned us.": 589,
+    "Anyway, you clearly didn't come here to talk about kings. So tell me, what brings you to West Ardougne?": 555,
+    "East Ardougnian women are easier to find in East Ardougne. Not many would come to West Ardougne to find one. Although the name is familiar, what does she look like?": 578,
+    "Hello, I don't recognise you. We don't get many newcomers around here.": 589,
+    "I don't suppose you could run me a little errand while you're over there? I borrowed this book from them, can you return it?": 590,
+    "The king didn't care though. He just left on another expedition to the west. He hasn't been seen since. He left the city warder Bravek in charge but he's no better.": 617,
+    "The plague first started when he came back from one of these expeditions. More than a few suspect that some of his men caught it out there and brought it back with them.": 617,
+    "The plague of course. Not many people want to come to a place like this and the few that do normally get stopped by the mourners.": 590,
+    "They live in the small timbered building at the far north side of town. I've not seen her around here in a while, mind.": 590,
+    "Well he's always been a bit of an explorer. He's led multiple expeditions into the uncharted lands to the west.": 615,
+    "Yes, King Tyras of West Ardougne. He's the brother of King Lathas, the ruler of East Ardougne.": 589
+  },
+  "Martha Rehnison": {
+    "My daughter Milli was playing near the west wall when she saw some shadowy figures jump out and grab her. Milli is upstairs if you wish to speak to her.": -1,
+    "Yes she was staying here, but slightly over a week ago she was getting ready to go back. However she never managed to leave.": 612
+  },
+  "Milli Rehnison": {
+    "*sniff* Yes I was near the south east corner when I saw Elena walking by. I was about to run to greet her when some men jumped out. They shoved a sack over her head and dragged her into a building.": 613,
+    "It was the boarded up building with no windows in the south east corner of West Ardougne.": 611
+  },
+  "Mourner": {
+    "I wouldn't get your hopes up though.": 588,
+    "I'd stand away from there. That black cross means that house has been touched by the plague.": 589,
+    "That's irrelevant. You don't have clearance to go in there.": 589,
+    "This is highly irregular. Please wait...": 575,
+    "Well you'd need to apply to the head mourner, or I suppose Bravek the city warder.": 589
+  },
+  "Ted Rehnison": {
+    "Go away. We don't want any.": 614,
+    "My daughter Milli was playing near the west wall when she saw some shadowy figures jump out and grab her. Milli is upstairs if you wish to speak to her.": -1,
+    "Oh... Why didn't you say, come in then.": 588,
+    "Thanks, I've been missing that.": 567,
+    "Yes she was staying here, but slightly over a week ago she was getting ready to go back. However she never managed to leave.": 612
+  },
+  "player": {
+    "Alright, thanks I will.": 588,
+    "Do you know what's in the cure?": 554,
+    "Hello old man.": 567,
+    "Hello, Edmond has asked me to help find your daughter.": 589,
+    "Hello. Your parents say you saw what happened to Elena...": 589,
+    "Hi Edmond, I've got the gas mask now.": 567,
+    "Hi, I hear a woman called Elena is staying here.": 567,
+    "Hi, you're free to go! Your kidnappers don't seem to be about right now.": 568,
+    "How come?": 554,
+    "How do I get clearance?": 554,
+    "I fear not a mere plague.": 588,
+    "I have a warrant from Bravek to enter here.": 588,
+    "I need permission to enter a plague house.": 588,
+    "I need to rescue a kidnap victim called Elena. She's being held in a plague house, I need permission to enter.": 590,
+    "I'm a friend of Jethick's, I have come to return a book he borrowed.": 589,
+    "I'm looking for a woman from East Ardougne called Elena.": 568,
+    "I've tied a rope to the grill over there, will you help me pull it off?": 589,
+    "Maybe I could help find her?": 554,
+    "Okay, I'll go and get some.": 588,
+    "Plague?": 554,
+    "So where is the king?": 554,
+    "They say I'm not properly equipped to go in the house, though I do have a very effective gas mask.": 615,
+    "They won't listen to me!": 614,
+    "This is really important though!": 614,
+    "This is urgent though! Someone's been kidnapped!": 614,
+    "Try this.": 588,
+    "Well you can leave via the manhole in the middle of the city.": 589,
+    "What's happened to her?": 554,
+    "Where can I find these dwellberries?": 554,
+    "Where should I start?": 554,
+    "Which building?": 554,
+    "Why, what's wrong?": 554,
+    "Yes I've got some here.": 567,
+    "Yes, I'll return it for you.": 567,
+    "Your king?": 554
+  }
+}

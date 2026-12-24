@@ -578,7 +578,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     });
     later(run, 12, () => player.getPacketSender().sendCameraReset());
     later(run, 13, () => {
-      player.performAnimation(new Animation(SEQ.pickup));
+      if (event.source !== "telegrab") player.performAnimation(new Animation(SEQ.pickup));
       sound(player, SOUND.pickup);
       player.getInventory().add(new Item(DIARY, 1));
       Scenes.controls(player, false);

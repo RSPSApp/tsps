@@ -58,8 +58,12 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 - **`slayer-masters.json`:** each master's names, requirements and points per task (Wiki, Slayer
   Master), the streak multipliers, the NPCs of the Boss task's bosses, and the sub-tasks whose
-  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), and the quests
-  each task needs (Wiki, Slayer task).
+  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), the monsters the
+  Wiki lists for a task but the cache gives another one, or none (the revenants and the death wing for Ghosts,
+  zogres, skogres and mogres for Ogres, frenzied ice trolls for Trolls, and the skeleton hellhounds
+  of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds), and the quests each task
+  needs (Wiki, Slayer task). An entry is a name, or an NPC id where a monster that doesn't count
+  shares the name: the Nightmare Zone's Skeleton Hellhound (6387) gives nothing.
 - **Diary points:** a master's `diaryPoints` replace its points per task once that diary tier is
   complete (asked with `diary:is-complete`): Nieve and Steve give 15 with the elite Western
   Provinces Diary, Konar 20 with the elite Kourend & Kebos Diary. The streak milestones multiply
@@ -749,7 +753,7 @@ end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills arra
 which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
 call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
 and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
-the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+the way the task system attributes a kill: the NPC's param 50, or the task's listed monsters in
 `slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
 carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
 filter splits a row where live splits one task into several (Basilisk knights out of

@@ -592,6 +592,8 @@ function onAction(event) {
       return;
     }
     const done = runScripted(player, scripted);
+    // "dialogue:sold" { player, npcId, seller }: an item paid for in a talk (Miscellania's approval listens).
+    if (done && scripted.pay && scripted.give) pluginApi.emitCustomEvent?.("dialogue:sold", { player, npcId: event.npcId, seller: page });
     if (step.type === "action" || step.type === "unavailable") event.handled = true;
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.

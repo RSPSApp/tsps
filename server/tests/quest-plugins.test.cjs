@@ -3119,6 +3119,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   let openedInterface = 0;
   let removedInterface = false;
   const slots = new Map();
+  const flags = [];
   api.getItemOnGroundManager = () => ({
     getGroundItem: () => null,
     registerLocation: (_player, item, location) => ground.push({ item, location }),
@@ -3142,6 +3143,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => slots.set(id, value),
       sendInterface: id => { openedInterface = id; },
+      sendInterfaceFlagsRange: (...args) => { flags.push(args); },
       sendInterfaceRemoval: () => { removedInterface = true; },
     }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
@@ -3181,10 +3183,28 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   const widget = handlers.custom.get('player:widget-action').find(handler => handler.name === 'handleCastleBookWidgetAction');
   assert.ok(widget);
   const varbits = [15550, 15551, 15552, 15553, 15554, 15555, 15556, 15557];
+  // The books only have a Drag option, so the client can only send IF_BUTTOND, and only once the
+  // server has allowed it (rsprox 4288: IF_SETEVENTS_V2 962:5 slots 0-7 0x120000, then the drags).
+  const books = (962 << 16) | 5;
+  assert.deepEqual(flags.at(-1), [books, 0, 7, 0x120000, 1], 'the eight books can be dragged onto each other');
+  const drag = (sourceSlot, targetSlot, targetWidgetId = books) => {
+    const event = { player, packet: { type: 'widget_drag', sourceWidgetId: books, sourceSlot, sourceItemId: -1,
+      targetWidgetId, targetSlot, targetItemId: -1 }, handled: false };
+    widget(event);
+    return event;
+  };
+  const start = varbits.map(id => slots.get(id));
+  assert.equal(drag(3, 0).handled, true);
+  assert.deepEqual(varbits.map(id => slots.get(id)), [start[3], start[1], start[2], start[0], ...start.slice(4)],
+    'a dragged book swaps places with the one it lands on (rsprox 4288, tick 11343)');
+  drag(3, 0);
+  drag(0, 9);
+  drag(0, 1, (962 << 16) | 6);
+  assert.deepEqual(varbits.map(id => slots.get(id)), start, 'a drop beside the books moves nothing');
   for (let index = 0; index < 8; index++) {
     if (slots.get(varbits[index]) === index + 1) continue;
     const other = varbits.findIndex(id => slots.get(id) === index + 1);
-    for (const slot of [index, other]) widget({ player, packet: { type: 'widget_action', groupId: 962, slot }, handled: false });
+    drag(other, index);
   }
   assert.deepEqual(varbits.map(id => slots.get(id)), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(slots.get(15525), 2, 'the cache varbit reveals the solved bookcase and passage');
@@ -3346,10 +3366,11 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
+  const messages = [];
   const player = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getUsername: () => 'newmoon', getDisplayName: () => 'newmoon', getPrivateArea: () => null,
-    sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
+    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3378,8 +3399,9 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     assert.ok(index >= 0, `the prompt offers ${option}`);
     prompt.options[index + 1]();
   };
-  const useOn = (itemId, id, x, y) => {
-    const event = { player, itemId, objectId: id, definition: { id }, location: { x, y, z: 0 }, handled: false };
+  // `definition` is what the player sees of the loc: a statue without a weapon shows as 61746 (UseItemPacketListener).
+  const useOn = (itemId, id, x, y, seen = id) => {
+    const event = { player, itemId, objectId: id, definition: { id: seen }, location: { x, y, z: 0 }, handled: false };
     onObject(event);
     assert.equal(event.handled, true, `item ${itemId} on Castle object ${id} was handled`);
   };
@@ -3439,10 +3461,16 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   prompt.options[7](); // battleaxe
   click(61741, 2579, 7382);
   prompt.options[5](); // second mace, as in the captured armoury puzzle
-  useOn(33759, 61743, 2577, 7380);
-  useOn(33760, 61744, 2569, 7386);
-  useOn(33760, 61745, 2569, 7380);
-  useOn(33757, 61742, 2565, 7386);
+  useOn(33759, 61743, 2577, 7380, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a battleaxe.');
+  useOn(33760, 61744, 2569, 7386, 61746);
+  assert.equal(items.get(33760), 1, 'the mace is on the statue');
+  useOn(33760, 61744, 2569, 7386, 61749);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.');
+  assert.equal(items.get(33760), 1, 'an armed statue takes no second mace');
+  useOn(33760, 61745, 2569, 7380, 61746);
+  useOn(33757, 61742, 2565, 7386, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a sword and hear a click come from the nearby chest as you do so.');
   assert.deepEqual([15545, 15546, 15547, 15548].map(id => varbits.get(id)), [1, 1, 1, 1],
     'the four cache varbits mark the correct mirrored weapons in place');
   click(61685, 2570, 7380);
@@ -12037,30 +12065,6 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.deepEqual(ferryRoutes, []);
 });
 
-test('Desert Treasure II shadow spells interrupt the private Leviathan encounter', () => {
-  const { api: base } = mockApi();
-  const custom = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onCustomEvent'
-      ? (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler])
-      : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
-  });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  const messages = [];
-  const attacker = { isPlayer: () => true, sendMessage: (message) => messages.push(message) };
-  const target = { __dt2Leviathan: true, getOwner: () => attacker };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.ok(target.__dt2LeviathanStunnedUntil > api.core.World.getProcessCycle());
-  assert.match(messages[0], /stuns the Leviathan/);
-  target.__dt2LeviathanEnraged = true;
-  target.__dt2LeviathanStunnedUntil = 0;
-  target.__dt2LeviathanPendingAttack = { style: 'magic', due: 10 };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.equal(target.__dt2LeviathanStunnedUntil, 0, 'enrage cannot be stunned');
-  assert.deepEqual(target.__dt2LeviathanPendingAttack, { style: 'magic', due: 10 });
-  assert.equal(messages.length, 1);
-});
-
 test('Desert Treasure II Leviathan uses the attackable quest cache variant and canonical stats', () => {
   const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
   const { NpcIdentifiers: N } = require('../dist/util/NpcIdentifiers');
@@ -12072,43 +12076,6 @@ test('Desert Treasure II Leviathan uses the attackable quest cache variant and c
   assert.equal(monster.hitpoints, cache.hitpoints);
   assert.equal(monster.defence_level, cache.defenceLevel);
   assert.equal(monster.combat_level, cache.combatLevel);
-});
-
-test('Desert Treasure II pathfinder grants only its owner perfect accuracy and the damage floor nearby', () => {
-  const { api: base, handlers } = mockApi();
-  const api = new Proxy(base, { get(target, prop) {
-    if (prop === 'core') return { ...target.core, DamageFormulas: { sourceMaxHit: () => 35 } };
-    return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
-  } });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  // The aura is the boss plugin's: two tiles round the 3x3 pathfinder's centre (its south-west tile +1).
-  let distance = 2, damage = 0, total = 0;
-  const player = { getLocation: () => ({ getX: () => 101 + distance, getY: () => 201 }) };
-  const boss = { __dt2Leviathan: true, __dt2LeviathanEnraged: true, getOwner: () => player,
-    __dt2LeviathanPathfinder: { isRegistered: () => true, getLocation: () => ({ getX: () => 100, getY: () => 200 }) } };
-  const roll = { attacker: player, target: boss, forceAccurate: false };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true);
-  const hit = { getAttacker: () => player, getCombatType: () => 0,
-    getHits: () => [{ getDamage: () => damage, setDamage: v => { damage = v; } }],
-    updateTotalDamage: () => { total = damage; } };
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(total, 7);
-  distance = 3; roll.forceAccurate = false; damage = 0;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(roll.forceAccurate, false); assert.equal(damage, 0);
-  distance = 2; roll.attacker = { getLocation: player.getLocation };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'another player cannot use the owner aura');
-  roll.attacker = player; distance = 8; boss.__dt2LeviathanEnraged = false;
-  player.getCombat = () => ({ getCastSpell: () => api.core.CombatSpells.SHADOW_BARRAGE });
-  roll.combatType = api.core.CombatType.MAGIC;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true, 'a normal shadow cast always stuns before enrage');
-  boss.__dt2LeviathanEnraged = true; roll.forceAccurate = false;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'shadow casting cannot bypass enrage immunity');
 });
 
 test('DT2 prison relog resumes only the saved clear tile at the matching earned progress', () => {
@@ -14812,50 +14779,6 @@ test("Mourning's End I publishes and restores the completed Arianwyn briefing", 
     restarted.after();
     assert.equal(restored.getPacketSender().getVarp(517), 3, 'the briefing can be completed again');
   }
-});
-
-test("Mourning's End I last teleport crystal charge becomes a saveable seed", (t) => {
-  const { api: base } = mockApi();
-  // The crystal teleports through TeleportHandler now; its own checks need a real player, so they pass here.
-  const moved = [];
-  t.mock.method(base.core.TeleportHandler, 'checkReqs', () => true);
-  t.mock.method(base.core.TeleportHandler, 'teleport', (_player, location, _type, _warn, onArrival) => {
-    moved.push([location.getX(), location.getY(), location.getZ()]);
-    onArrival?.();
-  });
-  const itemActions = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onItemAction'
-      ? (name, actions) => itemActions.set(name, actions)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/MourningsEndPartI.Quest')(api);
-  const items = new Map([[6102, 1]]);
-  const messages = [];
-  const inventory = {
-    getAmount: (id) => items.get(id) ?? 0,
-    deleteNumber(id, amount) {
-      const left = (items.get(id) ?? 0) - amount;
-      if (left > 0) items.set(id, left); else items.delete(id);
-      return true;
-    },
-    adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); return true; },
-  };
-  const player = {
-    getInventory: () => inventory,
-    moveTo: (location) => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: (message) => messages.push(message),
-  };
-  const event = { player, itemId: 6102, handled: false };
-  itemActions.get('Teleport crystal (1)').Lletya(event);
-  assert.equal(event.handled, true);
-  assert.equal(items.get(6102), undefined);
-  assert.equal(items.get(6103), 1);
-  assert.equal(items.has(undefined), false, 'a depleted crystal must not add an undefined item id');
-  assert.ok([...items.keys()].every(Number.isFinite));
-  assert.deepEqual(moved, [[2352, 3170, 0]]);
-  assert.equal(messages.length, 1);
-
 });
 
 

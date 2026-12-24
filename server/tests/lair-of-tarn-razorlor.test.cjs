@@ -333,6 +333,20 @@ test('the diary is refused to a full pack before anything changes, and the bookc
   assert.equal(inventory.getAmount(DIARY), 1, 'handed over after the bars');
 });
 
+test('Telekinetic Grab brings the diary after the same scene, without the reach for it', (t) => {
+  const { player, queued, dx, dy } = enterCopy(t, 2);
+  assert.equal(click(player, 15774, [3186 + dx, 4627 + dy, 0]), true);
+  runAll(queued);
+  const diary = api.core.World.getItems().find((item) => item.getItem().getId() === DIARY
+    && item.getPrivateArea() === player.getPrivateArea());
+  const tile = diary.getPosition();
+  const played = [];
+  t.mock.method(player, 'performAnimation', (animation) => { played.push(animation.getId()); });
+  PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, source: 'telegrab', handled: false });
+  for (let i = 0; i < 20 && player.getInventory().getAmount(DIARY) === 0; i++) runAll(queued);
+  assert.deepEqual([quest.getStage(player), player.getInventory().getAmount(DIARY), played], [3, 1, []]);
+});
+
 test('Mutant Tarn changes once: a second hit while he changes keeps him at 1 and says nothing', (t) => {
   const { player, queued } = enterCopy(t, 1);
   const mutant = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);

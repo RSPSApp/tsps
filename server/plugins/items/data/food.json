@@ -86,6 +86,7 @@
     {"name": "Egg potato", "heal": 16, "message": "You eat a baked potato with egg and tomato."},
     {"name": "Equa leaves", "heal": 1},
     {"name": "Fat snail meat", "heal": {"min": 7, "max": 9}},
+    {"name": "Festive chocchip crunchies", "heal": 0, "message": "You eat the festive choc chip crunchies. Yum!", "eatDelay": 0, "combo": true, "countsEaten": false},
     {"name": "Field ration", "heal": 10},
     {"name": "Fillets", "heal": 2, "message": "You eat the fillets.", "healMessage": "They heal some health."},
     {"name": "Fingers", "heal": 2},

@@ -6,7 +6,7 @@
  * ancient lamps. The main quest file keeps the shared state and calls in through the returned
  * functions.
  */
-const { died } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
@@ -251,6 +251,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p)) return true;
     blockMovement(p, true);
     sound(p, VAULT_DOOR_SOUND);
+    const stillComing = onTheWay(p);
     scene(p, "knockout", [
       [2, () => face(p, 1536)],
       [3, () => {
@@ -262,7 +263,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         new core.NpcDialogue(-1, KNOCKOUT_HEAD, "Pathetic.", "Mysterious Figure", KNOCKOUT_HEAD_ANIM).sendHeld(p);
         fade(p, FADE_OUT);
       }],
-      [8, () => imprison(p)],
+      [8, () => stillComing() && imprison(p)],
       [9, () => dt2.syncNativeProgress(p)],
       [16, () => {
         animate(p, WAKE_ANIM);
@@ -1226,6 +1227,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     // A death mid-scene ends it: its later steps would otherwise run on after the respawn.
     const playing = scenes.get(player);
     scenes.delete(player);
+    // The knockout dies with its lift: the screen opens and the player can move.
+    if (playing === "knockout") {
+      blockMovement(player, false);
+      closeFade(player);
+    }
     // The altar's chat outlives its scene steps (it opens on the last one), so the flag counts too.
     if (playing === "altar" || playing === "fight" || player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
       if (player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {

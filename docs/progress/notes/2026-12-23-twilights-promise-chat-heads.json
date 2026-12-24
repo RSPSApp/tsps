@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: 282 lines of the quest's page carry the chat animation live sends with each (rsprox.com 7c529e18b1744143a8164121b6fd38dc t240-2746, c01f812a6820446b8548e7fba08ddf07, f767aa458f0b47af80738e5efb4eedd6; rsprox.net 1695). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/twilights-promise-chatheads.json",
+    "server/tests/twilights-promise-chat-heads.test.cjs"
+  ]
+}

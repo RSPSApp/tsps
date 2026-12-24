@@ -46,6 +46,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const CHATHEADS = require("../data/twilights-promise-chatheads.json");
   const KNIGHT_SPEAKERS = require("../data/twilights-promise-knights.json").speakers;
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -873,6 +874,16 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function trimRegulusMenu(notice) {
     if (notice.npcId !== REGULUS_NPC_ID || stage(notice.player) < STAGE_COMPLETE) return;
     notice.options = notice.options.filter((option) => option.text !== TEOMAT_QUESTION);
+  }
+
+  /** The recorded chat head of a line on this quest's page; a line in no recording read keeps the default. */
+  function setRecordedHead(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker;
+    const speech = (step.player ?? step.text)?.replace(/\s+/g, " ").trim();
+    const head = CHATHEADS.talks[request.playing.variant]?.[speaker]?.[speech] ?? CHATHEADS[speaker]?.[speech];
+    if (head !== undefined) request.expression = head;
   }
 
   /** The knights of a pair each speak with their own face, and so does Velam at the judgement; the transcript names none of them. */
@@ -1982,6 +1993,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", setKnightSpeaking);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", endStaleTalk);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFedBox);

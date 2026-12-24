@@ -133,6 +133,17 @@ name a recording by its first eight characters.
 - **fixed** Servius stands beside Itzla at the Teomat, facing north, until the attack (multi-NPC 13382 at 1453,3172, shown
   at stages 24 to 44; 7c529e18 t2269); he was missing. Metzli at the temple and at the Teomat, Nel and Mezan walk about;
   they stood still. Tiles, and which way those who stand still face: `server/tests/twilights-promise-walks.test.cjs`.
+- **fixed** 282 lines of the quest's page (the player, the twins, Metzli, Itzla, Servius, the knights, Regulus and the
+  aftermath's guard) carry the chat animation the recordings send with them; the five recordings agree on every line but
+  one (Furia's "Arrun and Claudia should be at the bazaar...", 590 in 1695 and 591 since). The player's "So you'll return
+  to the palace now?" is 554 to Arrun and Claudia and 567 to Mezan. The page's other lines (repeat talks, lost items, the
+  talk after the quest) keep the default head. "Yes please." and "Then we will depart at once." are recorded on Regulus's
+  first trip (rsprox.com 8904ca5819b044e3a71bbc038469772a t163-166).
+- **open** Wording: the newest recording has a new ending for a player who meets The Heart of Darkness's requirements ("No
+  doubt mother will quickly learn about what happened here. While we wait to hear from her, I've already been thinking
+  about a potential plan...", f767aa45 t10263-10288), which completes on the continue after its last line and sets
+  `vmq3_itzla_start_dialogue` 16751 to 1, and "any Old Ones around" in Metzli's talk (t10066). The three older ones have
+  the Wiki's words. The words are generated data (osrsreboxed-db).
 
 ## Runs
 

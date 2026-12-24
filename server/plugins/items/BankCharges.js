@@ -13,11 +13,15 @@
  * - `whole`: true for an item that by hand takes no lot it can't hold in full;
  * - `read(item, player)`, `write(item, charges, player, api)`: the item's charges;
  * - `items`: for a group shared by several plugins, the ItemIdentifiers names of this one's.
+ *
+ * `BankCharges.setAll(api, player, amount)` sets one amount for every item, as Hofuthand does (Hofuthand.plugin.js):
+ * custom event SET_ALL_EVENT { player, amount }, which plugins with their own Configure-Charges answer too.
  */
 const { restricted } = require("./PoweredStaff");
 
 const CONFIGURE_CHARGES_OP = 9;
 const GROUP_PARAM = 2257;
+const SET_ALL_EVENT = "bank-charges:set-all";
 
 /** The groups several plugins share: one amount for all their items. */
 const SHARED = {
@@ -25,6 +29,10 @@ const SHARED = {
   CRYSTAL_TOOLS: { group: 4338, attribute: "bank-charges:crystal-tools" },
   CRYSTAL_BOW_HALBERD_SHIELD: { group: 4361, attribute: "bank-charges:crystal-bow-halberd-shield" },
 };
+
+function setAll(api, player, amount) {
+  api.emitCustomEvent(SET_ALL_EVENT, { player, amount });
+}
 
 function register(api, specs) {
   for (const spec of [specs].flat()) registerGroup(api, spec);
@@ -51,6 +59,10 @@ function registerGroup(api, spec) {
     return player.getBanks().slice(0, core.Bank.BANK_SEARCH_TAB_INDEX).filter(Boolean);
   }
 
+  function setTarget({ player, amount }) {
+    player.setAttribute(spec.attribute, Math.min(spec.max, amount));
+  }
+
   function configure(event) {
     const { player, item, op } = event;
     if (op !== CONFIGURE_CHARGES_OP || !mine(item)) return;
@@ -59,8 +71,7 @@ function registerGroup(api, spec) {
     player.setEnteredAmountAction({
       acceptsZero: true,
       execute(amount) {
-        if (!banked(player, item) || !Number.isInteger(amount) || amount < 0) return;
-        player.setAttribute(spec.attribute, Math.min(spec.max, amount));
+        if (banked(player, item) && Number.isInteger(amount) && amount >= 0) setTarget({ player, amount });
       },
     });
     player.getPacketSender().sendEnterAmountPrompt(
@@ -123,6 +134,7 @@ function registerGroup(api, spec) {
   api.persistAttribute(spec.attribute, 0);
   api.onCustomEvent(core.Bank.ITEM_OP_EVENT, configure);
   api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
+  api.onCustomEvent(SET_ALL_EVENT, setTarget);
 }
 
-module.exports = { register, SHARED };
+module.exports = { register, setAll, SET_ALL_EVENT, SHARED };

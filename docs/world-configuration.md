@@ -1119,6 +1119,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GracesGracefulClothing` | GracesGracefulClothing | npcs | yes | Grace's Graceful Clothing on the cache's shop interface: graceful for marks of grace, and for coins once the whole outfit is in the collection log. (members only) |
 | `Gryphons` | Gryphons | npcs | yes | Ordinary gryphons' knockback: every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. (members only) |
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
+| `Hofuthand` | Hofuthand | npcs | yes | Hofuthand at the Grand Exchange sets one amount of charges for every item the bank charges on withdrawal. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. (members only) |
 | `Imps` | Imps | npcs | yes | Imps teleport away in a puff of smoke, when hit and every 30-120 seconds. |

@@ -4,8 +4,13 @@ With "Bank item options" on in the bank's settings, a banked item that takes cha
 It asks how many charges the item is to have on withdrawal, and from then on a withdrawal tops it up from the
 bank's own supplies (Wiki: [Configure-Charges](https://oldschool.runescape.wiki/w/Configure-Charges)).
 
-Code: `server/plugins/items/BankCharges.js`, which each item's plugin calls with its own charges and costs.
-Tests: `server/tests/bank-configure-charges.test.cjs`.
+Hofuthand (weapons and armour) at the Grand Exchange sets one amount for all items at once. It can still be changed for
+each item afterwards. His talk and both texts are the Wiki's
+([transcript](https://oldschool.runescape.wiki/w/Transcript:Hofuthand_(weapons_and_armour))).
+
+Code: `server/plugins/items/BankCharges.js`, which each item's plugin calls with its own charges and costs, and
+`server/plugins/npcs/Hofuthand.plugin.js`.
+Tests: `server/tests/bank-configure-charges.test.cjs`, `server/tests/hofuthand-bank-charges.test.cjs`.
 
 ## Wording
 
@@ -70,6 +75,7 @@ staff costs here.
 ## Ours
 
 - The items of a group share one amount.
+- Hofuthand's amount replaces every item's own. Above the most an item holds, the item gets its most. He takes any number.
 - Charges are only ever added. An item that already holds more than the amount keeps it. 0 turns it off.
 - Where one unit buys several charges, the last one may pass the amount (10,050 up to 15,000 with crystal shards
   gives 15,050). It never passes the most an item holds: 19,950 up to 20,000 still takes a whole shard, as the
@@ -88,7 +94,7 @@ staff costs here.
 
 ## Not built
 
-- [Hofuthand](https://oldschool.runescape.wiki/w/Hofuthand_(weapons_and_armour)) at the Grand Exchange sets one amount for all items.
+- Hofuthand's amount doesn't reach the Venator bow, whose option charges it at once and keeps no amount.
 - The Horn of plenty has the option, but nothing here charges it yet.
 - The Obligator, Zorya's tome and the Archivist's folio are charged here, but not from the bank yet: they belong to
   [The Fractured Archive](fractured-archive.md), which is being worked on.

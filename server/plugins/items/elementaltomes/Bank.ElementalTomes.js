@@ -1,4 +1,5 @@
 const Common = require('./Common.ElementalTomes');
+const { SET_ALL_EVENT } = require('../BankCharges');
 const CONFIG_ATTRIBUTE = 'elemental-tomes:bank-charge-targets';
 let core;
 let interactions = new WeakMap();
@@ -29,14 +30,25 @@ function current(saved) {
     saved.bank.getItems()[saved.slot] === saved.item && saved.item.getAmount() > 0 && saved.item.getId() === saved.id;
 }
 
+function setTarget(player, definition, target, pageId) {
+  const previous = player.getAttribute(CONFIG_ATTRIBUTE);
+  const entries = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+  player.setAttribute(CONFIG_ATTRIBUTE,{...entries,[definition.element]:{target,pageId}});
+}
+
+/** One amount for every item (BankCharges.setAll): each tome keeps the page type it was set to. */
+function setAll({player,amount}) {
+  for (const definition of Common.getDefinitions()) {
+    setTarget(player,definition,Math.min(Common.MAX_CHARGES,amount),config(player,definition)?.pageId ?? definition.pageId);
+  }
+}
+
 function prompt(saved, pageId) {
   if (!current(saved)) return;
   const {player,definition} = saved;
   player.setEnteredAmountAction({acceptsZero:true,execute(target) {
     if (!current(saved) || !Number.isInteger(target) || target < 0 || target > Common.MAX_CHARGES) return;
-    const previous = player.getAttribute(CONFIG_ATTRIBUTE);
-    const entries = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
-    player.setAttribute(CONFIG_ATTRIBUTE,{...entries,[definition.element]:{target,pageId}});
+    setTarget(player,definition,target,pageId);
     interactions.delete(player);
     player.sendMessage(`Your ${definition.name.toLowerCase()} will fill to ${target.toLocaleString('en-US')} charges when withdrawn.`);
   }});
@@ -106,6 +118,7 @@ function attach(api) {
   api.onCustomEvent(core.Bank.PLACEHOLDER_IDENTITY_EVENT,placeholderIdentity);
   api.onCustomEvent(core.Bank.ITEM_OP_EVENT,configure);
   api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT,withdrawn);
+  api.onCustomEvent(SET_ALL_EVENT,setAll);
 }
 
 module.exports = {initialize,attach};

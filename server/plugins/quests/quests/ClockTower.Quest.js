@@ -380,13 +380,7 @@ module.exports = function registerClockTowerQuest(api) {
     if (!container && !wearingIceGloves(player)) return;
     if (!hasBlackCogSpace(player)) return;
     if (container) {
-      const slot = inventory.getSlot?.(container.waterId) ?? -1;
-      if (slot >= 0 && typeof inventory.setItem === "function") {
-        inventory.setItem(slot, new Item(container.emptyId, 1)).refreshItems?.();
-      } else {
-        inventory.deleteNumber(container.waterId, 1);
-        inventory.adds(container.emptyId, 1);
-      }
+      inventory.setItem(inventory.getSlotForItemId(container.waterId), new Item(container.emptyId, 1)).refreshItems();
     }
     setBit(player, BIT_COOLED);
     if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);

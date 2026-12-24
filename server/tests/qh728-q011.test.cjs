@@ -57,6 +57,12 @@ function makePlayer() {
       items.set(id, Math.max(0, (items.get(id) ?? 0) - amount));
       return true;
     },
+    getSlotForItemId: id => (items.get(id) ?? 0) > 0 ? [...items.keys()].indexOf(id) : -1,
+    setItem: (slot, item) => {
+      items.set([...items.keys()][slot], 0);
+      items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount());
+      return { refreshItems: noop };
+    },
     getFreeSlots: () => 28 - [...items.values()].filter(amount => amount > 0).length,
     isFull: () => inventory.getFreeSlots() <= 0,
     full: () => messages.push('Not enough space in your inventory.'),

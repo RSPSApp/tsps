@@ -318,9 +318,8 @@ test('the black cog without water: the Wiki\'s red-hot box, and the cog stays', 
 test('the black cog with a bucket of water: the box, then the cog taken and the bucket emptied in its slot as it is continued (ticks 11288-11293)', async (t) => {
   const f = fixture(t, [2613, 9640, 0]);
   started(f, 3, (1 << 4) | (1 << 1));
-  f.give(I().LOBSTER); f.give(I().LOBSTER);
-  f.give(I().BUCKET_OF_WATER);
-  const bucketSlot = f.slot(I().BUCKET_OF_WATER);
+  const bucketSlot = 5; // the slots before it stay empty: the bucket must not move into them
+  f.p.getInventory().setItem(bucketSlot, new core.Item(I().BUCKET_OF_WATER, 1));
   spawn(I().BLACK_COG, 2613, 9639);
   await f.take(I().BLACK_COG, 2613, 9639);
   f.step(2);
@@ -331,6 +330,7 @@ test('the black cog with a bucket of water: the box, then the cog taken and the 
   f.step(2);
   assert.equal(f.amount(I().BLACK_COG), 1);
   assert.equal(f.p.getInventory().getItems()[bucketSlot]?.getId(), I().BUCKET, 'the empty bucket in the water\'s slot');
+  assert.equal(f.slot(I().BLACK_COG), 0, 'the cog in the first free slot');
   assert.equal(ground(I().BLACK_COG, 2613, 9639), null);
 
   f.place(2571, 9642, 0); // tick 11332

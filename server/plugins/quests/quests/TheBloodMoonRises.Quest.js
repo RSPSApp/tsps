@@ -319,9 +319,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CLOSED_CHEST_37;
   const HIDEOUT_CHEST_TILE = { x: 3600, y: 9617, z: 0 };
   const VYRE_NOBLE_OUTFIT = [ItemIdentifiers.VYRE_NOBLE_TOP, ItemIdentifiers.VYRE_NOBLE_LEGS, ItemIdentifiers.VYRE_NOBLE_SHOES];
-  // The formula gives him 69 from the cache's strength; the highest of the 23 hits recorded in the chase is 37
-  // (rsprox 4288, ticks 18159-18347).
-  const BLOOD_HUNT_PURSUER_COMBAT = Object.freeze({ maxHit: 37 });
+  // The formula gives him 69 from the cache's strength; the highest of the 26 hits recorded in the chase is 26
+  // (rsprox 4288, ticks 18159-18347; hit by hit, as two often land in one tick).
+  const BLOOD_HUNT_PURSUER_COMBAT = Object.freeze({ maxHit: 26 });
   const HUNT_TRAPDOOR_ID = 61848;
   const TRAPDOOR_UNLOCK_SOUND = 2419;
   // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.

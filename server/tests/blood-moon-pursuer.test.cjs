@@ -36,5 +36,5 @@ test("Lowerniel catches a player who stays at the crank, and hits them", async (
   assert.ok(pursuer.getSpawnPosition().getDistance(player.getLocation()) > 8, "far from where he came from");
   assert.ok(caught > 30, `he stays with the player (${caught} ticks)`);
   assert.ok(hits.length >= 2, `he hits: ${JSON.stringify(hits)}`);
-  assert.ok(Math.max(...hits.map(([, hit]) => hit)) <= 37, `no harder than recorded: ${JSON.stringify(hits)}`);
+  assert.ok(Math.max(...hits.map(([, hit]) => hit)) <= 26, `no harder than recorded: ${JSON.stringify(hits)}`);
 });

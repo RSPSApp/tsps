@@ -1,0 +1,12 @@
+{
+  "item": "Quests/Sleeping Giants",
+  "note": "2026-12-23, branch fix/sleeping-giants-rsprox-parity: Every talk of the quest, and Kovac's Talk-to after it, shows its chatboxes as recorded: Kovac's bits of speech build up in one box over blank rows instead of taking a page each, and each line has its recorded chat head. After the quest, his Hand-in and Commission options have the recorded head too for the finished sword, the unfinished one and a new commission. Lines no public normal-world recording holds keep the head computed for them. Verified by server/tests/sleeping-giants-chats.test.cjs against server/tests/fixtures/sleeping-giants-recorded-talks.json. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/RecordedChats.js",
+    "server/plugins/quests/data/sleeping-giants-chats.json",
+    "server/plugins/quests/quests/SleepingGiants.Quest.js",
+    "server/plugins/minigames/giantsfoundry/Kovac.GiantsFoundry.js",
+    "server/plugins/npcs/NpcDialogues.plugin.js",
+    "server/tests/sleeping-giants-chats.test.cjs"
+  ]
+}

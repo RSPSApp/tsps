@@ -34063,62 +34063,330 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Sleeping Giants"
+              "varbit:13902",
+              "varbit:13903",
+              "varbit:13904",
+              "varbit:13905",
+              "varbit:13906",
+              "npc:11467",
+              "npc:11468",
+              "npc:11472",
+              "loc:44773",
+              "loc:44774",
+              "loc:44775",
+              "loc:44776",
+              "loc:44777",
+              "loc:44779"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "ee957c96bdfc3fd8cb9b6211e74eb3216d6df885",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Sleeping Giants core flows, refusal/failure states, and logout/recovery edge cases."
+                "Strike the Hill Giant below 15 Smithing, and answer No to the start.",
+                "Search the crate without 20 free slots, again once taken, and after dropping its items.",
+                "Inspect the crucible, lava pool, waterfall, storage, mould jig and crate during the quest.",
+                "Talk to Kovac at every step of the sword, with the preform worn, in the bank and dropped.",
+                "Hand in a sword of quality 0, and one after killing Obor.",
+                "Log out, teleport, die and press Escape during the introduction, a repair and the leave for the commission.",
+                "After the quest, use Kovac's Hand-in without a sword, with and without a commission."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:abe1d53a86db4e51a35670b2036b509b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Hill Giant struck, his talk and the start on Yes (t2367), then the walk to the cave."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/abe1d53a86db4e51a35670b2036b509b/?from=2342&to=2440"
+                  },
+                  {
+                    "id": "rsprox.com:a7db6d57999e43a393075f65d7007d29",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk on revision 242."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a7db6d57999e43a393075f65d7007d29/?from=19720&to=19790"
+                  },
+                  {
+                    "id": "rsprox.com:e2b1ce33d10a46608d2da41bf4d7620c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start on revision 243: varbit 13902 to 5 (t1000), then to 10 in the cave (t1029)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e2b1ce33d10a46608d2da41bf4d7620c/?from=980&to=1030"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The refusal below 15 Smithing and No at the start: no public normal-world recording found.",
+                  "The recent-quests varps 6230-6233, 6235 and 6236 and script 4871 sent at the start (5fbe0e58 t1726) are not sent."
+                ],
+                "notes": "Varbit 13902 goes 0, 5, 10, 15, 20, 25, 30 as recorded (abe1d53a t2367-4657).",
+                "audit": {
+                  "ref": "docs/quests/sleeping-giants/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:abe1d53a86db4e51a35670b2036b509b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest, and Kovac's Talk-to after it: words, menus, chatboxes and chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/abe1d53a86db4e51a35670b2036b509b/?from=2342&to=4984"
+                  },
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks on revision 243, with the hand-in."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=1726&to=3344"
+                  },
+                  {
+                    "id": "rsprox.com:e2b1ce33d10a46608d2da41bf4d7620c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks on revision 243."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e2b1ce33d10a46608d2da41bf4d7620c/?from=1000&to=2705"
+                  },
+                  {
+                    "id": "rsprox.com:a7db6d57999e43a393075f65d7007d29",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to the mould on revision 242."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a7db6d57999e43a393075f65d7007d29/?from=19720&to=20830"
+                  },
+                  {
+                    "id": "rsprox.com:c5f0a0be2f6c482aa6b546611b959bb8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to the mould on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5f0a0be2f6c482aa6b546611b959bb8/?from=10310&to=11720"
+                  },
+                  {
+                    "id": "rsprox.com:14ec15ba9b094900a2f3a7fb507812eb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 461",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to the mould on revision 243."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/14ec15ba9b094900a2f3a7fb507812eb/?from=540&to=1450"
+                  },
+                  {
+                    "id": "rsprox.com:903b1330b47d491ca8a9e0320c085db0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to the mould on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/903b1330b47d491ca8a9e0320c085db0/?from=11160&to=12130"
+                  },
+                  {
+                    "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Talk-to with a commission (t2715-2742), Hand-in (t1153, t2705, t3298) and Commission (t2710)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=1150&to=3302"
+                  },
+                  {
+                    "id": "rsprox.com:dae8615054c64a9598c9a2cf6f075aa2",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-15",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Commission without one (t30)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dae8615054c64a9598c9a2cf6f075aa2/?from=28&to=33"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Our transcript lacks \"No, not yet...\" (5fbe0e58 t2539) and \"Look at mould jig...\" (5fbe0e58 t2591).",
+                  "After the quest each topic of \"I'm not sure what something does.\" leads back to the topics without the one just asked (abe1d53a t4766); ours leads to Kovac's first menu.",
+                  "After the quest the three tool tips are icon boxes, interface 633 (abe1d53a t4820-4822); ours are message boxes.",
+                  "Kovac's head is NPC 11494, 11467, 11469, 11560 or 11472 by scene on live; ours is 11467, 11468 or, after the quest, 11472.",
+                  "Varbit 12393 (busy) going on and off with each talk is not sent.",
+                  "The inspections of crate, crucible, lava pool, waterfall, storage and jig, the talks after looting the crate and about the preform, a sword of quality 0, and Hand-in without a sword: no public normal-world recording found, so their heads are not checked."
+                ],
+                "notes": "Kovac's bits of speech build up in one chatbox over blank rows (abe1d53a t2356-2358), and each recorded line has its recorded chat head, also his Hand-in and Commission lines (588 for one row, a8ee79f5 t1153, t1161 and t2705, dae86150 t30; 589 for the reminder, a8ee79f5 t2710).",
+                "audit": {
+                  "ref": "docs/quests/sleeping-giants/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The three repairs: tools, materials, animation and timing."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=1900&to=2175"
+                  },
+                  {
+                    "id": "rsprox.com:abe1d53a86db4e51a35670b2036b509b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The introduction in the workshop: camera, walk and fades."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/abe1d53a86db4e51a35670b2036b509b/?from=2440&to=2576"
+                  },
+                  {
+                    "id": "rsprox.com:e2b1ce33d10a46608d2da41bf4d7620c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crate, crucible, mould, pour and preform; the jig refused with the sword out of it (t1991)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e2b1ce33d10a46608d2da41bf4d7620c/?from=1500&to=2700"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "How a teleport, death, logout, cancelled task or Escape ends a scene is our choice: no public recording shows one.",
+                  "Kovac also walks after the player in the workshop (abe1d53a t2782-2788, t2810-2812); ours plays only the walk to the trip hammer.",
+                  "The introduction's camera waits for the client's map on live; ours runs on fixed ticks. Script 5931 (5fbe0e58 t1753), the cutscene's own map copy, its extra side tabs and the song unlock are not sent."
+                ],
+                "notes": "With the sword out of the mould jig the player leaves it alone (e2b1ce33 t1990-1991). A teleport, death or logout ends a fade, the introduction or a repair with the controls and light back and no materials used.",
+                "audit": {
+                  "ref": "docs/quests/sleeping-giants/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in, 6,000 Smithing XP, one quest point, jingle 154 and the scroll with the preform at 78,128 and zoom 400 (t3344)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=3277&to=3344"
+                  },
+                  {
+                    "id": "rsprox.com:abe1d53a86db4e51a35670b2036b509b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle on revision 241 (t4657)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/abe1d53a86db4e51a35670b2036b509b/?from=4600&to=4662"
+                  },
+                  {
+                    "id": "rsprox.com:dc96ca949ca5461ebc792e43c25b4a44",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The mould set (t10668) to the completion on another account (t11691)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dc96ca949ca5461ebc792e43c25b4a44/?from=10668&to=11691"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest rating prompt (interface 983), varps 6230-6233, 6237-6239 and 456, scripts 5931, 917 and 4871 and song 147 at the completion (5fbe0e58 t3344) are not sent.",
+                  "The journal: no public normal-world recording found."
+                ],
+                "notes": "The scroll's preform has its recorded zoom, 400, and place, 78,128.",
+                "audit": {
+                  "ref": "docs/quests/sleeping-giants/README.md",
+                  "date": "2026-12-23"
+                }
               }
             ]
           }

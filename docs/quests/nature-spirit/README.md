@@ -26,7 +26,16 @@ Ticks after an eight-character id are those of a public rsprox.com recording tha
 | --- | --- | --- |
 | b63de824bdba4e69aa92d65753388aa8 | 2026-10-16 | 241 |
 | d30354628ae147f1862ab1a8685d2e2a (from the ghasts on) | 2026-11-07 | 242 |
+| 872da6770b9641a98281604eaccb5339 (to the sickle) | 2026-11-07 | 242 |
+| e4757109cfba4f7b90d7db9c82e2833d | 2026-11-14 | 242 |
+| 7be30aa0934f4aec9d0b9a04a7b9769f | 2026-12-04 | 243 |
+| 246a75687d774303bc4aab9b9ebc6378 | 2026-12-07 | 243 |
 | bf485a952c0e4e8f80e94685235f2e6e | 2026-12-12 | 243 |
+| 59a6ff70e49b49f29d121f34b536292e | 2026-12-13 | 243 |
+| f2d78b6760e1404bb83717557c94b738 | 2026-12-17 | 243 |
+
+rsprox.net [1635](https://rsprox.net/download/1635) and [1638](https://rsprox.net/download/1638) (revision 226) stand and walk in the
+swamp on a normal world.
 
 ## Stages (varp 307)
 
@@ -166,11 +175,10 @@ nothing picked (80). The not-started line is as before.
 
 ## Not covered
 
-- The stepping-stone bridge (3522) still uses the generic crossing; live jumps with 769 and an
-  exact move and can fall in (770, "You nearly drown in the disgusting swamp.", 325-330).
 - "The blessed sickle prevents the swamp from decaying you." (1400) and "The swamp decay effect is
   now over." (1635): their trigger is not clear from one capture.
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
+- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
 
 ## Runs
 

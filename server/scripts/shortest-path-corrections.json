@@ -560,6 +560,94 @@
       "menu": "Talk-to Shantay",
       "id": 4642,
       "removed": "an arrest that ends in a locked cell in Port Sarim is no way to travel"
+    },
+    {
+      "table": "transports",
+      "from": [1171, 9948, 0],
+      "to": [1171, 9945, 0],
+      "menu": "Pass Magic Gate",
+      "id": 32507,
+      "added": { "varbits": "6358>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1171, 9945, 0],
+      "to": [1171, 9948, 0],
+      "menu": "Pass Magic Gate",
+      "id": 32507,
+      "added": { "varbits": "6358>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1172, 9948, 0],
+      "to": [1172, 9945, 0],
+      "menu": "Pass Magic Gate",
+      "id": 32507,
+      "added": { "varbits": "6358>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1172, 9945, 0],
+      "to": [1172, 9948, 0],
+      "menu": "Pass Magic Gate",
+      "id": 32507,
+      "added": { "varbits": "6358>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1169, 9973, 0],
+      "to": [1214, 3557, 0],
+      "menu": "Climb Rope",
+      "id": 31967,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2150, 5109, 0],
+      "to": [2153, 5108, 1],
+      "menu": "Climb-up Wooden Stair",
+      "id": 10136,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2153, 5108, 1],
+      "to": [2151, 5109, 0],
+      "menu": "Climb-down Wooden Stair",
+      "id": 10137,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2138, 5105, 0],
+      "to": [2138, 5105, 1],
+      "menu": "Climb-up Ladder",
+      "id": 10167,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2138, 5105, 1],
+      "to": [2138, 5105, 0],
+      "menu": "Climb-down Ladder",
+      "id": 10168,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2120, 5098, 0],
+      "to": [2120, 5099, 0],
+      "menu": "Open Gate",
+      "id": 10172,
+      "added": { "varps": "600>7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2120, 5099, 0],
+      "to": [2120, 5098, 0],
+      "menu": "Open Gate",
+      "id": 10172,
+      "added": { "varps": "600>7", "ticks": 4 }
     }
   ]
 }

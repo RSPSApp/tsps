@@ -390,6 +390,14 @@ test('an added row goes in once with its needs; one the source has by now, a rep
   assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
 });
 
+test("an added row may ask for a stage of a quest by its varp (the gate on Braindeath Island, varp 600)", () => {
+  const gate = (varps) => ({ version: 1, corrections: [{ table: "transports", from: [1, 1, 0], to: [1, 2, 0], menu: "Open Gate", id: 10172, added: { varps, ticks: 4 } }] });
+  const data = { transports: [] };
+  applyCorrections(data, gate("600>7"));
+  assert.equal(data.transports[0].includes("600>7"), true);
+  assert.throws(() => applyCorrections({ transports: [] }, gate("600 > seven")), /Malformed/);
+});
+
 const removeInput = { version: 1, corrections: [{ table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Talk-to Shantay', id: 4642, removed: 'an arrest' }] };
 const removeRows = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Talk-to Shantay', 4642, null, null, null, null, 4], [[1, 1, 0], [3, 3, 0], 'Open Door', 9]] });
 

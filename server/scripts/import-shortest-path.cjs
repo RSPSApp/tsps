@@ -240,8 +240,8 @@ function addedRow(transports, correction, seen, validTile, itemGroups) {
       || typeof correction.menu !== "string" || !correction.menu.trim()
       || !Number.isInteger(correction.id)
       || !Number.isInteger(added?.ticks) || added.ticks < 1
-      || !names.every((name) => name === "ticks" || (["items", "quests", "varbits", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
-      || (added.varbits !== undefined && !VARBIT_NEEDS.test(added.varbits))) {
+      || !names.every((name) => name === "ticks" || (["items", "quests", "varbits", "varps", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
+      || [added.varbits, added.varps].some((need) => need !== undefined && !VARBIT_NEEDS.test(need))) {
     throw new Error("Malformed transport correction");
   }
   if (added.items && itemGroups) checkItems(added.items, itemGroups);

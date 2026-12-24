@@ -106,7 +106,10 @@ the win), 1001364 (rev 241).
   - +9: the keg is removed. On a loss cam_shake 3/0/20/2 is sent through CameraShake "atmospheric".
   - The rest of the talk follows: +15 after a loss (t3285-3300), +12 after the win (t5836-5848).
   - A loss sends cam_reset as "Come back if'n..." opens (t3309).
-  - Talk-to on Manni does nothing while the scene plays (t5839).
+  - Talk-to on Manni does nothing while the scene plays (t5839): live has the player busy from his first
+    line to the end of the talk (varbit 12393, t3267-3314 and t5818-5868). Movement is held through the
+    drinking. Ours: a player who dies, is moved or no longer has the keg is let go at once and the contest
+    is off, with no vote.
 - **The win.** "Congratulations! You have completed the Revellers' trial." is sent once, as
   "I jusht can't..." opens. The trial passes on that line's continue (KrSm12, varp 347 +1, t5868). The
   hidden LOW_ALCOHOL flag is cleared then. The win menu's "No" has a dangling jump in the data, so it

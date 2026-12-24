@@ -28,6 +28,7 @@
 module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const { Animation, HitDamage, HitMask, Location, ObjectIdentifiers, Skill } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { onTheWay } = require("../../world/Landing");
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { I, T, FLAG, NPC, STAGE_STARTED, STAGE_COMPLETE } = ctx;
 
@@ -170,7 +171,9 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
 
   /**
    * The drinking scene after "As you wish ..." (1002236 t3285-3300 lost, t5836-5848 won): the
-   * chatbox closes, both drink, the keg goes, then the rest of the talk plays.
+   * chatbox closes, both drink, the keg goes, then the rest of the talk plays. Live ignores clicks
+   * meanwhile (t5839), so the player is held where they stand. One who dies, is moved or no longer has
+   * the keg is let go at once and the contest is off: no keg taken, no vote.
    */
   function startDrinking(player, npc, npcId) {
     if (drinking.get(player) || !ctx.held(player, I.KEG_OF_BEER)) return false;
@@ -179,23 +182,34 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     player.getPacketSender().sendInterfaceRemoval();
     player.getDialogueManager().reset();
     npc?.performAnimation?.(new Animation(SEQ_TANKARD_DRINK));
-    const stop = () => drinking.delete(player);
-    ctx.later(player, SCENE.MESSAGE, () => player.sendMessage(MSG.manniDrinks));
-    ctx.later(player, SCENE.DRINK, () => {
+    player.getMovementQueue().reset().setBlockMovement(true);
+    const competing = onTheWay(player);
+    const stop = () => {
+      drinking.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+    };
+    const step = (ticks, fn) => ctx.later(player, ticks, () => {
+      if (!drinking.get(player)) return;
+      if (competing()) fn();
+      else stop();
+    });
+    step(SCENE.MESSAGE, () => player.sendMessage(MSG.manniDrinks));
+    step(SCENE.DRINK, () => {
+      if (!ctx.held(player, I.KEG_OF_BEER)) return stop();
       player.sendMessage(win ? MSG.sober : MSG.drunk);
       player.performAnimation(new Animation(SEQ_KEG_DRINK));
       if (!win) player.getPacketSender().sendSound(SYNTH_LIQUID, 0, 0);
     });
-    ctx.later(player, SCENE.KEG_GONE, () => {
+    step(SCENE.KEG_GONE, () => {
       if (!ctx.held(player, I.KEG_OF_BEER)) return stop();
       ctx.take(player, I.KEG_OF_BEER, 1);
       if (!win) CameraShake.send(player.getPacketSender(), "atmospheric", ...DRUNK_SHAKE);
-      ctx.later(player, (win ? SCENE.WIN_TALK : SCENE.LOSS_TALK) - SCENE.KEG_GONE, () => {
-        stop();
-        const live = npc?.isRegistered?.() === true ? npc : null;
-        startTranscript(api, player, npcId, ctx.PAGE, win ? V.win : V.again,
-          tailAfter("As you wish"), live);
-      });
+    });
+    step(win ? SCENE.WIN_TALK : SCENE.LOSS_TALK, () => {
+      stop();
+      const live = npc?.isRegistered?.() === true ? npc : null;
+      startTranscript(api, player, npcId, ctx.PAGE, win ? V.win : V.again,
+        tailAfter("As you wish"), live);
     });
     return true;
   }

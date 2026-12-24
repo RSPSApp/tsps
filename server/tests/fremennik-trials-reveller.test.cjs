@@ -495,3 +495,72 @@ test("after the quest the salesman's Fremennik option sells nothing (review of #
   assert.equal(amount(f, ID.COINS), 1000);
   assert.equal(amount(f, ID.LOW_KEG), 0);
 });
+
+const WISH = "As you wish outerlander; I will drink first, then you will drink.";
+const tileOf = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+
+/** The contest up to `at` ticks after "As you wish", for a player who would win it. */
+async function contest(t, at) {
+  const f = actor(t, { state: 1, flags: 1 << FLAG.LOW_ALCOHOL, items: [ID.KEG] });
+  const manni = spawn(f, ID.MANNI, MANNI_TILE);
+  await startContest(f, manni, WISH);
+  ticks(f, at);
+  f.messages.length = 0;
+  return f;
+}
+
+/** The contest is off: the keg kept, nothing more said, no vote, and the player walks. */
+async function contestIsOff(f) {
+  const kegs = amount(f, ID.KEG);
+  ticks(f, 16);
+  assert.deepEqual(f.messages.map((m) => m.text).filter((text) => /keg|Fremennik drinks|Congratulations/.test(text)), []);
+  assert.equal(amount(f, ID.KEG), kegs, "no keg taken");
+  assert.equal(shown(f), null, "no talk");
+  assert.equal(trial(f), 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+}
+
+test("the contest holds the player where they stand, then lets go", async (t) => {
+  const f = await contest(t, 3);
+  const from = tileOf(f);
+  await f.connection.dispatch([{ type: "move", worldX: from[0] + 1, worldY: from[1], modifierFlags: 0 }]);
+  ticks(f, 3);
+  assert.deepEqual(tileOf(f), from);
+  await until(f, "Aaaah, lovely stuff.");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a player moved off, or dying, during the contest: it is off, with the keg kept", async (t) => {
+  const moved = await contest(t, 3);
+  moved.player.getMovementQueue().setBlockMovement(false);
+  moved.player.moveTo(new core.Location(2697, 3491, 0));
+  await contestIsOff(moved);
+  assert.deepEqual(tileOf(moved), [2697, 3491, 0]);
+  const step = await contest(t, 8);
+  step.player.getMovementQueue().setBlockMovement(false);
+  step.player.moveTo(new core.Location(LONGHALL[0], LONGHALL[1] + 1, 0));
+  await contestIsOff(step);
+  const dying = await contest(t, 3);
+  dying.player.setHitpoints(0);
+  dying.player.appendDeath();
+  ticks(dying, 16);
+  assert.equal(amount(dying, ID.KEG), 1);
+  assert.equal(shown(dying), null);
+  assert.equal(trial(dying), 1);
+});
+
+test("a keg dropped during the contest: no drink, no vote, the player let go", async (t) => {
+  const f = await contest(t, 3);
+  f.player.getInventory().deleteNumber(ID.KEG, 1);
+  await contestIsOff(f);
+});
+
+test("a logout during the contest: the next login starts clean, the keg still there", async (t) => {
+  const f = await contest(t, 3);
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  core.TaskManager.cancelTasks(f.player.getIndex());
+  core.TaskManager.cancelTasks(f.player);
+  ticks(f, 16);
+  assert.equal(amount(f, ID.KEG), 1);
+  assert.equal(trial(f), 1);
+});

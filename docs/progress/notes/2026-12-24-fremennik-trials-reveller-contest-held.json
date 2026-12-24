@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: The player could walk off, or drop the keg, between the \"As you wish\" line and the drinking, and still win the vote. Live keeps the player busy through it (varbit 12393, rsprox.com d6aa7129 t3267-3314 and t5818-5868, b1a6e22d t2426-2463), so movement is held until the talk opens again. Ours: death, a move or a missing keg ends the contest with no vote.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",
+    "server/tests/fremennik-trials-reveller.test.cjs"
+  ]
+}

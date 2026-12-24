@@ -28791,7 +28791,7 @@
   {"level":0,"name":"Ali the Tea Seller","x":3489,"y":3058,"id":12102,"source":"wiki","wanderRadius":3},
   {"level":0,"name":"Cassim","x":3511,"y":3049,"id":12104,"source":"wiki"},
   {"level":0,"name":"Morgiana","x":3501,"y":3056,"id":12103,"source":"wiki","wanderRadius":2},
-  {"level":0,"name":"Longramble","x":2340,"y":3091,"id":12466,"source":"wiki"},
+  {"level":0,"name":"Longramble","x":2340,"y":3091,"id":12505,"source":"wiki"},
   {"level":0,"name":"Zombie pirate","x":3366,"y":3616,"id":14178,"source":"wiki"},
   {"level":0,"name":"Yorkie","x":3124,"y":2412,"id":16413,"source":"rsprox:1002456","wanderRadius":30},
   {"level":2,"name":"Parrot","x":2860,"y":2326,"id":15045,"source":"rsprox","wanderRadius":0},

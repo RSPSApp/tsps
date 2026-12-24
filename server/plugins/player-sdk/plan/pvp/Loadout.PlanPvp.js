@@ -5,9 +5,14 @@
 
 const { server, data } = require("./World.PlanPvp");
 const { getPvpProfile, drawKit, buildPvpMetadata } = require("./Assignment.PlanPvp");
-const { KIT_DEFINITIONS, VENGEANCE_RUNES, getKit, kitStats, kitStyle } = require("./Kits.PlanPvp");
+const { KIT_DEFINITIONS, VENGEANCE_RUNES, getKit, isF2pKit, kitStats, kitStyle } = require("./Kits.PlanPvp");
 
 const BOT_LOADOUT_DEFINITIONS = KIT_DEFINITIONS;
+
+/** Casts a magic kit has runes for: a cast every 5 ticks, about as long as its food lasts it in a fight. */
+const SPELL_CASTS = 48;
+/** The Magic level of Varrock Teleport, the free-to-play way out. */
+const VARROCK_TELEPORT_LEVEL = 25;
 
 /** A table built on first use (the game's data is not ready when the script loads). */
 function once(build) {
@@ -273,11 +278,11 @@ function buildConfiguredInventory(definition, magicPackage) {
   // Switches are worn mid-fight, so a pool only offers gear the build can wear, as equipment does.
   const wearable = (id) => (data().item(id)?.equipSlot ?? -1) < 0 || data().canWearWithStats(definition.stats, id);
   const inventory = [];
-  // The staff supplies its element. Allow 32 casts, including air for non-wind spells.
+  // The staff supplies its element. Allow SPELL_CASTS casts, including air for non-wind spells.
   if (definition.magic?.type === "f2p") {
     const I = data().items;
-    inventory.push(item(definition.magic.tier === "bolt" ? I.CHAOS_RUNE : I.DEATH_RUNE, 32));
-    if (magicPackage.style !== "air") inventory.push(item(I.AIR_RUNE, 128));
+    inventory.push(item(definition.magic.tier === "bolt" ? I.CHAOS_RUNE : I.DEATH_RUNE, SPELL_CASTS));
+    if (magicPackage.style !== "air") inventory.push(item(I.AIR_RUNE, SPELL_CASTS * 4));
   }
   // Reserve three slots before filling with food, enough for four casts of Vengeance.
   if (definition.spellbook === "LUNAR" && definition.stats[6] >= 94 && definition.stats[1] >= 40) {
@@ -359,14 +364,14 @@ function buildGeneratedKit(player, state) {
     spellbook: magicPackage?.spellbook ?? built.spellbook ?? "normal",
     autocast: magicPackage?.autocastSpell ?? built.autocastSpell ?? null,
   };
-  // The staff can be a switch or the starting weapon. Reserve three food slots for 16 casts.
+  // The staff can be a switch or the starting weapon. Reserve three food slots for SPELL_CASTS casts.
   const I = data().items;
   if ([...kit.equipment, ...kit.inventory].some(entry => entry.id === I.ANCIENT_STAFF)) {
     kit.spellbook = "ancient";
     const barrage = kit.stats[6] >= data().combatSpell("Ice Barrage").level;
     kit.autocast = barrage ? "Ice Barrage" : "Ice Blitz";
-    kit.inventory.unshift(item(I.WATER_RUNE, 16 * (barrage ? 6 : 3)), item(I.BLOOD_RUNE, 32),
-      item(I.DEATH_RUNE, 16 * (barrage ? 4 : 2)));
+    kit.inventory.unshift(item(I.WATER_RUNE, SPELL_CASTS * (barrage ? 6 : 3)), item(I.BLOOD_RUNE, SPELL_CASTS * 2),
+      item(I.DEATH_RUNE, SPELL_CASTS * (barrage ? 4 : 2)));
     kit.inventory = kit.inventory.slice(0, 28);
   }
   return { kit, kitId: definition.id, style: kitStyle(definition), profileId: profile?.id ?? "standard" };
@@ -391,6 +396,26 @@ function kitAccountSetup(kitId = null, profileId = "standard") {
   };
 }
 
+/**
+ * A way to teleport out (a draw's `escape: true`): a Varrock teleport tablet, or for a free-to-play kit, which cannot use one, the
+ * runes for one cast and the level it takes (it adds nothing to a fighter's combat level). It takes the place of the last food.
+ */
+function addEscape(kit, kitId) {
+  const I = data().items;
+  const f2p = isF2pKit(kitId);
+  const supplies = f2p ? [item(I.LAW_RUNE), item(I.AIR_RUNE, 3), item(I.FIRE_RUNE)] : [item(I.VARROCK_TELEPORT)];
+  if (f2p) kit.stats[6] = Math.max(kit.stats[6], VARROCK_TELEPORT_LEVEL);
+  for (const supply of supplies) {
+    const same = kit.inventory.findIndex((entry) => entry?.id === supply.id);
+    if (same >= 0) kit.inventory[same] = item(supply.id, kit.inventory[same].amount + supply.amount);
+    else if (kit.inventory.length < 28) kit.inventory.push(supply);
+    else {
+      const food = kit.inventory.findLastIndex((entry) => data().isFood(entry?.id));
+      if (food >= 0) kit.inventory[food] = supply;
+    }
+  }
+}
+
 /** Leaves the named equipment slots of a kit empty (a minigame's bots wear no cape: the game gives its own). */
 function emptySlots(kit, names) {
   if (!Array.isArray(names) || !names.length || !Array.isArray(kit?.equipment)) return;
@@ -403,13 +428,14 @@ function emptySlots(kit, names) {
 /**
  * A PvP draw for one bot (`{ kit, profile, style, hotspot, emptySlots }`, each null to draw it), as the account setup its login
  * applies and the parameters it drew (`{ profile, kit }`), which the plan pins on that bot. `adjust(kit)` may change the built
- * kit (a minigame's own gear rules) before it becomes a setup.
+ * kit (a minigame's own gear rules) before it becomes a setup. `escape: true` packs a way to teleport out (addEscape).
  */
 function drawSetup(draw = {}, adjust = null) {
   const drawn = buildPvpMetadata({ hotspotId: draw.hotspot ?? null, profileId: draw.profile ?? null, kitId: draw.kit ?? null, style: draw.style ?? null, band: draw.band ?? null });
   const generated = buildGeneratedKit(null, { pvp: { kitId: drawn.kitId, profileId: drawn.profileId, hotspotId: drawn.hotspotId } });
   if (!generated?.kit) return { setup: {}, params: { profile: drawn.profileId } };
   adjust?.(generated.kit);
+  if (draw.escape === true) addEscape(generated.kit, generated.kitId);
   emptySlots(generated.kit, draw.emptySlots);
   const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
   const items = (list) => list.filter((entry) => entry?.id > 0).map((entry) => [entry.id, entry.amount ?? 1]);

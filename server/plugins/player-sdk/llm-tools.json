@@ -501,7 +501,7 @@
   },
   "queries_canCast": {
     "signature": "sdk.client.queries.canCast(handle, spellName)",
-    "description": "Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
+    "description": "Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
     "section": "queries"
   },
   "queries_canPray": {

@@ -333,3 +333,19 @@ test("upstairs plays Magic Magic Magic, Creature Cruelty from the climb and the 
   // After the quest: Wiki, Work Work Work.
   assert.deepEqual([heardAt(18, SECOND), heardAt(18, FIRST)], [237, 237]);
 });
+
+test("the completion's jingle and scroll model (2791)", async (t) => {
+  const f = builder(t, 17, { at: [3041, 4394, 0] });
+  const sender = f.player.getPacketSender(), jingles = [];
+  const jingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, delay) => { jingles.push(id); return jingle(id, delay); };
+  const placed = [];
+  const place = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
+  await talk(f, 3588);
+  assert.equal(h.stage(f), 18);
+  assert.deepEqual(jingles.slice(0, 1), [152]);
+  const model = f.calls.find(({ name, args }) => name === "sendItemOnInterfaces" && args[1] === ITEM.SHIRT);
+  assert.deepEqual(model?.args, [(153 << 16) | 5, ITEM.SHIRT, 400]);
+  assert.deepEqual(placed, [[(153 << 16) | 5, 78, 128]]);
+});

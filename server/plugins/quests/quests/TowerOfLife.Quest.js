@@ -1277,6 +1277,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     mindTalk.delete(player);
   }
 
+  // rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791.
+  const COMPLETION_SCROLL = { scrollItemZoom: 400, scrollItemPosition: [78, 128], completionJingleId: 152 };
+
   quest = registerQuest(api, {
     key: "tower_of_life",
     name: "Tower of Life",
@@ -1293,6 +1296,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     ],
     otherRewards: ["Creature Creation Access"],
     scrollItemId: () => SHIRT_ITEM_ID,
+    ...COMPLETION_SCROLL,
     buildJournal,
     onReward: grantReward,
   });

@@ -170,7 +170,8 @@ upstairs or a loop, is not built.
 - Trapdoor before tol_prog 17: "It seems to be locked." (2628, 3043, 3331). Open: seq 827 and sound 91 (delay
   40), tol_trapdoor_open (3372) a tick later; Climb-down: seq 827, a tick later (3038,4376,0) (3414-3422).
 - The dungeon Homunculus's "Thrank you..." completes the quest and clears the pressure varbits and
-  tol_homon_align (3442). The scroll shows the builder's shirt and "Creature Creation Access". The dungeon ladder
+  tol_homon_align (3442). The scroll shows the builder's shirt (zoom 400, at
+  (78,128)) and "Creature Creation Access", with jingle 152 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791). The dungeon ladder
   goes back to (2649,3212,0) (3493).
 
 ## Recorded differences (the Wiki's kept)

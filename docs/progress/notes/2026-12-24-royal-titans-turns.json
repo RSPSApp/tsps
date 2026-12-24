@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/Royal Titans",
+  "note": "2026-12-24, branch fix/royal-titans-blast-tile: with both titans up, the Elemental Blast's safe tile is always in the middle three rows (43 of 43 recorded blasts, and the Wiki's 2 tiles from one titan or 3 from both), where it could be in any of seven. Eldric appears 2 ticks after Branda, and each steps back and casts first. At 35% each titan teleports on its own turn and lands 2 ticks later, instead of both together after 3 and 4, and the hit that takes one there starts it, not the next one; they hold their attacks until the first blast and for 14 ticks after each charge. From rsprox 235/03398, 235/03402 and three recordings of our own. Verified by server/tests/royal-titans-timing.test.cjs and royal-titans.test.cjs. Task statuses unchanged; what sets the safe tile's column is unknown, so it is random.",
+  "implementedIn": [
+    "server/plugins/bosses/royaltitans/Specials.RoyalTitans.js",
+    "server/plugins/bosses/royaltitans/Combat.RoyalTitans.js",
+    "server/plugins/bosses/royaltitans/Area.RoyalTitans.js",
+    "server/tests/royal-titans-timing.test.cjs"
+  ]
+}

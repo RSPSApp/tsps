@@ -143,3 +143,22 @@ test("the lines of a window are in the snapshot as the children of what holds th
   assert.equal(lines.length, 11, "749:3 to 749:13");
   assert.equal(widgets.find((widget) => widget.id === uid(3)).staticChildren, undefined, "a line holds nothing");
 });
+
+test("a window's part is the same whether it is read from the list or as a child (Beneath Cursed Sands' pillar puzzle had no model)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3222, 0] });
+  const snapshot = async () => (await bot.run(async (sdk) => sdk.client.read.getQuestHelperSnapshot())).result;
+  await snapshot(); // the first read starts the view: it holds what is sent from then on
+  const PILLARS = 750;
+  bot.player.getPacketSender().sendInterface(PILLARS);
+  await bot.ticks(1);
+  // Compared in the script: what it returns is cut off at a depth.
+  const { result } = await bot.run(async (sdk) => {
+    const { widgets } = sdk.client.read.getQuestHelperSnapshot();
+    const listed = new Map(widgets.map((widget) => [widget.id, JSON.stringify(widget)]));
+    const children = widgets.filter(({ id }) => id >> 16 === 750).flatMap((widget) => widget.staticChildren ?? []);
+    return { children: children.map(({ id }) => id), other: children.filter((child) => JSON.stringify(child) !== listed.get(child.id)).map(({ id }) => id) };
+  });
+  assert.ok(result.children.includes((PILLARS << 16) | 3), "750:3, which Quest Helper reads the model of, is inside another");
+  // Quest Helper's bridge keeps the first of two with one id, and that is often the child.
+  assert.deepEqual(result.other, []);
+});

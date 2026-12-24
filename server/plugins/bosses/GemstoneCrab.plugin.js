@@ -1,8 +1,8 @@
 /**
  * Gemstone Crab (npc 14779) - a timed world boss in the Tlati Rainforest.
  *
- * It rises at one of three mines and stays about ten minutes; its hitpoints are that time, so
- * hits show but never lower it (OSRS Wiki: the bar is a timer, not damage). Then it burrows,
+ * It rises at one of three mines and stays about ten minutes; its bar is that time, so hits show
+ * but never lower it (OSRS Wiki: the bar is a timer, not damage). Then it burrows, out of everyone's reach,
  * leaving a shell (npc 14780) that the 16 players who dealt it the most damage may mine once
  * each for three uncut gems, and rises at another mine. Each mine's cave leads to the crab.
  * It hits for at most 1 (crush, every 7 ticks), switching between players in reach; the
@@ -55,6 +55,18 @@ const SPOTS = [
  */
 const LIFETIME_TICKS = [902, 1100];
 /**
+ * Nothing lowers its hitpoints: ruby bolts always count 300 (60 damage, 66 with a Zaryte crossbow), and "no experience is
+ * lost from overkill damage" (Wiki). A 37 landed with 4 ticks left and an 18 paid its full 63 Strength XP with 3 (rsprox.com
+ * rev 243 d11b068d9a934c94a4bed969462eb4f9@2402-2404).
+ */
+const HITPOINTS = 300;
+/**
+ * The time left its bar and HUD show: every tick down to 9, then 5 for four ticks and 0 for the last four, in every burrow read
+ * of revisions 242 and 243 (rsprox.com 0140ef66bb58423ea93b44a7535be2a7@2697-2708, bb9afae5127f40459476c57b3b2572cf@1108-1118
+ * and eight more). Hits land and pay as before throughout. Revision 241 burrowed as it reached 0.
+ */
+const shownTime = (left) => (left > 8 ? left : left > 4 ? 5 : 0);
+/**
  * After it burrows (as captured): 2 ticks to the announcement and the shell's blocking loc,
  * 4 to the shell and who may mine it, 8 to the HUD fading, and 29 to the next crab rising
  * elsewhere - while the shell stays its 90 seconds (Wiki).
@@ -70,7 +82,7 @@ const ATTACK_TICKS = 7;
 const MAX_HIT = 1;
 const HOLD_ATTACKS = [3, 6];
 const SIZE = 5;
-/** Headbar 20 is 120 wide; the crab's bar is its time left. */
+/** Headbar 20 is 120 wide; the crab's bar is its time left (healthShown). */
 const HEALTH_BAR = { id: 20, width: 120 };
 
 const ANIM = { spawn: 12481, burrow: 12482, attack: 12483, shellDisintegrate: 12484 };
@@ -145,6 +157,12 @@ function pickSpot(not) {
   return choices[Math.min(choices.length - 1, Math.floor(Math.random() * choices.length))];
 }
 
+/** Its bar with `left` ticks to go: 1 + floor(time x 119 / lifetime) of 120, as in every recorded bar, and 0 for none. */
+function healthShown(left) {
+  const time = shownTime(left);
+  return { current: time > 0 ? 1 + Math.floor((time * (HEALTH_BAR.width - 1)) / state.lifetime) : 0, max: HEALTH_BAR.width, bar: HEALTH_BAR };
+}
+
 function spawnCrab() {
   state.spot = state.nextSpot >= 0 ? state.nextSpot : pickSpot(state.spot);
   state.nextSpot = -1;
@@ -158,9 +176,9 @@ function spawnCrab() {
   // Its own attacks below; core combat neither moves it nor attacks with it.
   npc.setScriptedMovement(true);
   npc.setHitpointsLocked(true);
-  npc.setMaxHitpoints(state.lifetime);
-  npc.setHitpoints(state.lifetime);
-  npc.setHealthBar(HEALTH_BAR);
+  npc.setMaxHitpoints(HITPOINTS);
+  npc.setHitpoints(HITPOINTS);
+  npc.setDisplayedHealth(healthShown(state.lifetime));
   npc.performAnimation(new Animation(ANIM.spawn));
   npc.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   state.crab = npc;
@@ -168,13 +186,65 @@ function spawnCrab() {
 }
 
 function startBurrow() {
-  state.burrow = { at: state.tick, spot: state.spot, location: state.crab.getLocation().clone(), top: topDealers() };
+  state.burrow = { at: state.tick, spot: state.spot, location: state.crab.getLocation().clone(), top: topDealers(), loggedOut: new Set() };
   state.nextSpot = pickSpot(state.spot);
-  // Its bar empties, but an NPC set to 0 hitpoints dies (NPC.setHitpoints), so it keeps 1.
-  state.crab.setHitpoints(1);
+  // From this tick on no hit lands, not even one already in the air: an arrow that had paid its experience
+  // at t2707 showed no hitsplat (rsprox.com rev 243 0140ef66bb58423ea93b44a7535be2a7@2707-2712, and every
+  // burrow read there and in d11b068d9a934c94a4bed969462eb4f9). The hold is for a special's later splats,
+  // which untargetable doesn't stop; they go with the crab before it ends.
+  state.crab.setUntargetable(true);
+  state.crab.getCombat().getHitQueue().holdIncomingFor(BURROW.nextCrab);
   state.crab.performAnimation(new Animation(ANIM.burrow));
   state.crab.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   for (const player of inArea[state.spot]) updateHud(player);
+}
+
+/**
+ * Players under the burrowing crab are moved beside it: "all players standing underneath will be shoved out
+ * when the Crab burrows" (Wiki, Mechanics, with the message). Not on the burrow's own tick: one who was running
+ * under it then ran on (rsprox.com rev 242 b92586b8b3b74a819fc14849ddac0acd@6188-6194). So they go as the blocking
+ * loc comes down, which would wall them in. No recording shows one moved: the tile (the nearest open one round
+ * its 5x5) and the plain move are ours.
+ */
+function forceOut(burrow) {
+  for (const player of inArea[burrow.spot]) {
+    if (moveFromUnder(player, burrow.location)) player.sendMessage("The burrowing crab forces you out of its way.");
+  }
+}
+
+/** Moves a player who is under the crab (or its shell) at `corner` beside it. Whether they were. */
+function moveFromUnder(player, corner) {
+  const at = player.getLocation();
+  const dx = at.getX() - corner.getX();
+  const dy = at.getY() - corner.getY();
+  if (at.getZ() !== corner.getZ() || dx < 0 || dy < 0 || dx >= SIZE || dy >= SIZE) return false;
+  const tile = tileBeside(corner, dx, dy);
+  if (tile) player.moveTo(tile);
+  return tile != null;
+}
+
+/** Someone who logged out under the crab and is back as it burrows, or while its shell lies there, would be walled in (ours). */
+function leaveShellOnLogin({ player }) {
+  if (state.burrow) moveFromUnder(player, state.burrow.location);
+  if (state.shell) moveFromUnder(player, state.shell.blocker.getLocation());
+}
+
+/** The open tile round the crab's 5x5 nearest to the one `dx`, `dy` from its south-west corner. */
+function tileBeside(corner, dx, dy) {
+  let best = null;
+  let shortest = Infinity;
+  for (let x = -1; x <= SIZE; x++) {
+    for (let y = -1; y <= SIZE; y++) {
+      if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) continue;
+      const distance = (x - dx) ** 2 + (y - dy) ** 2;
+      if (distance >= shortest) continue;
+      const tile = corner.transform(x, y);
+      if (pluginApi.core.RegionManager.blocked(tile, null)) continue;
+      best = tile;
+      shortest = distance;
+    }
+  }
+  return best;
 }
 
 function topDealers() {
@@ -194,9 +264,10 @@ function announceBurrow(burrow) {
   else if (names.length === 2) tell(`The top two crab crushers were ${names[0]} & ${names[1]}!`);
   else if (names.length === 3) tell(`The top three crab crushers were ${names[0]}, ${names[1]}, & ${names[2]}!`);
   if (state.shell) removeShell();
+  forceOut(burrow);
   const blocker = new GameObject(SHELL_BLOCKER, burrow.location.clone(), 10, 0, null);
   ObjectManager.register(blocker, true);
-  state.shell = { npc: null, blocker, eligible: new Set(burrow.top), claimed: new Set(), expiresAt: 0, crumbling: false, nextSpotAt: 0 };
+  state.shell = { npc: null, blocker, eligible: new Set(burrow.top.filter((name) => !burrow.loggedOut.has(name))), claimed: new Set(), expiresAt: 0, crumbling: false, nextSpotAt: 0 };
 }
 
 /** The crab goes and its shell is left where it was; the top dealers may mine it. */
@@ -216,6 +287,13 @@ function leaveShell(burrow) {
     eligiblePlayer.sendMessage("<col=005f00>You gained enough understanding of the crab to mine from its remains.");
     incrementKills(eligiblePlayer);
   }
+}
+
+/** "Players will lose the ability to mine the shell if they log out at any time while or after the crab burrows" (Wiki). */
+function forgetOnLogout({ player }) {
+  const name = player.getUsername();
+  state.burrow?.loggedOut.add(name);
+  state.shell?.eligible.delete(name);
 }
 
 function incrementKills(player) {
@@ -277,7 +355,7 @@ function tick() {
     startBurrow();
     return;
   }
-  state.crab.setHitpoints(left);
+  state.crab.setDisplayedHealth(healthShown(left));
   for (const player of inArea[state.spot]) updateHud(player);
   if (state.tick >= state.attack.nextAt) attack();
 }
@@ -349,9 +427,9 @@ function recordDamage({ player, target, hit }) {
 
 // --- The HUD: the crab's time left, for players at its mine.
 
-/** The crab's time left against its lifetime: an NPC set to 0 hitpoints dies, so a burrow shows 0. */
+/** The crab's time left against its lifetime. */
 function hudValues(player) {
-  return { player, npcId: CRAB, current: state.burrow ? 0 : Math.max(0, state.crab.getHitpoints()), maximum: state.lifetime };
+  return { player, npcId: CRAB, current: state.burrow ? 0 : shownTime(state.endsAt - state.tick), maximum: state.lifetime };
 }
 
 function showHud(player) {
@@ -567,6 +645,8 @@ module.exports = {
     ItemOnGroundManager = api.getItemOnGroundManager();
     api.onServerStartup(start);
     api.onPlayerLogin?.(syncKillsOnLogin);
+    api.onPlayerLogin?.(leaveShellOnLogin);
+    api.onPlayerLogout(forgetOnLogout);
     api.onPlayerDealtDamage(recordDamage);
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });

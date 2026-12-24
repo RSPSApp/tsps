@@ -1086,7 +1086,7 @@
       }
     },
     "Quests/Plague City": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Plague_City",
         "revid": 15421949,
@@ -1094,8 +1094,8 @@
         "latestChangeDate": "2006-02-20"
       },
       "publicArchive": {
-        "query": "text:Plague City",
-        "totalHits": 0,
+        "query": "varp:165 OR varbit:1787 OR text:Plague City",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

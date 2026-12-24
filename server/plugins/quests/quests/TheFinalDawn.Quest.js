@@ -262,6 +262,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ATTALA_CHAMBER_ID = 14340; // vmq4_attala_keystone_chamber (the cache shows her at stage 44)
   const ATTALA_BASEMENT_ID = 14338; // vmq4_attala_teumo_house (captured basement Talk-to variant)
   const GALNA_ID = NpcIdentifiers.GALNA; // 14342
+  const ATTALA_HOUSE_ID = 14337; // vmq4_attala_teumo_house
+  const SERVIUS_HOUSE_ID = 14310; // vmq4_servius_teumo_house
+  /** Who waits upstairs in Teumo's house at stages 29 and 30, where capture 3128 adds them (ticks 1351-1353). */
+  const TEUMO_HOUSE_GROUP = {
+    galna: [GALNA_ID, 1470, 9570],
+    "attala-house": [ATTALA_HOUSE_ID, 1466, 9571],
+    "servius-house": [SERVIUS_HOUSE_ID, 1468, 9568],
+  };
   const VIBIA_OUTSIDE_ID = 14302; // vmq4_captain_vibia_outside_house
   const VIBIA_INSIDE_ID = 14303; // vmq4_captain_vibia_inside_house
   const VIBIA_IDS = new Set([
@@ -389,7 +397,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const TEMPLE_PATROL_SHOUT_WAIT = 2;
   const TEMPLE_PATROL_KICK_TILE = { x: 1679, y: 9698, z: 0 };
   const POTATO_SACK_ITEM = 5424; // sack_potato_3
-  const TEMPLE_ENTRY_OBJECTS = new Set([56528, 56539, 56540]); // chamber entry and door
+  const TEMPLE_ENTRY_OBJECT = 56528; // twilight_temple_metzli_chamber_entry
+  const TEMPLE_ENTRY_OBJECTS = new Set([TEMPLE_ENTRY_OBJECT, 56539, 56540]); // chamber entry and door
   const TEMPLE_STAIRS_OBJECT = 54518; // twilight_temple_stairs
   const TEMPLE_BASEMENT_STAIRS_OBJECT = 56518; // The basement's Climb-up staircase
   /** Where captures 3128 and 1162 stand to use the stairs from above. */
@@ -526,10 +535,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const TEMPLE_HIDDEN_ROOM_TILE = { x: 1723, y: 9708, z: 0 };
   // Captures 3128 tick 649 and 1162 tick 8346: the fight starts with the player moved to the
   // chamber's middle and the Enforcer three tiles west of them.
+  const TEMPLE_ENTRY_TILE = { x: 1706, y: 9706, z: 0 }; // the corridor's side; the door is on its east edge
   const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
   const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
   const PALACE_TILE = { x: 1673, y: 3158, z: 2 }; // beside the Queen on the top floor, as the meeting ends (3128, 1162)
-  const TEUMO_HOUSE_TILE = { x: 1466, y: 9571, z: 1 };
+  const TEUMO_HOUSE_Z = 1;
   const TEUMO_BASEMENT_TILE = { x: 1468, y: 9572, z: 0 };
   const NEYPOTZLI_TILE = { x: 1439, y: 9600, z: 1 };
   const NEYPOTZLI_INTERIOR_TILE = { x: 1440, y: 9616, z: 1 };
@@ -1064,9 +1074,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     for (const [key, [id, x, y]] of Object.entries(CAM_TORUM_GROUP)) {
       syncTracked(player, key, groupAtGate ? { id, x, y, z: 1, face: 1, wanderRadius: 0 } : null);
     }
-    syncTracked(player, "galna", stage >= STAGE_MARKET && stage < STAGE_NEYPOTZLI
-      ? { id: GALNA_ID, x: TEUMO_HOUSE_TILE.x, y: TEUMO_HOUSE_TILE.y, z: TEUMO_HOUSE_TILE.z, wanderRadius: 0 }
-      : null);
+    for (const [key, [id, x, y]] of Object.entries(TEUMO_HOUSE_GROUP)) {
+      // Attala and Servius go down to the basement once it is open; Galna stays.
+      const until = id === GALNA_ID ? STAGE_NEYPOTZLI : STAGE_TEUMO_BASEMENT;
+      syncTracked(player, key, stage >= STAGE_MARKET && stage < until
+        ? { id, x, y, z: TEUMO_HOUSE_Z, wanderRadius: 0 }
+        : null);
+    }
     const inTeumoBasement = stage >= STAGE_TEUMO_BASEMENT && stage < STAGE_NEYPOTZLI;
     syncTracked(player, "attala-basement", inTeumoBasement
       ? { id: ATTALA_BASEMENT_ID, x: 1466, y: 9571, z: 0, wanderRadius: 0 }
@@ -1199,6 +1213,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const npcId = npcIdOf(event);
     if (!SERVIUS_IDS.has(npcId)) return false;
     const { player } = event;
+    if (waitsInTeumoHome(event, SERVIUS_HOUSE_ID) && talkInTeumoHome(player)) return true;
     // Yield only during Twilight's crypt conversation, preserving later quests'
     // post-quest dialogue when the earlier quest is already complete.
     if (npcId === NpcIdentifiers.SERVIUS_TEOKAN_OF_RALOS_2 && twilightOwnsCrypt(player)) return false;
@@ -1351,6 +1366,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const npcId = npcIdOf(event);
     if (!ATTALA_IDS.has(npcId)) return false;
     const { player } = event;
+    if (waitsInTeumoHome(event, ATTALA_HOUSE_ID) && talkInTeumoHome(player)) return true;
     if (quest.isComplete(player)) {
       const talked = player.getAttribute(POST_ATTALA_ATTRIBUTE) === true;
       play(player, npcId, talked
@@ -1387,8 +1403,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function talkGalna(event) {
-    if (npcIdOf(event) !== GALNA_ID) return false;
-    const { player } = event;
+    return npcIdOf(event) === GALNA_ID && talkInTeumoHome(event.player);
+  }
+
+  /** The event names the shape shown (14377, 14339); who stands in the house is told by the NPC itself. */
+  const waitsInTeumoHome = (event, id) => event.npc?.getId?.() === id;
+
+  /** The three of them talk as one: whoever is spoken to first, the arrival plays and moves the quest on. */
+  function talkInTeumoHome(player) {
     if (quest.getStage(player) === STAGE_MARKET) {
       play(player, GALNA_ID, "dwarven-traitor-entering-teumo-s-home");
       setStage(player, STAGE_TEUMO);
@@ -2377,6 +2399,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
 
     if (TEMPLE_ENTRY_OBJECTS.has(objectId)) {
+      // Once seen inside, the entry lets through both ways (capture 3128 tick 471 has it stand open): a player who
+      // died to the Enforcer or left has to get back to the chest.
+      if (objectId === TEMPLE_ENTRY_OBJECT && stage >= STAGE_BACKROOM) {
+        event.handled = true;
+        const entering = player.getLocation().getX() <= TEMPLE_ENTRY_TILE.x;
+        player.moveTo(new Location(TEMPLE_ENTRY_TILE.x + (entering ? 1 : 0), TEMPLE_ENTRY_TILE.y, TEMPLE_ENTRY_TILE.z));
+        return;
+      }
       if (stage !== STAGE_BASEMENT) return;
       event.handled = true;
       play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-backroom");

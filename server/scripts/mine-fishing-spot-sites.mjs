@@ -7,7 +7,7 @@
 // INPUT. RSProx transcripts, each line prefixed with its recording and a colon (as `rg --with-filename` does): the
 // files RSProx's TranscribeCommandKt writes, with a `[tick]` header before each tick,
 //
-//   rg -N --with-filename --glob "*.txt" "^(\[[0-9]+\]$| +\[(add|del|telejump|teleport)\] npc=| +\[rebuild)" <transcripts>
+//   rg -N --with-filename --glob "*.txt" "^(\[[0-9]+\]\r?$| +\[(add|del|telejump|teleport)\] npc=| +\[rebuild)" <transcripts>
 //
 // or the text rsprox.com shows, whose lines start with `t<tick>`. A spot's move is a [telejump] or a [teleport], by a
 // flag in the packet. RSProx before 23 December 2024 left out where it went (its commit 98739611a): transcribe such a
@@ -55,8 +55,8 @@ const NOT_MOVED_HERE = new Set([
   635, 3317, 4079, 4080, 4081, 4082, 6731, 9478, // quest and tutorial spots
 ]);
 
-/** "<file>:<line>". The file may be an absolute Windows path, whose drive has a colon of its own. */
-const INPUT_LINE = /^((?:[A-Za-z]:[\\/])?[^:]*):(.*)$/;
+/** "<file>:<line>". The file may be an absolute Windows path, whose drive has a colon of its own; the line may end in CRLF. */
+const INPUT_LINE = /^((?:[A-Za-z]:[\\/])?[^:]*):(.*?)\r?$/;
 const NPC_LINE = /\[(add|del|telejump|teleport)\] npc=\(index=(\d+), id=(\S+) \((\d+)\), coord=\((\d+), (\d+), (\d+)\)\)(?:.*?newcoord=\((\d+), (\d+), (\d+)\))?/;
 const tileKey = ([x, y]) => `${x},${y}`;
 const reach = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));

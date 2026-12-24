@@ -1,6 +1,8 @@
 // Run: node --test tests/mine-fishing-spot-sites.test.cjs
 // The script that adds recorded fishing spot sites (scripts/mine-fishing-spot-sites.mjs), on made-up transcripts.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { test } = require("node:test");
 
 const script = import("../scripts/mine-fishing-spot-sites.mjs");
@@ -68,6 +70,27 @@ test("absolute Windows paths: the drive's colon isn't the end of the file's name
     ], root);
     const { spots, jumps, moved, recordings } = describePlace(looks);
     assert.deepEqual({ spots, jumps, moved, recordings }, { spots: 2, jumps: 0, moved: 0, recordings: [1437, 1438] }, root);
+  }
+});
+
+test("the rg command at the top of the script keeps every line the reader needs, with either line ending", async () => {
+  const { createReader, describePlace } = await script;
+  const source = fs.readFileSync(path.join(__dirname, "../scripts/mine-fishing-spot-sites.mjs"), "utf8");
+  const filter = new RegExp(/^\/\/ +rg .*"(\^.*)" <transcripts>\r?$/m.exec(source)[1]);
+  const transcript = [
+    "[8101]", "    [rebuild_normal_v2] zonex=300, zonez=440", "    [message_game] type=game_message, message='Welcome'",
+    add(1, 7, A), add(2, 7, B),
+    "[8131]", jump(1, 7, A, C, "teleport"), "    [server_tick_end]",
+    "[8468]", jump(1, 7, C, A),
+    "[8500]", del(1, 7, A), del(2, 7, B),
+  ];
+  for (const end of ["", "\r"]) {
+    const kept = transcript.map((line) => line + end).filter((line) => filter.test(line));
+    assert.equal(kept.length, transcript.length - 2, "all but the message and the tick's end");
+    const reader = createReader(new Set([7]));
+    for (const line of kept) reader.line(`01437.txt:${line}`);
+    const { spots, jumps, watched, gap } = describePlace(reader.end());
+    assert.deepEqual({ spots, jumps, watched, gap }, { spots: 2, jumps: 2, watched: 399, gap: { min: 337, max: 337, median: 337, n: 1 } }, JSON.stringify(end));
   }
 });
 

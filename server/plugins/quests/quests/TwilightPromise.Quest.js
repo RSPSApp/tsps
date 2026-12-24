@@ -49,6 +49,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const { createQuestScenes } = require("../QuestScenes");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { aboard, died } = require("../../world/Landing");
 
   const PAGE = "Twilight's Promise";
   const START_HOOK = "quest:twilight-s-promise:start";
@@ -211,6 +212,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   // Mezan prays against a style used four times running (Wiki); his three prayer calls.
   const MEZAN_PRAYER_STREAK = 4;
+  /** Heard as he calls on each protection (rsprox.com 7c529e18 ticks 1355 and 1382, f767aa45 tick 8715): the prayers' own sounds. */
+  const PROTECTION_SOUNDS = { melee: 2676, ranged: 2677, magic: 2675 };
+  /** He comes for the player a tick after the arena loads, and his health bar shows three ticks later (7c529e18 ticks 1329-1333). */
+  const MEZAN_ATTACK_TICKS = 1;
+  const MEZAN_HUD_TICKS = 4;
   const MEZAN_PRAYER_LINES = ["Ralos will defend me!", "Ralos' light protects me!", "Shield me, Ralos!"];
 
   // Scenes, at the capture's tiles: their playable boxes, in source coordinates.
@@ -394,6 +400,57 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function openScene(player, name, bounds, rules, at) {
     return Scenes.open(player, name, bounds, { ...rules, musicTrack: SCENE_MUSIC[name] }, {
       instance: { sourceChunk: SCENE_SOURCE_CHUNKS[name] }, at, exit: SCENE_EXITS[name],
+    });
+  }
+
+  /** A death, or a teleport on its way, has the player: it takes them out of any scene, and that ends the scene. */
+  const taken = (player) => died(player) || player.isTeleportingReturn?.() === true;
+
+  /** One of a scene's beats, played while its player is alive and still in it. */
+  function beat(scene, ticks, play) {
+    Scenes.later(scene, ticks, () => {
+      if (!taken(scene.owner) && scene.area?.contains?.(scene.owner.getLocation()) !== false) play();
+    });
+  }
+
+  /** The screen and the controls back; a death or a teleport keeps its own hold on the player, and ends it itself. */
+  function letGo(player) {
+    const held = taken(player);
+    Scenes.controls(player, false);
+    Scenes.closeFade(player);
+    if (!held) return;
+    player.getMovementQueue().setBlockMovement(true);
+    player.setUntargetable(true);
+  }
+
+  /** Two ticks into the fade out, `open` starts the scene; a player who died, teleported or was moved meanwhile is let go. */
+  function whenDark(player, open) {
+    const here = aboard(player);
+    Scenes.later(player, 2, () => {
+      if (here() && !taken(player)) {
+        open();
+        return;
+      }
+      if (!taken(player)) player.getPacketSender().sendInterfaceRemoval(); // the held chatbox
+      letGo(player);
+    });
+  }
+
+  /**
+   * Out of a scene, in the dark, onto `tile`: the screen comes back after two ticks and `talk` follows after four, unless
+   * the player died, teleported or was moved meanwhile.
+   */
+  function land(player, tile, talk, { face = null } = {}) {
+    Scenes.end(player, false);
+    player.moveTo(new Location(...tile));
+    if (face) Scenes.face(player, face);
+    Scenes.controls(player, true, face !== null);
+    const here = aboard(player);
+    const there = () => here() && !taken(player);
+    Scenes.later(player, 2, () => { if (there()) Scenes.fade(player, false); });
+    Scenes.later(player, 4, () => {
+      letGo(player);
+      if (there()) talk();
     });
   }
 
@@ -1142,22 +1199,42 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   function beginMezanFight(player) {
     if (Scenes.get(player) || recruit(player, COLOSSEUM) !== 1) return;
-    Scenes.hold(player);
+    player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 1327)
     Scenes.fade(player, true);
     Scenes.controls(player, true);
-    Scenes.later(player, 2, () => {
-      player.getDialogueManager().reset();
+    whenDark(player, () => {
       const scene = openScene(player, "mezan", ARENA_BOUNDS, { canAttack: canAttackInArena }, [1824, 3102, 0]);
       Scenes.face(player, [1824, 3103]);
       scene.mezan = Scenes.actor(scene, MEZAN_FIGHTER_ID, [1824, 3108], [1824, 3102]);
       Scenes.loc(scene, { id: 50872, x: 1823, y: 3091, face: 1 });
       mezanStreaks.delete(scene.mezan);
-      Scenes.later(scene, 2, () => {
+      beat(scene, 2, () => {
         Scenes.fade(player, false);
         Scenes.controls(player, false);
       });
-      Scenes.later(scene, 4, () => Scenes.closeFade(player));
+      beat(scene, MEZAN_ATTACK_TICKS, () => scene.mezan?.getCombat().attack(player));
+      beat(scene, MEZAN_HUD_TICKS, () => {
+        Scenes.closeFade(player);
+        showMezanHud(player, scene);
+      });
     });
+  }
+
+  function showMezanHud(player, { mezan, defeated }) {
+    if (!mezan || defeated) return;
+    api.emitCustomEvent("boss-hud:show", {
+      player, npcId: MEZAN_FIGHTER_ID, current: mezan.getHitpoints(), maximum: mezan.getMaxHitpoints(),
+    });
+  }
+
+  function updateMezanHud({ target }) {
+    const player = target?.__questSceneOwner;
+    if (player && Scenes.get(player)?.mezan === target) api.emitCustomEvent("boss-hud:update", { player, current: target.getHitpoints() });
+  }
+
+  /** The bar goes at once with the fade out (7c529e18 tick 1409), or however else the player leaves. */
+  function hideMezanHud(player) {
+    api.emitCustomEvent("boss-hud:hide", { player, npcId: MEZAN_FIGHTER_ID, fade: false, afterTicks: 0 });
   }
 
   function canAttackInArena(attacker, target) {
@@ -1182,27 +1259,30 @@ module.exports = function registerTwilightPromiseQuest(api) {
     hit.updateTotalDamage();
   }
 
-  /** Each attack counts toward a streak; the fourth in a style has him pray against it next tick. */
-  function countMezanAttack({ player, target, hit }) {
-    const scene = Scenes.get(player);
+  /**
+   * Each blow counts toward a streak as it lands, a miss too but not a splash (rsprox.com c01f812a ticks 1739-1746 and 1764-1777);
+   * the fourth in a style has him pray against it on the next tick.
+   */
+  function countMezanAttack({ attacker, target, hit }) {
+    const player = attacker?.isPlayer?.() ? attacker : null;
+    const scene = player ? Scenes.get(player) : null;
     if (!scene || target !== scene.mezan || scene.defeated) return;
     const style = styleOf(hit);
-    if (!style) return;
-    if (scene.mezan.__tpProtecting === style) {
-      nullify(hit);
-      return;
-    }
+    if (!style || scene.mezan.__tpProtecting === style || (style === "magic" && !hit.isAccurate())) return;
     const streak = mezanStreaks.get(scene.mezan) ?? { style: null, count: 0 };
     streak.count = streak.style === style ? streak.count + 1 : 1;
     streak.style = style;
     mezanStreaks.set(scene.mezan, streak);
     if (streak.count < MEZAN_PRAYER_STREAK) return;
     streak.count = 0;
+    // Beaten by the fourth blow, he still calls on his god (7c529e18 tick 1408, c01f812a 1801, f767aa45 8736).
     Scenes.later(scene, 1, () => {
-      if (scene.defeated) return;
       const npc = scene.mezan;
-      PrayerHandler.activatePrayerPrayerId(npc, PrayerHandler[PROTECTIONS[style]]);
-      npc.__tpProtecting = style;
+      if (!scene.defeated) {
+        PrayerHandler.activatePrayerPrayerId(npc, PrayerHandler[PROTECTIONS[style]]);
+        npc.__tpProtecting = style;
+      }
+      player.getPacketSender().sendSoundEffect(PROTECTION_SOUNDS[style], 1, 0);
       npc.forceChat(MEZAN_PRAYER_LINES[Math.floor(Math.random() * MEZAN_PRAYER_LINES.length)]);
     });
   }
@@ -1212,7 +1292,10 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (styleOf(hit) === npc.__tpProtecting && !hit.bypassesProtectionPrayer?.()) nullify(hit);
   }
 
-  /** He falls without dying: the done knight, then back to the lobby for his answer. */
+  /**
+   * He falls without dying: the done knight, then back to the lobby for his answer. The win is given two ticks after the fall
+   * (7c529e18 tick 1409) to a player alive then, and is theirs whatever comes after; his answer waits at the lobby.
+   */
   function keepMezanStanding(event) {
     const npc = event.npc;
     const player = npc?.__questSceneOwner;
@@ -1225,29 +1308,22 @@ module.exports = function registerTwilightPromiseQuest(api) {
     player.getCombat().reset?.();
     PrayerHandler.deactivatePrayers?.(npc);
     Scenes.later(scene, 1, () => npc.setNpcTransformationId?.(MEZAN_DONE_ID));
-    Scenes.later(scene, 2, () => {
+    beat(scene, 2, () => {
       setRecruit(player, COLOSSEUM, 2);
+      hideMezanHud(player);
       Scenes.fade(player, true);
       Scenes.controls(player, true);
     });
-    Scenes.later(scene, 4, () => {
-      Scenes.end(player, false);
-      player.moveTo(new Location(...COLOSSEUM_LOBBY_TILE));
-      Scenes.controls(player, true);
-      Scenes.later(player, 2, () => Scenes.fade(player, false));
-      Scenes.later(player, 4, () => {
-        Scenes.controls(player, false);
-        Scenes.closeFade(player);
-        play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED);
-      });
-    });
+    beat(scene, 4, () => land(player, COLOSSEUM_LOBBY_TILE, () => play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED)));
   }
 
   function leaveArena(event) {
     const { player } = event;
     if (Scenes.get(player)?.name !== "mezan") return false;
     event.handled = true;
+    if (taken(player)) return true;
     Scenes.end(player, false);
+    Scenes.closeFade(player);
     player.moveTo(new Location(...COLOSSEUM_LOBBY_TILE));
     return true;
   }
@@ -1622,7 +1698,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (scene.name === "battle" && !logout && stage(player) === STAGE_BATTLE && !scene.handingOver) {
       player.sendMessage("You leave the battle.");
     }
-    if (scene.name === "mezan") player.__tpMezanReady = false;
+    if (!logout && scene.left) Scenes.closeFade(player);
+    if (scene.name === "mezan") {
+      player.__tpMezanReady = false;
+      if (!logout) hideMezanHud(player);
+    }
     // A logout inside is saved at the scene's exit (SCENE_EXITS) by QuestScenes.
   }
 
@@ -1759,7 +1839,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onNpcInteraction("Renu", { Feed: talkToRenu });
   api.onItemOnNpc(feedOnRenu);
   api.onItemAction("Incriminating letter", { Read: readLetter });
-  api.onPlayerDealtDamage(countMezanAttack);
+  api.onCombatHitResolved(countMezanAttack);
+  api.onCustomEvent("combat:damage-applied", updateMezanHud);
   api.onNpcHitModify(blockMezanHit);
   api.onNpcBeforeDeath(keepMezanStanding);
   api.onNpcBeforeDeath(keepBattleAllyStanding);

@@ -1029,7 +1029,7 @@ test('TP Mezan prays against a style used four times, falls without dying and an
   assertCopy(p, [222, 381]); assert.equal(p.getArea().getMusicTrack(p), 775, "vmq1_cs3_01 plays in Mezan's spar (tick 1984)");
   const prayers = []; Object.assign(mezan, { getPrayerActive: () => prayers, setPrayerActive: (id, on) => { prayers[id] = on; }, getHeadIcon: () => mezan.icon ?? -1, setHeadIcon: icon => { mezan.icon = icon; } });
   const hit = (type) => { const parts = [{ damage: 5, setDamage(v) { this.damage = v; } }]; return { getCombatType: () => type, getHits: () => parts, updateTotalDamage: noop, parts }; };
-  for (let i = 0; i < 4; i++) h.hooks.onPlayerDealtDamage.forEach(fn => fn({ player: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
+  for (let i = 0; i < 4; i++) h.hooks.onCombatHitResolved.forEach(fn => fn({ attacker: p, target: mezan, hit: hit(core.CombatType.MELEE) }));
   h.tick(1); assert.equal(mezan.__tpProtecting, 'melee'); assert.ok(['Ralos will defend me!', "Ralos' light protects me!", 'Shield me, Ralos!'].includes(mezan.said));
   const blocked = hit(core.CombatType.MELEE); h.hooks.onNpcHitModify.forEach(fn => fn({ npc: mezan, hit: blocked })); assert.equal(blocked.parts[0].damage, 0);
   const event = { npc: mezan, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(event)); assert.equal(event.preventDeath, true);

@@ -90,6 +90,16 @@ name a recording by its first eight characters.
   chest on that tick gets nothing.
 - **fixed** Velam's execution is heard: the swing (2500) with Ennius's strike, and a tick later the blow and the fall
   (1979, 512) (7c529e18 t1749-1750).
+- **fixed** Mezan comes for the player a tick after the arena loads; he used to wait for the first blow. The boss health
+  bar shows him from the fourth tick until the fade as he falls (7c529e18 t1329-1333, t1409). He calls on a protection
+  prayer, now heard (2675 against magic, 2676 against melee, 2677 against ranged), one tick after the fourth blow in a
+  style lands (7c529e18 t1355, t1382, f767aa45 t8715); before, a tick after the swing, so the prayer blocked that blow.
+  A miss counts (f767aa45 t8714), a splash does not (c01f812a t1764). Beaten by the fourth blow, he still calls and
+  raises no prayer (7c529e18 t1408, c01f812a t1801, f767aa45 t8736); by an earlier one, he does not (5cf2495e
+  t12525-12527). His last word before the match goes with the fade (7c529e18 t1327). The win comes on the second tick
+  after his fall (t1409). Ours (no public recording): a player who dies before that tick has none, and one who dies,
+  teleports or is moved after it keeps it and hears his words when they next speak to him. Open: as he falls live also runs
+  the script 5931, turns his options off and sets his level to 81.
 
 ## Runs
 

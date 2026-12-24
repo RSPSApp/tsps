@@ -29,6 +29,9 @@ before(async () => {
   for (const [x, y] of [[3725, 3356], [3727, 9756]]) core.RegionManager.loadMapFiles(x, y);
   require('../plugins/npcs/NpcDialogues.plugin').register(PM.createApi('BloodMoonManorDialogues'));
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(PM.createApi('BloodMoonManorFight'));
+  // The server's order: the monster data loads after the plugins register and before their startup hooks.
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
+  PM.emitServerStartup({});
   quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'the_blood_moon_rises');
 });
 
@@ -142,12 +145,32 @@ test('the ladder is the map\'s for a player the quest has no fight for', (t) => 
   assert.equal(click(done.p, LADDER), false, 'Ivan has gone: the generic ladder answers');
 });
 
-test('the Vyrewatch go for the player by themselves, once the landing is over', (t) => {
+test('a player who stays where they land is hit: Ivan and Veliaf walk off as recorded and a Vyrewatch comes through', (t) => {
   const { p } = login(t, { royClue: true, ivanFollowing: true });
+  p.setAutoRetaliate(false);
   click(p, LADDER);
-  for (let i = 0; i < 6; i++) core.World.process();
-  const foes = sceneNpcs(p).filter((npc) => VYREWATCH.includes(npc.getId()));
+  for (let i = 0; i < 8 && !sceneNpcs(p).length; i++) core.World.process();
+  const all = sceneNpcs(p), copy = p.getArea();
+  const at = (npc) => { const tile = copy.toSource(npc.getLocation()); return [tile.getX(), tile.getY()]; };
+  const allies = [15863, 15884].map((id) => all.find((npc) => npc.getId() === id));
+  const seen = [allies.map(at)];
+  const foes = all.filter((npc) => VYREWATCH.includes(npc.getId())), hunter = foes.find((npc) => npc.getId() === 16128), hunt = [];
+  for (let i = 0; i < 6; i++) { core.World.process(); if (i < 3) seen.push(allies.map(at)); hunt.push(at(hunter)); }
+  // rsprox 239/04288, ticks 1497-1503.
+  assert.deepEqual(seen, [[[3726, 3357], [3731, 3359]], [[3727, 3357], [3731, 3358]], [[3728, 3357], [3732, 3357]], [[3728, 3357], [3733, 3356]]]);
+  assert.deepEqual(hunt, [[3727, 3360], [3727, 3359], [3727, 3358], [3727, 3357], [3726, 3357], [3725, 3357]]);
   assert.deepEqual(foes.map((npc) => npc.getCombat().getTarget() === p), [true, true, true, true, true]);
+  for (let i = 0; i < 120 && p.getHitpoints() === 99; i++) core.World.process();
+  assert.ok(p.getHitpoints() < 99, 'hurt without having moved');
+  assert.deepEqual(sourceOf(p), [3725, 3356]);
+});
+
+test('the Vyrewatch have the cache\'s levels and the recorded hitpoints and speed, not the level 87 ones\'', () => {
+  for (const id of VYREWATCH) {
+    const definition = core.NpcDefinition.forId(id);
+    assert.deepEqual([definition.getHitpoints(), definition.getAttackSpeed(), definition.getMaxHit(), ...definition.getStats().slice(0, 3)],
+      [90, 4, 10, 105, 86, 75], String(id));
+  }
 });
 
 test('a player moved away during the climb is not brought to the manor', (t) => {

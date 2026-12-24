@@ -807,10 +807,22 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     [NpcIdentifiers.VYREWATCH_84, 3727, 3354], [NpcIdentifiers.VYREWATCH_82, 3730, 3357], [NpcIdentifiers.VYREWATCH_83, 3733, 3359],
     [NpcIdentifiers.VYREWATCH_86, 3734, 3356], [NpcIdentifiers.VYREWATCH_85, 3727, 3361],
   ];
-  /** Ivan and Veliaf: fighting form and tile, the two teleports after the clear (1590, 1591), then the talkable form. */
+  /** The one that goes for the player live: down past the corpse to here first (1498-1501), then along the gap Ivan has left. */
+  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357], attackTick: 5 };
+  /**
+   * The quest's Vyrewatch (16125-16129), here and in the refinery. The monster data has them as the level 87 ones; the cache
+   * gives these 90 hitpoints and 105/86/75, each took 90 damage in the recording and swung every 4 ticks. Ours: the max hit,
+   * the standard formula for Strength 86, as the Wiki has for the Vyrewatch with that Strength.
+   */
+  const VYREWATCH_COMBAT = Object.freeze({ hitpoints: 90, attackSpeed: 4, maxHit: 10 });
+  const VYREWATCH_LEVELS = [105, 86, 75, 105, 105];
+  /**
+   * Ivan and Veliaf: fighting form and tile, where they walk from the tick after the landing (1498-1500), the two teleports
+   * after the clear (1590, 1591), then the talkable form. Ivan's first tile is the only way to the player's landing tile.
+   */
   const MANOR_ALLIES = [
-    { combat: NpcIdentifiers.IVAN_STROM_21, at: [3726, 3357], steps: [[3730, 3357], [3730, 3358]], done: NpcIdentifiers.IVAN_STROM_22 },
-    { combat: NpcIdentifiers.VELIAF_HURTZ_21, at: [3731, 3359], steps: [[3731, 3358], [3731, 3359]], done: NpcIdentifiers.VELIAF_HURTZ_22 },
+    { combat: NpcIdentifiers.IVAN_STROM_21, at: [3726, 3357], walk: [[3728, 3357]], steps: [[3730, 3357], [3730, 3358]], done: NpcIdentifiers.IVAN_STROM_22 },
+    { combat: NpcIdentifiers.VELIAF_HURTZ_21, at: [3731, 3359], walk: [[3731, 3358], [3733, 3356]], steps: [[3731, 3358], [3731, 3359]], done: NpcIdentifiers.VELIAF_HURTZ_22 },
   ];
   const MANOR_ALLIES_TRANSFORM_TICKS = 5;
   /** Corpse locs of the copy: id, tile, rotation. */
@@ -3455,6 +3467,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     });
   }
 
+  /** At startup, as the monster data is loaded after the plugins register. */
+  function setVyrewatchCombat() {
+    for (const [id] of MANOR_VYREWATCH) {
+      const definition = api.core.NpcDefinition.forId(id);
+      Object.assign(definition, VYREWATCH_COMBAT, { stats: [...VYREWATCH_LEVELS, ...definition.getStats().slice(VYREWATCH_LEVELS.length)] });
+    }
+  }
+
   /** Out of the copy to the tunnel under the trapdoor. */
   function leaveManor(player) {
     Scenes.end(player, false);
@@ -3486,7 +3506,18 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       fight.foes.add(npc);
     }
     // An attack on the tick the player lands is dropped, as they are still being placed.
-    Scenes.later(scene, 1, () => { for (const npc of fight.foes) npc.getCombat?.().attack?.(player); });
+    Scenes.later(scene, 1, () => {
+      MANOR_ALLIES.forEach((ally, index) => {
+        for (const [x, y] of ally.walk) Scenes.walk(fight.allies[index], [x, y, 0]);
+      });
+      for (const npc of fight.foes) {
+        if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
+        else npc.getCombat?.().attack?.(player);
+      }
+    });
+    Scenes.later(scene, MANOR_HUNTER.attackTick, () => {
+      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) npc.getCombat?.().attack?.(player);
+    });
     if (!story.manorEntered) {
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
       syncSlepeNativeStage(player);
@@ -9356,6 +9387,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
   api.onNpcDeath(handleManorDeath);
+  api.onServerStartup(setVyrewatchCombat);
   api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);

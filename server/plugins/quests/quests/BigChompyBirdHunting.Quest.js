@@ -164,7 +164,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const BAIT_CAMERA_LOOK = { x: 2636, y: 2966, height: 25, rate: 7 };
   const BAIT_CAMERA_MOVE = { x: 2639, y: 2956, height: 900, rate: 2 };
   const SPIT_ROAST_TILE = { x: 2630, y: 2990, z: 0 };
-  const BOW_RECLAIM_COST = 500;
+  /** Wiki: Rantz's transcript, "dis one cost [500-549] of da gold coinses"; the Ogre bow page says 500-550. Another price each talk. */
+  const BOW_PRICE_BLANK = "[500-549]";
+  const BOW_PRICE_LOWEST = 500;
+  const BOW_PRICE_SPREAD = 50;
   const RECLAIM_COIN_STEPS = new Set(["BmgmUE", "Zlt_Rt"]);
   const BUGS_COIN_STEPS = new Set(["71iNkU", "4Q95fX"]);
   const FYCIE_COIN_STEPS = new Set(["CMSJar", "GMF66H"]);
@@ -413,8 +416,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (value.includes("doesn't have enough coins") || value.includes("has enough coins")) {
       if (!RANTZ_NPC_IDS.has(npcId) || !RECLAIM_COIN_STEPS.has(stepId)) return null;
       return value.includes("doesn't")
-        ? !has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST)
-        : has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST);
+        ? !has(player, ItemIdentifiers.COINS, bowPrice(player))
+        : has(player, ItemIdentifiers.COINS, bowPrice(player));
     }
     if (value.includes("does not have 10 coins") || value.includes("has 10 coins and inventory space")) {
       if (!BUGS_NPC_IDS.has(npcId) || !BUGS_COIN_STEPS.has(stepId)) return null;
@@ -1084,6 +1087,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       event.before = () => {
         if (quest.getStage(player) === STAGE_BELLOWS_TAKEN && has(player, BLOATED_TOAD)) quest.setStage(player, STAGE_SHOWN_TOAD);
       };
+    } else if (value.includes(BOW_PRICE_BLANK)) {
+      const price = BOW_PRICE_LOWEST + Math.floor(Math.random() * BOW_PRICE_SPREAD);
+      bowPrices.set(player, price);
+      event.text = value.replace(BOW_PRICE_BLANK, String(price));
     } else if (value.startsWith("Over 'dere creature, put da toadies over der!")) {
       event.before = () => showBaitClearing(player);
       event.after = () => player.getPacketSender().sendCameraReset();
@@ -1098,6 +1105,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       event.text = seasoningLines.get(wanted.item) ?? value;
     }
   }
+
+  /** What Rantz last asked this player for a lost bow. */
+  const bowPrices = new WeakMap();
+  const bowPrice = (player) => bowPrices.get(player) ?? BOW_PRICE_LOWEST;
 
   /** The recorded chat head of a line on the four ogres' pages; a line no recording shows keeps the default. */
   function recordedHead(event) {
@@ -1232,13 +1243,14 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (stepId === RECLAIM_BOW_MESSAGE_ID) {
       const stage = quest.getStage(player);
       if (stage < STAGE_GIVEN_BOW || stage >= STAGE_KILLED_CHOMPY || hasBow(player)) return;
-      if (!has(player, ItemIdentifiers.COINS, BOW_RECLAIM_COST)) return;
+      const price = bowPrice(player);
+      if (!has(player, ItemIdentifiers.COINS, price)) return;
       if (freeSlots(player) <= 0) {
         event.handled = true;
         player.sendMessage("You need an empty inventory slot for the ogre bow.");
         return;
       }
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, BOW_RECLAIM_COST);
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, price);
       player.getInventory().adds(OGRE_BOW, 1);
       return;
     }

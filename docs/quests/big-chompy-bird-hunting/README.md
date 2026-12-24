@@ -155,6 +155,8 @@ fewer in the transcript.
   three toads) keeps the old "You need an empty inventory slot for the bloated toad.".
 - Rantz's first seasoning line is rewritten to the player's own pick (the transcript's stage-50 page always says
   Onion; its repeat page picks at random).
+- Rantz's price for a lost bow is rolled evenly from 500 to 549 each time he names it (Wiki: "[500-549]" in the transcript,
+  "500-550" on the Ogre bow page, "changes each time"); no public recording shows the talk. After buying, the player's "No thanks..." is the transcript's.
 - Post-quest Check kills rank lines: only 0 kills ("You've not even started.", rsprox 243/923344 t423) and the
   Ogre Expert band ("~ You're an Ogre Expert! ~", 243/950003 t386) are recorded. The other 17 hat bands' lines are
   ours, on the Ogre Expert pattern with the Wiki's rank names and "a"/"an" by first letter (for example "~ You're a

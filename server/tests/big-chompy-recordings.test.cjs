@@ -261,3 +261,20 @@ test("the clearing's arrow goes after 50 ticks, but not before a talk open by th
     assert.equal(shown(f), 0);
   }
 });
+
+// No public recording shows this talk; the price and its range are the Wiki transcript's (its Ogre bow page says 500-550).
+test("a lost bow: Rantz names a price from 500 to 549 and takes that many coins", async (t) => {
+  for (const [roll, price] of [[0, 500], [0.5, 525], [0.999, 549]]) {
+    for (const coins of [price, price - 1]) {
+      const f = actor(t, { stage: 45, items: [[I.COINS, coins]] });
+      const rantz = h.spawn(f, RANTZ, RANTZ_AT);
+      const random = t.mock.method(Math, "random", () => roll);
+      const said = await h.converse(f, () => h.talk(f, rantz), ["Yes, I'll buy the bow."]);
+      random.mock.restore();
+      assert.ok(said.includes(`Rantz: Mee's has, but is not for freeness, dis one cost ${price} of da gold coinses. Does you wants it?`), said[1]);
+      const bought = coins === price;
+      assert.deepEqual([amount(f, I.OGRE_BOW), amount(f, I.COINS)], bought ? [1, 0] : [0, coins]);
+      assert.equal(said.includes("Rantz: Hey you don't got da coins...come back when you have."), !bought);
+    }
+  }
+});

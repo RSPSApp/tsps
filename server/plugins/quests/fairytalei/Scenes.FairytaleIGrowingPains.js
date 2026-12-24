@@ -20,6 +20,10 @@
  *   2396,4379 (3710-3716). After the Tanglefoot (424 ticks 18514-18518) the line moves the player there
  *   in the real grove. Leaving through the gap always shows the box, and its continue plays the sidestep
  *   and sound and moves the player to 2400,4379 (4039-4042; 424 ticks 18589-18591).
+ * - The Tanglefoot's end: on the tick it is gone every baby in the copy stops and turns to where the player stands.
+ *   One of them dies, with its death 0 to 2 ticks later, and the nearest of the others attacks the player
+ *   (rsprox.com b85fec74 ticks 3102-3111, e0026b10 ticks 3498-3507, 39e3bdf7 ticks 232-245, cb8f268e ticks
+ *   10879-10891). In the last a second one comes up to the player too.
  */
 const GROVE_INSTANCE_CHUNK = [296, 544];
 /** Live copies 5 x 7 zones; QuestScenes copies squares, so 7 x 7 from the same corner. */
@@ -47,7 +51,7 @@ const GROVE_ACTORS = [
 
 module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
   const {
-    Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, NpcIdentifiers,
+    Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, Misc, NpcIdentifiers,
     ObjectManager, PlayerDialogue, DialogueChainBuilder, Sound, Sounds, TaskManager,
   } = api.core;
   const { createQuestScenes } = require("../QuestScenes");
@@ -68,6 +72,13 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
   const SYNTH_TELE_OTHER = 199;
   const SYNTH_ENCHANT_FLOWER = 1097;
   const SYNTH_SQUEEZE_PAST = 1107;
+  const SYNTH_BABY_DEATH = 826; // tanglewood_small_death
+  const BABY_DEATH_RADIUS = 10;
+  /** Recorded: 0, 0, 1 and 2 ticks. Which baby dies differs too: ours is any of them. */
+  const BABY_DEATH_MAX_DELAY = 2;
+  /** A second baby comes in one of the four recordings; ours is any of the rest, one time in four. */
+  const SECOND_BABY_ONE_IN = 4;
+  const BABY_IDS = new Set([NpcIdentifiers.BABY_TANGLEFOOT, NpcIdentifiers.BABY_TANGLEFOOT_2]);
   const INVISIBLE_NPC = () => CacheDefinitions.getNpcId("desert_treasure_invisible_npc") ?? 716;
   const MUSHROOM_LOC = () => CacheDefinitions.getLocId("mushroom_inactive") ?? 9572;
   const CHAT_RIGHT_CONTINUE = (217 << 16) | 5;
@@ -254,6 +265,62 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
     return scene;
   }
 
+  /** Babies that die with their Tanglefoot. */
+  const doomed = new WeakSet();
+
+  /** `npc` starts to die: when it is a copy's Tanglefoot, its babies answer on the tick it is gone. */
+  function tanglefootDying(npc) {
+    const player = npc?.__questSceneOwner;
+    const scene = player && Scenes.get(player);
+    if (npc?.getId?.() !== NpcIdentifiers.TANGLEFOOT || !scene?.actors.includes(npc)) return;
+    const ticks = Math.max(1, npc.getCurrentDefinition().getDeathTicks());
+    Scenes.later(scene, ticks, () => { if (Scenes.get(player) === scene) babiesAnswer(player, scene); });
+  }
+
+  function babiesAnswer(player, scene) {
+    const babies = scene.actors.filter((npc) => BABY_IDS.has(npc.getId()) && npc.isRegistered() && npc.getHitpoints() > 0);
+    if (!babies.length) return;
+    const tile = player.getLocation().clone();
+    for (const baby of babies) {
+      baby.getMovementQueue().reset();
+      baby.setPositionToFace(tile);
+    }
+    const [dying] = babies.splice(Misc.randomInclusive(0, babies.length - 1), 1);
+    dying.getCombat().reset();
+    dying.getMovementQueue().setBlockMovement(true);
+    dying.setEnabledOps(0);
+    doomed.add(dying);
+    const die = () => {
+      if (dying.isRegistered()) dying.appendDeath();
+    };
+    const delay = Misc.randomInclusive(0, BABY_DEATH_MAX_DELAY);
+    if (delay === 0) die();
+    else Scenes.later(scene, delay, die);
+    if (player.getHitpoints() <= 0) return;
+    const distance = (npc) => npc.getLocation().getDistance(tile);
+    babies.sort((a, b) => distance(a) - distance(b));
+    const [nearest, ...rest] = babies;
+    nearest?.getCombat().attack(player);
+    if (rest.length && Misc.randomInclusive(1, SECOND_BABY_ONE_IN) === 1) {
+      rest[Misc.randomInclusive(0, rest.length - 1)].getCombat().attack(player);
+    }
+  }
+
+  /** The baby that dies with the Tanglefoot is heard by everyone near it (39e3bdf7 tick 234): nobody fought it. */
+  function babyDying(npc) {
+    if (doomed.has(npc)) Sounds.playAreaSoundAt(npc, new Sound(SYNTH_BABY_DEATH, 1, 0, 0), BABY_DEATH_RADIUS);
+  }
+
+  /** Nothing hit it, so its death plays on the tick it comes. */
+  function beforeBabyDeath(event) {
+    if (doomed.has(event.npc)) event.animateNow = true;
+  }
+
+  function npcDying({ npc }) {
+    tanglefootDying(npc);
+    babyDying(npc);
+  }
+
   /** Squeezing in at stage 70: the box, the sidestep, then the copy. */
   function enterGroveCopy(player) {
     squeezeBox(player, () => {
@@ -281,6 +348,9 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
       sidestep(player);
     });
   }
+
+  api.onNpcDeathAnimation(npcDying);
+  api.onNpcBeforeDeath(beforeBabyDeath);
 
   const groveScene = (player) => Scenes.get(player);
   const toSource = (player, location) => Scenes.toSource(player, location);

@@ -79,6 +79,15 @@ meeting, set after her "What do you do around here?" talk (1602).
   lands a 0 with no message (1001455 tick 3064). Its drop is announced "Untradeable drop: Queen's
   secateurs" (3994). The secateurs stab with human_sword_stab (386), slash with human_sword_slash (390), and
   swing with synth ft_secateurs (1106) in both (1001455 ticks 2876-2940).
+- **The babies as the Tanglefoot goes:** on the tick it is removed, two after its death animation starts, all of
+  them stop and turn to the tile the player stands on. One loses its menu and dies 0 to 2 ticks later (sound area
+  826, radius 10), and the nearest other one attacks:
+  [b85fec74](https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=3095&to=3120#t3102) tick 3102,
+  [e0026b10](https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=3490&to=3515#t3498) tick 3498,
+  [39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=225&to=250#t232) tick 232,
+  [cb8f268e](https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=10870&to=10895#t10879) tick 10879. The
+  one that dies was 2, 13, 1 and 2 tiles away and died 0, 1, 2 and 0 ticks later; ours is drawn at random. In the
+  last a second baby comes up to the player; ours does one time in four (Ours).
 - **Completion (4181):** the scroll shows the Queen's secateurs (zoom 400, at 78,128) and "Some Magic
   Secateurs", with jingle 154, quest complete 3
   ([39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=400&to=411#t408) tick 408).

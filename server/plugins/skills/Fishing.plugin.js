@@ -1496,6 +1496,7 @@ module.exports = {
   SPOT_TOOLS_BY_NPC,
   BOAT_SPOTS,
   TOOL_NAMES,
+  LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;

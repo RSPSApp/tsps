@@ -457,6 +457,13 @@ test("skillMethods: a trap set on the map names its loc, option and what setting
   assert.ok(fish("Infernal eel").at.wear.includes("Ice gloves"));
   // The name its spots are found by.
   assert.deepEqual([fish("Raw monkfish").at.tool, fish("Raw lobster").at.tool, fish("Raw pike").at.tool], ["MONKFISH_NET", "LOBSTER_POT", "PIKE_ROD"]);
+  assert.deepEqual(["Raw monkfish", "Raw karambwan", "Raw jumbo squid", "Raw guppy"].map((name) => fish(name).members), [true, true, true, false], "as the cache marks the fish");
+  for (const name of ["Raw swordtip squid", "Raw jumbo squid"]) {
+    const [harpoon, lanterns] = fish(name).tools;
+    assert.deepEqual(harpoon, ["Harpoon"]);
+    assert.ok(["Bullseye lantern", "Sapphire lantern", "Lit bug lantern"].every((lit) => lanterns.includes(lit)), `${name}: ${lanterns}`);
+    assert.deepEqual(fish(name).at.lanternIds, [...require("../plugins/skills/Fishing.plugin").LIT_LANTERNS]);
+  }
   assert.equal(fish("Raw shrimps").at.npcIds, undefined, "a spot that goes by its options needs no ids");
   const boats = new Set(require("../plugins/skills/Fishing.plugin").BOAT_SPOTS.keys());
   assert.ok(fishing.every((m) => !(m.at.npcIds ?? []).some((id) => boats.has(id))), "no spot fished from a deck");

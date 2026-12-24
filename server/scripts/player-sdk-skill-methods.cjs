@@ -38,6 +38,7 @@
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
  * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards; a fishing
  * spot whose options mean other fish than elsewhere: Piscatoris' monkfish). `at.wear`, on a fishing row, what must be worn there, any one.
+ * `at.lanternIds`, on a lantern harpooning row, the item ids of the lit lanterns, one carried or worn (an unlit one can have the same name).
  * `at.tool`, on a fishing row, the name sdk.data.server.npcClusters("fishingSpots") knows its spots by ("LOBSTER_POT"); Camdozaal's have none.
  * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
  * beside them, a talisman used on them or a tiara worn (any one of each).
@@ -224,10 +225,13 @@ function build(core) {
         // A karambwan vessel is baited with a karambwanji first; the infernal eel's gloves are worn, any one.
         const inputs = tool.vessel ? [{ name: itemName(core.ItemIdentifiers.RAW_KARAMBWANJI), count: 1 }] : baits(tool);
         const worn = (tool.worn ?? []).map(itemName).filter(Boolean);
+        // Lantern harpooning: any lit lantern, carried or worn. A lit and an unlit candle lantern share a name, so the ids say which.
+        const lanterns = tool.lantern ? [...Fishing.LIT_LANTERNS] : [];
+        const lit = [...new Set(lanterns.map(itemName).filter(Boolean))];
         const row = { skill: "fishing", kind: "gather", name: itemName(fish.id), level: Math.max(fish.level ?? 1, tool.level ?? 1), xp: fish.experience ?? null,
-          tools: [[itemName(tool.id)].filter(Boolean), ...(worn.length ? [worn] : [])], inputs, outputs: [itemName(fish.id)].filter(Boolean),
-          at: { locs: [], npcs: [spot.getName()], option, spot: actions.join("/"), tool: Fishing.TOOL_NAMES.get(tool), npcIds: [npcId], ...(worn.length ? { wear: worn } : {}) },
-          ...(tool.quest ? { quests: [tool.quest] } : {}) };
+          tools: [[itemName(tool.id)].filter(Boolean), ...(worn.length ? [worn] : []), ...(lit.length ? [lit] : [])], inputs, outputs: [itemName(fish.id)].filter(Boolean),
+          at: { locs: [], npcs: [spot.getName()], option, spot: actions.join("/"), tool: Fishing.TOOL_NAMES.get(tool), npcIds: [npcId], ...(worn.length ? { wear: worn } : {}), ...(lanterns.length ? { lanternIds: lanterns } : {}) },
+          members: membersItem(fish.id), ...(tool.quest ? { quests: [tool.quest] } : {}) };
         add(row);
         special.set(key, methods.at(-1));
       }

@@ -19,6 +19,24 @@ Ticks below are that capture's. The plugin is `server/plugins/quests/quests/Natu
 the words come from the Wiki transcript as `osrsreboxed-db`'s capture sources correct it
 (RSPSApp/osrsreboxed-db, `data/dialogues/capture-sources.json`, entry "Nature Spirit").
 
+Ticks after an eight-character id are those of a public rsprox.com recording that plays the quest on a normal world
+(`https://rsprox.com/recordings/<id>`):
+
+| Recording | Date | Revision |
+| --- | --- | --- |
+| b63de824bdba4e69aa92d65753388aa8 | 2026-10-16 | 241 |
+| d30354628ae147f1862ab1a8685d2e2a (from the ghasts on) | 2026-11-07 | 242 |
+| 872da6770b9641a98281604eaccb5339 (to the sickle) | 2026-11-07 | 242 |
+| e4757109cfba4f7b90d7db9c82e2833d | 2026-11-14 | 242 |
+| 7be30aa0934f4aec9d0b9a04a7b9769f | 2026-12-04 | 243 |
+| 246a75687d774303bc4aab9b9ebc6378 | 2026-12-07 | 243 |
+| bf485a952c0e4e8f80e94685235f2e6e | 2026-12-12 | 243 |
+| 59a6ff70e49b49f29d121f34b536292e | 2026-12-13 | 243 |
+| f2d78b6760e1404bb83717557c94b738 | 2026-12-17 | 243 |
+
+rsprox.net [1635](https://rsprox.net/download/1635) and [1638](https://rsprox.net/download/1638) (revision 226) stand and walk in the
+swamp on a normal world.
+
 ## Stages (varp 307)
 
 Live's own values, each moved where live moves it:
@@ -26,10 +44,10 @@ Live's own values, each moved where live moves it:
 | Stage | When (tick) |
 | --- | --- |
 | 5 | Drezel's "Now, please be aware of the ghasts..." continued (75), with the food box |
-| 10 | through the swamp gate (223) |
+| 10 | "Enter" on the swamp gate's warning screen (223; b63de824 3035, bf485a95 1491) |
 | 20 | Filliman's "Don't be silly now! That in no way reflects the truth!" continued (381) |
 | 25 | "It must be a sign..." continued (514) |
-| 30 | "It's all coming back to me now..." shows, the journal goes (549) |
+| 30 | "It's all coming back to me now..." continued, the journal goes (549; b63de824 3212, bf485a95 1752) |
 | 35 | the papyrus box continued, the spell given (584) |
 | 40 | three ticks into Drezel's blessing (750) |
 | 45 | the Bloom spell's effect, two ticks after the cast (868) |
@@ -51,7 +69,12 @@ Live's own values, each moved where live moves it:
 
 - He is owner-only and comes on demand: the grotto entrance (3516) before the ritual brings him
   to 3440,3336 with sound 432 (364, 473, 607, 933); Searching the grotto water (3520) brings him
-  to 3443,9738 before and after the transformation (1069), and to 3441,9736 with sound 1490 once
+  to a tile of the floor, another each time: 3443,9738 (1069) and 3441,9736 (1460) here, 3441,9736 and 3439,9736 in b63de824,
+  3439,9736 and 3442,9736 in bf485a95 (2091, 2451), 3441,9734 in d3035462, 3441,9738 in 59a6ff70 (2023), 3440,9735 and
+  3441,9736 in 7be30aa0 (8011, 8459), 3440,9739 and 3441,9738 in e4757109 (1535, 2068), 3437,9736 in f2d78b67 (11681),
+  3440,9741 and 3446,9736 in 246a7568 (4653, 4968). The grotto's 64 free tiles are 3437-3446, 9734-9743, so here he comes to
+  any of them but the player's (the even choice is an inference). While he is up a search leaves him where he is
+  (b63de824 3569-3575). There is sound 1490 once
   the ghasts are dead (1460).
 - He stays 100 ticks after he appears or transforms (364-464, 473-573, 933-1033, 1075-1175), and
   goes when his owner crosses back off the island (607-639). Ours: the island's bounds.
@@ -65,13 +88,17 @@ Live's own values, each moved where live moves it:
 
 All the chat closes for the scene, then the next line shows on the given tick.
 
+A star lands ten client cycles later for each tile it flies: 76 plus ten a tile at the spirit, 110 plus ten a tile at the player for
+the sickle, whose 264 is delayed 70 plus ten for each tile of the furthest star (b63de824 3578, 3591, 3844, d3035462 493). The
+altar's middle star is always 106.
+
 - **Drezel's blessing** (746-750): on the continue the player kneels (645), Drezel casts (811)
   and chants "Ashustru, blessidium, adverturasi, fidum!" overhead; a tick later a star (268)
   from Drezel to the player and sound 2674; a tick later spotanim 259 on the player; a tick
   later 40 and "There you go my friend...".
 - **The ritual** (958-962, 1037-1042): on the continue of "Oh really.. lets try! ~ The druid
   attempts to cast a spell. ~" the spell fails (Filliman casts, sound 1495, "Hmm, something still
-  doesn't seem right..." two ticks later) or, with both offerings placed, works (sound 1495; two
+  doesn't seem right..." two ticks later) or, with both offerings placed, works (he casts then and again a tick later, b63de824 3526-3527; sound 1495; two
   ticks later stars from 3440,3334, 3442,3336 and 3438,3336 to him; two ticks later 60, three
   spotanim 266 bursts, sound 1492 and "Aha, everything seems to be in place!...").
 - **The transformation** (1072-1075): a tick after the line Filliman casts (811, delay 5) and
@@ -84,10 +111,24 @@ All the chat closes for the scene, then the next line shows on the given tick.
 - **The altar** (1464-1482): the spirit casts as his line closes; two ticks later three stars and
   sound 1495; a tick later three 266 bursts, 1492 and two 2340; he casts again on the sixth tick;
   on the ninth 110, "You see a beautifully tended small grotto area.", the quest scroll and the
-  move to plane 1, and his "Welcome to my Altar to Nature!...".
+  move to plane 1. "Welcome to my Altar to Nature!..." comes a tick after the scroll is closed, by
+  a newly placed spirit, and the level-ups once it is continued (b63de824 3851-3861).
+  The scroll lists the points and the three experience lines only, with the blessed sickle at zoom 400 and position 78,128 and
+  jingle 154 (b63de824 3851, d3035462 500).
+
+- **The fungus** (933-939): with it in the pack the player shows it, in its box; with it already on its stone they say "I picked a
+  fungus that grew when I cast the bloom spell." instead (b63de824 3506-3509, bf485a95 2043-2051).
+
+- **Chat heads**: each line the public recordings show has its recorded head (`server/plugins/quests/data/nature-spirit-chatheads.json`,
+  for Drezel's talks and Filliman's apart; `server/tests/nature-spirit-chat-heads.test.cjs` lists every line with its ticks). The
+  recordings agree on every line. A line none of them shows keeps the default head.
 
 ## Items and places
 
+- **Swamp gate**: every way in shows the Mort Myre warning first (interface 580, varbit 3870 counting the showings). On "Enter" the
+  player steps over to 3444,3458 if they aren't there; from it the gate opens with "You walk into the gloomy atmosphere of Mort
+  Myre." (b63de824 3034-3036, 3363-3366, bf485a95 1489-1491, 1920-1923). Leaving, Ulizius cries "Oh my! You're still alive!"
+  (rsprox.net 1638 1005, 59a6ff70 1194, 7be30aa0 7613, e4757109 1160, f2d78b67 10743; also the Wiki).
 - **Washing bowl** (462-466): taking it sends "You find a small mirror under the washing bowl."
   and leaves the mirror on the bench for its finder (200 ticks), to pick up.
 - **Grotto tree** (3517): Look-at "It looks like a tree on a large rock with roots trailing down
@@ -102,8 +143,9 @@ All the chat closes for the scene, then the next line shows on the given tick.
   budding branch.", 827 and sound 2581.
 - **Stones** (1005-1021): the fungus on the brown (west) stone, "The stone seems to absorb the
   fungus."; an unused bloom spell on the grey (east) stone, "The stone seems to absorb the spell
-  scroll." (the used spell keeps the Wiki's "used spell scroll"); each followed by Filliman's
-  "Aha, yes, that seems right well done!".
+  scroll." (the used spell keeps the Wiki's "used spell scroll", b63de824 3498); each followed by Filliman's
+  "Aha, yes, that seems right well done!" when he is there. The player bends down (827) a tick after the click; a tick later the
+  item goes, with the line, and lies on the stone for two ticks (b63de824 3488-3500, bf485a95 2030-2040).
 - **Sickle Bloom** (1234-1235): 1100, 264 and sound 1493 at once; a tick later the bloom around
   the player (263, delay 15, height 150), the Prayer drain (2 and 3 points in the capture) and
   the plants with their sounds (1491 fungi, 1489 branch).
@@ -133,12 +175,10 @@ nothing picked (80). The not-started line is as before.
 
 ## Not covered
 
-- The stepping-stone bridge (3522) still uses the generic crossing; live jumps with 769 and an
-  exact move and can fall in (770, "You nearly drown in the disgusting swamp.", 325-330).
 - "The blessed sickle prevents the swamp from decaying you." (1400) and "The swamp decay effect is
   now over." (1635): their trigger is not clear from one capture.
-- The offering lies on its stone for three ticks as a ground item (1008, 1021).
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
+- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
 
 ## Runs
 

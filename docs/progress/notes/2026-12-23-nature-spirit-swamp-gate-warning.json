@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: Going into Mort Myre through the gate shows its warning screen (interface 580) first; \"Enter\" is stage 10, and the gate opens with its line from 3444,3458, a tick later for a player who steps over from the west leaf, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3034-3036 and t3363-3366 and bf485a952c0e4e8f80e94685235f2e6e t1489-1491 and t1920-1923. The Doomsayer's setting for it now has an effect; leaving asks nothing. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/nature-spirit-rsprox-parity.test.cjs",
+    "server/tests/qh728-q082.test.cjs"
+  ]
+}

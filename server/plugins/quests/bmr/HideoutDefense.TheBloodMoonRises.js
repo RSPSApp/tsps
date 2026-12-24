@@ -372,6 +372,7 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
       runs.delete(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...COURTYARD.exit));
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       done(player);
     });
     // On the player's own clock, which outlives the scene (and skips a player who has logged out).

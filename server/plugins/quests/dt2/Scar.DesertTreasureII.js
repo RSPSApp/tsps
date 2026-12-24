@@ -711,6 +711,7 @@ module.exports = function createScar(api, ctx) {
       // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
       if (!stillComing()) return reopen(p);
       Scenes.fade(p, false);
+      animate(p, -1); // 836 would keep them down for over six minutes
       if (!area.isDestroyed?.()) {
         p.moveTo(mazeOneTile(area, ...KNOCKOUT_LANDING));
         spawnNeuronOrbs(p, area);

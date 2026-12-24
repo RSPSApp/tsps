@@ -1441,7 +1441,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     else fallen.add(player);
     scenes.travel(player, MOULD_ROOM_LANDING, { arrived: () => {
       if (safe) {
-        player.performAnimation(new Animation(CATLIKE_LANDING_ANIMATION));
+        // One landing is a tick long, but the animation repeats it for over a minute.
+        const landing = new Animation(CATLIKE_LANDING_ANIMATION);
+        player.performAnimation(landing);
+        TaskManager.submit(new CountdownTask(player, 1, () => player.cancelOwnedAnimation(landing)));
         return;
       }
       const damage = Math.floor(player.getHitpoints() * share);

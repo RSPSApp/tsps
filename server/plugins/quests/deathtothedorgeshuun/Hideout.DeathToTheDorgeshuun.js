@@ -248,6 +248,7 @@ function createHideout(api, ctx) {
     if (taken) ctx.advance(player, STAGE.CAUGHT);
     stagehand.at(player, state, 4, () => {
       stagehand.leave(player, state, CELL);
+      stagehand.anim(player, -1); // no longer listening at the door
       const cell = stagehand.begin(player, "cell", { onEnd: () => cellOver(player, taken) });
       stagehand.open(player, cell, { name: "dttd-cell", bounds: [[BASE.minX, BASE.maxX, BASE.minY, BASE.maxY, 0]] });
       stagehand.Scenes.controls(player, true, true);

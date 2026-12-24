@@ -122,7 +122,10 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
       Scenes.fade(player, true);
       sender.sendSong(MUSIC.battle);
     });
-    at(INTRO.land, () => player.moveTo(tileOf(PLAYER_TILE)));
+    at(INTRO.land, () => {
+      player.moveTo(tileOf(PLAYER_TILE));
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    });
     at(INTRO.curtain, () => {
       battle.staged = true;
       Scenes.fade(player, false);

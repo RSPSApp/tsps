@@ -562,6 +562,7 @@ module.exports = function createSlugMenaceScenes(api, { onChurchOpened, onChurch
     plays.set(player, state);
     Scenes.end(player, false);
     player.moveTo(new Location(...DEATH.falador));
+    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     Scenes.controls(player, true);
     Scenes.later(player, 7, () => {
       Scenes.restoreTabs(player);

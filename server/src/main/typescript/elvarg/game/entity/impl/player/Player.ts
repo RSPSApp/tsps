@@ -66,7 +66,7 @@ import { Task } from "../../../task/Task";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { ServerPerf } from "../../../../util/ServerPerf";
-import { getSequencePriority } from "../../../cache/NpcAnimationScanner";
+import { getSequenceForcedPriority, getSequenceHold, getSequencePriority } from "../../../cache/NpcAnimationScanner";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../net/login/LoginTokens";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import type { GameObject } from "../object/GameObject";
@@ -610,7 +610,35 @@ export class Player extends Mobile {
         // including any presentation replacement.
         if (this.getAnimationGeneration() !== previousGeneration) {
             this.getCombat().onAnimationStarted(this.getAnimation().getId());
+            this.trackHeldPose(this.getAnimation());
         }
+    }
+
+    /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
+    private heldPose: { forcedPriority: number; from: number; until: number } | null = null;
+
+    private trackHeldPose(animation: Animation): void {
+        const id = animation.getId();
+        const now = World.getProcessCycle();
+        const reset = id < 0 || id === Animation.DEFAULT_RESET_ANIMATION.getId();
+        // As the client does it: a weaker animation leaves the one playing as it is.
+        if (!reset && this.heldPose != null && now < this.heldPose.until &&
+            getSequenceForcedPriority(id) < this.heldPose.forcedPriority) return;
+        const hold = reset ? null : getSequenceHold(id);
+        const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
+        this.heldPose = hold && { forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
+    }
+
+    /**
+     * A step of the player's own ends a pose that has nothing left but its hold. The client shows it, and
+     * withholds every step, for up to minutes (getSequenceHold), so a player who can walk again must not
+     * keep it. Content ends its own poses on the recorded tick; this is for a scene left half way.
+     */
+    endHeldPose(): void {
+        const now = World.getProcessCycle();
+        if (this.heldPose == null || now < this.heldPose.from) return;
+        if (now < this.heldPose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        else this.heldPose = null;
     }
 
     /** The hitpoints orb's poison state as last sent (varp 102); undefined sends it on the first tick. */

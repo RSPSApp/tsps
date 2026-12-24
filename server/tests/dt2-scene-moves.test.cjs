@@ -371,6 +371,7 @@ test("the neuron room's knockout puts the player back at its start", async (t) =
   neuronRoom(v);
   v.ticks(10);
   assert.deepEqual(v.at(), NEURON_LANDING);
+  assert.equal(v.player.heldPose, null, "back on their feet");
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {

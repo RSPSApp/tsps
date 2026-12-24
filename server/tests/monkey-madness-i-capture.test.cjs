@@ -217,6 +217,8 @@ test("the quest from the King to the reward", async (t) => {
   lines = await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
   const demon = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1443 && npc.getOwner?.() === p);
   assert.ok(demon, "the Jungle Demon is unleashed");
+  const cast = f.animations.findIndex(({ id }) => id === 714);
+  assert.equal(f.animations[cast + 1]?.id, h.core.Animation.DEFAULT_RESET_ANIMATION.getId(), "the teleport's last frame ends in the arena");
   demon.getCombat().addDamage(p, 170);
   demon.appendDeath();
   h.ticks(f, 12);
@@ -326,6 +328,9 @@ test("the hole under the crate: safe or a third of the current hitpoints", async
     }
     assert.deepEqual(tile(f), [2802, 9167, 0], lines.join("\n"));
     assert.ok(lines.at(-1).includes(safe ? "catlike agility" : "very deep cavern"), lines.join("\n"));
+    if (!safe) continue;
+    h.ticks(f, 2);
+    assert.deepEqual(f.animations.slice(-2).map(({ id }) => id), [1407, h.core.Animation.DEFAULT_RESET_ANIMATION.getId()], "one landing, not a minute of them");
   }
 });
 

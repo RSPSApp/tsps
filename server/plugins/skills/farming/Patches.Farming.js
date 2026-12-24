@@ -810,7 +810,10 @@ function cure(player, patch, useItem = true, usedId) {
                 return false;
             }
         }
-        animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
+        const working = new core.Animation(pruning ? ANIM.PRUNE : ANIM.CURE);
+        player.performAnimation(working);
+        // rsprox 1692 t349-352: the pruning ends three ticks in.
+        if (pruning) after(player, 3, () => player.cancelOwnedAnimation(working));
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
     }
     state.status = "growing";

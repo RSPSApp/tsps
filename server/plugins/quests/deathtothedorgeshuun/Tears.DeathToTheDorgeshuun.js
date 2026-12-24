@@ -375,6 +375,7 @@ function createTears(api, ctx) {
     Scenes.fade(player, true);
     stagehand.at(player, state, 3, () => {
       stagehand.leave(player, state, exit);
+      stagehand.anim(player, -1); // no longer listening at the doors
       Scenes.later(player, 3, () => {
         stagehand.cinematic(player, false);
         Scenes.fade(player, false);

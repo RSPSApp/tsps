@@ -587,6 +587,40 @@ test("No Movement: side by side in the middle, no step and no line for a click, 
   assert.equal(inCopy(b), false);
 });
 
+test("won before the count is done: it stops there, and the winner is still told they may leave", async (t) => {
+  for (const lent of [false, true]) {
+    for (const waited of [1, 9, 19]) { // the menu takes one more; FIGHT! would be on the 21st
+      const pair = both(t);
+      const [a, b] = pair;
+      if (lent) Battle.start(pair.map((f) => f.player), 1);
+      else await toArena(t, [DuelRule.NO_MOVEMENT], pair);
+      const fight = Battle.fightFor(a.player);
+      ticks(waited);
+      assert.equal(fight.begun, false);
+      const shouts = [];
+      const shout = b.player.forceChat;
+      b.player.forceChat = function (text) { shouts.push(text); return shout.call(this, text); };
+      forget(b);
+      if (lent) fight.trapdoor(a.player);
+      else await gateway(a);
+      await choose(a, "Exit the Duel");
+      await choose(a, "Yes");
+      assert.equal(inCopy(a), false);
+      ticks(legacy.leaveHint * 2 + 3); // longer than the count and two reminders
+      const when = `${lent ? "a lent build" : "a Legacy Duel"}, quit after ${waited} ticks`;
+      assert.deepEqual(shouts, [], when);
+      const heard = said(b);
+      assert.equal(heard.filter((text) => text === `<col=ef1020>${b.name} has won!</col>`).length, 1, when);
+      assert.ok(!heard.includes(LINES.begun), when);
+      assert.equal(heard.filter((text) => text === LINES.winnerMayLeave).length, lent ? 0 : 2, when);
+      assert.deepEqual([fight.over, fight.begun, fight.winner === b.player], [true, false, true], when);
+      await gateway(b);
+      for (let i = 0; i < 20 && b.player.getPrivateArea(); i++) ticks();
+      assert.equal(inCopy(b), false, when);
+    }
+  }
+});
+
 test("No Movement and No Forfeit: the gateway says so from where they stand, and lets the winner out", async (t) => {
   const [a, b] = await toArena(t, [DuelRule.NO_MOVEMENT, DuelRule.NO_FORFEIT]);
   ticks();

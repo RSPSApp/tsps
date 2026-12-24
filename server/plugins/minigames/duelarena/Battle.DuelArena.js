@@ -183,6 +183,11 @@ class Fight {
   tick() {
     if (fights.has(this) === false) return false;
     this.elapsed++;
+    // Also when somebody left before the count was done: it stops there.
+    if (this.over) {
+      this.mode.after?.(this);
+      return true;
+    }
     const { countFrom, countEvery, timerEvery } = Common.data.fight;
     if (!this.begun) {
       const step = this.elapsed - 1;
@@ -197,10 +202,6 @@ class Fight {
           this.sendTime(player);
         }
       }
-      return true;
-    }
-    if (this.over) {
-      this.mode.after?.(this);
       return true;
     }
     this.timeLeft = Math.max(0, this.timeLeft - 1);

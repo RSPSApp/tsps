@@ -103,6 +103,7 @@ These are ours, or the nearest recorded case:
 | Arrows left on the ground | Back to their owner, as the Wiki's "Duel Arena" has it for the old arena |
 | Starting below full Hitpoints or Prayer | Restored, as after the duel |
 | The time running out | Nobody wins and both are put out |
+| Somebody leaving before the count is done | They lose, and the count stops there: the winner hears no more of it and no "Combat has begun!" |
 | A lost connection in the fight | It loses the duel. Somebody being hit is held in the fight until the blows stop, at most a minute, as everywhere |
 | The server stopping | Nobody wins; each has their own stake back |
 | "Melee" and "Ranged has been turned off for this duel." | Worded as the recorded Magic one |

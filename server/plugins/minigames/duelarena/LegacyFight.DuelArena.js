@@ -9,7 +9,8 @@
  *   (1591 t610, 1600 t424). A tick later each has "Legacy Duel wins: N Legacy Duel losses: M" and the winner the jingle; 17 ticks on, and every 17 after, whoever is still there is told
  *   they may leave. Somebody who quits is out at once and hears only their own record;
  * - each comes back to within two tiles of where they stood when the duel began.
- * Not captured: starting below full Hitpoints or Prayer (restored here), the time running out and a lost connection.
+ * Not captured: starting below full Hitpoints or Prayer (restored here), somebody leaving before the count is done (it
+ * stops there), the time running out and a lost connection.
  */
 const Dragonfire = require("../../combat/DragonfireProtection");
 const WindowItems = require("../../interface/WindowItems");

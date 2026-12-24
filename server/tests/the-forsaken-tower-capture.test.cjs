@@ -237,7 +237,7 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
 
   place(f, TILE.IGNISIA);
   const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
-  lines = await play(f, () => h.talk(f, ignisia), ["I'm fine thanks."]);
+  lines = await play(f, () => h.talk(f, ignisia), ["That's all thanks."]);
   assert.equal(lines[0], "Ignisia: Welcome, brother.");
   assert.equal(lines[1], "PLAYER: Er... Are we related?");
 
@@ -249,6 +249,32 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
   assert.equal(lines.at(-1), "PLAYER: Great, I'll be back once I've found that hammer.");
   assert.equal(stage(f), 3);
   assert.ok(heads(f).every((id) => id === NPC.UNDOR), "Undor's head is the spawned 8626 (if_setnpchead)");
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the talk 307-374, its menu 377.
+test("Ignisia's first menu leaves out 'What can I do to help?', which she has just answered, and closes with 'That's all thanks.'", async (t) => {
+  const first = "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|That's all thanks.";
+  const f = actor(t, { tile: TILE.IGNISIA, stage: 2 });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FIREMAKING, 50);
+  const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
+  const lines = await play(f, () => h.talk(f, ignisia), ["Tell me about the Wintertodt.", "That's all thanks."]);
+  const menus = lines.filter((line) => line.startsWith("MENU"));
+  assert.equal(menus[0], first);
+  assert.ok(menus.length === 2 && !menus[1].includes("What can I do to help?") && menus[1].endsWith("|That's all thanks."), menus[1]);
+  assert.deepEqual(lines.slice(-2), ["PLAYER: That's all thanks.", "Ignisia: May the sacred flame guide you, brother."]);
+});
+
+// rsprox.net 727 ticks 2856-4087 (revision 233, a normal world).
+test("Ignisia's later talk goes on to the whole menu, which leaves out only the topic just heard", async (t) => {
+  const f = actor(t, { tile: TILE.IGNISIA, stage: 11, attributes: { "forsaken-tower:talked-to-ignisia": 1 } });
+  const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);
+  const lines = await play(f, () => h.talk(f, ignisia), ["Tell me about the Wintertodt.", "What can I do to help?", "I'm fine thanks."]);
+  assert.deepEqual(lines.slice(0, 2), ["Ignisia: Welcome back, brother. How may I be of assistance?",
+    "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|What can I do to help?|I'm fine thanks."]);
+  assert.deepEqual(lines.filter((line) => line.startsWith("MENU")).slice(1), [
+    "MENU[Select an option]: Tell me about the Pyromancers.|Tell me about yourself.|What can I do to help?|I'm fine thanks.",
+    "MENU[Select an option]: Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell me about yourself.|I'm fine thanks."]);
+  assert.deepEqual(lines.slice(-2), ["PLAYER: I'm fine thanks.", "Ignisia: May the sacred flame guide you, brother."]);
 });
 
 test("Undor's briefing as live words it (t26980-27280): 'Hello there, laddie.', the commas, 'So the Doors aren't failing?'", async (t) => {

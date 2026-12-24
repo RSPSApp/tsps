@@ -22,7 +22,7 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const { STAGE, VARBIT } = state;
   const { NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
   const { Skill, NpcDialogue, DialogueChainBuilder, ActionDialogue } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
+  const { startTranscript, loadTranscripts } = require("../QuestRuntime");
 
   const ASSEMBLY_IDS = new Set([...VULCANA_IDS, ...UNKAR_IDS]);
   const quest = () => ft.quest();
@@ -71,10 +71,16 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   /** Her line once the scroll closes (t29913, chatcon1). */
   const STILL_HERE = "Oh. The human is still here.";
   const STILL_HERE_ANIMATION = 575;
+  const WELCOME_BACK = "Welcome back, ";
+  const HOW_TO_HELP = "What can I do to help?";
+  const FINE_THANKS = "I'm fine thanks.";
+  const ALL_THANKS = "That's all thanks.";
   const REQUIREMENT_QUEST = "client_of_kourend";
 
   const ownsPage = (pages) => Array.isArray(pages) && pages.some((entry) => entry?.page === PAGE);
   const scrollOwed = new WeakSet();
+  /** Players in Ignisia's first talk, until she is talked to again. */
+  const firstTalk = new WeakSet();
 
   function requirementsMet(player) {
     return common.questComplete(player, REQUIREMENT_QUEST);
@@ -101,8 +107,12 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
 
   /** Her first talk; having had it is saved (Undor's "why not talk to that fiery lass?"). */
   function ignisiaVariant(player) {
-    if (state.talkedToIgnisia(player)) return null;
+    if (state.talkedToIgnisia(player)) {
+      firstTalk.delete(player);
+      return null;
+    }
     state.setTalkedToIgnisia(player);
+    firstTalk.add(player);
     return AFTER.IGNISIA_FIRST;
   }
 
@@ -133,8 +143,30 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     return null;
   }
 
+  /**
+   * Her first talk has just told them how to help, so its menu has no "What can I do to help?" and closes with
+   * "That's all thanks.", which she answers as "I'm fine thanks." (1002135 t26955-26962, 1002193 t434-438). The later
+   * talks have the whole menu (ignisiaLaterMenu). No recording asks a topic in the first talk; the menu keeps its form after one.
+   */
+  function ignisiaMenu(notice) {
+    if (!firstTalk.has(notice.player)) return;
+    notice.options = (notice.options ?? []).filter((option) => option.text !== HOW_TO_HELP).map((option) => {
+      if (option.text !== FINE_THANKS) return option;
+      return { ...option, text: ALL_THANKS, steps: option.steps.map((step) => (step.player === FINE_THANKS ? { ...step, player: ALL_THANKS } : step)) };
+    });
+  }
+
+  /**
+   * Her later talk goes on from "Welcome back, brother. How may I be of assistance?" to the first talk's menu, whole
+   * (rsprox.net 727 t2856-2858). The page writes a jump "above" there, which finds no menu.
+   */
+  function ignisiaLaterMenu() {
+    return loadTranscripts(api)[AFTER.IGNISIA_FIRST.page].variants[AFTER.IGNISIA_FIRST.variant].filter((step) => step.type === "choice");
+  }
+
   /** Live asks the start with its own prompt (t26707): "Yes." plays "I'm looking for a quest.", "No." "Nothing.". */
   function handleMenu(notice) {
+    if (notice.npcId === NPC.IGNISIA) return ignisiaMenu(notice);
     if (!ASSEMBLY_IDS.has(notice.npcId) || stage(notice.player) !== STAGE.NOT_STARTED) return;
     const options = notice.options ?? [];
     const yes = options.find((option) => option.text === START_OPTION);
@@ -164,8 +196,9 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   }
 
   function handleLine(request) {
-    if (!ownsPage(request.pages)) return;
     const { player, step, text } = request;
+    if (request.npcId === NPC.IGNISIA && String(text).startsWith(WELCOME_BACK)) request.steps = ignisiaLaterMenu();
+    if (!ownsPage(request.pages)) return;
     const head = HEAD_BY_SPEAKER[step?.speaker];
     if (head !== undefined && head !== null) request.speakerId = head;
     if (typeof text !== "string") return;

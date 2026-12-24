@@ -42,7 +42,12 @@ Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https:
   of the transcript's two options; Yes plays "I'm looking for a quest." on. The heads are the spawned
   multinpcs: Lady Lovakengj 11145, Unkar 11146, Jorra 11147, Undor 8626.
 - **Ignisia.** The first talk is her first-time transcript ("Welcome, brother.", 26825); having had it
-  is what Undor waits for before his briefing.
+  is what Undor waits for before his briefing. Its menu is "Tell me about the Wintertodt.|Tell me about the
+  Pyromancers.|Tell me about yourself.|That's all thanks." (26955; 7880cf74 tick 377, cbed7c4d tick 469): she has
+  just told them how to help, so the Wiki's "What can I do to help?" is not on it. No run answers it; ours keeps the
+  menu after a topic and plays her answer to "I'm fine thanks." for "That's all thanks.". Her later talk, "Welcome
+  back, brother. How may I be of assistance?", goes on to the Wiki's whole menu, without the topic just heard
+  (rsprox.net 727 ticks 2856-4087).
 - **The door.** The entrance (33491) is the pass-through gate of #6912; the music unlock "The Forsaken
   Tower" follows on the next tick.
 - **The display case** (34588, by the stage): Inspect to 7 sets `_foundhammer` and shows the sealed case
@@ -133,9 +138,6 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
   the Wiki repeats the captured line there.
 - "Hello there, [laddie/lass]." (the Undor page) and "Until next time, [laddie/lass]." (shared by both pages) take
   the comma that 233/03265 plays (t864 head 588, t1830 head 567; osrsreboxed-db#226).
-- Ignisia's first-talk menu on live is "Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell
-  me about yourself.|That's all thanks." (26955); the transcript's has "What can I do to help?" and "I'm
-  fine thanks.". Her page is Wintertodt's and is left as the Wiki has it.
 
 ## Findings
 

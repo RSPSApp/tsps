@@ -214,7 +214,7 @@ function describeSafePvp(event) {
   if (game && !game.over && Match.gameOf(target) === game
     && game.area.contains(attacker.getLocation()) && game.area.contains(target.getLocation())
     && attacker.getArea() === game.area && target.getArea() === game.area
-    && attacker.getPrivateArea() === game.area && target.getPrivateArea() === game.area) event.safe = true;
+    && attacker.getPrivateArea() === game.area && target.getPrivateArea() === game.area) Object.assign(event, { safe: true, place: "Soul Wars" });
 }
 
 function attachLobby(api) {

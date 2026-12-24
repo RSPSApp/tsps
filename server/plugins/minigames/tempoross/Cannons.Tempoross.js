@@ -255,7 +255,7 @@ function fill(event) {
     return true;
   }
   if (nextFish(player) === null) {
-    player.sendMessage("You have no harpoonfish to load.");
+    Shared.statement(player, "You need to catch some harpoonfish first."); // 33c7506e t3530
     return true;
   }
   if (fight.cannons.disabled(crate)) {

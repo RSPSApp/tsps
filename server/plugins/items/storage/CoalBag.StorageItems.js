@@ -40,9 +40,12 @@ function capacity(player) {
   return request.result === true ? CAPE_CAPACITY : CAPACITY;
 }
 
-/** Client plugins parse these lines for the bag's count: "The coal bag contains 27 pieces of coal." */
-function contains(amount) {
-  return `The coal bag contains ${amount} ${amount === 1 ? "piece" : "pieces"} of coal.`;
+/**
+ * Client plugins parse these lines for the bag's count: "The coal bag contains 27 pieces of coal.", and
+ * "The coal bag still contains one piece of coal." after an Empty the inventory had no room for (74bcbb87 t506).
+ */
+function contains(amount, still = false) {
+  return `The coal bag ${still ? "still " : ""}contains ${amount === 1 ? "one piece" : `${amount} pieces`} of coal.`;
 }
 
 function fill({ player }) {
@@ -71,7 +74,7 @@ function empty({ player }) {
     return;
   }
   const { left } = Storage.emptyToInventory(player, family);
-  player.sendMessage(left > 0 ? contains(left) : MESSAGE.NOW_EMPTY);
+  player.sendMessage(left > 0 ? contains(left, true) : MESSAGE.NOW_EMPTY);
 }
 
 function emptyToBank(player) {

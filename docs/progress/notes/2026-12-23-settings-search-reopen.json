@@ -1,0 +1,7 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-23, branch fix/settings-search-reopen: opening All Settings over itself during a search ends the search, so a clicked row is the setting that changes. No recording of this during a search was found; live closes the window first when it is opened over itself (rsprox 3133, a beta world). Verified by server/tests/settings-quest-list-button.test.cjs and in a browser client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/settings-quest-list-button.test.cjs"
+  ]
+}

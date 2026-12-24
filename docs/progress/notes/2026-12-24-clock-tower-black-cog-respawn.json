@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the black cog is back 91 ticks after it is taken, as the blue one is. Its 91 is inferred: the two recordings that time it give it the blue cog's number in that world (89 ticks in rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61, 94 in d26d02cf88f94aa1a61b1f17e6565043), and 91 is the blue cog's number already used here. Live timers differ by world (85 to 95 ticks in eight recordings). The red and white cogs keep 100, unmeasured. Verified by server/tests/import-ground-spawns.test.mjs. Task statuses unchanged."
+}

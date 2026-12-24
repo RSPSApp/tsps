@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the bucket or jug emptied over the black cog stays in its own slot of the pack, as rsprox.com 74938f9aaa0948ed964b0af3a92708aa (tick 11293) and 36efc1fd9cb24b5da3ae15375a5dbe61 (tick 604) record; before, it moved to the first empty slot. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

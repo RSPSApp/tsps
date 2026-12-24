@@ -109,3 +109,29 @@ test("an old save with Tiadeche's reward taken sends varp 321 at 7 at login", (t
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(varp(f, 321), 7);
 });
+
+// ------------------------------------------------------------------ Tinsay's requests
+
+for (const [progress, item, box] of [
+  [2, RUM, "You hand Tinsay the sliced bananas in Karamjan rum."],
+  [4, SANDWICH, "You hand Tinsay the seaweed in monkey skin sandwich."],
+  [6, BONES, "You hand Tinsay the burnt Jogre bones marinated in Karambwanji."],
+]) test(`Tinsay's request ${progress / 2}: "Yes, I have it right here." goes straight into its box (fbeb42e0 t7502, t7572, t7674)`, async (t) => {
+  const f = actor(t, { at: BY_TINSAY, stage: 3, items: [item], attributes: { [K("tinsay")]: progress } });
+  await h.talk(f, h.spawn(f, TINSAY, [2766, 2971, 0]));
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  assert.equal(h.shown(f).text, "Yes, I have it right here.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, box);
+  assert.equal(f.player.getInventory().getAmount(item), 0);
+});
+
+test("Tinsay's first request, empty-handed: his reply is still the Wiki's", async (t) => {
+  const f = actor(t, { at: BY_TINSAY, stage: 3, attributes: { [K("tinsay")]: 2 } });
+  await h.talk(f, h.spawn(f, TINSAY, [2766, 2971, 0]));
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "Well, hand it here then.");
+});

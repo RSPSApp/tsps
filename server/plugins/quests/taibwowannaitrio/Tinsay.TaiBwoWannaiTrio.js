@@ -58,6 +58,9 @@ module.exports = function attachTinsay(api, t) {
     ["ikziTk", [ITEM.BURNT_JOGRE_BONES, false]], ["OMlNu0", [ITEM.BURNT_RAW_PASTY_BONES, true]],
     ["coR50A", [ITEM.BURNT_COOKED_PASTY_BONES, true]], ["R2IY0e", [ITEM.MARINATED_UNBURNT_BONES, true]],
   ]);
+  const HAND_IT_HERE = "Well, hand it here then.";
+  /** His first two requests' items, by his progress; the Wiki already leaves the line out for the third. */
+  const ASKED_FOR = new Map([[TINSAY.BANANA, ITEM.SLICED_BANANA_RUM], [TINSAY.SANDWICH, ITEM.SEAWEED_SANDWICH]]);
   const DRINK_RUM = 1194; // human_drink_rum
   const EAT = 829; // human_eat
   const RETCH = 1196; // human_wretch
@@ -199,6 +202,14 @@ module.exports = function attachTinsay(api, t) {
     }
   }
 
+  /** What he asked for goes straight into its box (fbeb42e0 t7502-7505, 7572-7575); his reply to the rest is the Wiki's. */
+  function line(event) {
+    const { player, npcId, text } = event;
+    if (!IDS.has(npcId) || !t.isPage(event) || text !== HAND_IT_HERE) return;
+    const asked = ASKED_FOR.get(progress(player));
+    if (asked && t.held(player, asked)) event.skip = true;
+  }
+
   /** Items used on him: his hand-ins (as the matching "Have you found...?" talk), and the vessel for Tiadeche. */
   function useOn(event) {
     const { player, itemId } = event;
@@ -235,6 +246,7 @@ module.exports = function attachTinsay(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
+  api.onCustomEvent("npc-dialogue:line", line);
   api.onCustomEvent("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   return { VARIANT };

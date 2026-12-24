@@ -86,7 +86,9 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   (human_eat) the tick after and speaks 5 ticks after the continue (t7578-7583); the marinated bones box: he eats
   them with jingle 188 as it is continued, retches (human_wretch, 1196) 2 ticks later and speaks 9 ticks after
   the continue (t7681-7690; 75 t4918-4928). The vessel for Tiadeche: "Tinsay studies it..." as its box is
-  continued, the manual's box 4 ticks later (t7756-7761).
+  continued, the manual's box 4 ticks later (t7756-7761). What he asked for goes from "Yes, I have it
+  right here." straight into its box (t7502-7505, t7572-7575, t7674-7678; ec55f06b, f4b5faa8 and 8c29c761 alike); the
+  Wiki's "Well, hand it here then." is kept for a player who has something else, or nothing.
 - **Tamayu.** The watched hunt: the player at 2520,4568, Tamayu (4705) at 2523,4567 facing the Shaikahan (4709)
   at 2524,4567, the camera on 2523,4567 (height 160) from (2518,4571), (2524,4575), (2525,4563), (2529,4567),
   (2530,4571), (2528,4564) at height 350, rates 232; back 25 ticks later with his three lines (t7097-7130).
@@ -165,8 +167,7 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 
 - Live words three lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
   please accept my eternal gratitude!" for a roving adventurer (the Wiki: "Roving adventurer, ...", local
-  1001562 t8077, 75 t5044); Tinsay takes the rum and the sandwich straight after "Yes, I have it right here."
-  without the Wiki's "Well, hand it here then." (t7502-7505, t7572-7575; 75 t4835-4883); "You ask too many
+  1001562 t8077, 75 t5044); "You ask too many
   questions! Now begone!" (the Wiki has a full stop; JunglePotion t553).
 
 ## Not covered

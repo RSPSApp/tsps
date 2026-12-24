@@ -676,8 +676,10 @@ farthest walk recorded from that spawn. rsprox 2779 (rev 229) tick 634 places K'
 to (2047, 5697), six tiles away, before the house view shifts. The room wall may hide a larger
 radius. The 20-pet roam cap is still ours: no recording stores that many.
 
-The arena is not storage. Using a pet on a mat or the ring places the house NPC on that mat
-(2779 ticks 407 and 429; 2780 ticks 19 and 22; 2781 ticks 988 and 992). The next tick the pair
+Using a pet on a mat or the ring places the house NPC on that mat and sets the same pet-house
+bit as storing it, so View still lists it (2779 ticks 407-408 and 429-431 set varbit 4362 for
+K'ril; 2780 ticks 19 and 22; 2781 ticks 988 and 992). Arena pets stay on the mats and do not
+roam. A list click takes the pet back and clears the bit. The next tick the pair
 face each other, speak and play their attack sequences, and each pet acts again every 4, 5 or
 6 ticks (2781 ticks 993-2936: Supreme 392 swings, K'ril 389, every gap 4-6). Supreme plays
 `DAGANNOTH_MEGANOTH_ATTACK_RANGE` (2855) and sound 1075; K'ril plays `GODWARS_ZAMORAK_ATTACK`
@@ -689,8 +691,8 @@ also lists `?` and `:-(`, and the other pets' arena lines are those transcripts'
 another pet in the arena" sections, including the thermonuclear smoke devil's `Skrrr!` set.
 A pet whose transcript lists only `*slap*`, `Grrr!`, `Grrrr!` and `Grarrr!` uses that set.
 No hitsplat is sent.
-Pick-up returns the item on the tick and the other pet stops facing (2779 ticks 585-586, 2781
-ticks 2938-2941). With roaming off, the arena answers "You can't spawn pets unless they're
+Pick-up returns the item on the tick, clears the pet-house bit and the other pet stops facing
+(2779 ticks 418 and 585-586, 2781 ticks 2938-2941). With roaming off, the arena answers "You can't spawn pets unless they're
 permitted to roam the house." (2781 ticks 29 and 977). With no pet house, 2777 ticks 3172-3173
 still refuse the pet. Loading the house again puts arena pets back on the mats; no recording
 reloads a house with pets still in the arena. A third pet is refused with "There are already

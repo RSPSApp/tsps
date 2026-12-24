@@ -114,6 +114,48 @@ test("owner walking out of the house leaves guests inside with no logout box", (
   assert.equal(guest.seen.boxes.includes(LOGOUT_LINE), false);
 });
 
+test("a visit still loading when the owner logs out does not reopen the house", (t) => {
+  const owner = newPlayer(t, "lateowner");
+  const save = Instance.createDefaultHouseSave();
+  Object.assign(save, { owned: true, location: 1, style: 0, locked: false });
+  owner.player.setAttribute("construction:house", save);
+  owner.player.moveTo(new core.Location(2954, 3224, 0));
+  owner.player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner.player, false), true);
+  const guest = newPlayer(t, "lateguest");
+  guest.player.moveTo(new core.Location(2954, 3224, 0));
+  guest.player.setNeedsPlacement(false);
+  House.visitHouse(guest.player, owner.player.getUsername(), 1, null, { loading: true });
+  assert.equal(House.houseFor(guest.player), null, "the guest is still on the loading screen");
+  owner.player.onLogout();
+  core.World.getPlayers().remove(owner.player);
+  assert.equal(core.World.getPlayerByName(owner.player.getUsername()) ?? null, null);
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(House.houseFor(guest.player), null, "the departed owner's house is not reopened");
+});
+
+test("a group arrival after the owner logs out does not reopen the house", (t) => {
+  const owner = newPlayer(t, "groupowner");
+  const save = Instance.createDefaultHouseSave();
+  Object.assign(save, { owned: true, location: 1, style: 0, locked: false });
+  owner.player.setAttribute("construction:house", save);
+  owner.player.moveTo(new core.Location(2954, 3224, 0));
+  owner.player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner.player, false), true);
+  const guest = newPlayer(t, "groupguest");
+  guest.player.moveTo(new core.Location(2954, 3224, 0));
+  guest.player.setNeedsPlacement(false);
+  const request = { player: guest.player, owner: owner.player, destination: null, onArrival: null, refused: false };
+  PM.emitCustomEvent("construction:group-house", request);
+  assert.equal(request.refused, false);
+  assert.equal(typeof request.onArrival, "function");
+  owner.player.onLogout();
+  core.World.getPlayers().remove(owner.player);
+  request.onArrival();
+  assert.equal(House.houseFor(guest.player), null, "the departed owner's house is not reopened");
+});
+
 test("kicking a guest takes them out and does not show the logout box", (t) => {
   const { owner, guest, house } = ownerAndGuest(t);
   const event = { player: owner.player, target: guest.player, option: 7, handled: false };

@@ -41,10 +41,12 @@ const ARENA_FURNITURE = /ARENA$/;
 // The two floor mats inside the ring. The ring walls are the other arena locs.
 const ARENA_MAT = Ids.loc("poh_menagerie_combatring_mat");
 // Arena (rsprox 2779, 2780 and 2781, rev 229): a pet used on a mat or the ring stands on that
-// mat. The next tick both face, speak and swing, then each pet acts on its own every 4-6 ticks.
-// No hitsplat. Pick-up returns the item on the tick. Lines missing from the arena recordings
-// are the Wiki pet transcripts' "Battling another pet in the arena" sections. A name with no
-// special set uses the generic growls those transcripts give Olmlet, Heron, Phoenix and others.
+// mat and sets the same pet-house bit as storing it (2779 ticks 407-408 and 429-431, K'ril
+// varbit 4362). Pick-up clears the bit and returns the item (ticks 418 and 585). The next tick
+// both face, speak and swing, then each pet acts on its own every 4-6 ticks. No hitsplat.
+// Lines missing from the arena recordings are the Wiki pet transcripts' "Battling another pet
+// in the arena" sections. A name with no special set uses the generic growls those transcripts
+// give Olmlet, Heron, Phoenix and others. Arena pets stay on the mats and do not roam.
 const ARENA_ATTRIBUTE = "construction:menagerie-arena";
 const ARENA_SOUND_SUPREME = 1075;
 const GENERIC_ARENA_LINES = ["*slap*", "Grrr!", "Grrrr!", "Grarrr!"];
@@ -215,6 +217,59 @@ function extrasCount(player) {
 function held(player) {
   const base = extrasBase();
   return new Set([...stored(player), ...extras(player).flatMap((id, slot) => (id === null ? [] : [base + slot]))]);
+}
+
+/** List children whose pets are on the arena mats, so they stay out of the roaming spawn. */
+function arenaSlots(player) {
+  const slots = new Set();
+  const base = extrasBase();
+  const kept = extras(player);
+  for (const itemId of arenaItems(player)) {
+    const slot = slotOf(itemId);
+    if (slot >= 0) slots.add(slot);
+    else {
+      const extra = kept.indexOf(itemId);
+      if (extra >= 0) slots.add(base + extra);
+    }
+  }
+  return slots;
+}
+
+/** Records an arena pet on the pet-house list: the unique-pet bit, or an extras inventory slot. */
+function rememberArenaPet(player, itemId) {
+  const slot = slotOf(itemId);
+  if (slot >= 0) {
+    const slots = stored(player);
+    slots.add(slot);
+    player.setAttribute(STORED_ATTRIBUTE, [...slots]);
+    player.setAttribute(FORMS_ATTRIBUTE, {...(player.getAttribute(FORMS_ATTRIBUTE) ?? {}), [slot]: itemId});
+    return;
+  }
+  const kept = extras(player);
+  if (kept.includes(itemId)) return;
+  const free = kept.indexOf(null);
+  if (free < 0) return;
+  kept[free] = itemId;
+  player.setAttribute(EXTRAS_ATTRIBUTE, kept);
+}
+
+/** Clears an arena pet from the pet-house list. */
+function forgetArenaPet(player, itemId) {
+  const slot = slotOf(itemId);
+  if (slot >= 0) {
+    const slots = stored(player);
+    slots.delete(slot);
+    player.setAttribute(STORED_ATTRIBUTE, [...slots]);
+    const forms = {...(player.getAttribute(FORMS_ATTRIBUTE) ?? {})};
+    delete forms[slot];
+    player.setAttribute(FORMS_ATTRIBUTE, forms);
+    return;
+  }
+  const kept = extras(player);
+  const extra = kept.indexOf(itemId);
+  if (extra < 0) return;
+  kept[extra] = null;
+  player.setAttribute(EXTRAS_ATTRIBUTE, kept);
 }
 
 function houseNpcForItem(player, itemId) {
@@ -531,7 +586,8 @@ function takeBack(player, house, slot, npc = null) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
   }
-  player.getInventory().adds(storedPet(player, slot).itemId, 1);
+  const itemId = storedPet(player, slot).itemId;
+  player.getInventory().adds(itemId, 1);
   const base = extrasBase();
   if (slot >= base) {
     // 2779 tick 2090: the slot empties; the extras after it keep their slots.
@@ -545,6 +601,12 @@ function takeBack(player, house, slot, npc = null) {
     const forms = {...player.getAttribute(FORMS_ATTRIBUTE)};
     delete forms[slot];
     player.setAttribute(FORMS_ATTRIBUTE, forms);
+  }
+  // A list click on an arena pet takes that pet off its mat.
+  if (arenaItems(player).includes(itemId)) {
+    player.setAttribute(ARENA_ATTRIBUTE, arenaItems(player).filter(id => id !== itemId));
+    const entry = (arena.get(house) ?? []).find(current => current.itemId === itemId);
+    if (entry) despawnArena(house, entry.npc);
   }
   // Only this pet goes; the rest keep roaming where they are.
   npc ??= [...(roaming.get(house) ?? [])].find(([, roamingSlot]) => roamingSlot === slot)?.[0];
@@ -604,8 +666,10 @@ function pickUpArenaNow(context) {
   }
   player.getInventory().adds(itemId, 1);
   player.setAttribute(ARENA_ATTRIBUTE, arenaItems(player).filter(id => id !== itemId));
+  forgetArenaPet(player, itemId);
   despawnArena(house, npc);
-  refreshArena(house);
+  sendStored(player);
+  refreshPets(house);
 }
 
 function pickUpNow(context) {
@@ -630,7 +694,13 @@ function refreshPets(house) {
   const out = roaming.get(house) ?? new Map();
   roaming.set(house, out);
   const owner = house.owner;
-  const wanted = new Set(owner && !house.buildingMode && !owner.getAttribute(CLOSED_ATTRIBUTE) ? [...held(owner)].slice(0, MAX_ROAMING) : []);
+  if (owner) {
+    for (const itemId of arenaItems(owner)) rememberArenaPet(owner, itemId);
+    sendStored(owner);
+  }
+  const onArena = owner ? arenaSlots(owner) : new Set();
+  const roamingSlots = owner ? [...held(owner)].filter(slot => !onArena.has(slot)) : [];
+  const wanted = new Set(owner && !house.buildingMode && !owner.getAttribute(CLOSED_ATTRIBUTE) ? roamingSlots.slice(0, MAX_ROAMING) : []);
   for (const [npc, slot] of [...out]) {
     if (npc.isRegistered() && wanted.has(slot) && npc.getId() === storedPet(owner, slot)?.npcId) continue;
     out.delete(npc);
@@ -848,13 +918,21 @@ function useArenaNow(context) {
   const kept = arenaItems(player);
   if (kept.includes(event.itemId)) return player.sendMessage("That pet is already in the arena.");
   if (kept.length >= 2) return player.sendMessage("There are already two pets in the arena.");
+  const slot = slotOf(event.itemId);
+  const extra = slot < 0;
+  if (!extra && stored(player).has(slot)) return player.sendMessage("You already have that pet in your menagerie.");
+  if (extra && extras(player).includes(event.itemId)) return player.sendMessage("You already have that pet in your menagerie.");
+  const full = refusal(player, house, extra);
+  if (full) return player.sendMessage(full);
   inventory.deletedItem(new Item(event.itemId, 1), event.itemSlot, true);
   player.setAttribute(ARENA_ATTRIBUTE, [...kept, event.itemId]);
+  rememberArenaPet(player, event.itemId);
   const mats = arenaMats.get(house) ?? new Map();
   const mat = matForUse(house, event);
   if (mat) mats.set(event.itemId, mat);
   arenaMats.set(house, mats);
-  refreshArena(house);
+  sendStored(player);
+  refreshPets(house);
 }
 
 /** `pets:held-elsewhere`: a pet kept in the owner's menagerie is still theirs. */

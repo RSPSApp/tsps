@@ -84,13 +84,26 @@ test('with no pet house, a pet used on the arena still gets the recorded refusal
   assert.deepEqual(f.messages, ['There does not appear to be a pet house to store pets in this house.']);
 });
 
-test('two pets used on the arena fight, stay alive, and are not stored in the pet house', async t => {
+function petSlot(name) {
+  const itemId = core.CacheDefinitions.getObjId(name);
+  return [...core.CacheDefinitions.getEnumValues(985)].find(([, id]) => id === itemId)[0];
+}
+
+function petHouse(f) {
+  const entry = f.h.furnitureEntries().find(item => item.room.roomKey === 'MENAGERIE_INDOORS' && /HOUSE$/.test(item.furniture.buildableKey));
+  const object = f.h.furnitureObjects.find(o => o.getLocation().equals(entry.location) && Data.BUILDABLE_BY_KEY.get(entry.furniture.buildableKey).objectIds.includes(o.getId()));
+  return object;
+}
+
+test('two pets used on the arena fight, stay alive, and show on the pet house list', async t => {
   const f = arenaHouse(t);
   const kraken = await use(f, 'krakenpet');
   const supreme = await use(f, 'supremepet');
   assert.equal(f.p.getInventory().getAmount(kraken), 0);
   assert.equal(f.p.getInventory().getAmount(supreme), 0);
-  assert.deepEqual(f.p.getAttribute('construction:menagerie') ?? [], []);
+  assert.deepEqual((f.p.getAttribute('construction:menagerie') ?? []).slice().sort((a, b) => a - b), [petSlot('krakenpet'), petSlot('supremepet')].sort((a, b) => a - b));
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_menagerie_krakenpet')), 1);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_menagerie_supremepet')), 1);
   const fighters = f.h.getNpcs().filter(n => n.isRegistered());
   assert.equal(fighters.length, 2);
   const ids = new Set(fighters.map(n => n.getId()));
@@ -170,14 +183,32 @@ test('arena pets come back on the mats when the house is loaded again', async t 
   const f = arenaHouse(t);
   await use(f, 'krakenpet');
   await use(f, 'supremepet');
-  assert.deepEqual(f.p.getAttribute('construction:menagerie') ?? [], [], 'no roaming pets, so a reload has nothing else to spawn');
+  assert.deepEqual((f.p.getAttribute('construction:menagerie') ?? []).slice().sort((a, b) => a - b), [petSlot('krakenpet'), petSlot('supremepet')].sort((a, b) => a - b));
   House.releaseHouse(f.p, true);
   assert.equal(House.enterHouse(f.p, false), true);
   const house = House.houseFor(f.p);
   const fighters = house.getNpcs().filter(n => n.isRegistered());
-  assert.equal(fighters.length, 2);
+  assert.equal(fighters.length, 2, 'arena pets return on the mats and do not also roam');
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_menagerie_krakenpet')), 1);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_menagerie_supremepet')), 1);
   const mats = house.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))
     .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`).sort();
   assert.deepEqual(fighters.map(npc => `${npc.getLocation().getX()},${npc.getLocation().getY()}`).sort(), mats);
   assert.deepEqual(f.p.getAttribute('construction:menagerie-arena').slice().sort(), [core.CacheDefinitions.getObjId('krakenpet'), core.CacheDefinitions.getObjId('supremepet')].sort());
+});
+
+test('an arena pet stays on the pet house View list and a list click takes it back', async t => {
+  const f = arenaHouse(t);
+  const pet = await use(f, 'zamorakpet');
+  // 2779 ticks 407-408 and 429-431: placing K'ril sets poh_menagerie_zamorakpet, varbit 4362.
+  assert.equal(f.p.getPacketSender().getVarbit(4362), 1);
+  const houseObject = petHouse(f);
+  f.p.setLocation(houseObject.getLocation().clone().add(-1, 0)); f.p.needsPlacement = false;
+  await send(f, {type: 'object_option', id: houseObject.getId(), x: houseObject.getLocation().getX(), y: houseObject.getLocation().getY(), action: 'View'});
+  assert.equal(f.p.getInterfaceId(), 211);
+  await send(f, {type: 'widget_action', widgetId: (211 << 16) | 7, groupId: 211, childId: 7, slot: petSlot('zamorakpet'), buttonNum: 1});
+  assert.equal(f.p.getInventory().getAmount(pet), 1);
+  assert.equal(f.p.getPacketSender().getVarbit(4362), 0);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena') ?? [], []);
+  assert.equal(f.h.getNpcs().filter(n => n.isRegistered()).length, 0);
 });

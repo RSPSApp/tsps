@@ -474,6 +474,12 @@ function refuseVisit(player, refusal) {
   Menu.refuse(player, refusal);
 }
 
+/** The owner's current world session, or null once that login has ended. */
+function liveOwner(owner) {
+  if (!owner?.getUsername) return null;
+  return World.getPlayerByName(owner.getUsername()) === owner ? owner : null;
+}
+
 /**
  * The owner's house for a guest. An owner who is online need not be inside: Friend's house
  * loads it (rsprox.net 2568 ticks 1784-1785, name `07 corey`, and 2822 ticks 435-436, name
@@ -481,6 +487,7 @@ function refuseVisit(player, refusal) {
  * save, so the house is opened only when the visit can proceed.
  */
 function houseForVisit(player, owner, location) {
+  owner = liveOwner(owner);
   if (!owner) return null;
   const loaded = activeHouses.get(owner);
   if (loaded && !loaded.isDestroyed()) return loaded;
@@ -499,6 +506,7 @@ function houseForVisit(player, owner, location) {
  * Ours: an owner who does not own a house, with no captured line for that visit.
  */
 function visitRefusal(player, owner, house, location) {
+  owner = liveOwner(owner);
   if (!owner || !owner.getRelations().canReceivePrivateMessageFrom(player)) return VISIT_OFFLINE;
   if (owner !== player && isIronman(player) && !groupMateHouse(player, owner)) return Menu.messageBox(IRONMAN_VISIT);
   const save = house && !house.isDestroyed() ? house.save : houseStateFor(owner);
@@ -536,11 +544,12 @@ function visitHouse(player, name, location = nearbyHouseLocation(player), diaryE
   showHouseLoading(player, { jingle: house.save });
   loadHouse(player, {
     1: () => {
-      // The owner may have left, locked up or gone into building mode since.
-      const current = houseForVisit(player, owner, location);
-      const late = visitRefusal(player, owner, current, location);
+      // The owner may have left, locked up, gone into building mode, or logged out since.
+      const currentOwner = liveOwner(owner);
+      const current = houseForVisit(player, currentOwner, location);
+      const late = visitRefusal(player, currentOwner, current, location);
       if (late) { hideHouseLoading(player); refuseVisit(player, late); return; }
-      arriveAsGuest(player, owner, current);
+      arriveAsGuest(player, currentOwner, current);
     },
     2: () => hideHouseLoading(player),
   });
@@ -1260,7 +1269,7 @@ function groupHouse(request) {
 
 /** The group teleport has landed: in as a guest, if the house is still open to them. */
 function groupHouseArrival(player) {
-  const owner = groupVisits.get(player);
+  const owner = liveOwner(groupVisits.get(player));
   groupVisits.delete(player);
   const house = houseForVisit(player, owner, null);
   const late = visitRefusal(player, owner, house, null);

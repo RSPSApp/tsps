@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/TzHaar Fight Pit",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: the inner door waits for the next fight, as its line says; leaving the pit ends its fight and drops hits on their way; the waiting room is refused during combat with another player, until 16 ticks after their last attack. Ours: live's answer there isn't recorded. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/TzhaarFightPits.plugin.js",
+    "server/tests/entering-safe-activities-during-combat.test.cjs"
+  ]
+}

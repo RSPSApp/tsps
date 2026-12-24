@@ -56,7 +56,7 @@ before(async () => {
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
-    getItemOnGroundManager: () => ({}),
+    getItemOnGroundManager: () => ({ registerLocation() {} }), // a kill may drop something (Slayer's own rolls)
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     registerMagicAttackAccuracyModifier() {},
     registerMagicDamageBonusModifier() {},
@@ -70,7 +70,7 @@ before(async () => {
     spawnNpc: (spawn) => {
       const definition = core.NpcDefinition.forId(spawn.id);
       const at = new Location(spawn.x, spawn.y, spawn.z ?? 0);
-      return { getCombat: () => ({ attack() {} }), getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
+      return { getOwner: () => spawn.owner, isRegistered: () => false, isDyingFunction: () => false, getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
     },
     onItemAction() {},
     onInterfaceActionButton() {},
@@ -305,18 +305,18 @@ test("Bloodthirsty: superiors 1 in 25, a quarter bloodthirsty; points and six (n
   const { drops: variantDrops, rolls: variantRolls } = rewards(who.relic, variant);
   assert.equal(variantRolls, 6, "six more rolls");
   assert.equal(variantRolls + ownRolls(variant), 9, "nine rolls in all");
-  // A superior whose table exports no `rolls` (King kurask) is rolled once, so the relic adds five and eight.
+  // The King kurask's table now exports rolls=3 (its Wiki page), so like the Nechryarch the relic adds three and six.
   const kuraskOf = () => { try { return npcOf("King kurask"); } catch { return npcOf("King Kurask"); } };
   const kurask = kuraskOf();
-  assert.equal(ownRolls(kurask), 1, "a King kurask kill rolls its table once");
+  assert.equal(ownRolls(kurask), 3, "a King kurask kill rolls its own table three times");
   const plainKurask = rewards(who.relic, kurask);
-  assert.equal(plainKurask.rolls, 5, "five more rolls");
+  assert.equal(plainKurask.rolls, 3, "three more rolls");
   assert.equal(plainKurask.rolls + ownRolls(kurask), 6, "six rolls in all");
   const variantKurask = kuraskOf();
   Math.random = () => 0.1;
   emit("slayer:superior-spawned", { player: who.relic, npc: npcOf("Kurask"), superior: variantKurask });
   const variantKuraskRolls = rewards(who.relic, variantKurask).rolls;
-  assert.equal(variantKuraskRolls, 8, "eight more rolls");
+  assert.equal(variantKuraskRolls, 6, "six more rolls");
   assert.equal(variantKuraskRolls + ownRolls(variantKurask), 9, "nine rolls in all");
   const table = new Set(require("../plugins/modes/data/league-relics.json").effects.bloodthirsty.uniqueTable.rows.map((row) => row.item));
   assert.ok(variantDrops.some((drop) => [...table].some((name) => [I[name], core.ItemDefinition.forId(I[name]).getNoteId()].includes(drop.itemId))));
@@ -486,7 +486,9 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
     SlayerTasks.current = () => ({ masterId: master });
     placed.length = 0;
     Keys.taskKill({ player: who.relic, npc: demon, offTask: false }, () => 0);
-    assert.deepEqual([...new Set(placed)].sort(), [...keyIds].sort(), `master ${master}: both keys on task`);
+    // Krystilia's own task (7) may leave a Slayer's enchantment as well; the relic gives none.
+    const expected = master === 7 ? [...keyIds, core.CacheDefinitions.getObjId("slayer_enchantment")] : keyIds;
+    assert.deepEqual([...new Set(placed)].sort(), [...expected].sort(), `master ${master}: both keys on task`);
     assert.equal(placed.length, new Set(placed).size, `master ${master}: no key twice`);
   }
   SlayerTasks.current = realCurrent;

@@ -84,8 +84,9 @@ function golemMined({ player, golem, killedIt }) {
   if (!killedIt || !inArea(player)) return;
   const state = read(player);
   if (state.golems.includes(golem)) return;
-  write(player, { ...state, golems: [...state.golems, golem] });
-  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.rune);
+  const golems = [...state.golems, golem];
+  write(player, { ...state, golems });
+  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.rune, golems.length);
 }
 
 /** A furnace's bar: Superheat Item doesn't emit this. */
@@ -93,8 +94,9 @@ function smelted({ player, itemId }) {
   if (itemId !== api.core.ItemIdentifiers.RUNITE_BAR || !inArea(player)) return;
   const state = read(player);
   if (state.golems.length < GOLEMS_NEEDED || state.bars >= BARS_NEEDED) return;
-  write(player, { ...state, bars: state.bars + 1 });
-  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.rune);
+  const bars = state.bars + 1;
+  write(player, { ...state, bars });
+  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.rune, GOLEMS_NEEDED + bars);
 }
 
 function fished({ player, itemId }) {
@@ -102,7 +104,7 @@ function fished({ player, itemId }) {
   const state = read(player);
   if (state.crab) return;
   write(player, { ...state, crab: true });
-  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.crab);
+  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.crab, 1);
 }
 
 function cooked({ player, itemId }) {
@@ -117,7 +119,7 @@ function chopped({ player, logId, logAmount }) {
   const state = read(player);
   if (state.cut) return;
   write(player, { ...state, cut: true });
-  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.logs);
+  DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.logs, 1);
 }
 
 function burnt({ player, itemId }) {

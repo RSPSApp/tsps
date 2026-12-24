@@ -63,6 +63,13 @@ test("the imported shop carries the goggles row from the wiki's quest section", 
   assert.equal(row.restockTicks, 1, "Wiki: restock 1");
 });
 
+test("the shop opens with 50 Mirror shields, as live stocks them (osrsreboxed-db#216)", () => {
+  // 243/921204 t540, 921793 t2618, 923967 t5990: update_inv_full slayershop, slayer_mirror_shield count=50.
+  const definition = ShopDefinition.all().find((entry) => entry.getName() === SHOP);
+  const row = definition.getOriginalStock().find((entry) => entry.id === 4156);
+  assert.equal(row?.amount, 50);
+});
+
 test("a player without the quest is not shown the row, and one who finished it is", () => {
   const definition = ShopDefinition.all().find((entry) => entry.getName() === SHOP);
 

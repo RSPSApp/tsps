@@ -136,3 +136,22 @@ test("a full-capacity NPC list only walks its occupied prefix", () => {
   for (const mobile of mobiles.slice(40)) list.remove(mobile);
   assert.equal(list.highestOccupiedSlot(), 10);
 });
+
+test("clear() unregisters every mobile, runs the removal hooks and empties the list", () => {
+  const removed = [];
+  const list = new MobileList(64, undefined, (mobile) => removed.push(mobile.name));
+  const mobiles = ["a", "b", "c"].map((name) => new FakeMobile(name));
+  for (const mobile of mobiles) list.add(mobile);
+  list.remove(mobiles[1]);
+  removed.length = 0;
+  list.clear();
+  assert.deepEqual(removed, ["a", "c"]);
+  assert.equal(mobiles[0].isRegistered(), false);
+  assert.equal(mobiles[2].isRegistered(), false);
+  assert.equal(list.sizeReturn(), 0);
+  assert.equal(list.highestOccupiedSlot(), 0);
+  assert.deepEqual(names(list), []);
+  const d = new FakeMobile("d");
+  assert.equal(list.add(d), true);
+  assert.deepEqual(names(list), ["d"]);
+});

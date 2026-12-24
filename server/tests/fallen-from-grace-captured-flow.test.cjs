@@ -120,6 +120,16 @@ function setup() {
 const flags = (p) => p.attrs.get('quest.fallen_from_grace.flags') ?? 0;
 const textOf = (entry) => entry?.getText?.() ?? entry?.text ?? '';
 
+test('Ffion lets the player onto the island before the quest: wyrmscraig_entry with "I can\'t stop you" (as recorded)', () => {
+  const h = setup(), p = h.p;
+  runtime.startTranscript(h.api, p, 16327, 'Ffion', 'when-first-landing-on-wyrmscraig');
+  h.advance((entry) => textOf(entry).startsWith('So am I not allowed'));
+  assert.notEqual(p.varbits.get(15771), 1, 'not on the line before');
+  h.advance((entry) => textOf(entry).startsWith("Well... I can't stop you"));
+  assert.equal(p.varbits.get(15771), 1);
+  assert.equal(h.quest.getStage(p), 0);
+});
+
 test('Muriel moves the quest to 4 with her "Thank you..." (P1 tick 129), not before', () => {
   const h = setup(), p = h.p;
   h.quest.setStage(p, 3);
@@ -261,7 +271,7 @@ test('the cathedral doors from outside, before the player is in, are "firmly loc
   assert.equal(h.custom('madangel:cathedral-door', { player: p, objectId: 62368, handled: false }).handled, false, 'after the quest, the ordinary doors');
 });
 
-test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then mined 11 ticks after the swing (P1 ticks 168-180)', () => {
+test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then Mining owns it from stage 5', () => {
   const h = setup(), p = h.p;
   h.quest.setStage(p, 4);
   const definition = { getInteractions: () => ['Mine'] };
@@ -278,14 +288,7 @@ test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then m
   h.advance();
 
   p.items.set(I.BRONZE_PICKAXE, 1);
-  assert.equal(click().handled, true);
-  assert.deepEqual(p.messages.slice(-1), ['You swing your pick at the monolith.']);
-  runTicks(10);
-  assert.equal(p.items.get(I.SUNSTONE) ?? 0, 0);
-  runTicks(1);
-  assert.equal(p.items.get(I.SUNSTONE), 1);
-  assert.deepEqual(p.messages.slice(-1), ['You manage to mine some sunstone.']);
-  assert.ok(p.log.includes('sound 3600'));
+  assert.equal(click().handled, false, 'from the notebook on Mining handles the monolith (golem-crafting test)');
 });
 
 test('a troll killed before Mortimer\'s request still counts; the call comes with his request', () => {

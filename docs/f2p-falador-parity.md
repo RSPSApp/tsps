@@ -13,7 +13,7 @@ The implementations use the revision 240 RSProx recordings supplied for issue #6
 
 Starting through either Doric or his anvil changes state and awards the bronze pickaxe immediately before his materials request. Anvil and item-on-anvil actions use the generic Smithing access hook; other anvils remain usable. His whetstone refuses use before completion. Low Mining gets the recorded recommendation warning, rather than a hard level requirement.
 
-The native copper-ore box plays player animation 3071 and Doric animation 3072. Materials remain in the backpack until Continue, are revalidated and consumed together, and reward 180 coins, 1,300 Mining XP and one Quest point exactly once. The existing 10/100 save stages are retained.
+The native copper-ore box plays player animation 3071 and Doric animation 3072. Materials remain in the backpack until Continue, are revalidated and consumed together, and reward 400 coins, 1,300 Mining XP and one Quest point exactly once. The existing 10/100 save stages are retained.
 
 ## The Knight's Sword
 
@@ -49,7 +49,7 @@ Rsprox 1581 (rev 225) and 2977 (rev 231) prove the completed journal text and th
 
 From `server/`: `node --test tests/f2p-falador-parity.test.cjs` covers the milestones, native boxes, interrupted scenes, all three fittings, item revalidation, anvil access, crate exhaustion, prior-contact skip and one-time rewards.
 
-Live checks on worktree MCP port 49802 confirmed Doric’s low-Mining warning and full start/hand-in: varp 31 remains 10 while the native copper box is open with all materials held, then Continue changes it to 100 and awards exactly 180 coins, 1,300 Mining XP and one Quest point. A live orange Goblin fitting entered its private template, showed all three actors with orange Grubfoot 11252, retained the mail during dialogue, and returned to the original village tile with mail consumed, varbit 2378=4, appearance 13594=1 and busy 12393=0.
+Live checks on worktree MCP port 49802 confirmed Doric’s low-Mining warning and full start/hand-in: varp 31 remains 10 while the native copper box is open with all materials held, then Continue changes it to 100 and awards exactly 180 coins (400 since rev 243), 1,300 Mining XP and one Quest point. A live orange Goblin fitting entered its private template, showed all three actors with orange Grubfoot 11252, retained the mail during dialogue, and returned to the original village tile with mail consumed, varbit 2378=4, appearance 13594=1 and busy 12393=0.
 
 The captures show one successful route through each quest. Sir Vyvin's refusal wording/facing boundary and other unrecorded failure branches use Wiki intent and need dedicated captures to establish exact packets. Hidden Grubfoot armour changes currently replace the private actor while behind the curtain because the shared NPC API lacks an explicit transformation update. Scene HUD suppression uses the existing busy/minimap controls, without reproducing every temporary sidebar mount. These are remaining visual/packet fidelity limits, not alternative quest routes. The captured 15-cycle blurite sample is not treated as a guaranteed mining timer; the Wiki specifies a 25-second respawn and skill-based success chance.
 

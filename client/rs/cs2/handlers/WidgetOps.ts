@@ -268,6 +268,75 @@ function findNestedDynamicChild(widget: WidgetNode, childIndex: number): WidgetN
     return null;
 }
 
+/**
+ * The CC holding a static component's child slot `index`, at any depth of its layers: OSRS keeps
+ * every CC of a component in one flat `children` array, and this client nests them in their layer.
+ */
+function slotOccupant(ctx: HandlerContext, component: WidgetNode, index: number): WidgetNode | null {
+    const direct = component.children?.[index] as WidgetNode | null | undefined;
+    if (direct) return direct;
+    // Every CC is registered, and so indexed by its static component: a miss there is a free
+    // slot. Walking the tree on every free slot would make each create cost the whole tree again.
+    if (((component.childIndex ?? -1) | 0) === -1 && ctx.widgetManager.findComponentChild) {
+        return ctx.widgetManager.findComponentChild(component, index) ?? null;
+    }
+    return findNestedDynamicChild(component, index);
+}
+
+/** Removes a CC (and any CCs inside it) from its layer and the widget index: OSRS removeWidgetChildRecursive. */
+function deleteCc(ctx: HandlerContext, w: WidgetNode): WidgetNode | undefined {
+    const parent = w.parentUid !== undefined ? ctx.widgetManager.getWidgetByUid(w.parentUid) : undefined;
+    if (parent && parent.children) {
+        const idx = (w as any).childIndex;
+        if (typeof idx === "number" && idx >= 0 && idx < parent.children.length) {
+            if (parent.children[idx] === w) parent.children[idx] = null;
+        } else {
+            const found = parent.children.indexOf(w);
+            if (found >= 0) parent.children[found] = null;
+        }
+        ctx.widgetManager.invalidateDynamicChildrenCache(parent);
+    }
+    ctx.widgetManager.unregisterWidgetTree(w);
+    if (parent) invalidateWidgetRender(ctx, parent);
+    return parent;
+}
+
+/**
+ * OSRS Widget.ensureWidgetChildSlot: before a CC goes into slot `index` of a static component, a CC
+ * already there (in whichever layer) is an error when `throwIfOccupied`, and is removed otherwise.
+ * cc_copy, cc_create_child and cc_create_sibling always throw; cc_create throws only when its 4th
+ * argument is set (r241 Interpreter.handleWidgetCreateOpcode).
+ */
+function ensureSlot(ctx: HandlerContext, component: WidgetNode, index: number, throwIfOccupied: boolean): void {
+    const occupant = slotOccupant(ctx, component, index);
+    if (!occupant) return;
+    if (throwIfOccupied) throw new Error("RuntimeException");
+    deleteCc(ctx, occupant);
+}
+
+/** The static component a layer's new CC belongs to: the layer itself when it is static. */
+function staticComponentOf(ctx: HandlerContext, layer: WidgetNode, layerUid: number): WidgetNode | null {
+    const uid = componentIdOf(layer, layerUid);
+    return uid === layerUid ? layer : (ctx.widgetManager.getWidgetByUid(uid) ?? null);
+}
+
+/**
+ * The drag parent named by cc_setdraggable / if_setdraggable(component, child index): the
+ * component's child at that index. A child a script made inside its own layer is still
+ * named by the static component (cc_find does the same), so it is looked for in the layers
+ * too: the Grid Master task list's scrollbar (script 8203) builds its track inside a layer,
+ * and taking the whole component instead let the handle slide sideways across the panel.
+ * An index past the component's children falls back to the component itself.
+ */
+function resolveDragRenderArea(parentWidget: WidgetNode | null | undefined, childIndex: number): WidgetNode | null {
+    if (!parentWidget) return null;
+    if (childIndex < 0) return parentWidget;
+    const children = parentWidget.children;
+    const found = children?.[childIndex] ?? findNestedDynamicChild(parentWidget, childIndex);
+    if (found) return found;
+    return children && childIndex < children.length ? null : parentWidget;
+}
+
 /** The static component a CC belongs to (OSRS `Widget.parentId` for CCs, however deeply nested). */
 function resolveStaticLayerUid(ctx: HandlerContext, widget: WidgetNode): number {
     let uid = (widget.parentUid ?? -1) | 0;
@@ -326,7 +395,10 @@ function initWidgetQuery(
     }
 
     const anchor =
-        anchorWidget ?? (anchorIndex === -1 ? root : findNestedDynamicChild(root, anchorIndex));
+        anchorWidget ??
+        (anchorIndex === -1
+            ? root
+            : (ctx.widgetManager.findComponentChild?.(root, anchorIndex) ?? findNestedDynamicChild(root, anchorIndex)));
     if (anchor) collect(anchor, mode === 2);
     return query;
 }
@@ -359,6 +431,7 @@ function getWidgetByUidAndChild(
     if (parent.children && childIndex >= 0) {
         const child =
             (parent.children[childIndex] as WidgetNode | null) ??
+            ctx.widgetManager.findComponentChild?.(parent, childIndex) ??
             findNestedDynamicChild(parent, childIndex);
         if (child) return child;
     }
@@ -480,7 +553,9 @@ function invalidateWidgetLayout(ctx: HandlerContext, w: WidgetNode): void {
  * but don't affect widget size/position.
  */
 function invalidateWidgetRender(ctx: HandlerContext, w: WidgetNode): void {
-    ctx.widgetManager.invalidateWidgetRender(w);
+    const manager = ctx.widgetManager as any;
+    if (typeof manager.invalidateWidgetContent === "function") manager.invalidateWidgetContent(w);
+    else manager.invalidateWidgetRender(w);
 }
 
 function applySetArc(ctx: HandlerContext, w: WidgetNode | null, start: number, end: number): void {
@@ -561,7 +636,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             // Direct index lookup - this is how OSRS works
             // Static widgets from cache are at their array index
             // Dynamic widgets created via CC_CREATE also go at their specified index
-            w = parent.children[childIndex] ?? findNestedDynamicChild(parent, childIndex);
+            w =
+                parent.children[childIndex] ??
+                ctx.widgetManager.findComponentChild?.(parent, childIndex) ??
+                findNestedDynamicChild(parent, childIndex);
         }
 
         //  (class28): only update scriptActiveWidget/scriptDotWidget on success.
@@ -681,7 +759,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
     //
     // PARITY: Argument count depends on client revision, NOT stack contents.
     // - Older revisions (< 200): 3 args [parentUid, type, childIndex]
-    // - Modern revisions (>= 200): 4 args [parentUid, type, childIndex, isNested]
+    // - Modern revisions (>= 200): 4 args [parentUid, type, childIndex, failIfOccupied]
     handlers.set(Opcodes.CC_CREATE, (ctx, intOp) => {
         // PARITY: Argument count is deterministic based on revision
         const IS_MODERN = ctx.clientRevision >= 200;
@@ -697,12 +775,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const type = ctx.intStack[ctx.intStackSize + 1];
         const childIndex = ctx.intStack[ctx.intStackSize + 2];
 
-        // Strictly consume the 4th argument if revision requires it
-        // isNested is typically unused but must be consumed
-        // let isNested = false;
-        // if (IS_MODERN) {
-        //     isNested = ctx.intStack[ctx.intStackSize + 3] === 1;
-        // }
+        // The 4th argument (revision 200+): a slot already taken is an error, not a replacement.
+        const throwIfOccupied = IS_MODERN && ctx.intStack[ctx.intStackSize + 3] !== 0;
 
         // Extract groupId for validation and special handling
         let groupId = (parentUid >>> 16) & 0xffff;
@@ -799,7 +873,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
         // Place at the specified index - this matches OSRS behavior
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
+        ensureSlot(ctx, parent, childIndex, throwIfOccupied);
         parent.children[childIndex] = child;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(child);
@@ -832,18 +906,20 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (!parent || !Array.isArray(parent.children)) {
             throw new Error("RuntimeException");
         }
-        const src = parent.children[srcIndex];
-        if (!src) {
+        // r241 opcode 105: the source is the component's slot (any layer), never a layer itself, and
+        // the destination slot must be free; the copy joins the source's layer.
+        const src = srcIndex >= 0 ? slotOccupant(ctx, parent, srcIndex) : null;
+        // A negative destination is out of the array's bounds in OSRS.
+        if (!src || ((src.type ?? 0) | 0) === 0 || dstIndex < 0) {
             throw new Error("RuntimeException");
         }
-
-        // Overwrite destination if present.
-        const existing = parent.children[dstIndex];
-        if (existing) {
-            ctx.widgetManager.unregisterWidgetTree(existing);
-            parent.children[dstIndex] = null;
+        ensureSlot(ctx, parent, dstIndex, true);
+        const layer = (src.parentUid ?? parentUid) === parentUid ? parent : ctx.widgetManager.getWidgetByUid(src.parentUid!);
+        if (!layer) {
+            throw new Error("RuntimeException");
         }
-        while (parent.children.length <= dstIndex) parent.children.push(null);
+        if (!layer.children) layer.children = [];
+        while (layer.children.length <= dstIndex) layer.children.push(null);
 
         const newUid =
             typeof (ctx.widgetManager as any).allocateDynamicUid === "function"
@@ -852,9 +928,9 @@ export function registerWidgetOps(handlers: HandlerMap): void {
 
         const copy: any = cloneWidgetForCopy(src as any);
         copy.uid = newUid;
-        // dynamic copies are still dynamic children of the parent id.
+        // A copy is a CC of the same component, in its source's layer.
         copy.id = parentUid;
-        copy.parentUid = parentUid;
+        copy.parentUid = layer === parent ? parentUid : src.parentUid;
         copy.groupId = (parent as any).groupId ?? groupId;
         copy.fileId = -1;
         copy.childIndex = dstIndex | 0;
@@ -864,32 +940,18 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         copy.isHidden = copy.hidden;
         copy.isLayoutValid = false;
 
-        parent.children[dstIndex] = copy;
-        ctx.widgetManager.invalidateDynamicChildrenCache(parent);
+        layer.children[dstIndex] = copy;
+        ctx.widgetManager.invalidateDynamicChildrenCache(layer);
         ctx.widgetManager.registerWidget(copy);
         setTargetWidget(ctx, intOp, copy);
         // Parity: dynamic child list changed; mark parent dirty for redraw.
-        invalidateWidgetRender(ctx, parent);
+        invalidateWidgetRender(ctx, layer);
     });
 
     handlers.set(Opcodes.CC_DELETE, (ctx, intOp) => {
         const w = getTargetWidget(ctx, intOp);
-        if (w && w.parentUid !== undefined) {
-            const parent = ctx.widgetManager.getWidgetByUid(w.parentUid);
-            if (parent && parent.children) {
-                const idx = (w as any).childIndex;
-                if (typeof idx === "number" && idx >= 0 && idx < parent.children.length) {
-                    if (parent.children[idx] === w) parent.children[idx] = null;
-                } else {
-                    const found = parent.children.indexOf(w);
-                    if (found >= 0) parent.children[found] = null;
-                }
-                ctx.widgetManager.invalidateDynamicChildrenCache(parent);
-            }
-            ctx.widgetManager.unregisterWidgetTree(w);
-            // The deleted child stays the active component, as in OSRS.
-            if (parent) invalidateWidgetRender(ctx, parent);
-        }
+        // The deleted child stays the active component, as in OSRS.
+        if (w && w.parentUid !== undefined) deleteCc(ctx, w);
     });
 
     // CC_DELETEALL: Delete all dynamic children from a widget
@@ -1009,9 +1071,11 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
 
+        // The slot is the component's (one flat array in OSRS): taken in any of its layers, it is an error.
+        const component = staticComponentOf(ctx, parent, parentUid);
+        if (component) ensureSlot(ctx, component, childIndex, true);
         if (!parent.children) parent.children = [];
         while (parent.children.length <= childIndex) parent.children.push(null);
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
         parent.children[childIndex] = child;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(child);
@@ -1112,9 +1176,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
 
+        const component = staticComponentOf(ctx, parent, parentUid);
+        if (component) ensureSlot(ctx, component, childIndex, true);
         if (!parent.children) parent.children = [];
         while (parent.children.length <= childIndex) parent.children.push(null);
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
         parent.children[childIndex] = sibling;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(sibling);
@@ -2008,8 +2073,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const angle = ctx.intStack[--ctx.intStackSize];
         const w = getTargetWidget(ctx, intOp);
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -2018,8 +2085,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidgetFromStack(ctx);
         const angle = ctx.intStack[--ctx.intStackSize];
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -3244,22 +3313,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getTargetWidget(ctx, intOp);
         if (w) {
             w.isDraggable = true;
-            // Resolve drag render area: get child at childIndex within parent container
-            const parentWidget = ctx.widgetManager?.getWidgetByUid(parentUid);
-            if (
-                parentWidget &&
-                parentWidget.children &&
-                childIndex >= 0 &&
-                childIndex < parentWidget.children.length
-            ) {
-                const dragRenderArea = parentWidget.children[childIndex];
-                if (dragRenderArea) {
-                    w.dragRenderArea = dragRenderArea;
-                }
-            } else if (parentWidget) {
-                // Fallback to parent if child index is invalid
-                w.dragRenderArea = parentWidget;
-            }
+            const dragRenderArea = resolveDragRenderArea(ctx.widgetManager?.getWidgetByUid(parentUid), childIndex);
+            if (dragRenderArea) w.dragRenderArea = dragRenderArea;
         }
     });
 
@@ -3273,21 +3328,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidget(ctx, uid);
         if (w) {
             w.isDraggable = true;
-            // Resolve drag render area: get child at childIndex within parent container
-            const parentWidget = getWidget(ctx, parentUid);
-            if (
-                parentWidget &&
-                parentWidget.children &&
-                childIndex >= 0 &&
-                childIndex < parentWidget.children.length
-            ) {
-                const dragRenderArea = parentWidget.children[childIndex];
-                if (dragRenderArea) {
-                    w.dragRenderArea = dragRenderArea;
-                }
-            } else if (parentWidget) {
-                w.dragRenderArea = parentWidget;
-            }
+            const dragRenderArea = resolveDragRenderArea(getWidget(ctx, parentUid), childIndex);
+            if (dragRenderArea) w.dragRenderArea = dragRenderArea;
         }
     });
 

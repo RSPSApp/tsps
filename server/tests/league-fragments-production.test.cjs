@@ -24,7 +24,7 @@ const FRAGMENTS = 735;
 const F = {
   plankStretcher: 28, smithingDouble: 31, rumpleBowString: 32, dragonOnABit: 33, imcandosApprentice: 34,
   enchantedJeweler: 35, alchemaniac: 36, profletchional: 37, proTips: 38, dineAndDash: 40, mixologist: 43,
-  justDruid: 44, rootyTooty: 47,
+  justDruid: 44, rootyTooty: 47, runeEscape: 48,
   // Unchained Talent pieces that do nothing to production themselves.
   catchOfTheDay: 22, slashAndBurn: 25,
 };
@@ -105,6 +105,7 @@ function character(name, { league = 3, profile = "league" } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   return player;
 }
@@ -189,6 +190,7 @@ test("The Alchemist: cooking, cleaning and mixing all at once with three pieces;
   assert.equal(actions(player, "COOKING", "cook"), 1, "two pieces are no set");
   equip(player, F.justDruid);
   assert.equal(actions(player, "COOKING", "cook"), 28);
+  assert.equal(actions(player, "COOKING", "wine"), 28, "jugs of wine");
   assert.equal(actions(player, "HERBLORE", "clean"), 28);
   assert.equal(actions(player, "HERBLORE", "mix"), 28);
   assert.equal(actions(player, "SMITHING", "smelt"), 1, "The Craftsman's");
@@ -415,6 +417,17 @@ test("through Herblore's own mixing: Mixologist makes the 4-dose potion and keep
 });
 
 // ---- Runes, planks, enchanting, Spin Flax, High Alchemy ----
+
+test("Rune Escape: mind runes go at level 1, body at 2, elemental at 3", () => {
+  const weights = (player) => emit("runecrafting:ourania-weights", { player, runes: ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "LAW_RUNE"], weights: [1, 2, 3, 4] }).weights;
+  for (const [level, expected] of [[1, [0, 2, 3, 4]], [2, [0, 0, 3, 4]], [3, [0, 0, 0, 4]]]) {
+    const { owner, others } = cases(F.runeEscape, level);
+    const xp = JSON.parse(require("fs").readFileSync(path.join(__dirname, "../plugins/modes/data/league-shattered.json"))).fragmentXp.levels;
+    owner.setAttribute("league:fragments", { ...owner.getAttribute("league:fragments"), [F.runeEscape]: xp[level - 1] });
+    assert.deepEqual(weights(owner), expected, `level ${level}`);
+    for (const player of others) assert.deepEqual(weights(player), [1, 2, 3, 4], player.getUsername());
+  }
+});
 
 test("Rooty Tooty 2x Runeys: each rune crafted has its chance of another", () => {
   const { owner, others } = cases(F.rootyTooty);

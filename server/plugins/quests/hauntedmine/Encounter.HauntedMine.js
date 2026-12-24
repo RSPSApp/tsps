@@ -212,14 +212,14 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (!active(state)) return;
     if (kind === 'crane' || kind === 'cart') {
       const damage = randomDamage(max);
-      state.player.getCombat().getHitQueue().addPendingDamage([new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE)]);
+      state.player.getCombat().getHitQueue().addPendingDamage([new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE).markAttack()]);
       return;
     }
     const method = kind === 'pickaxe' ? ranged : melee;
     const hit = new c.PendingHit(state.npc, state.player, method, { delay: 0, rollAccuracy: true });
     c.CombatFactory.applyStyleDamage(hit, max, { bypassProtectionPrayer: kind === 'pickaxe' });
     if (kind === 'pickaxe' && c.PrayerHandler.isActivated(state.player, c.PrayerHandler.PROTECT_FROM_MISSILES)) {
-      hit.setTotalDamage(Math.floor(hit.getTotalDamage() * 2 / 3));
+      hit.changeRolls((rolled) => rolled * 2 / 3);
     }
     state.player.getCombat().getHitQueue().addPendingHit(hit, now());
   }

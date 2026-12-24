@@ -15,7 +15,9 @@
  * - The temple seen from the bridge: t5617-5641. The temple doors (3333/3334), Iban's line and his
  *   fire: t5708-5743. The doll thrown into the well (3359): t5743-5761.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const path = require("path");
+const { died } = require("../../world/Landing");
 
 const TALE = require(path.join(__dirname, "..", "data", "underground-pass-tale-of-iban.json"));
 
@@ -139,7 +141,7 @@ function register(api, common) {
     const token = hold(player);
     heldBox(player, tunnel.text);
     common.fade(player, FADE.TO_BLACK);
-    common.later(player, 2, () => common.moveTo(player, tunnel.to));
+    common.later(player, 2, () => died(player) || common.moveTo(player, tunnel.to));
     common.later(player, 3, () => {
       common.fade(player, FADE.FROM_BLACK);
       release(player, token);
@@ -148,7 +150,10 @@ function register(api, common) {
   }
 
   // ---- the broken bridges ------------------------------------------------------------------
-  /** The far end: 4 tiles on from the player's end along the bridge's length. */
+  /**
+   * The far end: 4 tiles on from the player's end along the bridge's length. South is ForceMovement's
+   * direction 2: a raw client angle 0 reads as index 0 (north) when the packet is built.
+   */
   function bridgeLanding(player, object) {
     const location = object.getLocation();
     const face = object.getFace?.() ?? 0;
@@ -156,7 +161,7 @@ function register(api, common) {
     const alongY = face % 2 === 0; // 1x3: rotations 0/2 run north-south
     if (alongY) {
       const dir = p.getY() <= location.getY() ? 1 : -1;
-      return [p.getX(), p.getY() + 4 * dir, p.getZ(), dir > 0 ? 1024 : 0];
+      return [p.getX(), p.getY() + 4 * dir, p.getZ(), dir > 0 ? 1024 : 2];
     }
     const dir = p.getX() <= location.getX() ? 1 : -1;
     return [p.getX() + 4 * dir, p.getY(), p.getZ(), dir > 0 ? 1536 : 512];
@@ -200,6 +205,7 @@ function register(api, common) {
     common.fade(player, FADE.TO_BLACK);
     common.sound(player, SOUND.jump_no_land, 15);
     common.later(player, 2, () => {
+      if (died(player)) return;
       common.message(player, "...but you tumble into the darkness.");
       common.moveTo(player, FALL_LANDING);
     });
@@ -610,7 +616,7 @@ function register(api, common) {
       } else {
         common.message(player, "The soulless being bites into your arm.");
         player.forceChat("Aaarrgghh!");
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED).markAttack()]);
       }
       soulless?.forceChat("Kuluf Ali Monopiate!");
     });
@@ -667,7 +673,7 @@ function register(api, common) {
       common.message(player, "You pull open the large doors...");
       swapLoc(player, object, object.getId() + 2, 3);
     });
-    common.later(player, 2, () => common.moveTo(player, to));
+    common.later(player, 2, () => died(player) || common.moveTo(player, to));
     common.later(player, 3, () => {
       common.message(player, leaving ? "...and walk out of the temple" : "...and enter the temple.");
       common.fade(player, [0, 0, 0, 255, 50], { close: 2 });
@@ -747,8 +753,7 @@ function register(api, common) {
       execute: () => {
         new api.core.NpcDialogue(0, NPC.IBAN,
           "The doll? You mean to destroy Iban? No! I am the son of Zamorak! I can't die! And you... You are his slave now! Even if you kill me you will hear his calls forever! You have already fallen!",
-          "Iban", 617).send(player);
-        player.getPacketSender().sendString("", (231 << 16) | 5);
+          "Iban", 617).sendHeld(player);
       },
     }, true)));
     // No round until the speech's hold ends (t5733); its shout is then the recording's (t5735), and later
@@ -763,6 +768,17 @@ function register(api, common) {
   api.onObjectRoute((event) => {
     if (event.objectId !== LOC.ALTAR || event.itemId !== ITEM.DOLL) return;
     speaking.get(event.player)?.();
+  });
+  // Live holds the player from the tick the line opens (busy, t5709); here the step through the doors finishes first.
+  // A click on the world in between is dropped, so it can't close the line. The doll on the well still ends the speech
+  // once the player is inside the doors, and an inventory click still closes the line, as during the hold.
+  api.onCustomEvent("player:world-input", (event) => {
+    const { player, packet } = event;
+    if (!speaking.has(player) || held(player)) return;
+    if (packet.type === "inventory_action" || packet.type === "widget_target" || packet.target?.kind === "inventory") return;
+    const usedOn = packet.type === "item_on_object" ? packet.objectId : packet.target?.kind === "loc" ? packet.target.id : null;
+    if (packet.itemId === ITEM.DOLL && usedOn === LOC.ALTAR && player.getLocation().getX() < TEMPLE_ENTRY_X) return;
+    event.handled = true;
   });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------
@@ -795,7 +811,7 @@ function register(api, common) {
   function boltHits(player, doorY) {
     common.gfx(player, SPOT.STUNNED, 124);
     common.anim(player, SEQ.STUNNED);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED).markAttack()]);
     common.sound(player, SOUND.human_hit_4, 20);
     common.sound(player, SOUND.firewave_hit);
     common.moveTo(player, [TEMPLE_ENTRY_X - 1, doorY ?? 4648, TEMPLE_Z]);
@@ -844,7 +860,7 @@ function register(api, common) {
     player.getInventory().delete(ITEM.DOLL, 1);
     heldBox(player, "You throw the doll of Iban into the pit.");
     common.later(player, 1, () => iban?.forceChat("What's happening? It's dark here... so dark!"));
-    common.later(player, 4, () => player.getPacketSender().sendCameraShake(0, 8, 0, 0));
+    common.later(player, 4, () => CameraShake.send(player.getPacketSender(), "atmospheric", 0, 8, 0, 0));
     common.later(player, 5, () => heldBox(player, "A huge roar comes from the well as the temple starts to collapse."));
     common.later(player, 6, () => {
       iban?.forceChat("Noooooooo!");
@@ -939,6 +955,10 @@ function register(api, common) {
 
   function itemAction(event) {
     const option = String(event.option ?? "").toLowerCase();
+    // Held in Iban's speech (or a fall), an item's option closes the box and does nothing else, as live
+    // (server/docs/dialogue-click-close.md, "Held boxes").
+    if ([ITEM.OLD_JOURNAL, ITEM.DOLL].includes(event.itemId) && ["read", "search"].includes(option)
+      && (held(event.player) || speaking.has(event.player))) { event.handled = true; return true; }
     if (event.itemId === ITEM.OLD_JOURNAL && option === "read") { event.handled = true; readJournal(event.player); return true; }
     if (event.itemId === ITEM.DOLL && option === "search") { event.handled = true; searchDoll(event.player); return true; }
     return undefined;

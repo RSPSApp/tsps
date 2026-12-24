@@ -189,6 +189,12 @@ export class TaskManager {
         return TaskManager.pendingTasks.toArray().some(matches) || TaskManager.activeTasks.some(matches);
     }
 
+    /** Whether a running task still has rewards to settle for `player` (`Task.owes`). */
+    public static owesRewards(player: any): boolean {
+        const owes = (task: Task) => task.isRunning() && task.owes(player);
+        return TaskManager.pendingTasks.toArray().some(owes) || TaskManager.activeTasks.some(owes);
+    }
+
     public static getTaskAmount(): number {
             return (TaskManager.pendingTasks.length + TaskManager.activeTasks.length);
     }

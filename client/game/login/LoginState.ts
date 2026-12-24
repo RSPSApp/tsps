@@ -324,6 +324,9 @@ export class LoginState {
     /** Remember username checkbox hover state */
     rememberUsernameHover: boolean = false;
 
+    /** The name New User emptied, which Existing User puts back if nothing was typed over it. */
+    private nameBeforeNewUser: string = "";
+
     /** The current login attempt uses the remembered token instead of a password. */
     loginWithToken: boolean = false;
 
@@ -359,6 +362,7 @@ export class LoginState {
     // ========== Server List ==========
 
     /** Server list overlay open */
+    hideWorldList = false;
     serverListOpen: boolean = false;
 
     /** Currently hovered server index (-1 = none) */
@@ -464,6 +468,25 @@ export class LoginState {
 
     clearLegacyRememberedPassword(): void {
         removeLocalStorageItem(LEGACY_REMEMBER_LOGIN_KEY);
+    }
+
+    /**
+     * Whether the selected world is the one this client boots to on its own: the world in the
+     * page's address, or the build's or desktop profile's default server. Only that world may
+     * hide the world list. A world picked from the shared list, or restored from `lastServer`,
+     * must not, or the browser could never leave it.
+     */
+    isDeploymentServer(): boolean {
+        const browserHostWorld = getBrowserHostWorldConfig();
+        if (browserHostWorld) {
+            return this.serverTransport === "webrtc" && this.serverSignalUrl === browserHostWorld.signalUrl
+                && this.serverWorldId === browserHostWorld.worldId;
+        }
+        const own = getClientConfig().defaultServer;
+        if ((own.transport ?? "websocket") === "webrtc") {
+            return this.serverTransport === "webrtc" && this.serverSignalUrl === own.signalUrl && this.serverWorldId === own.worldId;
+        }
+        return this.serverTransport === "websocket" && this.serverAddress === own.address && this.serverSecure === own.secure;
     }
 
     saveLastServer(): void {
@@ -587,6 +610,7 @@ export class LoginState {
         this.mobileWorldSelectFilter = "";
         this.virtualKeyboardVisible = false;
         this.loginWithToken = false;
+        this.nameBeforeNewUser = "";
         this.loadPersistedLoginState();
         this.showRememberedLogin();
     }
@@ -609,9 +633,21 @@ export class LoginState {
         if (!preserveUsername) {
             this.username = "";
             this.password = "";
+        } else if (!this.username) {
+            this.username = this.nameBeforeNewUser;
         }
+        this.nameBeforeNewUser = "";
         this.currentLoginField = this.username.length > 0 ? 1 : 0;
         this.setResponse("", "Enter your username & password.", "", "");
+    }
+
+    /** New User: the login form, emptied, saying that a new name makes a new account. */
+    promptNewAccount(): void {
+        const name = this.username;
+        this.promptCredentials(false);
+        this.nameBeforeNewUser = name;
+        // A line higher than the form's usual text, so the hint isn't pressed against the username.
+        this.setResponse("Enter your username & password.", "A new name makes a new account.", "", "");
     }
 
     /**

@@ -12,8 +12,8 @@
  * copies above 100% and those a staff supplied, so the rune pacts below count them all (the pact
  * texts count per rune; ours).
  *
- * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): a N% roll per proc
- *   restores 1 Prayer per air rune regenerated, up to the base level (one roll a proc: our reading).
+ * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): each air rune
+ *   regenerated adds an N% chance to restore 1 Prayer (never more than one, up to the base level).
  * - talent_waterrune_regen_healing (same): heals N per water rune.
  * - talent_firerune_regen_damage_boost (same; onCombatHitDamage): N per fire rune is added to the
  *   next landed magic hitsplat. The regen is rolled as the cast pays, so the next hit is that cast's.
@@ -27,8 +27,9 @@
  *   pouch slot already holding it, else the inventory, else the floor (Common.giveRune). These
  *   runes do not chain into the rune pacts above.
  * - talent_percentage_magic_damage (registerMagicDamageBonusModifier): +N% magic damage, x3 with
- *   Tumeken's shadow wielded (its passive; x4 in the Tombs is not modelled); and (Wiki, 23 April 2026)
- *   each such node +10% accuracy in all styles, which General.LeaguePacts.js sums with the rest.
+ *   Tumeken's shadow wielded (its passive, so not against a player; x4 in the Tombs is not modelled);
+ *   and (Wiki, 23 April 2026) each such node +10% accuracy in all styles, which General.LeaguePacts.js
+ *   sums with the rest.
  * - talent_water_spell_damage_high_hp (`combat:magic-max-hit`): water spells' max hit +20% x HP/max HP.
  * - talent_air_spell_damage_active_prayers (same): air spells' max hit +N% per active prayer.
  * - talent_earth_scale_defence_stat (same): earth spells' max hit +1 per N current Defence levels.
@@ -52,9 +53,11 @@
  * - talent_earth_reduce_defence (onCombatHitResolved): a landed earth spell lowers the target's
  *   Defence and Magic (an NPC's magic defence level) by 2.
  *
- * PvP: the Wiki names none of these; they all act on players too (ours), the max-hit and speed
- * ones as its stat boosts and attack speed. Ours as well: the water spells' +20% grows linearly
- * with the hitpoints fraction; the air rune prayer is one roll a proc.
+ * PvP (Wiki: stat boosts and attack speed apply; effects like Thorns, Echoes and Blindbag do not),
+ * read as its rule: the max-hit, damage and speed pacts and the Regenerate procs' own boosts apply
+ * against players; the air spell's forced max hit, the water heal, the fire burn and bounce and the
+ * earth drain do not. Ours as well: the water spells' +20% grows linearly
+ * with the hitpoints fraction; the air rune prayer adds N% to restore one point per regenerated rune.
  */
 const Common = require("./Common.LeaguePacts");
 const ElementalSpells = require("../../combat/elementalspells/Common.ElementalSpells");
@@ -210,15 +213,19 @@ function heal(player, amount) {
 
 // ------------------------------------------------------------------ damage and accuracy
 
-/** talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive. */
+/**
+ * talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive, which multiplies
+ * nothing against a player (docs/tumekens-shadow.md).
+ */
 function magicDamageBonus(entity, permille) {
   if (!isPlayer(entity)) return permille;
   const percent = Common.effect(entity, "talent_percentage_magic_damage");
   if (!percent) return permille;
   const weaponId = weaponOf(entity)?.getId?.();
   const shadow = weaponId === core.ItemIdentifiers.TUMEKENS_SHADOW
-    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW ? SHADOW_DAMAGE_MULTIPLIER : 1;
-  return permille + percent * 10 * shadow;
+    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW;
+  const multiplier = shadow && !core.hitTargetOf(entity)?.isPlayer?.() ? SHADOW_DAMAGE_MULTIPLIER : 1;
+  return permille + percent * 10 * multiplier;
 }
 
 
@@ -244,7 +251,8 @@ function maxHit(request) {
 
 /** talent_air_spell_max_hit_prayer_bonus: a landed air roll may become the max hit. */
 function rolled(event) {
-  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker)) return;
+  // PvP: a forced max hit is an effect, not a stat boost (Wiki).
+  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker) || isPlayer(event.target)) return;
   const perPrayer = Common.effect(event.attacker, "talent_air_spell_max_hit_prayer_bonus");
   const spell = selectedSpell(event.attacker);
   if (!perPrayer || elementOf(event.attacker, spell) !== "air") return;
@@ -291,8 +299,20 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
+/**
+ * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
+ * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
+ * recording says the pact's burn stops at any other monster.
+ */
+function burnAllowed(target) {
+  const query = { target, allow: true };
+  Common.api.emitCustomEvent("league-pacts:burn", query);
+  return query.allow !== false;
+}
+
 /** One burn: 1 damage every 4 ticks, 10 in all; a target holds 5 at most. Its damage is the caster's, so a burn's kill is theirs. */
 function applyBurn(attacker, target) {
+  if (!burnAllowed(target)) return;
   let running = burns.get(target);
   if (!running) burns.set(target, (running = new Set()));
   if (running.size >= MAX_BURNS) return;
@@ -370,7 +390,8 @@ function drain(target, skill) {
 
 /** A landed water, fire or earth spell: the heal, the burn and its bounce, the drain. */
 function hitResolved({ attacker, target, hit }) {
-  if (!isPlayer(attacker) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
+  // PvP: the heal, the burn and the drain are effects, off against players (Wiki).
+  if (!isPlayer(attacker) || isPlayer(target) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
   const element = elementOf(attacker, hit.getSpell?.());
   if (!element) return;
   if (element === "water" && Common.effect(attacker, "talent_water_spell_bouce_heal")) {
@@ -443,9 +464,9 @@ function boost(player, key, skill, increase, cap) {
 function runesRegenerated(player, itemId, amount, first) {
   const elements = runeElements.get(itemId) ?? [];
   const prayerChance = elements.includes("air") ? Common.effect(player, "talent_airrune_regen_prayer_restore") : 0;
-  if (prayerChance && Math.random() * 100 < prayerChance) {
+  if (prayerChance && Math.random() * 100 < prayerChance * amount) {
     const max = skills(player).getMaxLevel(core.Skill.PRAYER);
-    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, amount, max);
+    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, 1, max);
   }
   if (elements.includes("water")) heal(player, amount * Common.effect(player, "talent_waterrune_regen_healing"));
   const fire = elements.includes("fire") ? Common.effect(player, "talent_firerune_regen_damage_boost") : 0;

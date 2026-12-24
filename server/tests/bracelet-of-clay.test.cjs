@@ -42,6 +42,7 @@ function register() {
     core,
     persistAttribute: (key, value) => hooks.persisted.push([key, value]),
     onCustomEvent: (key, fn) => { hooks.events[key] = fn; },
+    onItemAction: () => {},
   });
   return hooks;
 }

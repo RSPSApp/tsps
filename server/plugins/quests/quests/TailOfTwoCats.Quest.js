@@ -46,9 +46,6 @@
  *    the Burthorpe teleport option is dropped after a summary.
  *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
  *    keeps the pre-existing page fallback.
- *  - The Apothecary's Doctor/Nurse hat choice is two sibling conditions in the dump
- *    with no menu; the first request gives a Doctor's hat, and losing it and asking
- *    again alternates to the other hat (the wiki's switch-by-destroying).
  *  - The patch grows after 20 minutes (wiki: 15-35); MCP advance_time advances it.
  *    potatoes' "milk placed first" table state (feedhuman 2) has no wiki message.
  *  - Object prompts the transcript lacks (needing 4 seeds/a dibber, no logs in the
@@ -56,15 +53,20 @@
  */
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
+    CountdownTask,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
     require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "A Tail of Two Cats";
   const START_HOOK = "quest:a-tail-of-two-cats:start";
@@ -162,6 +164,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     NpcIdentifiers.OVERGROWN_CAT_6, // 5603
     NpcIdentifiers.OVERGROWN_HELLCAT, // 5604
     NpcIdentifiers.HELLCAT, // 1625
+    NpcIdentifiers.LAZY_CAT, // 1626
+    NpcIdentifiers.LAZY_CAT_2, // 1627
+    NpcIdentifiers.LAZY_CAT_3, // 1628
+    NpcIdentifiers.LAZY_CAT_4, // 1629
+    NpcIdentifiers.LAZY_CAT_5, // 1630
+    NpcIdentifiers.LAZY_CAT_6, // 1631
+    NpcIdentifiers.LAZY_HELLCAT, // 1632
+    NpcIdentifiers.WILY_CAT, // 5584
+    NpcIdentifiers.WILY_CAT_2, // 5585
+    NpcIdentifiers.WILY_CAT_3, // 5586
+    NpcIdentifiers.WILY_CAT_4, // 5587
+    NpcIdentifiers.WILY_CAT_5, // 5588
+    NpcIdentifiers.WILY_CAT_6, // 5589
+    NpcIdentifiers.WILY_HELLCAT, // 5590
   ]);
   const QUEST_NPC_IDS = new Set([
     ...UNFERTH_NPC_IDS,
@@ -204,6 +220,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     ItemIdentifiers.OVERGROWN_HELLCAT, // 7581
     ItemIdentifiers.HELL_CAT, // 7582
     ItemIdentifiers.HELL_KITTEN, // 7583
+    ItemIdentifiers.LAZY_CAT, // 6549
+    ItemIdentifiers.LAZY_CAT_2, // 6550
+    ItemIdentifiers.LAZY_CAT_3, // 6551
+    ItemIdentifiers.LAZY_CAT_4, // 6552
+    ItemIdentifiers.LAZY_CAT_5, // 6553
+    ItemIdentifiers.LAZY_CAT_6, // 6554
+    ItemIdentifiers.WILY_CAT, // 6555
+    ItemIdentifiers.WILY_CAT_2, // 6556
+    ItemIdentifiers.WILY_CAT_3, // 6557
+    ItemIdentifiers.WILY_CAT_4, // 6558
+    ItemIdentifiers.WILY_CAT_5, // 6559
+    ItemIdentifiers.WILY_CAT_6, // 6560
+    ItemIdentifiers.LAZY_HELL_CAT, // 7584
+    ItemIdentifiers.WILY_HELLCAT, // 7585
   ];
   const DEATH_RUNE_ITEM_ID = ItemIdentifiers.DEATH_RUNE; // 560
   const CHOCOLATE_CAKE_ITEM_IDS = new Set([
@@ -286,8 +316,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const BURTHORPE_TELEPORT = new Location(2923, 3563, 0);
 
   const CLEAN_MESSAGES = new Map([
-    ["54NMoa", "You have found a recipe but do not have the space in your inventory for it."],
-    ["rvvb71", "You find nothing of interest."],
     ["3GqgYz", "The table is bare."],
     ["dyw-c-", "The table has an empty cake stand and empty milk glass on it."],
     ["vXAoOg", "The table has a chocolate cake and empty milk glass on it."],
@@ -303,6 +331,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   let quest;
   let transcriptData = null;
   const lampPending = new WeakMap();
+  /** Player -> what their search of Unferth's bookcase finds: "recipe", "no space" or "nothing". */
+  const bookcaseFinds = new WeakMap();
   const HILD_RECLAIM_VARIANT = "standard-dialogue-after-completing-a-tale-of-two-cats-and-losing-the-catspeak-amulet-e";
   const BOB_RECLAIM_VARIANT = "reclaiming-mouse-toy";
 
@@ -400,6 +430,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return amulet?.getId?.() === CATSPEAK_AMULET_ITEM_ID;
   }
 
+  /**
+   * The Sphinx's spare: for a player with a cat following (Wiki), and no amulet, enchanted or not, left anywhere but on the
+   * ground, where more than one can lie (Wiki: Catspeak amulet, Trivia; Drop trick).
+   */
+  function needsSpareAmulet(player) {
+    return isQuestComplete(player, PREREQUISITE_KEY) && hasCatFollower(player)
+      && ![...CATSPEAK_AMULET_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
+  }
+
+  /** A second one can't be picked up by hand with one in the inventory; Telekinetic Grab takes it (Wiki, the same pages). The words are ours. */
+  function refuseSecondAmulet(event) {
+    if (event.source !== "pickup" || event.itemId !== CATSPEAK_AMULET_ITEM_ID || event.allow === false
+      || !held(event.player, CATSPEAK_AMULET_ITEM_ID)) return;
+    event.allow = false;
+    event.player.sendMessage("You already have a catspeak amulet.");
+  }
+
   function hasHat(player) {
     const head = player.getEquipment().get(Equipment.HEAD_SLOT);
     const headId = head?.getId?.() ?? -1;
@@ -479,7 +526,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) >= 8 || growAt <= 0 || Date.now() < growAt) return false;
     setTidyGarden(player, 8);
     player.setAttribute(PATCH_ATTRIBUTE, 0);
+    player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
     return true;
+  }
+
+  const potatoGrowth = createPlantGrowth(api.core, {
+    dueAt: (player) => quest.getStage(player) === STAGE_CHORES ? Number(player.getAttribute(PATCH_ATTRIBUTE)) || 0 : 0,
+    grow: (player) => { if (growPotatoes(player)) tellChoresDone(player); },
+  });
+
+  /** The potatoes were the last chore: the cat says so a tick after they have grown (rsprox f9b30c6f tick 2778), once the player is free. */
+  function tellChoresDone(player) {
+    if (!choresDone(player)) return;
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.isRegistered()) return;
+      if (player.busy() || player.getDialogueManager().isActive()) tellChoresDone(player);
+      else finishChore(player);
+    }));
   }
 
   function finishPotatoes(player) {
@@ -537,7 +600,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // Bob's own page before the quest and after it
   }
 
-  function selectCatVariant(player, stage) {
+  /** The cat's chore talk, for the cats the dialogue index lists it for (not the wily and lazy ones). */
+  function selectCatVariant(stage, pages) {
+    if (!pages?.some((entry) => entry.page === PAGE)) return null;
     if (stage === STAGE_CHORES) return "unferth-s-chores-talking-to-your-cat-about-chores";
     if (stage === STAGE_CHORES_DONE) return "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores";
     return null;
@@ -561,11 +626,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null;
   }
 
-  function selectSphinxVariant(player, stage) {
-    if (stage === STAGE_CHORES) return "returning-to-bob-talking-to-the-sphinx-again";
-    return null;
-  }
-
   function selectApothecaryVariant(player, stage) {
     if (stage === STAGE_MEDICAL) return "medical-emergency-talking-to-the-apothecary";
     if (stage >= STAGE_APOTHECARY && stage < STAGE_COMPLETE) {
@@ -574,14 +634,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // his own standard page after the quest
   }
 
-  function selectVariant({ npcId, player }) {
+  function selectVariant({ npcId, player, pages }) {
     const stage = quest.getStage(player);
     if (UNFERTH_NPC_IDS.has(npcId)) return selectUnferthVariant(player, stage);
     if (BOB_NPC_IDS.has(npcId)) return selectBobVariant(player, stage);
-    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(player, stage);
+    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);
-    if (SPHINX_NPC_IDS.has(npcId)) return selectSphinxVariant(player, stage);
     if (APOTHECARY_NPC_ID === npcId) return selectApothecaryVariant(player, stage);
     // Gertrude is claimed in her own Talk-to handler (Gertrude's Cat always
     // answers the variant hook for her, complete or not).
@@ -599,10 +658,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     // own quest-stage variants, so answer it here for completed-prerequisite
     // players as well as active DS2 players.
     if (SPHINX_NPC_IDS.has(npcId) && /lost the amulet of catspeak/i.test(String(text ?? ""))) {
-      const hasAnyCatspeak = held(player, CATSPEAK_AMULET_ITEM_ID)
-        || held(player, CATSPEAK_AMULET_E_ITEM_ID)
-        || wearingCatspeak(player);
-      return isQuestComplete(player, PREREQUISITE_KEY) && hasCatFollower(player) && !hasAnyCatspeak;
+      return needsSpareAmulet(player);
     }
     if (SPHINX_NPC_IDS.has(npcId) && /catspeak amulet is not worn/i.test(String(text ?? ""))) {
       return !wearingCatspeak(player);
@@ -684,13 +740,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return true;
       case "VnYEs9":
         return tidyGarden(player) === 8;
-      // Bookshelf recipe.
+      // Bookshelf recipe: one outcome per search, decided as it starts (searchBookcase).
       case "28so23":
-        return !held(player, RECIPE_ITEM_ID) && !player.getInventory().isFull();
+        return bookcaseFinds.get(player) === "recipe";
       case "tXALht":
-        return !held(player, RECIPE_ITEM_ID) && player.getInventory().isFull();
+        return bookcaseFinds.get(player) === "no space";
       case "QNUt0l":
-        return held(player, RECIPE_ITEM_ID);
+        return bookcaseFinds.get(player) === "nothing";
       // Table inspection.
       case "EVHMj3":
         return quest.getStage(player) < STAGE_CHORES;
@@ -700,7 +756,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return feedHuman(player) === 3;
       case "9WfTK9":
         return feedHuman(player) === 4;
-      // Apothecary hats. The first request gives a Doctor's hat; the lost-hat
+      // The picker selects the first hat. The lost-hat
       // variant hands out whichever hat was not given last, so it alternates.
       case "jZyrKO":
         return hatType(player) !== HAT_NURSE;
@@ -729,6 +785,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function handleStartHook({ player, npcId, hook }) {
     if (hook !== START_HOOK || !UNFERTH_NPC_IDS.has(npcId)) return;
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  }
+
+  /** The player's own cat, of any kind, has its chore talk first (the Pets plugin asks, with catspeak worn). */
+  function answerCatTalk(request) {
+    const stage = quest.getStage(request.player);
+    if (stage === STAGE_CHORES) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-about-chores" };
+    if (stage === STAGE_CHORES_DONE) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores" };
   }
 
   function handleChoice({ player, npcId, option }) {
@@ -815,11 +878,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         // of catspeak." Keep the normal item recoverable after the prerequisite
         // quest has been completed; never mint it from the DS2 quest handler.
         event.handled = true;
+        if (!needsSpareAmulet(player)) return;
         if (giveItem(player, CATSPEAK_AMULET_ITEM_ID)) {
-          player.sendMessage(String(text ?? "The Sphinx hands you an amulet of catspeak."));
-        } else {
-          player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
+          event.handled = false;
+          event.box = { items: [CATSPEAK_AMULET_ITEM_ID] };
+          return;
         }
+        player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
         return;
       case "4OiD70":
         if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
@@ -837,7 +902,19 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         startChores(player);
         return;
       case "oU28T9":
+        // An item box, as recorded (rsprox 233/03252 tick 413).
         giveItem(player, RECIPE_ITEM_ID);
+        event.box = { items: [RECIPE_ITEM_ID] };
+        return;
+      case "54NMoa":
+        // The Wiki's transcript has it in the same titled box as the empty search.
+        event.text = "<col=000080>No space<br><col=000000>You have found a recipe but do not have the space in your inventory for it.";
+        event.box = { statement: true };
+        return;
+      case "rvvb71":
+        // A titled box, as recorded (rsprox 233/03252 tick 419).
+        event.text = "<col=000080>Found nothing<br><col=000000>You find nothing of interest.";
+        event.box = { statement: true };
         return;
       case "nlTu2_":
       case "Va-d-n":
@@ -855,8 +932,47 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // rsprox 243/921217 tick 2973. Only the waiting dialogue can resume the hat choice.
+  const HAT_GROUP = 140;
+  const HAT_WIDGET = HAT_GROUP << 16;
+  const NURSE_BUTTON = HAT_WIDGET | 2;
+  const DOCTOR_BUTTON = HAT_WIDGET | 3;
+  const hatChoices = new WeakMap();
+
+  function offerHats(event) {
+    if (event.npcId === APOTHECARY_NPC_ID && event.text === "Easy, make sure you are dressed in white robes and take one of these hats to wear.") {
+      event.steps = [{ type: "action", action: "choose_twocats_hat" }];
+    }
+  }
+
+  function openHatPicker(player, resume) {
+    const waiting = player.getDialogueManager().getCurrent();
+    hatChoices.set(waiting, resume);
+    player.getPacketSender().sendChatboxInterface(HAT_GROUP)
+      .sendString("Choose a hat:", HAT_WIDGET | 4)
+      .sendItemOnInterfaces(HAT_WIDGET | 5, NURSE_HAT_ITEM_ID, 0)
+      .sendItemOnInterfaces(HAT_WIDGET | 6, DOCTORS_HAT_ITEM_ID, 0)
+      .sendString("<br><br><br><br>Nurse's Hat", NURSE_BUTTON)
+      .sendString("<br><br><br><br>Doctor's Hat", DOCTOR_BUTTON);
+  }
+
+  function chooseHat({ player, buttonId }) {
+    const waiting = player.getDialogueManager().getCurrent();
+    const resume = hatChoices.get(waiting);
+    if (!resume || player.getPacketSender().getChatboxGroupId() !== HAT_GROUP) return false;
+    hatChoices.delete(waiting);
+    player.getPacketSender().closeInterface(HAT_GROUP);
+    player.setAttribute(HAT_ATTRIBUTE, buttonId === NURSE_BUTTON ? HAT_NURSE : HAT_DOCTOR);
+    resume();
+    return true;
+  }
+
   function handleAction(event) {
     const { player, stepId, kind, text } = event;
+    if (event.action === "choose_twocats_hat") {
+      event.wait = (resume) => openHatPicker(player, resume);
+      return;
+    }
     if (stepId === "GPZQex" && event.npcId === HILD_NPC_ID && quest.getStage(player) >= STAGE_AMULET_ENCHANTED) {
       event.handled = true;
       if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet, five death runes and room for the enchanted amulet.");
@@ -867,11 +983,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       return;
     }
     if (stepId === "OxgFrB") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
       return;
     }
     if (stepId === "EmFpdJ") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       player.sendMessage(String(text ?? ""));
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
@@ -953,6 +1071,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return request.complete !== true;
   }
 
+  /** Live names the hat the player has on: "Good day Unferth, I am Nurse ..." (rsprox 243/921217 tick 3156). */
+  function nameDisguise(event) {
+    const { player, text } = event;
+    if (!player || typeof text !== "string" || !text.includes("[Doctor/Nurse]")) return;
+    const head = player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() ?? -1;
+    const nurse = head === NURSE_HAT_ITEM_ID || (head !== DOCTORS_HAT_ITEM_ID && hatType(player) === HAT_NURSE);
+    event.text = text.replaceAll("[Doctor/Nurse]", nurse ? "Nurse" : "Doctor");
+  }
+
   function handleReclaimLine(event) {
     const { player, npcId, text } = event;
     if (!BOB_NPC_IDS.has(npcId) || text !== "You're welcome!"
@@ -981,13 +1108,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return false;
   }
 
-  function talkToSphinx(event) {
-    const { player } = event;
-    if (!SPHINX_NPC_IDS.has(event.npcId)) return false;
-    if (quest.getStage(player) !== STAGE_TOLD_BOB) return false;
-    event.handled = true;
-    startTranscript(api, player, event.npcId, PAGE, "returning-to-bob-talking-to-the-sphinx", selectSphinxOptions);
-    return true;
+  /** Her talk with the player's cat about Bob, before it and during the chores; her own page is behind "Talk about something else.". */
+  function talkToSphinx(request) {
+    const stage = quest.getStage(request.player);
+    if (stage !== STAGE_TOLD_BOB && stage !== STAGE_CHORES) return;
+    const otherTopics = (steps) => steps.map((step) => ({ ...step,
+      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: request.standard } : option) }));
+    request.talk = stage === STAGE_TOLD_BOB
+      ? { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx", select: (steps) => otherTopics(selectSphinxOptions(steps)) }
+      : { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx-again", select: otherTopics };
   }
 
   function selectLostHat(steps) {
@@ -1000,7 +1129,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function talkToApothecary(event) {
     const { player } = event;
     if (event.npcId !== APOTHECARY_NPC_ID) return false;
-    if (quest.getStage(player) < STAGE_APOTHECARY) return false;
+    // After the quest his own page asks which hat was lost (DialogueHandouts).
+    const stage = quest.getStage(player);
+    if (stage < STAGE_APOTHECARY || stage >= STAGE_COMPLETE) return false;
     if (hasHat(player)) return false;
     event.handled = true;
     startTranscript(
@@ -1035,8 +1166,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-table");
   }
 
+  /** A recipe for someone with none anywhere, so a lost one is found again (Wiki). */
   function searchBookcase(event, player) {
     event.handled = true;
+    bookcaseFinds.set(player, ownsAnywhere(api, player, RECIPE_ITEM_ID) ? "nothing"
+      : player.getInventory().isFull() ? "no space" : "recipe");
     startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-bookshelf");
   }
 
@@ -1077,6 +1211,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     player.getInventory().deleteNumber(POTATO_SEED_ITEM_ID, 4);
     setTidyGarden(player, 4);
     player.setAttribute(PATCH_ATTRIBUTE, Date.now() + PATCH_GROWTH_MS);
+    potatoGrowth.start(player);
   }
 
   function useOnFireplace(event, player, itemId) {
@@ -1191,6 +1326,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const next = growAt - ms;
     player.setAttribute(PATCH_ATTRIBUTE, Math.max(0, next));
     if (next <= Date.now()) finishPotatoes(player);
+    potatoGrowth.start(player);
     if (Array.isArray(event.handledBy)) event.handledBy.push("TailOfTwoCats");
   }
 
@@ -1202,12 +1338,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     refreshQuestList(player);
     // No dialogue on login: grow silently, then let the player discover the
     // finished chores (the advance-time path and chore interactions announce).
-    if (growPotatoes(player)) {
-      player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
-      if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) {
-        quest.setStage(player, STAGE_CHORES_DONE);
-      }
-    }
+    growPotatoes(player);
+    if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) quest.setStage(player, STAGE_CHORES_DONE);
+    potatoGrowth.start(player);
   }
 
   // ==========================================================================
@@ -1370,17 +1503,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     buildJournal,
   });
 
+  api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", offerHats);
+  api.onInterfaceActionButton([NURSE_BUTTON, DOCTOR_BUTTON], chooseHat);
+  api.onCustomEvent("npc-dialogue:line", nameDisguise);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
+  api.onCustomEvent("pets:cat-talk", answerCatTalk);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => potatoGrowth.stop(player));
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });
-  api.onNpcInteraction("Sphinx", { "Talk-to": talkToSphinx });
+  api.onCustomEvent("sphinx:talk", talkToSphinx);
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

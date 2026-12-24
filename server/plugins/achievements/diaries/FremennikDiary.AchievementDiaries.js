@@ -34,14 +34,14 @@ const KING_TASKS = {
 const RELLEKKA = { minX: 2600, maxX: 2720, minY: 3640, maxY: 3740, z: 0 };
 const RELLEKKA_FURNACE = { minX: 2615, maxX: 2620, minY: 3665, maxY: 3670, z: 0 };
 const RELLEKKA_WELL = { minX: 2666, maxX: 2671, minY: 3658, maxY: 3663, z: 0 };
-const FREMENNIK_PROVINCE = { minX: 2550, maxX: 2800, minY: 3550, maxY: 3850, z: 0 };
+// Map-square row 56 up (league-areas.json, area 8); row 55 is Kandarin's Sinclair Mansion and its oaks (y 3551-3566).
+const FREMENNIK_PROVINCE = { minX: 2550, maxX: 2800, minY: 3584, maxY: 3850, z: 0 };
 const WATERBIRTH = { minX: 2450, maxX: 2600, minY: 3680, maxY: 3800, z: 0 };
 const KELDAGRIM = { minX: 2800, maxX: 2950, minY: 10150, maxY: 10260, z: 0 };
 const JATIZSO_MINE = { minX: 2370, maxX: 2430, minY: 10180, maxY: 10235, z: 0 };
 const ARZINIAN_MINE = { minX: 2300, maxX: 2431, minY: 4920, maxY: 5010, z: 0 };
 const NEITIZNOT_CLAY_FORGE = { minX: 2343, maxX: 2345, minY: 3810, maxY: 3812, z: 0 };
 const TROLL_STRONGHOLD_TOP = { minX: 2800, maxX: 2920, minY: 10040, maxY: 10120, levels: [2] };
-const TROLL_STRONGHOLD_CAVES = { minX: 2860, maxX: 2950, minY: 9990, maxY: 10060, levels: [0] };
 const TROLL_STRONGHOLD_PRISON = { minX: 2800, maxX: 2860, minY: 10040, maxY: 10120, levels: [0] };
 
 const KELDAGRIM_CRAFTING_STALLS = new Set(["Crafting stall"]);
@@ -101,7 +101,7 @@ function increment(player, attribute, need, task) {
   const total = (Number(player.getAttribute(attribute)) || 0) + 1;
   player.setAttribute(attribute, Math.min(total, need));
   if (total >= need) complete(player, task);
-  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task);
+  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task, total);
 }
 
 function onShopOpened({ player, shopId }) {
@@ -151,7 +151,7 @@ function recordKing(player, id) {
     player.setAttribute(KINGS_ATTRIBUTE, []);
     complete(player, "kill-each-of-the-dagannoth-kings");
   } else if (kings.size !== previousSize) {
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-each-of-the-dagannoth-kings");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-each-of-the-dagannoth-kings", kings.size);
   }
 }
 
@@ -164,7 +164,7 @@ function onGroundItemsTaken(event) {
   const previous = Number(player.getAttribute(SNAPE_GRASS_ATTRIBUTE)) || 0;
   player.setAttribute(SNAPE_GRASS_ATTRIBUTE, Math.min(total, 5));
   if (total >= 5) complete(player, "collect-5-snape-grass-on-waterbirth-island");
-  else if (total > previous) DiaryProgress.notifyTaskUpdated(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island");
+  else if (total > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island", total);
 }
 
 function onMiningSuccess({ player, itemId }) {
@@ -174,7 +174,7 @@ function onMiningSuccess({ player, itemId }) {
   if (itemId === I.SILVER_ORE && inBox(location, RELLEKKA) && questComplete(player, FREMENNIK_TRIALS)) {
     if (player.getAttribute(TIARA_STAGE_ATTRIBUTE) !== 1) {
       player.setAttribute(TIARA_STAGE_ATTRIBUTE, 1);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka");
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka", 1);
     }
   } else if (itemId === I.COAL && inBox(location, RELLEKKA) && questComplete(player, FREMENNIK_TRIALS)) {
     complete(player, "mine-some-coal-in-rellekka");
@@ -190,7 +190,7 @@ function onSmeltingSuccess({ player, itemId }) {
   if (!active(player) || itemId !== api.core.ItemIdentifiers.SILVER_BAR) return;
   if (player.getAttribute(TIARA_STAGE_ATTRIBUTE) === 1 && inBox(player.getLocation(), RELLEKKA_FURNACE)) {
     player.setAttribute(TIARA_STAGE_ATTRIBUTE, 2);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka", 2);
   }
 }
 
@@ -211,7 +211,7 @@ function onWoodcuttingSuccess({ player, itemId }) {
   if (!active(player) || itemId !== api.core.ItemIdentifiers.OAK_LOGS) return;
   if (inBox(player.getLocation(), FREMENNIK_PROVINCE) && player.getAttribute(OAK_CHOPPED_ATTRIBUTE) !== true) {
     player.setAttribute(OAK_CHOPPED_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-oak-logs-in-the-fremennik-pro");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-oak-logs-in-the-fremennik-pro", 1);
   }
 }
 
@@ -319,12 +319,19 @@ function onLoginApproval({ player }) {
   }
 }
 
-function onDialogueLine({ player, npcId, text }) {
-  if (npcId !== api.core.NpcIdentifiers.BLAST_FURNACE_FOREMAN) return;
-  if (text !== "A human has level 60 smithing? How extraordinary!") return;
-  if (!questStarted(player, THE_GIANT_DWARF)) return;
-  if (player.getSkillManager().getMaxLevel(api.core.Skill.SMITHING) < 60) return;
-  complete(player, "obtain-the-blast-furnace-foreman-s-permission-to");
+/** The last of the foreman's lines to someone with 60 Smithing: closing it is the permission (rsprox 227/1757 tick 22780). */
+const FOREMAN_PERMISSION_LINE = "Feel free to use the furnace. Remember, you only need half as much coal as with a regular furnace.";
+
+function onDialogueLine(event) {
+  const { player, npcId, text } = event;
+  if (npcId !== api.core.NpcIdentifiers.BLAST_FURNACE_FOREMAN || text !== FOREMAN_PERMISSION_LINE) return;
+  const after = event.after;
+  event.after = () => {
+    after?.();
+    if (!active(player) || !questStarted(player, THE_GIANT_DWARF)) return;
+    if (player.getSkillManager().getMaxLevel(api.core.Skill.SMITHING) < 60) return;
+    complete(player, "obtain-the-blast-furnace-foreman-s-permission-to");
+  };
 }
 
 function onShieldMade({ player }) {
@@ -352,6 +359,7 @@ function onGodWarsKill({ player, npcId, faction }) {
   if (generals.size === Object.keys(GENERAL_BY_FACTION).length) {
     complete(player, "kill-the-generals-of-armadyl-bandos-saradomin-an");
   } else if (generals.size !== previousSize) {
+    // Wiki: unlike other multi-step tasks, this one gives no stage update message.
     DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-the-generals-of-armadyl-bandos-saradomin-an");
   }
 }
@@ -365,6 +373,14 @@ function onDiaryTask(request) {
   if (!(diary === DIARY && task === "kill-each-of-the-dagannoth-kings")) {
     player.setAttribute(KINGS_ATTRIBUTE, []);
   }
+}
+
+/**
+ * Another task's completion starts the rock crabs again: rsprox 227/70 has one crab at stage 1 (tick 2804), the
+ * cerulean twitch task done (2969), and the next crab at stage 1 again (3078), then 2, 3, 4 and done.
+ */
+function onTaskCompleted({ player, diary, task }) {
+  if (player && !(diary === DIARY && task === "kill-5-rock-crabs")) player.setAttribute(ROCK_CRABS_ATTRIBUTE, 0);
 }
 
 module.exports = {
@@ -391,7 +407,6 @@ module.exports = {
     api.onCustomEvent("herblore:made", onHerbloreMade);
     api.onCustomEvent("thieving:success", onThievingSuccess);
     api.onZoneEnter(TROLL_STRONGHOLD_TOP, onTrollStrongholdEnter);
-    api.onZoneEnter(TROLL_STRONGHOLD_CAVES, onTrollStrongholdEnter);
     api.onZoneEnter(TROLL_STRONGHOLD_PRISON, onTrollStrongholdEnter);
     api.onCustomEvent("eagle-transport:arrived", onEagleArrived);
     api.onCustomEvent("teleport:landed", onFairyRingLanded);
@@ -404,6 +419,7 @@ module.exports = {
     api.onCustomEvent("runecrafting:success", onRunecraftingSuccess);
     api.onCustomEvent("godwars:kill", onGodWarsKill);
     api.onCustomEvent("diary:task", onDiaryTask);
+    api.onCustomEvent("diary:task-completed", onTaskCompleted);
     require("./NotedDrops.FremennikDiary")(api);
   },
   _test: {
@@ -411,7 +427,7 @@ module.exports = {
     onMiningSuccess, onSmeltingSuccess, onCraftingMade, onWoodcuttingSuccess, onFiremakingSuccess,
     onHerbloreMade, onThievingSuccess, onTrollStrongholdEnter, onEagleArrived, onFairyRingLanded, onSpellArrival,
     onWaterSourceFilled, onPetRockTaken, onMenageriePetPickedUp, onApprovalChanged, onLoginApproval, onDialogueLine, onShieldMade,
-    onRunecraftingSuccess, onGodWarsKill, onDiaryTask,
+    onRunecraftingSuccess, onGodWarsKill, onDiaryTask, onTaskCompleted, FOREMAN_PERMISSION_LINE,
     RELLEKKA, RELLEKKA_FURNACE, RELLEKKA_WELL, FREMENNIK_PROVINCE, WATERBIRTH, KELDAGRIM,
     JATIZSO_MINE, ARZINIAN_MINE, NEITIZNOT_CLAY_FORGE,
   },

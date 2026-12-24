@@ -53,10 +53,13 @@ const SPAWNED_NPCS = {
   CreatureOfFenkenstrain: { fenk_fenkenstrain: 1269, fenk_fenkenstrain_in_tower: 1269, fenk_creature: 1270,
     fenk_creature_released: 1271, fenk_gardener_multi_2: 1272, fenk_gardener_multi: 1272 },
 };
+// Multinpc parent ids a quest answers to that the index still files under a retired NPC's page (rev 243 reuses the
+// retired Cooking tutor id 3219 for the Bee dealer's parent); the quest talks through its child ids (3220, 3217, 3218).
+const MULTI_PARENT_IDS = { TheBirdsAndTheWasps: new Set([3216, 3219]) };
 /** [npcId, pages, entity] to select variants for: every indexed npc id, or the quest's spawned NPCs with an entity. */
 function npcEntries(name) {
   const spawned = SPAWNED_NPCS[name];
-  if (!spawned) return [...npcPages].map(([npcId, pages]) => [npcId, pages, null]);
+  if (!spawned) return [...npcPages].filter(([npcId]) => !MULTI_PARENT_IDS[name]?.has(npcId)).map(([npcId, pages]) => [npcId, pages, null]);
   const ids = PluginManager.getCoreApi().CacheDefinitions;
   return Object.entries(spawned).map(([cacheName, model]) => {
     const id = ids.getNpcId(cacheName);
@@ -80,8 +83,10 @@ function fakePlayer(stage, attributes = {}) {
       isFull: () => false,
       contains: () => false,
       adds: () => true,
+      forceAdd: () => {},
       deleteNumber: () => true,
       addItem: () => true,
+      forceAdd: () => true,
     }),
     getEquipment: () => ({ get: () => equipmentItem, getAmount: amount, getItems: () => [], hasItem: () => false }),
     getBanks: () => [],
@@ -119,9 +124,11 @@ function loadQuest(name) {
   let targetStageKey = null;
   const base = {
     core: PluginManager.getCoreApi(),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcDialogueVariant: (h) => handlers.variant.push(h),
     onNpcDialogueCondition: (h) => handlers.condition.push(h),
     onCustomEvent: noop,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     persistAttribute: (key) => {
       if (!targetStageKey && /^quest\..+\.stage$/.test(String(key))) targetStageKey = key;
     },
@@ -223,7 +230,9 @@ for (const name of questFiles()) {
         let found = false;
         for (const candidate of candidates) {
           const variants = pageVariants(candidate);
-          if (variants && variants.includes(variant)) {
+          // A flat page holds `steps` directly and plays as "standard-dialogue" (NpcDialogues resolves it that way).
+          const flat = data[candidate]?.steps && !data[candidate].variants && variant === 'standard-dialogue';
+          if (flat || (variants && variants.includes(variant))) {
             found = true;
             pagesUsed.add(candidate);
             break;

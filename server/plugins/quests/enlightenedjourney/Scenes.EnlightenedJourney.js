@@ -20,7 +20,8 @@
  *   later the balloon stands on the platform (zep_multi_basket 2), seen from above in a cutscene on the real map; the
  *   camera climbs away, then the screen fades, and the cutscene ends three ticks later.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { taken } = require("../../world/Landing");
 
 const SCENE_EXIT_ATTRIBUTE = "quest.enlightened_journey.scene-exit";
 const RATE = (rate) => ({ rate, rate2: rate });
@@ -50,7 +51,11 @@ const GFX = Object.freeze({
 });
 const SOUND = Object.freeze({ FLOAT: 3245, BURNS: 3243, THROWN: 2708 });
 const TEST_JINGLE = 116; // "balloon journey test"
+/** Song 147: live stops the island's music with it as the jingle starts (rsprox bcc1c3e9 ticks 1337, 1398, 2192). */
+const SILENCE = 147;
 const VARBIT_ZEP_MULTI_BASKET = 2867;
+/** toplevel_osrs_stretch's overlay_atmosphere, where the fades are mounted. */
+const OVERLAY = (161 << 16) | 1;
 
 /** The peasants' recorded spawns (all facing south) and their steps, in ticks after the copy opens (capture ticks 571-588). */
 const PEASANTS = [
@@ -71,22 +76,68 @@ const SECOND_PAUSE = 24;
 /** From the continue that opens the copy, and the last line's continue to the real map and the fade in. */
 const OPEN_AFTER = 3;
 const BACK_AFTER = 3;
+/** From the fade in to its overlay closing (QuestScenes.fade). */
+const FADE_IN_TICKS = 3;
 const FIRST_FADE_IN_AFTER = 9;
 const SECOND_FADE_IN_AFTER = 7;
 /** The first test's talk carries on facing the cutscene Auguste, east (capture tick 509: 11 ticks after the copy opens). */
 const FIRST_FACE_AUGUSTE_AFTER = FIRST_PAUSE - OPEN_AFTER;
 
-/** `ctx`: { setStage(player, stage), stages, onFirstDone(player), onSecondDone(player), onBasketBuilt(player) }. */
+/** `ctx`: { setStage(player, stage), stages, onFirstDone(player), onSecondDone(player), onBasketBuilt(player), sync(player) }. */
 function createScenes(api, ctx) {
-  const { Animation, Graphic, Location } = api.core;
+  const { Animation, Graphic, Location, PlayerSession } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE, onEnd: sceneEnded });
-  /** player -> { name, scene, back } while one of the scenes plays. */
+  /** player -> { name, scene, back, serial } while one of the scenes plays. */
   const playing = new Map();
+  /** player -> { serial } from a scene's end until its fade in has cleared; the player is free meanwhile. */
+  const clearing = new Map();
+  const overlays = new WeakMap();
 
   function sceneEnded(player, scene, logout) {
     const state = playing.get(player);
     if (!state || (state.scene && state.scene !== scene)) return;
     if (logout) finish(player, state);
+    else if (scene.left) breakOff(player);
+  }
+
+  /** A scene takes the player: at most one, and none while a death or a teleport has them. */
+  function begin(player, name) {
+    if (playing.has(player) || taken(player)) return null;
+    stopClearing(player, false); // the new scene's own fade takes its place
+    const state = { name, scene: null, back: null, serial: player.getTeleportSerial(), stopped: false };
+    playing.set(player, state);
+    Scenes.controls(player, true);
+    watch(player, state);
+    return state;
+  }
+
+  /** Whether the scene goes on: a death or a teleport stops its steps at once, whatever way out follows. */
+  function goesOn(player, state) {
+    if (playing.get(player) !== state) return false;
+    if (taken(player) || moved(player, state)) state.stopped = true;
+    return !state.stopped;
+  }
+
+  /** Moved by something other than the scene. */
+  const moved = (player, state) => player.getTeleportSerial() !== state.serial;
+
+  /** Lets go of a player the scene has stopped for, once the teleport has landed; a death's end is `player:died`. */
+  function watch(player, state) {
+    Scenes.later(player, 1, () => {
+      if (playing.get(player) !== state) return;
+      if (!goesOn(player, state) && !taken(player)) return breakOff(player);
+      watch(player, state);
+    });
+  }
+
+  /** A step of the scene, `ticks` from now. */
+  function step(player, state, ticks, run) {
+    Scenes.later(player, ticks, () => goesOn(player, state) && run());
+  }
+
+  /** The same in the copy, `ticks` after it opened: its timers go with it. */
+  function stepInCopy(player, state, ticks, run) {
+    Scenes.later(state.scene, ticks, () => goesOn(player, state) && run());
   }
 
   function finish(player, state) {
@@ -95,6 +146,30 @@ function createScenes(api, ctx) {
     Scenes.controls(player, false);
     Scenes.restoreTabs(player);
     player.getPacketSender().sendCameraReset();
+  }
+
+  /**
+   * A death, or a move out of the copy: the last line's continue that ends the scene may never come, so it goes now with
+   * its timers. The stage stays, so an experiment can be played again. Ours: no capture shows it.
+   */
+  function breakOff(player) {
+    const state = playing.get(player);
+    if (!state) return;
+    Scenes.cancel(player);
+    state.stopped = true;
+    finish(player, state);
+    if (state.scene && Scenes.get(player) === state.scene) Scenes.end(player, false);
+    closeFade(player);
+    dropTalk(player);
+    ctx.sync(player);
+  }
+
+  /** The talk the scene paused, or its line on screen: it would carry on wherever the player now is. */
+  function dropTalk(player) {
+    const packets = player.getPacketSender();
+    player.getDialogueManager().reset();
+    const box = packets.getChatboxGroupId();
+    if (box >= 0) packets.closeInterface(box);
   }
 
   const camera = (player, move, look, moveRate, lookRate = moveRate) =>
@@ -107,8 +182,24 @@ function createScenes(api, ctx) {
     player.getPacketSender().sendProjectile(source, target, 0, end, id, startHeight / 4, endHeight / 4, null, 0, slope, startPos);
   }
 
+  /** The scene's fade, remembered so that only it is ever closed: a ferry's or a balloon's since is left alone. */
+  function fade(player, out) {
+    Scenes.fade(player, out);
+    overlays.set(player, player.getPacketSender().getSubInterfaceAt(OVERLAY));
+  }
+
+  function closeFade(player) {
+    const overlay = overlays.get(player);
+    if (overlay) player.getPacketSender().closeSubInterfaceMount(overlay);
+  }
+
   function isPlaying(player) {
     return playing.has(player);
+  }
+
+  /** For a line of the talk: null outside a scene, else whether the scene still has its player. */
+  function sceneGoesOn(player) {
+    return playing.has(player) ? goesOn(player, playing.get(player)) : null;
   }
 
   /** The copy of Entrana a test balloon goes up in: the player on the launch spot, the cutscene Auguste beside them. */
@@ -117,33 +208,66 @@ function createScenes(api, ctx) {
     const exit = [at.getX(), at.getY(), at.getZ()];
     state.scene = Scenes.open(player, state.name, ENTRANA_BOUNDS, {}, { instance: ENTRANA, at: LAUNCH, exit });
     state.back = exit;
+    state.serial = player.getTeleportSerial();
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     Scenes.actor(state.scene, NPC.AUGUSTE_CUTSCENE, CUTSCENE_AUGUSTE, SOUTH_WEST_OF_AUGUSTE);
   }
+
+  /** The test jingle over silence; `scene` keeps the silence until it ends, the real map until the next area's music. */
+  function testJingle(player, scene) {
+    if (scene) scene.rules.musicTrack = SILENCE;
+    player.getSession().setCurrentMusicTrack(SILENCE);
+    player.getPacketSender().sendJingle(TEST_JINGLE);
+  }
+
+  const holdMusic = (player, held) => player.setAttribute(PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
 
   /** The balloon goes up: the throw, its spotanim five cycles on, the camera, the fade in and the test jingle. */
   function setOff(player, graphic) {
     Scenes.face(player, SET_OFF_FACING);
     player.performAnimation(new Animation(ANIM.SET_OFF));
     player.performGraphic(Graphic.delayed(graphic, 5, 0));
-    const sender = player.getPacketSender();
-    sender.sendJingle(TEST_JINGLE);
-    sender.sendSoundEffect(SOUND.FLOAT, 1, 5, 0);
+    testJingle(player, playing.get(player)?.scene);
+    player.getPacketSender().sendSoundEffect(SOUND.FLOAT, 1, 5, 0);
   }
 
   /** A test's last line continued: fade out, the real map `BACK_AFTER` ticks later (`done` then), the fade in after. */
   function closeTest(player, state, fadeInAfter, done) {
-    Scenes.fade(player, true);
-    Scenes.later(player, BACK_AFTER, () => {
-      if (playing.get(player) !== state) return;
+    if (!goesOn(player, state)) return;
+    fade(player, true);
+    step(player, state, BACK_AFTER, () => {
       done(player);
+      holdMusic(player, true);
       if (state.scene) Scenes.end(player, false, { release: false });
       if (state.back) player.moveTo(new Location(...state.back));
       finish(player, state);
-      // The fade in closes its overlay three ticks on, as live does.
-      Scenes.later(player, fadeInAfter - BACK_AFTER, () => Scenes.fade(player, false));
+      clearScreen(player, fadeInAfter - BACK_AFTER);
     });
+  }
+
+  /**
+   * The player is free again: the fade in `fadeInAfter` ticks on, and Entrana's music, where it was held, with its overlay
+   * closing (rsprox bcc1c3e9 ticks 1374, 1427). A death, a teleport or another move ends both on its tick.
+   */
+  function clearScreen(player, fadeInAfter) {
+    const state = { serial: player.getTeleportSerial() };
+    clearing.set(player, state);
+    const tick = (count) => {
+      if (clearing.get(player) !== state) return;
+      if (taken(player) || moved(player, state)) return stopClearing(player);
+      if (count === fadeInAfter) fade(player, false);
+      // Scenes.fade closes its overlay on this tick itself.
+      if (count === fadeInAfter + FADE_IN_TICKS) return stopClearing(player, false);
+      Scenes.later(player, 1, () => tick(count + 1));
+    };
+    tick(0);
+  }
+
+  function stopClearing(player, clear = true) {
+    if (!clearing.delete(player)) return;
+    holdMusic(player, false);
+    if (clear) closeFade(player);
   }
 
   // ------------------------------------------------------------------ the first experiment
@@ -153,25 +277,22 @@ function createScenes(api, ctx) {
     const { player } = request;
     request.pauseTicks = FIRST_PAUSE;
     request.after = () => {
-      if (playing.has(player)) return;
-      const state = { name: "first experiment", scene: null, back: null };
-      playing.set(player, state);
-      Scenes.controls(player, true);
-      Scenes.fade(player, true);
-      Scenes.later(player, OPEN_AFTER, () => {
-        if (playing.get(player) !== state) return;
+      const state = begin(player, "first experiment");
+      if (!state) return;
+      fade(player, true);
+      step(player, state, OPEN_AFTER, () => {
         openCopy(player, state);
-        Scenes.later(state.scene, 1, () => {
+        stepInCopy(player, state, 1, () => {
           setOff(player, GFX.FIRST_SET_OFF);
           camera(player, [2810, 3358, 400], [2809, 3355, 300], 90);
-          Scenes.fade(player, false);
+          fade(player, false);
         });
-        Scenes.later(state.scene, 4, () => {
+        stepInCopy(player, state, 4, () => {
           projectile(player, GFX.FIRST_ON_FIRE, [2808, 3355], [2808, 3349], { end: 245, slope: 0, startPos: 98, startHeight: 0, endHeight: 200 });
           camera(player, [2815, 3350, 525], [2795, 3355, 350], 5, 10);
           player.getPacketSender().sendSoundEffect(SOUND.BURNS, 1, 245, 0);
         });
-        Scenes.later(state.scene, FIRST_FACE_AUGUSTE_AFTER, () => Scenes.face(player, CUTSCENE_AUGUSTE));
+        stepInCopy(player, state, FIRST_FACE_AUGUSTE_AFTER, () => Scenes.face(player, CUTSCENE_AUGUSTE));
       });
     };
   }
@@ -191,36 +312,33 @@ function createScenes(api, ctx) {
     const { player } = request;
     request.pauseTicks = SECOND_PAUSE;
     request.after = () => {
-      if (playing.has(player)) return;
-      const state = { name: "second experiment", scene: null, back: null };
-      playing.set(player, state);
-      Scenes.controls(player, true);
-      Scenes.fade(player, true);
-      Scenes.later(player, OPEN_AFTER, () => {
-        if (playing.get(player) !== state) return;
+      const state = begin(player, "second experiment");
+      if (!state) return;
+      fade(player, true);
+      step(player, state, OPEN_AFTER, () => {
         openCopy(player, state);
         const { scene } = state;
         const peasants = PEASANTS.map(({ id, at }) => Scenes.actor(scene, id, [at[0], at[1], 0], [at[0], at[1] - 1]));
         PEASANTS.forEach(({ steps }, index) => {
-          for (const [tick, x, y] of steps) Scenes.later(scene, tick, () => Scenes.walk(peasants[index], [x, y, 0]));
+          for (const [tick, x, y] of steps) stepInCopy(player, state, tick, () => Scenes.walk(peasants[index], [x, y, 0]));
         });
         const shouter = peasants[PEASANTS.findIndex(({ id }) => id === NPC.PEASANT_1)];
-        for (const [tick, words] of SHOUTS) Scenes.later(scene, tick, () => shouter?.forceChat(words));
-        Scenes.later(scene, 2, () => {
+        for (const [tick, words] of SHOUTS) stepInCopy(player, state, tick, () => shouter?.forceChat(words));
+        stepInCopy(player, state, 2, () => {
           camera(player, [2810, 3358, 400], [2809, 3355, 300], 90);
-          Scenes.fade(player, false);
+          fade(player, false);
         });
-        Scenes.later(scene, 4, () => setOff(player, GFX.SECOND_SET_OFF));
-        Scenes.later(scene, 7, () => {
+        stepInCopy(player, state, 4, () => setOff(player, GFX.SECOND_SET_OFF));
+        stepInCopy(player, state, 7, () => {
           projectile(player, GFX.SECOND_PROJECTILE, [2808, 3355], [2808, 3349], { end: 245, slope: 0, startPos: 45, startHeight: 190, endHeight: 200 });
           camera(player, [2815, 3350, 525], [2795, 3355, 350], 5, 10);
           player.getPacketSender().sendSoundEffect(SOUND.THROWN, 1, 245, 0);
         });
-        Scenes.later(scene, 15, () => {
+        stepInCopy(player, state, 15, () => {
           player.getPacketSender().sendGraphic(Graphic.atHeight(GFX.SECOND_ON_FIRE, 145), Scenes.tileFor(player, [2808, 3349, 0]));
           player.getPacketSender().sendSoundEffect(SOUND.BURNS, 1, 0, 0);
         });
-        Scenes.later(scene, 19, () => camera(player, [2808, 3351, 500], [2809, 3361, 150], 90));
+        stepInCopy(player, state, 19, () => camera(player, [2808, 3351, 500], [2809, 3361, 150], 90));
       });
     };
   }
@@ -231,7 +349,7 @@ function createScenes(api, ctx) {
     const state = playing.get(player);
     if (!state || state.name !== "second experiment") return;
     request.before = () => {
-      if (playing.get(player) !== state) return;
+      if (!goesOn(player, state)) return;
       ctx.onSecondDone(player);
       player.performAnimation(new Animation(ANIM.SHRUG));
     };
@@ -244,59 +362,44 @@ function createScenes(api, ctx) {
   function basket(request) {
     const { player } = request;
     request.after = () => {
-      if (playing.has(player)) return;
-      const state = { name: "basket", scene: null, back: null };
-      playing.set(player, state);
-      Scenes.controls(player, true);
-      Scenes.later(player, 2, () => {
-        if (playing.get(player) !== state) return;
+      const state = begin(player, "basket");
+      if (!state) return;
+      step(player, state, 2, () => {
         if (!ctx.onBasketBuilt(player)) return finish(player, state);
-        Scenes.fade(player, true);
+        fade(player, true);
       });
-      Scenes.later(player, 7, () => {
-        if (playing.get(player) !== state) return;
+      step(player, state, 7, () => {
         player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_BASKET, 2);
         Scenes.controls(player, true, true);
         Scenes.hideTabs(player);
         player.moveTo(new Location(...BASKET_SPOT));
+        state.serial = player.getTeleportSerial();
         camera(player, [2801, 3352, 1050], [2809, 3357, 200], 90);
-        Scenes.fade(player, false);
+        fade(player, false);
       });
-      Scenes.later(player, 10, () => {
-        if (playing.get(player) !== state) return;
-        player.getPacketSender().sendJingle(TEST_JINGLE);
+      step(player, state, 10, () => {
+        testJingle(player, null);
         camera(player, [2791, 3348, 1950], [2809, 3357, 400], 5, 10);
       });
-      Scenes.later(player, 16, () => {
-        if (playing.get(player) !== state) return;
-        Scenes.fade(player, true);
-      });
-      Scenes.later(player, 19, () => {
-        if (playing.get(player) !== state) return;
+      step(player, state, 16, () => fade(player, true));
+      step(player, state, 19, () => {
         finish(player, state);
-        Scenes.fade(player, false);
+        clearScreen(player, 0);
       });
     };
   }
 
-  /**
-   * Escape, or a click on the world, while a scene plays keeps its conversation: the scene's way back hangs on its last
-   * line, so a dropped chat would leave the player held in the copy (Tower of Life's protectScene does the same). Ours:
-   * no recording presses Escape or clicks the world in these scenes.
-   */
-  function keepChat(event) {
-    if (playing.has(event.player)) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepChat);
-  api.onCustomEvent("player:world-input", keepChat);
+  /** The scenes go on only from their lines' continues, so a dropped chat would leave the player held in the copy. */
+  holdSceneClicks(api, isPlaying, breakOff);
 
   /** A logout while the basket scene plays on the real map: its stage was already saved, the controls come back. */
   function logout(player) {
+    stopClearing(player, false);
     const state = playing.get(player);
     if (state && !state.scene) finish(player, state);
   }
 
-  return { isPlaying, firstExperiment, firstExperimentEnds, secondExperiment, secondExperimentEnds, basket, logout, Scenes };
+  return { isPlaying, goesOn: sceneGoesOn, firstExperiment, firstExperimentEnds, secondExperiment, secondExperimentEnds, basket, logout, Scenes };
 }
 
 module.exports = { createScenes, NPC };

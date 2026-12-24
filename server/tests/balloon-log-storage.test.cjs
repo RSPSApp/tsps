@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -78,7 +79,7 @@ function fakePlayer({ at = [2938, 3421], items = {} } = {}) {
       refreshItems() {},
     }),
     inventory,
-    getEquipment: () => ({ get: (slot) => equipment[slot], getItems: () => equipment, getValidItems: () => equipment.filter(item => item.getId() > 0 && item.getAmount() > 0) }),
+    getEquipment: () => ({ get: (slot) => equipment[slot], getItems: () => equipment, getValidItems: () => equipment.filter(item => item.getId() > 0 && item.getAmount() > 0), refreshItems() {} }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
     getDialogueManager: () => ({
       startDialogues: (chain) => {
@@ -96,11 +97,12 @@ function fakePlayer({ at = [2938, 3421], items = {} } = {}) {
       sendSong: (id) => { (player.songs ??= []).push(id); },
       sendTypedMessage: (type, line) => player.messages.push(line),
       sendInterfaceRawModel() {}, sendInterfaceAnimation: (uid, seq) => { player.journey = seq; },
-      sendInterfaceDisplayState() {}, sendInterfacePosition() {}, sendInterfaceAngle() {}, sendSound() {}, sendTabInterface() {},
+      sendInterfaceDisplayState() {}, sendInterfacePosition() {}, sendInterfaceAngle() {}, sendSound() {},
+      sendTabInterface() { return this; }, sendGameframeTabSetup() { return this; },
     }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
   };
-  return player;
+  return freeToAct(player);
 }
 
 function tick(n = 1) {

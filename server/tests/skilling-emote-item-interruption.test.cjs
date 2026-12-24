@@ -59,7 +59,8 @@ function actor(t, at, skill) {
   p.setHitpoints(3);
   Math.random = () => {
     const stack = new Error().stack;
-    if (stack.includes("rollCatch")) return 0;
+    // Fishing's rollCatch and Mining's rollSucceeds (copper ore) both succeed on a low roll.
+    if (stack.includes("rollCatch") || stack.includes("rollSucceeds")) return 0;
     if (stack.includes("rollClueBottles") || stack.includes("Pet") || stack.includes("pet")) return 0.999999;
     return random();
   };

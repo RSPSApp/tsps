@@ -119,6 +119,13 @@ function clearContainer(player, state) {
 function sendContainer(player, state) {
   const name = activeContainer(state);
   if (!name || !online(state.target)) return;
+  // Same rank rule as the container edits: a higher-ranked player's items are not shown either.
+  if (state.target.getRights().getId() > player.getRights().getId()) {
+    clearContainer(player, state);
+    state.section = SECTION.SKILLS;
+    tell(player, "You cannot view a higher-ranked player's inventory, equipment or bank.");
+    return;
+  }
   const sender = player.getPacketSender(), limit = name === "bank" ? bankTabLimit(state.target) : 0;
   const bankTab = name === "bank" ? Math.min(state.bankTab ?? 0, limit) : 0;
   if (name === "bank") state.bankTab = bankTab;

@@ -9,7 +9,7 @@
  * player who completed the quest has heard its tracks, so completion (and login, for saves from
  * before) unlocks whatever is still locked. Hints naming quests the server has not got stay locked.
  */
-const QUEST_HINT = /^(?:during|after completing) (?:the )?(.+?) (?:quest|miniquest|quests)\.?$/i;
+const QUEST_HINT = /^(?:during|after completing) (?:the )?(.+?) (quest|miniquest|quests)\.?$/i;
 
 /** Lower-case, no leading "The", punctuation folded to spaces: "Another Slice of H.A.M." == "...H.A.M". */
 // Memoised: the names are the cache's hints and the registered quests, a fixed set, and each
@@ -35,7 +35,9 @@ function parseQuestHint(hint) {
   if (!match) return undefined;
   const names = (separator) => match[1].split(separator).map((name) => name.trim()).filter(Boolean);
   if (/ or /.test(match[1])) return { any: names(/ or /) };
-  return { all: names(/ and /) };
+  // "and" joins two quests only in the plural ("the While Guthix Sleeps and Dragon Slayer II quests"); a singular
+  // hint names one quest, which may itself contain "and" ("during the Rag and Bone Man III quest").
+  return { all: match[2].toLowerCase() === "quests" ? names(/ and /) : [match[1].trim()] };
 }
 
 /** Hint names the cache spells differently from the quest: "during The Digsite quest." is The Dig Site. */

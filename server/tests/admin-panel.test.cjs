@@ -564,6 +564,16 @@ test("Character uses canonical prayer unlocks and protects delayed actions and o
   assert.equal(f.other.getHitpoints(), 10);
 });
 
+test("Testing refuses an unknown spellbook key with the standard message, not a prototype lookup", async t => {
+  const f = fixture(t, Rights.OWNER);
+  const Testing = require("../plugins/tools/adminpanel/Testing.AdminPanel");
+  const api = { ...PluginManager.createApi("AdminPanelTesting"), core };
+  for (const key of ["book:toString", "book:constructor", "book:__proto__", "book:NOPE"]) {
+    await assert.rejects(Testing.apply(api, f.actor, f.target, { testing: key, option: 0 }),
+      error => error.status === 400 && error.message === "Choose an available testing action.", key);
+  }
+});
+
 test("Testing opens only the actor's bank and obeys its command permission", async t => {
   const f = fixture(t, Rights.OWNER); f.open(); f.tab(TAB.TESTING);
   let opened = 0; f.actor.getBank = () => ({ open() { opened++; f.actor.setInterfaceId(12); } });
@@ -748,7 +758,7 @@ test("the canonical source providers describe all implemented teleport families 
     "Jewellery/Ring of the elements": 4, "Jewellery/Ring of shadows": 5,
     "Jewellery/Drakan's medallion": 4, "Items/Icy basalt": 1, "Items/Stony basalt": 2,
     "Jewellery/Xeric's talisman": 5, "Items/Kharedst's memoirs": 5, "Items/Book of the dead": 5,
-    "Items/Royal seed pod": 1, "Items/Teleport crystal": 1, "Items/Ectophial": 1,
+    "Items/Royal seed pod": 1, "Items/Teleport crystal": 2, "Items/Ectophial": 1,
     "Items/Skull sceptre": 1, "Items/Skull sceptre (i)": 1, "Items/Mythical cape": 1,
     "Items/Calcified moth": 1, "Jewellery/Giantsoul amulet": 3, "Jewellery/Pendant of Ates": 6,
     "Jewellery/Amulet of glory (t)": 4, "Jewellery/Amulet of eternal glory": 4, "Jewellery/Slayer ring (eternal)": 6,
@@ -761,20 +771,22 @@ test("the canonical source providers describe all implemented teleport families 
   };
   for (const [source, count] of Object.entries(counts)) assert.equal(group(source).length, count, source);
   place("Jewellery/Drakan's medallion", "Darkmeyer", [3592, 3337, 0]);
-  place("Jewellery/Drakan's medallion", "Castle Drakan", [3167, 7707, 0]);
+  place("Jewellery/Drakan's medallion", "Castle Drakan", [3166, 7711, 0]);
   place("Items/Goblin village sphere", "Goblin Village (Another Slice of H.A.M. route)", [2955, 3507, 0]);
-  place("Items/Teleport crystal", "Lletya", [2352, 3170, 0]);
+  place("Items/Teleport crystal", "Lletya", [2328, 3170, 0]);
   place("Items/Eternal teleport crystal", "Lletya", [2328, 3170, 0]);
   place("Items/Teleport tablets", "Ape atoll teleport", [2770, 9100, 0]);
   place("Items/Teleport tablets", "Varrock teleport: Grand Exchange", [3163, 3478, 0]);
   place("Items/Teleport scrolls", "Guthixian temple teleport", [4063, 4557, 0]);
+  assert.equal(group("Items/Enchanted lyre").length, 4);
+  place("Items/Enchanted lyre", "Jatizso", [2409, 3809, 0]);
   place("Spirit trees", "Etceteria", [2612, 3858, 0]);
   place("Runecrafting/Mysterious ruins", "Blood altar", [3239, 4832, 0]);
   place("NPC teleports/Aubury", "Rune essence mine", [2913, 4832, 0]);
   const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
   const maxSources = new Set([Capes.MAX.cape, ...Capes.COMBINED_BY_CAPE.keys()].map(id => core.CacheDefinitions.getItem(id).name));
   for (const source of maxSources) assert.equal(group(`Skillcapes/${source}`).length, source === "Max cape" ? 20 : 18, source);
-  assert.ok(!groups.some(value => value.path.includes("Enchanted lyre") || value.path.includes("Grand seed pod")), "unimplemented travel must not become a fake static button");
+  assert.ok(!groups.some(value => value.path.includes("Grand seed pod")), "unimplemented travel must not become a fake static button");
   assert.ok(!groups.flatMap(value => value.places).some(place => place.name === "teleport to house"), "a fallback portal must not masquerade as a player house");
   for (const source of groups) {
     assert.equal(new Set(source.places.map(value => value.key)).size, source.places.length, `deduplicated ${source.path}`);
@@ -995,6 +1007,27 @@ function dragContainer(f, source, destination, sourceItemId, targetItemId=65535)
   const event={player:f.actor,packet:{type:'widget_drag',sourceWidgetId:uid(source),targetWidgetId:uid(destination),sourceSlot:-1,targetSlot:-1,sourceItemId,targetItemId},handled:false};
   f.events.get('player:widget-action')(event); assert.equal(event.handled,true);
 }
+test("an admin cannot view a higher-ranked player's inventory, equipment or bank", t => {
+  const f = fixture(t);
+  f.target.setRights(Rights.OWNER);
+  f.target.getInventory().setItem(0, new core.Item(I.BRONZE_ARROW, 8));
+  f.target.getBank(0).setItem(0, new core.Item(I.COINS, 1234));
+  f.open(); f.choose("TargetOne");
+  for (const [section, start] of [[SECTION.INVENTORY, V.INVENTORY_START], [SECTION.EQUIPMENT, V.EQUIPMENT_START], [SECTION.BANK, V.BANK_START]]) {
+    f.actor.messages.length = 0;
+    f.section(section);
+    assert.equal(f.actor.items.has(uid(start)), false);
+    assert.equal(f.actor.hidden.get(uid(section === SECTION.BANK ? V.BANK_VIEW : V.VIEW)), true);
+    assert.match(f.actor.messages.at(-1), /cannot view a higher-ranked player's inventory, equipment or bank/);
+  }
+  f.target.setRights(Rights.ADMINISTRATOR);
+  f.section(SECTION.BANK);
+  assert.deepEqual(f.actor.items.get(uid(V.BANK_START)), [I.COINS, 0, 1234], "equal rank still sees the bank");
+  f.target.setRights(Rights.OWNER);
+  f.section(SECTION.SKILLS); f.section(SECTION.BANK);
+  assert.equal(f.actor.items.has(uid(V.BANK_START)), false, "a promoted target's shown items are cleared");
+});
+
 test('native inventory empty slots, quantities, slot actions and metadata-preserving drags work', async t => {
   const f=fixture(t,Rights.OWNER); f.open(); f.choose('TargetOne'); f.section(SECTION.INVENTORY);
   f.click(V.INVENTORY_START+9); f.socket('Bronze arrow');

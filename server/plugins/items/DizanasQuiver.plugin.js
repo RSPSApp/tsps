@@ -25,6 +25,7 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  */
 const { Ammunition, RangedWeapon } = require("../../src/main/typescript/elvarg/game/content/combat/ranged/RangedData");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
+const BankCharges = require("./BankCharges");
 const { takeInto } = require("./TakeInto");
 
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
@@ -39,7 +40,13 @@ const AVA_ATTRIBUTE = "dizanas-quiver:ava-recovery";
 const MAX_AMOUNT = 2147483647;
 const MAX_CHARGES = 20000;
 const BLESSING_COST = 150000;
-const REPAIR_COST = 270000;
+/** Perdu's costs, which the killer gets (Wiki: (broken), (mangled)): 270,000 for a quiver, 400,000 blessed, 500,000 mangled. */
+const BROKEN_ITEMS = require("./data/broken-items.json");
+const repairCostOf = (name) => BROKEN_ITEMS.items.find((entry) => entry.name === name).repairCost;
+const REPAIR_COST = repairCostOf("Dizana's quiver");
+const BLESSED_REPAIR_COST = repairCostOf("Blessed Dizana's quiver");
+const MANGLED_REPAIR_COST = BROKEN_ITEMS.mangledRepairCost;
+/** An unlocked quiver above level 20 (Wiki, Dizana's quiver; the blessed one's page only says "a lesser amount"). */
 const WILDERNESS_RECLAIM = 9600;
 /** Fired ammunition: 20% breaks, the rest lands where the target stood (CombatFactory). */
 const BREAK_CHANCE = 20;
@@ -141,7 +148,13 @@ function brokenIdFor(itemId) {
   if (itemId === I.BLESSED_DIZANAS_QUIVER_L_) return I.BLESSED_DIZANAS_QUIVER_L_BROKEN_;
   if (itemId === I.BLESSED_DIZANAS_QUIVER) return I.BLESSED_DIZANAS_QUIVER_BROKEN_;
   if (itemId === I.DIZANAS_QUIVER_L_) return I.DIZANAS_QUIVER_L_BROKEN_;
+  if (itemId === I.DIZANAS_QUIVER_L_UNCHARGED_) return I.DIZANAS_QUIVER_L_BROKEN_;
   return I.DIZANAS_QUIVER_BROKEN_;
+}
+
+function mangledIdFor(itemId) {
+  const I = itemIdentifiers();
+  return itemId === I.BLESSED_DIZANAS_QUIVER_L_ ? I.BLESSED_DIZANAS_QUIVER_L_MANGLED_ : I.DIZANAS_QUIVER_L_MANGLED_;
 }
 
 // ------------------------------------------------------------------ the stored ammo
@@ -318,8 +331,15 @@ function blessAtShrine(event) {
   return true;
 }
 
+/** The quiver's saving tier: the applied Ava's device, or content's ("dizanas-quiver:ava-recovery" { player, recovery }, a league). */
+function savingTier(player) {
+  const request = { player, recovery: Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0 };
+  pluginApi?.emitCustomEvent?.("dizanas-quiver:ava-recovery", request);
+  return request.recovery;
+}
+
 function sendAvaVarbit(player) {
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   const value = tier >= 80 ? 2 : tier >= 72 ? 1 : 0;
   player.getPacketSender?.()?.sendVarbit?.(VARBIT_AMMO_SAVE, value);
 }
@@ -488,7 +508,7 @@ function canWear(player, ammo) {
   const item = new (core().Item)(ammo.id, ammo.amount);
   const unmet = EquipmentRequirements.getUnmet(player, item.getDefinition());
   if (unmet != null) {
-    player.sendMessage(EquipmentRequirements.message(unmet, `your ${name(ammo.id)}`));
+    player.sendMessage(EquipmentRequirements.refusal(player, item.getDefinition(), unmet));
     return false;
   }
   askingEquipRules = true;
@@ -610,8 +630,8 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
   // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
-  // added to the same stack.
-  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0 };
+  // added to the same stack. `ownSpending`: this handler claims the shot, so no other is asked for it.
+  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0, ownSpending: true };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
   const extra = Math.max(0, saving.extra | 0);
@@ -677,7 +697,8 @@ function spendCharge({ attacker, hit }) {
   if (hit?.getCombatType?.() !== core().CombatType.RANGED) return;
   const weaponId = player.getEquipment().getItems()[core().Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
   const I = itemIdentifiers();
-  if (weaponId === I.VENATOR_BOW || weaponId === I.VENATOR_BOW_UNCHARGED_) return;
+  // The echo venator bow is the same bow (ItemAliases).
+  if ([I.VENATOR_BOW, I.VENATOR_BOW_UNCHARGED_].some((id) => core().ItemAliases.same(weaponId, id))) return;
   if (activeAmmoId(player) <= 0) return;
   if (core().Misc.getRandom(2) !== 0) return;
   const left = itemCharges(quiver) - 1;
@@ -693,30 +714,15 @@ function spendCharge({ attacker, hit }) {
 
 function avaRecovery(player) {
   if (!wornQuiver(player)) return null;
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   return tier > 0 ? tier : null;
 }
 
 // ------------------------------------------------------------------ death
 
-function wildernessLevel(player) {
-  const location = player.getLocation?.();
-  if (!location) return 0;
-  return Number(core().Wilderness.levelAt(location.getX(), location.getY())) || 0;
-}
-
-function shouldKeepQuiver({ player, item }) {
-  if (!stageOf(item?.getId?.())) return null;
-  const level = wildernessLevel(player);
-  if (level <= 0) return null;
-  if (level <= 20 || isLocked(item.getId())) return true;
-  return null;
-}
-
 function dropCoins(event, amount) {
-  if (!event.location) return;
-  const { Item, ItemOnGroundManager } = core();
-  ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(event.player, event.killer), new Item(COINS, amount), event.location);
+  if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
+  PlayerDeathTask.dropLoot(event, new (core().Item)(COINS, amount));
 }
 
 function clearQuiverState(player, item) {
@@ -739,41 +745,105 @@ function maxCapeDeathAmmo(event) {
   const I = itemIdentifiers();
   if (item?.getId?.() !== I.DIZANAS_MAX_CAPE && item?.getId?.() !== I.DIZANAS_MAX_CAPE_L_) return;
   const locked = item.getId() === I.DIZANAS_MAX_CAPE_L_;
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, killedByPlayer(event));
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
+  if (locked && !killedByPlayer(event)) return; // a death to no player leaves a locked cape as it is
   if (event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   store(player, null);
 }
 
+/** By another player, or a death that costs what one does (PlayerDeathTask.costsAsPvp). */
+function killedByPlayer({ player, killer }) {
+  return PlayerDeathTask.costsAsPvp(player, killer);
+}
+
+/**
+ * `broken-items:death-cost` { item, wildernessLevel, cost }: the coins deathItemDrop pays for an unprotected quiver, for
+ * the Items Kept on Death screen's guide risk value (Wiki: Items Kept on Death (Interface), Perdu's repair costs).
+ */
+function answerDeathCost(query) {
+  const { item } = query;
+  const stage = stageOf(item?.getId?.());
+  if (!stage || item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;
+  if ((Number(query.wildernessLevel) || 0) > 20) query.cost = isLocked(item.getId()) ? MANGLED_REPAIR_COST : WILDERNESS_RECLAIM;
+  else query.cost = stage === "blessed" ? BLESSED_REPAIR_COST : REPAIR_COST;
+}
+
+/**
+ * A Wilderness death's rules for a quiver it does not protect (Wiki, Dizana's quiver, Blessed Dizana's quiver, (mangled)).
+ * Up to level 20 it breaks, and a player killer gets Perdu's repair cost. Above it an unlocked quiver is destroyed, and
+ * a locked one is mangled, for 500,000 to the killer. A death to no player does the same to an unlocked quiver, without
+ * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it). Either way the
+ * broken quiver stays with its owner (staysWithOwner; Death.BrokenItems for a player's kill).
+ * A blessed quiver has no charges to lose. One of the kept items does not break (Wiki,
+ * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
+ * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
+ * A death that keeps everything (an owner's or a developer's) leaves the quiver and its ammo alone. Only a player's own
+ * quiver pays the killer: a preset or meta-untradeable copy pays no coins, as Death.BrokenItems has it for the rest.
+ */
 function deathItemDrop(event) {
   const { player, item } = event;
+  if (event.kept || event.shouldDropItems === false) return;
+  const byPlayer = killedByPlayer(event);
+  if (!byPlayer && isLocked(item?.getId?.())) return;
   if (!stageOf(item?.getId?.())) {
     maxCapeDeathAmmo(event);
     return;
   }
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, byPlayer);
   if (level <= 0) return;
   const ammo = stored(player);
-  const byPlayer = event.killer && event.killer !== player && event.killer.isPlayer?.() === true;
+  const pays = byPlayer && item.isPresetItem?.() !== true && item.isUntradeable?.() !== true;
   const locked = isLocked(item.getId());
   if (level <= 20) {
+    const cost = stageOf(item.getId()) === "blessed" ? BLESSED_REPAIR_COST : REPAIR_COST;
     item.setId(brokenIdFor(item.getId()));
-    if (byPlayer) dropCoins(event, REPAIR_COST);
-  } else if (!locked) {
+    if (pays) dropCoins(event, cost);
+  } else if (locked) {
+    item.setId(mangledIdFor(item.getId()));
+    if (pays) dropCoins(event, MANGLED_REPAIR_COST);
+  } else {
     item.setId(-1);
     event.handled = true;
-    if (byPlayer) dropCoins(event, WILDERNESS_RECLAIM);
+    if (pays) dropCoins(event, WILDERNESS_RECLAIM);
   }
   // Above 20 a locked quiver is kept, but its ammo is lost rather than dropped (Wiki).
   if (ammo && event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   clearQuiverState(player, item);
+}
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as deathItemDrop, an unlocked quiver is destroyed above level 20. */
+function answerLostToPvpKiller(query) {
+  const id = query?.item?.getId?.();
+  if (stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.lost = true;
+}
+
+/**
+ * `items:never-kept-on-death` { item, playerKill, wildernessLevel, neverKept }: as deathItemDrop, a death to no player
+ * destroys an unlocked quiver above level 20, so it reaches no grave. A player's kill pays for it (`lost` above).
+ */
+function answerNeverKept(query) {
+  const id = query?.item?.getId?.();
+  if (!query.playerKill && stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.neverKept = true;
+}
+
+/**
+ * `gravestones:pvm-stays` { player, item, wildernessLevel, stays }: up to level 20 Wilderness the quiver a death to no
+ * player breaks "will remain in the player's inventory" (Wiki, Dizana's quiver, revision 15376019). Ours: so does one
+ * that was broken before, or a second death would send to the grave what the first one left. On the Items Kept on Death
+ * screen it is still whole.
+ */
+function staysWithOwner(query) {
+  const I = itemIdentifiers();
+  const id = query?.item?.getId?.();
+  const level = Number(query.wildernessLevel);
+  const broken = [I.DIZANAS_QUIVER_BROKEN_, I.BLESSED_DIZANAS_QUIVER_BROKEN_, I.DIZANAS_QUIVER_L_BROKEN_, I.BLESSED_DIZANAS_QUIVER_L_BROKEN_].includes(id);
+  if (level > 0 && level <= 20 && (broken || stageOf(id))) query.stays = true;
 }
 
 /**
@@ -837,6 +907,16 @@ function login({ player }) {
   sendAvaVarbit(player);
 }
 
+const BANK_CHARGES = {
+  group: 4354, attribute: "bank-charges:dizanas-quiver", max: MAX_CHARGES, materials: [["SUNFIRE_SPLINTERS", 1]],
+  read: itemCharges,
+  /** Splinters from the bank count towards the blessing as those used on it do. */
+  write(item, charges) {
+    item.setMetaValue(BLESSING_META, Math.min(BLESSING_COST, blessingProgress(item) + charges - itemCharges(item)));
+    setItemCharges(item, charges);
+  },
+};
+
 module.exports = {
   name: "DizanasQuiver",
   description: "Dizana's quiver: an extra ammunition slot with Fill, charges, Open, Empty and Uncharge, plus its death rules and the Shrine of Ralos blessing.",
@@ -851,10 +931,14 @@ module.exports = {
     api.onInterfaceActionClick(slotClicked);
     api.onItemOnItem(itemOnItem, { noted: false });
     api.onCombatHitResolved(spendCharge);
-    api.onShouldKeepItemOnDeath(shouldKeepQuiver);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+    api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
+    api.onCustomEvent("gravestones:pvm-stays", staysWithOwner);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
+    api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     for (const quiver of QUIVER_NAMES) {
       api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });
@@ -875,5 +959,5 @@ module.exports = {
   stored,
   firedAmmunition,
   slotClicked,
-  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, shouldKeepQuiver, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
+  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
 };

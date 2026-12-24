@@ -28,33 +28,50 @@ before(async () => {
 });
 
 function harness() {
-  const npcs = new Map(), buttons = new Map();
+  const npcs = new Map(), single = new Map(), buttons = new Map(), events = new Map();
   require('../plugins/interface/grandexchange/Prices.GrandExchange')({
     core: PluginManager.getCoreApi(),
     onNpcsInteraction: (names, actions) => { for (const name of names) npcs.set(name, actions); },
+    onNpcInteraction: (name, actions) => single.set(name, actions),
+    onCustomEvent: (name, handler) => events.set(name, handler),
     onInterfaceActionButton: (id, handler) => buttons.set(id, handler),
   }, (id) => id * 10);
   function player() {
     const calls = [], messages = [], varbits = new Map();
-    let interfaceId = -1;
+    let p;
+    let interfaceId = -1, syntax = null, chatbox = -1, current = null;
+    const dialogues = [];
     const sender = new Proxy({}, { get: (_, method) => {
       if (method === 'getVarbit') return (id) => varbits.get(id) ?? 0;
+      if (method === 'isChatboxInterface') return (group) => chatbox === group;
       return (...args) => {
         calls.push([method, ...args]);
-        if (method === 'sendInterfaceRemoval') interfaceId = -1;
+        if (method === 'sendInterfaceRemoval') { interfaceId = -1; chatbox = -1; }
+        if (method === 'sendChatboxInterface') chatbox = args[0];
         if (method === 'sendVarbit') varbits.set(args[0], args[1]);
         return sender;
       };
     } });
-    return {
+    return p = {
       calls, messages, varbits,
       getMovementQueue: () => ({ reset() {} }),
       getInterfaceId: () => interfaceId, setInterfaceId: (id) => { interfaceId = id; },
       getPacketSender: () => sender, sendMessage: (message) => messages.push(message),
+      setEnteredSyntaxAction: (action) => { syntax = action; }, answer: (input) => syntax.execute(String(input)),
+      dialogues, close: () => { current = null; chatbox = -1; },
+      getDialogueManager: () => ({
+        getCurrent: () => current,
+        reset: () => { current = null; },
+        startDialogues: (builder) => {
+          current = [...builder.getDialogues().values()][0];
+          dialogues.push(current);
+          if (current instanceof PluginManager.getCoreApi().ItemStatementDialogue) current.send(p);
+        },
+      }),
     };
   }
   const prices = (p, name) => npcs.get(name).Prices({ player: p, definition: { getName: () => name } });
-  return { npcs, buttons, player, prices };
+  return { npcs, single, buttons, events, player, prices };
 }
 
 test('every pricing expert in the cache offers Prices, and each one has its list', () => {
@@ -114,4 +131,60 @@ test('the display mode button toggles ge_pricelist_mode while the list is open',
   assert.equal(p.varbits.get(MODE_VARBIT), 1);
   h.buttons.get(DISPLAY_MODE)({ player: p, buttonId: DISPLAY_MODE });
   assert.equal(p.varbits.get(MODE_VARBIT), 0);
+});
+
+// #8024, rsprox 3236 tick 1316: Brugsen's Prices is an item search, then the item and its price with Done/Another.
+const OBJECTBOX = 193 << 16;
+const SEARCH = 'Select an item to ask about its price:';
+
+test('Brugsen Bursen offers Prices in the cache, and it opens the item search', () => {
+  const brugsen = CacheDefinitions.getNpc(2152);
+  assert.equal(brugsen.name, 'Brugsen Bursen');
+  assert.ok(brugsen.actions.includes('Prices'));
+  const h = harness(), p = h.player();
+  assert.equal(h.single.get('Brugsen Bursen').Prices({ player: p }), true);
+  assert.ok(p.calls.some(([m, script, args]) => m === 'sendInterfaceScript' && script === 750 && args[0] === SEARCH && args[1] === 1));
+});
+
+test('picking an item shows it with its guide price and Done/Another; Done thanks him, Another searches again', () => {
+  const h = harness(), p = h.player();
+  h.single.get('Brugsen Bursen').Prices({ player: p });
+  p.calls.length = 0;
+  p.answer(1333);
+  assert.ok(p.calls.some(([m, uid, id]) => m === 'sendItemOnInterfaces' && uid === (OBJECTBOX | 1) && id === 1333));
+  assert.ok(p.calls.some(([m, text]) => m === 'sendString' && text === 'Rune scimitar:<br><br>13,330 coins'));
+  assert.ok(p.calls.some(([m, script, args]) => m === 'sendInterfaceScript' && script === 2868 && args[0] === 'Done|Another'));
+  assert.ok(p.calls.some(([m, , line]) => m === 'sendTypedMessage' && line === 'Rune scimitar:  13,330 coins'));
+
+  const answer = h.buttons.get(OBJECTBOX);
+  p.calls.length = 0;
+  assert.equal(answer({ player: p, buttonId: OBJECTBOX, action: 1 }), true);
+  assert.ok(p.calls.some(([m, script, args]) => m === 'sendInterfaceScript' && script === 750 && args[0] === SEARCH));
+  p.answer(1333);
+  assert.equal(answer({ player: p, buttonId: OBJECTBOX, action: 0 }), true);
+  assert.equal(p.dialogues.at(-1).getText(), 'Thank you.');
+  // Answered: the next objectbox click (someone else's) is left alone.
+  assert.equal(answer({ player: p, buttonId: OBJECTBOX, action: 0 }), false);
+});
+
+test('a quote closed without Done leaves later objectbox continues alone (review of #8225, finding 1)', () => {
+  const h = harness(), p = h.player();
+  h.single.get('Brugsen Bursen').Prices({ player: p });
+  p.answer(1333);
+  p.close(); // walked away, or another chat replaced it
+  const started = p.dialogues.length;
+  assert.equal(h.buttons.get(OBJECTBOX)({ player: p, buttonId: OBJECTBOX, action: 0 }), false);
+  assert.equal(p.dialogues.length, started);
+});
+
+test('Talk-to\'s "Can you tell me the price of an item?" opens the same search (review of #8225, finding 2)', () => {
+  const h = harness(), p = h.player();
+  const event = { player: p, action: 'open_interface', target: "Brugsen's price checker", handled: false };
+  h.events.get('npc-dialogue:action')(event);
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.ok(p.calls.some(([m, script, args]) => m === 'sendInterfaceScript' && script === 750 && args[0] === SEARCH));
+  const other = { player: p, action: 'open_interface', target: 'Something else', handled: false };
+  h.events.get('npc-dialogue:action')(other);
+  assert.equal(other.handled, false);
 });

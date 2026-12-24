@@ -4,6 +4,8 @@
  * for a save that finished its raid before Entry Mode joined the party raid (RaidState.*): the
  * notice board and the entrance now belong to the party's mode.
  */
+const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
+const Entering = require("../../combat/EnteringInCombat");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -63,14 +65,27 @@ const BMR_ENCOUNTERS = [
   { room: 2, type: "wave" },
   { room: 2, type: "vasilias" },
 ];
-const BMR_WAVE = [
-  [10804,0,true],[10805,1,true],[10806,2,true],
-  [10781,1,false],[10782,2,false],[10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],
-  [10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],[10781,1,false],[10782,2,false],
-].map(([id,style,big],index) => {
-  const lane=index%3,rank=Math.floor(index/3),base=[[3288,4248],[3295,4253],[3303,4248]][lane];
-  return {id,style,big,tile:[base[0]+rank%3-1,base[1]+Math.floor(rank/3),0]};
-});
+// The quest has nylocas of its own (cache names myq6_theatre_nylocas_*), by style: melee, ranged, magic.
+const BMR_NYLO_SMALL = [15976, 15977, 15978];
+const BMR_NYLO_LARGE = [15979, 15980, 15981];
+// Where they come in (rsprox 4288): ten tiles west and east of the middle and fourteen south of it, never at the
+// player's own north side. A large one coming in from the east stands a tile further west.
+const BMR_LANES = { west: [3285,4248,0], east: [3305,4248,0], south: [3295,4234,0] };
+// The first ones come in five ticks after the room opens (rsprox 4288, ticks 26649 and 26654).
+const BMR_FIRST_ARRIVAL = 5;
+// The two waves as recorded (rsprox 4288, from ticks 26654 and 27007), as [ticks after the first, lane, nylo] with the
+// letters of the chart above. The ones a large nylo splits into are not listed. Only one run is recorded.
+const BMR_WAVES = [
+  [[0,"east","r"],[0,"west","m"],[0,"south","m"],[4,"east","m"],[4,"south","r"],[9,"west","a"],[13,"west","M"],
+    [17,"south","r"],[21,"east","R"],[25,"south","a"],[29,"west","A"],[29,"south","r"],[33,"east","M"]],
+  [[0,"east","r"],[0,"west","a"],[0,"south","m"],[4,"east","M"],[4,"south","r"],[12,"east","a"],[16,"south","m"],
+    [21,"west","R"],[35,"south","a"],[43,"south","m"],[47,"east","A"],[51,"east","r"],[55,"east","M"],[59,"west","r"],
+    [63,"west","m"],[67,"east","a"],[67,"south","R"],[93,"south","r"],[105,"east","A"],[109,"west","m"],[113,"west","a"],
+    [117,"west","M"],[117,"south","R"],[121,"east","A"]],
+].map(wave=>wave.map(([after,lane,spec])=>{
+  const {big,styles:[style]}=readNyloSpec(spec),[x,y,z]=BMR_LANES[lane];
+  return {after,id:(big?BMR_NYLO_LARGE:BMR_NYLO_SMALL)[style],style,big,tile:[big&&lane==="east"?x-1:x,y,z]};
+}));
 function readNyloSpec(spec) {
   const aggressive=spec.endsWith("!"),sequence=spec.replace(/!$/,"").split("/");
   return {aggressive,big:sequence[0]===sequence[0].toUpperCase(),styles:sequence.map(style=>NYLO_STYLE[style.toLowerCase()])};
@@ -184,9 +199,7 @@ function startRoom(raid) {
       raid.nextStyle=raid.tick+10;
     } else {
       raid.wave=1;
-      for(const {id,style,big,tile} of BMR_WAVE) {
-        spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
-      }
+      raid.arrivals=[...BMR_WAVES[raid.bmrIndex===0?0:1]];
     }
   } else if (raid.room === 2) {
     raid.wave = 0;
@@ -238,9 +251,15 @@ function removeBandages(player) {
   const bandages=player.getInventory().getAmount(core.ItemIdentifiers.BANDAGES_4);
   if(bandages>0)player.getInventory().delete(core.ItemIdentifiers.BANDAGES_4,bandages);
 }
+/** The skeleton's Dawnbringer and the bandages stay in the Theatre, as when leaving a party's raid. */
+function leaveTheatreItems(player) {
+  const Shared=require("./Shared.TheatreOfBlood");
+  Shared.removeDawnbringer(player,{overflowAt:Shared.loc(Shared.OUTSIDE)});
+  removeBandages(player);
+}
 function leave(raid, teleport=true) {
   RAIDS.delete(raid.player);
-  removeBandages(raid.player);
+  leaveTheatreItems(raid.player);
   clearRoom(raid);
   raid.player.getMovementQueue().setBlockMovement(false);
   raid.player.getArea()?.leave(raid.player,false);
@@ -369,6 +388,13 @@ function pillarTarget(raid,npc,d) {
   }
   return d.pillarTarget||raid.player;
 }
+/** The quest's wave: the nylocas whose time has come enter by their lane. */
+function sendArrivals(raid) {
+  while(raid.arrivals.length&&raid.tick>=BMR_FIRST_ARRIVAL+raid.arrivals[0].after) {
+    const {id,style,big,tile}=raid.arrivals.shift();
+    spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
+  }
+}
 function nylocas(raid) {
   if(raid.boss) {
     if(raid.tick>=raid.nextStyle) {
@@ -382,6 +408,7 @@ function nylocas(raid) {
     if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;damage(raid.player,protection(raid.player,s)?0:roll(15));}
     return;
   }
+  if(raid.mode==="bmr")sendArrivals(raid);
   for(const npc of [...raid.npcs]) {
     const d=NPC_RAIDS.get(npc);if(!alive(npc)||!d?.nylo)continue;
     if(d.flashing&&raid.tick>=d.flashAt) {
@@ -402,7 +429,7 @@ function nylocas(raid) {
     }
   }
   if(raid.mode==="bmr") {
-    if(activeNylocas(raid)===0)roomComplete(raid);
+    if(!raid.arrivals.length&&activeNylocas(raid)===0)roomComplete(raid);
     return;
   }
   if(!raid.pillars.some(alive)){damage(raid.player,raid.player.getHitpoints());return;}
@@ -427,6 +454,16 @@ function allowDawnbringer(event) {
   if(event.specialId!=="dawnbringer")return;
   const raid=RAIDS.get(event.attacker);
   if(raid&&raid.room===5&&raid.phase===0&&event.target===raid.boss)event.allow=true;
+}
+/**
+ * The Dawnbringer's own spell always hits Verzik's first phase, as in the party raid (Verzik.TheatreOfBlood.js:
+ * no splash in about 880 captured casts). A spellbook spell cast while it is wielded rolls as usual.
+ */
+function dawnbringerNeverSplashes(event) {
+  const raid=RAIDS.get(event.attacker);
+  if(!raid||raid.room!==5||raid.phase!==0||event.target!==raid.boss)return;
+  if(event.attacker.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)return;
+  if(isPoweredStaffSpell(event.attacker.getCombat().getCastSpell?.()))event.forceAccurate=true;
 }
 function approachNylocas(npc,target) {
   const p=npc.getLocation(),t=target.getLocation(),size=npc.getSize(),targetSize=target.getSize();
@@ -589,13 +626,18 @@ function createArea() {
       return null;
     }
     canTeleport(){return false;}
-    postLeave(mobile,logout){if(mobile.isPlayer?.()){const raid=RAIDS.get(mobile.getAsPlayer());if(raid){RAIDS.delete(raid.player);clearRoom(raid);raid.player.getMovementQueue().setBlockMovement(false);removeBandages(raid.player);}}super.postLeave(mobile,logout);}
+    postLeave(mobile,logout){if(mobile.isPlayer?.()){const raid=RAIDS.get(mobile.getAsPlayer());if(raid){RAIDS.delete(raid.player);clearRoom(raid);raid.player.getMovementQueue().setBlockMovement(false);leaveTheatreItems(raid.player);}}super.postLeave(mobile,logout);}
   })();
 }
 function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
-  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)===true){restoreCompletedRaid(player);return true;}
+  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
+  if(Entering.refused(player))return true;
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
+  api.emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   if(!ensureEscapeCrystal(player))return true;
   const area=createArea(),raid={player,area,npcs:new Set(),objects:new Set(),effects:[],pools:[],room:0};
   RAIDS.set(player,raid);area.enter(player);player.getPacketSender().sendVarbit(6440,2);enterRoom(raid,0);return true;
@@ -682,15 +724,24 @@ function dealtDamage({player,target,hit}) {
     }
   }
   if(target===raid.boss&&raid.room===2&&type!==d.style){hit.setTotalDamage(0);target.heal(amount);damage(player,amount);}
-  if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.setTotalDamage(Math.floor(amount/2));}
+  if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.multiplyRolls(0.5);}
   if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);damage(player,amount*2);}
   if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick){hit.setTotalDamage(0);target.heal(amount);}
   if(d.purple){const weapon=player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId();const name=core.ItemDefinition.forId(weapon??-1)?.getName?.()||"";if(/\(p\+*\)|tentacle|blowpipe/i.test(name)){hit.setTotalDamage(target.getHitpoints());}else hit.setTotalDamage(0);}
 }
+/**
+ * Pulsate or the Dawnbringer's own spell, by the hit and not the weapon worn when it lands (as in the party raid,
+ * Verzik.TheatreOfBlood.js: a weapon changed while the spell flies doesn't cap it).
+ */
+function dawnbringerHit(hit) {
+  if(hit.getCombatMethod?.()?.constructor?.name==="DawnbringerCombatMethod")return true;
+  const spell=hit.getSpell?.();
+  return isPoweredStaffSpell(spell)&&spell.spellId()===core.ItemIdentifiers.DAWNBRINGER;
+}
 function modifyVerzikHit({npc,hit}) {
   const d=NPC_RAIDS.get(npc),raid=d?.raid;
   if(!raid||raid.room!==5||npc!==raid.boss)return;
-  if(raid.phase===0&&raid.player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
+  if(raid.phase===0&&!dawnbringerHit(hit))hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
   if(raid.phase<2)hit.setTotalDamage(Math.min(hit.getTotalDamage(),Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1)));
 }
 function verzikBeforeDeath(event) {
@@ -709,13 +760,17 @@ function npcDeath({npc}) {
 }
 function splitNylocas(raid,npc,d) {
   if(!d.big)return;
+  const quest=raid.mode==="bmr";
   for(let i=0;i<2;i++) {
     const style=roll(2),p=npc.getLocation(),pillarTarget=d.pillarTarget;
-    spawn(raid,(pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY(),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
+    // The quest's two stand on the large one's opposite corners (rsprox 4288, tick 26691: 3170,7970 and 3171,7971).
+    spawn(raid,(quest?BMR_NYLO_SMALL:pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY()+(quest?i:0),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
   }
 }
 function drops(event) {if(NPC_RAIDS.has(event.npc))event.handled=true;}
 function keepItems(event) {if(RAIDS.has(event.player))event.shouldDrop=false;}
+/** Wiki (The Blood Moon Rises): Hardcore Ironmen lose their status "if they die at any point during the quest". */
+function dangerous(death) {if(RAIDS.has(death.player))death.dangerous=true;}
 function died(event) {
   const raid=RAIDS.get(event.player);if(!raid)return;event.handled=true;
   raid.player.getCombat().reset();raid.dead=true;
@@ -734,7 +789,8 @@ function item(event) {
   api.emitCustomEvent("potions:apply-stamina",{player,durationMs:60_000});
 }
 function restoreCompletedRaid(player) {
-  if(RAIDS.has(player)||player.getAttribute(TREASURE_READY_ATTRIBUTE)!==true)return false;
+  if(RAIDS.has(player)||!player.getAttribute(TREASURE_READY_ATTRIBUTE))return false;
+  player.setAttribute(TREASURE_READY_ATTRIBUTE,true);
   const area=createArea(),raid={player,area,npcs:new Set(),objects:new Set(),effects:[],pools:[],room:5,mode:"entry",complete:true,started:false,rewardReady:false,rewardClaimed:false};
   RAIDS.set(player,raid);area.enter(player);player.getMovementQueue?.().setBlockMovement?.(false);player.moveTo(loc(ROOMS[5].entry));
   raid.stranger=spawn(raid,core.NpcIdentifiers.MYSTERIOUS_STRANGER_4,[ROOMS[5].entry[0]+1,ROOMS[5].entry[1],ROOMS[5].entry[2]]);
@@ -744,7 +800,9 @@ function restoreCompletedRaid(player) {
   return true;
 }
 function login({player}) {
-  if(restoreCompletedRaid(player))return;
+  // Somewhere else than they left the raid: the reward waits for them to enter the Theatre again.
+  if(api.displacedAttribute(player,TREASURE_READY_ATTRIBUTE))player.setAttribute(TREASURE_READY_ATTRIBUTE,"waiting");
+  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)===true&&restoreCompletedRaid(player))return;
   // The party raid brings its own back (Raid.returnAfterLogout) and puts everyone else out.
 }
 module.exports=function registerEntryTheatreOfBlood(pluginApi) {
@@ -755,7 +813,7 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
     hits(npc,player) { return [new core.PendingHit(npc,player,this)]; }
   }
   NYLO_METHODS=[core.CombatType.MELEE,core.CombatType.RANGED,core.CombatType.MAGIC].map(type=>new NylocasCombatMethod(type));
-  api.persistAttribute(TREASURE_READY_ATTRIBUTE);
+  api.persistAttribute(TREASURE_READY_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onObjectInteraction("Theatre of Blood",{Enter:enter});
   api.onObjectInteraction("Barrier",{Pass:barrier});
   api.onObjectInteraction("Formidable passage",{Enter:passage,"Quick-Enter":passage});
@@ -775,11 +833,13 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
   api.onCustomEvent("npc-drops:generated",drops);
   api.onCustomEvent("tob:bmr-start",startBmr);
   api.onCustomEvent("combat-special:can-use",allowDawnbringer);
+  api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("player:death-dangerous",dangerous);
   api.onPlayerDeath(died);
   api.onItemAction(item);
   api.onPlayerLogin(login);
 };
 /** The player has a solo raid here: a completed one restored at login keeps them in its reward room. */
 module.exports.hasRaid=player=>RAIDS.has(player);
-module.exports._test={ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};
+module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVES,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,dawnbringerNeverSplashes,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};

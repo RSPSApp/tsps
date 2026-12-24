@@ -205,6 +205,10 @@ export class HitQueue {
             }
         }
         if (applied.getHitmask() === HitMask.GREEN && applied.getDamage() > 0) this.poisonSplats++;
+        // An ordinary attack marked its target as it resolved (CombatFactory.executeHit); this is the rest of an NPC's hits.
+        if (this.character.isPlayer() && hit.countsAsAttack() && hit.getSource()?.hasFlag?.(CombatFactory.BYSTANDER_FLAG) !== true) {
+            this.character.getCombat().markHeldHit(hit.getSource());
+        }
         hit.notifyApplied(applied.getHealthLost());
         if (hit.isReflected() && applied.getHealthLost() > 0) {
             // "combat:reflected-damage" { target, source, hit, taken }: a rebound that cost its target
@@ -249,6 +253,7 @@ export class HitQueue {
     }
 
     clear(): void {
+        this.incomingGeneration++;
         this.pendingHits.length = 0;
         this.pendingDamage.length = 0;
         HitQueue.active.delete(this);
@@ -267,7 +272,7 @@ export class HitQueue {
         if (!this.hasPendingWork()) HitQueue.active.delete(this);
     }
 
-    /** Changes every time clearIncoming runs; deferred hits compare it to know they were cancelled. */
+    /** Changes every time clear or clearIncoming runs; deferred hits compare it to know they were cancelled. */
     getIncomingGeneration(): number {
         return this.incomingGeneration;
     }
@@ -326,6 +331,11 @@ export class HitQueue {
 
     isEmpty(exception: Mobile): boolean {
         return this.pendingHits.every(({ hit }) => hit.getAttacker() === exception);
+    }
+
+    /** Whether every hit on its way comes from `exception` or from an attacker `ignored` accepts. */
+    isEmptyBut(exception: Mobile, ignored: (attacker: Mobile) => boolean): boolean {
+        return this.pendingHits.every(({ hit }) => hit.getAttacker() === exception || ignored(hit.getAttacker()));
     }
 
     /** Like isEmpty, but hits on their way from NPCs nobody owns don't count either. */

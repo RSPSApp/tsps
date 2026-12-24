@@ -26,14 +26,19 @@
  * attacker instead, so its food stays fresh; using a filled pouch on one reveals
  * it too.
  */
+
+const { died, aboard } = require("../../world/Landing");
+const CHATHEADS = require("../data/nature-spirit-chatheads.json");
+
 module.exports = function registerNatureSpiritQuest(api) {
   const {
-    Animation, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
+    Animation, CombatFactory, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
     ObjectManager, MapObjects, RegionManager, World, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     HitDamage, HitMask, CacheDefinitions, Graphic, Projectile, TaskManager, CountdownTask,
-    DialogueChainBuilder, ItemStatementDialogue,
+    DialogueChainBuilder, ItemStatementDialogue, MultiChatboxPrompt,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { journalLines } = require("../naturespirit/Journal.NatureSpirit");
 
   const DREZEL_NPC_ID = NpcIdentifiers.DREZEL; // 9636
   const FILLIMAN_NPC_ID = NpcIdentifiers.FILLIMAN_TARLOCK; // 943
@@ -130,6 +135,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const FILLIMAN_ITEM_VARIANT = "finding-filliman-subsequent-dialogue-with-filliman";
   const ISLAND_VARIANT = "finding-filliman-entering-filliman-s-island";
   const GROVE_VARIANT = "entering-filliman-s-grove";
+  const RETURN_VARIANT = "returning-to-filliman-s-grove";
 
   /** The lines live moves the quest on (or plays a scene) at, as the transcript words them. */
   const LINE = {
@@ -138,6 +144,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     COMING_BACK: "It's all coming back to me now.",
     BLESSING_START: "Very well my friend, prepare yourself for the blessings of Saradomin.",
     BLESSING_CHANT: "Ashustru, blessidium, adverturasi, fidum!",
+    FUNGUS_HELD: "Yes, I have a fungus here that I picked.",
+    FUNGUS_TOLD: "I picked a fungus that grew when I cast the bloom spell.", // not on the transcript page
     FUNGUS_WONDERFUL: "Wonderful, the mushroom represents 'something from nature'.",
     RITUAL_TRY: "Oh really.. Have you placed all the items on the stones?",
     TRANSFORM_NOW: "I must complete the transformation now.",
@@ -152,6 +160,11 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   const SWAMP_GATE_IDS = new Set([ObjectIdentifiers.GATE_72, ObjectIdentifiers.GATE_73]); // 3506/3507
   const SWAMP_GATE_PASSAGE = { minX: 3443, maxX: 3444, y: 3458 }; // cache gate leaves; Doors Mort Myre pair
+  const SWAMP_GATE_EAST_ID = ObjectIdentifiers.GATE_72; // 3506
+  const SWAMP_GATE_STAND = new Location(SWAMP_GATE_PASSAGE.maxX, SWAMP_GATE_PASSAGE.y, 0);
+  /** The clicked leaf is reached from its own tile or the one beside it: two tiles from the east leaf's at most. */
+  const SWAMP_GATE_REACH = 2;
+  const SWAMP_WARNING = 20; // cws_warning_20 (world/data/warning-screens.json)
   const GROTTO_ID = ObjectIdentifiers.GROTTO; // 3516 surface entrance
   const GROTTO_TREE_ID = ObjectIdentifiers.GROTTO_TREE; // 3517
   const GROTTO_POOL_ID = ObjectIdentifiers.GROTTO_2; // 3520, Search summons the spirit
@@ -167,6 +180,9 @@ module.exports = function registerNatureSpiritQuest(api) {
   const NATURE_STONE_ID = ObjectIdentifiers.STONE; // 3527 west, nature (brown)
   const FAITH_STONE_ID = ObjectIdentifiers.STONE_2; // 3528 south, faith (orange)
   const SPIRIT_STONE_ID = ObjectIdentifiers.STONE_3; // 3529 east, spirit (grey)
+  const NATURE_STONE_TILE = [3439, 3336, 0];
+  const SPIRIT_STONE_TILE = [3441, 3336, 0];
+  const OFFERING_TICKS = 3; // as sent (despawn=3): the tick it is laid on counts
 
   const GHAST_VISIBLE_NPC_ID = NpcIdentifiers.GHAST_2; // 946, the level 30 ghast
   /** Every invisible version placed in Mort Myre (the Wiki lists 945 and 5622-5624). */
@@ -176,10 +192,20 @@ module.exports = function registerNatureSpiritQuest(api) {
     NpcIdentifiers.GHAST_4,
     NpcIdentifiers.GHAST_5,
   ]);
-  const GHAST_ATTACK_RANGE = 8;
-  /** Not in the Wiki: how often one player may be attacked, in game ticks (the capture's are 26-29 apart). */
-  const GHAST_ATTACK_MIN_DELAY = 12;
-  const GHAST_ATTACK_MAX_DELAY = 30;
+  /** How far a ghast stands from the tile its victim was on a tick ago: 1 or 2 in all 103 recorded attacks. */
+  const GHAST_ATTACK_RANGE = 2;
+  /** How far a revealed ghast may stray. */
+  const GHAST_WANDER_RADIUS = 8;
+  /** The first attempt, in ticks from coming into the swamp. */
+  const GHAST_FIRST_DELAY = 12;
+  /** One player's next attempt after a miss, in ticks, whatever the ghast (rsprox 1635 t1367-2381, 1638 t1044-1524). */
+  const GHAST_ATTACK_DELAY = 26;
+  /** After one that rots food or hurts (rsprox 1635 t1419-1471, t1731-1783, 1638 t1226-1278; 27 and 42 seen once each). */
+  const GHAST_HARM_DELAY = 52;
+  /** After one the pouch answers (rsprox 1635 t1099-1179, t1267-1367). */
+  const GHAST_REVEAL_DELAY = 20;
+  /** After a revealed ghast's death (rsprox.com d3035462 t136-186, t292-342, 7be30aa0 t8386-8436, rsprox.net 1635 t1217-1267, 1638 t4422-4472; 30 to 34 in five of thirteen). */
+  const GHAST_KILL_DELAY = 50;
   /** Wiki: ghasts have a 7/10 chance of missing completely. */
   const GHAST_MISS_CHANCE = 0.7;
   /** Wiki: the easy Morytania diary gives a 50% chance the ghast ignores the player. */
@@ -195,11 +221,16 @@ module.exports = function registerNatureSpiritQuest(api) {
     missShout: "OOooooohhh",
     rotShout: "Oouuaarrr!",
     missMessage: "An attacking Ghast just misses you.",
+    drainMessage: "A supernatural force draws energy from you.",
+    hurtSounds: [518, 519, 520, 521], // the four human hits
     rotMessage: "You feel something attacking your backpack, and smell a terrible stench.",
     revealMessage: "The druid pouch makes the Ghast visible.",
     revealGraphic: 269, // druidpouch_impact, delay 90, height 124 on the ghast (capture 1257, 1310, 1350, 1706)
     revealProjectile: 268, // druid_shooting_star from the player to the ghast
     revealTicks: 2, // the visible form two ticks after the reveal
+    deathGraphic: 265, // ghast_spotdeath
+    prayerExperience: 30,
+    prayerDistance: 3,
   };
 
   /** What casting Bloom on each rotting plant grows. */
@@ -230,6 +261,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     [ItemIdentifiers.VINE_FLOWER, 1],
   ]);
   const POUCH_FILL_ITEMS = 3;
+  const POUCH_EMPTY_MESSAGE = "You have nothing left in your druid pouch!";
   const POUCH_FILL_SOUND = 3616; // lunar_hunter_kit_inv
   const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
   const BLOOM_RADIUS = 1;
@@ -250,6 +282,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const BLOOM_PEARS_SOUND = 1492;
   const PRAYER_RECHARGE_SOUND = 2674;
   const FIRE_BOLT_SOUND = 2340;
+  const COMPLETION_JINGLE = 154; // quest complete 3
   /** Capture 866-868: the spell's effect two ticks after the cast. */
   const SPELL_DELAY_TICKS = 2;
   /** Capture 1234-1235: the sickle's plants a tick after the cast. */
@@ -260,16 +293,17 @@ module.exports = function registerNatureSpiritQuest(api) {
   const POUCH_DELAY_TICKS = 1; // the cache effect lasts 18 client cycles
   /** Capture 364-464, 473-573, 933-1033: Filliman stays a hundred ticks after he appears or changes. */
   const SPIRIT_LIFETIME_TICKS = 100;
+  const COMPLETION_SCROLL_GROUP = 153;
 
   // Capture tick 1057: the grotto entrance lands here (and on plane 1 once the quest is done, 1614).
   const GROTTO_INTERIOR = { x: 3442, y: 9734 };
   // rsprox 227/01846.txt tick 4478 (also 226/01638, 226/01695, 227/00101, NatureSpirit 1178): the exit lands here.
   const GROTTO_SURFACE = { x: 3440, y: 3337, z: 0 };
   const FILLIMAN_CAMP = { x: 3440, y: 3336, z: 0 };
-  /** Capture 1069: where Searching the grotto brings Filliman before he transforms (and after, 1099). */
-  const GROTTO_SPIRIT_TILE = { x: 3443, y: 9738, z: 0 };
-  /** Capture 1460: where he comes once the three ghasts are dead. */
-  const GROTTO_RETURN_TILE = { x: 3441, y: 9736, z: 0 };
+  /** The grotto's floor: a search brings him to any free tile of it (docs/quests/nature-spirit/README.md). */
+  const GROTTO_FLOOR = { west: 3437, east: 3446, south: 9734, north: 9743 };
+  /** Where the scenes play should he have gone (capture 1460). */
+  const GROTTO_SPIRIT_TILE = { x: 3441, y: 9736, z: 0 };
   /** Capture 1474-1482: where he stands on the finished grotto's plane. */
   const ALTAR_SPIRIT_TILE = { x: 3441, y: 9738, z: 1 };
   const WASHING_BOWL_TILE = { x: 3437, y: 3337, z: 0 };
@@ -280,25 +314,36 @@ module.exports = function registerNatureSpiritQuest(api) {
   /** The three ritual stones and Filliman's faith stone (capture 1040). */
   const RITUAL_STONE_TILES = [[3440, 3334], [3442, 3336], [3438, 3336]];
   /** Capture 1073: the stars that change Filliman, from the grotto's edges. */
-  const TRANSFORM_STARS = [
-    [3444, 9742, 116], [3444, 9738, 86], [3444, 9736, 96], [3438, 9742, 126],
-    [3439, 9736, 116], [3439, 9738, 116], [3442, 9735, 106],
+  const TRANSFORM_STARS = [[3444, 9742], [3444, 9738], [3444, 9736], [3438, 9742], [3439, 9736], [3439, 9738], [3442, 9735]];
+  /** Capture 1115: the stars that bless the sickle, from the grotto water: from where, and where its flight is timed from. */
+  const SICKLE_STARS = [
+    [[3441, 9741], [3441, 9741]], [[3442, 9741], [3442, 9741]],
+    [[3441, 9740], [3441, 9741]], // as sent, both in the capture and in rsprox.com b63de824 t3591
+    [[3442, 9740], [3442, 9740]],
   ];
-  /** Capture 1115: the stars that bless the sickle, from the grotto water. */
-  const SICKLE_STARS = [[3441, 9741, 130], [3442, 9741, 130], [3441, 9740, 130], [3442, 9740, 120]];
   /**
-   * Capture 1467: the stars that make the grotto an altar. The middle one lands at 106 in both grotto
-   * recordings (241/911432.txt:60887, 242/911884.txt), as do the bursts after it.
+   * Capture 1467: the stars that make the grotto an altar. The middle one lands at 106 wherever he stands: from one tile away
+   * (241/911432.txt:60887, 242/911884.txt) as from three (rsprox.com b63de824 t3844, d3035462 t493).
    */
-  const ALTAR_STARS = [[3444, 9742, 136], [3442, 9737, 106], [3438, 9742, 136]];
+  const ALTAR_STARS = [[[3444, 9742]], [[3442, 9737], 106], [[3438, 9742]]];
+  /**
+   * A star lands ten client cycles later for each tile it flies, on the spirit and on the player alike: rsprox.com b63de824
+   * t3578 (one to six tiles, 86-136), t3591, t3844, d3035462 t493 (eight tiles, 156), and the capture's own.
+   */
+  const STAR_CYCLES_PER_TILE = 10;
+  const SPIRIT_STAR_END = 76;
+  const SICKLE_STAR_END = 110;
+  /** The player's bloom as the sickle's furthest star is due: 90 at two tiles (capture 1115), 110 at four (b63de824 t3591). */
+  const SICKLE_BLOOM_DELAY = 70;
   /** The altar's three bursts, each at delay 106 (241/911432.txt:60898-60900, 242/911884.txt:8150-8152). */
   const ALTAR_BURST_DELAYS = [106, 106, 106];
   /**
    * Mort Myre swamp: the ghasts the pouch can reveal all live inside. Its north edge is the Gate's
    * fence (the gate leaves are on y 3458, SWAMP_GATE_PASSAGE): y 3480 took in Canifis's south half,
-   * its bank included (booths at 3513, 3478-3483).
+   * its bank included (booths at 3513, 3478-3483). Its west edge is the River Salve's east bank, as the Morytania
+   * Diary's border bands have it (MorytaniaActivities.AchievementDiaries.js): x 3380 took in the Digsite's east end.
    */
-  const SWAMP_BOUNDS = new Boundary(3380, 3590, 3310, 3457, 0);
+  const SWAMP_BOUNDS = [new Boundary(3401, 3590, 3310, 3455, 0), new Boundary(3415, 3590, 3456, 3457, 0)];
   /** North of the fence: the gate leaves' row and the two rows a walk or run through them starts from. */
   const SWAMP_GATE_APPROACH_BOUNDS = new Boundary(SWAMP_GATE_PASSAGE.minX - 2, SWAMP_GATE_PASSAGE.maxX + 2,
     SWAMP_GATE_PASSAGE.y, SWAMP_GATE_PASSAGE.y + 2, 0);
@@ -329,6 +374,9 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (angle !== undefined) projectile.withAngle(angle);
     projectile.sendProjectile();
   }
+  /** When a star from [x, y] to `to` lands, or an effect as far behind it, in client cycles. */
+  const starEnd = ([x, y], to, base) =>
+    base + STAR_CYCLES_PER_TILE * Math.max(Math.abs(to.getX() - x), Math.abs(to.getY() - y));
   /** Three druidicspirit_effect bursts on a tile (capture 1042, 1074, 1468). */
   function spiritBursts(player, at, delays) {
     const heights = [128, 64, 0];
@@ -381,13 +429,15 @@ module.exports = function registerNatureSpiritQuest(api) {
     });
   }
 
+  /** The form he is in: Filliman or the Nature Spirit. */
+  const spiritForm = (npc) => (npc.getNpcTransformationId?.() >= 0 ? npc.getNpcTransformationId() : npc.getId());
+
   /** Brings up Filliman for his owner, replacing one elsewhere (another tile, plane or form). */
   function summonSpirit(player, npcId, at, { lease = true } = {}) {
     const current = spiritOf(player);
     if (current) {
       const where = current.getLocation();
-      const id = current.getNpcTransformationId?.() >= 0 ? current.getNpcTransformationId() : current.getId();
-      if (id === npcId && where.getX() === at.x && where.getY() === at.y && where.getZ() === at.z) return current;
+      if (spiritForm(current) === npcId && where.getX() === at.x && where.getY() === at.y && where.getZ() === at.z) return current;
       removeSpawn(player, current);
     }
     const npc = trackSpawn(player, api.spawnNpc({
@@ -395,6 +445,25 @@ module.exports = function registerNatureSpiritQuest(api) {
     }));
     if (npc && lease) leaseSpirit(player, npc);
     return npc ?? null;
+  }
+
+  /** The spirit a search of the grotto water calls: the one already there (b63de824 t3569-3575), or on a free tile of the floor. */
+  function summonGrottoSpirit(player, npcId) {
+    const current = spiritOf(player);
+    const { west, east, south, north } = GROTTO_FLOOR;
+    if (current && spiritForm(current) === npcId) {
+      const at = current.getLocation();
+      if (at.getZ() === 0 && at.getX() >= west && at.getX() <= east && at.getY() >= south && at.getY() <= north) return current;
+    }
+    RegionManager.loadMapFiles(west, south);
+    const free = [];
+    for (let x = west; x <= east; x++) {
+      for (let y = south; y <= north; y++) {
+        const at = new Location(x, y, 0);
+        if (!RegionManager.blocked(at, null) && !at.equals(player.getLocation())) free.push({ x, y, z: 0 });
+      }
+    }
+    return summonSpirit(player, npcId, free[Math.floor(Math.random() * free.length)] ?? GROTTO_SPIRIT_TILE);
   }
 
   /**
@@ -409,6 +478,10 @@ module.exports = function registerNatureSpiritQuest(api) {
   /** The visible form this player already sees for an invisible ghast, if any. */
   function visibleGhastFor(player, source) {
     for (const [npc, reveal] of visibleGhasts) {
+      if (npc.isRegistered?.() === false) {
+        visibleGhasts.delete(npc);
+        continue;
+      }
       if (reveal.source === source && reveal.owner === player) return npc;
     }
     return null;
@@ -420,6 +493,9 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   /** The game cycle each player's next ghast attack may happen on. */
   const ghastNextAttack = new WeakMap();
+  /** Where each player in the swamp stood a tick ago: a ghast's reach is measured from there. */
+  const ghastVictimTile = new WeakMap();
+  const RUN_STEP = 2;
 
   /** Swap a scenery object for another id in place (the reference's loc change). */
   function replaceObject(object, newId) {
@@ -524,7 +600,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       x: location.getX(),
       y: location.getY(),
       z: location.getZ(),
-      wanderRadius: GHAST_ATTACK_RANGE,
+      wanderRadius: GHAST_WANDER_RADIUS,
       owner: player,
       ownerOnly: true,
     });
@@ -537,24 +613,29 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * A filled pouch spent to make a ghast visible (capture 1257, 1310): the line, the player's
-   * block, the impact on the player, a star at the ghast and its appearing sound; the attackable
-   * form two ticks later.
+   * A filled pouch spent to make a ghast visible (capture 1257, 1310): the line, the impact, a star at the ghast and its
+   * appearing sound; the attackable form two ticks later. The player blocks. A ghast whose attack
+   * the pouch answers (`struck`) strikes (d3035462 t27, t186, t342, rsprox 1635 t1055-1347); one the player uses the pouch on
+   * stands still, and the player turns to it (b63de824 t3683, t3734, t3768).
    */
-  function revealGhast(player, ghast) {
+  function revealGhast(player, ghast, struck = false) {
     // Already visible (or on its way) to this player: spending a charge would reveal nothing new.
     if (visibleGhastFor(player, ghast) || revealPending(player, ghast)) return true;
     if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
-      player.sendMessage("You have nothing left in your druid pouch!");
+      player.sendMessage(POUCH_EMPTY_MESSAGE);
       return false;
     }
     player.getInventory().deleteNumber(DRUID_POUCH_FILLED_ITEM_ID, 1);
-    if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) player.getInventory().adds(DRUID_POUCH_EMPTY_ITEM_ID, 1);
     player.sendMessage(GHAST.revealMessage);
+    if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
+      player.getInventory().adds(DRUID_POUCH_EMPTY_ITEM_ID, 1);
+      player.sendMessage(POUCH_EMPTY_MESSAGE); // rsprox.com b63de824 t3768, d3035462 t342
+    }
     const block = player.getBlockAnim?.();
     if (Number.isInteger(block) && block >= 0) player.performAnimation(new Animation(block));
     ghast.performGraphic?.(new Graphic(GHAST.revealGraphic, 90, 124));
-    ghast.performAnimation?.(new Animation(GHAST.attackAnimation));
+    if (struck) ghast.performAnimation?.(new Animation(GHAST.attackAnimation));
+    else player.setPositionToFace?.(ghast.getLocation());
     const projectile = new Projectile(player.getLocation(), ghast.getLocation(), ghast, GHAST.revealProjectile,
       51, 90, 172 / 4, 124 / 4, null).withAngle(16).withProgress(64);
     projectile.sendProjectile();
@@ -577,22 +658,27 @@ module.exports = function registerNatureSpiritQuest(api) {
     return request.complete === true;
   }
 
-  function nearestInvisibleGhast(player) {
-    const location = player.getLocation();
-    let nearest = null;
-    let nearestDistance = GHAST_ATTACK_RANGE + 1;
+  /** The tile the player was on a tick ago; the one they are on now after a teleport or a jump farther than a step. */
+  function tileATickAgo(player) {
+    const now = player.getLocation();
+    const before = ghastVictimTile.get(player);
+    ghastVictimTile.set(player, now.clone());
+    return before && !player.needsPlacement && before.getZ() === now.getZ()
+      && Math.max(Math.abs(before.getX() - now.getX()), Math.abs(before.getY() - now.getY())) <= RUN_STEP ? before : now;
+  }
+
+  /** Any one of the ghasts in reach, not always the nearest (rsprox.com b63de824 t3455, t3658, 59a6ff70 t778). */
+  function attackingGhast(player, location) {
+    const near = [];
     for (const npc of player.getLocalNpcs?.() ?? []) {
       if (!INVISIBLE_GHAST_IDS.has(npc?.getId?.())) continue;
       if (visibleGhastFor(player, npc) || revealPending(player, npc)) continue;
       const at = npc.getLocation?.();
       if (!at || at.getZ() !== location.getZ()) continue;
       const distance = Math.max(Math.abs(at.getX() - location.getX()), Math.abs(at.getY() - location.getY()));
-      if (distance < nearestDistance) {
-        nearest = npc;
-        nearestDistance = distance;
-      }
+      if (distance <= GHAST_ATTACK_RANGE) near.push(npc);
     }
-    return nearest;
+    return near[Math.floor(Math.random() * near.length)] ?? null;
   }
 
   /** Food is what the cache gives an Eat action; potions and raw/inedible items stay put. */
@@ -618,7 +704,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * The first edible item in the pack rots, false with nothing to rot. A pie becomes its dish in
+   * The first edible item in the pack rots: its id before it rotted, false with nothing to rot. A pie becomes its dish in
    * its own slot and the rotten food goes in a free one (capture 285: slot 18 dish, 24 rotten);
    * other food turns into rotten food where it is (632).
    */
@@ -627,7 +713,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     const items = inventory.getItems?.() ?? [];
     for (const item of items) {
       if (!item || !isFoodItem(item.getId())) continue;
-      const dish = foodContainer(item.getId());
+      const itemId = item.getId();
+      const dish = foodContainer(itemId);
       if (item.getAmount() > 1) {
         inventory.deleteNumber(item.getId(), 1);
         if (dish !== null) inventory.adds(dish, 1);
@@ -640,7 +727,7 @@ module.exports = function registerNatureSpiritQuest(api) {
         item.setId(ROTTEN_FOOD_ITEM_ID);
         inventory.refreshItems();
       }
-      return true;
+      return itemId;
     }
     return false;
   }
@@ -654,63 +741,72 @@ module.exports = function registerNatureSpiritQuest(api) {
     sound(player, GHAST.attackSound);
   }
 
-  /** What Filliman's camp says as it turns the swamp away: its ghasts and its decay (rsprox 1638 tick 3313). */
+  /** What Filliman's camp says as it turns the swamp's decay away (rsprox 1638 tick 3313, rsprox.com bf485a95 t1801, e4757109 t1041). */
   function fillimanAura(player) {
     player.sendMessage("The aura of Fillimans camp protects you from the swamp.");
     player.performGraphic(new Graphic(DRUIDS_SHIELD_GRAPHIC, 30));
   }
 
-  /** `swamp-decay:protect` { player, protected }. */
+  /** `swamp-decay:protect` { player, protected }: his camp and the grotto under it (rsprox.com 246a7568 t4962, e4757109 t1650). */
   function campWardsDecay(request) {
-    if (request.protected || !ISLAND_BOUNDS.inside(request.player.getLocation())) return;
+    if (request.protected || !(ISLAND_BOUNDS.inside(request.player.getLocation()) || inGrotto(request.player))) return;
     fillimanAura(request.player);
     request.protected = true;
   }
 
   /**
-   * A ghast's attack: on Filliman's island his camp's aura turns it away (Wiki "Whilst inside the
-   * island"; capture 499); a filled druid pouch spends a charge to reveal the attacker instead
+   * A ghast's attack, on Filliman's island too when one drifts over to it (rsprox.com f2d78b67 t10406, t10462: his camp's
+   * aura turns the swamp's decay away, not them); a filled druid pouch spends a charge to reveal the attacker instead
    * (so no food is rotted and no damage is taken), else 7/10 miss, else rot one food item or hit
-   * 1-3 when there is none. Only a filled pouch reveals an attackable form. The Wiki gives the
-   * roll but neither the interval nor the exact retreat, so one player sees an attempt every
-   * 12-30 ticks. Once revealed, the visible form owns ordinary combat; its invisible source must
+   * 1-3 when there is none. Only a filled pouch reveals an attackable form. The next attempt
+   * comes 26 ticks after a miss, 52 after harm, 20 after a reveal and 50 after a kill; one that comes during a fight passes.
+   * Once revealed, the visible form owns ordinary combat; its invisible source must
    * not keep rotting food or applying a second attack alongside it. The Fire of Dehumidification
    * stops the attack before any of that (rsprox 226/01639). Temple Trekking ghasts use their own swing.
    */
   function ghastAttack(player, ghast) {
     const cycle = World.getProcessCycle();
-    ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY
-      + Math.floor(Math.random() * (GHAST_ATTACK_MAX_DELAY - GHAST_ATTACK_MIN_DELAY + 1)));
+    ghastNextAttack.set(player, cycle + GHAST_ATTACK_DELAY);
     const ward = { player, protected: false };
     api.emitCustomEvent("fire-of-dehumidification:protect", ward);
     if (ward.protected) return;
-    if (ISLAND_BOUNDS.inside(player.getLocation())) {
-      fillimanAura(player);
-      return;
-    }
+    if (CombatFactory.inCombat(player)) return;
+    const roll = Math.random();
     if (easyMorytaniaDiary(player) && Math.random() < GHAST_DIARY_IGNORE_CHANCE) return;
     // The filled pouch is the defence the Wiki documents: it spends a charge to reveal the
     // ghast, which costs neither food nor health. revealGhast() spends nothing when the
     // source is already visible to this player, so repeat attacks cannot burn charges.
-    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast)) return;
-    if (Math.random() < GHAST_MISS_CHANCE) {
+    if (held(player, DRUID_POUCH_FILLED_ITEM_ID) && revealGhast(player, ghast, true)) {
+      ghastNextAttack.set(player, cycle + GHAST_REVEAL_DELAY);
+      return;
+    }
+    if (roll < GHAST_MISS_CHANCE) {
       spam(player, GHAST.missMessage);
       ghastLunge(player, ghast, GHAST.missShout);
       return;
     }
     // Wiki (Morytania legs 4): worn, they completely block the attack that turns food rotten.
     if (wearsMorytaniaLegs4(player) && hasFood(player)) return;
-    if (rotFood(player)) {
+    ghastNextAttack.set(player, cycle + GHAST_HARM_DELAY);
+    const rotted = rotFood(player);
+    if (rotted) {
+      // Live (rsprox 237/01149 tick 2203) prints a task completed by this event before the attack message.
+      api.emitCustomEvent("nature-spirit:food-rotted", { player, itemId: rotted });
       player.sendMessage(GHAST.rotMessage);
       ghastLunge(player, ghast, GHAST.rotShout);
       sound(player, GHAST.rotSound);
       return;
     }
-    // Ours: no capture shows the foodless hit; the lunge without a shout.
-    ghastLunge(player, ghast, null);
-    player.getCombat().getHitQueue().addPendingDamage([
-      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED),
-    ]);
+    // rsprox 1635 t1731-1732, 1638 t1226-1227: the line and the lunge, then the wound and the player's cry a tick later.
+    spam(player, GHAST.drainMessage);
+    ghastLunge(player, ghast, GHAST.missShout);
+    later(player, 1, () => {
+      if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return;
+      sound(player, GHAST.hurtSounds[Math.floor(Math.random() * GHAST.hurtSounds.length)], 1, 20);
+      player.getCombat().getHitQueue().addPendingDamage([
+        new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
+      ]);
+    });
   }
 
   /**
@@ -743,56 +839,12 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return ["<str>I helped Filliman become a Nature Spirit.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    }
-    if (stage >= STAGE_FILLED_POUCH) {
-      const killed = stage >= STAGE_KILLED_GHAST_3 ? 3 : stage >= STAGE_KILLED_GHAST_2 ? 2 : stage >= STAGE_KILLED_GHAST_1 ? 1 : 0;
-      return [
-        `I have released ${killed} of the 3 Ghasts.`,
-        killed === 3
-          ? "Return to the <col=800000>Nature Spirit</col>."
-          : "Defeat Ghasts with charges from my druid pouch.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED_SICKLE) {
-      return [
-        "Use the blessed sickle to make swamp plants bloom,",
-        "then fill the <col=800000>druid pouch</col> with their produce.",
-      ];
-    }
-    if (stage >= STAGE_FULL_TRANSFORM) {
-      return ["Bring the Nature Spirit a <col=800000>silver sickle</col> to bless."];
-    }
-    if (stage >= STAGE_PERFORMED_RITUAL) {
-      return ["Enter the grotto and speak to Filliman to complete his transformation."];
-    }
-    if (stage >= STAGE_PICKED_FUNGI) {
-      return [
-        "Place the fungus on the nature stone and the used spell on",
-        "the spirit stone, then speak to Filliman on the faith stone.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED) {
-      return ["Pick <col=800000>Mort myre fungus</col> grown by the Bloom spell."];
-    }
-    if (stage >= STAGE_RECEIVED_SPELL) {
-      return ["Ask <col=800000>Drezel</col> to bless me, then cast Filliman's spell in the swamp."];
-    }
-    if (stage >= STAGE_GIVEN_JOURNAL) {
-      return ["Ask Filliman how I can help him become a nature spirit."];
-    }
-    if (stage >= STAGE_SHOWN_MIRROR) {
-      return ["Find Filliman's <col=800000>journal</col> in the grotto tree and give it to him."];
-    }
-    if (stage >= STAGE_ENTERED_SWAMP) {
-      return ["Wear an amulet of ghostspeak, find a mirror, and convince Filliman he is dead."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return ["Enter Mort Myre swamp and find <col=800000>Filliman Tarlock</col>."];
-    }
-    return ["I can start this quest by talking to <col=800000>Drezel</col> in the basement of the <col=800000>Paterdomus Temple</col>."];
+    return journalLines({
+      stage: questHandle.getStage(player),
+      fungus: Boolean(player.getAttribute(FUNGUS_OFFERING_ATTRIBUTE)),
+      spell: Boolean(player.getAttribute(SPELL_OFFERING_ATTRIBUTE)),
+      sickle: held(player, SILVER_SICKLE_ITEM_ID),
+    });
   }
 
   /** Capture 1474: the grotto becomes the altar of nature on plane 1, and the player is moved up with it. */
@@ -827,7 +879,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (stage >= STAGE_COMPLETE) {
       return "returning-to-filliman-s-grove-attempting-to-talk-to-him-again-before-he-disappears";
     }
-    if (stage >= STAGE_KILLED_GHAST_3) return "returning-to-filliman-s-grove";
+    if (stage >= STAGE_KILLED_GHAST_3) return RETURN_VARIANT;
     if (stage >= STAGE_BLESSED_SICKLE) return "entering-filliman-s-grove-subsequent-dialogue-with-filliman";
     if (stage >= STAGE_FULL_TRANSFORM) {
       return "entering-filliman-s-grove-talking-to-filliman-inside-his-grotto-again";
@@ -960,6 +1012,11 @@ module.exports = function registerNatureSpiritQuest(api) {
     const items = MESSAGE_BOX_ITEMS.get(stepId);
     if (items) event.box = { items };
     if (stepId === MESSAGE.APPARITION) event.box = { statement: true };
+    // Already on its stone: he hears about it instead (rsprox.com b63de824 t3506-3509, bf485a95 t2043-2051).
+    if (stepId === MESSAGE.FUNGUS_SHOWN && !held(player, MORT_MYRE_FUNGUS_ITEM_ID)) {
+      event.steps = [{ player: LINE.FUNGUS_TOLD }];
+      return;
+    }
     const stage = quest.getStage(player);
     if (stepId === MESSAGE.FOOD) {
       player.getInventory().adds(MEAT_PIE_ITEM_ID, 3);
@@ -1048,10 +1105,10 @@ module.exports = function registerNatureSpiritQuest(api) {
    */
   function ritualScene(player, filliman) {
     sound(player, SPIRIT_TRANSFORM_START_SOUND, 1, 30);
-    if (!ritualReady(player)) {
-      filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
-      return 2;
-    }
+    filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
+    if (!ritualReady(player)) return 2;
+    // The spell that works is cast twice (rsprox.com b63de824 t3526-3527).
+    later(player, 1, () => filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30)));
     const at = filliman?.getLocation?.() ?? new Location(FILLIMAN_CAMP.x, FILLIMAN_CAMP.y, FILLIMAN_CAMP.z);
     later(player, 2, () => {
       for (const from of RITUAL_STONE_TILES) star(tile(from, 0), at, null, 30, 130, 0, 192);
@@ -1074,7 +1131,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     later(player, 1, () => {
       const at = filliman?.getLocation?.() ?? new Location(GROTTO_SPIRIT_TILE.x, GROTTO_SPIRIT_TILE.y, 0);
       filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 5));
-      for (const [x, y, end] of TRANSFORM_STARS) star(new Location(x, y, 0), at, null, 30, end, 0, 128);
+      for (const from of TRANSFORM_STARS) star(tile(from, 0), at, null, 30, starEnd(from, at, SPIRIT_STAR_END), 0, 128);
       sound(player, SPIRIT_TRANSFORM_SOUND, 1, 30);
     });
     later(player, 2, () => {
@@ -1097,9 +1154,11 @@ module.exports = function registerNatureSpiritQuest(api) {
    * later, the sickle is blessed (75) on the next and the box shows six ticks after the continue.
    */
   function sickleScene(player, spirit) {
-    player.performGraphic(new Graphic(BLOOM_PLAYER_GRAPHIC, 90, 200));
+    const at = player.getLocation();
+    const bloomDelay = Math.max(...SICKLE_STARS.map(([, timedFrom]) => starEnd(timedFrom, at, SICKLE_BLOOM_DELAY)));
+    player.performGraphic(new Graphic(BLOOM_PLAYER_GRAPHIC, bloomDelay, 200));
     spirit?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
-    for (const [x, y, end] of SICKLE_STARS) star(new Location(x, y, 0), player.getLocation(), player, 30, end, 0, 168);
+    for (const [from, timedFrom] of SICKLE_STARS) star(tile(from, 0), at, player, 30, starEnd(timedFrom, at, SICKLE_STAR_END), 0, 168);
     sound(player, PRAYER_RECHARGE_SOUND, 1, 30);
     later(player, 1, () => player.performAnimation(new Animation(SICKLE_BLOOM_ANIMATION, 30)));
     later(player, 2, () => {
@@ -1110,14 +1169,14 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * Capture 1464-1482: the grotto becomes the altar. The spirit casts as his line closes, stars
    * fly at him two ticks on and burst a tick later, he casts again on the sixth tick and on the
-   * ninth the quest completes, the player stands on the finished grotto (plane 1) and the spirit
-   * greets them there.
+   * ninth the quest completes and the player stands on the finished grotto (plane 1). The spirit
+   * greets them there once they have closed the scroll.
    */
   function altarScene(player, spirit) {
-    const at = spirit?.getLocation?.() ?? new Location(GROTTO_RETURN_TILE.x, GROTTO_RETURN_TILE.y, 0);
+    const at = spirit?.getLocation?.() ?? new Location(GROTTO_SPIRIT_TILE.x, GROTTO_SPIRIT_TILE.y, 0);
     spirit?.performAnimation?.(new Animation(CAST_ANIMATION));
     later(player, 2, () => {
-      for (const [x, y, end] of ALTAR_STARS) star(new Location(x, y, 0), at, null, 30, end, 0, 168);
+      for (const [from, end] of ALTAR_STARS) star(tile(from, 0), at, null, 30, end ?? starEnd(from, at, SPIRIT_STAR_END), 0, 168);
       sound(player, SPIRIT_TRANSFORM_START_SOUND, 1, 30);
     });
     later(player, 3, () => {
@@ -1128,9 +1187,58 @@ module.exports = function registerNatureSpiritQuest(api) {
     });
     later(player, 6, () => spirit?.performAnimation?.(new Animation(CAST_ANIMATION)));
     later(player, 9, () => {
-      if (quest.getStage(player) >= STAGE_KILLED_GHAST_3 && !quest.isComplete(player)) quest.complete(player);
+      if (quest.getStage(player) < STAGE_KILLED_GHAST_3 || quest.isComplete(player)) return;
+      farewells.set(player, { played: false });
+      quest.complete(player);
       summonSpirit(player, NATURE_SPIRIT_NPC_ID, ALTAR_SPIRIT_TILE);
+      later(player, 1, () => awaitScrollClose(player));
     });
+  }
+
+  /** Players who have finished the quest and not yet continued the spirit's farewell: { played }. */
+  const farewells = new WeakMap();
+
+  /**
+   * "Welcome to my Altar to Nature!" comes a tick after the scroll closes (rsprox.com b63de824 t3855-3856), wherever the
+   * player is by then (d3035462 t532: after a teleport). One who died first, or left, doesn't hear it.
+   */
+  function awaitScrollClose(player) {
+    if (player.isRegistered?.() === false || died(player)) {
+      farewells.delete(player);
+      return;
+    }
+    if (player.getInterfaceId?.() === COMPLETION_SCROLL_GROUP || player.isTeleportingReturn?.() === true) {
+      later(player, 1, () => awaitScrollClose(player));
+      return;
+    }
+    const farewell = farewells.get(player);
+    if (!farewell) return;
+    farewell.played = true;
+    const spirit = spiritOf(player);
+    if (spirit) removeSpawn(player, spirit);
+    // Another talk already has the chatbox.
+    if (player.getDialogueManager().isActive() || MultiChatboxPrompt.getPending(player)) return;
+    const greeter = inGrotto(player) ? summonSpirit(player, NATURE_SPIRIT_NPC_ID, ALTAR_SPIRIT_TILE) : null;
+    startTranscript(api, player, NATURE_SPIRIT_NPC_ID, PAGE, RETURN_VARIANT,
+      (steps) => steps.filter((step) => String(step.npc ?? "").startsWith(LINE.ALTAR_WELCOME)), greeter);
+  }
+
+  /** The reward's level-ups come once the farewell is continued (rsprox.com b63de824 t3859). */
+  function holdLevelUps(request) {
+    const farewell = request?.player ? farewells.get(request.player) : undefined;
+    if (!farewell) return;
+    if (!farewell.played || request.player.getDialogueManager?.()?.isActive?.()) request.hold = true;
+    else farewells.delete(request.player);
+  }
+
+  /** Each line's recorded chat head (data/nature-spirit-chatheads.json); the lines no recording shows keep the default. */
+  function animateHead(event) {
+    const { playing, step, npcId } = event;
+    if (playing?.page !== PAGE || !step || event.expression !== undefined) return;
+    const heads = npcId === DREZEL_NPC_ID ? CHATHEADS.drezel : CHATHEADS.spirit;
+    event.expression = typeof step.player === "string"
+      ? CHATHEADS.variants[playing.variant]?.[step.player] ?? heads.player[step.player]
+      : heads.npc[step.npc ?? step.text];
   }
 
   /** `before`/`after`/`pauseTicks` on the lines live moves the quest on at (NpcDialogues' line event). */
@@ -1167,13 +1275,17 @@ module.exports = function registerNatureSpiritQuest(api) {
         }
       };
     }
-    // Capture 548-549: the journal goes and stage 30 comes with this line, after the leafing box.
+    // The journal goes and stage 30 comes as this line is continued (rsprox.com b63de824 t3212, bf485a95 t1752; capture 549).
     if (text.startsWith(LINE.COMING_BACK) && stage === STAGE_SHOWN_MIRROR) {
-      event.before = () => {
+      event.after = () => {
         if (quest.getStage(player) !== STAGE_SHOWN_MIRROR || !held(player, JOURNAL_ITEM_ID) || !wearingGhostspeak(player)) return;
         player.getInventory().deleteNumber(JOURNAL_ITEM_ID, 1);
         quest.setStage(player, STAGE_GIVEN_JOURNAL);
       };
+    }
+    if (text === LINE.FUNGUS_HELD && !held(player, MORT_MYRE_FUNGUS_ITEM_ID)) {
+      event.skip = true;
+      return;
     }
     if (text.startsWith(LINE.FUNGUS_WONDERFUL)) {
       event.after = () => {
@@ -1201,6 +1313,10 @@ module.exports = function registerNatureSpiritQuest(api) {
       event.pauseTicks = 9;
     }
     if (text.startsWith(LINE.ALTAR_WELCOME)) {
+      if (farewells.get(player)?.played !== true) {
+        event.skip = true; // The scroll comes first (awaitScrollClose).
+        return;
+      }
       event.speakerId = NATURE_SPIRIT_NPC_ID;
       // Capture 1485-1487: he is gone two ticks after his farewell.
       event.after = () => {
@@ -1365,7 +1481,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * The ritual offerings (capture 1005-1021): fungus on the nature stone (brown, west), a spell
    * on the spirit stone (grey, east). Each is the transcript's stone section: the line, and
-   * Filliman's approval. The faith stone (orange, south) takes neither; Filliman stands on it.
+   * Filliman's approval if he is there. The faith stone (orange, south) takes neither; Filliman stands on it.
    */
   function handleStoneOffering(event) {
     const { player, objectId, itemId } = event;
@@ -1382,10 +1498,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       if (player.getAttribute(FUNGUS_OFFERING_ATTRIBUTE)) {
         playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_DONE, filliman);
       } else if (itemId === MORT_MYRE_FUNGUS_ITEM_ID) {
-        player.getInventory().deleteNumber(MORT_MYRE_FUNGUS_ITEM_ID, 1);
-        player.setAttribute(FUNGUS_OFFERING_ATTRIBUTE, true);
-        player.performAnimation(new Animation(PICK_ANIMATION));
-        playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_FUNGUS, filliman);
+        layOffering(player, itemId, NATURE_STONE_TILE, FUNGUS_OFFERING_ATTRIBUTE, "talking-to-filliman-brown-stone", CONDITION.BROWN_FUNGUS);
       } else {
         playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_WRONG, filliman);
       }
@@ -1394,14 +1507,39 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (player.getAttribute(SPELL_OFFERING_ATTRIBUTE)) {
       playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone", CONDITION.GREY_DONE, filliman);
     } else if (itemId === USED_SPELL_ITEM_ID || itemId === DRUIDIC_SPELL_ITEM_ID) {
-      player.getInventory().deleteNumber(itemId, 1);
-      player.setAttribute(SPELL_OFFERING_ATTRIBUTE, true);
-      player.performAnimation(new Animation(PICK_ANIMATION));
-      playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone",
-        itemId === DRUIDIC_SPELL_ITEM_ID ? CONDITION.GREY_SPELL : CONDITION.GREY_USED_SPELL, filliman);
+      layOffering(player, itemId, SPIRIT_STONE_TILE, SPELL_OFFERING_ATTRIBUTE, "talking-to-filliman-grey-stone",
+        itemId === DRUIDIC_SPELL_ITEM_ID ? CONDITION.GREY_SPELL : CONDITION.GREY_USED_SPELL);
     } else {
       playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone", CONDITION.GREY_WRONG, filliman);
     }
+  }
+
+  /**
+   * The player bends down a tick after the click, and a tick later the item leaves the pack and lies on the stone for two ticks
+   * as the stone absorbs it (rsprox.com b63de824 t3488-3492, t3496-3500, bf485a95 t2030-2034, t2036-2040). Nothing is offered by
+   * one who steps away, dies or no longer carries it. Filliman approves only when he is there: both recordings have him gone.
+   */
+  function layOffering(player, itemId, stone, attribute, variant, conditionId) {
+    const stillThere = aboard(player);
+    later(player, 1, () => {
+      if (!stillThere() || !held(player, itemId)) return;
+      player.performAnimation(new Animation(PICK_ANIMATION));
+      later(player, 1, () => {
+        const stage = quest.getStage(player);
+        if (!stillThere() || !held(player, itemId) || player.getAttribute(attribute)
+          || stage < STAGE_PICKED_FUNGI || stage >= STAGE_PERFORMED_RITUAL) return;
+        player.getInventory().deleteNumber(itemId, 1);
+        player.setAttribute(attribute, true);
+        // Ours: no option on it, so what the stone took can't be taken back.
+        ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), new Location(...stone), player.getPrivateArea(),
+          { goesGlobal: false, despawnDelay: OFFERING_TICKS, enabledOps: 0 });
+        const filliman = spiritOf(player);
+        startTranscript(api, player, FILLIMAN_NPC_ID, PAGE, variant, (steps) => {
+          const offered = steps.find((step) => step.id === conditionId)?.steps ?? [];
+          return filliman ? offered : offered.filter((step) => step.type === "message");
+        }, filliman);
+      });
+    });
   }
 
   /** Searching a stone reads its symbol (the transcript's stone search section). */
@@ -1492,7 +1630,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     const { player } = event;
     if (quest.getStage(player) < STAGE_BLESSED_SICKLE) return;
     if (event.itemId === DRUID_POUCH_EMPTY_ITEM_ID) {
-      player.sendMessage("You have nothing left in your druid pouch!");
+      player.sendMessage(POUCH_EMPTY_MESSAGE);
       event.handled = true;
       return;
     }
@@ -1501,12 +1639,25 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (revealGhast(player, event.target)) nextPouch.set(player, World.getProcessCycle() + POUCH_DELAY_TICKS);
   }
 
-  /** Each revealed ghast that dies counts toward the three. */
-  function handleGhastDeath(event) {
+  /**
+   * A revealed ghast's death, all on the tick its animation starts (rsprox.com b63de824 t3721, t3757, t3801, d3035462 t136,
+   * t292, t438): the burst, its owner's 30 Prayer experience, during the quest and after it, and the count toward the three.
+   * Wiki (Ghast): no experience for one more than 3 tiles away.
+   */
+  function ghastDying(event) {
     const reveal = visibleGhasts.get(event.npc);
-    if (!reveal) return;
-    visibleGhasts.delete(event.npc);
-    const player = event.killer ?? reveal.owner;
+    const player = reveal?.owner;
+    if (!player || reveal.dying || player.isRegistered?.() === false) return;
+    reveal.dying = true;
+    ghastNextAttack.set(player, World.getProcessCycle() + GHAST_KILL_DELAY);
+    // A kill nobody is credited with (ring of recoil, Vengeance, poison) has no onNpcDeath.
+    later(player, (event.npc.getCurrentDefinition?.()?.getDeathTicks?.() ?? 2) + 2, () => {
+      visibleGhasts.delete(event.npc);
+    });
+    event.npc.performGraphic(new Graphic(GHAST.deathGraphic));
+    if (player.getLocation().isWithinDistance(event.npc.getLocation(), GHAST.prayerDistance)) {
+      player.getSkillManager().addExperience(Skill.PRAYER, GHAST.prayerExperience);
+    }
     const stage = quest.getStage(player);
     if (stage < STAGE_FILLED_POUCH || stage >= STAGE_KILLED_GHAST_3) return;
     const next = stage >= STAGE_KILLED_GHAST_2 ? STAGE_KILLED_GHAST_3 : stage >= STAGE_KILLED_GHAST_1 ? STAGE_KILLED_GHAST_2 : STAGE_KILLED_GHAST_1;
@@ -1516,6 +1667,11 @@ module.exports = function registerNatureSpiritQuest(api) {
         : next === STAGE_KILLED_GHAST_2 ? "That's two Ghasts, 1 more to kill."
         : "That's all three Ghasts!"
     );
+  }
+
+  /** The revealed form is gone: its source can be revealed again. */
+  function handleGhastDeath(event) {
+    visibleGhasts.delete(event.npc);
   }
 
   /**
@@ -1532,25 +1688,32 @@ module.exports = function registerNatureSpiritQuest(api) {
         api.emitCustomEvent("mort-myre:entered", { player });
       }
 
+      postLeave(mobile) {
+        if (!mobile?.isPlayer?.()) return;
+        ghastVictimTile.delete(mobile.getAsPlayer());
+      }
+
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
         if (player.getPrivateArea?.()) return;
+        api.emitCustomEvent("mort-myre:process", { player });
         checkSwampGateCrossing(player);
         leaveIsland(player);
+        const stood = tileATickAgo(player);
         const cycle = World.getProcessCycle();
         const next = ghastNextAttack.get(player);
         if (next === undefined) {
-          ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY);
+          ghastNextAttack.set(player, cycle + GHAST_FIRST_DELAY);
           return;
         }
         if (cycle < next) return;
-        const ghast = nearestInvisibleGhast(player);
+        const ghast = attackingGhast(player, stood);
         if (!ghast) return;
         ghastAttack(player, ghast);
       }
     }
-    return new MortMyreSwampArea([SWAMP_BOUNDS]);
+    return new MortMyreSwampArea(SWAMP_BOUNDS);
   }
 
   /** Capture 618-639: Filliman goes once his owner crosses back off the island. */
@@ -1578,7 +1741,8 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   /**
    * The swamp gate is the only legitimate way into Mort Myre ("or Filliman will
-   * not appear"): passing through it writes stage 10. Doors still swings the gate.
+   * not appear"): passing through it writes stage 10. Going in, its warning screen comes first
+   * (enterSwampGate); Doors swings the gate.
    * Wiki (Mort Myre Swamp): starting Nature Spirit first unlocks it; before that, opening it shows
    * the notice instead. Leaving is never stopped (a Mort'ton or Barrows teleport lands inside).
    */
@@ -1594,9 +1758,46 @@ module.exports = function registerNatureSpiritQuest(api) {
     // 237/01134.txt:300241/301999: every crossing has its line, whatever the quest stage.
     if (player.getLocation().getY() < SWAMP_GATE_PASSAGE.y) {
       player.sendMessage("You skip gladly out of murky Mort Myre.");
+      // Every recorded exit, and the Wiki: rsprox 1638 t1005, rsprox.com 59a6ff70 t1194, 7be30aa0 t7613, e4757109 t1160, f2d78b67 t10743.
+      player.getLocalNpcs?.().find((npc) => npc?.getId?.() === NpcIdentifiers.ULIZIUS)?.forceChat("Oh my! You're still alive!");
       return;
     }
-    if (!recordSwampEntry(player)) player.sendMessage(ENTER_SWAMP_MESSAGE);
+    request.handled = true;
+    const enter = () => enterSwampGate(player);
+    const warning = { player, warning: SWAMP_WARNING, proceed: enter, stayOut: () => {} };
+    api.emitCustomEvent("warning-screen:show", warning);
+    if (!warning.handled) enter(); // Warning screens off: straight through.
+  }
+
+  /**
+   * The warning's "Enter" is stage 10. The way in is over the east leaf's tile: from it the gate opens and the line comes on the
+   * same tick (rsprox.com bf485a95 t1491), from the west one the player steps across first and both come a tick later
+   * (b63de824 t3035-3036, t3365-3366, bf485a95 t1922-1923).
+   */
+  function enterSwampGate(player) {
+    if (player.isRegistered?.() === false || died(player)) return;
+    const at = player.getLocation();
+    if (at.getZ() !== 0 || at.getY() < SWAMP_GATE_PASSAGE.y
+      || Math.max(Math.abs(at.getX() - SWAMP_GATE_STAND.getX()), at.getY() - SWAMP_GATE_PASSAGE.y) > SWAMP_GATE_REACH) return;
+    recordSwampStage(player);
+    if (!at.equals(SWAMP_GATE_STAND)) {
+      const queue = player.getMovementQueue();
+      queue.reset();
+      queue.addSteps(SWAMP_GATE_STAND.clone());
+    }
+    openSwampGateOnArrival(player, SWAMP_GATE_REACH);
+  }
+
+  /** Opens it once the player stands on the east leaf's tile; one led elsewhere within `ticks` leaves it shut. */
+  function openSwampGateOnArrival(player, ticks) {
+    if (died(player)) return;
+    if (player.getLocation().equals(SWAMP_GATE_STAND)) openSwampGate(player);
+    else if (ticks > 0) later(player, 1, () => openSwampGateOnArrival(player, ticks - 1));
+  }
+
+  function openSwampGate(player) {
+    player.sendMessage(ENTER_SWAMP_MESSAGE);
+    api.emitCustomEvent("door:open", { player, object: new GameObject(SWAMP_GATE_EAST_ID, SWAMP_GATE_STAND.clone(), 0, 3), handled: false });
   }
 
   const ENTER_SWAMP_MESSAGE = "You walk into the gloomy atmosphere of Mort Myre.";
@@ -1604,12 +1805,11 @@ module.exports = function registerNatureSpiritQuest(api) {
   const SWAMP_GATE_NOTICE = "Mort Myre is a dangerous Ghast infested swamp. Do not enter if you value your life. "
     + "All persons wishing to enter must see Drezel.";
 
-  /** True when the quest step was recorded (and its line sent). */
-  function recordSwampEntry(player) {
+  /** True when the quest step was recorded. */
+  function recordSwampStage(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED || stage >= STAGE_ENTERED_SWAMP) return false;
     quest.setStage(player, STAGE_ENTERED_SWAMP);
-    player.sendMessage(ENTER_SWAMP_MESSAGE);
     ensureWashingBowl(player);
     return true;
   }
@@ -1629,7 +1829,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       && Math.max(Math.abs(at.getX() - previous.getX()), Math.abs(at.getY() - previous.getY())) <= 2
       && Math.min(previous.getX(), at.getX()) <= SWAMP_GATE_PASSAGE.maxX
       && Math.max(previous.getX(), at.getX()) >= SWAMP_GATE_PASSAGE.minX) {
-      recordSwampEntry(player);
+      if (recordSwampStage(player)) player.sendMessage(ENTER_SWAMP_MESSAGE);
     }
   }
 
@@ -1688,20 +1888,15 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * Searching the grotto water (capture 1068, 1459) calls Filliman to his tile: as Filliman to
-   * transform, as the Nature Spirit after, and to the water's edge once the ghasts are dead.
+   * Searching the grotto water (capture 1068, 1459) calls Filliman into the grotto: as Filliman to
+   * transform, as the Nature Spirit after.
    */
   function searchGrotto(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ENTERED_GROTTO || stage >= STAGE_COMPLETE) return false;
-    let spirit;
-    if (stage >= STAGE_KILLED_GHAST_3) {
-      spirit = summonSpirit(player, NATURE_SPIRIT_NPC_ID, GROTTO_RETURN_TILE);
-      sound(player, SPIRIT_TRANSFORM_SOUND);
-    } else {
-      spirit = summonSpirit(player, stage >= STAGE_FULL_TRANSFORM ? NATURE_SPIRIT_NPC_ID : FILLIMAN_NPC_ID, GROTTO_SPIRIT_TILE);
-    }
     const npcId = stage >= STAGE_FULL_TRANSFORM ? NATURE_SPIRIT_NPC_ID : FILLIMAN_NPC_ID;
+    const spirit = summonGrottoSpirit(player, npcId);
+    if (stage >= STAGE_KILLED_GHAST_3) sound(player, SPIRIT_TRANSFORM_SOUND);
     startTranscript(api, player, npcId, PAGE, fillimanVariant(stage, player), null, spirit);
     return true;
   }
@@ -1731,6 +1926,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       // rsprox 227/01846.txt ticks 4477-4478: the prepare line, then a tick later the crawl line and the move.
       player.sendMessage("You prepare to exit the Druid's grotto.");
       TaskManager.submit(new CountdownTask(player, 1, () => {
+        if (died(player)) return;
         const spirit = spiritOf(player);
         if (spirit) removeSpawn(player, spirit);
         player.sendMessage("You crawl back out of the grotto.");
@@ -1798,6 +1994,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     nextPouch.delete(player);
     swampGateApproach.delete(player);
     pendingReveals.delete(player);
+    farewells.delete(player);
     clearSpawns(player);
     for (const [npc, reveal] of [...visibleGhasts]) {
       if (reveal.owner !== player) continue;
@@ -1819,16 +2016,14 @@ module.exports = function registerNatureSpiritQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 2000, label: "Hitpoints" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 2000, label: "Defence" },
     ],
-    // The blessing already hands over the sickle; completion must not grant a
-    // second one. The scroll still shows it via scrollItemId.
+    // The blessing already hands over the sickle, so it is only shown: the scroll lists the points and experience alone
+    // (rsprox.com b63de824 t3851, d3035462 t500).
     scrollItemId: SILVER_SICKLE_BLESSED_ITEM_ID,
-    rewardItemLabel: "Silver sickle (b)",
-    otherRewards: [
-      "An altar of nature",
-      "Ability to fight Ghasts",
-      "Access to Mort Myre swamp produce",
-    ],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 
@@ -1840,8 +2035,11 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleSpiritLine);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUps);
   api.onCustomEvent("door:toggle", handleSwampGate);
   api.onCustomEvent("swamp-decay:protect", campWardsDecay);
+  api.onNpcDeathAnimation(ghastDying);
   api.onNpcDeath(handleGhastDeath);
   api.onItemOnNpc(handleMirrorOnFilliman);
   api.onItemOnNpc(handleJournalOnFilliman);

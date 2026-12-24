@@ -11,7 +11,7 @@ let core;
 const MAX_LEVEL = 99;
 /** OSRS resets daily limits at 00:00 UTC. */
 const DAILY_ATTRIBUTE = "skillcapes:daily";
-/** Ranging "Commune": the player has asked the cape not to gather metal items. */
+/** "Commune" on a Ranging or max cape or an Ava's device: the player has asked it not to gather metal items. */
 const JUNK_OFF_ATTRIBUTE = "skillcapes:accumulator-junk-off";
 /** Vorkath's head has been used on a Ranging or max cape: its ammo recovery and metal are mithril. */
 const VORKATH_UPGRADE_ATTRIBUTE = "skillcapes:vorkath-head-upgrade";

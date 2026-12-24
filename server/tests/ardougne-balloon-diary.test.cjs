@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -101,12 +102,13 @@ function playerFixture(t, { at = [2939, 3421], registered = true, privateArea = 
       adds: (_id, amount) => { carriedLogs += amount; },
       refreshItems() {},
     }),
-    getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0) }),
+    getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0), refreshItems() {} }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ startDialogues: (chain) => { player.lastChain = chain; } }),
   };
+  freeToAct(player);
   player.setRegistered = (value) => { registered = value; };
   player.setPrivateArea = (area) => { currentPrivateArea = area; };
   player.logs = () => carriedLogs;

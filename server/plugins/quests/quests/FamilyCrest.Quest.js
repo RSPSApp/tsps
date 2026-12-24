@@ -47,6 +47,7 @@ module.exports = function registerFamilyCrestQuest(api) {
   const STAGE_SPOKEN_JOHNATHON = 9;
   const STAGE_CURED_JOHNATHON = 10;
   const STAGE_COMPLETE = 11;
+  const CREST_DROP_DESPAWN_TICKS = 200;
 
   const START_HOOK = "quest:family-crest:start";
   /** "Congratulations! Quest complete!" in the-crest-reassembled-talking-to-dimintheis: done by the last line's `after`. */
@@ -472,12 +473,18 @@ module.exports = function registerFamilyCrestQuest(api) {
     request.extraOreId = ItemIdentifiers.GOLD_ORE;
   }
 
-  /** The canonical monster-drop table supplies Johnathon's piece, only when it is still needed. */
+  /**
+   * The canonical monster-drop table supplies Johnathon's piece, only when it is still needed. Live lays it down as the
+   * killer's for good, for 200 ticks (rsprox_transcripts/242/912170.txt tick 10369, 242/930066.txt tick 2897,
+   * 243/923999.txt tick 4296: obj_add_specific despawn=200, ownership=self, neverturnpublic=true).
+   */
   function filterChronozonDrops({ player, npcId, drops }) {
     if (npcId !== NpcIdentifiers.CHRONOZON || !player) return;
-    if (quest.getStage(player) === STAGE_CURED_JOHNATHON && !owns(player, JOHNATHON_CREST) && !owns(player, FAMILY_CREST)) return;
+    const needed = quest.getStage(player) === STAGE_CURED_JOHNATHON && !owns(player, JOHNATHON_CREST) && !owns(player, FAMILY_CREST);
     for (let index = drops.length - 1; index >= 0; index--) {
-      if (drops[index].itemId === JOHNATHON_CREST) drops.splice(index, 1);
+      if (drops[index].itemId !== JOHNATHON_CREST) continue;
+      if (needed) drops[index].ground = { ...drops[index].ground, goesGlobal: false, despawnDelay: CREST_DROP_DESPAWN_TICKS };
+      else drops.splice(index, 1);
     }
   }
 

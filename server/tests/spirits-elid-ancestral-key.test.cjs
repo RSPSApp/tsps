@@ -92,6 +92,7 @@ function setup(username = 'ancestral-key-test') {
     isPlayer: () => true,
     isRegistered: () => true,
     getHitpoints: () => 10,
+    busy: () => false,
     getSize: () => 1,
     getPacketSender: () => sender,
     getInventory: () => ({

@@ -88,6 +88,7 @@ by osrsreboxed-db#198.
 - The forest guard's idle time before he leaves (two 50-tick checks out of combat).
 - The naphtha takes the barrel's slot when the pack is full.
 - Arianwyn's chat closed early: she stays for Talk-to, and leaving the road ends the scene so coming back restarts it.
+- A death or teleport while Idris's challenge, the scouts' part or Arianwyn's line is pending (more than 15 tiles from the speaker; Arianwyn also off the road): the scene is dropped and starts again on coming back to the cave exit or the road. Ours: no recording or Wiki page covers it.
 - After Song of the Elves, the tent guard and the tent door keep their post-Regicide lines: rsprox.net 2972's are not
   in the dialogue data yet.
 - Which way through each uncaptured thicket is "in": counted from the cave exit over the map's walkable tiles.

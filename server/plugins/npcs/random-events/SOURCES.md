@@ -421,7 +421,21 @@ Not settled by any recording, so Wiki text or nothing is used:
 - Surprise Exam's pool holds only the 16 questions seen; live has more on the server.
 - Gravedigger coffin 7587's contents are by elimination, on 7588's layout.
 - Varrock and Seers' pillory cage tiles are inferred; all three recordings are Yanille.
-- Maze chests: no recording, so no dialogue text and no timer pause while one is open.
+- Maze chests: rsprox local 1000149 (rev 227) opens three. Each sends the objectbox (193) with
+  the item and "You've found some bolts!" (tick 1524), "...water runes!" (1573) and "...earth
+  runes!" (1595) in the tick the item is added and the chest turns 14988; no animation or sound.
+  The other seven lines are LostCity's (macro_event_maze.rs2), whose three captured ones match.
+  Wiki Maze/Chest (Maze): a full inventory banks the item (an Ultimate Ironman's, or one with
+  no bank room, drops under the player), and the potential drain doesn't count down while a
+  dialogue is held open (a walk click closes it, as live); a chest that takes the last 1% waits
+  for its box to close before the player goes home (Ours). A chest's 60-second re-close keeps
+  running, so holding the box lets it be looted again (Wiki Maze). No message is sent for a
+  banked item (Ours). In 1000149 the drain runs every 5 ticks (1516, 1521, 1526 ...): the box
+  held 1524-1526 doesn't move it, and the 1596 drop held by the 1595-1597 box lands at 1597
+  then 1602, so live fires a drop that falls due under a box when it closes; ours shifts the
+  schedule by the held ticks (at most a few ticks per box). The same three opens drop no 1%
+  outside the drain; the Wiki's 1% chest cost is kept. Not done: LostCity's "Awww, it's empty!" for Search on an
+  open chest and for a chest at 0% potential.
 
 Known differences from live, needing engine work:
 

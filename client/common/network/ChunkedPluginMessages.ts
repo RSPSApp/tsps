@@ -31,10 +31,21 @@ function decodeBase64(text: string): Uint8Array {
 }
 
 export function encodeChunkedPluginMessage(data: Record<string, unknown>): Record<string, unknown>[] {
+    const pending = preparePluginMessage(data);
+    return pending ? compressPluginMessage(pending) : [data];
+}
+
+export type PendingPluginMessage = { session: string; bytes: Uint8Array };
+
+/** Small messages go directly through the existing codec. Freeze larger ones at the tick boundary. */
+export function preparePluginMessage(data: Record<string, unknown>): PendingPluginMessage | undefined {
     if (!record(data) || !session(data.session)) throw new Error("Invalid plugin message session");
     const bytes = encoder.encode(JSON.stringify(data));
     if (bytes.length > MAX_CHUNKED_PLUGIN_BYTES) throw new Error("Plugin snapshot exceeds its byte limit");
-    if (bytes.length <= SINGLE_MESSAGE_BYTES) return [data];
+    return bytes.length <= SINGLE_MESSAGE_BYTES ? undefined : { bytes, session: data.session };
+}
+
+export function compressPluginMessage({ bytes, session }: PendingPluginMessage): Record<string, unknown>[] {
     const compressed = pako.deflate(bytes);
     if (compressed.length > MAX_COMPRESSED_PLUGIN_BYTES) throw new Error("Compressed plugin snapshot exceeds its byte limit");
     const payload = encodeBase64(compressed);
@@ -42,7 +53,7 @@ export function encodeChunkedPluginMessage(data: Record<string, unknown>): Recor
     if (total > MAX_PLUGIN_CHUNKS) throw new Error("Too many plugin message chunks");
     const id = crypto.randomUUID();
     return Array.from({ length: total }, (_, index) => ({
-        type: "chunk", protocol: 1, session: data.session, id, index, total,
+        type: "chunk", protocol: 1, session, id, index, total,
         encoding: "deflate-base64-json", payload: payload.slice(index * PLUGIN_CHUNK_PAYLOAD_CHARS, (index + 1) * PLUGIN_CHUNK_PAYLOAD_CHARS),
     }));
 }

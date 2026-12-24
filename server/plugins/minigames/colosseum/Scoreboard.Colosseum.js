@@ -101,6 +101,8 @@ function solDefeated(run) {
   const ticks = count(run.totalTicks);
   const best = count(player.getAttribute(ATTR.BEST));
   if (ticks && (!best || ticks < best)) player.setAttribute(ATTR.BEST, ticks);
+  // The latest kill's time is what varbit 9812 shows at the next entry (the best is 9811).
+  if (ticks) player.setAttribute(Shared.ATTR.LAST_KILL, ticks);
   const totals = records();
   totals.kills++;
   if (ticks && (!totals.bestTicks || ticks < totals.bestTicks)) totals.bestTicks = ticks;
@@ -198,6 +200,7 @@ module.exports = function registerColosseumScoreboard(api) {
   api.persistAttribute(ATTR.WAVES, 0);
   api.persistAttribute(ATTR.DEATHS, 0);
   api.persistAttribute(ATTR.BEST, 0);
+  api.persistAttribute(Shared.ATTR.LAST_KILL, 0);
   api.onObjectInteraction("Colosseum scoreboard", { View: viewStats, "View-stats": viewStats, "View-glory": viewGlory });
   api.onCustomEvent("interface:closed", closed);
 };

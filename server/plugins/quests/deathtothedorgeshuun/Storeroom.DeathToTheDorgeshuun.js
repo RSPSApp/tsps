@@ -327,8 +327,9 @@ module.exports = function attachStoreroom(api, { zone, snipeDone, wearingRobes }
   }
 
   /**
-   * The transcript's "Talking to a guard below the trapdoor". "Make me!" makes him attack when he can (older Wiki
-   * revisions). Ours: "What's down here?" ends the chat, as the transcript records no reply to it.
+   * The transcript's "Talking to a guard below the trapdoor" (npc-dialogues.json, Death to the Dorgeshuun,
+   * `the-power-of-the-tears-talking-to-a-guard-below-the-trapdoor`), word for word. "Make me!" makes him attack when he
+   * can (older Wiki revisions). Ours: "What's down here?" ends the chat, as the transcript records no reply to it.
    */
   function sendAway(player, npc, npcId) {
     const { DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue } = core;

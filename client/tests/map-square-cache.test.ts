@@ -19,6 +19,14 @@ assert.notEqual(cacheKey(info, input, "a"), cacheKey({ ...info, revision: 231 },
 assert.notEqual(cachePrefix(cacheKey(info, input, "a")), cachePrefix(cacheKey({ ...info, revision: 231 }, input, "a")));
 assert.equal(cacheKey(info, { ...input, minimapLevel: 0 }, "a"), cacheKey(info, { ...input, minimapLevel: 1 }, "a"),
     "geometry is reusable across planes; missing minimaps load independently");
+assert.notEqual(cacheKey(info, { ...input, weatherGround: true }, "a"), cacheKey(info, input, "a"),
+    "ordinary and weather ground builds cannot substitute for one another");
+assert.equal(new Set([false, true].flatMap(hdMaterials => [false, true].flatMap(weatherGround =>
+    [false, true].map(roofCutawayGeometry =>
+        cacheKey(info, { ...input, hdMaterials, weatherGround, roofCutawayGeometry }, "a"))))).size, 8,
+    "stock and 117 HD each need distinct weather and cutaway entries");
+assert.equal(cacheKey(info, { ...input, farOnly: true, weatherGround: true, roofCutawayGeometry: true }, "a"),
+    cacheKey(info, { ...input, farOnly: true }, "a"), "far-only squares share geometry across both plugin settings");
 
 const hdMaps = new MapManager<any>(4, () => {});
 hdMaps.update(3287.5, 3287.5, { getPosX: () => 3287.5, getPosZ: () => 3287.5 } as any,

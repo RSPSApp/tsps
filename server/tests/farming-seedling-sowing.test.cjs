@@ -88,3 +88,21 @@ test('watering a seedling sends the captured line in place, without an animation
         assert.equal(f.animations.length, 0, key);
     }
 });
+test('an empty can used on a seedling asks for a fill and leaves a full can alone (127 tick 15008, 912044 tick 164)', () => {
+    const f = prepare(), crop = Data.CROPS.get('YEW'), empty = Data.itemId('Watering can'), full = Data.itemId('Watering can(8)');
+    f.inventory.add(new core.Item(full), false).add(new core.Item(empty), false).add(new core.Item(crop.seedling), false);
+    use(f, empty, crop.seedling);
+    assert.deepEqual(f.lines, [{ type: 'game', text: 'You need to fill the watering can first.' }]);
+    assert.deepEqual([0, 1, 2].map(slot => f.inventory.forSlot(slot).getId()), [full, empty, crop.seedling]);
+});
+
+test('content may keep the seed sown in a plant pot (farming:sow-pot)', () => {
+    const { PluginManager: PM } = require('../dist/plugins/PluginManager');
+    PM.createApi('KeepSeed').onCustomEvent('farming:sow-pot', (event) => { event.keepSeed = true; });
+    const f = prepare(), crop = Data.CROPS.get('YEW');
+    f.inventory.add(new core.Item(Data.itemId('Gardening trowel')), false)
+        .add(new core.Item(crop.seed, 1), false).add(new core.Item(Data.itemId('Filled plant pot')), false);
+    use(f, crop.seed, Data.itemId('Filled plant pot'));
+    assert.equal(f.inventory.getAmount(crop.seedling), 1);
+    assert.equal(f.inventory.getAmount(crop.seed), 1);
+});

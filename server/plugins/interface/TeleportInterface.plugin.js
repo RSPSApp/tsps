@@ -154,6 +154,13 @@ function go(player, entry, tile) {
       return;
     }
   }
+  // Passed: until the teleport lands (or is stopped) the player counts as being there.
+  if (entry.admission === "entrana:check-items") {
+    const thisTeleport = player.getTeleportStarts() + 1;
+    pluginApi.emitCustomEvent("entrana:bound", {
+      player, stillGoing: () => player.isTeleportingReturn() && player.getTeleportStarts() === thisTeleport,
+    });
+  }
   // A destination's own plugin can prepare the arrival (Count Draynor's crypt instance).
   if (entry.arrival) pluginApi.emitCustomEvent(entry.arrival, { player });
   rememberTeleport(player, entry);
@@ -263,7 +270,7 @@ module.exports = {
     api.persistAttribute(FAVOURITES_ATTRIBUTE, []);
     api.persistAttribute(RECENT_ATTRIBUTE, []);
     api.persistAttribute(SKIP_WILDERNESS_WARNING_ATTRIBUTE, false);
-    api.registerCommand("teleports", openTeleports, undefined, "Browse teleport destinations (Ctrl+;, optional search text, or 'last')");
+    api.registerCommand("teleports", openTeleports, api.core.PlayerRights.NONE, "Browse teleport destinations (Ctrl+;, optional search text, or 'last')");
     api.onCustomEvent("teleports:open", openTeleports);
     api.onInterfaceActionButton(TAB_UIDS, clickTab);
     api.onInterfaceActionButton(ROW_UIDS, clickRow);

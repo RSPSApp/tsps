@@ -1,6 +1,6 @@
 # Stronghold of Security
 
-The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`. Its data is `server/plugins/areas/data/stronghold-of-security.json`: the floors, their objects, rewards and destinations, the 33 security questions, and the boots.
+The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`. Its data is `server/plugins/areas/data/stronghold-of-security.json`: the floors, their objects, rewards and destinations, the first door's greeting, the 35 security questions, and the boots.
 
 ## Sources
 
@@ -11,11 +11,12 @@ The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`
   - floor 3's chest;
   - floor 4's doors, Solztun and the Cradle of Life;
   - the bone chain back up.
-- **The Wiki:** the questions table, the reward coins, the portals' combat levels, and the pages cited below.
+- **The Wiki:** the doors' transcripts, the reward coins, the portals' combat levels, and the pages cited below.
+- **16 rsprox.com recordings** (revisions 241 to 243) of the first door and the ones after it: 0da9d509c88d40948ac629dc13dc8a11, 0ea7b406752546fab4f0c2f99642d5c5, 1eb8dbe037c64e95a68d1482e0f8b481, 3191da8428044e688cba2c652e1a1eee, 31b5201745d344518e43a4da6f986b56, 3c9ff5b0379d4e4cb0a5fa1a25f7e11a, 462a42babb7345ccb7c42a952aa8348f, 572f7d5dead94899a8981174009ee807, 5cf2495e74c0457eb4f75c17825d697f, 6b4ba7da5cbf4984b3fd6b3672eae4cd, 74938f9aaa0948ed964b0af3a92708aa, b5de517606464f2cb1a19334be0d92d6, c05ffc94f3a34b7ca9eaeff042f5feac, cc7613ae157e49439c48f565a249da63, ec7dc2f30f5041d5b16e03df7ede884e and ff298b272aa3422bacb43862f3a02bec.
 - **The cache's map:** the positions the run didn't visit.
 - **Others:** cited where used below.
 
-Where the capture showed a question or response, its wording replaces the Wiki's, fixing typos such as "muse make sure" and "authentiation".
+The questions, their options in the order shown, and the responses are the Wiki's Transcript:Gate of War, Rickety door, Oozing barrier and Portal of Death (revisions 15407387, 15407390, 15407394 and 15407396), which all have the same 35. The 39 door speeches in the rsprox.com recordings have exactly those words, page breaks included (`server/tests/fixtures/stronghold-gate-of-war-boxes.json`). One full stop is ours: the transcripts leave it off "Incorrect! Well done for declining to offer but make sure to report players asking for your account details.", and the Wiki's Doors table has it.
 
 ## The doors
 
@@ -23,27 +24,47 @@ The doors are Gate of War, Rickety door, Oozing barrier and Portal of Death. The
 
 | Moving | Question? |
 | --- | --- |
-| Into the gap | No |
-| Out of the gap | Yes, unless the door is the one you last answered |
+| Into the gap | No, but the first door greets (below) |
+| Out of the gap | On each click, about 7 times in 10; otherwise you pass freely |
+| Anywhere, in a league, Grid Master or on a Deadman world | No |
 | Anywhere, once all four rewards are claimed (Wiki) | No |
 
-**Any answer passes.** The door gives that answer's response, and on its continue, opens. The capture shows this for a wrong answer.
+**The free pass is an estimate.** The Wiki's Stronghold of Security page (revision 15431281) says in its Trivia: "These doors also have a chance to not prompt such questions." It gives no number. In recordings of ordinary worlds, by players who had not finished the Stronghold, 38 of 123 clicks on the way out passed without a question: 31%, with a 95% range of 23-40%. Here it is 30%. Each click rolls again, also at a door that has just asked. None of the 78 recorded ways into a gap asked, and neither did any of the 88 ways out in leagues and Grid Master. On a Deadman world the doors never ask either (the Wiki's Changes, 27 November 2024, for special worlds); no recording of them there was looked for. Count Check's offer is unchanged.
 
-**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Gate of War", "Rickety Door" or "Portal of Death", as captured (the Gate of War in rsprox 1723). Floor 3 uses its NPC's name, not captured. The lines are "To pass you must answer me this: …", then the options, then the response.
+**Any answer passes.** The door gives that answer's response, and on its continue, opens. Two recorded wrong answers passed (rsprox 900071, tick 2580; 911348, tick 990); one was followed by a new question (911348, tick 982). The Wiki's transcripts have every wrong answer lead on to another question, the two recorded ones included, so when that happens is not known. No rsprox.com recording has a wrong answer: each of the 51 wrong responses was searched for there on 24 December 2026.
+
+**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Gate of War", "Rickety Door", "Oozing Barrier" or "Portal of Death", as captured (the Gate of War in rsprox 1723, the Oozing Barrier in rsprox 911377). The lines are "To pass you must answer me this: …", then the options, then the response. A speech of more than four lines takes a second box, broken as live breaks it: "… internet provider etc. How should you", then "react?" (rsprox.com, 5cf2495e74c0457eb4f75c17825d697f, ticks 745-746).
 
 **Passing a door:**
 
 | Tick | What happens |
 | --- | --- |
-| The click | `busy` = 1, animation 4282 and sound 2858 |
+| The click, or two ticks after the last step of the walk there | `busy` = 1, animation 4282 and sound 2858 |
 | +1 | The player moves through the wall to the next tile |
 | +2 | `busy` = 0 and animation 4283 |
 
-After a question, the move comes on the response's continue.
+A question opens on that same first tick. After it, the table starts again from the response's continue: the animation then, the move a tick later (rsprox 911377, ticks 2722-2732).
+
+**The first door's greeting:** the first Gate of War (19206 and 19207, at 1858,5238 and 1859,5238) greets everyone who goes in through it, each time: "Greetings Adventurer. This place is kept safe by the spirits within the doors. …" and "Please pass through and begin your adventure, beware of the various monsters that dwell within." The first time ever, the player then says "Oh my! I just got sucked through that door... what a weird feeling! …". A click on the door or the floor in the tick before that line does not close it (rsprox 3275: the next door clicked for tick 377, on which the line opens and stays; the click for tick 378 closes it).
+
+- All 18 ways in through it on rsprox.com start with the greeting, in 16 recordings: on later visits (0da9d509c88d40948ac629dc13dc8a11, ticks 316 and 1710) and with the first two floors' rewards claimed (b5de517606464f2cb1a19334be0d92d6, tick 3054, `sos_emote` varbits 2309 and 2310 on at login) too. So do the three on rsprox.net, in leagues and Grid Master (1723, tick 9506; 1844, tick 6978; 3275, tick 373).
+- The player's own line follows in six of them, never twice in one recording (5cf2495e74c0457eb4f75c17825d697f, tick 722; 6b4ba7da5cbf4984b3fd6b3672eae4cd, tick 16305, but not on the same player's return at tick 19023; rsprox 1723, tick 9512).
+- The pull is one tick shorter than at the other doors:
+
+| Tick | What happens |
+| --- | --- |
+| The greeting's last continue | `busy` = 1, animation 4282 and sound 2858 |
+| +1 | The player is through, with animation 4283; `busy` = 0, unless it is the first time |
+| +2, the first time | The player's line (chathead animation 574) |
+
+- Ours: a player who has finished the Stronghold is greeted like everyone else, since no recording has one at the first door. On a Deadman world the door greets as it does in leagues, which got the same change (the Wiki's Changes, 27 November 2024). A character who had claimed a reward before this was recorded counts as having been through. Live sets `busy` as soon as a door speaks and, the first time, clears it when the player's line is continued; here it is on only while the door pulls the player through.
+
+**Double doors:** where a door is two leaves side by side, a leaf can also be opened from in front of the other one. The player lands behind the leaf they clicked: from 2137,5263 to 2138,5262 (rsprox 339, ticks 1150-1151), and the same on floors 2 and 4 (rsprox 1844, ticks 7767-7768; rsprox 1768, ticks 726-727).
 
 ## Getting around
 
 - **The entrance** (20790, Barbarian Village): a move to 1859,5243, then "You squeeze through the hole and find a ladder a few feet down leading into the Stronghold of Security."
+- **Count Check's teleport** (`CountCheck.StrongholdOfSecurity.js`): in a league or Grid Master he offers one trip to the entrance (3081,3421) to a player who has never been inside: the standard teleport on the click, the arrival three ticks later with `sos_teleported_by_count` (varbit 5371) set (rsprox 234/03275 ticks 361-364, 227/910391 ticks 4737-4740). On a main game world he answers "No!" (Wiki, since 3 November 2026). A character who went inside before this was recorded, and claimed no reward, can still take the trip once.
 - **Down** (Ladder 20785, Ladder 19004, Dripping vine 23706):
   1. the warning (579, "Are you sure you want to climb down?"); `cws_warning_4` (varbit 3854) counts up each time it's shown;
   2. on "Yes": animation 828;
@@ -147,8 +168,7 @@ Floor 1 (the Vault of War) is multi-combat, and floors 2-4 are single-combat: a 
 - **Solztun's `sos_brother_found` varbit (5639).** His transcript dialogue plays as for any NPC.
 - **The ladder warning's exact varbit meaning:** the capture shows it counting up. The "don't ask" choice is kept server-side.
 - **Messages not captured:** the Cradle when you have no inventory space, the line when reclaiming boots (written without the emote part), and floor 4's portal refusal.
-- **The first door's greeting:** live greets a player at the first Gate of War on their first pass with two door lines ("Greetings Adventurer. This place is kept safe by the spirits within the doors. …" and "Please pass through and begin your adventure, beware of the various monsters that dwell within."), then the player's "Oh my! I just got sucked through that door... what a weird feeling! …" (rsprox 1723 ticks 9506-9512, and 3275 ticks 373-377; Wiki, Transcript:Gate of War, revision 15407387). Here the player passes without it.
-- **The door questions' main-world flow:** the Wiki's door transcripts (Transcript:Gate of War, Rickety door, Oozing barrier and Portal of Death, revisions 15407387, 15407390, 15407394 and 15407396) have a wrong answer lead on to another random question, with only a correct one passing, two random tips (a rumble and screen shake, then a line on Jagex Accounts or on two-factor authentication), and 35 questions, among them "Who is it okay to share my account with?" and "How do I set up two-factor authentication for my Old School RuneScape account?". This module follows the full-run capture, where any answer passes after its response, and has 33 questions. The other questions' wording follows the Wiki's Doors table; the transcripts have some of it corrected (for example "verified" for "varified").
-- **Arrival timing:** counted from the arrival, the doors, the portals, the entrance and the ladders down act a tick earlier than in rsprox 1723 and 3211, which show the arrive delay the ropes and the Bone Chain follow (above).
+- **A wrong answer leading on to another question, and the doors' two tips:** in the Wiki's door transcripts a wrong answer leads on to another random question, and now and then a door gives a tip before its question: a rumble, the screen shakes, and it says "Why not upgrade to a Jagex Account for the latest two-factor authentication options?" or "Don't forget to set up two-factor authentication options for your account!". For the wrong answer see The doors. The tips are in no recording on rsprox.net or rsprox.com, so neither how often they come nor the shake is known.
+- **Arrival timing:** counted from the arrival, the portals, the entrance and the ladders down act a tick earlier than in rsprox 1723 and 3211, which show the arrive delay the ropes and the Bone Chain follow (above).
 - **Floor 4's skeletons** (2520-2526) hit at most 1: the NPC data has no max hit for them, and the Wiki only gives "max hit = 10?" (Skeleton (Stronghold of Security), revision 15215935).
 - **The Notice** (`sos_thankplayers`, 7054, at 2349,5211) does nothing on Read. Live opens a scroll (221) headed "Thanks to the following who made an offering:" with a list of names (rsprox 3211, ticks 643-656).

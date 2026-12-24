@@ -15,6 +15,7 @@
  */
 const Common = require("./Common.DuelArena");
 const Dragonfire = require("../../combat/DragonfireProtection");
+const { afflictionOf, restoreAffliction } = require("../belongings/Affliction.Belongings");
 
 const COMBAT_SKILLS = ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC"];
 const INVENTORY_SIZE = 28;
@@ -60,12 +61,9 @@ function characterAttributes(player) {
   return Object.fromEntries(characterKeys().map((key) => [key, player.getAttribute(key)]));
 }
 
-/** The player's own poison or venom (its damage and venom's last hit), or null when they have none. */
-function afflictionOf(player) {
-  const poison = player.getPoisonDamage();
-  if (!(poison > 0)) return null;
-  const venomed = player.isVenomed();
-  return { poison, venomed, lastVenom: venomed ? player.getLastVenomDamage() : undefined };
+/** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
+function closeWindows(player) {
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
 }
 
 /**
@@ -74,6 +72,7 @@ function afflictionOf(player) {
  */
 function save(player, exit, affliction = afflictionOf(player)) {
   if (stashed(player)) return false;
+  closeWindows(player);
   // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
   // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
   Common.core.Spell.endSpellbookSwap(player);
@@ -145,17 +144,6 @@ function restoreTimers(player, timers) {
   if (timers.poison) combat.getPoisonClock().restore(timers.poison);
 }
 
-/**
- * Whatever the fight left goes, and the player's own poison or venom comes back as it was, ticking again: its task
- * stopped once the fight start cleared it, and a new poisoning does not submit one while the player is poisoned.
- */
-function restoreAffliction(player, affliction) {
-  player.setPoisonDamage(affliction?.poison ?? 0);
-  player.setVenomed(affliction?.venomed === true);
-  if (affliction?.venomed) player.setLastVenomDamage(affliction.lastVenom);
-  Common.core.CombatPoisonEffect.resume(player);
-}
-
 function itemOf([id, amount, meta]) {
   return new Common.core.Item(id, amount, meta ? { ...meta } : null);
 }
@@ -171,6 +159,9 @@ function restore(player) {
   const stash = stashed(player);
   if (!stash) return false;
   stashes.delete(player);
+  // Emptied first: what an open window still holds is the fight's, and goes with the rest of its items.
+  clear(player);
+  closeWindows(player);
   const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = Common.core;
   fill(player.getInventory(), stash.inventory);
   fill(player.getEquipment(), stash.equipment);
@@ -192,7 +183,7 @@ function restore(player) {
   for (const [key, value] of Object.entries(stash.attributes)) player.setAttribute(key, value);
   player.setHasVengeance(false);
   restoreTimers(player, stash.timers);
-  restoreAffliction(player, stash.affliction);
+  restoreAffliction(Common.core, player, stash.affliction);
   player.getCombat().setAutocastSpell(stash.autocast);
   player.getCombat().setAutocastDefensive(stash.autocastDefensive === true);
   WeaponInterfaceManager.assign(player);
@@ -250,7 +241,13 @@ function snapshot({ player, save: playerSave }) {
   playerSave.attributes = attributes;
 }
 
+/** The Grand Exchange stays shut while the player's own character is put aside. */
+function exchangeEntry(event) {
+  if (stashed(event.player)) event.allow = false;
+}
+
 function attachStash(api) {
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
   api.onCustomEvent("persistence:snapshot", snapshot);
 }
 

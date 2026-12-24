@@ -234,7 +234,39 @@ test('clicks on six different ticks free the player while the boss keeps attacki
   assert.equal(worldInput(f, walk), false);
 });
 
-test('retail break-free line', { skip: 'Mechanics-only scope retains the existing break-free text' }, () => {});
+test('farming vines keep the existing entangle and break-free lines (the Farming Guild text is unrecorded)', t => {
+  const farm = fixture(t, 0);
+  const { launch } = throughFirstVines(farm);
+  tick(launch + 4 - farm.now());
+  const walk = { type: 'move', worldX: 1245, worldY: 10085 };
+  for (let turn = 1; turn <= 6; turn++) { tick(); worldInput(farm, walk); }
+  assert.equal(blocked(farm), false);
+  assert.deepEqual(farm.messages.filter(([, text]) => text.includes('entangles')).map(([, text]) => text), [ENTANGLE]);
+  assert.deepEqual(farm.messages.filter(([, text]) => text.includes('break free')).map(([, text]) => text),
+    ['You break free of the vines.']);
+});
+
+test('quest Hespori vines use the recorded entangle and break-free lines', t => {
+  const f = fixture(t, 0);
+  const area = new core.PrivateArea([new core.Boundary(1216, 1279, 10048, 10111, 0)]);
+  area.enter(f.player);
+  Hespori.challengeHespori({ player: f.player, location: patch, area, handled: false });
+  let launch;
+  for (let elapsed = 1; elapsed <= 60 && launch === undefined; elapsed++) {
+    tick();
+    launch = f.projectiles.find(([, shot]) => shot[0] === 1642)?.[0];
+  }
+  assert.ok(launch, 'forced roll throws vines by the tenth attack');
+  tick(launch + 4 - f.now());
+  assert.equal(blocked(f), true);
+  assert.deepEqual(f.messages.filter(([, text]) => text.includes('entangles')).map(([, text]) => text),
+    ['<col=ef1020>The hespori entangles you in some vines!</col>']);
+  const walk = { type: 'move', worldX: 1245, worldY: 10085 };
+  for (let turn = 1; turn <= 6; turn++) { tick(); worldInput(f, walk); }
+  assert.equal(blocked(f), false);
+  assert.deepEqual(f.messages.filter(([, text]) => text.includes('break free')).map(([, text]) => text),
+    ['<col=06600c>You manage to break free of the vines!</col>']);
+});
 
 test('uncleared vines release and damage the player exactly ten ticks after landing', t => {
   const f = fixture(t, 0);

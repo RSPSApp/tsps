@@ -17,6 +17,7 @@ const Veins = require("./motherlode/Veins.MotherlodeMine");
 const Machine = require("./motherlode/Machine.MotherlodeMine");
 const Rockfalls = require("./motherlode/Rockfalls.MotherlodeMine");
 const Crates = require("./motherlode/Crates.MotherlodeMine");
+const { died } = require("../world/Landing");
 
 /** The mine's map square, where the HUD shows. */
 const MINE_ZONE = { ...Mine.MINE, levels: [Mine.MINE.z] };
@@ -38,6 +39,8 @@ const MINING_GUILD_LEVEL = 60;
 
 /** The ladder to the upper level, at its foot and its top (multilocs on varbit 2086). */
 const LADDER_BOTTOM = 19044;
+const PERCY = 6562; // motherlode_percy
+const PERCY_LADDER_HEAD = 556; // chatquiz3
 const LADDER_TOP = 19045;
 const LADDER_UP = { to: [3755, 5675], animation: 828 };
 const LADDER_DOWN = { to: [3755, 5672], animation: 827 };
@@ -70,8 +73,11 @@ function leaveMine({ player }) {
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
+let core;
+
 /** Moves the player within the mine, keeping the ladders right for their level. */
 function moveTo(player, [x, y]) {
+  if (died(player)) return;
   player.moveTo(new Location(x, y, 0));
   player.getPacketSender().sendVarbit(Mine.VARBIT_UPPER_LEVEL, Mine.isUpperLevel(x, y) ? 1 : 0);
 }
@@ -95,7 +101,12 @@ function climb({ player, objectId }) {
   if (objectId !== LADDER_BOTTOM && objectId !== LADDER_TOP) return false;
   const up = objectId === LADDER_BOTTOM;
   if (up && !Mine.stateOf(player).upperLevel) {
-    player.sendMessage("You need to pay Prospector Percy to access the upper level of the mine.");
+    // Percy answers from where he stands (rsprox 3e1b1cf9 t5670, rev 242; 88ddc26a t9039, rev 241).
+    const { DialogueChainBuilder, NpcDialogue, EndDialogue } = core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new NpcDialogue(0, PERCY, "Ye wants to go up there, eh? Gimme 100 golden<br>nuggets first. Then ye can go up as many times as ye<br>pleases - I won't charge ye again.", undefined, PERCY_LADDER_HEAD),
+      new EndDialogue(1),
+    ));
     return;
   }
   const ladder = up ? LADDER_UP : LADDER_DOWN;
@@ -219,9 +230,11 @@ module.exports = {
   members: true,
   _test: { tick, start, crawl, climb, percyCondition, percyPays, enterMine, refuseBanking, UNBANKABLE_TEXT },
   register(api) {
+    core = api.core;
     Machine.init(api);
     Crates.init(api);
     Veins.init(api);
+    Rockfalls.init(api);
     api.persistAttribute(Mine.STATE_ATTRIBUTE, { sack: {}, machine: [], held: [] });
     api.onServerStartup(start);
     api.onPlayerLogin(login);

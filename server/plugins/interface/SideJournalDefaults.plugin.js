@@ -1,4 +1,5 @@
 const attachSummary = require("./sidejournaldefaults/Summary.SideJournalDefaults");
+const SideTabOptions = require("./SideTabOptions");
 
 // Mirrors constants from client/common/ui/sideJournal.ts and
 // client/common/ui/accountSummary.ts. These can't be imported directly
@@ -31,8 +32,8 @@ const SIDE_JOURNAL_DIARY_ICON_UID = (SIDE_JOURNAL_GROUP_ID << 16) | 18;
 const ACHIEVEMENT_DIARY_TASKBOX_UID = (INTERFACE_ACHIEVEMENT_DIARY_ID << 16) | 2;
 const ACHIEVEMENT_DIARY_COUNT = 12;
 
-const ROOT_INTERFACE_ID = 161;
-const QUEST_TAB_ICON_UID = (ROOT_INTERFACE_ID << 16) | 61;
+/** The journal's side tab: its stone's Character Summary, Quest List and Achievement Diaries open their page. */
+const JOURNAL_SIDE_TAB = 2;
 const OP_CHARACTER_SUMMARY = 2;
 const OP_QUEST_LIST = 3;
 const OP_ACHIEVEMENT_DIARIES = 4;
@@ -209,6 +210,7 @@ function journalTabClicked({ player, buttonId }) {
 function journalMenuClicked({ player, opId }) {
   const tabIndex = [OP_CHARACTER_SUMMARY, OP_QUEST_LIST, OP_ACHIEVEMENT_DIARIES].indexOf(opId);
   if (tabIndex < 0) return false;
+  SideTabOptions.bringForward(player, JOURNAL_SIDE_TAB);
   mountSideJournalContent(player, DEFAULT_CONTENT_GROUP_BY_TAB[tabIndex], tabIndex);
   return true;
 }
@@ -253,7 +255,7 @@ module.exports = {
     api.onPlayerLogout(stopPlayTime);
 
     api.onInterfaceActionButton(JOURNAL_TAB_BUTTONS, journalTabClicked);
-    api.onInterfaceActionButton(QUEST_TAB_ICON_UID, journalMenuClicked);
+    api.onInterfaceActionButton(SideTabOptions.stones(JOURNAL_SIDE_TAB), journalMenuClicked);
     api.onInterfaceActionButton(ACCOUNT_SUMMARY_ENTRY_LIST_UID, nativeSummaryClicked);
 
     api.log("registered");

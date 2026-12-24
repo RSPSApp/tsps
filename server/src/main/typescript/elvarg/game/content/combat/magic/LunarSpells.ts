@@ -222,9 +222,15 @@ const teleport = (name: string, experience: number, x: number, y: number, z = 0)
     new LunarTeleport(name, { experience, destination: new Location(x, y, z) });
 const spell = (name: string, experience: number, cast?: CastVisuals) => new LunarSpell(name, { experience, cast });
 
+/** The place a Tele Group spell's window names: the spell's own words. The Ice Plateau's says where it is (ours). */
+const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ? "Ice Plateau (deep Wilderness)"
+    : name.replace("tele group ", "").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
 /** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
+    /** What the item spells work on, and the spells Dream Mentor teaches: read by the skill catalogue (scripts/player-sdk-spells.cjs). */
+    public static readonly MATERIALS = { PIES, WATER_CONTAINERS, UNSTRUNG, PLANKS, HUNTER_KIT, DREAM_MENTOR_SPELLS };
     /** Spells cast straight from the spellbook (op 1, Cast). */
     private static readonly SELF = new Map<string, LunarSpell>([
         ["vengeance", spell("vengeance", 112)],
@@ -294,7 +300,7 @@ export class LunarSpells {
         }));
     }
 
-    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4). */
+    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4, NPC Contact's 2 and 3). */
     public static handleSelf(player: Player, name: string | undefined, option = 1): boolean {
         let key = name?.trim().toLowerCase() ?? "";
         if (key === "npc contact") key = "astral contact";
@@ -316,23 +322,39 @@ export class LunarSpells {
             case "humidify": return this.castHumidify(player, spell);
             case "hunter kit": return this.castHunterKit(player, spell);
             case "magic imbue": return this.castMagicImbue(player, spell);
-            case "astral contact": return this.castNpcContact(player, spell);
+            case "astral contact": return this.castNpcContact(player, spell, option);
             case "string jewellery": return this.castStringJewellery(player, spell);
         }
         return false;
     }
 
+    /**
+     * The caster goes at once. Everyone within a tile who accepts aid is asked in a window whether they wish to be
+     * teleported, and goes on their own Accept (Wiki, Tele Group Moonclan and the other Tele Group pages):
+     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows. One with nobody to
+     * answer a window ("player:can-answer") isn't asked.
+     */
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
+        if (this.singleWayByRule(player)) return true;
         if (!TeleportHandler.checkReqs(player, spell.teleport.destination) || !spell.castable(player)) return true;
         TeleportHandler.confirm(player, spell.teleport.destination, () => spell.cast(player, () => {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {
-                // A passenger is asked too (the boat-at-sea warning) before they go.
-                if (TeleportHandler.checkReqs(target, spell.teleport.destination)) {
-                    TeleportHandler.confirm(target, spell.teleport.destination,
-                        () => TeleportHandler.teleport(target, spell.teleport.destination, TeleportType.LUNAR, false));
-                }
+                const query = { player: target, canAnswer: true };
+                PluginManager.emitCustomEvent("player:can-answer", query);
+                if (!query.canAnswer || target.busy() || this.singleWayByRule(target)) return;
+                PluginManager.emitCustomEvent("teleport:offer", {
+                    caster: player,
+                    target,
+                    place: groupTeleportPlace(spell.name),
+                    accept: () => {
+                        if (this.singleWayByRule(target) || !TeleportHandler.checkReqs(target, spell.teleport.destination)) return;
+                        // The boat-at-sea warning comes after their yes.
+                        TeleportHandler.confirm(target, spell.teleport.destination,
+                            () => TeleportHandler.teleport(target, spell.teleport.destination, TeleportType.LUNAR, false));
+                    },
+                });
             });
         }));
         return true;
@@ -578,8 +600,8 @@ export class LunarSpells {
         if (key === "energy transfer" && (this.inSingleWayPvp(player) || this.inSingleWayPvp(target))) return false;
         // Wiki (Vengeance Other): "unable to cast" it "in a single-combat area inside the Wilderness" (the house half
         // is Construction's spell-disabled hook). The Wilderness itself, levelled: not a PvP zone elsewhere.
-        if (key === "vengeance other" && this.inSingleWayPvp(player) &&
-            Wilderness.levelAt(player.getLocation().getX(), player.getLocation().getY()) > 0) return false;
+        if (key === "vengeance other" && (this.singleWayByRule(player) || (this.inSingleWayPvp(player) &&
+            Wilderness.levelAt(player.getLocation().getX(), player.getLocation().getY()) > 0))) return false;
         this.interrupt(player);
         if (key === "vengeance other") return this.castVengeanceOther(player, target);
         const spell = this.SPELLS.get(key)!;
@@ -636,7 +658,8 @@ export class LunarSpells {
             // Raw2796: immediate radius10 sound is at the caster, not the graphic on the recipient.
             Sounds.playAreaSoundAt(player, Sound.VENGEANCE_OTHER, 10);
             EffectSpells.startVengeanceCooldown(player);
-            target.performGraphic(new Graphic(725, GraphicHeight.HIGH));
+            // rsprox 239/930011, 930012 (normal world): six receipts, 725 at height 92 on the recipient.
+            target.performGraphic(new Graphic(725, GraphicHeight.SPELL_CAST));
             target.sendMessage("You have the power of vengeance!");
         });
     }
@@ -827,7 +850,14 @@ export class LunarSpells {
 
     /** Standing on single-way PvP ground (the Wilderness or another PvP zone, outside its safe spots). */
     private static inSingleWayPvp(player: Player): boolean {
-        return Wilderness.isIn(player) && !AreaManager.inMulti(player);
+        return this.singleWayByRule(player) || (Wilderness.isIn(player) && !AreaManager.inMulti(player));
+    }
+
+    /** "magic:single-way-restricted": a world rule that treats this spot as single-way PvP (Deadman). */
+    private static singleWayByRule(player: Player): boolean {
+        const request = { player, restricted: false };
+        PluginManager.emitCustomEvent("magic:single-way-restricted", request);
+        return request.restricted;
     }
 
     private static acceptsAid(player: Player): boolean {
@@ -858,13 +888,15 @@ export class LunarSpells {
     /**
      * NPC Contact as live casts it (rsprox 4045, rev 237): the animation, graphic and sound on the click, then 7 ticks
      * later the runes and XP go and the contact list (lunar_contact_npc) opens. Walking in between doesn't stop it.
-     * The list and the contacts are plugins/interface/NpcContact.plugin.js's.
+     * The list and the contacts are plugins/interface/NpcContact.plugin.js's, which `option` tells to skip the list.
      */
-    private static castNpcContact(player: Player, spell: LunarSpell): boolean {
+    private static castNpcContact(player: Player, spell: LunarSpell, option: number): boolean {
         // Ours: a second click while the first cast is pending is ignored, so one list costs one cast's runes.
         if (NPC_CONTACT_PENDING.has(player) || !spell.castable(player)) return true;
         NPC_CONTACT_PENDING.add(player);
         spell.playCast(player);
+        // `magic:npc-contact-cast` { player }: a cosmetic override may replace the cast's look.
+        PluginManager.emitCustomEvent("magic:npc-contact-cast", { player });
         // Closing the modal held since the click is fine; any modal opened after it (another one, the same one
         // mounted again, or one opened and closed between ticks) owns the screen instead.
         const opens = player.getInterfaceOpens();
@@ -881,7 +913,7 @@ export class LunarSpells {
                 NPC_CONTACT_PENDING.delete(player);
                 if (ended || !spell.canCast(player, true)) return;
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.data.experience);
-                PluginManager.emitCustomEvent("magic:npc-contact", { player });
+                PluginManager.emitCustomEvent("magic:npc-contact", { player, option });
             }
         });
         return true;

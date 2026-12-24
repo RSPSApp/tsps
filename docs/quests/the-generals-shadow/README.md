@@ -25,8 +25,8 @@ imported through osrsreboxed-db.
 
 Newest first.
 
-- **open** The Wiki words one Shantay scout line "headed for the jungle"; the capture says "a jungle".
-  The imported Wiki wording is what plays.
+- **fixed** The Wiki words one Shantay scout line "headed for the jungle"; the capture says "a jungle".
+  osrsreboxed-db#223 corrects it from the capture, and the imported line plays with its captured head (590).
 - **open** The dialogue dumper splits the Sin Seer's "I lost the note." menu into two one-option menus,
   because the page writes the options and their conditions at one bullet depth. The quest plugin joins
   them. The same shape splits menus on other pages (Garden of Tranquillity, Wise Old Man, Swan Song).

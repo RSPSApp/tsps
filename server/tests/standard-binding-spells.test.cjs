@@ -202,3 +202,34 @@ test('blighted entangle sacks fund ordinary Bind, Snare and Entangle casts',asyn
   assert.deepEqual(amounts(f),[[SACK,1],[555,0],[557,0],[561,0]]);
  });
 });
+
+
+test('standard holds start on the accurate cast, stop a running target and are not renewed on impact', t => {
+ for(const [name,ticks] of [['BIND',8],['SNARE',16],['ENTANGLE',24]]) {
+  const f=fixture(t,name);f.target.setLocation(new core.Location(3200,3200));
+  f.target.getMovementQueue().requestWalk(new core.Location(3205,3200),true);
+  assert.equal(f.commit(),true);
+  assert.equal(f.target.getTimers().has(core.TimerKey.FREEZE),false,'payment alone has no accuracy result');
+  const hit=f.hit();
+  assert.equal(hit.isAccurate(),true);
+  assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),ticks,'held before projectile impact');
+  assert.equal(f.target.getMovementQueue().size(),0,'the current route stops at the successful cast');
+  f.target.getTimers().process();f.next();
+  f.impact(hit);
+  assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),ticks-1,'impact cannot restart duration');
+ }
+});
+
+test('moving after a paid cast preserves the launched spell and its already-applied hold', t => {
+ const {ClientConnection}=require('../dist/net/NetworkBuilder');
+ const f=fixture(t,'ENTANGLE');f.p.setLocation(new core.Location(3200,3200));
+ assert.equal(f.commit(),true);const hit=f.hit();
+ const connection=new ClientConnection({isOpen:()=>true,send:()=>true,onData(){},onError(){},onClose(){}});
+ connection.player=f.p;connection.walk(3205,3200,0,true);
+ assert.ok(f.p.getMovementQueue().size()>0,'a committed spell does not immobilize its caster');
+ assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),24);
+ f.impact(hit);
+ assert.equal(hit.getSpell(),f.spell,'the projectile retains its own spell after movement');
+ assert.ok(f.p.getMovementQueue().size()>0,'impact cannot clear the new route');
+ assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),24);
+});

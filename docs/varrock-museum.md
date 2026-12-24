@@ -3,8 +3,11 @@
 ## Specimen cleaning
 
 Take on the specimen rocks gives one uncleaned find and plays `human_pickuptable` (832).
-Clean on a specimen table, or using a find on it, starts the same cancellable action:
-`vm_player_use_specimen_brush` (6217), then one ordinary cleaning roll every six ticks.
+Clean on a specimen table, or using a find on it, starts the same cancellable action, then one
+ordinary cleaning roll every six ticks. The start and each roll that leaves a find to clean pick a
+tool at random: the rock pick (`vm_player_use_rockpick` 6459, spotanim 1076, synth 3593, spam "You
+clean the find with your rock pick.") or the brush (`vm_player_use_specimen_brush` 6217, spotanim
+1054, synth 3594, "You clean the find with your brush."), as rsprox 923136 and 921773 (rev 243, normal worlds) show. The first result comes 5 ticks after the first swing, then one every 6; every result line is spam except the five unique finds, which are game messages.
 Each roll consumes one carried find; the existing dust, unique and common reward tables stay in use.
 Walking, another interaction, relocation, logout, death or losing a required tool stops the action
 before another find is consumed. Both the starting reach and the player's original tile/instance
@@ -14,7 +17,11 @@ Using a clean necklace on any of the six archaeologists selects that item's exis
 Its three narrative steps appear as necklace item dialogue boxes, with the normal one-box-at-a-time
 continues and chat echoes. The hand-in consumes one necklace at the canonical taking step and
 remembers the discovery; subsequent cleaning cannot award another necklace after it is known.
-The generated transcript is unchanged.
+The lesson also unlocks enchanting ruby necklaces into Digsite pendants with Lvl-3 Enchant:
+before it, a ruby necklace cast is refused with "You have not yet discovered the secret to
+enchanting ruby necklaces." without spending runes or XP. The generated transcript is unchanged.
+No live recording covers that enchant refusal or its precedence over level/rune checks; those
+follow the Wiki only.
 
 Sources: the reporter's [video](https://www.youtube.com/watch?v=Ex2EkL8Q4BE), Take at 12:23,
 Clean at 12:28 and the necklace hand-in at 13:13–13:20; the accelerated cleaning segment's in-game
@@ -22,10 +29,13 @@ clock and inventory changes support the six-tick cadence. The sequence names/ids
 revision-242 cache. The [Uncleaned find](https://oldschool.runescape.wiki/w/Uncleaned_find) page
 confirms the cleaning kit, existing reward probabilities and necklace consumption/no further drops.
 The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Barnabus_Hurma)
-supplies the item-box words. `server/tests/qh728-museum.test.cjs` covers the registered actions,
-canonical dialogue, input costs, repeated use and interrupted cleaning. Existing museum display,
-Kudos and storage-crate behavior remains covered by its neighboring suites. The content inventory
-has no separate Museum entry; no content-task completion status changes with this repair.
+supplies the item-box words. The [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace)
+and [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant) pages supply the
+enchantment lesson and its refusal message. `server/tests/qh728-museum.test.cjs` covers the
+registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning. Existing
+museum display, Kudos and storage-crate behavior remains covered by its neighboring suites. The
+content inventory has no separate Museum entry; no content-task completion status changes with
+this repair.
 
 ## Cleaning-area entrance
 
@@ -52,6 +62,36 @@ sound; its exact retail movement/audio timing remains unverified.
 `server/tests/museum-entrance-native.test.cjs` exercises real map clipping, native
 object/dialogue packets and World turns for entry, No, repeat entry, logout reset,
 incomplete/free-world refusals, free exit, stale choices and a blocked bystander.
+
+### South doors
+
+The two doors on the street side (24565 at 3265,3441 and 24567 at 3264,3441, both north-edge walls)
+lead into the same area. `MuseumEntrance` checks who may enter, with no welcome prompt, and
+`Doors.plugin.js` opens them as pass-through doors. rsprox local recordings (main world):
+
+- Only the clicked leaf opens. Its doorway gets `inviswall` (38848), and the tile north gets the
+  *other* leaf's open loc: 24568 (rotation 2) for 24565, 24566 (rotation 0) for 24567. Sound
+  `door_open` (62). The player steps through on that tick and the door is back two ticks later:
+  1003041 ticks 670-672, 1003208 ticks 2777-2779, 1002900 ticks 18708-18713 (in by one leaf, out by
+  the other) and 18731-18733 (rev 243).
+- Without The Dig Site the guard (1910) says "Sorry, you can't come in here unless you've completed
+  the Dig Site quest." and the door stays shut: 1002760 ticks 4820-4823 (rev 242).
+
+Ours: a free world refuses with the guard's free-to-play line, as at the gate, and leaving is free.
+Live lets a player use the door from the tile beside it (3266,3441), then steps them onto its column
+before they cross; ours walks them to the door's own tile first, like every wall door here.
+Not implemented: the workman whose wheelbarrow holds both leaves open (`vm_invisdoor` 24563 in the
+doorways; 1003041 ticks 801-819), and the guard's "Hold up there" line that goes with him.
+`server/tests/museum-dig-side-doors.test.cjs` covers the doors.
+
+## Information booth
+
+"Look at" on the booth (24452) opens the menu of the Information clerk beside it, at once and without her greeting: "What would you
+like to do?" and her five options (rsprox 235/960 ticks 1599-1601; 227/1757 tick 10064, a Leagues world). Neither picks one there,
+and I found no other on rsprox.net or rsprox.com (searched for the booth, the map, its words and the menu's). The Wiki (Information
+booth, oldid=15364225) has the booth tell about the museum and give its map, so what follows is what the clerk answers.
+
+## Historian Minas
 
 Historian Minas pays Kudos for completed quests. Choose "I have some information which might be
 of use in your displays." and he hears every unreported quest in one conversation: 5 Kudos each,

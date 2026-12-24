@@ -7,6 +7,8 @@ const {
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
+const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
 // for Amy's introduction, the tier menu, assignments, reminders, hotspot displays and their areas, the
@@ -55,6 +57,25 @@ const HOMES = (() => {
   }
   return [...homes.values()].filter(home => home.client != null);
 })();
+/** League area ids of the contract cities (league-areas.json): Varrock, Falador, Ardougne, Hosidius. */
+const CITY_AREAS = { varrock: 1, falador: 3, ardy: 4, hosidius: 20 };
+
+/** "minigame:closed" { player, minigame, closed }: content may shut the contracts to the player (a league). */
+function homesClosed(player) {
+  const shut = { player, minigame: "mahogany-homes", closed: false };
+  api.emitCustomEvent("minigame:closed", shut);
+  return shut.closed;
+}
+
+/** A league character's contracts stay in unlocked areas (Wiki, Trailblazer_Reloaded_League); anyone else draws from all. */
+function openHomes(player) {
+  if (homesClosed(player)) return [];
+  const request = { player };
+  api.emitCustomEvent("league:areas", request);
+  if (request.league == null) return HOMES;
+  return HOMES.filter((home) => request.unlocked.includes(CITY_AREAS[home.city]));
+}
+
 const TIERS = [
   { name: "Beginner", level: 1, plank: Items.PLANK, planks: "planks", buildXp: 22.5, repairXp: 127.5, contractXp: 500, points: 2 },
   { name: "Novice", level: 20, plank: Items.OAK_PLANK, planks: "oak planks", buildXp: 48, repairXp: 160, contractXp: 1250, points: 3 },
@@ -78,6 +99,8 @@ const AMY = ["con_contractor", "con_contractor_1op", "con_contractor_3op"].map(I
 const CONSTRUCTION_CAPES = [Items.CONSTRUCT_CAPE, Items.CONSTRUCT_CAPE_T_];
 const CONTRACT_ATTRIBUTE = "construction:contract";
 const LAST_TIER_ATTRIBUTE = "construction:contract-last-tier";
+const LAST_TIER_ALT = 1;
+const LIST_TIER_VARP = 261; // if1, which each interface uses for its own
 const POINTS_ATTRIBUTE = "construction:carpenter-points";
 const COMPLETED_ATTRIBUTE = "construction:contracts-completed";
 const DISCUSSED_ATTRIBUTE = "construction:contract-discussed";
@@ -312,6 +335,20 @@ function lastTier(event) {
   return true;
 }
 
+/** By NPC Contact (docs/npc-contact.md): Amy goes straight to the contracts, or her row's and the spell's "Last-tier contract". */
+function contacted({ player, npcId, alt }) {
+  if (alt === LAST_TIER_ALT) return lastTier({ player, npcId });
+  if (contractOf(player)) remind(player, npcId);
+  else askForContract(player, npcId);
+  return true;
+}
+
+/** The contact list names Amy's second option after this ("Expert Contract", cs2 9734); nothing in Construction reads it. */
+function sendLastTier({ player }) {
+  const tier = player.getAttribute(LAST_TIER_ATTRIBUTE);
+  player.getPacketSender().sendConfig(LIST_TIER_VARP, tier == null ? 0 : tier + 1);
+}
+
 function article(word) {
   return /^[aeiou]/i.test(word) ? "an" : "a";
 }
@@ -368,13 +405,19 @@ function planksName(tier) {
 
 /** Choose a home and one of its tier-specific work orders; never replace a saved contract. */
 function assign(player, npcId, tierIndex) {
+  if (!stillTalking(player)) return;
   if (contractOf(player) || House.houseStateFor(player).owned === false) return chooseTier(player, npcId);
   const tier = TIERS[tierIndex];
   if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {
     // Ours: not captured.
     return say(player, npcId, [`You'll need a Construction level of ${tier.level} for ${tier.name.toLowerCase()} contracts.`]);
   }
-  const home = HOMES[Math.floor(Math.random() * HOMES.length)];
+  const homes = openHomes(player);
+  // Ours: not captured.
+  if (homesClosed(player)) return say(player, npcId, ["We're not taking on contracts on this world."]);
+  // Ours: not captured. A league character with none of the four cities open.
+  if (!homes.length) return say(player, npcId, ["We've no clients in any area you have unlocked."]);
+  const home = homes[Math.floor(Math.random() * homes.length)];
   const layouts = LAYOUTS[clientName(home)][tierIndex];
   const layout = layouts[Math.floor(Math.random() * layouts.length)];
   const states = {};
@@ -598,10 +641,12 @@ function attachMahoganyHomes(api) {
   api.onInterfaceActionClick(shopClick);
   api.onItemAction("Supply crate", { Open: openCrate });
   api.onPlayerLogin(({ player }) => sendHotspots(player));
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.AMY, contacted));
+  api.onCustomEvent("magic:npc-contact-opening", sendLastTier);
   api.onCustomEvent("mahogany-homes:joined", joinedRequest);
   api.onCustomEvent("mahogany-homes:contract", contractRequest);
   for (const home of HOMES) api.onZoneEnter(home.area, enterHome);
   for (const home of HOMES) api.onZoneExit(home.area, leaveHome);
 }
 
-Object.assign(module.exports, { attachMahoganyHomes, finishJob, HOMES });
+Object.assign(module.exports, { attachMahoganyHomes, finishJob, openHomes, HOMES });

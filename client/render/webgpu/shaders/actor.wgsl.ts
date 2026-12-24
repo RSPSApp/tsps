@@ -73,6 +73,8 @@ const FOG_CORNER_ROUNDING: f32 = 0.0;
 const PLANE_LAYER_EPSILON: f32 = 0.01;
 const PRIORITY_LAYER_EPSILON: f32 = 0.015;
 const TOP_PRIORITY_EXTRA_BIAS: f32 = 0.01;
+// priority-depth.glsl: a worn item's decal (vertex alpha 255 - rank) lifts one layer step per rank.
+const DECAL_RANK_BIAS: f32 = 0.015;
 
 const tileSize: i32 = 128;
 const tileSizeShift: u32 = 7u;
@@ -214,14 +216,26 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
-fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+// A tile's surface entry (TileSurface.ts), stored behind the four height layers: the kind in the
+// low byte, TILE_SURFACE_WATER (0x100) on a water floor.
+fn getTileSurfaceEntry(x: i32, z: i32, plane: u32) -> i32 {
     return textureLoad(
         u_mapHeight,
         vec2<i32>(actorU.u_sceneBorderSize + x, actorU.u_sceneBorderSize + z),
         i32(plane) + 4,
         0,
     ).r;
+}
+
+/** height-map.glsl getTileSurface: the kind is the entry's low byte. */
+fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+    return getTileSurfaceEntry(x, z, plane) & 0xFF;
+}
+
+/** height-map.glsl isWaterFloor: TileSurface.ts TILE_SURFACE_WATER on the tile under x/z. */
+fn isWaterFloor(xz: vec2<f32>, plane: u32) -> bool {
+    let tile = vec2<i32>(floor(xz / 128.0));
+    return (getTileSurfaceEntry(tile.x, tile.y, plane) & 0x100) != 0;
 }
 
 // The ground of one tile at offset (0-1 across it), from its corners (SW, SE, NW, NE), as the
@@ -376,6 +390,8 @@ struct ActorInfo {
     hslOverride: vec4<f32>,
     // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
     transparency: f32,
+    // Drawn as the water's surface (ActorWaterFade.ts).
+    noWaterFade: bool,
     // Half its footprint, in units (0: the ground under its centre).
     footprintHalf: f32,
 };
@@ -396,6 +412,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
         f32(i32(data1.g) & 0x7F),
         f32((i32(data1.g) >> 7) & 0xFF),
     );
+    info.noWaterFade = (data1.g & 0x8000u) != 0u;
     info.transparency = f32(data1.b & 0xFFu) / 255.0;
     info.footprintHalf = f32(data1.b >> 8u);
     return info;
@@ -480,6 +497,20 @@ fn actorFloorY(xz: vec2<f32>, plane: u32, groundOffset: f32) -> f32 {
     return -getHeightInterp(xz, plane) + groundOffset;
 }
 
+/** height-map.glsl actorWaterDepth: how far a point lies under its water's surface, 0 off water. */
+fn actorWaterDepth(localPos: vec4<f32>, plane: u32) -> f32 {
+    if (!isWaterFloor(localPos.xz, plane)) {
+        return 0.0;
+    }
+    return max(localPos.y + getHeightInterp(localPos.xz, plane), 0.0);
+}
+
+// main.frag.glsl ACTOR_WATER_VISIBILITY / actorWaterVisibility.
+const ACTOR_WATER_VISIBILITY: f32 = 0.6 * 128.0;
+fn actorWaterVisibility(depth: f32) -> f32 {
+    return clamp(1.0 - depth / ACTOR_WATER_VISIBILITY, 0.0, 1.0);
+}
+
 // The floor a spot animation sinks under, as an offset from the terrain (y is down, so
 // negative is up). A graphic drawn on the floor itself (offset 0: one attached to a player) has
 // faces lying exactly in the terrain; they and anything under them take the depth of a plane
@@ -494,17 +525,29 @@ fn gfxGroundOffset(modelYOffset: f32) -> f32 {
 
 const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;
 const ACTOR_FLOOR_MARCH_STEPS: i32 = 128;
-const ACTOR_FLOOR_BISECTIONS: i32 = 6;
+const ACTOR_FLOOR_BISECTIONS: i32 = 10;
+const ACTOR_SUNK_SPREAD: f32 = 0.75;
+const ACTOR_SUNK_SPREAD_DEPTH: f32 = 128.0;
+const ACTOR_SUNK_CLEARANCE: f32 = 10.0;
+
+/** height-map.glsl sunkFloorShift: how far under the floor a sunk vertex comes up (deck heights not counted). */
+fn sunkFloorShift(depth: f32, groundOffset: f32) -> f32 {
+    let clearance = clamp(-groundOffset, 0.0, ACTOR_SUNK_CLEARANCE);
+    return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);
+}
 
 /**
  * height-map.glsl actorFloorViewPos: for an actor vertex below the floor, the view-space point
- * where its line of sight first comes up through the floor (marched to a bracket, then bisected).
+ * where its line of sight first comes up through the floor (marched to a bracket, then bisected),
+ * a little under it for a deeper vertex so the sunk parts keep their order.
  */
-fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, groundOffset: f32,
+fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, floorOffset: f32,
         worldToView: mat4x4<f32>, projection: mat4x4<f32>) -> vec4<f32> {
-    if (localPos.y <= actorFloorY(localPos.xz, plane, groundOffset)) {
+    let sunkDepth = localPos.y - actorFloorY(localPos.xz, plane, floorOffset);
+    if (sunkDepth <= 0.0) {
         return viewPos;
     }
+    let groundOffset = floorOffset + sunkFloorShift(sunkDepth, floorOffset);
     let ortho = projection[3][3] > 0.5;
     let towardEye = select(-viewPos.xyz, vec3<f32>(0.0, 0.0, 1.0), ortho);
     let ray = transpose(mat3x3<f32>(worldToView[0].xyz, worldToView[1].xyz, worldToView[2].xyz)) * towardEye * 128.0;
@@ -633,7 +676,12 @@ function placement(kind: ActorKind): string {
         actorU.u_worldEntityTransform * scene.u_viewMatrix, scene.u_projectionMatrix)`;
     const clip = player
         ? `
-    let depthViewPos = applyPriorityDepthBias(${floorView("viewPos")}, vertex.priority);
+    var depthViewPos = applyPriorityDepthBias(${floorView("viewPos")}, vertex.priority);
+    let decalRank = 255u - ((a_vertex.z >> 9u) & 0xFFu);
+    if (decalRank >= 1u && decalRank <= 3u) {
+        vertex.color.a = 1.0;
+        depthViewPos.z += f32(decalRank) * DECAL_RANK_BIAS;
+    }
     let clip = scene.u_projectionMatrix * viewPos;
     let depthClip = scene.u_projectionMatrix * depthViewPos;
     let playerZ = depthClip.z * clip.w / depthClip.w;
@@ -678,7 +726,7 @@ function vertexParams(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${fraction}${pose}${material}`;
 }
 
-function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
+function sceneVertexEntry(kind: ActorKind, alpha: boolean, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
 fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${placement(kind)}
@@ -692,7 +740,13 @@ fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(v
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = getMaterial(vertex.textureId).alphaCutOff;
     out.v_fogAmount = actorFogAmount(localPos);
-    out.v_transparency = actorTransparency;
+    out.v_transparency = ${kind === "gfx" && !alpha
+        // npc.vert.glsl u_opaqueGraphic: opaque faces blend for the water, not for their NPC's fade.
+        ? "0.0"
+        : "actorTransparency"};
+    out.v_waterDepth = ${kind === "npc" || kind === "gfx"
+        ? "select(actorWaterDepth(groundedPos, info.plane), 0.0, actorU.u_isWorldEntity != 0u || info.noWaterFade)"
+        : "0.0"};
     out.v_visualHueShift = actorU.u_pad2.x;
 ${ext?.actor.vertex ?? ""}
     return out;
@@ -826,6 +880,13 @@ ${slots?.shade ?? ""}
     // moves toward 253 of 255 by the model's fade. The NPC pipelines blend in the opaque pass too.
     let fade = input.v_transparency * 255.0 / 256.0;
     alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
+    // main.frag.glsl: under water an NPC shows only as far as the water lets it.
+    if (input.v_waterDepth > 0.0) {
+        alpha *= actorWaterVisibility(input.v_waterDepth);
+        if (alpha < 1.0 / 255.0) {
+            discard;
+        }
+    }
 
     // The extended pipeline feeds the extension's offscreen HDR target and must not clip;
     // the base pipeline writes the canvas display-referred as before.
@@ -884,10 +945,13 @@ struct ActorVertexOutput {
     @location(2) @interpolate(flat) v_texId: u32,
     @location(3) @interpolate(flat) v_alphaCutOff: f32,
     @location(4) v_fogAmount: f32,
-    // The fade sits at the last location, clear of the extensions' (from 5 up).
+    // How far under the water's surface (npc and gfx; 0 otherwise), just above the extensions'
+    // locations (5 to 11).
+    @location(12) v_waterDepth: f32,
     // Screen-space (noperspective) like the native rasteriser.
     @location(13) @interpolate(linear, centroid) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
+    // The fade sits at the last location, clear of the extensions'.
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };
 
@@ -902,7 +966,7 @@ ${ext?.actor.depthVaryings ?? ""}
 `;
     const entries = depth
         ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, ext)).join("") + ext!.depth!(options.alpha)
-        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, ext)).join("");
+        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, options.alpha, ext)).join("");
     const code =
         (ext?.actor.declarations ?? "") +
         ACTOR_COMMON_WGSL +

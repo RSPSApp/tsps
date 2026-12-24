@@ -11,11 +11,11 @@ const I = {
   POT_OF_FLOUR: 1933, SILK: 950, NEWSPAPER: 11169, TINDERBOX: 590, MIXED_FLOWERS: 2472, BUCKET: 1925, HUNTER_KIT: 11159,
   KEBAB: 1971, JUG_OF_WINE: 1993, CIDER: 5763, ELVEN_DAWN: 23948, BLOOD_PINT: 24774,
   COINS: 995, BEER: 1917, BEER_GLASS: 1919, WIZARDS_MIND_BOMB: 1907, ASGARNIAN_ALE: 1905, DWARVEN_STOUT: 1913,
-  MEAT_PIE: 2327, STEW: 2003, MUSEUM_MAP: 11184, SECURITY_BOOK: 9003, KING_WORM: 2162,
+  MEAT_PIE: 2327, STEW: 2003, MUSEUM_MAP: 11184, KING_WORM: 2162,
 };
 class Item { constructor(id, amount) { this.id = id; this.amount = amount; } }
 const HITPOINTS = { name: "hitpoints" };
-T.setApi({ core: { Item, ItemIdentifiers: I, Skill: { HITPOINTS } } });
+T.setApi({ core: { Item, ItemIdentifiers: I, Skill: { HITPOINTS }, ChatType: { SPAM: "spam" } } });
 
 function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}) {
   const held = new Map();
@@ -31,6 +31,7 @@ function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (text) => messages.push(text),
+    getPacketSender: () => ({ sendTypedMessage: (type, text) => messages.push(`${type}:${text}`) }),
     getInventory: () => ({
       getAmount: (id) => held.get(id) ?? 0,
       contains: (id) => (held.get(id) ?? 0) > 0,
@@ -38,7 +39,7 @@ function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}
       forceAdd: (_p, item) => add(item.id, item.amount),
       getFreeSlots: () => 28 - [...held.values()].filter((n) => n > 0).length,
     }),
-    getEquipment: () => ({ contains: () => false }),
+    getEquipment: () => ({ contains: () => false, getAmount: () => 0 }),
     getBanks: () => [],
     getSkillManager: () => ({
       getMaxLevel: () => maxHp,
@@ -59,17 +60,16 @@ const action = (p, page, step, kind) => {
 
 test("every page, step id and condition named here is in the dialogue dump", () => {
   const dump = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/definitions/npc-dialogues.json"), "utf8"));
-  for (const page of [...T.PUBS.keys(), ...T.HEALS.keys(), ...T.SCRIPTED.keys(), "Information clerk", "Lumbridge Guide", "Gnome woman"]) {
+  for (const page of [...T.PUBS.keys(), ...T.HEALS.keys(), ...T.SCRIPTED.keys(), "Information clerk", "Gnome woman"]) {
     assert.ok(dump[page], page);
   }
   const pageText = (page) => JSON.stringify(dump[page]);
   for (const id of ["prJy2t", "SEVAB_"]) assert.ok(JSON.stringify(dump).includes(`"id":"${id}"`), id);
-  for (const [page, id] of [["Information clerk", "bU8ZZL"], ["Information clerk", "XVrZwL"], ["Information clerk", "SBlG_X"],
-    ["Lumbridge Guide", "LD-Lcq"], ["Lumbridge Guide", "LJLRfA"], ["Gnome woman", "cWfr94"]]) {
+  for (const [page, id] of [["Information clerk", "bU8ZZL"], ["Information clerk", "XVrZwL"], ["Information clerk", "SBlG_X"], ["Gnome woman", "cWfr94"]]) {
     assert.ok(pageText(page).includes(`"id":"${id}"`), `${page} ${id}`);
   }
-  for (const [page, { conditions, steps }] of T.SCRIPTED) {
-    for (const id of [...Object.keys(conditions), ...Object.keys(steps)]) assert.ok(pageText(page).includes(`"id":"${id}"`), `${page} ${id}`);
+  for (const [page, { conditions, steps, chosen = {} }] of T.SCRIPTED) {
+    for (const id of [...Object.keys(conditions), ...Object.keys(steps), ...Object.keys(chosen)]) assert.ok(pageText(page).includes(`"id":"${id}"`), `${page} ${id}`);
   }
 });
 
@@ -112,6 +112,7 @@ test("the Rising Sun barmaids sell at 3 coins and buy back empty glasses at 2 ea
   action(p, "Kaylee", { type: "action", action: "receive", text: "a Wizard's mind bomb", id: "HdmZhe" });
   assert.equal(p.held.get(I.WIZARDS_MIND_BOMB), 1);
   assert.equal(p.held.get(I.COINS), 2);
+  assert.deepEqual(p.messages, ["spam:You buy a Wizard's Mind Bomb."]);
   action(p, "Kaylee", { type: "action", text: "All empty beer glasses are removed from the player's inventory.", id: "wJMf6s" });
   action(p, "Kaylee", { type: "action", action: "receive", text: "2 coins per empty beer glass", id: "0Iu3I4" });
   assert.equal(p.held.get(I.BEER_GLASS), 0);
@@ -158,33 +159,34 @@ test("the museum clerk has no Kudos reward to give, and hands over his map", () 
   assert.equal(p.held.get(I.MUSEUM_MAP), 1);
 });
 
-test("the Lumbridge Guide gives a security book once; a gnome woman's worm is a king worm", () => {
+test("a gnome woman's worm is a king worm", () => {
   const p = player();
-  assert.equal(condition(p, "Lumbridge Guide", "If the player doesn't have a security book yet:", "LD-Lcq"), true);
-  action(p, "Lumbridge Guide", { type: "action", action: "receive", text: "security book", id: "LJLRfA" });
-  assert.equal(p.held.get(I.SECURITY_BOOK), 1);
-  assert.equal(condition(p, "Lumbridge Guide", "If the player doesn't have a security book yet:", "LD-Lcq"), false);
   const event = action(p, "Gnome woman", { type: "message", text: "The gnome gives you a worm", id: "cWfr94" }, "message");
   assert.equal(p.held.get(I.KING_WORM), 1);
   assert.deepEqual(event.box, { items: [I.KING_WORM] });
 });
 
-test("Aggie fines an insult 5 or 20 coins, or a pot of flour, by what you carry", () => {
-  const cond = (p, id) => condition(p, "Aggie", "", id);
+for (const page of ["Aggie", "Land of the Goblins", "Prince Ali Rescue"]) test(`Aggie fines an insult 5 or 20 coins, or a pot of flour, by what you carry (${page})`, () => {
+  const cond = (p, id) => condition(p, page, "", id);
+  const chosen = (p, stepId) => T.onChosen({ player: p, stepId, ...at(page) });
   const fifty = player({ coins: 50 });
   assert.equal(cond(fifty, "2FpbvQ"), true);
   assert.equal(cond(fifty, "b-i7IK"), false);
-  action(fifty, "Aggie", { type: "message", text: "...", id: "ZgmmGS" }, "message");
+  chosen(fifty, "2FpbvQ");
+  action(fifty, page, { type: "message", text: "...", id: "ZgmmGS" }, "message");
   assert.equal(fifty.held.get(I.COINS), 45);
   const broke = player({ coins: 3, items: [I.POT_OF_FLOUR] });
   assert.equal(cond(broke, "2FpbvQ"), false);
   assert.equal(cond(broke, "N62aqF"), true);
-  action(broke, "Aggie", { type: "message", text: "...", id: "KCH5mX" }, "message");
+  chosen(broke, "N62aqF");
+  action(broke, page, { type: "message", text: "...", id: "KCH5mX" }, "message");
   assert.equal(broke.held.get(I.POT_OF_FLOUR), 0);
 });
 
 test("the silk trader and the Flower Girl charge their prices", () => {
   const p = player({ coins: 20 });
+  // Paid on the "You buy some silk for 2 gp." box (rsprox 232/03169: box and silk both at tick 4040); the later receive step does nothing.
+  action(p, "Silk trader", { type: "message", text: "You buy some silk for 2 gp.", id: "eEkQ65" }, "message");
   action(p, "Silk trader", { type: "action", action: "receive", text: "Silk", id: "NirMRI" });
   action(p, "Flower Girl", { type: "action", action: "receive", text: "mixed flowers", id: "3BZDDw" });
   assert.equal(p.held.get(I.SILK), 1);

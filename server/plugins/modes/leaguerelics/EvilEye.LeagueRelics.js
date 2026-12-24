@@ -4,11 +4,11 @@
  * raids (the Barrows' chest or its surface, each Moon of Peril on its own), only in areas the
  * character has unlocked, from any Wilderness level. Teleport (or its area submenu, the cache's
  * subops; worn the same) lists an area's destinations; Last-destination repeats the last; Wear
- * and Destroy are the game's own. The cast is the eye's own, as 237/04057 records it: the pick,
- * evil_eye_cast01 with spotanim leagues_6_evil_eye a tick on, with the caster's synths 11467 and
+ * and Destroy are the game's own. The cast is the eye's own: evil_eye_cast01 with
+ * spotanim leagues_6_evil_eye on the pick's own tick, with the caster's synths 11467 and
  * 11466 (delays 36, 76; every recorded cast, rsprox.net 1098-1162, 4190), the move four ticks after
- * that, and the destination's tile in varp league_default_teleport_last_destination (sent with the
- * pick; live, a tick later with the cast). The menus are live's, interface 187 (237/04057, 01104,
+ * that, and the destination's tile in varp league_default_teleport_last_destination, sent with the
+ * cast. The menus are live's, interface 187 (237/04057, 01104,
  * 01107, 01133): "Select a region" with the areas not unlocked struck through, then "Evil Eye
  * teleports - <region>" with its bosses and Back; the recordings list five areas' labels (the
  * data's `label`), the rest keep the Wiki's names. Live strikes some bosses in an unlocked area

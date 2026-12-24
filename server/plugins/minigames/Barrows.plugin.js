@@ -6,7 +6,6 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ObjectIdentifiers: Objects } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const { NpcIdentifiers: Npcs } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers: Items } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { TimerKey } = require("../../src/main/typescript/elvarg/util/timers/TimerKey");
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
@@ -44,7 +43,10 @@ const FAREWELL_LEASH_TICKS = 1;
 const NO_RETREAT_FLAG = "combat:no-retreat";
 const KEEP_TARGET_FLAG = "combat:keep-target";
 const { MagicCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod");
+const { RangedCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod");
 const { CombatSpells } = require("../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
+const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
+const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
@@ -82,13 +84,31 @@ const CHEST_OPEN_VARBIT = 1394;
  * The tunnels shake (slot, random amplitude) from the looting until the player leaves them. The Wiki
  * (Barrows/Strategies): "Once the chest is looted, the tunnels will shake and start to collapse,
  * causing occasional damage to the player, and the arrangement of the doors and rooms will shift."
- * Recorded difference: 37 loots (227/01885, 227/1000444, 237/04057, 226/01694, 227/1000436, 234/03276)
- * show neither the damage nor a door change before leaving.
+ * Normal-world rev 243 capture 617bcca1 (World 622, 2026-12-14) records the collapse rockfalls
+ * every 50 ticks from the chest loot (t1357 -> t1407, t1457, t1507): spotanim `rockfall` (60,
+ * height 92) + synth 1384, followed one tick later by hitsplat damage (values 4, 3, 4). A second
+ * normal-world rev 242 recording (242/930019, World 337) records +50 rockfall at t935 and a 5
+ * hitsplat at t936 (HP 46 -> 41). Together the recorded values are 3, 4, 4, 5 and the Wiki gives
+ * no numbers, so TSPS rolls 1-5 (exact bounds / any HP scaling unrecorded). Door varbits 469-484
+ * still never changed on loot (617bcca1 t1357-t1565, ebbf322b t2944-t2955, and 37 earlier loots
+ * across rev 226-237).
  */
 const LOOTED_SHAKE = [0, 5, 0, 0];
-/** Ours: the collapse's "occasional damage" is 1-4 every 10 ticks; the Wiki gives no numbers. */
-const COLLAPSE_TICKS = 10;
-const COLLAPSE_DAMAGE = [1, 4];
+const COLLAPSE_TICKS = 50;
+const COLLAPSE_DAMAGE = [1, 5];
+const COLLAPSE_ROCKFALL_SPOTANIM = "rockfall";
+const COLLAPSE_ROCKFALL_HEIGHT = 92;
+const COLLAPSE_ROCKFALL_SOUND = 1384;
+let rockfallSpotanimId = null;
+
+function rockfallGraphicId() {
+  if (rockfallSpotanimId == null) {
+    const id = CacheDefinitions.getSpotanimId(COLLAPSE_ROCKFALL_SPOTANIM);
+    if (!Number.isInteger(id)) throw new Error(`[Barrows] unknown spotanim gameval ${COLLAPSE_ROCKFALL_SPOTANIM}`);
+    rockfallSpotanimId = id;
+  }
+  return rockfallSpotanimId;
+}
 const LADDER_VISIBLE_VARBIT = 4743;
 const PRAYER_DRAIN_TICKS = 30;
 const MINIMAP_STATE_VARBIT = 6719;
@@ -124,6 +144,9 @@ const DOOR_LINKS = [
   [477, 3, 4], [478, 4, 5], [479, 3, 6], [480, 4, 7],
   [481, 5, 8], [482, 6, 7], [483, 7, 8], [484, 6, 8],
 ];
+// Ghommal's hilt 2 and up (and the avernic defenders holding hilt 5 or 6), while the Medium tier's rewards are claimed
+// and the points still reach it (Wiki: Combat Achievements, a reward of the Medium tier; tiers whose points fall short
+// lose their rewards).
 const HILTS = new Set([Items.GHOMMALS_HILT_2, Items.GHOMMALS_HILT_3, Items.GHOMMALS_HILT_4, Items.GHOMMALS_HILT_5, Items.GHOMMALS_HILT_6,
   Items.GHOMMALS_AVERNIC_DEFENDER_5, Items.GHOMMALS_AVERNIC_DEFENDER_5_L_, Items.GHOMMALS_AVERNIC_DEFENDER_6, Items.GHOMMALS_AVERNIC_DEFENDER_6_L_]);
 // The pairs are the ordinary and alternate face models seen in rsprox captures 1694 and 4057.
@@ -414,7 +437,7 @@ function onNpcAdded() {
     // one met at a tunnel door says nothing (226/01694 tick 9139, 227/00086 tick 12490).
     if (this.__barrowsLine) this.forceChat(this.__barrowsLine);
     // His first attack is three ticks after he appears (226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409).
-    this.getTimers().extendOrRegister(TimerKey.COMBAT_ATTACK, 3);
+    this.getCombat().setAttackDelay(3);
     player.getPacketSender().sendEntityHint(this);
     takeOver(player, this);
   }
@@ -776,6 +799,20 @@ class AhrimCombat extends MagicCombatMethod {
   }
 }
 
+class KarilCombat extends RangedCombatMethod {
+  playsOwnAttackSound() {
+    return true;
+  }
+
+  start(npc, target) {
+    super.start(npc, target);
+    // Live sends Karil's crossbow shot as a range-5 area sound at his tile (rev-243 normal
+    // recordings 13a4d17371a943bf84cc50321d52be97 and 31a9052e37cf465e86c9ec9226ab5ea1:
+    // sound_area_v2 id=2695, loops=1, delay=0, range=5).
+    Sounds.playAreaSoundAt(npc, Sound.SHOOT_CROSSBOW, 5);
+  }
+}
+
 /**
  * The chest's rolls. `boost(itemId)` (a league's boosted drops, "drops:chance" with source
  * "Barrows") makes an equipment piece that many times as likely: the equipment roll's chance
@@ -934,6 +971,9 @@ function searchChest(player, clickType) {
   pluginApi.emitCustomEvent("barrows:chest-rewards", { player, run, rewards });
   run.chests++;
   run.looted = true;
+  // One more than the interval: this same tick's processPlayer call counts the first tick down (617bcca1 t1357 -> t1407).
+  state.collapseTicks = COLLAPSE_TICKS + 1;
+  runTasksAtChest(player, run);
   for (const item of rewards) {
     player.getInventory().forceAdd(player, item);
     pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
@@ -949,19 +989,29 @@ function searchChest(player, clickType) {
   // rsprox_transcripts/226/01694.txt:170767-170768: the diary's rune line (spam), then the count.
   if (diary.complete === true) spam(player, "You receive more runes for completing the hard tier of the Morytania achievement diary.");
   sender.sendMessage(`Your Barrows chest count is: <col=ff0000>${run.chests}</col>.`);
-  combatAchievementsAtChest(player, run);
+  pluginApi.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count: run.chests });
   // Then the jingle (after the area's track), the reward window, the shaking, and the overlay closes.
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
-  CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
+  shakeLooted(player);
   sender.closeInterface(OVERLAY_ID);
 }
 
-/** A looted run's tunnels shake again on each arrival in them; leaving them stills the camera. */
-function syncLootedShake(player, from, to) {
-  const sender = player.getPacketSender();
-  if (to === "tunnels") CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
-  else if (from === "tunnels") sender.sendCameraReset?.();
+/** The looted tunnels' shake, as the chest is looted and again on each arrival in them. */
+function shakeLooted(player) {
+  session(player).shaking = true;
+  CameraShake.send(player.getPacketSender(), "barrows", ...LOOTED_SHAKE);
+}
+
+/**
+ * Leaving the tunnels stills the camera, which otherwise shakes until the next login. Asked of the session, not of
+ * the run: the ladder and a death start a new run before the player is seen outside.
+ */
+function stillCamera(player) {
+  const state = sessions.get(player);
+  if (!state?.shaking) return;
+  state.shaking = false;
+  player.getPacketSender().sendCameraReset?.();
 }
 
 // ------------------------------------------------------------------ Combat Achievements
@@ -969,14 +1019,18 @@ function syncLootedShake(player, from, to) {
 const MELEE_BROTHERS = new Set([1, 2, 4, 5]); // Dharok, Guthan, Torag and Verac
 const ALL_BROTHERS = BROTHERS.length;
 
-/** The chest looted: its count, and the run's tasks (plugins/achievements/combatachievements/). */
-function combatAchievementsAtChest(player, run) {
+/**
+ * The looted run's own tasks (plugins/achievements/combatachievements/), told before the chest's other lines in all 7
+ * recorded chests that finished one: the collection log (227/01754 tick 10470), the diary's runes and the count
+ * (227/910663 tick 1945). "Can't Touch Me" is the first (227/910466 tick 16687); Faithless Crypt Run's place is ours.
+ * The tasks for the count itself come after it (227/910477 tick 30085).
+ */
+function runTasksAtChest(player, run) {
   const complete = (task) => pluginApi.emitCustomEvent("combat-achievements:complete", { player, task });
-  pluginApi.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count: run.chests });
   const killedAll = run.killed.length === ALL_BROTHERS;
+  if ([...MELEE_BROTHERS].every((index) => run.killed.includes(index)) && !run.meleeBrotherAttacked) complete("Can't Touch Me");
   if (killedAll && !run.brotherDamage) complete("Pray for Success");
   if (killedAll && !run.hadPrayer) complete("Faithless Crypt Run");
-  if ([...MELEE_BROTHERS].every((index) => run.killed.includes(index)) && !run.meleeBrotherAttacked) complete("Can't Touch Me");
 }
 
 /** "You have failed <task>: <reason>" (227/00550 ticks 28886, 29246, 28263), as the player's settings allow. */
@@ -1094,10 +1148,18 @@ function handleNpcDeath({ npc, killer }) {
 
 const PRAYER_DRAINED = "<col=ff3045>Your prayers have been drained!</col>";
 
+/** A worn hilt stops the drain while the Medium tier's rewards are held (claimed, and the points still reach it). */
+function hiltProtects(player) {
+  if (!HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return false;
+  const medium = { player, tier: "Medium", claimed: false, currentThresholdMet: false };
+  pluginApi.emitCustomEvent("combat-achievements:tier", medium);
+  return medium.claimed === true && medium.currentThresholdMet === true;
+}
+
 function drainPrayer(player, run) {
   if (--run.prayerTicks > 0) return;
   run.prayerTicks = PRAYER_DRAIN_TICKS;
-  if (HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return;
+  if (hiltProtects(player)) return;
   const skills = player.getSkillManager();
   const amount = 8 + run.killed.length;
   const apply = pluginApi.core.applyPrayerDrainModifiers;
@@ -1143,6 +1205,7 @@ function processPlayer({ player }) {
     if (state.phase === "tunnels" && phase !== "tunnels") {
       cleanupNpcs(player, true);
       crumbleWarnedLockpicks(player);
+      state.collapseTicks = 0;
     }
     state.puzzle = null;
     // Each entry into a crypt restarts the drain's 30 ticks (rsprox_transcripts/226/01694.txt: in at ticks 8801, 8868,
@@ -1151,7 +1214,11 @@ function processPlayer({ player }) {
     if (run && (phase === "crypt" || (phase === "tunnels" && state.phase !== "crypt" && state.phase !== "tunnels"))) {
       run.prayerTicks = PRAYER_DRAIN_TICKS + 1;
     }
-    if (run?.looted) syncLootedShake(player, state.phase, phase);
+    if (phase !== "tunnels") stillCamera(player);
+    else if (run?.looted) {
+      state.collapseTicks = COLLAPSE_TICKS + 1;
+      shakeLooted(player);
+    }
     state.phase = phase;
     syncMinimap(player, phase);
     if (phase === "outside") player.getPacketSender().closeInterface(OVERLAY_ID);
@@ -1168,7 +1235,9 @@ function processPlayer({ player }) {
     if (--state.crossing.ticks <= 0) endCrossing(player, state, phase);
   }
   if ((phase === "crypt" || phase === "tunnels") && player.getHitpoints() > 0) drainPrayer(player, getRun(player));
-  if (phase === "tunnels" && run?.looted && player.getHitpoints() > 0) collapse(player);
+  if (phase === "tunnels" && run?.looted && player.getHitpoints() > 0 && player.isDyingReturn?.() !== true) {
+    collapse(player, state);
+  }
   for (const npc of [...state.npcs]) {
     // Let a fatal hit finish crediting its owner even if they climb out on the same tick.
     if (npc.isDyingFunction()) continue;
@@ -1188,10 +1257,21 @@ function processPlayer({ player }) {
   if (state.farewell > 0 && --state.farewell === 0 && phase !== "outside" && phase !== "surface") player.sendMessage(BROTHER_FAREWELL);
 }
 
-/** The looted tunnels' collapse: the Wiki's "occasional damage to the player" (see LOOTED_SHAKE). */
-function collapse(player) {
-  if (World.getProcessCycle() % COLLAPSE_TICKS !== 0) return;
-  const { HitDamage, HitMask } = pluginApi.core;
+/**
+ * The looted tunnels' collapse rockfall (rev 243 capture 617bcca1 + rev 242 242/930019: every 50
+ * ticks from chest loot, spotanim `rockfall` 60 at height 92 + synth 1384, with hitsplat landing
+ * on the next tick via HitQueue; recorded values 3, 4, 4, 5, Wiki gives no numbers, TSPS rolls 1-5).
+ */
+function collapse(player, state) {
+  if (!(state.collapseTicks > 0)) {
+    state.collapseTicks = COLLAPSE_TICKS;
+    return;
+  }
+  if (--state.collapseTicks > 0) return;
+  state.collapseTicks = COLLAPSE_TICKS;
+  const { Graphic, HitDamage, HitMask } = pluginApi.core;
+  player.performGraphic(Graphic.atHeight(rockfallGraphicId(), COLLAPSE_ROCKFALL_HEIGHT));
+  player.getPacketSender().sendSoundEffect(COLLAPSE_ROCKFALL_SOUND, 1, 0);
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(...COLLAPSE_DAMAGE), HitMask.RED)]);
 }
 
@@ -1224,6 +1304,7 @@ function leashBrother(player, state, npc, phase) {
 function cleanupPlayer({ player }) {
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
+    stillCamera(player);
     cleanupNpcs(player);
     sessions.delete(player);
   }
@@ -1382,8 +1463,9 @@ module.exports = {
     api.onPlayerDisconnect(cleanupPlayer);
     api.onPlayerLogout(cleanupPlayer);
     api.registerNpcCombatMethodProvider(Npcs.AHRIM_THE_BLIGHTED, AhrimCombat);
+    api.registerNpcCombatMethodProvider(Npcs.KARIL_THE_TAINTED, KarilCombat);
   },
   _test: { rollRewards, searchChest, searchCrypt, chestCount, phaseOf, syncMinimap, processPlayer, dig, useDoor, doorSides, getTunnelMap, getRun, IGNORE_CLIPPING_FLAG,
     answerPuzzle, enterTunnel, doorLeaves, session, trackBrotherAttack, trackBrotherHit, BROTHERS, roomAt,
-    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath },
+    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath, KarilCombat },
 };

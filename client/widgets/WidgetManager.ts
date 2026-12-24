@@ -3,6 +3,7 @@ import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { WidgetLoader } from "./WidgetLoader";
 import type { WidgetNode } from "./WidgetNode";
 import { runCs1 } from "./cs1/runCs1";
+import { isLivePlayerModel, usesLocalPlayerPose } from "./gl/widgetsGl/playerPose";
 import { hasWidgetInteraction } from "./hasWidgetInteraction";
 import { layoutSingleWidget, layoutWidgets, setWidgetLayoutAdjuster, type WidgetLike } from "./layout/WidgetLayout";
 import {
@@ -82,7 +83,7 @@ const REBUILD_SIGNATURE_SKIP = new Set([
 /** Where the renderer last drew a widget and its text. */
 const DRAWN_POSITION = [
     "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
-    "_textBounds",
+    "_textBounds", "_liveModelBounds",
 ] as const;
 
 /** Computed layout, which hit testing reads; a rebuilt child is 0x0 until it is laid out. */
@@ -116,6 +117,8 @@ export type WidgetDirtyRect = { x: number; y: number; w: number; h: number };
 
 /** Rounding slack around a rect computed ahead of the draw, plus a text shadow's pixel. */
 const REBUILD_RECT_PAD = 2;
+/** Room around a live player model's last drawing for how far the next pose moves. */
+const LIVE_MODEL_RECT_PAD = 6;
 /** Past this many separate rects, one around them all is cheaper than a tree walk for each. */
 const REBUILD_MAX_RECTS = 16;
 
@@ -263,8 +266,18 @@ export class WidgetManager {
     private loader: WidgetLoader;
     private groups: Map<number, WidgetGroupInstance> = new Map();
     private widgetByUid: Map<number, WidgetNode> = new Map();
+    /**
+     * Every script-created child (CC) of a static component, by its child index, however deeply
+     * it is nested in the component's layers: OSRS keeps them in one flat array per component,
+     * so cc_find(component, n) is a direct lookup there. Without this, a CC made inside a layer
+     * (cc_createchild/cc_createsibling) is found only by walking the whole tree, and a script
+     * that builds thousands of them (the Grid Master grid, script 8093) spends most of a
+     * second doing it.
+     */
+    private ccByComponent: Map<number, Map<number, WidgetNode>> = new Map();
     /** The model (type-6) widgets in widgetByUid; dropped whenever widgetByUid changes. */
     private modelWidgets?: WidgetNode[];
+    private readonly openModelGroups = new Set<number>();
     private readonly timerWidgets = new Map<number, WidgetNode>();
     private timerWidgetPaths?: TimerWidgetPath[];
     private timerRootInterface = -1;
@@ -649,6 +662,9 @@ export class WidgetManager {
     /** Bumped as a script starts a rebuild: a hit test taken before then names deleted children. */
     childRebuildCount = 0;
 
+    /** Bumped by every scroll (invalidateScroll): a hit test taken before then may name rows that moved. */
+    scrollCount = 0;
+
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
@@ -752,15 +768,7 @@ export class WidgetManager {
         return parts.join(";");
     }
 
-    /**
-     * Mark a widget's root region as needing redraw.
-     */
-    invalidateWidgetRender(w: WidgetNode | null | undefined, source?: string): void {
-        if (!w) return;
-        if (this.childRebuilds.size > 0 && source !== "dynamic-children" && this.isInChildRebuild(w)) {
-            return;
-        }
-
+    private noteWidgetInvalidation(source?: string): void {
         // PERF: Count invalidations by source
         this._invalidateCount++;
         if (source) {
@@ -772,15 +780,74 @@ export class WidgetManager {
             this._invalidateSources.clear();
             this._lastInvalidateLog = now;
         }
+    }
 
+    private markRootDirty(w: WidgetNode): void {
         const idx = this.resolveRootIndex(w);
         if (typeof idx === "number") {
             this.validRootWidgets[idx] = 1;
             this.dirtyRoots.add(idx); // PERF: O(1) dirty tracking
-            return;
         }
         // invalidateWidget only marks a root when the widget
         // resolves to a tracked root index. Unresolved widgets are ignored here.
+    }
+
+    /**
+     * Mark a widget's root region as needing redraw. Used for structural, layout and anything
+     * whose drawing is not bounded by the widget's own drawn box (text, models, rotated sprites).
+     */
+    invalidateWidgetRender(w: WidgetNode | null | undefined, source?: string): void {
+        if (!w) return;
+        if (this.childRebuilds.size > 0 && source !== "dynamic-children" && this.isInChildRebuild(w)) {
+            return;
+        }
+        this.noteWidgetInvalidation(source);
+        this.markRootDirty(w);
+    }
+
+    /**
+     * Device rect of a render-only change, when redrawing that box is enough to repaint the
+     * widget. Only plain IF3 rectangles and unrotated sprites are bounded by their box; text
+     * can overflow, models draw at their own size, arcs and rotated sprites extend beyond it,
+     * and containers have children to restore. Anything else falls back to a root.
+     */
+    private contentDirtyRect(w: WidgetNode): WidgetDirtyRect | undefined {
+        const type = (w.type ?? -1) | 0;
+        if ((type !== 3 && type !== 5) || w.isIf3 === false) return undefined;
+        if (w.contentType === 1338 || w.contentType === 1339) return undefined;
+        if (type === 3 && (w.arcStart !== undefined || w.arcEnd !== undefined)) return undefined;
+        if (type === 5 && (w as any).spriteAngle) return undefined;
+        if (Array.isArray(w.children) && w.children.length > 0) return undefined;
+        if (w.uid !== undefined) {
+            const staticChildren = this.staticChildrenByParent.get(w.uid);
+            if (staticChildren && staticChildren.length > 0) return undefined;
+        }
+        const anyW = w as any;
+        const x = Number(anyW._absX), y = Number(anyW._absY);
+        const width = Number(anyW._absWidth), height = Number(anyW._absHeight);
+        if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return undefined;
+        return {
+            x: Math.floor(x) - REBUILD_RECT_PAD,
+            y: Math.floor(y) - REBUILD_RECT_PAD,
+            w: Math.ceil(width) + REBUILD_RECT_PAD * 2,
+            h: Math.ceil(height) + REBUILD_RECT_PAD * 2,
+        };
+    }
+
+    /**
+     * Mark a render-only change (no layout or children change). Redraws just the widget's
+     * drawn box when safe, so an orb, item or rectangle update does not repaint the whole HUD.
+     */
+    invalidateWidgetContent(w: WidgetNode | null | undefined, source?: string): void {
+        if (!w) return;
+        if (this.childRebuilds.size > 0 && this.isInChildRebuild(w)) return;
+        this.noteWidgetInvalidation(source);
+        const rect = this.contentDirtyRect(w);
+        if (rect) {
+            this.preciseDirtyRects.push(rect);
+            return;
+        }
+        this.markRootDirty(w);
     }
 
     invalidateWidgetRect(w: WidgetNode | null | undefined): void {
@@ -799,6 +866,31 @@ export class WidgetManager {
     }
 
     /**
+     * Redraw a live player model where it was last drawn, not the whole interface under it. False
+     * when it has not been drawn yet: whatever shows it draws it first.
+     */
+    private invalidateLiveModel(w: WidgetNode): boolean {
+        const bounds = w._liveModelBounds;
+        if (!bounds) return false;
+        if (this.isEffectivelyHidden(w.uid)) return true;
+        const rect = {
+            x: Math.floor(bounds.x) - LIVE_MODEL_RECT_PAD,
+            y: Math.floor(bounds.y) - LIVE_MODEL_RECT_PAD,
+            w: Math.ceil(bounds.width) + LIVE_MODEL_RECT_PAD * 2,
+            h: Math.ceil(bounds.height) + LIVE_MODEL_RECT_PAD * 2,
+        };
+        // Several client cycles can pass before the next draw.
+        const queued = this.preciseDirtyRects.some(
+            (r) => r.x === rect.x && r.y === rect.y && r.w === rect.w && r.h === rect.h,
+        );
+        if (!queued) {
+            this.noteWidgetInvalidation("widget-model-live");
+            this.preciseDirtyRects.push(rect);
+        }
+        return true;
+    }
+
+    /**
      * Advance type-6 widget model animations (modelFrame/modelFrameCycle).
      *
      * This must run on the 20ms client tick, not the render frame.
@@ -810,7 +902,9 @@ export class WidgetManager {
         // OSRS only animates the widgets it draws (the open interface tree). Closed interfaces stay
         // loaded here and keep their old root index: the welcome screen (378) animated on after
         // login and redrew the UI ~95 times a second.
-        const openGroups = new Set<number>([this.rootInterface | 0]);
+        const openGroups = this.openModelGroups;
+        openGroups.clear();
+        openGroups.add(this.rootInterface | 0);
         for (const parent of this.interfaceParents.values()) {
             if (parent) openGroups.add(parent.group | 0);
         }
@@ -833,6 +927,11 @@ export class WidgetManager {
                 w.rotationX = ((w.rotationX ?? 0) + speedX * delta) & 2047;
                 this.invalidateWidgetRender(w, "widget-model-rotation");
             }
+
+            // A player preview turns and breathes as it is drawn; its own frame is only shown when
+            // it isn't in the player's pose.
+            if (isLivePlayerModel(w) && this.invalidateLiveModel(w) &&
+                usesLocalPlayerPose(w, (w.sequenceId ?? -1) >= 0 ? w.sequenceId : undefined)) continue;
 
             const seqId0 = (w.sequenceId ?? -1) | 0;
             const seqId2 = (w.sequenceId2 ?? -1) | 0;
@@ -902,6 +1001,7 @@ export class WidgetManager {
      * This avoids expensive layout cascade when scrolling.
      */
     invalidateScroll(w: WidgetNode): void {
+        this.scrollCount++;
         // Only need render invalidation - children's layout is still valid
         this.invalidateWidgetRender(w, "scroll");
     }
@@ -956,6 +1056,11 @@ export class WidgetManager {
         return false;
     }
 
+    /** Whether invalidateAll() asked for a whole-UI repaint not yet consumed. */
+    isGlobalDirty(): boolean {
+        return this.globalDirty;
+    }
+
     private _logDirtyStats(reason: string | null): void {
         const now = performance.now();
         if (now - this._dirtyCheckStats.lastLog > 2000) {
@@ -971,7 +1076,7 @@ export class WidgetManager {
 
     /** Update canvas dimensions used for root widget sizing. */
     resize(width: number, height: number): void {
-        // Portrait Mode plugin: an upright phone rearranges the mobile gameframe (601).
+        // Portrait Mode: an upright phone rearranges the mobile gameframe (601).
         const mobile = this.rootInterface === 601;
         const portrait = mobile && isPortraitModeEnabled();
         setWidgetLayoutAdjuster(mobile ? this.adjustMobileHud : null);
@@ -1519,9 +1624,12 @@ export class WidgetManager {
         return true;
     }
 
+    private readonly activeTimerWidgetUids = new Set<number>();
+
     getActiveTimerWidgets(): WidgetNode[] {
         const active: WidgetNode[] = [];
-        const visited = new Set<number>();
+        const visited = this.activeTimerWidgetUids;
+        visited.clear();
         for (const path of this.getTimerWidgetPaths()) {
             if (!visited.has(path.widget.uid) && this.isTimerPathVisible(path)) {
                 visited.add(path.widget.uid);
@@ -1744,12 +1852,51 @@ export class WidgetManager {
         return this.serverOwnedWidgets.has(widgetUid | 0);
     }
 
+    private indexComponentChild(widget: WidgetNode): void {
+        const childIndex = typeof widget.childIndex === "number" ? widget.childIndex | 0 : -1;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        if (childIndex < 0 || component === -1) return;
+        let byIndex = this.ccByComponent.get(component);
+        if (!byIndex) this.ccByComponent.set(component, (byIndex = new Map()));
+        byIndex.set(childIndex, widget);
+    }
+
+    private unindexComponentChild(widget: WidgetNode | null | undefined): void {
+        if (!widget) return;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        const byIndex = this.ccByComponent.get(component);
+        if (!byIndex || byIndex.get((widget.childIndex ?? -1) | 0) !== widget) return;
+        byIndex.delete((widget.childIndex ?? -1) | 0);
+        if (byIndex.size === 0) this.ccByComponent.delete(component);
+    }
+
+    /**
+     * The CC with `childIndex` among a static component's script-created children, at any depth
+     * of its layers, or undefined. Only a CC that is still registered and still sits under
+     * `component` (the same object) is returned; anything else is for the caller's own search.
+     */
+    findComponentChild(component: WidgetNode, childIndex: number): WidgetNode | undefined {
+        if (((component.childIndex ?? -1) | 0) !== -1 || typeof component.uid !== "number") return undefined;
+        const found = this.ccByComponent.get(component.uid | 0)?.get(childIndex | 0);
+        if (!found || this.widgetByUid.get(found.uid) !== found) return undefined;
+        // Each layer up to the component must still hold the one below at its child index.
+        let child = found;
+        for (let depth = 0; depth < 64; depth++) {
+            const parent = this.widgetByUid.get((child.parentUid ?? -1) | 0);
+            if (!parent || parent.children?.[(child.childIndex ?? -1) | 0] !== child) return undefined;
+            if (parent === component) return found;
+            child = parent;
+        }
+        return undefined;
+    }
+
     /**
      * Register a dynamically created widget (via CC_CREATE) so it can be found by UID
      */
     registerWidget(widget: WidgetNode): void {
         if (widget && typeof widget.uid === "number") {
             this.widgetByUid.set(widget.uid, widget);
+            this.indexComponentChild(widget);
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
@@ -1764,6 +1911,7 @@ export class WidgetManager {
     unregisterWidget(uid: number): void {
         const widget = this.widgetByUid.get(uid);
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         this.widgetByUid.delete(uid);
         this.structureVersion++;
         this.modelWidgets = undefined;
@@ -1778,6 +1926,7 @@ export class WidgetManager {
     unregisterWidgetTree(widget: WidgetNode): void {
         if (!widget) return;
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         if (typeof widget.uid === "number") {
             this.widgetByUid.delete(widget.uid);
             this.structureVersion++;
@@ -1845,6 +1994,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.groups.clear();
         this.widgetByUid.clear();
+        this.ccByComponent.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
         this.shortcutWidgets.clear();
@@ -2222,6 +2372,11 @@ export class WidgetManager {
         }
         for (const uid of this.shortcutWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
+        }
+        // The group's components are unloaded or replaced: their CCs go with them (a closed grid
+        // would otherwise keep its ~3,800 CCs alive until it is built again).
+        for (const component of this.ccByComponent.keys()) {
+            if ((component >>> 16) === (groupId | 0)) this.ccByComponent.delete(component);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {

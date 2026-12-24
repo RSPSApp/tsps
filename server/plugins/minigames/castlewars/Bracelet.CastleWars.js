@@ -45,6 +45,13 @@ function showCharges(player) {
     "Done", () => {});
 }
 
+/** Worn Check on a bracelet: the charges in the item's name. Our wording, as the game-start line. */
+function checkBracelet({ player, itemId }) {
+  const ids = Object.keys(game.data.BRACELET_NEXT).map(Number);
+  const charges = ids.length - ids.indexOf(itemId);
+  player.sendMessage(`Your Castle wars bracelet has ${charges} ${charges === 1 ? "charge" : "charges"} left.`);
+}
+
 function depositBracelets(event) {
   if ((event.definition ?? event.target.getCurrentDefinition(event.player)).getName() !== "Lanthus") return;
   const definition = api.core.ItemDefinition.forId(event.itemId);
@@ -75,6 +82,7 @@ module.exports = function attachCastleWarsBracelet(registry, castleWars) {
   api.persistAttribute(STORED_CHARGES_ATTRIBUTE, 0);
   api.persistAttribute(AUTO_CHARGE_ATTRIBUTE, true);
   api.onItemOnNpc(depositBracelets);
+  for (const charges of [3, 2, 1]) api.onItemAction(`Castle wars bracelet(${charges})`, { Check: checkBracelet });
   api.registerMeleeHitModifier(boostAgainstFlagCarrier);
   api.registerRangedHitModifier(boostAgainstFlagCarrier);
   api.registerMagicHitModifier(boostAgainstFlagCarrier);

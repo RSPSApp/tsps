@@ -24,7 +24,7 @@ function caster(fightType, { autocasting = false } = {}) {
         getSkillManager: () => ({ getCurrentLevel: () => 99 }),
         getFightType: () => fightType,
         getCombat: () => ({ getAutocastSpell: () => (autocasting ? {} : null), getSelectedSpell: () => null, getTarget: () => null }),
-        getEquipment: () => ({ getItems: () => new Array(14).fill({ getId: () => -1 }) }),
+        getEquipment: () => ({ hasStaffEquipped: () => autocasting, getItems: () => new Array(14).fill({ getId: () => -1 }) }),
         getBonusManager: () => ({
             getAttackBonus: () => [0, 0, 0, 0, 0],
             getDefenceBonus: () => [0, 0, 0, 0, 0],
@@ -499,7 +499,8 @@ test('accurate combat spells expose a typed generic hit-effects event to plugins
         CombatSpells.FIRE_WAVE.onHitCalc(hit);
         assert.equal(events.length, 2);
         assert.equal(events[0][0], 'magic:hit-effects');
-        assert.deepEqual(events[0][1], { attacker, target, spell: CombatSpells.FIRE_WAVE, hit, allowed: true, effectMultiplier: 1 });
+        // damage: the roll before the target's health cap (CombatSpell.wouldHaveDealt); a hit without splats gives its total.
+        assert.deepEqual(events[0][1], { attacker, target, spell: CombatSpells.FIRE_WAVE, hit, damage: 9, allowed: true, effectMultiplier: 1 });
         assert.equal(events[1][0], 'magic:hit-effects-applied');
         assert.equal(events[1][1], events[0][1], 'post-effect handlers see the final shared context');
 

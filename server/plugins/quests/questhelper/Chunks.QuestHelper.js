@@ -4,6 +4,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ChunkedPluginMessageAssembler = exports.MAX_PLUGIN_CHUNKS = exports.PLUGIN_CHUNK_PAYLOAD_CHARS = exports.MAX_COMPRESSED_PLUGIN_BYTES = exports.MAX_CHUNKED_PLUGIN_BYTES = void 0;
 exports.encodeBase64 = encodeBase64;
 exports.encodeChunkedPluginMessage = encodeChunkedPluginMessage;
+exports.preparePluginMessage = preparePluginMessage;
+exports.compressPluginMessage = compressPluginMessage;
 /** Bounded UTF-8 JSON framing inside the existing 16KiB plugin packet codec. */
 const zlib = require('node:zlib');
 const pako = {deflate:zlib.deflateSync,Inflate:class {push(bytes){this.onData(zlib.inflateSync(bytes,{maxOutputLength:4*1024*1024}));}}};
@@ -35,13 +37,19 @@ function decodeBase64(text) {
     return bytes;
 }
 function encodeChunkedPluginMessage(data) {
+    const pending = preparePluginMessage(data);
+    return pending ? compressPluginMessage(pending) : [data];
+}
+/** Small messages go directly through the existing codec. Freeze larger ones at the tick boundary. */
+function preparePluginMessage(data) {
     if (!record(data) || !session(data.session))
         throw new Error("Invalid plugin message session");
     const bytes = encoder.encode(JSON.stringify(data));
     if (bytes.length > exports.MAX_CHUNKED_PLUGIN_BYTES)
         throw new Error("Plugin snapshot exceeds its byte limit");
-    if (bytes.length <= SINGLE_MESSAGE_BYTES)
-        return [data];
+    return bytes.length <= SINGLE_MESSAGE_BYTES ? undefined : { bytes, session: data.session };
+}
+function compressPluginMessage({ bytes, session }) {
     const compressed = pako.deflate(bytes);
     if (compressed.length > exports.MAX_COMPRESSED_PLUGIN_BYTES)
         throw new Error("Compressed plugin snapshot exceeds its byte limit");
@@ -51,7 +59,7 @@ function encodeChunkedPluginMessage(data) {
         throw new Error("Too many plugin message chunks");
     const id = crypto.randomUUID();
     return Array.from({ length: total }, (_, index) => ({
-        type: "chunk", protocol: 1, session: data.session, id, index, total,
+        type: "chunk", protocol: 1, session, id, index, total,
         encoding: "deflate-base64-json", payload: payload.slice(index * exports.PLUGIN_CHUNK_PAYLOAD_CHARS, (index + 1) * exports.PLUGIN_CHUNK_PAYLOAD_CHARS),
     }));
 }

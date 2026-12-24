@@ -10,6 +10,7 @@
  * (Wiki). Phosani's comes with a run of her claws nine ticks after the segment animation.
  */
 const Common = require("./Common.Nightmare");
+const CombatAchievements = require("./CombatAchievements.Nightmare");
 
 const QUADRANTS = { ne: ["north", "east"], nw: ["north", "west"], se: ["south", "east"], sw: ["south", "west"] };
 
@@ -148,6 +149,7 @@ function processPlayer(fight, player) {
     fight.at(1, () => {
       if (!player.isRegistered()) return;
       Common.damage(player, amount, fight);
+      CombatAchievements.imperfect(fight, player, "got hit by a corpse flower.");
       fight.healShield(amount * 2);
     });
   }
@@ -168,8 +170,7 @@ function process() {}
 function clear(fight) {
   const state = fight.flowers;
   if (!state) return;
-  const { ObjectManager } = Common.core;
-  for (const object of state.locs) ObjectManager.deregister(object, false);
+  for (const object of state.locs) Common.clearObject(fight, object);
   fight.flowers = null;
   fight.boss?.getMovementQueue?.().setBlockMovement(false);
 }

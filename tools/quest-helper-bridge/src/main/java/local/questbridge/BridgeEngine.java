@@ -17,6 +17,9 @@ import net.runelite.api.events.*;
  * session-owned.
  */
 public final class BridgeEngine implements AutoCloseable {
+  /** A caller's events the snapshots already tell of (npcEvents). */
+  static final Set<String> SNAPSHOT_EVENTS = Set.of("npcSpawned", "npcDespawned", "npcChanged");
+
   public static final String SOURCE = "06da90f982518a093f2fe1c9cfac5547fa7053d3";
   static final Gson GSON = new Gson();
   static final int DEFAULT_MAX_SESSIONS = 128;
@@ -160,7 +163,7 @@ public final class BridgeEngine implements AutoCloseable {
       }
       JsonObject snapshot = req.getAsJsonObject("snapshot");
       if (s == null || !s.key.equals(key) || !s.variant.equals(variant)) {
-        if (s != null) s.stop();
+        if (s != null) s.dispose();
         s = new Session(key, variant, snapshot);
         s.caller = caller;
         sessions.put(id, s);
@@ -176,9 +179,17 @@ public final class BridgeEngine implements AutoCloseable {
       try (var projection = new SnapshotProjection(s.snapshot)) {
         if (!s.started) {
           s.snapshot.deltaEvents.clear();
+          s.snapshot.variableEvents.clear();
           s.start();
+          s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
         }
+        // Before updateQuest: a step that starts there reads the scene itself, and would count an NPC told after it twice.
+        for (Object event : s.snapshot.npcEvents()) {
+          s.services.bus.post(event);
+          if (event instanceof NpcDespawned gone) s.npcGone(gone);
+        }
+        s.snapshot.npcsTold();
         boolean changed = s.updateQuest();
         // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
         // helper has no step left) is shut down and the sidebar returns to the quest list.
@@ -188,13 +199,14 @@ public final class BridgeEngine implements AutoCloseable {
         if (changed && s.helper.getCurrentStep() == null && s.helper.isCompleted()
             || s.helper.hasQuestStateBecomeFinished()) {
           sessions.remove(id);
-          s.stop();
+          s.dispose();
           result.add("pluginMessages", s.drainPluginMessages());
           result.addProperty("status", "closed");
           return result;
         }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
+        s.tellVariables();
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
         s.services.flush();
@@ -203,14 +215,16 @@ public final class BridgeEngine implements AutoCloseable {
         if (req.has("events"))
           for (JsonElement event : req.getAsJsonArray("events")) {
             JsonObject dto = event.getAsJsonObject();
-            if (dto.get("type").getAsString().equals("gameTick")) actualTick = true;
+            String type = dto.get("type").getAsString();
+            if (SNAPSHOT_EVENTS.contains(type)) continue;
+            if (type.equals("gameTick")) actualTick = true;
             s.event(dto);
           }
         if (!actualTick) s.services.bus.post(new GameTick());
         s.services.flush();
         QuestStep step = s.helper.getCurrentStep();
         if (step != null) {
-          step = step.getActiveStep();
+          step = PresentationExport.activeStep(step);
           if (step instanceof ConditionalStep && !(Boolean) field(step, "started"))
             throw new BridgeFailure(
                 "INCOMPLETE_LIFECYCLE",
@@ -304,7 +318,7 @@ public final class BridgeEngine implements AutoCloseable {
       Session s = it.next();
       if (now - s.lastUsed < idleMs) continue;
       it.remove();
-      s.stop();
+      s.dispose();
       expired++;
     }
     return expired;
@@ -313,13 +327,13 @@ public final class BridgeEngine implements AutoCloseable {
   public synchronized boolean closeSession(String session) {
     Session s = sessions.remove(session);
     if (s == null) return false;
-    s.stop();
+    s.dispose();
     return true;
   }
 
   @Override
   public synchronized void close() {
-    for (Session s : sessions.values()) s.stop();
+    for (Session s : sessions.values()) s.dispose();
     sessions.clear();
   }
 
@@ -387,13 +401,32 @@ public final class BridgeEngine implements AutoCloseable {
       try {
         shortestPath = services.config.useShortestPath();
         helper.init();
+        // Sailing replaced the quest chain (22414) with the ordinary chain. Saved chains still work.
+        if (key.equals("taste_of_hope")
+            && field(helper, "chain") instanceof ItemRequirement chain
+            && !chain.getAllIds().contains(32886)) {
+          chain.addAlternates(32886);
+        }
         helper.startUp(services.config);
+        renumberNpcs();
         services.bus.register(helper);
         services.flush();
       } catch (RuntimeException error) {
         abortCurrentStep(error);
         services.bus.unregister(helper);
         throw error;
+      }
+    }
+
+    /** Revision 242 gave Crab Quest's floatsam (16475-16477) new ids; the pinned helper's are someone else's now. */
+    private void renumberNpcs() {
+      if (!key.equals("crab_quest")) return;
+      for (var member : helper.getClass().getDeclaredFields()) {
+        if (!NpcStep.class.isAssignableFrom(member.getType())) continue;
+        NpcStep step = (NpcStep) field(helper, member.getName());
+        if (step == null || !step.allIds().contains(16475)) continue;
+        step.addAlternateNpcs(16817, 16818, 16819);
+        if (helper.getCurrentStep() != null && helper.getCurrentStep().getActiveStep() == step) step.scanForNpcs();
       }
     }
 
@@ -407,7 +440,7 @@ public final class BridgeEngine implements AutoCloseable {
       shortestPath = use;
       QuestStep step = helper.getCurrentStep();
       if (step == null) return;
-      step = step.getActiveStep();
+      step = PresentationExport.activeStep(step);
       if (use) step.setShortestPath();
       // DetailedQuestStep.disableShortestPath reads definedPoint without a null check.
       else if (!(step instanceof DetailedQuestStep d) || d.getDefinedPoint() != null)
@@ -548,9 +581,40 @@ public final class BridgeEngine implements AutoCloseable {
       services.callbacks.clear();
     }
 
+    /** Stops a session that is being dropped, and lets the JVM collect it. */
+    void dispose() {
+      try {
+        stop();
+      } finally {
+        services.releaseMocks();
+      }
+    }
+
+    /**
+     * Tells the steps of changed variables: puzzle steps work out their next click only then. A step's own exception is
+     * dropped, as RuneLite's event bus logs it and goes on; a missing definition is asked for and the changes told again.
+     */
+    void tellVariables() {
+      for (var event : snapshot.variableEvents) services.bus.post(event);
+      services.eventErrors.removeIf(error -> !(error instanceof BridgeFailure));
+      services.flush();
+      snapshot.variableEvents.clear();
+    }
+
     void event(JsonObject e) {
       services.bus.post(ClientEvents.convert(snapshot, e));
       services.flush();
+    }
+
+    /**
+     * Only the current stage's steps hear the events. A client forgets the NPCs of the others when it
+     * loads the next scene (ConditionalStep.onGameStateChanged); these snapshots have no such load,
+     * so an NPC that goes is told to every stage's steps.
+     */
+    void npcGone(NpcDespawned gone) {
+      if (!(helper instanceof BasicQuestHelper basic)) return;
+      for (QuestStep step : basic.getStepList().values())
+        if (step instanceof ConditionalStep conditional) conditional.handleNpcDespawned(gone, true);
     }
 
     JsonObject export(QuestStep step) {

@@ -8,7 +8,7 @@ const path = require("path");
 let api = null;
 let core = null;
 let data = null;
-/** Players at sea or mid-fade, mapped to their trip ({ route, land }). */
+/** Players at sea or mid-fade, mapped to their trip ({ land, abandon }). */
 const trips = new Map();
 
 function init(pluginApi) {
@@ -23,6 +23,11 @@ function route(name) {
 
 function travelling(player) {
   return trips.has(player);
+}
+
+/** From the killing blow until the respawn. */
+function dying(player) {
+  return player.isDyingReturn?.() === true;
 }
 
 function begin(player, trip) {
@@ -129,7 +134,7 @@ function conditionSteps(steps, text) {
 }
 
 module.exports = {
-  init, route, travelling, begin, end, arrived, toLocation, later, passes, refusal, npcGameval, locGameval, speaker, playTranscript,
+  init, route, travelling, dying, begin, end, arrived, toLocation, later, passes, refusal, npcGameval, locGameval, speaker, playTranscript,
   conditionSteps, trips,
   get api() { return api; },
   get core() { return core; },

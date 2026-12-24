@@ -39,10 +39,13 @@
  *   varbit 540 sigmund_leaving: 1 for 30 ticks while the dismissed Sigmund walks out (1238-1268)
  *   varbit 541 bookmark (22-24): the goblin symbol book's open spread, 0-5 (rsprox_transcripts/232/03222.txt)
  *   varbit 533 returned_brooch: brooch returned to Mistag for a mining helmet
- *   varbits 535 mistag_denial, 536 maze_warned, 537 contact and 539 sigmund_accused stay 0, as
- *   that capture leaves them through the whole quest; contact is kept as an attribute only.
+ *   varbit 537 contact (17-18): which resident saw the goblin, Hans 0, Bob 1, the Cook 2, Father Aereck 3
+ *     (Witness.LostTribe.js); the client's Quest Helper reads it to name them
+ *   varbits 535 mistag_denial, 536 maze_warned and 539 sigmund_accused stay 0, as that capture leaves
+ *   them through the whole quest. The "contact" attribute below is this plugin's own, not varbit 537.
  *
  * Sources: rsprox 20261112T152024-5ab63b4 (revision 242, the whole quest; docs/quests/the-lost-tribe/README.md),
+ * rsprox.com 30e858e7 and d00b6958 (revision 243, the whole quest),
  * OSRS Wiki "The Lost Tribe", its Quick guide and Transcript page, plus the cache (object/NPC
  * transforms, varbits, placements) for all ids and tiles.
  *
@@ -63,8 +66,10 @@ module.exports = function registerLostTribeQuest(api) {
   const {
     Animation,
     CountdownTask,
+    DialogueChainBuilder,
     GameObject,
     Item,
+    ItemStatementDialogue,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -79,6 +84,7 @@ module.exports = function registerLostTribeQuest(api) {
     World,
   } = api.core;
   const questRuntime = require("../QuestRuntime");
+  const { ownsOnGround } = require("../OwnedItems.Quests");
   const { registerQuest, refreshQuestList, startTranscript } = questRuntime;
   const mining = require("../../skills/Mining.plugin.js");
 
@@ -120,7 +126,7 @@ module.exports = function registerLostTribeQuest(api) {
   const BOOKMARK_ATTRIBUTE = "quest.the_lost_tribe.bookmark"; // the symbol book's spread, 0..5
   const BIT_RETURNED_BROOCH = 1 << 0;
   const BIT_GREETED = 1 << 1;
-  const BIT_BOOKMARK = 1 << 2; // the symbol book was given (its page is BOOKMARK_ATTRIBUTE)
+  // 1 << 2 is set in older saves: the symbol book was given.
   const BIT_HOLE2 = 1 << 3;
 
   const SIGMUND_ID = NpcIdentifiers.SIGMUND_13; // 5322, Lumbridge Castle
@@ -248,11 +254,18 @@ module.exports = function registerLostTribeQuest(api) {
 
   const START_HOOK = "quest:the-lost-tribe:start";
 
-  // The witness's last line moves 1 to 2 as it opens (tick 73), the Duke's permission 2 to 3 (121).
+  // Sigmund's reply to "So what do you need me to do?" starts the quest as it opens (rsprox.com 30e858e7
+  // tick 2645, d00b6958 tick 174, 26131eda tick 5100); the witness's last line moves 1 to 2 as it opens.
+  // The Duke's permission moves 2 to 3 once it is continued (30e858e7 tick 2920, d00b6958 tick 386).
+  const START_LINE = "You should ask people around the town";
   const WITNESS_RUMOUR_LINE = "If you can convince the Duke";
   const DUKE_RELDO_LINE = "librarian in Varrock";
   const RELDO_BOOK_LINE = "book about ancient goblin tribes";
   const DUKE_SILVERWARE_LINE = "Unless it is returned";
+  // The hand-in (30e858e7 ticks 4005-4012, d00b6958 ticks 1490-1498): the silverware goes, 9 moves to 10 and
+  // Sigmund leaves as the first line opens; the treaty comes with the second, after the signing's box.
+  const DUKE_PEACE_LINE = "I see I was ill-advised";
+  const DUKE_TREATY_LINE = "This peace treaty specifies the border";
 
   // The goblin symbol book is its own cache interface, lost_tribe_symbol_book (183), with all its
   // text in the cache (Wiki, Transcript:Goblin symbol book): six spreads, each a layer the server
@@ -362,6 +375,7 @@ module.exports = function registerLostTribeQuest(api) {
     packet.sendVarbit(VARBIT_HAM, hamVarbitValue(player));
     packet.sendVarbit(VARBIT_HOLE2, hasBit(player, BIT_HOLE2) ? 1 : 0);
     packet.sendVarbit(VARBIT_BOOKMARK, getBookmark(player));
+    witnesses.publish(player);
   }
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
@@ -430,23 +444,11 @@ module.exports = function registerLostTribeQuest(api) {
     return [...(player.getLocalNpcs?.() ?? [])].find((npc) => ids.has(npc.getId())) ?? null;
   }
 
-  /** Mirrors the player through a wall that runs east-west (steps in y). */
-  function stepThroughY(player, location) {
-    const current = player.getLocation();
-    const destination =
-      current.getY() <= location.y
-        ? new Location(location.x, location.y + 2, current.getZ())
-        : new Location(location.x, location.y - 2, current.getZ());
-    player.moveTo(destination);
-  }
-
   function ensureBrooch(player) {
     if (quest.getStage(player) !== STAGE_FIND_BROOCH) return;
     if (held(player, ItemIdentifiers.BROOCH)) return;
-    const tile = new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0);
-    const manager = api.getItemOnGroundManager();
-    if (manager.getGroundItem(player.getUsername(), ItemIdentifiers.BROOCH, tile)) return;
-    manager.registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), tile);
+    if (ownsOnGround(api, player, ItemIdentifiers.BROOCH)) return;
+    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0));
   }
 
   // ==========================================================================
@@ -780,17 +782,16 @@ module.exports = function registerLostTribeQuest(api) {
       if (missingQuestRequirements(player).length > 0) {
         event.end = true;
         notifyQuestRequirements(player);
-        return;
       }
-      quest.setStage(player, STAGE_ASK_PEOPLE);
-      witnesses.pick(player, unavailableWitnesses(player));
     }
   }
 
   function answerCondition(event) {
     const { player, stepId } = event;
+    // Sigmund vouches once: Elvarg's slayer hears nothing of the talisman (rsprox.com d00b6958 ticks 376-381),
+    // which is for everyone else (30e858e7 tick 2912).
     if (stepId === DRAGON_SLAYER_CONDITION_ID) return hasQuest(player, "dragon_slayer_i");
-    if (stepId === RUNE_MYSTERIES_CONDITION_ID) return hasQuest(player, "rune_mysteries");
+    if (stepId === RUNE_MYSTERIES_CONDITION_ID) return hasQuest(player, "rune_mysteries") && !hasQuest(player, "dragon_slayer_i");
     // The emote branches play from greetMistag's emote, never from a Talk-to.
     if (stepId === BOW_CONDITION_ID || stepId === SALUTE_CONDITION_ID) return false;
     if (stepId === KEY_CONDITION_ID) return held(player, ItemIdentifiers.KEY_10);
@@ -826,6 +827,14 @@ module.exports = function registerLostTribeQuest(api) {
     const { player, npcId, text, step } = event;
     const stage = quest.getStage(player);
     // Line events come as the conversation is built; `before` runs as the line itself shows.
+    if (SIGMUND_IDS.has(npcId) && stage === 0 && text.startsWith(START_LINE)) {
+      event.before = () => {
+        if (quest.getStage(player) !== 0) return;
+        quest.setStage(player, STAGE_ASK_PEOPLE);
+        witnesses.pick(player, unavailableWitnesses(player));
+      };
+      return;
+    }
     if (step?.speaker === witnesses.PLACEHOLDER_SPEAKER && stage === STAGE_ASK_PEOPLE && text.includes(WITNESS_RUMOUR_LINE)) {
       event.before = () => {
         if (quest.getStage(player) === STAGE_ASK_PEOPLE) quest.setStage(player, STAGE_TELL_DUKE);
@@ -833,8 +842,18 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (npcId === DUKE_HORACIO_ID && stage === STAGE_TELL_DUKE && text.startsWith(DUKE_PERMISSION_LINE)) {
-      event.before = () => {
+      event.after = () => {
         if (quest.getStage(player) === STAGE_TELL_DUKE) quest.setStage(player, STAGE_DIG);
+      };
+      return;
+    }
+    if (npcId === DUKE_HORACIO_ID && stage === STAGE_MISTAG && text.startsWith(DUKE_PEACE_LINE)) {
+      event.before = () => handInSilverware(player);
+      return;
+    }
+    if (npcId === DUKE_HORACIO_ID && text.startsWith(DUKE_TREATY_LINE)) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_TREATY && !held(player, ItemIdentifiers.PEACE_TREATY)) giveItem(player, ItemIdentifiers.PEACE_TREATY);
       };
       return;
     }
@@ -900,13 +919,12 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (stepId === TAKE_BOOK_ACTION_ID) {
-      if (!hasBit(player, BIT_BOOKMARK)) {
+      if (!hasSymbolBook(player)) {
         // A full inventory keeps the book on the shelf: no "You take the book" box.
         if (!giveItem(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK)) {
           event.end = true;
           return;
         }
-        setBit(player, BIT_BOOKMARK);
       }
       return;
     }
@@ -951,23 +969,6 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (stepId === TREATY_SIGNED_ACTION_ID) {
-      if (quest.getStage(player) !== STAGE_MISTAG) return;
-      // The silverware gone while the conversation was open (dropped, or lost on death): the Duke
-      // has nothing to sign for, so the conversation ends before the signing line.
-      if (!held(player, ItemIdentifiers.SILVERWARE)) {
-        event.end = true;
-        return;
-      }
-      // Opening or cancelling the conversation is not a hand-in. Exchange only when signed;
-      // the silverware's slot also makes room for the treaty in a full inventory.
-      player.getInventory().deleteNumber(ItemIdentifiers.SILVERWARE, 1);
-      if (!held(player, ItemIdentifiers.PEACE_TREATY) && !giveItem(player, ItemIdentifiers.PEACE_TREATY)) {
-        giveItem(player, ItemIdentifiers.SILVERWARE);
-        event.end = true;
-        return;
-      }
-      quest.setStage(player, STAGE_TREATY);
-      sigmundLeaves(player);
       event.box = { items: [ItemIdentifiers.PEACE_TREATY] };
       return;
     }
@@ -987,6 +988,21 @@ module.exports = function registerLostTribeQuest(api) {
     if (stepId === BROOCH_HELMET_ACTION_ID) {
       setBit(player, BIT_RETURNED_BROOCH);
     }
+  }
+
+  /** The silverware goes to the Duke as he backs down. Opening or cancelling the conversation is not a hand-in. */
+  function handInSilverware(player) {
+    if (quest.getStage(player) !== STAGE_MISTAG) return;
+    // The silverware gone while the conversation was open (dropped, or lost on death): the Duke
+    // has nothing to sign for, so the conversation ends here.
+    if (!held(player, ItemIdentifiers.SILVERWARE)) {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+      return;
+    }
+    player.getInventory().deleteNumber(ItemIdentifiers.SILVERWARE, 1);
+    quest.setStage(player, STAGE_TREATY);
+    sigmundLeaves(player);
   }
 
   function showSymbolBookSpread(player, spread) {
@@ -1149,6 +1165,34 @@ module.exports = function registerLostTribeQuest(api) {
     }));
   }
 
+  /**
+   * The mine's blocked tunnel (the deep hole south of Kazgar), dug with a pickaxe before it can be squeezed through, as
+   * the Agility shortcut there asks (Death to the Dorgeshuun's way to the Tears, issue #8247). Captured (recording
+   * 1002637, ticks 2621-2624): the pickaxe's own swing, then three ticks on varbit 538 set and an item box of the pickaxe.
+   */
+  function digTunnel(event) {
+    const { player } = event;
+    if (tileKey(event.location) !== DEEP_HOLE_TILE) return;
+    const resolved = ObjectDefinition.forPlayer(event.objectId, player)?.id ?? event.objectId;
+    if (resolved !== ObjectIdentifiers.HOLE_9) return;
+    const used = mining.PICKAXES.find((entry) => entry.id === event.itemId);
+    if (!used || hasBit(player, BIT_HOLE2)) return;
+    event.handled = true;
+    const movement = player.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement(true);
+    player.setPositionToFace(new Location(event.location.x, event.location.y, 0));
+    player.performAnimation(mining.swingAnimation(used, {}));
+    TaskManager.submit(new CountdownTask(player, DIG_TICKS, () => {
+      movement.setBlockMovement(false);
+      if (!player.isRegistered()) return;
+      player.performAnimation(new Animation(-1));
+      setBit(player, BIT_HOLE2);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, event.itemId, "You dig a narrow tunnel through the rocks.")));
+    }));
+  }
+
   function searchSigmundChest(event) {
     const { player } = event;
     event.handled = true;
@@ -1160,15 +1204,21 @@ module.exports = function registerLostTribeQuest(api) {
     playVariant(player, SIGMUND_ID, "property-recovery-opening-sigmund-s-chest");
   }
 
+  /** In the inventory or bank; a lost one can be taken again. */
+  const hasSymbolBook = (player) => api.core.Bank.owns(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK);
+
   /**
    * The first search takes the book; the take box is where live ends it (ticks 363-369). Live
-   * searched it straight after the Duke, without asking Reldo first.
+   * searched it straight after the Duke, without asking Reldo first. A book lost before it was read
+   * can be taken again (ours). After the quest the shelf gives a missing one with the same line and box
+   * (232/03222, ticks 4628-4640; Wiki, Goblin symbol book, oldid=15319426).
    */
   function searchGoblinBookcase(event) {
     const { player } = event;
     const stage = quest.getStage(player);
     event.handled = true;
-    if ((stage !== STAGE_FIND_RELDO && stage !== STAGE_FIND_BOOK) || hasBit(player, BIT_BOOKMARK)) {
+    const onShelf = stage === STAGE_FIND_RELDO || stage === STAGE_FIND_BOOK || stage >= STAGE_COMPLETE;
+    if (!onShelf || hasSymbolBook(player)) {
       // rsprox 20261112T152024-5ab63b4, ticks 370-374: any other search, the book already taken.
       player.sendMessage("You search the bookcase...");
       later(player, BOOKCASE_EMPTY_TICKS, () => player.sendMessage("You find nothing of interest."));
@@ -1227,12 +1277,6 @@ module.exports = function registerLostTribeQuest(api) {
       event.handled = cellarHole.squeeze(event.player, location);
       return;
     }
-    if (id === ObjectIdentifiers.HOLE_9 && tileKey(location) === DEEP_HOLE_TILE) {
-      event.handled = true;
-      if (!hasBit(event.player, BIT_HOLE2)) setBit(event.player, BIT_HOLE2);
-      stepThroughY(event.player, location);
-      return;
-    }
     if (SIGMUND_CHEST_LOCATIONS.has(`${id}:${tileKey(location, true)}`)) {
       searchSigmundChest(event);
       return;
@@ -1261,10 +1305,12 @@ module.exports = function registerLostTribeQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.BROOCH) return;
+    if (freeSlots(player) < 1) return; // no room: it stays on the floor, still to be found
     if (quest.getStage(player) === STAGE_FIND_BROOCH) quest.setStage(player, STAGE_SHOW_BROOCH);
   }
 
   function handleLogin({ player }) {
+    witnessOf(player); // a save from before the witness was stored gets one now, for the client to be told
     refreshSideVarbits(player);
     ensureBrooch(player);
     refreshQuestList(player);
@@ -1374,11 +1420,12 @@ module.exports = function registerLostTribeQuest(api) {
       ];
     }
     if (stage === STAGE_TELL_DUKE) {
+      const witness = witnessOf(player);
       return [
-        "<col=800000>Bob</col> saw a goblin-like creature in the cellar",
+        `<col=800000>${witness.subject}</col> saw a goblin-like creature in the cellar`,
         "with big bulging eyes and a helmet with a light on it.",
         "",
-        "I should tell <col=800000>Duke Horacio</col> what Bob saw.",
+        `I should tell <col=800000>Duke Horacio</col> what ${witness.midSentence} saw.`,
       ];
     }
     if (stage === STAGE_ASK_PEOPLE) {
@@ -1422,11 +1469,11 @@ module.exports = function registerLostTribeQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 3000, label: "Mining" }],
     rewardItemId: ItemIdentifiers.RING_OF_LIFE,
-    rewardItemLabel: "A ring of life",
-    otherRewards: [
-      "The ability to use the Goblin Bow and Goblin Salute emotes",
-      "Access to the Dorgesh-Kaan mine and Nardok's Bone Weapons",
-    ],
+    // The scroll as live words it, with the brooch on it (rsprox.com 30e858e7 tick 4197, d00b6958 tick 1690).
+    rewardText: ["1 Quest Point", "3,000 Mining XP", "A Ring of Life", "Dorgeshuun Mine Access"],
+    scrollItemId: ItemIdentifiers.BROOCH,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantMiningXp,
   });
@@ -1453,6 +1500,7 @@ module.exports = function registerLostTribeQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(digRubble, { noted: false });
+  api.onItemOnObject(digTunnel, { noted: false });
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onCustomEvent("quest:stage-changed", sequelChanged);
   api.onPlayerLogin(handleLogin);

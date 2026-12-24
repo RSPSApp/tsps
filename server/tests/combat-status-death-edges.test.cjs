@@ -329,6 +329,69 @@ test('a praying player on 1 health dies to another player\'s hit through the hit
   assert.equal(p.getHitpoints(), 0, 'the hit kills');
 });
 
+test('a full Justiciar wearer on 1 health dies to a larger hit: the reduction comes off the roll, not the capped hit', t => {
+  // Wiki (Justiciar armour): incoming damage is reduced by bonus/3000 of it, a minimum of 1. A 20 rolled at 1
+  // health was capped to 1 at the roll, and the minimum 1 off that left every larger hit doing nothing.
+  const { p } = impactFixture(t);
+  const Effects = require('../dist/game/content/combat/EquipmentEffects');
+  const justiciar = require('../plugins/combat/effects/JusticiarArmour.EquipmentEffects');
+  justiciar({ registerIncomingDamageModifier: Effects.registerIncomingDamageModifier, onCustomEvent: () => {} });
+  const { Item } = require('../dist/game/model/Item');
+  for (const [slot, id] of [[Equipment.HEAD_SLOT, ItemIdentifiers.JUSTICIAR_FACEGUARD],
+    [Equipment.BODY_SLOT, ItemIdentifiers.JUSTICIAR_CHESTGUARD], [Equipment.LEG_SLOT, ItemIdentifiers.JUSTICIAR_LEGGUARDS]]) {
+    p.getEquipment().setItem(slot, new Item(id));
+  }
+  p.getBonusManager?.()?.update?.(p);
+  const attacker = require('../dist/game/entity/impl/npc/NPC').NPC.create(
+    require('../dist/util/NpcIdentifiers').NpcIdentifiers.MAN, p.getLocation().clone());
+  attacker.setIndex(nextImpactIndex++); attacker.setRegistered(true);
+  t.after(() => attacker.setRegistered(false));
+  let cycle = 2000;
+  const land = (damage) => {
+    const hit = new PendingHit(attacker, p, method,
+      { damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    CombatFactory.executeHit(hit);
+    p.getCombat().getHitQueue().process(cycle++);
+  };
+  p.setHitpoints(50);
+  land(20);
+  assert.ok(p.getHitpoints() > 30 && p.getHitpoints() < 50, `a 20 is reduced, not removed: ${p.getHitpoints()}`);
+  p.setHitpoints(1);
+  land(20);
+  assert.equal(p.getHitpoints(), 0, 'a reduced 20 is still lethal on 1 health');
+});
+
+test('a Rondache wearer on 2 health dies to a larger hit: its flat armour comes off the roll, not the capped hit', t => {
+  // Wiki (Rondache): +2 flat armour. A 20 rolled at 2 health was capped to 2 at the roll, and
+  // taking 2 off that capped amount left every larger hit doing nothing.
+  const { p } = impactFixture(t);
+  const Effects = require('../dist/game/content/combat/EquipmentEffects');
+  const { CombatSpecial } = require('../dist/game/content/combat/CombatSpecial');
+  const rondache = require('../plugins/combat/effects/Rondache.EquipmentEffects');
+  rondache({ core: { Equipment, ItemIdentifiers, CombatSpecial }, registerIncomingDamageModifier: Effects.registerIncomingDamageModifier });
+  p.getEquipment().setItem(Equipment.SHIELD_SLOT, new (require('../dist/game/model/Item').Item)(ItemIdentifiers.RONDACHE));
+  const attacker = require('../dist/game/entity/impl/npc/NPC').NPC.create(
+    require('../dist/util/NpcIdentifiers').NpcIdentifiers.MAN, p.getLocation().clone());
+  attacker.setIndex(nextImpactIndex++); attacker.setRegistered(true);
+  t.after(() => attacker.setRegistered(false));
+  let cycle = 1000;
+  const land = (damage) => {
+    const hit = new PendingHit(attacker, p, method,
+      { damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    CombatFactory.executeHit(hit);
+    p.getCombat().getHitQueue().process(cycle++);
+  };
+  p.setHitpoints(10);
+  land(2);
+  assert.equal(p.getHitpoints(), 10, 'a 2 is all flat armour');
+  land(5);
+  assert.equal(p.getHitpoints(), 7, 'a 5 deals 3');
+  p.setHitpoints(2);
+  land(20);
+  assert.equal(p.getHitpoints(), 0, 'a 20 less 2 is still lethal on 2 health');
+  assert.equal(rondache.charges(p), 6, 'each hit charged the 2 it took');
+});
+
 test('the splats of one hit share the health the prayer leaves', () => {
   // Two rolls of 10 on 10 health: unprotected the first takes all 10. Through the prayer each is a 6,
   // and the second is capped to the 4 the first leaves.
@@ -449,15 +512,20 @@ test('the dying event fires during the death animation, before respawning', t =>
   });
   t.mock.method(victim, 'moveTo', () => order.push('respawn'));
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
-    assert.equal(name, 'player:dying');
+    if (name === 'window-items:hold') return void order.push('hold');
+    if (name === 'player:death-dangerous') return void order.push('judged');
+    if (name === 'player:death-held') return void order.push('held');
+    assert.ok(name === 'player:death-began' || name === 'player:dying', name);
     assert.equal(event.player, victim);
     assert.equal(event.killer, killer);
-    order.push('dying');
+    order.push(name === 'player:dying' ? 'dying' : 'began');
   });
-  new PlayerDeathTask(victim).execute();
+  const task = new PlayerDeathTask(victim);
+  assert.deepEqual(order, ['began', 'judged'], 'the death begins and is judged on the killing blow, before the animation');
+  task.execute();
   // The message and jingle 90 wait for the respawn tick (0277f01c0; rsprox 426: animation 836 at tick 1131, the
   // message at 1135), so the animation tick holds only the animation and the dying event.
-  assert.deepEqual(order, ['animation', 'dying']);
+  assert.deepEqual(order, ['began', 'judged', 'hold', 'held', 'animation', 'dying']);
 });
 
 test('ordinary death completes four ticks after animation, preserving final lifecycle order', t => {
@@ -525,7 +593,7 @@ test("a plugin's onPlayerBeforeDeath message replaces the death line on the resp
   t.mock.method(TaskManager, 'submit', submitted => { task = submitted; });
   victim.appendDeath();
   assert.ok(task, 'the death task was submitted');
-  for (let tick = 0; tick < 5; tick++) task.execute();
+  for (let tick = 0; tick < 20 && !order.includes('jingle:90'); tick++) task.execute();
   assert.deepEqual(order.slice(0, 2), ['message:You have been defeated!', 'jingle:90']);
   assert.ok(!order.includes('message:Oh dear, you are dead!'));
 });

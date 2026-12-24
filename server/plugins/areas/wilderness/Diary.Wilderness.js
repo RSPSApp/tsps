@@ -83,10 +83,7 @@ function itemTaken({ player, itemId, amount, groundItem }) {
   const collected = Math.min(total, EGGS.count);
   player.setAttribute(EGGS.attribute, collected);
   if (collected >= EGGS.count) done(player, EGGS);
-  else {
-    if (collected > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, EGGS.task);
-    player.sendMessage(`You have collected ${collected} of ${EGGS.count} Red spiders' eggs from the Wilderness.`);
-  }
+  else if (collected > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, EGGS.task, collected);
 }
 
 /**

@@ -44,7 +44,7 @@ The boss temporarily owns coordinate facing through `combat:keep-facing`, cleari
 
 Charges check the bull's swept 3x3 footprint against the cache's walls, including diagonal fences, and keep it inside its existing private field. The bull holds its position during the charge windup even if the player sidesteps. A blocked charge is rejected in full: adjacent players get a stomp, while a distant player brings ordinary melee pursuit back into range. Interior scenery remains passable during a charge, as the Wiki describes; the Plant at (3257,3289) is a regression control. The private field's southern boundary remains an instance constraint, not a claimed OSRS fence location.
 
-Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; canonical respawn is 36 ticks and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP. Leaving or logging out clears private actors, tasks and busy flags.
+Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; canonical respawn is 36 ticks and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP, his infobox's +100% (rsprox 4153 shows it); Demonic Brutus' infobox gives no value, so he gets the formula's 32.5% ([combat-xp-bonus.md](combat-xp-bonus.md)). Leaving or logging out clears private actors, tasks and busy flags.
 
 Cowbell charging, worn actions, Ring sounds and milking are documented in [the Lumbridge/Vampyre evidence notes](f2p-lumbridge-vampyre.md#cowbell-amulet-follow-up).
 
@@ -99,6 +99,20 @@ Brutus sessions (105358-105383) were compared with the plugin. Fixed from 105374
   Magic./Hitpoints./Prayer/Previous options...), then "Use the lamp to receive 1,000 <skill>
   experience?", then the "Your wish has been granted!" statement (1530-1543), instead of the
   stat-advance interface.
+
+The fight's length, printed with the kill count, runs from Brutus entering to the hit that kills him, not to the end of
+his death animation:
+
+- **Recorded:** nine recordings (rsprox 240/911370, 911371, 911373, 911374 and 911377; 241/911387, 911388, 911391 and
+  911393) hold 91 post-quest kills with their duration line. In all 91 the time runs from the tick he appears to the tick he
+  says "m-moo...", normally the one after the killing hit. In 240/911374 he appears at tick 164, is killed at 250 and says it
+  at 251: 0:52.20, 87 ticks. The timer here gives the same, because he shows on the client a tick after it starts. (Read in
+  the review of [#9354](https://github.com/RSPSApp/tsps/pull/9354).)
+- **The Wiki's talk page** for
+  [Brutus Speed-Trialist](https://oldschool.runescape.wiki/w/Talk:Brutus_Speed-Trialist?oldid=15135726) times the kills that
+  way too: 1.2 seconds with a halberd's special, 1.8 with one big hit. The task needs less than 2.
+- **Order:** the kill count, then the duration, then the tasks the kill finished, all in the same tick (240/911371, tick
+  3459).
 
 Respawn timing: the captures show 35 ticks from the kill-count message to the next bull and 12
 from a ring, against the Wiki's 36 and 13. Those may count from different ticks, so the Wiki's

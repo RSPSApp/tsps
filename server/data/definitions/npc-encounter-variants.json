@@ -353,7 +353,7 @@
           "incomplete": true,
           "magic_bonus": 0,
           "magic_level": 400,
-          "max_hit": null,
+          "max_hit": 49,
           "max_hits": [
             {
               "label": null,
@@ -421,7 +421,7 @@
           "incomplete": true,
           "magic_bonus": 0,
           "magic_level": 0,
-          "max_hit": null,
+          "max_hit": 48,
           "max_hits": [
             {
               "label": null,
@@ -766,7 +766,7 @@
       "unique_table": {
         "entries": [
           {
-            "item_id": 33255,
+            "item_id": 33257,
             "name": "Lithic sceptre",
             "notes": [
               "In addition to having a 1/25 chance to drop, players will '''always''' receive the sceptre on their 50th Grotesque Guardians (Echo) kill if they haven't received one yet."
@@ -790,7 +790,7 @@
       "uniques": [
         {
           "guarantee": 50,
-          "itemId": 33255,
+          "itemId": 33257,
           "rate": 25
         }
       ]

@@ -88,6 +88,7 @@ export function processWidgetDragInput(
             if (typeof heldItemId === "number" && (heldItemId | 0) >= 0) {
                 const varManager = deps.getVarManager?.();
                 const codes: number[] = frame.input?.keyDownCodes ?? deps.getInputManager?.()?.keyDownCodes ?? [];
+                threshold = Math.max(threshold, deps.getItemDragDelay?.(codes) ?? 0);
                 const fromSetting = varManager
                     ? antiDragHoldCycles(
                         varManager.getVarbit(VARBIT_ANTIDRAG_ENABLED) | 0,
@@ -342,6 +343,8 @@ export function processWidgetDragInput(
                 mouseX: scriptX,
                 mouseY: scriptY,
             };
+            widgetInteraction.dragScriptX = scriptX;
+            widgetInteraction.dragScriptY = scriptY;
 
             // Once per client cycle, as natively: the bank scrolls from this script while an item
             // is held near its edge, and per frame it scrolled faster the higher the frame rate.

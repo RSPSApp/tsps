@@ -22,6 +22,9 @@ const respawning = new WeakSet();
 /** Players being moved by this unit: the move's own map-square event is not a new crossing. */
 const correcting = new WeakSet();
 
+/** The Kharidian Desert, in the areas' numbering. */
+const DESERT = 6;
+
 function home(type, player) {
   const { WorldDefinition, Location } = Common.core;
   const spawn = WorldDefinition.WORLD_SPAWN;
@@ -74,6 +77,20 @@ function locationChanged(event) {
   mapSquareChanged(event);
 }
 
+/**
+ * `spell:teleport-cast`: Wiki (Demonic Pacts League changes): "Casting Paddewwa Teleport spell in the desert will now
+ * complete the task, without actually teleporting the player." (Its landing is in Misthalin, never open.)
+ */
+function teleportCast(event) {
+  const { player, name, destination } = event;
+  if (name !== "paddewwa teleport") return;
+  if (Common.leagueOf(player) !== 6 || Regions.isOpenAt(6, player, destination)) return;
+  const at = player.getLocation();
+  if (Regions.areaAt(6, at.getX(), at.getY()) !== DESERT) return;
+  event.handled = true;
+  Common.api.emitCustomEvent("league:complete-task", { player, id: "cast-paddewwa-teleport" });
+}
+
 function canTeleport(event) {
   const { player, destination } = event;
   if (!destination) return;
@@ -103,16 +120,34 @@ function died({ player }) {
   })());
 }
 
+/** Where a league player's respawn lands when it would land on `tile`: there when open, else the league home. */
+function landing(type, player, tile) {
+  return Regions.isOpenAt(type, player, tile) ? tile : home(type, player);
+}
+
+/**
+ * `league:respawn-tile` { player, tile }: where this league player respawns (`tile` is the respawn point's, the
+ * default spawn when none); the one rule `respawn` applies, so a death's grave can go where the player lands.
+ */
+function respawnTile(query) {
+  const type = Common.leagueOf(query.player);
+  if (type !== null) query.tile = landing(type, query.player, query.tile);
+}
+
 /** After the respawn handlers registered before this one: a locked landing, or a locked default spawn, goes home. */
 function respawn(event) {
   const { player } = event;
   const type = Common.leagueOf(player);
   if (type === null) return;
   if (event.handled) {
-    if (!Regions.isOpenAt(type, player, player.getLocation())) player.moveTo(home(type, player));
-  } else if (!Regions.isOpenAt(type, player, Common.core.GameConstants.DEFAULT_LOCATION)) {
-    player.moveTo(home(type, player));
-    event.handled = true;
+    const at = landing(type, player, player.getLocation());
+    if (at !== player.getLocation()) player.moveTo(at);
+  } else {
+    const at = landing(type, player, Common.core.GameConstants.DEFAULT_LOCATION);
+    if (at !== Common.core.GameConstants.DEFAULT_LOCATION) {
+      player.moveTo(at);
+      event.handled = true;
+    }
   }
 }
 
@@ -128,8 +163,10 @@ module.exports = function attach(api) {
   api.onPlayerMapSquareChange(mapSquareChanged);
   api.onPlayerLocationChange(locationChanged);
   api.onCanTeleport(canTeleport);
+  api.onCustomEvent("spell:teleport-cast", teleportCast);
   api.onPlayerDeath(died);
   api.onCustomEvent("player:respawn", respawn);
+  api.onCustomEvent("league:respawn-tile", respawnTile);
   api.onCustomEvent("deaths-office:exit", officeExit);
 };
 

@@ -147,13 +147,18 @@ class ModelExtractor {
     this.animations = new Animations(this);
   }
 
+  /** A sequence with frame files to extract: a registered sampled animation has none (it is vertex samples). */
+  hasFrameSeq(id) {
+    return this.cache.hasDefinition("seq", id) && !this.cache.hasSampledAnimation?.(id);
+  }
+
   definition(kind, id) {
     try {
       if (kind === "item") return this.cache.getItem(id);
       if (kind === "npc") return this.cache.getNpc(id);
       if (kind === "object") return this.cache.getObject(id);
       // Their loaders answer an unknown id with a default definition, so check the archive first.
-      if (kind === "animation") return this.cache.hasDefinition("seq", id) ? this.cache.getSeq(id) : null;
+      if (kind === "animation") return this.hasFrameSeq(id) ? this.cache.getSeq(id) : null;
       if (kind === "graphic") return this.cache.hasDefinition("spotanim", id) ? this.cache.getSpotanim(id) : null;
     } catch {
       return null;
@@ -387,7 +392,7 @@ class ModelExtractor {
       files = [{ file: "spotanim.dat", role: "Graphic definition (config 13)", source: { type: "config", archive: SPOTANIM_ARCHIVE, id } }];
       if (present(definition.modelId)) files.push({ file: "model.dat", model: definition.modelId, role: "Model", source: { type: "model", id: definition.modelId } });
       let seqName = null;
-      if (present(definition.animationId) && this.cache.hasDefinition("seq", definition.animationId)) {
+      if (present(definition.animationId) && this.hasFrameSeq(definition.animationId)) {
         const sequence = this.cache.getSeq(definition.animationId);
         const { files: animation, framemaps } = this.animationFiles(definition.animationId, sequence, "anim/");
         files.push(...animation);
@@ -409,7 +414,7 @@ class ModelExtractor {
       kind, id, name, symbol: null, folder: slug(name) || `${kind}-${id}`,
       files: files.map((entry) => this.describe(entry)), recolours, retextures, notes, infos,
       // A graphic's own animation, which its preview plays.
-      ...(kind === "graphic" ? { animation: present(definition.animationId) && this.cache.hasDefinition("seq", definition.animationId) ? definition.animationId : -1 } : {}),
+      ...(kind === "graphic" ? { animation: present(definition.animationId) && this.hasFrameSeq(definition.animationId) ? definition.animationId : -1 } : {}),
       ...(skeletal ? { unsupported: "Skeletal animations can't be extracted: their keyframes are in another archive, which io_osrs_anim can't read" } : {}),
     };
   }

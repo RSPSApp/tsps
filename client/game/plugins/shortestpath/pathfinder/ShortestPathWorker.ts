@@ -3,7 +3,7 @@
 // partial path between slices so the client keeps drawing it, as upstream's render thread does.
 import type { CollisionMap } from "./CollisionMap";
 import { loadCollisionMap } from "./loadCollisionMap";
-import { runSliced, type PathSearchRequest } from "./PathSearch";
+import { SearchSession, runSliced, type PathSearchRequest } from "./PathSearch";
 import type { ShortestPathWorkerReply, ShortestPathWorkerRequest } from "./WorkerSearchBackend";
 
 const scope = self as unknown as {
@@ -11,7 +11,9 @@ const scope = self as unknown as {
     onmessage: ((event: MessageEvent<ShortestPathWorkerRequest>) => void) | null;
 };
 
+let previous: PathSearchRequest | undefined;
 let map: CollisionMap | undefined;
+const session = new SearchSession();
 const searches = new Map<number, () => void>();
 
 function search(id: number, request: PathSearchRequest): void {
@@ -25,7 +27,7 @@ function search(id: number, request: PathSearchRequest): void {
             searches.delete(id);
             scope.postMessage({ type: "done", id, result });
         },
-    }));
+    }, undefined, session));
 }
 
 scope.onmessage = (event) => {
@@ -45,7 +47,18 @@ scope.onmessage = (event) => {
                 .catch((error) => scope.postMessage({ type: "error", error: String(error?.message ?? error) }));
             break;
         case "search":
-            search(message.id, message.request);
+            previous = message.request;
+            search(message.id, previous);
+            break;
+        case "repeat":
+            if (!previous) throw new Error("Missing transport snapshot");
+            search(message.id, {
+                ...message.options,
+                transports: previous.transports,
+                bankedTransports: previous.bankedTransports,
+                bankLocations: previous.bankLocations,
+                transportDestinations: previous.transportDestinations,
+            });
             break;
         case "cancel":
             searches.get(message.id)?.();

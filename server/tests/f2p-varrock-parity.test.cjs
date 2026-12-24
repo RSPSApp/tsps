@@ -71,7 +71,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3 }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; } }),
@@ -113,8 +113,8 @@ test('Rune interrupted package/research conversations resume instead of treating
 test('Restless Ghost warns low combat players and grants no amulet or stage on a full inventory', () => {
   const h=harness('RestlessGhost'),p=player();h.talk(p,N.FATHER_AERECK);continueToMenu(h,p);h.choose(p,"I'm looking for a quest!");
   h.continueUntil(p,()=>p.text.includes('Before starting this quest'));assert.equal(p.prompt,null);p.manager.advance();assert.match(p.prompt.title,/Start The Restless Ghost/);
-  h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'Nn953X');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
-  p.full=false;assert.deepEqual(h.action(p,N.FATHER_URHNEY,'Nn953X').box.items,[I.GHOSTSPEAK_AMULET]);assert.equal(h.quest.getStage(p),2);
+  h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'-lD7kh');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
+  p.full=false;assert.deepEqual(h.action(p,N.FATHER_URHNEY,'-lD7kh').box.items,[I.GHOSTSPEAK_AMULET]);assert.equal(h.quest.getStage(p),2);
   p.items.set(I.GHOSTSPEAK_AMULET,0);p.bank=new Map([[I.GHOSTSPEAK_AMULET,1]]);h.action(p,N.FATHER_URHNEY,'TkNeQZ');assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),0);
   assert.equal(h.hooks.onNpcDialogueCondition[0]({player:p,npcId:N.FATHER_URHNEY,text:"If the amulet if stored in a bank, Death's Office, Item Retrieval Service:"}),true);
 });
@@ -124,7 +124,7 @@ test('Restless Ghost progresses after explaining the skull, then summons the cap
   assert.equal(h.line(p,N.RESTLESS_GHOST,'Ok. I will try and get the skull back for you, then you can rest in peace.').after,undefined);
   h.line(p,N.RESTLESS_GHOST,'Ooh, thank you. That would be such a great relief!').after();assert.equal(h.quest.getStage(p),3);
   h.hooks.onObjectFirstClick.at(-1)({player:p});assert.equal(h.quest.getStage(p),4);assert.equal(p.items.get(I.GHOSTS_SKULL),1);
-  const skeleton=h.npcs.at(-1);assert.equal(skeleton.id,924);assert.equal(skeleton.multiplier,0.025);assert.deepEqual(skeleton.animations,[4017]);
+  const skeleton=h.npcs.at(-1);assert.equal(skeleton.id,924);assert.equal(skeleton.multiplier,undefined,'its -97.5% comes from npc-combat-xp-bonuses.json');assert.deepEqual(skeleton.animations,[4017]);
   h.tick(2);assert.equal(skeleton.target,p);assert.equal(p.varbits.get(2130),1);assert.equal(p.varbits.get(2128),1);
   h.tick(98);assert.equal(skeleton.removed,true);
 });

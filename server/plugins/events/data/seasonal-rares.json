@@ -1,7 +1,7 @@
 [
   {
     "key": "christmas-red-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "red_partyhat",
     "id": 1038,
     "enabled": true,
@@ -11,7 +11,7 @@
   },
   {
     "key": "christmas-yellow-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "yellow_partyhat",
     "id": 1040,
     "enabled": true,
@@ -21,7 +21,7 @@
   },
   {
     "key": "christmas-blue-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "blue_partyhat",
     "id": 1042,
     "enabled": true,
@@ -31,7 +31,7 @@
   },
   {
     "key": "christmas-green-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "green_partyhat",
     "id": 1044,
     "enabled": true,
@@ -41,7 +41,7 @@
   },
   {
     "key": "christmas-purple-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "purple_partyhat",
     "id": 1046,
     "enabled": true,
@@ -51,7 +51,7 @@
   },
   {
     "key": "christmas-white-partyhat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "white_partyhat",
     "id": 1048,
     "enabled": true,
@@ -61,7 +61,7 @@
   },
   {
     "key": "christmas-cracker",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "christmas_cracker",
     "id": 962,
     "enabled": true,
@@ -71,7 +71,7 @@
   },
   {
     "key": "christmas-santa-hat",
-    "event": "christmas-2025",
+    "event": "christmas-2026",
     "item": "santa_hat",
     "id": 1050,
     "enabled": true,
@@ -81,7 +81,7 @@
   },
   {
     "key": "halloween-green-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_green",
     "id": 1053,
     "enabled": true,
@@ -91,7 +91,7 @@
   },
   {
     "key": "halloween-blue-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_blue",
     "id": 1055,
     "enabled": true,
@@ -101,7 +101,7 @@
   },
   {
     "key": "halloween-red-mask",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "halloweenmask_red",
     "id": 1057,
     "enabled": true,
@@ -111,7 +111,7 @@
   },
   {
     "key": "halloween-pumpkin",
-    "event": "halloween-2025",
+    "event": "halloween-2026",
     "item": "pumpkin",
     "id": 1959,
     "enabled": true,

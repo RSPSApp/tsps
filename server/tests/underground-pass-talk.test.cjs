@@ -149,6 +149,16 @@ test("Koftik outside: stage 2 and the bridge Koftik shown as 'Anyway, head on in
   assert.deepEqual(again, ["PLAYER: Hello. What are you up to?", "Koftik: Nothing exciting, just keeping an eye out."]);
 });
 
+test("Koftik outside: 'I'll take my chances.' gets 'Very well adventurer' with chatneu3 and stage 2 (243/923505 t619)", async (t) => {
+  const f = actor(t, "outside", 1, { bits: (1 << BIT.KOFTIK_BRIDGE) | (1 << BIT.KOFTIK_GRID) });
+  await h.talk(f, f.npc);
+  await until(f, "Very well adventurer", ["I'll take my chances."]);
+  assert.equal(h.shown(f).text, "Very well adventurer. Head on in when you're ready. You'll soon come to a bridge, I will catch up with you there.");
+  assert.equal(expression(f), 590, "chatneu3 (if_setanim)");
+  assert.equal(h.stage(f), 2);
+  assert.ok(!bit(f, BIT.KOFTIK_BRIDGE));
+});
+
 test("Koftik at the bridge: the cloth with its box (t501), the bits on its continue (t503), the diary (t518)", async (t) => {
   const f = actor(t, "bridge", 2);
   await h.talk(f, f.npc);

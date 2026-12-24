@@ -288,6 +288,8 @@ module.exports = {
   name: "Killerwatt",
   description: "Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima.",
   members: true,
+  // The player SDK's skillMethods reads these for a killerwatt's `needs`.
+  KILLERWATT_NAME, INSULATED_BOOTS_NAME,
   _test: {
     wake, attackOption, wakeOnHit, combatMethod, adjacent, chase, meleeOnly, playerHits, createPlaneArea,
     IDLE_KILLERWATT, ATTACKING_KILLERWATT, RANGED_DISTANCE, ATTACK_SPEED, ATTACK_ANIMATION, CAST_ANIMATION, TRANSFORM_GRAPHIC,

@@ -26,6 +26,9 @@ const UNITS = [
 module.exports = {
   answerShafts,
   name: "Fletching",
+  config: {
+    "Fletching:tickRateMultiplier": require("./SkillActions").tickRateConfig("fletching batches"),
+  },
   description: "Fletching: every Wiki recipe for bows, arrows, bolts and more, with menus and animations, plus an arrow shaft event for other content.",
   members: true,
   register(api) {

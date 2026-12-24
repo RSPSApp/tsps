@@ -1,7 +1,7 @@
 // Arthur's transcript provides the existing confirmation wording and condition IDs.
 const DISABLED_ATTRIBUTE = "treasure-trails:vessel-drops-disabled";
-const ON_CONDITION = "4LpQvD";
-const OFF_CONDITION = "6VYtZ4";
+const ON_CONDITION = "2vpkRN";
+const OFF_CONDITION = "bnBu56";
 const STOP_CHOICE = "Yes please, I want to stop receiving vesseled containers.";
 const START_CHOICE = "Yes please, I want to start receiving vesseled containers";
 const pending = new WeakMap();

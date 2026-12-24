@@ -42,8 +42,16 @@ export class CombatSpecial {
     public static readonly TEMPLATE_VERSION = 1;
     private readonly template: CombatSpecial | null;
     private readonly templateItemId: number | undefined;
-    /** Native behavior identity, while inventory and equipment retain their custom ids. */
-    public static weaponIdFor(player: Player): number {const id=player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.()??-1;return CombatSpecial.getForWeaponId(id)?.templateItemId??id;}
+    /**
+     * Native behavior identity, while inventory and equipment retain their custom ids. An alias (a minigame's copy, a
+     * cosmetic form) is the item it stands for, unless a special names it: that one may have a look or cost of its own.
+     */
+    public static weaponIdFor(player: Player): number {
+        const id = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1;
+        const template = CombatSpecial.getForWeaponId(id)?.templateItemId;
+        if (template !== undefined) return template;
+        return CombatSpecial.byItemId.has(id) ? id : ItemAliases.baseOf(id) ?? id;
+    }
     private readonly overrideDrainAmount: boolean;
     private readonly methodDecorator?: (method: CombatMethod) => CombatMethod;
     public resolveProvidedMethod(method: CombatMethod): CombatMethod {return this.methodDecorator?.(method)??method;}
@@ -348,6 +356,7 @@ export class CombatSpecial {
         }
 
         if (player.isSpecialActivated()) {
+            if (selected.getTraits()?.homingTicks) player.getCombat().cancelPendingHoming();
             player.setSpecialActivated(false);
             CombatSpecial.updateBar(player);
         } else {
@@ -372,6 +381,8 @@ export class CombatSpecial {
                 }
 
                 const target = player.getCombat().getTarget();
+                const homingTicks = spec.getTraits()?.homingTicks;
+                if (!target && homingTicks && player.getCombat().tryHomeSpecial(homingTicks)) return;
                 if (target != null && CombatFactory.getMethod(player).type() == CombatType.MELEE) {
                     // The energy is drained where the special actually swings: a queued
                     // special pressed mid-cooldown stays lit and drains on the next

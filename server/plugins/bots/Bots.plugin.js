@@ -1,7 +1,7 @@
 "use strict";
 
 // Bots: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
-// bot runs one bot script (PvP, skilling, minigames, any script a plugin registers);
+// bot runs one bot script (bot-scripts/*.script.js, or any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
 // Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan run from ::bot and
@@ -14,7 +14,7 @@
 
 const Host = require("./Host.Bots");
 const Control = require("./Control.Bots");
-const DeathLoot = require("./DeathLoot.Bots");
+const ScriptFiles = require("./ScriptFiles.Bots");
 const Spawn = require("./Spawn.Bots");
 const Plans = require("./Startup.Bots");
 
@@ -52,10 +52,6 @@ function deployPopulation() {
 }
 
 /** `combat:ammo-saving`: a bot's arrows and bolts are kit, not loot; they never land for players to pick up. */
-function saveBotAmmunition(event) {
-  if (event?.player?.isPlayerBot?.() === true) event.saved = true;
-}
-
 const GRAND_EXCHANGE = Object.freeze({ x: 3164, y: 3488, z: 0 });
 
 /** `--stressTest[=count]` (Server.ts): that many stress_test bots at the Grand Exchange. */
@@ -95,18 +91,25 @@ function startServer() {
 }
 
 module.exports = {
-  saveBotAmmunition,
   name: "Bots",
   description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks.",
   dependsOn: ["PlayerSdk"],
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "Bots at startup", default: [],
-      help: "Started at startup: bot plans by id and bot groups, e.g. [\"varrock-oaks\", {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: bot plans by id and bot groups, e.g. [\"wilderness-pvp\", {\"script\":\"roam\",\"count\":5,\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "Bots:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
       help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
+    },
+    [Host.RETREAT_CHANCE_CONFIG]: {
+      type: "number", label: "PvP bot retreat teleport chance (%)", default: Host.DEFAULT_RETREAT_CHANCE, integer: true, min: 0, max: 100,
+      help: "Percentage chance, rolled once when a PvP bot runs out of food, to teleport away (on the spot or after running for 3 to 5 seconds; at Wilderness level 20 or below); otherwise it flees on foot. A bot's own retreatChance parameter wins.",
+    },
+    [Host.SMARTER_PRAYER_CONFIG]: {
+      type: "boolean", label: "PvP bots: smarter prayer", default: false,
+      help: "On: a PvP bot uses its protection prayers only against a player it has seen use one in the fight, and Smite (if it can) against anyone else. Off: it always protects against its opponent's combat style. Smite-only spots (Edgeville, Bounty Hunter) are not affected. A bot's own smarterPrayer parameter wins.",
     },
   },
   register(api) {
@@ -115,21 +118,11 @@ module.exports = {
     for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
-    DeathLoot.initBotDeathLootCoreAccess(api);
-    api.onPlayerDeathItemDrop((event) => DeathLoot.handleBotDeathItemDrop(event, Host.host));
-    api.onPlayerDefeated((event) => DeathLoot.clearBotDeathLootPlan(event?.victim));
-    api.onCustomEvent("combat:ammo-saving", saveBotAmmunition);
+    api.onCustomEvent("sdk:collect-scripts", ScriptFiles.register);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
+    api.onCustomEvent("player:can-answer", Spawn.answerForBot);
+    api.onCustomEvent("revenant-caves:counts-as-pvp", Spawn.keepBotGrave);
     api.onCustomEvent("sdk:run-started", Host.noteRun);
-    // No one sits at our bots' screens: they skip the welcome screen (the game's own event, as a
-    // resumed Fight Cave run does). Host.turn logs them in as set-up accounts past onboarding.
-    api.onCustomEvent("welcome-screen:skip", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
-    // Nor is anyone there to hear Death's first-death tutorial: our bots die as players who have met him.
-    api.onCustomEvent("deaths-office:skip-tutorial", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
   },
 };

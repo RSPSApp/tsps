@@ -1,6 +1,8 @@
 // TODO: ported from xrsps-typescript; untested.
+const { isCrossingAgilityObstacle } = require("../../skills/agility/ObstacleRunner.Agility");
+
 module.exports = function registerAncientGodswordSpecialAttack(api) {
-  const { Animation, CombatSpecial, Graphic, HitDamage, HitMask, ItemIdentifiers, MeleeCombatMethod, Priority, Skill, Sound, Sounds, Task, TaskManager } = api.core;
+  const { Animation, CombatSpecial, Graphic, HitDamage, HitMask, ItemIdentifiers, MeleeCombatMethod, Mobile, Priority, Skill, Sound, Sounds, Task, TaskManager, World } = api.core;
 
   const DRAIN = 50;
   const SLASH_DEFENCE_BONUS_INDEX = 1;
@@ -16,6 +18,19 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
     escapeDistance: BLOOD_SACRIFICE_ESCAPE_DISTANCE, healPercent: 15,
     npcHealCap: BLOOD_SACRIFICE_NPC_HEAL_CAP, playerHealCap: BLOOD_SACRIFICE_PLAYER_HEAL_CAP, graphic: 377,
   };
+
+  /** How often each player has teleported, so a mark can tell whether they did since. */
+  const teleports = new WeakMap();
+  const teleported = ({ player }) => { teleports.set(player, (teleports.get(player) ?? 0) + 1); };
+  api.onCustomEvent("teleport:landed", teleported); // a spell, tablet or fairy ring, however short
+  // Levers, a death and the end of a minigame place the player by the same call as a hop over the
+  // Wilderness Ditch, a gate or an Agility obstacle, which are no teleports: those are short or Agility's.
+  Mobile.onBeforeTeleport((mobile, to) => {
+    if (!mobile.isPlayer() || isCrossingAgilityObstacle(mobile, World.getProcessCycle())) return;
+    const from = mobile.getLocation();
+    const tiles = Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getY() - from.getY()));
+    if (tiles >= BLOOD_SACRIFICE_ESCAPE_DISTANCE || mobile.isFinishingDeath()) teleported({ player: mobile });
+  });
 
   class AncientGodswordCombatMethod extends MeleeCombatMethod {
     start(character, target) {
@@ -42,19 +57,25 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
       target.sendMessage("You have been marked for blood sacrifice.");
 
       // Resolves once, eight ticks later: the target must still be within five
-      // tiles of the attacker to be sacrificed.
+      // tiles of the attacker to be sacrificed. Wiki (rev 15318997, changes): "Players under the
+      // effects of Blood Sacrifice will no longer be affected upon teleporting or leaving an
+      // instance", even with the attacker beside them again.
+      const count = teleports.get(target), instance = target.getPrivateArea?.();
+      const left = () => target.isPlayer()
+        && (teleports.get(target) !== count || target.getPrivateArea?.() !== instance);
       TaskManager.submit(new (class extends Task {
         constructor() {
           super(sacrifice.delayTicks);
         }
 
         execute() {
-          if (!featureActive() || !attacker.isRegistered() || !target.isRegistered() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0) {
+          if (!featureActive() || !attacker.isRegistered() || !target.isRegistered() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0
+            || (target.isNpc() && target.isUntargetable?.())) { // out of reach (the Gemstone Crab burrowing): nothing lands, so nothing heals
             this.stop();
             return;
           }
 
-          if (attacker.calculateDistance(target) >= sacrifice.escapeDistance) {
+          if (left() || attacker.calculateDistance(target) >= sacrifice.escapeDistance) {
             target.sendMessage("You have escaped the blood sacrifice.");
             this.stop();
             return;

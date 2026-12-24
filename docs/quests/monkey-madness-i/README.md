@@ -2,12 +2,12 @@
 quest: Monkey Madness I
 key: monkey_madness_i
 status: passed-with-issues
-tested: 2026-10-31
+tested: 2026-12-17
 tester: agent
 model: claude-opus-5-5
-commit: 1182ccc20
-cache: osrs-241_2026-10-20
-start: checkpoint
+commit: 4e7bda0ac
+cache: osrs-243
+start: fresh
 travel: travel_to
 ---
 
@@ -21,7 +21,97 @@ exit from Marim and the hangar exit. Open findings are the pronoun placeholders 
 overwrite (#1647). The hangar sliding puzzle was added after those runs (see Findings); it has not
 been played in a client.
 
+## Journal
+
+`server/plugins/quests/monkeymadnessi/Journal.MonkeyMadnessI.js` lays the journal out by chapter, as live does.
+
+- **Recorded** (rev 243, one page, opened on landing on Ape Atoll): chapter 1 struck out, and chapter 2 with nothing under it.
+- **Quest Helper's texts** (MonkeyMadnessI.java), letter for letter: the five " - ..." items Zooknock asks for, struck out once he
+  has them, and "appear to have earnt Awowogei's favour.".
+- **RuneScape 3's words** (RuneScape Wiki, "Transcript:Monkey Madness/Journal", which tells chapter 1 in the recorded words): the
+  struck stories of chapters 2 and 3, the report to the King and the training. They count as ours until a recording shows them.
+- **Ours:** every other line that is still to do.
+
 ## Findings
+
+### 2026-12-23 · dead ends and talks
+
+- **fixed** A player who left the zoo's pen without the Monkey minder (a teleport, a death) could never be caught again, so
+  could not fetch another monkey. The Wiki says a teleport loses the monkey and sends the player back to the zoo for it.
+- **fixed** The rope at the foot of the hole under the crate (4728) lifted the player onto an empty upper floor. It now
+  leads up into the eastern building. **Second source only:** LostCity's rebuild of the 2004 quest (quest_mm.rs2).
+- **fixed** The rope in the mould's room (4889) led up into the eastern building too. The cache names it
+  mm_climbing_rope_bottom_western_warehouse, and LostCity's rebuild lands in the western building, beside its trapdoor
+  (2749,2768). No recording has the climb: both whole-quest recordings teleport out. That building's Bamboo Door
+  now says "The door is locked." and the trapdoor beside either rope "The trapdoor seems locked from the inside."
+  (LostCity); the way out is its ladders, the roof bridges and the temple's ladders.
+- **fixed** The arena's four trapdoors, the cracks below them and Bonzara's room went nowhere. The Wiki (Bonzara, Banana
+  plantation) says what they lead to and that the gnomes are gone once the player goes down; the landing tiles, the
+  messages and the 500 ticks an opened trapdoor stays open are LostCity's (mm_demon.rs2). **Ours:** a player who goes
+  back up before the demon is dead finds the squad and a fresh demon, as after a relog there.
+- **fixed** Glough only sold the way round the hangar's panel to a player inside the hangar, where he never is.
+- **fixed** The Jungle Demon did nothing until the player moved. The Wiki: it "will not move until you do, although it will
+  still attack you with Magic".
+- **fixed** Lumo's second talk opened as his third, and Garkor offered "I've lost the sigil." to a player holding it.
+- **open** Eight of Daero's lines are missing. They are missing from the generated `npc-dialogues.json`, so that is the importer's.
+
+### 2026-12-22 · checked against a second whole-quest recording (rsprox.com, rev 243)
+
+Two normal-world recordings play the whole quest: 317dacf489ae4a2db13f59e894d3a491 (called A here) and
+c083e0bca0444119b7e065a14d8b64d3 (B). A starts on the same tick as local 1003132, so it is probably the
+recording the quest was aligned with; B is independent. What changed:
+
+- Zooknock falls silent for four ticks before each spell, then the light on him (spotanim 160), the sound and the
+  item box come together (A 3186-3190 and 6557-6561, B 3393-3397, 6948-6952, 7129-7133 and 7201-7205). Clicks on him
+  inside the pause do nothing in both recordings (Talk-to at A 6558 and B 6949, a talisman used on him at B 7132 and
+  7204), so the player is held for it. No public recording has a walk or a teleport there: that they are dropped too is
+  ours. The spell doesn't depend on the talk: it is also cast when something else takes the chatbox. A player who left
+  with everything handed over but before the spell gets it at the next talk (ours).
+- The amulet's items come with their box (A 3190, B 3397), or at once at a logout before it (ours). A greegree is only
+  shown by its box. The first enters the pack on the landing after the cutscene (A 6673, B 7065), a later one as
+  Zooknock's last line closes (B 7149 and 7223); his three lines after the box now follow a later one too (B 7137-7149).
+  Ours, as no public recording has it: a player who leaves between the box and the end of the talk, in whatever way, or
+  whose pack is full at its end, is owed the greegree. It is saved, the next talk picks up at the box, and it comes at
+  the end of that one. After Monkey Madness II, Zooknock hands over one he still owes at the Stronghold.
+- The tunnel's hits play the player's own hurt voice, 518 to 521, not always 521 (A 2600-2838, B 2841-2943).
+  In monkey form it is still always 521, as before: neither recording has a tunnel hit in that form.
+- The mould crate sounds as the dentures' does (dentures A 2130, mould A 2182 and B 2294).
+- All five banana trees in Marim empty. Three gave bananas without end: 2742,2797 (B 5139-5154), and 2741,2795 and
+  2744,2792, which follow it and the Wiki (Banana tree: five bananas); no public recording read picks from those two.
+- The Jungle Demon's waves fly 206 client ticks from eight tiles away (B, all 40 casts, 9260-9494) and 186 from seven
+  (A, all 56 casts, 8782-9112), both landing after six ticks. Every other distance keeps 186: none is recorded.
+- The completion scroll shows the monkey and live's five reward lines (A 9350, B 9760).
+
+"You pick a banana." is a game message without a sound on these trees (B 4861-4877); on Karamja's it is spam.
+
+Open: an emptied tree was full again after 499 ticks (B 4877 to 5376), ours takes 500; B has two roof shakes 14 ticks
+apart (2884 and 2898), ours come 20 to 30 apart; the demon and the squad arrive on other tiles in B than in A, ours
+always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A.
+
+### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
+
+One recording covers the quest from the King to the reward. The quest was aligned with it and then
+played from a fresh account to the end by an agent that used only client actions (Quest Helper's
+route, no stage setting or teleports), with relog and offline save checks. What changed:
+
+- Chapter 1: the King's, Caranock's and Daero's recorded wording (osrsreboxed-db capture source), the
+  quest start message with mm_main 1 (tick 319), the shipyard gate walking the player through on the
+  tick the step is taken, and a lost seal handed out again with the start page's box.
+- Gliders and Karamja: the recorded cutscenes, the gliders unfolding after the puzzle.
+- Ape Atoll: the jail guards patrol on the recorded path and catch a human; the posted Monkey
+  Archers shoot from their posts and never follow (0 walk updates for them in the recording);
+  the bamboo ladders send "You climb up/down the ladder." (ticks 2586-8048);
+- Zooknock takes each amulet part and each talisman or remains as it is handed over (ticks 6525 and
+  6541), and the second item has its own hand-over box before his praise.
+- The Monkey minder introduces himself once and then opens his menu (with the quest's two extra
+  options while it runs); Muruwoi's line follows the delivery; Bunkwicket and Waymottin are busy
+  during the quest (Wiki; not recorded).
+- Chapter 4: sigil, shake, statue pan, the squad, the fight and Garkor's line; a relog mid-battle
+  resumes it, a death goes to Death's Office.
+
+Open: Zooknock's praise varies live ("Nicely done.", "Excellent.", "Good work.", "Well done, human.")
+where the Wiki gives one; the King's words for a lost seal are missing on the Wiki; the Monkey
+Archer's damage (shared monster data) is high for a low-level human.
 
 ### 2026-12-12 · partial #6614 teleport correction
 
@@ -68,6 +158,10 @@ Newest first. Nothing is filed as an issue yet; the fixes are in this branch's P
   Zooknock teleports the player out. Only the demon was spawned, so after the kill the player was
   stuck. Garkor (1434) and Zooknock (1442), the final-battle NPCs, are now summoned with it and play
   the battle and after-battle talks. A login back in the arena summons them again.
+- **fixed** Zooknock's and Bonzara's teleport out of the plantation landed at 2805,2786, on the
+  atoll's east side. The Wiki (Bonzara) puts it in the north-western jungle, near snakes and
+  spiders; it now lands at 2712,2777 among those spawns. No recording has this teleport, so the
+  exact tile is ours.
 - **fixed** The first sigil teleport played "the final battle begins... again!". The shake message
   set the used flag before the transcript's first-time check.
 - **fixed** A player caged in the Ardougne Zoo monkey pen could not leave. The minders walk outside
@@ -103,10 +197,9 @@ Newest first. Nothing is filed as an issue yet; the fixes are in this branch's P
   inventory 221 `reinitialisation_inv`, and the panel sets `if1` to 7; pieces are the
   objs `reinitialisation_01`-`24`, which cache enum 1872 lists in piece order and enum 1873 inverts;
   inventory 221 is the one RuneLite's Puzzle Solver reads); stage 5 comes when
-  the last piece slides home. Evidence: Wiki "Monkey Madness I" ("similar to the puzzle boxes") and
-  the cache. No rsprox capture of the puzzle was found (searched object 4871, NPC 2021 and the
-  text), so the scramble (a puzzle box's 101 random slides) and closing the interface on the last
-  slide are inference. Test: `server/tests/monkey-madness-hangar-puzzle.test.cjs`.
+  the last piece slides home. Evidence: Wiki "Monkey Madness I" ("similar to the puzzle boxes"),
+  the cache, and since 2026-12-22 recording A (opened at tick 1049, closed by the last slide at 1275).
+  The scramble (a puzzle box's 101 random slides) is inference. Test: `server/tests/monkey-madness-hangar-puzzle.test.cjs`.
 - **open** Zooknock's first talk repeats its opening three lines. The Wiki transcript has the same
   repeat, so the export is faithful to it.
 - **open** `travel_to`: the Grand

@@ -19,7 +19,9 @@
 //  - INFERRED, no capture: the hard prompt follows the medium one with 3,750; the elite entry has no prompt and
 //    no message; "You don't have enough coins." (AlKharidGate's string) when the player cannot pay; players
 //    logging in inside are put on 3184,3945 with no message.
-//  - NOT DONE: Peek (op 2), preset coins (the fee is paid by id like Al Kharid's gate). "diary:is-complete"
+//  - Wiki, Gate (Resource Area) and its transcript: Peek (op 2) from outside shows a box with how many
+//    adventurers are inside, from inside a chat message. The Wiki has the box's words for an empty area only.
+//  - NOT DONE: preset coins (the fee is paid by id like Al Kharid's gate). "diary:is-complete"
 //    means the tier is completed; the Wiki's footnotes say "claimed".
 // Real engine: every plugin loaded with DISABLE_PLAYER_BOTS=1 and shut down at the end, the real map around the
 // gate, a real Player, the click as the "object_option" packet through ClientConnection.dispatch and the game
@@ -130,8 +132,8 @@ function watch(t, f) {
 }
 const logged = (f, kind, id) => f.log.filter((entry) => entry.kind === kind && (id === undefined || entry.id === id));
 
-async function clickGate(f) {
-  await f.c.dispatch([{ type: "object_option", id: GATE, x: GATE_AT[0], y: GATE_AT[1], clickType: 1 }]);
+async function clickGate(f, clickType = 1) {
+  await f.c.dispatch([{ type: "object_option", id: GATE, x: GATE_AT[0], y: GATE_AT[1], clickType }]);
   tick(f, 3);
 }
 
@@ -141,6 +143,7 @@ const answer = (f, number) => core.MultiChatboxPrompt.handleInterfaceActionClick
 });
 const YES = 1;
 const NO = 2;
+const MESSAGE_BOX_TEXT = (229 << 16) | 3;
 const coins = (f) => f.p.getInventory().getAmount(COINS);
 const where = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
 const inside = (f) => where(f)[1] <= 3944;
@@ -259,6 +262,57 @@ test("as captured (rsprox 1444 ticks 780-792): leaving is free; 71 on arrival (n
   assert.equal(where(f)[1] >= 3945, true, `the player is outside, at ${where(f)}`);
   assert.equal(coins(f), 100);
   assert.deepEqual(f.messages, []);
+});
+
+/** Adds the players to the world's list as Peek reads it; actor() only builds them. */
+function inWorld(t, ...players) {
+  const list = core.World.getPlayers();
+  const forEach = list.forEach;
+  t.mock.method(list, "forEach", function (visit) {
+    forEach.call(this, visit);
+    for (const { p } of players) visit(p);
+  });
+}
+
+/** Peeks and returns the text of the box it opens, or null. */
+async function peek(t, f) {
+  const boxes = [];
+  const sendString = f.p.getPacketSender().sendString;
+  const mock = t.mock.method(f.p.getPacketSender(), "sendString", function (text, id) {
+    if (id === MESSAGE_BOX_TEXT) boxes.push(String(text).replace(/<br>/g, " "));
+    return sendString.call(this, text, id);
+  });
+  await clickGate(f, 2);
+  mock.mock.restore();
+  assert.ok(boxes.length <= 1, "one box at most");
+  return boxes[0] ?? null;
+}
+
+test("Peek from outside counts the adventurers inside (Wiki: none; ours: one and more), takes no coins and opens nothing", async (t) => {
+  const f = actor(t, OUTSIDE, { coins: 10000 });
+  const outside = actor(t, [3184, 3950]);
+  const first = actor(t, [3185, 3935]);
+  const second = actor(t, [3190, 3930]);
+  const elsewhere = actor(t, [3180, 3930]);
+  const instance = new (class extends core.PrivateArea {})([new core.Boundary(3174, 3197, 3925, 3944, 0)]);
+  t.mock.method(elsewhere.p, "getPrivateArea", () => instance);
+  inWorld(t, f, outside, elsewhere);
+  assert.equal(await peek(t, f), "You peek inside the gate and see no adventurers inside the arena.");
+  inWorld(t, first);
+  assert.equal(await peek(t, f), "You peek inside the gate and see one adventurer inside the arena.");
+  inWorld(t, second);
+  assert.equal(await peek(t, f), "You peek inside the gate and see 2 adventurers inside the arena.");
+  assert.equal(pending(f), null, "no fee prompt");
+  assert.equal(coins(f), 10000);
+  assert.deepEqual(where(f), OUTSIDE);
+});
+
+test("Peek from inside sees only the Wilderness (Wiki), with no box", async (t) => {
+  const f = actor(t, GATE_AT);
+  inWorld(t, f);
+  assert.equal(await peek(t, f), null);
+  assert.deepEqual(f.messages, ["All you see is the barren wasteland of the Wilderness."]);
+  assert.equal(inside(f), true);
 });
 
 test("another Gate is none of this plugin's business: a click on a different gate id asks nothing", async (t) => {

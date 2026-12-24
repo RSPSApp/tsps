@@ -15,6 +15,10 @@ const Supplies = require("./Supplies.TombsOfAmascut");
 /** TOA_DAMAGE_DONE and _TAKEN hold 16 bits (cache). */
 const MAX_DAMAGE_VARBIT = 65535;
 const ABANDON_TEXT = "You are about to <col=ad2800>abandon the raid</col>. If you do this, you <col=ad2800>will not</col> be able to return to your current run.";
+/** The message box (229) the abandon warning is shown in. */
+const MESSAGE_BOX = 229;
+/** Players looking at the abandon warning, whose `busy` flag is up until it closes. */
+const abandonBoxes = new WeakSet();
 
 // Restoration that Dehydration forbids (wiki: "Players can no longer drink potions that restore health").
 const DEHYDRATION_BLOCKED = ["Nectar", "Ambrosia", "Saradomin brew", "Guthix rest"];
@@ -41,13 +45,16 @@ function passBarrier(event) {
   return true;
 }
 
-/** Puzzle-room exits into the boss, and Wardens P1 into P3. The Nexus handles its own. */
+/**
+ * Puzzle-room exits into the boss. The Nexus handles its own, and the Wardens' first room has none: the fight itself
+ * moves the party on (toFinalPhase). A second click on the Nexus door during its fade arrives here as that room's.
+ */
 function useEntry(event) {
   const room = raidRoom(event.player);
   if (!room) return followParty(event.player);
   if (room.key === "MAIN_HALL") return false;
   if (!room.def.next) return false;
-  if (room.def.bounds && !room.isCompleted() && room.key !== "WARDENS_P1") {
+  if (room.def.bounds && !room.isCompleted()) {
     Shared.statement(event.player, "You can't proceed until the challenge is complete.");
     return true;
   }
@@ -75,16 +82,45 @@ function useExit(event) {
     Shared.statement(player, "A mysterious force prevents you from doing that.");
     return true;
   }
-  player.sendMessage(ABANDON_TEXT.replace(/<[^>]+>/g, ""));
-  Shared.options(player, "Abandon the raid?",
-    "Yes, abandon the raid.", () => {
-      const raid = Raid.raidOf(player);
-      if (!raid) return;
-      player.sendMessage("You abandon the raid and leave the Tombs of Amascut.");
-      raid.leave(player, { teleport: true });
-    },
-    "No, I want to stay.", () => {});
+  askAbandon(player);
   return true;
+}
+
+/**
+ * The way out, in live's two steps (rev 243 capture, ticks 562 and 564): a message box with the
+ * `<col=ad2800>` emphasis and its "Click here to continue", and then - on that click, not on the
+ * same tick - the two-option menu. A multi prompt clears whatever dialogue chain it is opened over
+ * (`MultiChatboxPrompt.showPrompt` resets the manager), so opening both at once leaves the player
+ * looking at the menu with the "you will not be able to return" warning never shown and its
+ * continue step dead. `busy` (12393) holds the player for the box, as live's does at 562; it is
+ * released as the box closes by any route - its continue, which swaps it for the menu, or walking
+ * away from it - where live releases it four ticks after the choice (570).
+ */
+function askAbandon(player) {
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
+  player.getPacketSender().sendVarbit(Shared.VARBIT.BUSY, 1);
+  abandonBoxes.add(player);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, ABANDON_TEXT),
+    new ActionDialogue(1, {
+      execute: () => {
+        Shared.options(player, "Abandon the raid?",
+          "Yes, abandon the raid.", () => {
+            const raid = Raid.raidOf(player);
+            if (!raid) return;
+            player.sendMessage("You abandon the raid and leave the Tombs of Amascut.");
+            raid.leave(player, { teleport: true });
+          },
+          "No, I want to stay.", () => {});
+      },
+    }),
+  ));
+}
+
+/** The warning box closed, continued or walked away from: `busy` comes down with it. */
+function abandonBoxClosed({ player, interfaceId }) {
+  if (interfaceId !== MESSAGE_BOX || !abandonBoxes.delete(player)) return;
+  player.getPacketSender().sendVarbit(Shared.VARBIT.BUSY, 0);
 }
 
 /** Raid instances are not persisted across server restarts. */
@@ -107,10 +143,15 @@ function recoverMissingRaid({ player }) {
  */
 function loggedIn(event) {
   const { player } = event;
+  Raid.tombsDeaths.delete(player);
   const noted = player.getAttribute(Raid.ATTR_LOGOUT);
   const raid = Raid.absentees.get(player.getUsername());
-  if (raid && raid.rejoin(player)) return;
-  if (raid) Raid.absentees.delete(player.getUsername());
+  // Somewhere else than they left the raid: they are no longer in it, and stay where they are.
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (raid && !away && raid.rejoin(player)) return;
+  raid?.forget(player.getUsername());
+  // Not back in the raid, so as for a wipe below.
+  if (away?.death && away.attempts) Raid.diedAway(player, away);
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     Raid.removeRaidItems(player);
@@ -119,13 +160,23 @@ function loggedIn(event) {
     player.getPacketSender().closeSubInterface(Shared.OVERLAY_ATMOSPHERE_UID);
     player.getPacketSender().sendVarbit(Shared.VARBIT.PARTY_STATUS, 0);
     player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+    // A wipe is a death; an eject (no death invocation, no encounter, an escape crystal) is safe.
+    if (noted.death && noted.attempts) Raid.diedAway(player, noted);
     return;
   }
   recoverMissingRaid(event);
 }
 
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid && player.getArea?.() === raid.area) raid.showAfterLogin(player);
+}
+
 function useTeleportCrystal(event) {
   const room = raidRoom(event.player);
+  // The Wardens' is the way to the burial chamber, also for those the party has left behind there.
+  if (!room && Raid.raidOf(event.player)?.roomKey === "REWARD") return followParty(event.player);
   if (!room || !room.def.challenge) return false;
   if (room.def.next === "REWARD" && room.isCompleted()) {
     room.raid.advance(event.player, true);
@@ -147,20 +198,74 @@ function talkToOsmumten({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/**
+ * Every death in the tombs is the raid's: it keeps the items until a failure takes them. So is a death
+ * begun in the tombs, or under way as the raid let the member go (a failure, a teammate's abandon),
+ * wherever it finishes: what a failure stored stays in the chest.
+ */
+function markTombsDeath({ player }) {
+  if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
+}
+
+function isTombsDeath(player) {
+  return Shared.inTombs(player.getLocation()) || Raid.tombsDeaths.has(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (Raid.raidOf(event.player) && Shared.inTombs(event.player.getLocation())) event.shouldDrop = false;
+  if (isTombsDeath(event.player)) event.shouldDrop = false;
+}
+
+/** Wiki (Tombs of Amascut, Death mechanics): "always a dangerous death" for Hardcore Ironmen, whatever the invocations. */
+function dangerousInTombs(death) {
+  if (isTombsDeath(death.player)) death.dangerous = true;
 }
 
 function respawnInRaid(event) {
-  const raid = Raid.raidOf(event.player);
-  if (!raid || !Shared.inTombs(event.player.getLocation())) return;
-  event.handled = true;
-  raid.onPlayerDied(event.player);
+  if (takeRespawn(event.player)) event.handled = true;
+}
+
+/** The respawn of a death that is the tombs': into the raid, or the lobby for someone already out of it. */
+function takeRespawn(player) {
+  const raid = Raid.raidOf(player);
+  const inTombs = Shared.inTombs(player.getLocation());
+  const tombs = Raid.tombsDeaths.delete(player);
+  if (raid && inTombs) {
+    raid.onPlayerDied(player);
+    return true;
+  }
+  if (!tombs && !inTombs) return false;
+  // Out of the raid already: up again in the lobby, with what they carry.
+  Raid.removeRaidItems(player);
+  player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+  return true;
+}
+
+/**
+ * A death that stopped on an error is still the raid's: a member is down as after any death (the wipe
+ * check follows), not up and standing elsewhere, and the mark goes with it.
+ */
+function deathFailed(event) {
+  // After the death hooks ran, the raid has had its death: only the mark goes.
+  if (event.hooksRan) {
+    Raid.tombsDeaths.delete(event.player);
+    return;
+  }
+  if (takeRespawn(event.player)) event.handled = true;
 }
 
 // ------------------------------------------------------------------ combat
 
-/** Points for damage dealt to raid NPCs, and the Deadly/Quiet Prayers punishments. */
+/**
+ * Points for damage dealt to raid NPCs, and the Deadly/Quiet Prayers punishments.
+ *
+ * Each splat is credited as it lands, for the health it actually took: live's room counter is
+ * exactly the damage that landed (8 of 8 rooms of one Expert capture), while an attack still in
+ * flight can be cut by the room's own rules - Akkha's floors and immunity, the Wardens' filter,
+ * Kephri's sleep, a boulder already doomed - and by the hits queued before it. Crediting the
+ * attack when it is queued paid the roll in full: three hits in flight on 40 hitpoints each paid
+ * up to 40, +1,489 points in one raid. The rooms cut `part.setDamage` in place, so the part this
+ * observes is the one that lands.
+ */
 function trackDamage(event) {
   const { player, target, hit } = event;
   const npc = target?.isNpc?.() ? target : null;
@@ -168,17 +273,34 @@ function trackDamage(event) {
   if (!room || room.destroyed) return;
   const raid = Raid.raidOf(player);
   if (!raid || room.raid !== raid) return;
-  const dealt = Math.min(hit?.getTotalDamage?.() ?? 0, Math.max(0, npc.getHitpoints()));
-  if (dealt <= 0) return;
+  const style = styleOf(hit?.getCombatMethod?.());
+  for (const part of hit?.getHits?.() ?? []) {
+    part.onApplied?.((taken) => creditDamage(player, raid, room, npc, taken, style));
+  }
+}
+
+/** One landed splat: the raid's counters, the NPC's damage tally and the room's points. */
+function creditDamage(player, raid, room, npc, taken, style) {
+  // A hit can land after the party has moved on, or after the room has completed and its points
+  // are settled: neither is this room's damage any more.
+  if (taken <= 0 || room.destroyed || room.isCompleted() || Raid.raidOf(player) !== raid) return;
+  const points = room.pointsPerDamage(npc);
   const member = raid.member(player);
-  member.damageDone += dealt;
-  const style = styleOf(event.method ?? hit?.getCombatMethod?.());
-  if (style) raid.tally(player, style, dealt);
   const sender = player.getPacketSender();
-  sender.sendVarbit(Shared.VARBIT.DAMAGE_DONE, Math.min(MAX_DAMAGE_VARBIT, member.damageDone));
+  // The two damage counters are the NPCs' that earn points: live leaves the Wardens' core (0x)
+  // and the rooms' props out of every room's counter (Wardens 4,224 of 5,280 shown).
+  if (points > 0) {
+    member.damageDone += taken;
+    sender.sendVarbit(Shared.VARBIT.DAMAGE_DONE, Math.min(MAX_DAMAGE_VARBIT, member.damageDone));
+    // The challenge's own counter beside the total on every hit, as live writes both (875 each a
+    // raid); it restarts at 0 on each challenge start (Raid.startChallengeState).
+    member.roomDamageDone += taken;
+    sender.sendVarbit(Shared.VARBIT.DAMAGE_DONE_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageDone));
+  }
+  if (style) raid.tally(player, style, taken);
   // Per NPC too: a boss's trophy goes to whoever dealt it the most.
-  (npc.__toaDamageBy ??= new Map()).set(player, (npc.__toaDamageBy.get(player) ?? 0) + dealt);
-  raid.addPoints(player, dealt * room.pointsPerDamage(npc));
+  (npc.__toaDamageBy ??= new Map()).set(player, (npc.__toaDamageBy.get(player) ?? 0) + taken);
+  raid.addPoints(player, taken * points);
 }
 
 /** Which raid summary title a hit's combat style counts towards. */
@@ -201,18 +323,27 @@ function blockGhostAttacks(event) {
   if (event.target?.isPlayer?.() && isGhost(event.target)) event.allow = false;
 }
 
-/** Damage taken (for the scoreboard) and Deadly Prayers draining a fifth of each hit. */
-function afterPlayerHit(event) {
-  const { attacker, target, hit } = event;
+/**
+ * "combat:damage-applied": damage taken (for the scoreboard), and Deadly Prayers draining a fifth of each of the raid's hits.
+ *
+ * Live's two counters go up by the hitpoints lost, whatever took them: 868 of 1,037 rises in 227/01753, 01757, 01844 and
+ * 00554 match to the point, and the rest share their tick with food, a bite or regeneration. The drain is a fifth of the
+ * splat, rounded down, also from what has no attacker: 47 costs 9 (01753 tick 6823), 25 costs 5 (6512), 50 costs 10 (2131).
+ * Poison counts but drains nothing (its 6s every 30 ticks, 01753 ticks 4512 to 4632).
+ */
+function damageTaken({ target, hit }) {
   const player = target?.isPlayer?.() ? target : null;
   if (!player) return;
   const raid = Raid.raidOf(player);
   if (!raid?.roomFor(player)) return;
-  const damage = hit.getTotalDamage?.() ?? 0;
+  const damage = hit.getHealthLost();
   const member = raid.member(player);
   member.damageTaken += damage;
-  if (damage > 0) player.getPacketSender().sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
-  if (damage > 0 && attacker && attacker !== player && raid.settings.isActive("DEADLY_PRAYERS")) {
+  member.roomDamageTaken += damage;
+  const sender = player.getPacketSender();
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageTaken));
+  if ((hit.__toaRoom || hit.getSource?.()?.isNpc?.()) && raid.settings.isActive("DEADLY_PRAYERS")) {
     const { Skill } = Shared.core();
     player.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, Math.floor(damage / 5), 0);
   }
@@ -322,19 +453,30 @@ function ghostsCantEquip(event) {
 module.exports = function registerTombsRaid(api) {
   module.exports.followParty = followParty;
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.onPlayerLogin(loggedIn);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
+  api.onCustomEvent("npc-drops:roll", Raid.suppressBossTableDrops);
+  api.onCustomEvent("interface:closed", abandonBoxClosed);
   Shared.onObject(api, "Barrier", passBarrier);
   Shared.onObject(api, "Entry", useEntry);
   Shared.onObject(api, "Exit", useExit);
   Shared.onObject(api, "Teleport crystal", useTeleportCrystal);
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTombs);
   api.onPlayerDeath(respawnInRaid);
+  api.onCustomEvent("player:dying", markTombsDeath);
+  // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
+  api.onCustomEvent("player:died", ({ player }) => Raid.tombsDeaths.delete(player));
+  api.onCustomEvent("player:death-failed", deathFailed);
+  // A mark outlives no session: a logout waits for the death it belongs to.
+  api.onPlayerLogout(({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
-  api.onCombatHitResolved(afterPlayerHit);
+  api.onCustomEvent("combat:damage-applied", damageTaken);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);
   Raid.onRaidArea("canAttack", blockGhostAttacks);
   api.onSpellCast(standardUtilitySpells);

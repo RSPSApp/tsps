@@ -120,7 +120,7 @@ test('hand-over lines are skipped for ingredients the player is not carrying', (
   assert.equal(otherNpc.skip, false);
 });
 
-test('a return visit with an ingredient opens on the hand-over lines, as rsprox 100656/105335/105381', () => {
+test('a return visit with all three ingredients opens on the hand-over lines, as rsprox 100656/105335/105381', () => {
   const { customEvents } = registerCooksAssistant();
   const handler = customEvents['npc-dialogue:line'][0];
   const GREETING = 'How are you getting on with finding the ingredients?';
@@ -132,11 +132,17 @@ test('a return visit with an ingredient opens on the hand-over lines, as rsprox 
 
   // Empty-handed: the Cook asks how it is going (Wiki "has not obtained anything yet").
   assert.equal(line(playerWith(), GREETING).skip, false);
-  // Carrying any ingredient: live goes straight to "Here's a ...".
-  assert.equal(line(playerWith(EGG), GREETING).skip, true);
+  // Carrying all three: live goes straight to "Here's a ...".
   assert.equal(line(playerWith(MILK, FLOUR, EGG), GREETING).skip, true);
+  // A partial return has no recording, so the Wiki's question stays (carrying one or two,
+  // or carrying the rest after an earlier hand-in).
+  assert.equal(line(playerWith(EGG), GREETING).skip, false);
+  assert.equal(line(playerWith(MILK, FLOUR), GREETING).skip, false);
+  const rest = playerWith(FLOUR, EGG, MILK);
+  rest.setAttribute('cooks-assistant:delivered-ingredients', 1);
+  assert.equal(line(rest, GREETING).skip, false);
   // Only that variant's question; another page sharing the line text is left alone.
-  assert.equal(line(playerWith(EGG), GREETING, 'other-variant').skip, false);
+  assert.equal(line(playerWith(MILK, FLOUR, EGG), GREETING, 'other-variant').skip, false);
 
   // Each carried ingredient leaves as its line opens (before), not on continue (after).
   const milk = line(playerWith(MILK), "Here's a bucket of milk.");

@@ -141,6 +141,32 @@ test("entering Neypotzli at stage 7 sets 8 and builds the antechamber's copy wit
   assert.equal(npcs.includes(12770), false, "rec 1693's antechamber copy had no sunlight moths");
 });
 
+test("too full a bag at the building supplies: the line says how many free spaces they take", async (t) => {
+  const f = actor(t, [1439, 9602, 1]);
+  ticks(f, 2);
+  quest().setStage(f.player, 10);
+  await click(f, O.TELEBOX, [1439, 9600, 1], [1439, 9602, 1]);
+  const refusal = async () => {
+    const from = f.messages.length;
+    await click(f, 50855, [1435, 9636, 1], [1436, 9635, 1], 8);
+    return f.messages.slice(from).map((m) => m.text).filter((text) => /free space/.test(text));
+  };
+  const NO_ROOM = "You don't have enough room to take everything you need from the crates.";
+  const LOBSTER = 379, HAMMER = 2347, SAW = 8794;
+  f.player.getInventory().add(new core.Item(LOBSTER, 28), true);
+  assert.equal(f.player.getInventory().getFreeSlots(), 0);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need five free spaces.`], "three supplies, a hammer and a saw");
+  f.player.getInventory().delete(LOBSTER, 4);
+  assert.equal(f.player.getInventory().getFreeSlots(), 4);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need five free spaces.`], "all they take, not the one that is missing");
+  f.player.getInventory().add(new core.Item(LOBSTER, 4), true);
+  f.player.getInventory().delete(LOBSTER, 2);
+  f.player.getInventory().add(new core.Item(HAMMER, 1), true);
+  f.player.getInventory().add(new core.Item(SAW, 1), true);
+  f.player.setAttribute(CAMPS_ATTRIBUTE, 1);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need two free spaces.`], "one camp built, both tools held");
+});
+
 test("an unbuilt camp is the spot and the unbuilt range, with the copied map's camp locs gone", async (t) => {
   const f = await prisonCopy(t, 0);
   const area = copyOf(f);
@@ -608,6 +634,20 @@ function playOut(f, done, limit = 80) {
   assert.ok(done(), "the scene finished");
 }
 const ownNpcs = (f, id) => [...core.World.getNpcs()].filter((n) => n && n.getId() === id && n.getOwner?.() === f.player);
+
+test("Locate: clicking the summoned Eyatlalli during her first dialogue still finishes it (#8559)", async (t) => {
+  const f = gatherer(t, 17, [1484, 9694, 0]);
+  PM.emitItemAction({ player: f.player, item: new core.Item(ITEMS.INFUSED_WATER, 1), itemId: ITEMS.INFUSED_WATER, option: "Locate", slot: 0, clickType: 2, handled: false });
+  ticks(f, 3);
+  assert.equal(f.player.getDialogueManager().isActive(), true, "her Locate conversation is open");
+  const eyatlalli = ownNpcs(f, 12866)[0];
+  assert.ok(eyatlalli, "the summoned Eyatlalli is clickable");
+  await f.connection.dispatch([{ type: "npc_option", index: eyatlalli.getIndex(), clickType: 1 }]);
+  tick(f);
+  playOut(f, () => ownNpcs(f, 12866).length === 0);
+  assert.equal(quest().getStage(f.player), 19);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
 
 test("Locate: Eyatlalli appears, throws the player back, talks and goes (#6902, rec 1693 ticks 1921-1947)", async (t) => {
   const f = gatherer(t, 17, [1484, 9694, 0]);

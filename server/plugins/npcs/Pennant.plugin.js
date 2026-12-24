@@ -1,151 +1,176 @@
 ﻿/**
- * Pennant (Tirannwn, 3292,6120): the crystal tree seedsman who trades a crystal weapon, armour or
- * tool seed for a crystal acorn (Transcript:Pennant).
+ * Pennant (Tirannwn, 3292,6120): the crystal tree seedsman who trades crystal weapon, armour or tool seeds for
+ * crystal acorns (Transcript:Pennant).
  *
- * The Wiki transcript (Transcript:Pennant) leaves one step as `missing` because the dump cannot express
- * the seed the player chooses; the plugin fills it with the transcript's own wording, not invented text:
- *  - it answers the two `condition` prose steps ("a suitable crystal seed in their inventory") by
- *    what the player carries,
- *  - on the branch where the player has a seed it shows "Select an option" with "Offer <seed>." and
- *    "Cancel." (Pennant accepts any one of the three seeds, noted or not),
- *  - offering one names the trade in an item box ("You are about to trade 1 x <seed> for 1 x Crystal
- *    acorn."), asks "Are you sure you wish to continue?" (Yes. / Yes, and don't ask again. / No.), and
- *    then takes the seed and gives the acorn.
+ * The transcript spells the trade out: two prose conditions ("a suitable crystal seed in their inventory"), a
+ * "Select an option" menu of "Offer <seed>." and "Cancel.", the "You are about to trade ..." box, "Are you sure you
+ * wish to continue?" (Yes. / Yes, and don't ask again. / No.) and "Player receives a crystal acorn.". The plugin:
+ *  - answers the two conditions by what the player carries,
+ *  - lists one "Offer <seed>." per kind of seed carried (the Wiki writes out only the weapon seed's),
+ *  - then plays the trade as the rev 234 recording does (local 00819, ticks 601-611 and 1911-1916): the menu closes,
+ *    "How many seeds would you like to exchange? (0 - N)" asks how many, a plain message box says "You are about to
+ *    trade N x <seed> for N x Crystal acorn.", and the confirm follows; "Yes, and don't ask again." skips the box and
+ *    the confirm from then on (the second trade in that recording goes straight from the count to the acorns).
  *
- * The acorn's obtain is Pennant's own event ("pennant:crystal-acorn"), so the league's
- * "Receive a Crystal Acorn from Pennant" credits only his exchange, not a crystal impling's or the
- * Elven Crystal Chest's acorn.
+ * The acorn's obtain is Pennant's own event ("pennant:crystal-acorn"), so the league's "Receive a Crystal Acorn from
+ * Pennant" credits only his exchange, not a crystal impling's or the Elven Crystal Chest's acorn.
  */
 const SEED_KEYS = ["CRYSTAL_WEAPON_SEED", "CRYSTAL_ARMOUR_SEED", "CRYSTAL_TOOL_SEED"];
 
-/** The prose conditions by the id of the wiki `tcond` they guard (each seed check is one answer). */
-const NO_SEED_CONDITIONS = new Set(["ALgg5h", "-X_0_Y"]);
-const HAS_SEED_CONDITIONS = new Set(["seWDU3", "Yg10Dx"]);
-/** The `missing` steps those true branches fall into, which the plugin fills with the trade. */
-const TRADE_STEPS = new Set(["-N8YQe", "jmiq6v"]);
-
-/** Event objects whose missing step has already been filled: a WeakSet so a finished dialogue is not retained past playback. */
-const seen = new WeakSet();
+/** The prose conditions by the id of the wiki `tcond` they guard. */
+const NO_SEED_CONDITIONS = new Set(["6KNGTm"]);
+const HAS_SEED_CONDITIONS = new Set(["pU5nt9"]);
+/** The transcript's offer option ("Offer Crystal weapon seed."), which marks the seed menu. */
+const OFFER_OPTION = /^Offer Crystal \w+ seed\.$/;
+/** "Yes, and don't ask again.": later trades skip the box and the confirm. */
+const SKIP_CONFIRM_ATTRIBUTE = "pennant:skip-confirm";
 
 let api = null;
 
 const name = (key) => String(api.core.CacheDefinitions.getItem(api.core.ItemIdentifiers[key])?.name ?? key);
 const acorn = () => api.core.ItemIdentifiers.CRYSTAL_ACORN;
+const isPennant = (definition) => definition?.getName?.() === "Pennant";
 
-/** The first crystal seed the player carries, or null. */
-function heldSeed(player) {
+/** Every kind of crystal seed the player carries, in the transcript's order. */
+function heldSeeds(player) {
   const inventory = player.getInventory();
-  for (const key of SEED_KEYS) {
+  return SEED_KEYS.flatMap((key) => {
     const item = api.core.ItemIdentifiers[key];
-    if (item >= 0 && inventory.getAmount(item) > 0) return { key, item, name: name(key) };
-  }
-  return null;
+    return item >= 0 && inventory.getAmount(item) > 0 ? [{ key, item, name: name(key) }] : [];
+  });
 }
 
 function onCondition({ player, stepId }) {
   if (!player || (!NO_SEED_CONDITIONS.has(stepId) && !HAS_SEED_CONDITIONS.has(stepId))) return null;
-  const has = heldSeed(player) !== null;
+  const has = heldSeeds(player).length > 0;
   return HAS_SEED_CONDITIONS.has(stepId) ? has : !has;
 }
 
-/**
- * The transcript's true branch, as the Wiki records it (Transcript:Pennant): the player picks which seed
- * to offer, then an item box states the seed traded for the acorn, "Are you sure you wish to continue?"
- * offers Yes / Yes, and don't ask again / No, and each consenting answer hands over the acorn. The dump
- * cannot express the seed menu ("this server's dump cannot express the seed the player chooses"), which
- * is why the branch is a `missing` step.
- */
-function offerMenu(seed) {
-  return [
-    { type: "choice", prompt: "Select an option", options: [
-      { text: `Offer ${seed.name}.`, steps: [{ type: "action", action: "pennant-offer", seed: seed.key }] },
-      { text: "Cancel.", steps: [{ type: "end" }] },
-    ] },
+/** The seed menu: one "Offer <seed>." per seed carried, then the transcript's own "Cancel.". */
+function onMenu(notice) {
+  if (!notice.player || !isPennant(notice.definition)) return;
+  const options = Array.isArray(notice.options) ? notice.options : [];
+  if (!options.some((option) => OFFER_OPTION.test(String(option?.text ?? "")))) return;
+  const others = options.filter((option) => !OFFER_OPTION.test(String(option?.text ?? "")));
+  notice.options = [
+    ...heldSeeds(notice.player).map((seed) => ({
+      text: `Offer ${seed.name}.`,
+      steps: [{ type: "action", action: "pennant-offer", seed: seed.key }, { type: "action", action: "pennant-confirm", seed: seed.key }],
+    })),
+    ...others,
   ];
 }
 
-/**
- * The seed the sequence started with; the confirm asks about that one seed, not whatever is held now.
- * The dialogue runtime emits an action step with its whole `step` on the event, so the key is read off
- * that (a test may pass it directly).
- */
+/** The seed an action step names (the runtime puts the whole step on the event; a test may pass it directly). */
 function offeredSeed(event) {
   const key = event.seed ?? event.step?.seed;
-  return SEED_KEYS.includes(key)
-    ? { key, item: api.core.ItemIdentifiers[key], name: name(key) }
-    : null;
+  return SEED_KEYS.includes(key) ? { key, item: api.core.ItemIdentifiers[key], name: name(key) } : null;
 }
 
-/** One offer of a seed: an item box naming the trade, then the confirm. */
-function offerSteps(seed) {
-  return [
-    { type: "message", text: `You are about to trade 1 x ${seed.name} for 1 x ${name("CRYSTAL_ACORN")}.`, box: { items: [acorn()] } },
-    { type: "choice", prompt: "Are you sure you wish to continue?", options: [
-      { text: "Yes.", steps: [{ type: "action", action: "pennant-trade", seed: seed.key }] },
-      { text: "Yes, and don't ask again.", steps: [{ type: "action", action: "pennant-trade", seed: seed.key }] },
-      { text: "No.", steps: [{ type: "end" }] },
-    ] },
-  ];
-}
+/** player -> the count asked for the seed being offered, until the confirm reads it. */
+const counts = new WeakMap();
 
-/** Fills the dump's `missing` step with the transcript's seed menu (only where the player really has one). */
-function onAction(event) {
-  if (!event.player || !TRADE_STEPS.has(event.stepId) || seen.has(event)) return;
-  seen.add(event);
-  const seed = heldSeed(event.player);
-  // The Wiki's "if the player has a suitable seed" branch: a player who holds none (the dump cannot ask
-  // that condition here) is declined with the transcript's own line rather than shown a menu of nothing.
-  event.handled = true;
-  event.steps = seed ? offerMenu(seed) : [
-    { player: "Actually... I don't think I've got any crystal seeds to trade, right now." },
-    { type: "end" },
-  ];
-}
-
-/** The player chose which seed to offer: the box and confirm that seed's trade. */
+/** An offer: the chatbox closes and the count is asked, as the recording's meslayer prompt. */
 function offer(event) {
   if (event.action !== "pennant-offer" || !event.player || event.handled) return;
   const seed = offeredSeed(event);
   if (!seed || seed.item < 0) return;
   event.handled = true;
-  event.steps = offerSteps(seed);
+  const player = event.player;
+  counts.delete(player);
+  event.wait = (resume) => {
+    const held = player.getInventory().getAmount(seed.item);
+    player.setEnteredAmountAction({
+      acceptsZero: true,
+      execute: (value) => {
+        counts.set(player, { key: seed.key, count: Math.max(0, Math.min(held, Math.floor(Number(value) || 0))) });
+        resume();
+      },
+    });
+    player.getPacketSender().sendEnterAmountPrompt(`How many seeds would you like to exchange? (0 - ${held})`);
+  };
 }
 
 /**
- * The chosen seed is taken and the acorn given; the acorn's obtain is Pennant's own event. The
- * transcript's line ("Player receives a crystal acorn") is an action, so nothing is said.
+ * After the count: the message box and the confirm, unless the player said not to ask again (then the trade at once).
+ * The box is a plain message box in the recording (messagebox 229), not an item box.
  */
-function doTrade(event) {
-  if (event.action !== "pennant-trade" || !event.player || event.handled) return;
-  const player = event.player;
-  const seed = offeredSeed(event) ?? heldSeed(player);
+function confirmSteps(event) {
+  if (event.action !== "pennant-confirm" || !event.player || event.handled) return;
+  const seed = offeredSeed(event);
   if (!seed || seed.item < 0) return;
-  const acornId = acorn();
-  if (acornId < 0) return;
   event.handled = true;
-  // The seed chosen can leave the pack while the confirm is open; then nothing more is said (the
-  // transcript gives no line) and the acorn is not given.
-  if (player.getInventory().getAmount(seed.item) < 1) return;
-  // As any other hand-out: the pack is full.
-  if (player.getInventory().getAddableAmount(new api.core.Item(acornId, 1)) < 1) {
-    player.sendMessage("You don't have enough inventory space.");
+  const player = event.player;
+  const asked = counts.get(player);
+  counts.delete(player);
+  const count = asked?.key === seed.key ? asked.count : 0;
+  if (count < 1) { event.end = true; return; }
+  if (player.getAttribute(SKIP_CONFIRM_ATTRIBUTE) === true) {
+    trade(player, seed, count);
+    event.end = true;
     return;
   }
-  player.getInventory().deleteNumber(seed.item, 1);
-  player.getInventory().adds(acornId, 1);
-  api.emitCustomEvent("pennant:crystal-acorn", { player, itemId: acornId });
+  event.steps = [
+    { type: "message", pennant: true, text: `You are about to trade ${count} x ${seed.name} for ${count} x ${name("CRYSTAL_ACORN")}.` },
+    { type: "choice", prompt: "Are you sure you wish to continue?", options: [
+      { text: "Yes.", steps: [{ type: "action", action: "pennant-trade", seed: seed.key, count }] },
+      { text: "Yes, and don't ask again.", steps: [{ type: "action", action: "pennant-trade", seed: seed.key, count, skip: true }] },
+      { text: "No.", steps: [{ type: "end" }] },
+    ] },
+  ];
+}
+
+/** The box above is the plugin's own message step: shown as a message box. */
+function box(event) {
+  if (event.kind === "message" && event.step?.pennant === true) event.box = { statement: true };
+}
+
+/** "Yes." / "Yes, and don't ask again.": the trade ("Player receives a crystal acorn."). */
+function confirmTrade(event) {
+  if (event.action !== "pennant-trade" || !event.player || event.handled) return;
+  const seed = offeredSeed(event);
+  if (!seed) return;
+  event.handled = true;
+  event.end = true;
+  const step = event.step ?? event;
+  if (step.skip === true) event.player.setAttribute(SKIP_CONFIRM_ATTRIBUTE, true);
+  trade(event.player, seed, Number(step.count) || 0);
+}
+
+/**
+ * The seeds are taken and the acorns given; each acorn's obtain is Pennant's own event. The transcript's line
+ * ("Player receives a crystal acorn.") is an action, so nothing is said.
+ */
+function trade(player, seed, count) {
+  const acornId = acorn();
+  if (acornId < 0 || seed.item < 0) return false;
+  const inventory = player.getInventory();
+  // Seeds can leave the pack while the box is open; trade what is still there.
+  const amount = Math.min(count, inventory.getAmount(seed.item));
+  if (amount < 1) return false;
+  // Acorns stack and the seeds do not, so taking the seeds always leaves room for the acorns.
+  inventory.deleteNumber(seed.item, amount);
+  inventory.adds(acornId, amount);
+  for (let i = 0; i < amount; i++) api.emitCustomEvent("pennant:crystal-acorn", { player, itemId: acornId });
+  return true;
 }
 
 module.exports = {
   name: "Pennant",
-  description: "Pennant the seedsman trades a crystal weapon, armour or tool seed for a crystal acorn.",
+  description: "Pennant the seedsman trades crystal weapon, armour or tool seeds for crystal acorns.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
+    api.persistAttribute?.(SKIP_CONFIRM_ATTRIBUTE, false);
     api.onNpcDialogueCondition(onCondition);
-    api.onCustomEvent("npc-dialogue:action", onAction);
+    api.onCustomEvent("npc-dialogue:menu", onMenu);
     api.onCustomEvent("npc-dialogue:action", offer);
-    api.onCustomEvent("npc-dialogue:action", doTrade);
+    api.onCustomEvent("npc-dialogue:action", confirmSteps);
+    api.onCustomEvent("npc-dialogue:action", box);
+    api.onCustomEvent("npc-dialogue:action", confirmTrade);
   },
-  _test: { heldSeed, offerMenu, offerSteps, onCondition, onAction, offer, doTrade, SEED_KEYS, NO_SEED_CONDITIONS, HAS_SEED_CONDITIONS, TRADE_STEPS },
+  _test: {
+    heldSeeds, onCondition, onMenu, offer, confirmSteps, box, confirmTrade, trade, SEED_KEYS, NO_SEED_CONDITIONS,
+    HAS_SEED_CONDITIONS, SKIP_CONFIRM_ATTRIBUTE,
+  },
 };

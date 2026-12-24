@@ -8,7 +8,13 @@ const path = require("node:path");
 const AdmZip = require("adm-zip");
 
 const SCRIPT = path.join(__dirname, "..", "scripts", "export-collision-map.cjs");
-const COMMITTED = path.join(__dirname, "..", "..", "client", "public", "shortestpath", "collision-map.zip");
+// Uncompressed region hashes from the Shortest Path package in tsps-client-plugins.
+const { createHash } = require("node:crypto");
+const REGION_HASHES = {
+  "50_50": "a97b7828d9bbaa019ed2c42502c3e878b06a5c8728769faf97461b7046353500",
+  "50_51": "783ddf9b3fbe610756f2b557837dc657bb947988369b132076221fed29b8ce56",
+  "50_53": "700754505cf5e2cfdc80517c96f6e4bfe6adb77f99275174e01e725192a80025",
+};
 // Lumbridge, Lumbridge Castle's north side and Varrock's south gate: walls, doors and upper floors.
 const REGIONS = [12850, 12851, 12853];
 
@@ -30,12 +36,11 @@ test("a rerun writes identical bytes, matching the committed collision map", () 
     assert.ok(first.equals(second), "two exports differ");
 
     const exported = new AdmZip(first);
-    const committed = new AdmZip(COMMITTED);
     const names = exported.getEntries().map((entry) => entry.entryName);
     assert.deepEqual(names, ["50_50", "50_51", "50_53"]);
     for (const name of names) {
-      assert.ok(committed.getEntry(name).getData().equals(exported.getEntry(name).getData()),
-        `${name} is stale in client/public/shortestpath/collision-map.zip: rerun the exporter`);
+      assert.equal(createHash("sha256").update(exported.getEntry(name).getData()).digest("hex"), REGION_HASHES[name],
+        `${name} changed: review the exported map in tsps-client-plugins`);
     }
 
     const lumbridge = exported.getEntry("50_50").getData();

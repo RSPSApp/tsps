@@ -1,6 +1,7 @@
 // Run from server after yarn build: node --test tests/f2p-coastal-parity.test.cjs
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -71,6 +72,8 @@ function register(name, key) {
   };
 }
 function player() {
+  let generation = 0;
+  const movement = { reset() { return this; }, setBlockMovement() { generation++; return this; }, getBlockMovementGeneration: () => generation, addSteps: (value) => { location = value; } };
   const attributes = new Map(), items = new Map(), bank = new Map(), packets = [], messages = [], equipment = [], xp = [];
   let location = new core.Location(3228, 3369, 0), area = null, transform = -1, running = false;
   const index = actorIndex++;
@@ -103,13 +106,13 @@ function player() {
     getSkillManager: () => ({ getCombatLevel: () => 20, getCurrentLevel: () => 1, addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]) }),
     sendMessage: (message) => messages.push(message), isPlayer: () => true, isNpc: () => false,
     getAsPlayer: () => p, getIndex: () => index, getArea: () => area, setArea: (value) => { area = value; },
-    moveTo: (value) => { location = value; }, getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps: (value) => { location = value; } }),
+    moveTo: (value) => { location = value; }, getMovementQueue: () => movement, isDyingReturn: () => false,
     isRunningReturn: () => running, setRunning: (value) => { running = value; },
     setUntargetable() {}, setNpcTransformationId: (value) => { transform = value; },
     getNpcTransformationId: () => transform, performAnimation() {}, performGraphic() {},
     getCombat: () => ({ reset() {} }),
   };
-  return p;
+  return freeToAct(p);
 }
 const choose = (prompt, label) => {
   const index = prompt.options.indexOf(label); assert.ok(index >= 0, `missing choice ${label}`); prompt.options[index + 1]();
@@ -301,7 +304,7 @@ test('Corsair captured independent investigations and spoken transitions reach w
   assert.equal(ferries().length, 0, 'accepting does not add a second captain at Rimmington');
   q.emit('npc-dialogue:action', { player: p, stepId: '9srM-C' }); assert.equal(wire(), 10);
   assert.equal(ferries().length, 0, 'leaving for the ship does not add a second captain at Rimmington');
-  q.emit('npc-dialogue:action', { player: p, stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
+  q.emit('npc-dialogue:action', { player: p, startedOn: p.getLocation(), stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
   assert.equal(ferries().length, 0, 'arriving does not add a second captain on the cove ship');
   reachLine(q, p, 7961, "Okay, it doesn't sound like you know what's behind the curse. Thanks.");
   assert.equal(p.attributes.get('quest.the_corsair_curse.navigator'), 1);
@@ -950,7 +953,9 @@ test("Pirate's Treasure: captured journal, Luthas's re-employment, the Rum Deal 
   assert.match(journal(), /I have spoken to Luthas, and the crate has been shipped to\nWydin's store in Port Sarim north of the jail\./);
   q.quest.setStage(p, 2);
   assert.match(journal(), /<str>I have smuggled some rum off Karamja, and retrieved it from/);
+  p.items.set(core.ItemIdentifiers.CHEST_KEY, 1);
   assert.match(journal(), /I have a key that can be used to unlock the chest that holds/);
+  p.items.delete(core.ItemIdentifiers.CHEST_KEY);
 
   // "Thank you, I'll be on my way" after a payment ends the plantation job, not Wydin's.
   p.attributes.set('pirates-treasure.employment', 3);

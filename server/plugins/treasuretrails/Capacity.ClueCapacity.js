@@ -56,8 +56,20 @@ function capacity(player, tier = "beginner") {
     .filter(key => player.getAttribute(key) === true).length;
 }
 
+/**
+ * `treasure-trails:unclaimed` {player, items:[]}: each place where a player's won loot waits (a raid's chest, the
+ * Doom of Mokhaiotl's pile, a drift net) adds its items, {id or itemId, amount}.
+ */
+function unclaimed(player, tier) {
+  const request = {player, items: []};
+  api.emitCustomEvent("treasure-trails:unclaimed", request);
+  return request.items.reduce((sum, item) =>
+    sum + (classify(item?.itemId ?? item?.id)?.tier === tier ? Math.max(0, item.amount) : 0), 0);
+}
+
+/** The player's clues of a tier, in any form: carried, banked, or waiting in loot they have won. */
 function count(player, tier = "beginner") {
-  return containers(player).reduce((total, container) => total + (container?.getItems?.() ?? []).reduce((sum, item) =>
+  return unclaimed(player, tier) + containers(player).reduce((total, container) => total + (container?.getItems?.() ?? []).reduce((sum, item) =>
     sum + (item && classify(item.getId())?.tier === tier ? Math.max(0, item.getAmount()) : 0), 0), 0);
 }
 
@@ -69,7 +81,7 @@ function queryCapacity(request) {
 function canReceive(request) {
   const tier = String(request?.tier).toLowerCase();
   if (request?.player && TIERS.includes(tier)) request.allowed = (tier === "beginner" || core.WorldDefinition.isMembersWorld())
-    && count(request.player, tier) < capacity(request.player, tier);
+    && count(request.player, tier) + (request.pending > 0 ? request.pending : 0) < capacity(request.player, tier);
 }
 
 function clueItem(request) {
@@ -102,8 +114,18 @@ function prepareTake(request) {
     Math.max(0, request.groundItem.getItem().getAmount() - room));
 }
 
+/**
+ * "treasure-trails:clue-gained" { player, tier }: a clue scroll reached the inventory from a box, a vessel or the floor.
+ * The trail runtimes start a new one's trail there and then, as live does: the box's clue arrives as its step's own item.
+ */
+function clueGained(player, tier) {
+  api.emitCustomEvent("treasure-trails:clue-gained", {player, tier});
+}
+
 function taken(request) {
-  if (classify(request?.itemId)?.form !== "Scroll box" || !(request.discarded > 0)) return;
+  const type = classify(request?.itemId);
+  if (type?.form === "Clue scroll") clueGained(request.player, type.tier);
+  if (type?.form !== "Scroll box" || !(request.discarded > 0)) return;
   request.player.sendMessage(request.discarded === 1
     ? "One of your scroll boxes was destroyed as you have too many of that tier."
     : "Some of your scroll boxes were destroyed as you have too many of that tier.");
@@ -133,7 +155,8 @@ function filterDrops(request) {
   const remaining = new Map(TIERS.map(tier => [tier, Math.max(0, capacity(request.player, tier) - count(request.player, tier))]));
   const warned = new Set();
   for (let index = 0; index < request.drops.length; index++) {
-    const drop = request.drops[index], type = classify(drop.itemId);
+    // A minigame's own rows name the item `id` (the Gauntlet, Doom of Mokhaiotl).
+    const drop = request.drops[index], type = classify(drop.itemId ?? drop.id);
     if (!type) continue;
     if (type.tier !== "beginner" && !core.WorldDefinition.isMembersWorld()) { request.drops.splice(index--, 1); continue; }
     const room = remaining.get(type.tier);
@@ -146,7 +169,9 @@ function filterDrops(request) {
     drop.amount = Math.min(drop.amount, room);
     remaining.set(type.tier, room - drop.amount);
     if (type.form === "Clue scroll" || type.form === "Scroll box") {
-      drop.itemId = core.ItemIdentifiers[`${unlocked ? "SCROLL_BOX" : "CLUE_SCROLL"}_${type.tier.toUpperCase()}_`];
+      const id = core.ItemIdentifiers[`${unlocked ? "SCROLL_BOX" : "CLUE_SCROLL"}_${type.tier.toUpperCase()}_`];
+      if (drop.itemId !== undefined) drop.itemId = id;
+      if (drop.id !== undefined) drop.id = id;
     }
   }
 }
@@ -183,14 +208,18 @@ function openBox(event) {
   }
   const inventory = event.player.getInventory();
   if (item.getAmount() > 1 && inventory.isFull()) {
-    event.player.sendMessage("You need an inventory space to open the scroll box.");
+    // rsprox 243/960002 t569: a game message, on the click's own tick.
+    event.player.sendMessage("The clue box refuses to open - you don't have enough space for a clue.");
     return true;
   }
   const clue = core.ItemIdentifiers[`CLUE_SCROLL_${type.tier.toUpperCase()}_`];
   inventory.deleteAtSlot(event.slot, 1);
   inventory.adds(clue, 1);
+  clueGained(event.player, type.tier);
+  const started = inventory.getItems().find(entry => entry && classify(entry.getId())?.form === "Clue scroll"
+    && classify(entry.getId()).tier === type.tier);
   // The clue is shown in an item box, with the box's line copied to the chat.
-  Dialogue.itemBox(event.player, clue, BOX_OPENED);
+  Dialogue.itemBox(event.player, started?.getId() ?? clue, BOX_OPENED);
   return true;
 }
 
@@ -233,6 +262,7 @@ function openVessel(event) {
   if (clicked(event) !== item) return true;
   inventory.deleteAtSlot(event.slot, 1);
   for (const reward of rewards) inventory.adds(reward, 1);
+  if (!request.box) clueGained(event.player, type.tier);
   return true;
 }
 

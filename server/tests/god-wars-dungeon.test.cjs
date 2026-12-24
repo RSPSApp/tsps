@@ -246,6 +246,42 @@ test("an empty chamber resets the general's health and every drained stat, not j
   }
 });
 
+// Wiki (Boulder (God Wars Dungeon)): 60 Strength. Cache: the 4x3 boulder at 2898-2901, 3716-3718 blocks the pass.
+test("the Trollheim boulder needs 60 Strength, not Agility, and moves the player past it either way", () => {
+  assert.equal(Rules.canMoveBoulder(Rules.TROLL_STRONGHOLD_DAD_STAGE, 60).ok, true);
+  const short = Rules.canMoveBoulder(Rules.TROLL_STRONGHOLD_DAD_STAGE, 59);
+  assert.deepEqual(short, { ok: false, reason: "You need a Strength level of 60 to move this boulder." }, "60 Agility is the crack's");
+
+  const previous = Common.core;
+  require("../dist/Server").Server.installProductionPathResolver();
+  const { Location } = require("../dist/game/model/Location");
+  Common.init({ core: { ...previous, Skill: { STRENGTH: "strength" }, Location } });
+  try {
+    const { moveBoulder } = require("../plugins/bosses/godwars/Dungeon.GodWars")._test;
+    const player = (x, y) => {
+      const p = {
+        location: at(x, y, 0), messages: [],
+        getLocation: () => p.location,
+        getAttribute: () => Rules.TROLL_STRONGHOLD_DAD_STAGE,
+        getSkillManager: () => ({ getCurrentLevel: () => 60 }),
+        sendMessage: (text) => p.messages.push(text),
+        moveTo: (to) => { p.location = to; },
+        smartMove: () => assert.fail("no nearest-tile search: it could land on the side the player came from"),
+      };
+      return p;
+    };
+    const south = player(2898, 3715);
+    moveBoulder({ player: south });
+    assert.deepEqual([south.location.getX(), south.location.getY()], [2898, 3719], "from the south, the first open tile north of it");
+    const north = player(2899, 3720);
+    moveBoulder({ player: north });
+    assert.deepEqual([north.location.getX(), north.location.getY()], [2898, 3715], "and back");
+    assert.deepEqual(north.messages, ["You roll the boulder aside and slip past."]);
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
 test("climbing down the roped hole says \"You climb down the rope.\" on the spam channel (rsprox 230/02960.txt:14115)", () => {
   require("../dist/Server").Server.installProductionPathResolver();
   const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -384,4 +420,29 @@ test("the Little crack needs 60 Agility (Wiki)", () => {
   assert.equal(click(2900, 3713), true);
   assert.deepEqual(log, [["message", "You need an Agility level of 60 to do that."]]);
   assert.deepEqual(run(), {});
+});
+
+test("a league character's boss door keeps the kill count (Wiki, Leagues II Fixes)", () => {
+  require("../dist/Server").Server.installProductionPathResolver();
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const handlers = new Map();
+  const account = new Proxy({ onCustomEvent: (name, handler) => handlers.set(name, handler) },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  require("../plugins/modes/league/Account.LeagueMode")(account);
+  Common.init(new Proxy({
+    core: PluginManager.getCoreApi(),
+    emitCustomEvent: (name, event) => handlers.get(name)?.(event),
+  }, { get: (target, key) => target[key] ?? (() => {}) }));
+  const { payEntry } = require("../plugins/bosses/godwars/Chambers.GodWars");
+  const faction = Common.factionByKey("bandos");
+  for (const [profile, left] of [["league", 40], ["main", 0]]) {
+    const player = fakePlayer();
+    player.getProfile = () => profile;
+    player.getInventory = () => ({ contains: () => false });
+    player.sendMessage = () => {};
+    Common.setEssence(player, faction, 40);
+    assert.equal(payEntry(player, faction), true);
+    assert.equal(Common.getEssence(player, faction), left, profile);
+    assert.equal(Common.keepsEssence(player), profile === "league", "the rope asks the same");
+  }
 });

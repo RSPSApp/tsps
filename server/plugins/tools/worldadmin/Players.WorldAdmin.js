@@ -81,7 +81,7 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
         target.setRankId(rankId);
         api.emitCustomEvent("account:refresh-chat-icons", { player: target });
         persistence.save(target, "world-admin-rank");
-        await persistence.flush();
+        await persistence.flush(target);
       } else if (!await persistence.updateOffline(name, save => save.setRankId(rankId), "world-admin-rank", profile)) {
         throw new HttpError(404, "Player save not found.");
       }
@@ -91,7 +91,7 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
       if (target) {
         target.setRights(rank);
         persistence.save(target, "world-admin-rights");
-        await persistence.flush();
+        await persistence.flush(target);
       } else if (!await persistence.updateOffline(name, save => save.setRights(rank), "world-admin-rights", profile)) {
         throw new HttpError(404, "Player save not found.");
       }

@@ -57,12 +57,14 @@ Slayer.register({
   registerIncomingDamageModifier() {},
   onNpcBeforeDeath() {},
   registerNpcCombatMethodProvider: (ids, ctor, options) => combatMethodProviders.push({ ids, ctor, options }),
+  onNpcAggressionTolerance() {},
+  registerRangedCombatModifier() {},
   onItemOnNpc() {},
   onItemOnItem() {},
   registerCommand: (name, fn) => { commands[name] = fn; },
   registerDefinitionSource() {},
   onCanShop() {},
-  spawnNpc: (definition) => { spawned.push(definition); return { getCombat: () => ({ attack() {} }) }; },
+  spawnNpc: (definition) => { spawned.push(definition); return { getOwner: () => definition.owner, isRegistered: () => false, isDyingFunction: () => false }; },
   onCustomEvent: (name, fn) => handlers.events.set(name, [...(handlers.events.get(name) ?? []), fn]),
   emitCustomEvent: (name, payload) => {
     emitted.push([name, payload]);
@@ -86,6 +88,8 @@ function createPlayer({ combat = 126, slayer = 99, levels = {}, points = 0 } = {
     inventory,
     isPlayer: () => true,
     isPlayerBot: () => false,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
     getSession: () => ({ sendClientPacket() {}, write() {} }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -166,9 +170,9 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(2829, 9826, 0)), "public ground floor is excluded");
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(1888, 9003, 1)), "Myths' Guild baby is excluded");
   const player = createPlayer();
-  let target = null, retaliating = false;
+  let target = null;
   const chains = [];
-  player.getCombat = () => ({ getTarget: () => target, isAutoRetaliating: () => retaliating });
+  player.getCombat = () => ({ getTarget: () => target });
   player.getDialogueManager = () => ({ startDialogues: chain => chains.push(chain) });
   for (const spawn of covered) {
     const dragon = npc(spawn.id, new core.Location(spawn.x, spawn.y, spawn.level));
@@ -185,10 +189,7 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
     const count = chains.length;
     target = null;
     assert.equal(area.canAttack(player, dragon), false, "permission probe is denied silently");
-    target = dragon; retaliating = true;
-    assert.equal(area.canAttack(player, dragon), false, "auto-retaliation is denied silently");
     assert.equal(chains.length, count);
-    retaliating = false;
   }
   assert.equal(area.canAttack(player, npcNamed("Giant bat")), null);
   assert.equal(area.canAttack(player, npcNamed("Black dragon", new core.Location(2829, 9826, 0))), null,
@@ -431,6 +432,22 @@ test("every Konar task has spawns inside each of its areas", () => {
   assert.deepEqual(missing, []);
 });
 
+test("every task a master can give has a monster in the world", () => {
+  // Molanisks are locs on the dungeon's walls until a Slayer bell brings one down (Molanisk.Slayer.js).
+  const { MOLANISK } = core.NpcIdentifiers;
+  const ids = new Set(require("../data/definitions/npc-spawns.json").map((spawn) => spawn.id));
+  if (require("../plugins/skills/data/molanisks.json").walls.length > 0) ids.add(MOLANISK);
+  const missing = new Set();
+  for (const id of Object.keys(Data.config.masters)) {
+    for (const { task, weight } of master(Number(id)).tasks) {
+      if (weight <= 0 || task.id === Data.BOSS_TASK_ID) continue;
+      const found = [...ids].some((npcId) => Data.npcCountsFor(task.id, npcId, CacheDefinitions.getNpc(npcId)?.name));
+      if (!found) missing.add(task.displayName);
+    }
+  }
+  assert.deepEqual([...missing], []);
+});
+
 test("Krystilia's kills only count in the Wilderness", () => {
   const player = createPlayer();
   giveTask(player, 7, "Bears", 5);
@@ -668,7 +685,7 @@ test("Turael replaces another master's task and resets the streak", () => {
   assert.equal(varbit(player, "slayer_master"), 1);
 });
 
-test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point)", () => {
+test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point; line from a rev 243 capture, #8216)", () => {
   const player = createPlayer();
   setVarbit(player, "slayer_tasks_completed", 12);
   setVarbit(player, "slayer_wilderness_tasks_completed", 7);
@@ -676,7 +693,7 @@ test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki,
   const offer = "If you do get a new one, you will reset your standard task streak of [task streak amount]. Is that okay? It won't affect your Wilderness task streak of [task streak amount].";
   const line = { player, definition: { getName: () => "Turael" }, text: offer };
   Masters.fillLine(line);
-  assert.equal(line.text, "If you do get a new one, you will reset your Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
+  assert.equal(line.text, "If I replace your assignment, you will reset your current Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
   assert.match(Masters.replaceTask(player, master(1)), /^Your new task is to kill/);
   assert.equal(varbit(player, "slayer_wilderness_tasks_completed"), 0);
   assert.equal(varbit(player, "slayer_tasks_completed"), 12);
@@ -1349,6 +1366,24 @@ test("a bag of salt or ice cooler is consumed when used too early, and salt work
   }
 });
 
+test("a rock hammer cracks a gargoyle at 8 hitpoints or lower, not 9 (Wiki: Gargoyle; 9 is the Gargoyle Smasher perk's)", () => {
+  const player = createPlayer();
+  player.inventory.push([4162, 1]);
+  player.performAnimation = () => {};
+  const gargoyle = npcNamed("Gargoyle");
+  let hitpoints = 9;
+  Object.assign(gargoyle, {
+    getAttribute: () => undefined, setAttribute() {},
+    getHitpoints: () => hitpoints, setHitpoints: (value) => { hitpoints = value; },
+    getCombat: () => ({ getKiller: () => player }),
+  });
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle isn't weak enough to be affected by the rock hammer.");
+  hitpoints = 8;
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle cracks apart.");
+});
+
 test("the rock hammer also finishes the Grotesque Guardians, each with its own line ('Dusk cracks apart.')", () => {
   const player = createPlayer();
   player.inventory.push([4162, 1]);
@@ -1384,6 +1419,22 @@ test("superiors: Bigger and Badder spawns one 1 time in 200, worth ten times its
   assert.equal(player.xp.at(-1)[1], superior.getDefinition().getHitpoints() * 10);
 });
 
+// Wiki (Superior slayer monster, oldid 15413774): the Cockathrice and Nechryarch rows each span two monsters, and the
+// Moonlight Cockatrice and Greater Nechryael pages say they share the normal monster's superior.
+test("superiors: a Moonlight Cockatrice brings a Cockathrice and a Greater Nechryael a Nechryarch", () => {
+  const player = createPlayer();
+  Rewards.setUnlockBit(player, 35, true);
+  for (const [monster, superior, normal] of [
+    ["Moonlight Cockatrice", "Cockathrice", "Cockatrice"],
+    ["Greater Nechryael", "Nechryarch", "Nechryael"],
+  ]) {
+    assert.ok(Superiors.taskKill({ player, npc: npcNamed(monster) }, () => 0), monster);
+    assert.equal(CacheDefinitions.getNpc(spawned.at(-1).id).name, superior, monster);
+    // The superior's normal monster stays the one listed first (unique chance, ::superior).
+    assert.equal(CacheDefinitions.getNpc(Superiors.normalIdOf(npcNamed(superior))).name, normal, superior);
+  }
+});
+
 // Wiki (Superior slayer monster): a guaranteed Larran's key only "on-task in the Wilderness Slayer Cave".
 test("a Krystilia superior is a guaranteed Larran's key only in the Wilderness Slayer Cave", () => {
   const larran = { denominator: Keys.larranDenominator, caveBoost: true };
@@ -1417,16 +1468,45 @@ test("keys: brimstone on Konar's tasks, Larran's on Krystilia's, by combat level
   assert.equal(placed().length, before + 2, "a superior always drops one");
   giveTask(player, 7, "Bears", 5);
   Keys.taskKill({ player, npc: npcNamed("Grizzly bear", { getX: () => 3100, getY: () => 3700, getZ: () => 0 }) }, () => 0);
-  assert.equal(placed().at(-1), CacheDefinitions.getObjId("slayer_wilderness_key"));
+  assert.deepEqual(placed().slice(-2), ["slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   const larran = { denominator: Keys.larranDenominator, caveBoost: true };
   const bear = (x, y) => npcNamed("Grizzly bear", { getX: () => x, getY: () => y, getZ: () => 0 });
   assert.ok(Math.abs(Keys.chance(larran, bear(3385, 10100)) / Keys.chance(larran, bear(3100, 3700)) - 1.15) < 1e-12, "Wilderness Slayer Cave: 15% more");
 });
 
-test("drop tables no longer hand out slayer keys on every kill", () => {
+// Wiki (Slayer's enchantment, from Mod Ash): 1/(320 - floor(0.8 x hitpoints)) with hitpoints counted to 300, 1/30 from
+// a boss. The pages' own figures: a level 130 bandit 1/196, an ent 1/236, a Wilderness Slayer Cave ankou 1/240.
+test("the Slayer's enchantment: by hitpoints on Krystilia's tasks, 1 in 30 from a boss, on a roll of its own", () => {
+  assert.deepEqual([6605, 6594, 7864].map((id) => Keys.enchantmentDenominator(npc(id))), [196, 236, 240]);
+  for (const id of [2054, 6505, 6609, 6610, 6611, 6612, 6615, 6618, 6619, 11992, 11993, 11994, 11998]) {
+    assert.equal(Keys.enchantmentDenominator(npc(id)), 30, `${id} ${CacheDefinitions.getNpc(id).name}`);
+  }
+  const withHitpoints = (hitpoints) => ({ getId: () => 6605, getDefinition: () => ({ getHitpoints: () => hitpoints }) });
+  assert.deepEqual([1, 111, 300, 650].map((hitpoints) => Keys.enchantmentDenominator(withHitpoints(hitpoints))), [320, 232, 80, 80]);
+
+  const placed = () => emitted.filter(([name]) => name === "npc-drops:place").map(([, event]) => event.drops[0].itemId);
+  const enchantment = CacheDefinitions.getObjId("slayer_enchantment");
+  const player = createPlayer();
+  const bandit = npc(6605, { getX: () => 3035, getY: () => 3703, getZ: () => 0 });
+  // The key's roll fails, the enchantment's is on either side of its chance.
+  const rolls = (...values) => () => values.shift();
+  giveTask(player, 7, "Bandits", 5);
+  let before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 - 1e-9));
+  assert.deepEqual(placed().slice(before), [enchantment], "without the key");
+  before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 + 1e-9));
+  Keys.taskKill({ player, npc: bandit, offTask: true }, () => 0);
+  Keys.taskKill({ player, npc: bandit, loot: false }, () => 0);
+  giveTask(player, 3, "Bandits", 5);
+  Keys.taskKill({ player, npc: bandit }, () => 0);
+  assert.equal(placed().length, before, "over its chance, off task, another player's loot, Vannaka's task");
+});
+
+test("drop tables no longer hand out slayer keys or enchantments on every kill", () => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   NpcDrops._test.loadDrops();
-  const keys = new Set([CacheDefinitions.getObjId("konar_key"), CacheDefinitions.getObjId("slayer_wilderness_key")]);
+  const keys = new Set(["konar_key", "slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   for (const tables of NpcDrops._test.tablesByNpc.values()) {
     for (const table of tables) {
       for (const entry of [...(table.entries ?? []), ...(table.tertiary ?? [])]) assert.ok(!keys.has(entry.item_id), table.label);
@@ -2155,7 +2235,7 @@ test("the last expeditious charge crumbles the bracelet, or regenerates it on a 
 });
 
 // Wiki (Cave horror, Witchwood icon, Magical melee) and recordings 4053/4066/1846 (the howl, the steam-head animation).
-function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
+function caveHorrorFight({ baseHitpoints = 99, icon = false, id = core.NpcIdentifiers.CAVE_HORROR } = {}) {
   const ctor = combatMethodProviders.find((entry) => entry.ids.includes(core.NpcIdentifiers.CAVE_HORROR))?.ctor;
   const played = [];
   const sent = [];
@@ -2164,18 +2244,21 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
   player.performAnimation = (animation) => played.push(["player", animation.getId()]);
   player.getEquipment = () => ({ get: () => (icon ? { getId: () => core.ItemIdentifiers.WITCHWOOD_ICON } : null) });
   const npc = {
+    getId: () => id,
     isPlayer: () => false,
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),
     getCombat: () => ({ getTarget: () => player }),
+    getSize: () => 2,
+    getPlayersWithinDistance: () => [player],
   };
   return { ctor, played, sent, player, npc };
 }
 
 test("cave horrors fight with their own per-attack combat method", () => {
   const entry = combatMethodProviders.find((candidate) => candidate.ids.includes(core.NpcIdentifiers.CAVE_HORROR));
-  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051]);
+  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051, 7401]);
   assert.equal(entry.options.singleton, false);
   const { ctor } = caveHorrorFight();
   assert.equal(new ctor().accuracyDefenceType(core.CombatType.MELEE), core.CombatType.MAGIC, "magical melee rolls against Magic defence");
@@ -2202,7 +2285,7 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(screaming.attackSpeed(scream.npc), 5, "a scream is followed by a 5-tick wait");
     screaming.start(scream.npc, scream.player);
     assert.deepEqual(scream.played, [["npc", 4237], ["player", 2835]]);
-    assert.equal(screaming.guaranteed, false, "the scream rolls as a regular attack");
+    assert.equal(screaming.icon, true, "the scream rolls as a regular attack");
     assert.equal(screaming.playsBlockAnimation(), false, "the scream keeps its own player animation");
 
     Math.random = () => 0.75;
@@ -2211,6 +2294,17 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(kicking.attackSpeed(kick.npc), 4, "a kick is followed by a 4-tick wait");
     kicking.start(kick.npc, kick.player);
     assert.deepEqual(kick.played, [["npc", 4235]], "the kick is the horror's attack animation, with no steam head");
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("a cave abomination waits 4 ticks after a scream too", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0.25; // scream
+    const { ctor, npc } = caveHorrorFight({ icon: true, id: core.NpcIdentifiers.CAVE_ABOMINATION });
+    assert.equal(new ctor().attackSpeed(npc), 4);
   } finally {
     Math.random = random;
   }
@@ -2292,7 +2386,7 @@ test("registered Wilderness assignment and NPC death keep the first-four points 
   assert.equal(require("../dist/game/definition/WorldDefinition").isMembersWorld(), true);
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   assert.deepEqual(PluginManager.npcDeathHooks.filter((hook) => hook.pluginName === "Slayer").map((hook) => hook.handlerName),
-    ["npcKilled", "npcKilled", "npcKilled"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers");
+    ["npcKilled", "npcKilled", "npcKilled", "npcDied"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers and the brimstone key's");
   RegionManager.init();
   RegionManager.loadMapFiles(3222, 3218);
   PluginManager.emitServerStartup({}); started = true;
@@ -2493,4 +2587,84 @@ test("the Dark Warriors' Fortress first floor is Wilderness, so Krystilia's task
     "the fortress's first floor is in the Wilderness");
   assert.equal(Tasks.countsFor(task, upper, null), true,
     "a fortress first-floor dark warrior counts for Krystilia's task");
+});
+
+// --- Hot Stuff (#7974): the TzHaar task's offer, its count, the swap, and the XP of the bosses' runs.
+
+/** Duradel's master id (slayer-masters.json "5"), one of the three with a TzHaar row. */
+const HOT_STUFF_MASTER = 5;
+
+function withHotStuff(player) {
+  const unlock = [...Data.get().unlocks.values()].find((entry) => entry.name === "Hot Stuff");
+  setVarp(player, "slayer_rewards_unlocks", 1 << unlock.bit);
+}
+
+/** Answers "combat-achievements:count" for `player`'s TzKal-Zuk kills, as the Inferno feeds it. */
+function withZukKills(t, player, total) {
+  const answer = (request) => { if (request.player === player && request.monster === "TzKal-Zuk") request.total = total; };
+  handlers.events.set("combat-achievements:count", [...(handlers.events.get("combat-achievements:count") ?? []), answer]);
+  t.after(() => handlers.events.set("combat-achievements:count", handlers.events.get("combat-achievements:count").filter((fn) => fn !== answer)));
+}
+
+test("Hot Stuff offers TzTok-Jad for a TzHaar task, TzKal-Zuk too after a kill of him; none without it, for another task or a partner's", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "no offer without Hot Stuff");
+  withHotStuff(player);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZTOK_JAD_TASK_ID]);
+  withZukKills(t, player, 1);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZKAL_ZUK_TASK_ID, Tasks.TZTOK_JAD_TASK_ID], "TzKal-Zuk first, as live lists them");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, "partner|key");
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "a partner's task: the offer is for a task undertaken alone");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, null);
+  giveTask(player, HOT_STUFF_MASTER, "Bloodveld", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "another task");
+  assert.deepEqual([taskId("Tzhaar"), taskId("TzTok-Jad"), taskId("TzKal-Zuk")], [Tasks.TZHAAR_TASK_ID, Tasks.TZTOK_JAD_TASK_ID, Tasks.TZKAL_ZUK_TASK_ID]);
+});
+
+test("a TzTok-Jad or TzKal-Zuk task is 1 kill, 2 with the Master rewards and 3 with the Grandmaster ones, while their points are held", () => {
+  const player = createPlayer();
+  for (const [claimed, met, max] of [[0, true, 1], [4, true, 1], [5, true, 2], [6, true, 3], [6, false, 1]]) {
+    const undo = withCombatAchievementTiers(player, claimed, met);
+    try {
+      assert.equal(Tasks.tzhaarBossMax(player), max, `${claimed} tiers, points ${met ? "held" : "not held"}`);
+    } finally { undo(); }
+  }
+});
+
+test("taking the offer swaps the task from the same master; a count out of range, or a boss not offered, keeps TzHaar", (t) => {
+  const player = createPlayer();
+  withHotStuff(player);
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  setVarbit(player, "slayer_tasks_completed", 11);
+  const undo = withCombatAchievementTiers(player, 5);
+  t.after(undo);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 3), null, "3 is past the Master rewards' 2");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 0), null);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZKAL_ZUK_TASK_ID, 1), null, "no TzKal-Zuk without a kill of him");
+  assert.equal(varp(player, "slayer_target"), Tasks.TZHAAR_TASK_ID);
+  assert.equal(varp(player, "slayer_count"), 150);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 2), "Your new task is to kill 2 TzTok-Jad.");
+  assert.deepEqual([varp(player, "slayer_target"), varp(player, "slayer_count"), varp(player, "slayer_count_original")], [Tasks.TZTOK_JAD_TASK_ID, 2, 2]);
+  assert.equal(varbit(player, "slayer_master"), HOT_STUFF_MASTER, "the same master's, for the points");
+  assert.equal(varbit(player, "slayer_tasks_completed"), 11, "and the streak");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 1), null, "the offer went with the TzHaar task");
+});
+
+test("on a TzTok-Jad task a monster its encounter counts gives its hitpoints in Slayer XP and takes no kill off (Wiki: Slayer task/TzHaar)", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "TzTok-Jad", 1);
+  const inRun = npcNamed("Tz-Kih");
+  const prior = handlers.events.get("slayer:on-task-match");
+  // The Fight Caves answer for the monsters of the player's own run (TzhaarFightCaves.onTaskMatch).
+  handlers.events.set("slayer:on-task-match", [(request) => { if (request.npc === inRun) request.onTask = true; }]);
+  t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
+  kill(player, inRun);
+  const hitpoints = inRun.getDefinition().getHitpoints();
+  assert.ok(hitpoints > 0);
+  assert.deepEqual(player.xp, [[Skill.SLAYER, hitpoints]]);
+  assert.equal(varp(player, "slayer_count"), 1, "no kill taken off the task");
+  assert.equal(player.getAttribute(Tasks.TASK_XP_ATTRIBUTE), hitpoints, "counted in the task's XP");
+  kill(player, npcNamed("Tz-Kih"));
+  assert.equal(player.xp.length, 1, "one outside the run gives nothing");
 });

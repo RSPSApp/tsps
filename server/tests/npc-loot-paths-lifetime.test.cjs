@@ -43,20 +43,25 @@ const FILLER = 1511; // logs, to fill a pack
 
 let core;
 let groundOptions;
+let placeRolled;
+let tableSection = "Main"; // where the stubbed table keeps the three items
 const listeners = new Map();
 const hooks = new Map();
 const tasks = [];
 
-/** The plugin api the loot modules see: the real core, the real floor, NpcDrops' real ground options. */
+/**
+ * The plugin api the loot modules see: the real core, the real floor, NpcDrops' real ground options and its real
+ * "npc-drops:place" (where revenant kills hand their loot since #8575).
+ */
 const api = new Proxy({
   get core() { return core; },
   getItemOnGroundManager: () => ItemOnGroundManager,
   onCustomEvent: (name, handler) => { listeners.set(name, [...(listeners.get(name) ?? []), handler]); },
   emitCustomEvent(name, payload) {
     if (name === "npc-drops:ground-options") return groundOptions(payload);
+    if (name === "npc-drops:place") return placeRolled(payload);
     if (name === "npc-drops:roll-table") {
-      const main = { section: "Main" };
-      if (!payload.entryFilter || payload.entryFilter(main)) payload.drops.push(...LOOT());
+      if (!payload.entryFilter || payload.entryFilter({ section: tableSection })) payload.drops.push(...LOOT());
       return undefined;
     }
     for (const handler of listeners.get(name) ?? []) handler(payload);
@@ -83,6 +88,8 @@ before(async () => {
   }, { get: (target, key) => (key in target ? target[key] : () => undefined) }));
   groundOptions = own.get("npc-drops:ground-options");
   assert.equal(typeof groundOptions, "function");
+  placeRolled = own.get("npc-drops:place");
+  assert.equal(typeof placeRolled, "function");
   // Tasks wait for runTasks() instead of the game loop (as TaskManager.submit starts them).
   core.TaskManager.submit = (task) => {
     if (task.isRunning()) return;
@@ -96,6 +103,7 @@ afterEach(() => {
   for (const item of [...World.getItems()]) ItemOnGroundManager.deregister(item);
   tasks.length = 0;
   revenantRoll = null;
+  tableSection = "Main";
 });
 
 /** Runs the tasks the code under test submitted, and the ones they submit, as their ticks come. */
@@ -160,6 +168,7 @@ const paths = [
       const Common = require("../plugins/bosses/nex/Common.Nex");
       const Loot = require("../plugins/bosses/nex/Loot.Nex");
       Common.init(api);
+      tableSection = "Uniques"; // her common drops are her own data, not the table's
       t.mock.method(Math, "random", () => 0.99);
       const p = player("nex-loot");
       const fight = { arena: { area: null }, contribution: new Map([[p, 1000]]), boss: {} };

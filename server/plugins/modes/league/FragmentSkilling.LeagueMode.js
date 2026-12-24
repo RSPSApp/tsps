@@ -8,7 +8,7 @@
  */
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
-const { data } = require("./Shattered.LeagueMode");
+const { data, isShattered } = require("./Shattered.LeagueMode");
 
 /** Clue scroll entries in a drop table (NpcDrops' tertiary rows). */
 const CLUE_SCROLL = /^clue scroll \(/i;
@@ -76,6 +76,8 @@ function doubleLoot(request) {
   const percent = value(request.player, "deeperPockets");
   if (percent === null || !chance(percent)) return;
   request.multiplier = (Number(request.multiplier) || 1) * 2;
+  // Said after the rogue outfit's line when both double (the fragment's page).
+  request.stackedLine = data.messages.deeperPocketsStacked;
 }
 
 // ---- Hot On The Trail ----
@@ -88,10 +90,19 @@ function tierFor(logId) {
   return tiersByLog.get(logId) ?? null;
 }
 
-/** A burnt log may turn up a scroll box of its tier, when the player may hold another. */
-function logBurnt({ player, itemId }) {
+/** A burnt log may turn up a scroll box of its tier, when the player may hold another. The infernal axe's (`source`) is not burnt by hand. */
+function logBurnt({ player, itemId, source }) {
+  if (source === "infernal") return;
+  scrollBox(player, tierFor(itemId));
+}
+
+/** `shades-of-mortton:burning` { player, wood }: pyre logs alight count as logs burnt. */
+function pyreBurnt({ player, wood }) {
+  scrollBox(player, effects().hotOnTheTrail.pyreWoods[wood]);
+}
+
+function scrollBox(player, tier) {
   const percent = value(player, "hotOnTheTrail");
-  const tier = tierFor(itemId);
   if (percent === null || !tier || !chance(percent)) return;
   const allowed = { player, tier, allowed: null };
   Common.api.emitCustomEvent("treasure-trails:can-receive", allowed);
@@ -123,12 +134,26 @@ function clueChance(request) {
   if (oneIn !== null && oneIn > 0 && Array.isArray(request.rules)) request.rules.push({ pattern: CLUE_SCROLL, outOf: oneIn });
 }
 
+/**
+ * The sixth fragment slot's passive (Wiki Shattered_Relics_League, Tiers): the player picks the
+ * Slayer assignment (`slayer:task-offer`, Offer.Slayer.js), the last one included, and the master
+ * rolls the count.
+ */
+function slayerTaskChoice(request) {
+  if (!request?.player || !isShattered(request.player) || Fragments.openSlots(request.player) < data.slayerTaskChoiceSlot) return;
+  request.choices = Number.MAX_SAFE_INTEGER;
+  request.amount = "master";
+  request.boss = true;
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("slayer:task-offer", slayerTaskChoice);
   api.onCustomEvent("npc-drops:roll", buryDrops);
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
   api.onCustomEvent("thieving:loot", doubleLoot);
   api.onCustomEvent("firemaking:success", logBurnt);
   api.onCustomEvent("league:log-burnt", logBurnt);
+  api.onCustomEvent("shades-of-mortton:burning", pyreBurnt);
   api.onCustomEvent("agility:mark", markCoins);
   api.onCustomEvent("minigame:points", moreMarks);
   api.onCustomEvent("npc-drops:tertiary-chance", clueChance);

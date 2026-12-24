@@ -78,12 +78,15 @@ function pruneAutomaticLayers(layers, entries) {
   }
 }
 
-function commitMapEdit(files, data = path.resolve("data"), { automatic = false } = {}) {
+function commitMapEdit(files, data = path.resolve("data"), { automatic = false, expectedLatest } = {}) {
   const entries = [...files].map(([relative, contents]) => {
     if (!allowed(relative)) throw new Error(`Unsupported map edit file: ${relative}`);
     return { path: relative, exists: contents !== null };
   });
   const { latest, layers } = readLayers(data);
+  if (expectedLatest !== undefined && (latest ?? null) !== expectedLatest) {
+    throw new Error("A map layer saved during this edit. Refresh the map and retry.");
+  }
   const previous = latest ? Date.parse(latest.slice(0, 24).replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, "T$1:$2:$3.$4Z")) : 0;
   const id = `${new Date(Math.max(Date.now(), previous + 1)).toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`;
   const directory = path.join(data, "map-edits", id);
@@ -99,6 +102,9 @@ function commitMapEdit(files, data = path.resolve("data"), { automatic = false }
     const manifest = path.join(directory, "manifest.json");
     if (automatic) fs.writeFileSync(path.join(directory, automaticMarker), "");
     fs.writeFileSync(manifest + ".tmp", JSON.stringify(entries));
+    if ((readLayers(data).latest ?? null) !== (latest ?? null)) {
+      throw new Error("A map layer saved during this edit. Refresh the map and retry.");
+    }
     fs.renameSync(manifest + ".tmp", manifest);
   } catch (error) {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -113,10 +119,10 @@ function isWorldFile(file) {
   return allowed(path.relative(path.resolve("data"), path.resolve(file)).split(path.sep).join("/"));
 }
 
-function commitWorldFiles(files) {
+function commitWorldFiles(files, expectedLatest) {
   const data = path.resolve("data");
   return commitMapEdit(new Map([...files].map(([file, contents]) =>
-    [path.relative(data, file).split(path.sep).join("/"), contents])), data, { automatic: true });
+    [path.relative(data, file).split(path.sep).join("/"), contents])), data, { automatic: true, expectedLatest });
 }
 
 module.exports = { readLayers, effectiveFile, regionFiles, commitMapEdit, isWorldFile, commitWorldFiles };

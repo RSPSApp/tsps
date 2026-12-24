@@ -21,7 +21,8 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const Echo = require("../plugins/bosses/cerberus/Echo.Cerberus");
 
-const UNIQUES = ["Primordial crystal", "Pegasian crystal", "Eternal crystal", "Smouldering stone"];
+// This league gives the eternal crystal as the boots it makes (league-combo-drops.json).
+const UNIQUES = ["Primordial crystal", "Pegasian crystal", "Eternal boots", "Smouldering stone"];
 const realRandom = Math.random;
 let core;
 let captured = null;
@@ -40,7 +41,11 @@ function seeded(seed) {
   };
 }
 
+/** The world outside the simulations is seeded too: its tasks run during them and draw from the same numbers. */
+const worldRandom = seeded(7);
+
 before(async () => {
+  Math.random = worldRandom;
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
@@ -71,6 +76,8 @@ function character(t, tier) {
   player.needsPlacement = false;
   player.setProfile("league");
   player.setAttribute("league:type", 6);
+  // Cerberus's Lair is an Asgarnia square since #8134, so the Varlamore-only default would lock the arena.
+  player.setAttribute("league:areas", [require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1309, 1269)]);
   player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 91, false);
   if (tier > 0) player.setAttribute("league:relics", Object.fromEntries(Array.from({ length: tier }, (_, index) => [index, 1])));
   t.after(() => { player.setRegistered(false); core.TaskManager.cancelTasks(player); });
@@ -119,7 +126,7 @@ function simulate(t, tier, kills, seed) {
       if (unique.some((item) => /^Fang of the hound/.test(item))) { fangs += 1; firstFang ??= kill; }
     }
   } finally {
-    Math.random = realRandom;
+    Math.random = worldRandom;
   }
   return { kills, seen, piles, fangs, firstFang };
 }
@@ -165,7 +172,7 @@ test("the Fang of the hound comes at 1/25 a kill, by the 50th at the latest, on 
     assert.equal(first, 50);
     assert.deepEqual([where.location.getX(), where.location.getY()], [1304, 1314], "her middle tile, as the recorded dogsword");
   } finally {
-    Math.random = realRandom;
+    Math.random = worldRandom;
   }
 });
 

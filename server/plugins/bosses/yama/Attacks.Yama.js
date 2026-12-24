@@ -147,9 +147,9 @@ function cast(fight, style, element) {
   player.performGraphicInSlot(spec.impactSlot, Hits.graphic(spec.impact));
   const hit = Hits.strike(yama, player, style, rules.maxHit, spec.hitDelay, {
     penetration: rules.penetration.cast[phase], bonusPercent: wretchedPercent(fight),
-    guard: () => Glyphs.absorbs(fight, element),
+    guard: () => Glyphs.absorbs(fight, element), source: element,
   });
-  maybePoison(fight, hit, spec.hitDelay);
+  poisonAfter(fight, hit, spec.hitDelay);
 }
 
 /** The axe swing: the target, and everyone within three tiles of them (solo: the target). */
@@ -159,17 +159,21 @@ function swing(fight) {
   const { yama, player } = fight;
   animate(yama, attacks.melee.anim);
   const hit = Hits.strike(yama, player, "melee", rules.maxHit, attacks.melee.hitDelay, {
-    penetration: rules.penetration.melee[String(fight.phase)], bonusPercent: wretchedPercent(fight),
+    penetration: rules.penetration.melee[String(fight.phase)], bonusPercent: wretchedPercent(fight), source: "melee",
   });
-  maybePoison(fight, hit, attacks.melee.hitDelay);
+  // The swing poisons as it starts, a tick before it lands (captured: 9 of 9).
+  if (hit.isAccurate()) Hits.poison(player, attacks.poison.damage);
   return hit;
 }
 
-function maybePoison(fight, hit, delay) {
-  const { poison } = Common.data.attacks;
-  if (Math.random() >= poison.chance) return;
+/**
+ * A cast that beats the player's defence poisons a tick after it lands, prayed against or not (docs/yama.md, Standard
+ * attacks); a miss does not, nor one a glyph soaked up.
+ */
+function poisonAfter(fight, hit, delay) {
+  if (!hit.isAccurate()) return;
   fight.at(delay + 1, () => {
-    if (hit.getTotalDamage() > 0) Hits.poison(fight.player, poison.damage);
+    if (!hit.__yamaStrike.soaked) Hits.poison(fight.player, Common.data.attacks.poison.damage);
   });
 }
 
@@ -192,7 +196,9 @@ function fallingSpecial(fight, spec, element, onHit) {
       return;
     }
     const value = Hits.randomInt(spec.minHit ?? 0, spec.maxHit);
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: element });
+    // Captured: 14 of 14, both elements.
+    if (value > 0) fight.at(1, () => Hits.poison(player, Common.data.attacks.poison.damage));
     onHit?.(value);
   });
 }
@@ -244,7 +250,7 @@ function meteor(fight) {
     const band = spec.byDistance.find(([tiles]) => distance <= tiles);
     if (!band) return;
     const value = band[1] === "kill" ? player.getHitpoints() : band[1];
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: "fire" });
     fight.at(1, () => Hits.burn(fight, spec.burn));
   });
 }
@@ -268,7 +274,7 @@ function stomp(fight) {
       return;
     }
     const value = Hits.randomInt(0, spec.maxHit);
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: "shadow" });
     Hits.root(player, spec.rootTicks);
     Hits.drainPrayer(player, value * spec.prayerDrainShare);
   });

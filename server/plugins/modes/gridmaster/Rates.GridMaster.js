@@ -7,6 +7,7 @@
  * points (`minigame:xp-reward`).
  */
 const Common = require("./Common.GridMaster");
+const { uniqueRowsOnly } = require("../../bosses/yama/Contracts.Yama");
 
 const { rates } = Common.DATA;
 
@@ -40,6 +41,11 @@ function dropBoost(query) {
   query.multiplier = rates.drops;
 }
 
+/** `npc-drops:add`: Yama rolls only his unique table here, never the standard one (Wiki Grid_Master/Boosted_drops: "Yama ONLY rolls drops from the unique table in Grid Master"). */
+function yamaUniquesOnly(event) {
+  if (Common.isPlaying(event?.player) && event.npc?.__yamaFight) uniqueRowsOnly(event);
+}
+
 /** `shop:keep-stock`: a purchase leaves the shop's stock as it was, and a sale adds none. */
 function keepStock(request) {
   if (Common.isPlaying(request?.player)) request.keep = true;
@@ -58,4 +64,5 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
   api.onCustomEvent("drops:boost-profile", dropBoost);
+  api.onCustomEvent("npc-drops:add", yamaUniquesOnly);
 };

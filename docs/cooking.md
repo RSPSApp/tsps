@@ -112,7 +112,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
   cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
-  for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
+  for most fish; "You cook a bass.", "You roast a lobster."
+  ([`d1b4ac36` t503](https://rsprox.com/recordings/d1b4ac363f014e87bfe3a96ee29a6fde/?from=502&to=504#t503)), "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for
   a karambwan before Tai Bwo Wannai Trio "You cook the karambwan. It looks very dodgy." The
   Sailing fish: "You successfully cook the giant krill." (and the haddock, yellowfin, halibut,
@@ -338,17 +339,26 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   unless noted:
   - with a knife carried (a recipe's `tools`), an onion, mushroom, tomato, garlic, tuna, cooked
     meat or ugthanki meat goes into an empty bowl: no level, no XP, the knife stays. Cooked
-    sweetcorn goes into a bowl without one;
+    sweetcorn goes into a bowl without one. Tuna and corn from raw tuna and a bowl of sweetcorn
+    also takes a worn Fletching knife (a row's `wornTools`; the Wiki page names it only there);
   - with a knife, onion, tomato and ugthanki meat combine two at a time into onion & tomato,
     ugthanki & onion and ugthanki & tomato, and the third makes kebab mix (all level 1, no XP);
+  - kebab mix and pitta bread make an [ugthanki kebab](https://oldschool.runescape.wiki/w/Ugthanki_kebab): level 1,
+    40 XP. Below Cooking 37 it can come out as the smelling
+    [one](https://oldschool.runescape.wiki/w/Ugthanki_kebab_(bad)) instead (item 1883, a row's `failed`), for no XP:
+    the Wiki's chart runs from 118 at level 1 to 492 at 99, out of 256, and quotes Mod Ash for it ("46% at level 1,
+    193% at level 99"). The Wiki's recipe lists no bowl back, so none is given;
+  - spice or gnome spice on a chopped tomato or minced meat makes the spicy one that baits chinchompa
+    traps: level 1, no XP, at once, and the spice is kept ([Spicy
+    tomato](https://oldschool.runescape.wiki/w/Spicy_tomato), [Spicy minced
+    meat](https://oldschool.runescape.wiki/w/Spicy_minced_meat)). The first bowl carried is seasoned;
   - spicy sauce: chopped garlic and gnome spice, 9 (25 XP). Chilli con carne at 11: spicy sauce
     and cooked meat with a knife, or spicy sauce and minced meat (one bowl back), 1 tick each.
     Egg and tomato at 23: scrambled egg and a tomato, no knife. Mushroom & onion at 57: fried
     mushrooms and fried onions. Tuna and corn at 67: a bowl of sweetcorn and tuna with a knife,
     a bowl of sweetcorn and chopped tuna (one bowl back), or cooked sweetcorn and chopped tuna.
     None of these mixes gives XP but spicy sauce;
-  - without the knife the pair does nothing and says nothing (item-on-item has no fallback line
-    here; live presumably says "Nothing interesting happens."). The Wiki quotes no line
+  - without the knife the pair gets the usual "Nothing interesting happens.". The Wiki quotes no line
     for any of them, so they are made silently.
 - Leaping fish (`server/plugins/skills/cooking/LeapingFish.Cooking.js`), the only source of roe
   and caviar for Barbarian Herblore, cut with a knife at any Cooking level, Mod Ash's rates:
@@ -360,6 +370,31 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   - the knife use cuts at once and the same kind of fish is then cut every 3 ticks until none are
     left (changelog 16 November 2022). Using the knife again cuts at once, one fish a tick at most,
     which is why manual cutting is faster.
+- Raw fish (`server/plugins/skills/cooking/RawFish.Cooking.js`), cut with a knife or a fletching knife
+  ([Fish offcuts](https://oldschool.runescape.wiki/w/Fish_offcuts), [Fine fish
+  offcuts](https://oldschool.runescape.wiki/w/Fine_fish_offcuts)). The fish and the rates are in
+  `cooking.json` ("fishOffcuts"):
+  - each fish gives one plain or fine offcut and 2 Cooking XP, at any level. Members only;
+  - one fish every 3 ticks, going on with the same kind. Using the knife again does not cut faster;
+  - a haddock, yellowfin or marlin can also give a haddock eye, 3 yellow fin or 3 marlin scales, from
+    51/256 at level 1 to every time at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
+    With a full inventory that item takes the fish's place and the offcuts fall to the floor;
+  - a boat's chum station cuts the same fish faster ([deep-sea-trawling.md](deep-sea-trawling.md)).
+
+### Infernal eels
+
+`server/plugins/skills/cooking/InfernalEel.Cooking.js`, from rsprox.net recording 543 (rev 227, ticks 1032 to
+1149, 113 eels broken by the recording player) and the Wiki's [Infernal
+eel](https://oldschool.runescape.wiki/w/Infernal_eel):
+
+- a hammer or Imcando hammer on an eel breaks the first eel carried, on the same tick, whichever eel was
+  clicked. Each use breaks one. Left alone, the rest follow every 3 ticks (another player in recording 1437,
+  ticks 3889 to 3949);
+- out of 35 eels, 29 give 14 to 20 TokKul, 4 give 1 to 5 lava scale shards and 2 an onyx bolt tip. The
+  recording's 96, 11 and 6 fit that. The loot takes the eel's slot;
+- the spam lines "You break open the infernal eel and extract some TokKul." / "some Lava scale shards." /
+  "an Onyx bolt tip.", animation 7553 (8969 with an Imcando hammer), no sound, XP or level;
+- Eat says it is too hard to eat (Wiki).
 
 - The churn's other rows ([Dairy churn](https://oldschool.runescape.wiki/w/Dairy_churn),
   [Pot of cream](https://oldschool.runescape.wiki/w/Pot_of_cream),
@@ -368,6 +403,10 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   butter (38, 40.5, 19) or cheese (48, 64, 26); cream to butter (38, 22.5, 10) or cheese (48, 46,
   19); butter or not garlic butter to cheese (48, 23.5, 10). With a full inventory the product
   drops to the ground. Cream needs no empty pot. Churning is members-only.
+- A [bottomless milk bucket](https://oldschool.runescape.wiki/w/Bottomless_milk_bucket) of regular milk churns as a bucket
+  of milk does, one use for each, and keeps its slot; no empty bucket comes back. One choice makes 28 at most, the menu's
+  own limit: the Wiki gives its cheese "an AFK timer of 7 minutes", and 28 at 26 ticks are 7 minutes 17 seconds. One
+  used on the churn is the only one churned; for Churn, buckets of milk go first (ours). A teleport stops any churning.
 
 ### Baked potato toppings
 
@@ -396,6 +435,11 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
 - Cutting leaping fish: the recordings show leaping fish caught and dropped, never cut, and the
   Wiki gives no message, animation or sound, so a cut sends and plays none. With a full inventory
   and no offcuts stack, the offcuts fall to the floor (unconfirmed).
+- Cutting raw fish: the Wiki gives no message or sound, so none is sent. The animation, `human_cut_food`, is
+  inferred: in two videos where the raw fish being cut can be seen (`QWWRnVCkE3Q`, 22 May 2026, 1072 s, and
+  `_sWbT4kc-DU`, 12 May 2026, 223 s) the player makes two strokes in 1.8 seconds, which are its 91 client cycles.
+  The barbarian fish cut, `brut_human_knifeuse`, has three. A player in recording 3944 (ticks 125 to 170) plays
+  that one every 3 ticks, but what they cut cannot be seen.
 
 - Churns other than milk to butter: the 10- and 26-tick rows play `player_churns_milk_short` and
   `_long` (the medium one fits the 19-tick rows), the first item a tick short of the cycle like
@@ -405,9 +449,9 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   it runs out. Used on the churn,
   an input offers only its own products.
 - The level refusal ("You need a Cooking level of 48 to make a cheese.") follows the recipes';
-  Churn with nothing to churn says "You have nothing to churn." On a free world Churn says "To
+  Churn with nothing to churn says "You need some milk, cream or butter to use in the churn." On a free world Churn says "To
   use this item please login to a members' world." and an item used on a churn gets the usual
-  fallback. None of these is captured.
+  fallback. Only the empty Churn is captured (local 1003265, t323).
 
 ## Not covered
 
@@ -415,10 +459,8 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   them. Sinew on a player-owned house range plays its `human_firecooking`, unconfirmed.
 - The bowl foods' lines: the Wiki gives none and nothing is captured, so they are made silently.
   Ours: mushroom & onion gives one of its two bowls back (the Wiki's text uses two bowls, its
-  recipe box lists none back). A Fletching knife worn does not count as the knife (Tuna and corn
-  page); only the plain knives carried do.
-- The ugthanki kebab (kebab mix on pitta bread, 40 XP): its failure chance to a bad kebab is from
-  a Discord answer, not stated by the Wiki, so it is not made here.
+  recipe box lists none back). Elsewhere only a plain knife carried counts as the knife; the
+  Wiki lets a worn Fletching knife stand in only on the Tuna and corn page.
 - The potato topping lines other than butter's: no capture or Wiki text gives them, so cheese,
   chilli, egg, mushroom and tuna potatoes are made without a line. The egg and mushroom bowls
   come back like the chilli and tuna ones (ours: their Wiki recipes list no bowl). The toppings'
@@ -433,7 +475,6 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   cake." follows Lost City's 2004 content. Its level refusal is the recipes' template. Chocolate on
   a 2/3 cake or a slice does nothing (no source adds it). With both bars and dust carried, a use
   makes cakes from the clicked chocolate only (no source covers a mixed inventory).
-- The bottomless milk bucket on a churn (Wiki: it replaces a bucket of milk).
 
 ## Pending wine limit regression coverage
 

@@ -15,15 +15,18 @@
  *   barge's Quick-Travel 239/4263, Andras's Slepe boat 231/372, the Morytania boats 231/392):
  *   fade_overlay out, the move a few ticks later (facing the route's `face` tile, if it has one),
  *   back in. A route may add song 147 with its own `jingle`, an empty `messageBox` held until the
- *   fade back in, and its `message` on any tick of the trip. A `box` (Kathy Corkat's boat, from a
- *   video) is a message box with its text and no continue from the click; it gains its continue on
- *   tick `box.continue`.
+ *   fade back in, and its `message` on any tick of the trip. A `box` is a message box with its text
+ *   and no continue from the click: it gains its continue on tick `box.continue` (Kathy Corkat's
+ *   boat, from a video) or closes on tick `box.close` (Sandicrahb's, rsprox 231/3028).
+ *   `cycles` is how long the two fades take when they aren't 50 (the Aranei scouts: 30 out, 15 in, a recording of revision 243).
  * - rowing (Jeb, 224/1434; Holgart in Sea Slug, 20261110T112750): fade out, then seaslug_boat_travel
  *   (461) over the platform with the route's layer, jingle 172 and the minimap off; six ticks later
  *   (the route's `arriveTick` from the click, when its leg is longer) the message box and fade in.
  *   A route with `song` plays it first (Sea Slug's legs send song 147, silence, before the jingle).
  *
- * The player is held still for the trip; a logout or a server shutdown lands them.
+ * The player is held still for the trip; a logout or a server shutdown lands them. A death ends the trip
+ * instead (each trip's `abandon`): what it closed or changed comes back, nobody lands, and the respawn
+ * decides where they are.
  */
 const Common = require("./Common.Ferries");
 
@@ -98,8 +101,8 @@ function setBusy(player, busy) {
   if (id != null) sender(player).sendVarbit(id, busy ? 1 : 0);
 }
 
-function fade(player, out) {
-  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+function fade(player, out, cycles = FADE_CYCLES) {
+  const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
   return sender(player).mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
@@ -122,14 +125,16 @@ function messageBox(player, text) {
 
 /**
  * A route's `box`: its text without a continue as a conversation of its own (so a transcript that
- * started the trip leaves it open), then the same box with its continue. Returns what gives it the
- * continue, which does nothing once the player has closed it.
+ * started the trip leaves it open), then the same box with its continue if the route gives it one.
+ * Returns what moves it on to that or closes it, which does nothing once the player has closed it.
  */
 function heldBox(player, box) {
   const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = Common.core;
   const manager = player.getDialogueManager();
   const held = new ActionDialogue(0, { execute: () => StatementDialogue.send(player, box.text, false) }, true);
-  manager.startDialogues(new DialogueChainBuilder().add(held).add(new StatementDialogue(1, box.text)));
+  const chain = new DialogueChainBuilder().add(held);
+  if (box.continue != null) chain.add(new StatementDialogue(1, box.text));
+  manager.startDialogues(chain);
   return () => {
     if (manager.getCurrent?.() === held) manager.advance();
   };
@@ -154,6 +159,8 @@ function closeShipTabs(player) {
 function reopenShipTabs(player) {
   const out = sender(player);
   out.sendTabInterface(0, 593);
+  // Live writes the tab's "Category: <name>" straight after re-mounting it (rsprox 239/04283 t113).
+  Common.core.WeaponInterfaceManager.sendCategoryText(player);
   out.sendTabInterface(5, 541);
   out.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   for (const [slot, group] of SHIP_TABS) {
@@ -168,8 +175,30 @@ function runTicks(player, steps) {
   for (const [tick, action] of Object.entries(steps)) Common.later(player, Number(tick), action);
 }
 
-/** Puts the player on the ship at sea with a modal over it; `land` brings them ashore. */
-function boardShip(player, trip, modal, onLand, onEveryLand) {
+/** Closes the trip's modal and message box. */
+function closeModal(player) {
+  sender(player).sendInterfaceRemoval().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND);
+}
+
+function closeOverlay(player) {
+  sender(player).closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+}
+
+function isCurrent(player, pending) {
+  return Common.trips.get(player) === pending;
+}
+
+/** Ends a trip its passenger died on: their controls and anything `restore` puts back, but no landing. */
+function abandon(player, pending, restore) {
+  if (!isCurrent(player, pending)) return;
+  Common.end(player);
+  hold(player, false);
+  closeModal(player);
+  restore?.();
+}
+
+/** Puts the player on the ship at sea with a modal over it; `land` brings them ashore. `onEnd` runs however it ends. */
+function boardShip(player, trip, modal, onLand, onEnd) {
   const Ship = shipClass();
   let landed = false;
   const land = (logout) => {
@@ -179,10 +208,10 @@ function boardShip(player, trip, modal, onLand, onEveryLand) {
     player.moveTo(Common.toLocation(trip.to));
     Common.arrived(player, trip.routeName);
     hold(player, false);
-    onEveryLand?.();
+    onEnd?.(false);
     if (logout) return;
     reopenShipTabs(player);
-    sender(player).sendInterfaceRemoval().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND);
+    closeModal(player);
     onLand?.();
   };
   const ship = new Ship(player, land);
@@ -192,7 +221,14 @@ function boardShip(player, trip, modal, onLand, onEveryLand) {
   ship.enter(player);
   modal();
   closeShipTabs(player);
-  Common.begin(player, { land });
+  const pending = { land, abandon: () => abandon(player, pending, () => {
+    // They stay on the ship, which is theirs alone, until the respawn takes them off it.
+    landed = true;
+    Common.core.TaskManager.cancelTasks(ship);
+    onEnd?.(true);
+    reopenShipTabs(player);
+  }) };
+  Common.begin(player, pending);
   Common.core.TaskManager.submit(new Common.core.CountdownTask(ship, trip.ticks, () => {
     land(false);
     ship.leave(player, false);
@@ -205,7 +241,7 @@ function shipJourney(player, trip) {
     seaSounds(player, SHIP_JOURNEY.jingle);
     sender(player).sendInterfaceScript(MAIN_MODAL_OPEN, SHIP_JOURNEY.open)
       .sendInterface(SHIP_JOURNEY.interface).sendClientScript(SHIP_JOURNEY.script, trip.route);
-  }, () => messageBox(player, trip.arrive));
+  }, () => (trip.arriveMessage ? message(player, trip.arrive) : messageBox(player, trip.arrive)));
 }
 
 function longship(player, trip) {
@@ -231,14 +267,15 @@ function galleon(player, trip) {
   out.sendInterfaceAnimation(CacheDefinitions.getComponentId(GALLEON.model), CacheDefinitions.getSeqId(trip.seq));
   seaSounds(player, GALLEON.jingle);
   const land = () => {
-    if (!Common.travelling(player)) return;
+    if (!isCurrent(player, pending)) return;
     Common.end(player);
     player.moveTo(Common.toLocation(trip.to));
     Common.arrived(player, trip.routeName);
     hold(player, false);
-    out.sendInterfaceRemoval().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND);
+    closeModal(player);
   };
-  Common.begin(player, { land });
+  const pending = { land, abandon: () => abandon(player, pending) };
+  Common.begin(player, pending);
   Common.later(player, trip.ticks, land);
 }
 
@@ -246,11 +283,17 @@ function fadeTrip(player, trip) {
   const out = sender(player);
   const [minimapOff, minimapOn] = trip.minimap ?? [];
   const [busyOn, busyOff] = trip.busy ?? [];
-  const pending = { land: () => { land(); finish(); } };
-  const isCurrent = () => Common.trips.get(player) === pending;
+  const [cyclesOut, cyclesIn] = trip.cycles ?? [];
+  let abandoned = false;
+  const pending = { land: () => { land(); finish(); }, abandon: () => abandon(player, pending, () => {
+    abandoned = true;
+    restore();
+    closeOverlay(player);
+  }) };
+  const current = () => isCurrent(player, pending);
   let fadeInMount = null;
   const land = () => {
-    if (!isCurrent()) return;
+    if (!current()) return;
     player.moveTo(Common.toLocation(trip.to));
     if (trip.face) player.setPositionToFace(Common.toLocation([...trip.face, trip.to[2] ?? 0]));
     Common.arrived(player, trip.routeName);
@@ -263,53 +306,51 @@ function fadeTrip(player, trip) {
   if (trip.sea) seaSounds(player, SEA_JINGLE);
   else if (trip.jingle != null) seaSounds(player, trip.jingle);
   if (trip.message?.at === 0) message(player, trip.message.text, trip.message.spam);
-  fade(player, true);
+  if (minimapOff === 0) setMinimap(player, true);
+  fade(player, true, cyclesOut);
   if (box) out.withChatboxOwner(box, () => Common.core.StatementDialogue.send(player, trip.messageBox, false));
-  const allowContinue = trip.box ? heldBox(player, trip.box) : null;
+  const moveBoxOn = trip.box ? heldBox(player, trip.box) : null;
   Common.begin(player, pending);
-  const finish = () => {
-    if (!isCurrent()) return;
-    Common.end(player);
-    hold(player, false);
+  const restore = () => {
     if (box) out.closeChatboxFor(box);
     if (minimapOn != null) setMinimap(player, false);
     if (busyOff != null) setBusy(player, false);
   };
-  const steps = {
-    [trip.teleport]: land,
-    [trip.fadeIn]: () => {
-      if (!isCurrent()) return;
-      if (minimapOn === trip.fadeIn) setMinimap(player, false);
-      fadeInMount = fade(player, false);
-      finish();
-    },
-    [trip.close]: () => {
-      // A back-to-back trip can mount its own fade before this delayed close fires. Only
-      // close the mount this trip created; closeSubInterfaceMount refuses another trip's.
-      if (fadeInMount) out.closeSubInterfaceMount(fadeInMount);
-      else out.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-    },
+  const finish = () => {
+    if (!current()) return;
+    Common.end(player);
+    hold(player, false);
+    restore();
   };
+  const steps = {};
+  /** Adds an action to a tick, after those already on it. */
+  const at = (tick, action) => {
+    const previous = steps[tick];
+    steps[tick] = () => { previous?.(); action(); };
+  };
+  at(trip.teleport, land);
+  at(trip.fadeIn, () => {
+    if (!current()) return;
+    if (minimapOn === trip.fadeIn) setMinimap(player, false);
+    fadeInMount = fade(player, false, cyclesIn);
+    finish();
+  });
+  at(trip.close, () => {
+    if (abandoned) return;
+    // A back-to-back trip can mount its own fade before this delayed close fires. Only
+    // close the mount this trip created; closeSubInterfaceMount refuses another trip's.
+    if (fadeInMount) out.closeSubInterfaceMount(fadeInMount);
+    else out.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  });
   const messageAt = trip.message?.at;
   if (messageAt > 0 && messageAt !== trip.teleport) {
-    const previous = steps[messageAt];
-    steps[messageAt] = () => {
-      previous?.();
-      if (isCurrent()) message(player, trip.message.text, trip.message.spam);
-    };
+    at(messageAt, () => {
+      if (current()) message(player, trip.message.text, trip.message.spam);
+    });
   }
-  if (allowContinue) {
-    const previous = steps[trip.box.continue];
-    steps[trip.box.continue] = () => { previous?.(); allowContinue(); };
-  }
-  if (minimapOff != null) {
-    const previous = steps[minimapOff];
-    steps[minimapOff] = () => { previous?.(); setMinimap(player, true); };
-  }
-  if (busyOn != null) {
-    const previous = steps[busyOn];
-    steps[busyOn] = () => { previous?.(); setBusy(player, true); };
-  }
+  if (moveBoxOn) at(trip.box.continue ?? trip.box.close, moveBoxOn);
+  if (minimapOff > 0) at(minimapOff, () => { if (current()) setMinimap(player, true); });
+  if (busyOn != null) at(busyOn, () => { if (current()) setBusy(player, true); });
   runTicks(player, steps);
 }
 
@@ -319,21 +360,28 @@ function rowing(player, trip) {
   const out = sender(player);
   hold(player, true);
   fade(player, true);
+  let abandoned = false;
   const land = () => {
-    if (!Common.travelling(player)) return;
+    if (!isCurrent(player, pending)) return;
     player.moveTo(Common.toLocation(trip.to));
     Common.arrived(player, trip.routeName);
   };
   const finish = () => {
-    if (!Common.travelling(player)) return;
+    if (!isCurrent(player, pending)) return;
     Common.end(player);
     hold(player, false);
     setMinimap(player, false);
   };
-  Common.begin(player, { land: () => { land(); finish(); } });
+  const pending = { land: () => { land(); finish(); }, abandon: () => abandon(player, pending, () => {
+    abandoned = true;
+    setMinimap(player, false);
+    closeOverlay(player);
+  }) };
+  Common.begin(player, pending);
   const arrive = trip.arriveTick ?? ROWING.arrive;
   runTicks(player, {
     [ROWING.travel]: () => {
+      if (abandoned) return;
       setMinimap(player, true);
       land();
       if (trip.song != null) out.sendSong(trip.song);
@@ -343,12 +391,13 @@ function rowing(player, trip) {
       out.sendInterfaceDisplayState(CacheDefinitions.getComponentId(trip.layer), false);
     },
     [arrive]: () => {
-      out.sendInterfaceRemoval().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND);
+      if (abandoned) return;
+      closeModal(player);
       finish();
       fade(player, false);
       messageBox(player, trip.arrive);
     },
-    [arrive + ROWING.closeOverlay - ROWING.arrive]: () => out.closeSubInterface(OVERLAY_ATMOSPHERE_UID),
+    [arrive + ROWING.closeOverlay - ROWING.arrive]: () => { if (!abandoned) closeOverlay(player); },
   });
 }
 
@@ -357,19 +406,21 @@ function larryVoyage(player, trip, weiss) {
   const out = sender(player);
   const { CacheDefinitions, DialogueChainBuilder, StatementDialogue } = Common.core;
   const journeyVarp = CacheDefinitions.getVarpId("journey_number");
+  const voyageText = trip.message ?? "You navigate Larry's boat to the coast near Weiss...";
   hold(player, true);
   const pending = { land: () => {
     if (!Common.travelling(player)) return;
     Common.end(player);
     player.moveTo(Common.toLocation(trip.to));
     hold(player, false);
-  } };
+  }, abandon: () => abandon(player, pending, () => closeOverlay(player)) };
   Common.begin(player, pending);
   if (weiss) {
-    out.sendSoundEffect(LARRY_DEPART_SOUND, 1, 0).sendSoundEffect(LARRY_ROW_SOUND, 1, 20);
+    // The way back from Weiss (`"sounds": false`) sends none (rsprox 227/910597 ticks 21746-21758).
+    if (trip.sounds !== false) out.sendSoundEffect(LARRY_DEPART_SOUND, 1, 0).sendSoundEffect(LARRY_ROW_SOUND, 1, 20);
     Common.later(player, 1, () => {
-      if (Common.trips.get(player) !== pending) return;
-      StatementDialogue.send(player, "You navigate Larry's boat to the coast near Weiss...", false);
+      if (!isCurrent(player, pending)) return;
+      StatementDialogue.send(player, voyageText, false);
       out.sendSong(LARRY_WEISS_SONG);
       fade(player, true);
     });
@@ -377,10 +428,10 @@ function larryVoyage(player, trip, weiss) {
     fade(player, true);
   }
   Common.later(player, 2, () => {
-    if (Common.trips.get(player) !== pending) return;
+    if (!isCurrent(player, pending)) return;
     boardShip(player, trip, () => {
       if (weiss) {
-        if (journeyVarp != null) out.sendConfig(journeyVarp, -1);
+        if (journeyVarp != null) out.sendConfig(journeyVarp, trip.journey ?? -1);
         out.sendSubInterface(OVERLAY_ATMOSPHERE_UID, CacheDefinitions.getInterfaceId("my2arm_boatride"), 1);
       } else {
         out.sendInterfaceScript(MAIN_MODAL_OPEN, [0, 0]);
@@ -388,13 +439,19 @@ function larryVoyage(player, trip, weiss) {
       }
     }, () => {
       Common.later(player, 1, () => {
-        if (Common.travelling(player) || !player.getLocation().equals(Common.toLocation(trip.to))) return;
+        if (Common.travelling(player)) return;
+        // Dying, or already somewhere else: no box, and nothing left over the screen.
+        if (Common.dying(player) || !player.getLocation().equals(Common.toLocation(trip.to))) {
+          closeOverlay(player);
+          return;
+        }
         fade(player, false);
         if (weiss) player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(new StatementDialogue(0, "You navigate Larry's boat to the coast near Weiss...")));
+          .add(new StatementDialogue(0, voyageText)));
       });
-    }, () => {
+    }, (died) => {
       if (weiss && journeyVarp != null) out.sendConfig(journeyVarp, 0);
+      if (died) closeOverlay(player);
     });
   });
 }
@@ -408,19 +465,25 @@ const STYLES = { larry_weiss: larryWeiss, larry_iceberg: larryIceberg, ship_jour
  * Whether the passenger may go where the route lands: a league area still locked refuses, with its own line, through
  * the content checks teleports ask (TeleportHandler.destinationAllowed, as the charter ships do; not checkReqs, which
  * would end a running teleblock), so a trip never starts (nor a fare goes) only to be sent back on landing.
+ * Nobody dying sets out either.
  */
 function canGo(player, routeName) {
+  if (Common.dying(player)) return false;
   const route = Common.route(routeName);
   if (!route?.to) return true;
   return Common.core.TeleportHandler.destinationAllowed(player, Common.toLocation(route.to));
 }
 
-/** Sends the player on a route by name; false if they're already travelling, it's unknown or they may not go. */
-function travel(player, routeName) {
+/**
+ * Sends the player on a route by name; false if they're already travelling, it's unknown or they may not go.
+ * `boxText` replaces the words of the route's `box` (Sandicrahb names the fare).
+ */
+function travel(player, routeName, boxText = null) {
   const route = Common.route(routeName);
   if (!route || !player || Common.travelling(player)) return false;
   if (!canGo(player, routeName)) return false;
   const trip = { ...route, routeName };
+  if (boxText != null) trip.box = { ...route.box, text: boxText };
   const from = player.getLocation().clone();
   STYLES[trip.style](player, trip);
   Common.api.emitCustomEvent("ferries:departed", { player, route: routeName, from });
@@ -432,8 +495,13 @@ function landNow({ player }) {
   Common.trips.get(player)?.land?.(true);
 }
 
+/** The killing blow (`player:death-began`), before the trip's next step. */
+function abandonNow({ player }) {
+  Common.trips.get(player)?.abandon?.();
+}
+
 function landEveryone() {
   for (const [player, trip] of [...Common.trips]) trip.land?.(true);
 }
 
-module.exports = { travel, canGo, landNow, landEveryone, STYLES };
+module.exports = { travel, canGo, landNow, abandonNow, landEveryone, STYLES };

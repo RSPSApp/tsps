@@ -37,7 +37,7 @@ where the capture sets it.
 | 70 | "Here you go. Now be very careful not to lose it!" continued (the sapling and apples given then) | 639 |
 | 80 | the last material handed in, as its thank-you is continued | 850 |
 | 90 | two ticks after "Great! Let me just put it all together..." is continued (the 12 branches taken) | 1463 |
-| 100 | the landing in Taverley (zep_multi_piccard 1 with it) | 2099 |
+| 100 | the controls closing on Taverley's target, a tick after (zep_multi_piccard 1 with it); the player is set down three ticks later (2102) | 2099 |
 | 200 | Auguste's "For all your hard work..." | 2122 |
 
 Saves from before this scale (compact stages 1-8) are moved onto it once at login.
@@ -53,14 +53,19 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
 
 - Papyrus on a ball of wool: "You create the origami balloon structure.", zep_making_balloon 5140 and zep_construct
   3248 (446). An unlit candle on the structure: the balloon, the message, animation and sound
-  together, with 35 Crafting XP (484, 2538).
+  together, with 35 Crafting XP (484, 2538). Both work from zep_quest 20, when Auguste asks for one (Wiki: Origami
+  balloon, "players who have reached the point in the quest"); what live says before that is not recorded.
 - A dye on the origami balloon: "You dye the origami balloon blue." and 10 Crafting XP (2541). The Wiki's other
   seven dyes make their own colour (not capture-verified).
 - A tinderbox on a balloon: "You light the origami balloon.", zep_set_off_balloon 5142, the colour's set-off spotanim
   (886 for blue) and zep_balloon_float 3245, five cycles late, and 20 Firemaking XP; three ticks later its on-fire
-  projectile from two tiles south to eight (2583-2586).
-- An empty sack on the sand pit: one sandbag a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
-  sand_bucket 2584 (799-825).
+  projectile from two tiles south to eight (2583-2586). It needs level 20 Firemaking, boostable (Wiki: Origami balloon),
+  and so does the first flight (Wiki: quest page, "a further skill check"); the refusals' words are ours.
+- An empty sack on any sand pit (the cache's "Sand pit" and "Sandpit" locs, Sailing's charting landmark apart): one sandbag
+  a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
+  sand_bucket 2584 (799-825). Neither this nor a bucket of sand on an empty sack needs the quest, and a bucket on a
+  sandbag takes the sand back (Wiki: Sandbag). Ours: the emptied bucket or sack is kept and nothing is said. Filling a
+  sack from a sand pile ("Sand") is not built.
 - The capture bought its 12 willow branches and destroyed the sapling; planting and cutting follow the Wiki. Auguste's
   sapling goes in any tree patch and the Farming plugin grows it as a willow tree (Wiki: Auguste's sapling): the
   willow's level, payment, growth and XP, its pot left over, the transcript's "You have now planted Auguste's sapling.
@@ -90,6 +95,20 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
   zep_multi_basket 2 (the balloon on the platform, never 1), a cutscene with the player on (2808,3354) and the camera
   from above; three ticks on the jingle and a climb away; the fade out six ticks after that and the cutscene's end
   three ticks later.
+- **Broken off** by a teleport, a death or any other move away, a scene ends without its outcome: from that tick on it sends
+  no animation, sound, camera or fade, Auguste's paused talk ends with it, and its closing fade-in and held music do not
+  follow the player or touch a second experiment begun at once. Ours: no public recording shows one.
+- **Music.** The test jingle (116) plays over silence: song 147 with no fades on the same tick (public recording
+  bcc1c3e9 ticks 1337, 1398, 2192). After an experiment Entrana's music comes back as the fade in's overlay closes
+  (1374, 1427; ours with the usual fades, live without); after the basket nothing brings it back until the next area.
+  Taverley's starts as the landing's overlay closes, not on the arrival (bcc1c3e9 ticks 2690 and 2695, 55eb9510 ticks 2194
+  and 2198, 0dd7e0e5 ticks 1642 and 1647, 077a870d ticks 12079 and 12086, ff1f4e0f ticks 7361 and 7366). The routes flown
+  after the quest land the same way here; their music is not compared.
+
+## Completion
+
+The scroll (bcc1c3e9 tick 2712) shows the bomber cap at size 400 on (76,128), with jingle 152 (quest_complete_1) on the
+same tick, the cap in the inventory before the jacket, and the six reward lines.
 
 ## The flight (balloon controls)
 
@@ -107,6 +126,15 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
   with one set, "Okay." flies by it, asking "Use logs from inventory | Use logs from storage" a tick later only when
   "ask" is set and both can pay (1638-1640, 1996-1997). The storage count is told even when the inventory paid (2001).
 - Take-off and landing toggle cutscene_status, gravestone_tli_hide and cutscene_force_sidepanel with the minimap.
+- Landing: the tabs, the minimap and the quest's stage (or the route and its XP) a tick after the controls close, but the
+  player is held until the overlay closes (`busy`, varbit 12393: bcc1c3e9 ticks 2687-2695, 55eb9510 ticks 2191-2198).
+- A death, a teleport or any other move away calls the flight off on that tick, at the controls and on the way down: the
+  black screen, the held music and the hold go, the tabs come back, and the player ends where the death or the move takes
+  them. What the landing gave a tick after the controls closed (zep_quest 100, or the route and its 2,000 Firemaking XP)
+  is kept and never given twice; before that tick nothing is given. A logout on the way down saves the player where the
+  flight was taking them with all it gives, unless a death or a teleport has them. Escape, world clicks, the run orb, the
+  quick prayers and the side tabs do nothing from take-off until the overlay closes. Ours: no public recording shows an
+  interrupted flight.
 - Every take-off runs toplevel_mainmodal_background (917) with (0, 0) just before zep_interface opens (1640, 2001,
   2995, 3045, 3355, 3519, 3696): the backdrop behind the controls is solid black, so the world doesn't show round
   them (issue 6636).
@@ -119,25 +147,64 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
   message box "You can only open new locations from Entrana." (2223). The first Entrana trip is Auguste's "Weapons are
   not allowed on Entrana. I must search you first." and the box "You are quickly searched.", zep_already_searched 1833
   set as it is continued (2241-2246); later trips only send the chat line (2967). Three ticks after that first trip
-  lands, zep_multi_piccard is 2: Assistant Stan keeps Taverley's balloon (2253).
+  lands, zep_multi_piccard is 2: Assistant Stan keeps Taverley's balloon (2253). A player who teleports away from Taverley
+  instead has him on the tick they land (rsprox bcc1c3e9 tick 2750, 55eb9510 tick 2243, and the same step of varp 912 in
+  0dd7e0e5 tick 1713 and 077a870d tick 12138). Leaving on foot is not recorded.
 - Entrana's Auguste explains the enterprise the first time (Auguste page, "Initial dialogue"), zep_return_check 2886
   set as "I have also hired assistants..." is continued (2983); after that his short menu.
+- Asked to combine the cap and goggles while either is worn, he says "I can't combine them if you are wearing them." and
+  nothing is taken (Wiki transcript).
 - His menus have "What motivates you?" (2146-2174), which the Wiki lacks.
+- "Do you want to use the balloon?" on Entrana: "Yes." opens the balloon map and "No." is said and ends the talk
+  (rsprox.net submission 3225 ticks 17768 and 17779). The page writes both "same as above", so the plugin gives them.
 - Fly on Auguste before the quest is done: "You should speak to Auguste first." (277, 2112).
 
 ## Dialogue
 
 Imported from osrsreboxed-db (RSPSApp/osrsreboxed-db#138), which adds to both pages from the capture: the "What
-motivates you?" option with its five lines, and the hand-in menu's way back ("shows other options", the item menu
-again) in place of the Wiki's "previous".
+motivates you?" option with its five lines, and the hand-in menu's way back in place of the Wiki's "previous": after a
+hand-in `without`, the item menu without it (757, 769, 774); after a refusal `same`, the item menu again with the item
+just refused included (765).
+
+Auguste's list of materials has one on each line of its box (bcc1c3e9 tick 1463).
+
+A talk ends when a teleport, a death or any other move takes the player out of it: a continue or an option clicked after
+that gives nothing, moves nothing on and opens nothing (`enlightenedjourney/Talk.EnlightenedJourney.js`). Ours: no public
+recording continues such a line.
+
+The chat heads of 104 lines are the recorded ones (server/plugins/quests/data/enlightened-journey-chatheads.json): the
+opening from f25e2442 ticks 21844-21916, the rest of the quest from bcc1c3e9 ticks 1180-2708, Auguste's talks after it
+from rsprox.net submission 3225 ticks 17775-17868, looked up by the line's words on its page. The other lines keep the default head.
+
+## Public recordings
+
+All on normal worlds. bcc1c3e9 plays the whole quest and 55eb9510 most of it; the others show parts.
+
+| Recording | Revision | Shows |
+| --- | --- | --- |
+| [bcc1c3e98acf4e3ebfe2ab5190bfe919](https://rsprox.com/recordings/bcc1c3e98acf4e3ebfe2ab5190bfe919/) | 243 | the whole quest, 1180-2780 |
+| [55eb951085de40f1bdfe8a34ded7649e](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/) | 242 | from the materials to the end, 1110-2260 |
+| [0dd7e0e5fbf24f18a22b3bb0311fafce](https://rsprox.com/recordings/0dd7e0e5fbf24f18a22b3bb0311fafce/) | 243 | the landing and the completion, 1640-1730 |
+| [077a870d54774c10ab03f6426de8bc2b](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/) | 243 | the landing and the completion, 12060-12150 |
+| [ff1f4e0fce944221ab9598fbc6456fa5](https://rsprox.com/recordings/ff1f4e0fce944221ab9598fbc6456fa5/) | 242 | the basket, the flight and the completion, 7160-7385 |
+| [f25e24421fd04274975bcbc9cc9dfa95](https://rsprox.com/recordings/f25e24421fd04274975bcbc9cc9dfa95/) | 241 | the start, 21840-21925 |
+| [881cd386948d45808997ad331d843b1b](https://rsprox.com/recordings/881cd386948d45808997ad331d843b1b/) | 243 | the start, 670-750 |
+| [3c2b27edff574d7d80fbd9f9d85d1f32](https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/) | 243 | the start, 4000-4080 |
+| [36c98a27a4b94de0876a59342c1129e2](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/) | 243 | the start, 6910-6990 |
+| [e9dd5383904d442da6cd8707833f5ef2](https://rsprox.com/recordings/e9dd5383904d442da6cd8707833f5ef2/) | 242 | the start, 13885-13965 |
+| [rsprox.net 3225](https://rsprox.net/download/3225) | 232 | Auguste's talks after the quest, 16500-17900 |
 
 ## Not capture-verified
 
 - The seven other dye colours' message words; the plain balloon's release.
 - The sapling's planting, growth and cutting (the capture bought its branches); the 30,000-coin replacement was
   refused for lack of coins and "already have one".
-- The bomber jacket and cap replacements and the cap-and-goggles combination (Auguste page; Wiki: Bomber cap).
+- The cap-and-goggles combination (Auguste page; Wiki: Bomber cap).
 - Crashes past Entrana (the sea and the woods sites are calibrated tiles).
+- Filling a sack at a sand pit without the quest, and moving sand between a bucket and a sack: the Wiki alone (Sand pit's
+  recipe names no quest, Sandbag has the bucket); no public recording read shows either.
+- A flight, a scene or a talk broken off by a death, a teleport, another move or a logout: ours, no public recording read
+  shows one.
 
 ## Recorded differences
 

@@ -7,9 +7,12 @@
  * 12-16 ticks after a row. Mobile mix 41% stomp, 39% rows, 20% elementals at any range
  * (02283, 03398, 03402). The stomp telegraphs a 5-wide by 3-deep block centred on the target's tile
  * at cast, graphic 3211 from either caster, per-tile delay +2 per tile from the caster; the
- * hit is fully blocked by Protect from Melee (Wiki), crush, max 26. Post-teleport there are
- * no rows: melee, minions and the blast. When one titan is down first, the survivor's melee
- * pierces protection prayers (Wiki; unwitnessed, docs assumption).
+ * hit is fully blocked by Protect from Melee (Wiki), crush, max 26: a blocked stomp still lands
+ * as a 0 hitsplat 1 tick after the swing (02283, 03398, 03402: 64 of 102 stomps). Post-teleport
+ * there are no rows: melee, minions and the blast. When one titan is down first, the survivor's
+ * stomp goes through Protect from Melee for "up to 10 hitpoints of prayer-piercing damage" (Wiki,
+ * Royal Titans/Strategies; no capture has one titan die first: every recorded kill is both on one
+ * tick). The stomp is the titan's own hit on the player (`Shared.hitPlayer`).
  */
 const Shared = require("./Shared.RoyalTitans");
 const Specials = require("./Specials.RoyalTitans");
@@ -25,6 +28,12 @@ function protectedMelee(target) {
   return PrayerHandler.isActivated(target.getAsPlayer(), PrayerHandler.PROTECT_FROM_MELEE);
 }
 
+/** The stomp's max on a player inside it: full unprotected; protected, blocked to 0, or 10 through it with the partner down. */
+function stompMax(protect, pierce) {
+  if (!protect) return Shared.MELEE_MAX;
+  return pierce ? Shared.PIERCE_MAX : 0;
+}
+
 /**
  * The captured stomp: face the target, telegraph the 5x3 block around its tile with the
  * caster-distance delays, then roll once a tick later. Leaving the block dodges; Protect
@@ -38,20 +47,14 @@ function startMelee(npc, target) {
   const session = Shared.sessionOfNpc(npc);
   const pierce = session ? Specials.survivorEnraged(session, npc) : false;
   later(1, () => {
-    if (!Shared.fighting(npc) || !alive(target)) return;
+    if (!Shared.fighting(npc) || !alive(target) || !target.isPlayer()) return;
     const pos = tileOf(target);
     const inside = pos && blocks.some(([x, y]) => x === pos.x && y === pos.y);
-    const protect = protectedMelee(target);
-    let damage = 0;
-    if (inside && (!protect || pierce)) {
-      damage = core.Misc.getRandom(Shared.MELEE_MAX);
-    }
-    if (damage > 0) {
-      target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
-      if (target.isPlayer()) {
-        if (!protect || pierce) CombatAchievements.avoidableDamage(target.getAsPlayer(), damage, "melee");
-      }
-    }
+    if (!inside) return;
+    const max = stompMax(protectedMelee(target), pierce);
+    const damage = max > 0 ? core.Misc.getRandom(max) : 0;
+    Shared.hitPlayer(npc, target.getAsPlayer(), damage);
+    if (damage > 0) CombatAchievements.avoidableDamage(target.getAsPlayer(), damage, "melee");
   });
 }
 
@@ -85,9 +88,18 @@ function combatClass() {
         character.getCombat().setAttackDelay(1);
         return;
       }
+      const held = Specials.heldTicks(npc);
+      if (held > 0) {
+        character.getCombat().setAttackDelay(held);
+        return;
+      }
+      npc.setAttribute(Shared.ATTACKED_AT_ATTRIBUTE, core.World.getProcessCycle());
       const attacks = npc.getAttribute(Shared.ATTACKS_ATTRIBUTE) + 1;
       npc.setAttribute(Shared.ATTACKS_ATTRIBUTE, attacks);
-      if (Specials.takeBlastTurn(npc, target)) return;
+      if (Specials.takeBlastTurn(npc)) {
+        character.getCombat().setAttackDelay(Shared.BLAST_RECOVERY_TICKS);
+        return;
+      }
       const session = Shared.sessionOfNpc(npc);
       const spot = Specials.spotOf(npc);
       const choice = pickSpecial(npc, spot, Specials.hasOwnMinions(session, npc));
@@ -98,6 +110,10 @@ function combatClass() {
       // waits on the walk.
       const steps = Specials.planWalk(npc, spot, choice);
       if (steps > 0) character.getCombat().setAttackDelay(Shared.WALK_DELAY_TICKS + 1 + steps);
+      else if (Specials.ticksToBlast(npc) === Shared.ATTACK_SPEED_TICKS + 1) {
+        // The last attack before a blast takes a tick longer, so the blast falls on its turn (captured).
+        character.getCombat().setAttackDelay(Shared.ATTACK_SPEED_TICKS + 1);
+      }
     }
 
     hits() {
@@ -122,9 +138,8 @@ function combatClass() {
 }
 
 /**
- * Damage rules for everything hitting a live titan: poison/venom immunity (Wiki), hits
- * during the death sequence are discarded, and crossing 210 HP teleports both titans
- * (Specials.teleportTitans) unless the hit is lethal.
+ * Damage rules for everything hitting a live titan: poison/venom immunity (Wiki), and hits
+ * during the death sequence are discarded.
  */
 function modifyHit(event) {
   const { npc, hit } = event;
@@ -136,12 +151,7 @@ function modifyHit(event) {
   if (npc.getAttribute(Shared.DYING_ATTRIBUTE) === true) {
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage();
-    return;
   }
-  const incoming = hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0);
-  const projected = npc.getHitpoints() - incoming;
-  if (projected <= 0) return;
-  if (projected <= Shared.TELEPORT_THRESHOLD) Specials.teleportTitans(npc);
 }
 
 /**
@@ -184,5 +194,5 @@ function attach(pluginApi) {
 
 module.exports = {
   attach, modifyHit, rangedAccuracy, combatClass, startMelee,
-  _test: { pickSpecial },
+  _test: { pickSpecial, stompMax },
 };

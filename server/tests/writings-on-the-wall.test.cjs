@@ -97,7 +97,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     setUntargetable() {},
     isRunningReturn: () => player.running === true,
     setRunning: (running) => { player.running = running; player.ran ||= running; },
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getEquipment: () => ({ refreshItems() {} }),
     getArea: () => player.area ?? null,
     setArea: (area) => { player.area = area; },
@@ -667,17 +667,22 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(lines(player)[0], "What are you doing back here? You need to get over to Captain Jensen's house and then investigate whatever has happened there! Hurry!");
     // After a Jensen clue the Wiki has no Betty line, so she says nothing (the default dialogue applies).
     // The guards send the player back to the cell.
-    player.location = new api.core.Location(1753, 3781, 0);
-    areaTick('JensenHouseArea', player);
-    settle();
-    settle(); // the shout, then the fade
-    assert.deepEqual([player.location.getX(), player.location.getY()], [1787, 3780]);
+    // The south door and the west one: the tiles in front of the guard, and his own.
+    const house = handlers.areas.find((area) => area.constructor.name === 'JensenHouseArea');
+    for (const [x, y] of [[1755, 3773], [1756, 3773], [1757, 3773], [1756, 3774], [1751, 3780], [1751, 3781], [1751, 3782], [1752, 3781]]) {
+      player.location = new api.core.Location(x, y, 0);
+      assert.ok(house.getBoundaries().some((boundary) => boundary.inside(player.location)), `${x},${y} is in the guards' area`);
+      areaTick('JensenHouseArea', player);
+      settle();
+      settle(); // the shout, then the fade
+      assert.deepEqual([player.location.getX(), player.location.getY()], [1787, 3780], `caught at ${x},${y}`);
+    }
     player.location = new api.core.Location(1754, 3779, 1);
-    // The ladder (1754,3782) stays clear of both guards under the rule.
-    for (const [x, y] of [[1755, 3782], [1754, 3781], [1754, 3783]]) {
+    // The recorded way in (923220 t1494 to t1499), past both guards' backs to the ladder, and the tiles round the ladder.
+    for (const [x, y] of [[1759, 3776], [1758, 3775], [1757, 3775], [1756, 3776], [1756, 3780], [1753, 3781], [1755, 3782], [1754, 3781], [1754, 3783]]) {
       player.location = new api.core.Location(x, y, 0);
       areaTick('JensenHouseArea', player);
-      assert.deepEqual([player.location.getX(), player.location.getY()], [x, y], `the ladder neighbour ${x},${y} is not caught`);
+      assert.deepEqual([player.location.getX(), player.location.getY()], [x, y], `nobody is caught at ${x},${y}`);
     }
     // Jensen's house, floor by floor.
     assert.equal(object(player, 50815, 'Inspect'), true);

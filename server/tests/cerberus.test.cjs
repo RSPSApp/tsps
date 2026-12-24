@@ -300,6 +300,21 @@ test('off task she is refused to Thorns without a word (slayer:task-only); on ta
   assert.equal(player.messages.length, said);
 });
 
+test('in her arena she regenerates 1 hitpoint every 20 ticks (Wiki, User:Orion/Regen: Cerberus 20/20)', (t) => {
+  const arena = Lair.arenas.find((entry) => entry.name === 'north');
+  const cerberus = core.NPC.create(Common.ids.npcs.attacking, new core.Location(1302, 1314, 0));
+  cerberus.isRegistered = () => true;
+  cerberus.setNeedsPlacement(false);
+  arena.area.postEnter(cerberus);
+  t.after(() => { arena.cerberus = null; });
+  assert.equal(arena.cerberus, cerberus);
+  cerberus.setHitpoints(500);
+  for (let turn = 0; turn < 19; turn++) cerberus.process();
+  assert.equal(cerberus.getHitpoints(), 500, 'not before the 20th tick');
+  cerberus.process();
+  assert.equal(cerberus.getHitpoints(), 501);
+});
+
 test('the task is asked about as her attacking form, which carries the hellhound task', () => {
   const asked = [];
   onTaskAnswer = (request) => { asked.push(request.npcId); return true; };

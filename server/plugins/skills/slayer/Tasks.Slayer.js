@@ -18,8 +18,11 @@
  *   taking into account unlocked areas").
  * - A kill counts when the NPC counts for the task (Data.npcCountsFor); Konar's must be in her
  *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints. Content may also count
- *   a monster the task does not name as on task for the bonuses only ("slayer:on-task-match", the
- *   Inferno's waves under a TzKal-Zuk task), which counts no kill.
+ *   a monster the task does not name as on task ("slayer:on-task-match", the Fight Caves' and the
+ *   Inferno's monsters under a TzTok-Jad or TzKal-Zuk task): its bonuses and its Slayer XP, but no kill.
+ * - Hot Stuff: a TzHaar task taken alone may be swapped for TzTok-Jad, or TzKal-Zuk once the player
+ *   has killed him, from the same master (tzhaarOffer, takeTzhaarOffer; Masters.Slayer.js asks): 1
+ *   kill, up to 2 with the Master Combat Achievement rewards and 3 with the Grandmaster ones.
  * - Content may offer a choice of tasks with a kill count the player picks (Offer.Slayer.js,
  *   "slayer:task-offer": a league relic); the pick comes here (assignPicked).
  * - Mortimer offers a choice of tasks instead (Choice.Slayer.js); the chosen one comes here
@@ -29,7 +32,8 @@
  * - Completing: Krystilia's tasks add to the Wilderness streak, Mortimer's to his own
  *   (slayer_mortimer_tasks_completed) and give only their points modifier; the others add to
  *   the standard streak. No points for the first four (Wiki), then the master's points times
- *   the 10th/50th/100th/250th/1,000th multiplier. Messages are captured lines.
+ *   the 10th/50th/100th/250th/1,000th multiplier. Messages are captured lines. A Boss task adds
+ *   5,000 Slayer XP (Wiki).
  */
 const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
@@ -37,6 +41,7 @@ const SlaughterBracelet = require("./SlaughterBracelet.Slayer");
 const ExpeditiousBracelet = require("./ExpeditiousBracelet.Slayer");
 const MorytaniaDiary = require("./MorytaniaDiary.Slayer");
 const { actionExperience } = require("../SkillActions");
+const { JEWELLERY } = require("../../items/Teleports.Jewellery");
 
 const COMPLETE = "<col=ef1020>You have completed your task! You killed</col> {amount} {name}<col=ef1020>. You gained</col> {xp} xp<col=ef1020>.";
 const FREE_TASK = "<col=ef1020>You've completed </col>{streak} {tasks}<col=ef1020> and will need </col>{more} more<col=ef1020> before you start receiving Slayer points; return to a Slayer master.</col>";
@@ -45,6 +50,12 @@ const MORTIMER_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer ta
 /** Ours: no capture shows a Mortimer task without a points modifier. */
 const MORTIMER_NO_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer tasks<col=ef1020>; return to a Slayer master.</col>";
 const NO_POINTS_MASTER = "<col=ef1020>You've completed </col>{streak} tasks<col=ef1020>. You'll be eligible to earn reward points if you complete tasks from a more advanced Slayer Master.";
+
+const COUNT_REMINDER = "You still need to kill {remaining} monsters to complete your current Slayer assignment.";
+const COUNT_REMINDER_STEP = 10;
+
+/** Slayer XP for finishing a Boss task, however short (Wiki, Boss Slayer). */
+const BOSS_TASK_XP = 5000;
 
 /** Masters whose tasks give no points and say so (Turael/Aya, Spria). */
 const NO_POINTS = 0;
@@ -258,6 +269,13 @@ function meetsMaster(player, master) {
   return request.allowed;
 }
 
+/** The combat level `master` asks of this player (a league may ask another). */
+function combatNeeded(player, master) {
+  const request = { player, master, allowed: false };
+  api.emitCustomEvent("slayer:master-access", request);
+  return request.combat ?? master.combat;
+}
+
 // --- Assigning
 
 function weightedPick(entries, random) {
@@ -282,6 +300,10 @@ const MIN_PARTNER_TASKS = 15;
  * storing the task drops it (Wiki: "stored tasks will no longer count as partner tasks when unstored").
  */
 const PARTNER_TASK_ATTRIBUTE = "slayer:partner-task";
+/** How much of the current task the player killed themself (the count their own kills took off it). */
+const OWN_KILLS_ATTRIBUTE = "slayer:task-own-kills";
+/** Ours: the Wiki gives the rule (under 20% of the task: no points, no streak) and no line for it. */
+const NOT_ENOUGH_SHARE = "<col=ef1020>You didn't kill enough of this task yourself to earn Slayer points or add to your task streak.</col>";
 /** Ours: the Wiki says no task is assigned below 15 shared tasks, and gives no line for it. */
 const TOO_FEW_SHARED = "I don't have enough tasks that both you and your Slayer partner can do. Try another Slayer master, or unlock more tasks.";
 
@@ -378,7 +400,10 @@ function assign(player, master, random = Math.random, gate = partnerFor(player, 
   if (refused) return { refused };
   const short = partnerShortfall(player, master, partner);
   if (short) return { refused: short };
-  const choices = assignable(player, master, partner);
+  // "slayer:task-weights" { player, master, choices }: content may weigh the tasks its own way.
+  const weighing = { player, master: master.id, choices: assignable(player, master, partner) };
+  api.emitCustomEvent("slayer:task-weights", weighing);
+  const choices = weighing.choices;
   const previous = choices.find((entry) => entry.task.id === player.getAttribute(PREVIOUS_TASK_ATTRIBUTE));
   const repeat = previous && hasSlayerCape(player, true) && random() < CAPE_REPEAT_CHANCE;
   const entry = repeat ? previous : weightedPick(choices, random);
@@ -426,6 +451,63 @@ function partnerTask(player) {
 /** A task the player picked from an offer (Offer.Slayer.js), with the kill count they chose; returns the master's line. */
 function assignPicked(player, master, entry, bossId, amount, random = Math.random) {
   return assignLine(player, master, entry, bossId, amount, random);
+}
+
+/** The TzHaar task (slayer_task 96) and the two it may become with Hot Stuff. */
+const TZHAAR_TASK_ID = 96;
+const TZTOK_JAD_TASK_ID = 97;
+const TZKAL_ZUK_TASK_ID = 105;
+const HOT_STUFF = "Hot Stuff";
+
+/**
+ * "combat-achievements:count" { player, monster } -> total: the player's TzKal-Zuk kill count, which the
+ * Inferno's completions feed at login and with each win.
+ */
+function zukKills(player) {
+  const request = { player, monster: "TzKal-Zuk", total: 0 };
+  api.emitCustomEvent("combat-achievements:count", request);
+  return Number(request.total) || 0;
+}
+
+/**
+ * The tasks a TzHaar task may become, TzKal-Zuk first as live's menu lists them (rsprox 198), or [] when
+ * there is no offer. The unlock's own text promises it ("You may also be offered a chance to slay TzTok-Jad
+ * or TzKal-Zuk"); TzKal-Zuk needs one kill of him first (Wiki: Slayer task/TzHaar), and a task shared with
+ * a Slayer partner has none, as the master's line offers it "as you are undertaking this task alone".
+ */
+function tzhaarOffer(player) {
+  const task = current(player);
+  if (task?.taskId !== TZHAAR_TASK_ID || partnerTask(player)) return [];
+  const unlock = [...Data.get().unlocks.values()].find((entry) => entry.name === HOT_STUFF);
+  if (!unlock || !hasUnlockBit(player, unlock.bit)) return [];
+  return zukKills(player) > 0 ? [TZKAL_ZUK_TASK_ID, TZTOK_JAD_TASK_ID] : [TZTOK_JAD_TASK_ID];
+}
+
+/**
+ * The most kills a TzTok-Jad or TzKal-Zuk task may be: 1, 2 with the Master Combat Achievement rewards,
+ * 3 with the Grandmaster ones (Wiki: Combat Achievements, the tiers' rewards), held as the other tier
+ * perks are (combatAchievementTier).
+ */
+function tzhaarBossMax(player) {
+  const tier = combatAchievementTier(player);
+  if (tier >= CA_TIERS.indexOf("Grandmaster") + 1) return 3;
+  return tier >= CA_TIERS.indexOf("Master") + 1 ? 2 : 1;
+}
+
+/**
+ * Swaps the TzHaar task for the TzTok-Jad or TzKal-Zuk one `taskId` names, of `amount` kills, from the
+ * same master, and returns the master's line for it; null when the offer no longer stands (the task
+ * changed meanwhile, or the amount is out of range), leaving the task as it is.
+ */
+function takeTzhaarOffer(player, taskId, amount) {
+  if (!tzhaarOffer(player).includes(taskId)) return null;
+  if (!Number.isInteger(amount) || amount < 1 || amount > tzhaarBossMax(player)) return null;
+  const master = Data.get().masters.get(current(player).masterId);
+  const task = Data.get().taskById.get(taskId);
+  if (!master || !task) return null;
+  clear(player);
+  const set = setTask(player, master, { task, min: amount, max: amount, areaRows: [] }, 0, null, null, Math.random, amount);
+  return `Your new task is to kill ${set.amount} ${set.task.displayName}.`;
 }
 
 /** One of the boss tasks the player qualifies for from this master (and `allowed` lets through), by boss id. */
@@ -503,6 +585,7 @@ function setTask(player, master, entry, bossId, area, chosenModifier, random, ch
   }
   // A new task is the player's own until a partner share marks it (sharePartnerTask's event).
   setPartnerTask(player, null);
+  player.setAttribute(OWN_KILLS_ATTRIBUTE, 0);
   api.emitCustomEvent("slayer:task-assigned", { player, master: master.id, task: task.name, taskId: entry.task.id });
   return { task, amount, base };
 }
@@ -545,6 +628,7 @@ function stillHunting(player, task) {
 function clear(player) {
   player.setAttribute(TASK_XP_ATTRIBUTE, null);
   setPartnerTask(player, null);
+  player.setAttribute(OWN_KILLS_ATTRIBUTE, 0);
   State.update(player,
     { slayer_target_bossid: 0, slayer_modifier_id: 0, slayer_modifier_value: 0, slayer_modifier_negative: 0 },
     { slayer_count: 0, slayer_target: 0, slayer_count_original: 0, slayer_area: 0 });
@@ -601,8 +685,9 @@ function matchesTaskArea(task, { id, location, npc, player }) {
 /**
  * `slayer:on-task-match` { player, task, npc, npcId, name, location, onTask }: an encounter may count a
  * monster the task's own list does not cover as on task, for the equipment and drop bonuses that ask
- * `slayer:on-task` (the Inferno's waves under a TzKal-Zuk task, whose Wiki page promises them). It is no
- * counted kill: the task's count and its Slayer XP stay what they were.
+ * `slayer:on-task` (the Fight Caves' and the Inferno's monsters under a TzTok-Jad or TzKal-Zuk task, whose
+ * Wiki pages promise them). Its kill gives its Slayer XP (encounterKill), but it is no counted kill: the
+ * task's count stays what it was.
  */
 function matchesOnTaskEncounter(task, { npc = null, npcId, name, location = null, player = null }) {
   const request = { player, task, npc, npcId, name, location, onTask: false };
@@ -679,58 +764,147 @@ function taskOnlyEvent(request) {
   }
 }
 
-function npcKilled({ killer, npc, npcId }) {
+/**
+ * Who a kill pays, and what share of its Slayer XP: half to the player who dealt the most damage (`killer`, whose the
+ * loot is) and half to the one who attacked last, or all of it to one who did both (Wiki, Slayer/Experience table). A
+ * half whose player has no task for the monster goes to nobody. `slayer:kill-share` { player, damagers, share }:
+ * content may lower a share (an Ironman another player helped).
+ */
+function killShares({ killer, lastToAttack, damagers = [] }) {
+  const last = lastToAttack?.isPlayer?.() ? lastToAttack : killer;
+  const players = last === killer ? [killer] : [killer, last];
+  return players.map((player) => {
+    const request = { player, damagers, share: 1 / players.length };
+    api.emitCustomEvent("slayer:kill-share", request);
+    return { player, share: request.share };
+  });
+}
+
+function npcKilled(event) {
+  const { killer, npc } = event;
   if (!killer?.isPlayer?.() || !npc) return;
   if (creditedEarly.delete(npc)) return;
-  const player = killer;
+  const shares = killShares(event);
+  const sharers = shares.map(({ player }) => player);
+  for (const { player, share } of shares) creditKill(event, player, share, sharers);
+}
+
+/** One player's part of a kill: `share` of its Slayer XP, and a whole kill off their own task. */
+function creditKill({ killer, npc, npcId, lootLater = false }, player, share, sharers) {
+  const loot = player === killer;
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (!countsFor(task, npc, player, killed)) {
-    offTaskKill(player, npc, killed);
+    if (!encounterKill(player, task, npc, killed, share)) offTaskKill(player, npc, killed, { lootLater, loot, share });
     return;
   }
   const hitpoints = killed.definition.getHitpoints();
   // Superiors.Slayer.js may spawn a superior, or zero this for a superior's own XP. A boss with its own
-  // Slayer XP sets it here; `npcId` is the id it died as (`npc` may have turned into its corpse since).
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints };
+  // Slayer XP sets it here; `npcId` is the id it died as (`npc` may have turned into its corpse since). `loot`: whether
+  // the monster's loot is this player's, which it is not for one who only attacked last.
+  const kill = { player, npc, npcId: killed.id, xp: hitpoints, lootLater, loot };
   api.emitCustomEvent("slayer:task-kill", kill);
   // `slayer:on-task-kill` { player, npcName }: a kill that counts for the player's own task (not an always-on-task
   // kill without one), the NPC's name flat for triggers ("Slay 250 creatures", "Kill an Abyssal Demon on task").
   api.emitCustomEvent("slayer:on-task-kill", { player, npcName: killed.name });
   // Mortimer's Slayer XP modifier counts superiors too (Wiki).
   // The Morytania Diary adds to a kill in the Slayer Tower (MorytaniaDiary.Slayer.js).
-  const boost = modifierBoost(task, MODIFIER.XP) * MorytaniaDiary.boost(player, npc);
+  const boost = modifierBoost(task, MODIFIER.XP) * MorytaniaDiary.boost(player, npc) * share;
   const xp = actionExperience(api, player, "SLAYER", null, kill.xp * boost);
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
   const taskXp = kill.taskXp == null ? xp : actionExperience(api, player, "SLAYER", null, kill.taskXp * boost);
   player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + taskXp);
-  if (task.modifier) killModifiers.set(npc, { player, modifier: task.modifier });
-  if (SlaughterBracelet.preventsDecrement(player, npc)) return;
+  if (task.modifier && loot) killModifiers.set(npc, { player, modifier: task.modifier });
+  const prevented = SlaughterBracelet.preventsDecrement(player, npc);
   // An unlock (Double Trouble) or an expeditious bracelet credits more kills; a task cannot go below zero.
-  let remaining = Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
-  if (remaining > 0) {
-    // Extra credit reduces the remaining count without a second kill or XP award.
-    const credit = { player, npc, remaining, extra: 0 };
-    api.emitCustomEvent("slayer:kill-credit", credit);
-    if (Number.isSafeInteger(credit.extra) && credit.extra > 0) remaining = Math.max(0, remaining - credit.extra);
+  let remaining = task.count;
+  if (!prevented) {
+    remaining = Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
+    if (remaining > 0) {
+      // Extra credit reduces the remaining count without a second kill or XP award.
+      const credit = { player, npc, remaining, extra: 0 };
+      api.emitCustomEvent("slayer:kill-credit", credit);
+      if (Number.isSafeInteger(credit.extra) && credit.extra > 0) remaining = Math.max(0, remaining - credit.extra);
+    }
+    player.setAttribute(OWN_KILLS_ATTRIBUTE, ownKills(player, task) + (task.count - remaining));
+    State.setVarp(player, "slayer_count", remaining);
   }
-  State.setVarp(player, "slayer_count", remaining);
-  if (remaining > 0) return;
+  // The kill counts for a Slayer partner's task too (Partner.Slayer.js), before this one can complete
+  // and drop its partner mark. A slaughter bracelet keeps only its wearer's count where it was.
+  api.emitCustomEvent("slayer:partner-kill", { player, npc, killed, task, sharers });
+  if (prevented) return;
+  if (remaining > 0) {
+    if (remaining % COUNT_REMINDER_STEP === 0 && wearsChargedCombatBracelet(player)) {
+      player.sendMessage(fill(COUNT_REMINDER, { remaining }));
+    }
+    return;
+  }
   complete(player, task);
+}
+
+/**
+ * Wiki (Combat bracelet): a charged one "informs its wearer of their current Slayer task count every 10 kills", as the
+ * count changes (https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2878#t2877). Unrecorded, so
+ * silent: a Slayer partner's kill, and extra credit that steps over a multiple of 10.
+ */
+function wearsChargedCombatBracelet(player) {
+  const worn = player.getEquipment().getItems()[core.Equipment.HANDS_SLOT]?.getId();
+  return JEWELLERY.find(({ key }) => key === "combat").charged.some(([id]) => id === worn);
+}
+
+/**
+ * A Slayer partner's kill counted for this player's task (Partner.Slayer.js decides when): one off
+ * the count, none of the killer's unlocks or bracelets, no XP (the kill is theirs), and the task
+ * completes here when it reaches zero. Returns whether it counted.
+ */
+function creditPartnerKill(player, npc, killed) {
+  const task = current(player);
+  if (!task || !countsFor(task, npc, player, killed)) return false;
+  // Phase-2 tasks have no saved contribution, and every prior decrement was their own.
+  // Save that share before the first partner decrement, even when it is zero.
+  player.setAttribute(OWN_KILLS_ATTRIBUTE, ownKills(player, task));
+  const remaining = task.count - 1;
+  State.setVarp(player, "slayer_count", remaining);
+  if (remaining <= 0) complete(player, task);
+  return true;
+}
+
+/** The kills of the current task this player made themself, as the count they took off it. */
+function ownKills(player, task = current(player)) {
+  const saved = player.getAttribute(OWN_KILLS_ATTRIBUTE);
+  if (saved == null) return task ? Math.max(0, killedAmount(task) - task.count) : 0;
+  return Math.max(0, Number(saved) || 0);
+}
+
+/**
+ * A partner task's points: the master's points in proportion to the player's own share of the task,
+ * a half rounded up (Wiki: 60% of 15 is 9, exactly 50% is 8, 100 of 150 is 10). Never more than the
+ * whole.
+ */
+function partnerShare(points, own, total) {
+  if (!(total > 0)) return points;
+  const kills = Math.min(own, total);
+  return Math.floor((2 * points * kills + total) / (2 * total));
+}
+
+/** At least a fifth of the task killed themself, or a partner task pays nothing and keeps no streak. */
+function contributed(own, total) {
+  return total > 0 && own * 5 >= total;
 }
 
 /** NPCs whose kill was credited before their death event ("slayer:credit-kill"): the death event leaves them. */
 const creditedEarly = new WeakSet();
 
 /**
- * "slayer:credit-kill" { player, npc, npcId?, credited? }: credits `player` with the kill of `npc` now, for content
+ * "slayer:credit-kill" { player, npc, npcId?, credited?, lootLater? }: credits `player` with the kill of `npc` now, for content
  * whose kill counts before the death event ends (TzTok-Jad's, as his death animation starts, recorded). Its death
  * event then gives no second credit. `credited: true` only marks it, for a kill already credited before a save
- * (the fight resumed at login).
+ * (the fight resumed at login). `lootLater: true`: its loot comes with its death event, so a Slayer key waits for that
+ * (Keys.Slayer.js).
  */
-function creditKillEvent({ player, npc, npcId, credited = false }) {
+function creditKillEvent({ player, npc, npcId, credited = false, lootLater = false }) {
   if (!player || !npc || creditedEarly.has(npc)) return;
-  if (!credited) npcKilled({ killer: player, npc, npcId });
+  if (!credited) npcKilled({ killer: player, npc, npcId, lootLater });
   creditedEarly.add(npc);
 }
 
@@ -745,15 +919,44 @@ function unlockKills(player, npc) {
   return 1;
 }
 
+/**
+ * What a kill of this NPC is to a player before it is credited, as creditKill has it: { npcId, offTask }, or null when it
+ * is neither their task's nor counted as on task, or has been credited ("slayer:credit-kill"). For the loot, which is
+ * rolled first (Keys.Slayer.js).
+ */
+function killFor(player, npc, npcId) {
+  if (creditedEarly.has(npc)) return null;
+  const task = current(player);
+  const killed = killedAs(npc, npcId);
+  if (countsFor(task, npc, player, killed)) return { npcId: killed.id, offTask: false };
+  if (task && matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return null;
+  return alwaysOnTask(player, npc, killed.id, killed.name) ? { npcId: killed.id, offTask: true } : null;
+}
+
 /** A kill counted as on task with no task covering it ("slayer:always-on-task"): its XP and superior, no count. */
-function offTaskKill(player, npc, killed = killedAs(npc)) {
+function offTaskKill(player, npc, killed, { lootLater, loot, share }) {
   if (!alwaysOnTask(player, npc, killed.id, killed.name)) return;
   const hitpoints = killed.definition.getHitpoints();
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints, offTask: true };
+  const kill = { player, npc, npcId: killed.id, xp: hitpoints, offTask: true, lootLater, loot };
   api.emitCustomEvent("slayer:task-kill", kill);
   // The Morytania Diary counts it too (not Mortimer's modifier: there is no task).
-  const xp = kill.xp * MorytaniaDiary.boost(player, npc);
+  const xp = kill.xp * MorytaniaDiary.boost(player, npc) * share;
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
+}
+
+/**
+ * A kill an encounter counts as the task's ("slayer:on-task-match"): the monster's hitpoints in Slayer XP,
+ * added to the task's own for its completion line, and no kill taken off the task. On a TzTok-Jad task the
+ * Fight Caves' waves and Jad's healers give theirs (Wiki, Slayer task/TzHaar: 25,250 from Jad and 11,760
+ * from the waves; rsprox 83, every wave monster and healer on a TzTok-Jad task), and the Inferno's on a
+ * TzKal-Zuk one (rsprox 198 and 199). False when the encounter doesn't count it.
+ */
+function encounterKill(player, task, npc, killed, share) {
+  if (!task || !matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return false;
+  const xp = actionExperience(api, player, "SLAYER", null, killed.definition.getHitpoints() * modifierBoost(task, MODIFIER.XP) * share);
+  if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
+  player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + Math.max(0, xp));
+  return true;
 }
 
 /**
@@ -776,18 +979,34 @@ function tellNextTick(player, text) {
 function complete(player, task) {
   const master = Data.get().masters.get(task.masterId);
   const xp = Math.floor(Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0);
-  tellNextTick(player, fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
+  const amount = killedAmount(task);
+  // A partner task is paid by the player's own share (Wiki, Slayer § Reward points); read before clear().
+  const share = partnerTask(player) ? { own: ownKills(player), total: amount } : null;
+  tellNextTick(player, fill(COMPLETE, { amount, name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
   clear(player);
+  // With a Slayer partner, only for somebody who killed the boss at least once themself (Wiki, Slayer § Changes).
+  if (task.taskId === Data.BOSS_TASK_ID && share?.own !== 0) {
+    player.getSkillManager().addExperiences(core.Skill.SLAYER, BOSS_TASK_XP);
+  }
+  // Under a fifth killed themself: no points, no streak, and not a completed task (update post: it "will
+  // only count as completed for both players if each of them has killed at least 20%").
+  if (share && !contributed(share.own, share.total)) {
+    tellNextTick(player, NOT_ENOUGH_SHARE);
+    return;
+  }
   // "slayer:task-completed" { player, master }: a task done (a league's "Complete 1 Slayer task").
   api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId });
   if (task.masterId === MORTIMER) {
-    completeMortimer(player, task.modifier);
+    completeMortimer(player, task.modifier, share);
     return;
   }
   const streakVarbit = task.masterId === KRYSTILIA ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
   const streak = State.varbit(player, streakVarbit) + 1;
   State.setVarbit(player, streakVarbit, streak);
-  const base = basePoints(player, master);
+  // "slayer:base-points" { player, master, points }: content may give every master the same.
+  const awarded = { player, master: master?.id ?? null, points: basePoints(player, master) };
+  api.emitCustomEvent("slayer:base-points", awarded);
+  const base = awarded.points;
   if (base === NO_POINTS) {
     tellNextTick(player, fill(NO_POINTS_MASTER, { streak }));
     return;
@@ -798,7 +1017,12 @@ function complete(player, task) {
     return;
   }
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
-  const points = Math.floor(base * multiplier(streak) * reward.multiplier);
+  // A partner task pays the share, and a streak milestone's bonus beyond the task's own points whole
+  // (Wiki: Duradel's 10th task is 60 points of streak bonus "and up to 15 points from the shared task").
+  const earned = share
+    ? partnerShare(base, share.own, share.total) + base * (multiplier(streak) - 1)
+    : base * multiplier(streak);
+  const points = Math.floor(earned * reward.multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
   tellNextTick(player, fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
@@ -825,15 +1049,20 @@ function killedAmount(task) {
   return Math.max(1, task.original + (quantity.negative ? -quantity.value : quantity.value));
 }
 
-/** Mortimer's own streak; his tasks give only their points modifier (Wiki), no multiplier. */
-function completeMortimer(player, taskModifier) {
+/**
+ * Mortimer's own streak; his tasks give only their points modifier (Wiki), no multiplier. A partner
+ * task's modifier points are split by share like any task's points (derived: no source speaks of
+ * Mortimer's points with a partner).
+ */
+function completeMortimer(player, taskModifier, share = null) {
   const streak = State.varp(player, "slayer_mortimer_tasks_completed") + 1;
   State.setVarp(player, "slayer_mortimer_tasks_completed", streak);
   if (taskModifier?.id !== MODIFIER.POINTS) {
     tellNextTick(player, fill(MORTIMER_NO_POINTS, { streak }));
     return;
   }
-  const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
+  const value = share ? partnerShare(taskModifier.value, share.own, share.total) : taskModifier.value;
+  const points = Math.floor(value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
   tellNextTick(player, fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
@@ -925,6 +1154,7 @@ function attach(pluginApi) {
   pluginApi.persistAttribute(TASK_XP_ATTRIBUTE);
   pluginApi.persistAttribute(PREVIOUS_TASK_ATTRIBUTE, 0);
   pluginApi.persistAttribute(PARTNER_TASK_ATTRIBUTE, null);
+  pluginApi.persistAttribute(OWN_KILLS_ATTRIBUTE, null);
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onCustomEvent("slayer:on-task", onTaskEvent);
   pluginApi.onCustomEvent("slayer:task-only", taskOnlyEvent);
@@ -948,6 +1178,12 @@ module.exports = {
   assignable,
   setPartnerTask,
   partnerTask,
+  OWN_KILLS_ATTRIBUTE,
+  NOT_ENOUGH_SHARE,
+  creditPartnerKill,
+  ownKills,
+  partnerShare,
+  contributed,
   TOGGLES,
   unlockActive,
   init,
@@ -959,6 +1195,12 @@ module.exports = {
   assign,
   assignChosen,
   assignPicked,
+  TZHAAR_TASK_ID,
+  TZTOK_JAD_TASK_ID,
+  TZKAL_ZUK_TASK_ID,
+  tzhaarOffer,
+  tzhaarBossMax,
+  takeTzhaarOffer,
   bossChoices,
   eligible,
   blockedTaskIds,
@@ -971,7 +1213,9 @@ module.exports = {
   stillHunting,
   clear,
   meetsMaster,
+  combatNeeded,
   countsFor,
+  killFor,
   meetsQuests,
   hasUnlockBit,
   hasUnlock,

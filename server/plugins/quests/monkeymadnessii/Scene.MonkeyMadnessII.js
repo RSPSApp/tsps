@@ -1,9 +1,10 @@
 const Encounter = require("./Encounter.MonkeyMadnessII");
 
-// Representative room centres from cache2757 map32_88 and the Wiki's ordered
-// chambers, approached from the gorilla room to the east. These are not claimed
-// to be a recording's exact NPC tiles. The canonical instance supplies clipping.
-const ROOMS = [[2098, 5677], [2075, 5677], [2075, 5650]];
+// Glough's tile in each chamber, approached from the gorilla room to the east.
+// Rooms one and three are where the recordings place him every time (he stands
+// still in room three); room two's is a representative centre, as he arrives in
+// different places there. The canonical instance supplies clipping.
+const ROOMS = [[2099, 5675], [2075, 5677], [2076, 5648]];
 const ENTRY = [2107, 5677];
 const RETURN = [2130, 5645, 0];
 const FIGHTING_ATTRIBUTE = "monkey-madness-ii:glough-fighting";
@@ -64,7 +65,8 @@ function attach(api, { stageOf }) {
       // area permission, not canPursue's transient denial, to clear an old chase.
       if (attacker === this.boss && state.phase === 0
         && target.getLocation().getX() - this.getBaseX() + 2048 >= ENTRY[0]) return false;
-      return (attacker === this.owner && target === this.boss)
+      // Between rooms he cannot be attacked, as he cannot attack.
+      return (attacker === this.owner && target === this.boss && !lifecycle.retreating(state))
         || (attacker === this.boss && target === this.owner && state.pendingPhase === null);
     }
 
@@ -206,7 +208,7 @@ function attach(api, { stageOf }) {
   function modifyBossHit({ npc, hit }) {
     const state = lifecycle.forBoss(npc);
     if (!state) return;
-    if (state.deferredLethal || !contains(state) || hit.getAttacker() !== state.player) hit.setTotalDamage(0);
+    if (state.deferredLethal || lifecycle.retreating(state) || !contains(state) || hit.getAttacker() !== state.player) hit.setTotalDamage(0);
   }
 
   function finalDamage({ target, hit }) {
@@ -214,7 +216,7 @@ function attach(api, { stageOf }) {
     // The final HP boundary also covers split splats, poison and recoil, which
     // need not pass through the PendingHit modifier above. The temporary HP is
     // only a movement carrier for the already-lethal hit, not fresh damage/XP.
-    if (state && (state.deferredLethal || !contains(state))) hit.setDamage(0);
+    if (state && (state.deferredLethal || lifecycle.retreating(state) || !contains(state))) hit.setDamage(0);
     const source = hit.getSource?.();
     if (source && knownBosses.has(source)) {
       const attack = lifecycle.forBoss(source);
@@ -237,7 +239,7 @@ function attach(api, { stageOf }) {
     player.moveTo(new Location(...RETURN));
   }
 
-  api.persistAttribute(FIGHTING_ATTRIBUTE, false);
+  api.persistAttribute(FIGHTING_ATTRIBUTE, false, { boundToPlace: true });
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcHitModify(modifyBossHit);
   api.onCustomEvent("combat:damage-apply", finalDamage);

@@ -1,3 +1,4 @@
+const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
 const { CombatFactory } = require("../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -21,6 +22,7 @@ const Stash = require("./duelarena/Stash.DuelArena");
 const Loadouts = require("./duelarena/Loadouts.DuelArena");
 const Battle = require("./duelarena/Battle.DuelArena");
 const UnrankedDuel = require("./duelarena/UnrankedDuel.DuelArena");
+const Entering = require("../combat/EnteringInCombat");
 
 // Cache 237: confirmation group 756 and rule config varp 286.
 const ARENA = new Boundary(3326, 3383, 3197, 3295, 0);
@@ -284,7 +286,7 @@ function updateMenu({ player }) {
   // An unranked fight's arena sets its own options (Battle.DuelArena.js).
   if (UnrankedDuel.inFight(player)) return;
   const active = player.getDueling().inDuel();
-  const mode = active ? "fight" : inZone(player) ? "offer" : "none";
+  const mode = active ? "fight" : inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
   if (menuState.get(player) === mode) return;
   menuState.set(player, mode);
   player.getPacketSender().sendPlayerOption(DUEL_OPTION, active ? "Attack" : mode === "offer" ? "Challenge" : "", active)
@@ -339,7 +341,7 @@ function resetCombat(player) {
   combat.getKiller(true);
 }
 function inCombat(player) {
-  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork();
+  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork() || Entering.inPlayerFight(player);
 }
 function resetState(player) {
   const state = player.getDueling();
@@ -351,10 +353,18 @@ function resetState(player) {
   requests.delete(player);
   requestDelay.delete(player);
 }
+function canSettle(session) {
+  if (![...session.offers.values()].some(offer => offer.size)) return true;
+  const check = { players: session.players, allowed: true };
+  pluginApi.emitCustomEvent("persistence:can-save", check);
+  return check.allowed;
+}
 function end(session, loser) {
   if (sessions.get(session.players[0]) !== session) return;
   session.task?.stop();
   const fought = session.stage === "fight";
+  // As a trade: when one of them can't be saved, no stake changes hands.
+  if (fought && loser && !canSettle(session)) loser = undefined;
   // Remove both links before resetting players: death/close/disconnect may re-enter.
   for (const player of session.players) sessions.delete(player);
   // A duel that reached the arena and has a loser: its record (the Emir's Arena scoreboards hear it).
@@ -383,6 +393,7 @@ function end(session, loser) {
             && inventory.getAmount(item.getId()) + item.getAmount() <= 2147483647
           : inventory.getFreeSlots() >= item.getAmount();
         if (fits) inventory.add(item.clone(), false);
+        else if (player.isLeavingWorld?.()) player.keepForNextLogin([item]); // Both leave: the second still has the winnings.
         else {
           ItemOnGroundManager.registerNonGlobal(player, item.clone());
           player.sendMessage("Your inventory is full. Your duel stake is on the ground beneath you.");
@@ -396,8 +407,15 @@ function end(session, loser) {
     player.sendMessage(loser ? player === loser ? "You lost the duel!" : "You won the duel!" : "Duel declined.");
     menuState.delete(player);
     updateMenu({ player });
-    pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
+  // Without a loser each has only their own stake back.
+  const saves = loser ? [{ players: session.players }] : session.players.map(player => ({ player }));
+  for (const save of saves) pluginApi.emitCustomEvent("persistence:save", { ...save, reason: "duel-settlement" });
+}
+/** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
+function savedStake({ player, items }) {
+  const session = sessions.get(player);
+  if (session?.stage === "fight") items.push(...session.offers.get(player).values());
 }
 function snapshot(player) {
   return [player.getInventory(), player.getEquipment()].map(container =>
@@ -725,6 +743,11 @@ function disconnect({ player }) {
   resetState(player);
   menuState.delete(player);
 }
+/** "player:removing-now": no one has lost; each has their own stake back. */
+function callOff({ player }) {
+  const session = sessions.get(player);
+  if (session) end(session);
+}
 function handleDeath(event) {
   if (pendingSafeDeaths.has(event.player)) {
     pendingSafeDeaths.delete(event.player);
@@ -739,6 +762,12 @@ function handleDeath(event) {
 }
 function preventDuringDuel(event) {
   if (sessions.has(event.player)) event.allow = false;
+}
+/** Shops stay shut in a PvP Arena duel, like the Grand Exchange: ::shops and any other. */
+function shopsInDuel(event) {
+  if (!Stash.stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
 }
 function canEat(event) {
   if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_FOOD)) event.allow = false;
@@ -758,8 +787,10 @@ function canEquip(event) {
         || hasRule(event.player, DuelRule.NO_SHIELD) && event.item.getDefinition().isDoubleHanded())) event.allow = false;
 }
 function canUnequip(event) {
+  // One fun weapon may take another's place (canEquip has checked it); a shield or bare hands may not.
+  const funSwap = event.replacement?.getDefinition().getEquipmentType().getSlot() === Equipment.WEAPON_SLOT;
   if (event.player.getDueling().inDuel() && event.slot === Equipment.WEAPON_SLOT
-      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS))) event.allow = false;
+      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS) && !funSwap)) event.allow = false;
 }
 function shouldDrop(event) {
   if (event.player.getDueling().inDuel() || pendingSafeDeaths.has(event.player)) event.shouldDrop = false;
@@ -772,7 +803,7 @@ function describeSafePvp(event) {
     && !attacker.getPrivateArea() && !target.getPrivateArea()
     && ARENA.inside(attacker.getLocation()) && ARENA.inside(target.getLocation())
     && attacker.getDueling().getState() === DuelState.IN_DUEL && target.getDueling().getState() === DuelState.IN_DUEL
-    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) event.safe = true;
+    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) Object.assign(event, { safe: true, place: "PvP Arena" });
 }
 function canAttack(event) {
   const a = event.attacker.getAsPlayer?.();
@@ -815,7 +846,9 @@ module.exports = {
     api.onButtonClick(handleInterface);
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
+    api.onCustomEvent("player:removing-now", callOff);
     api.onPlayerDeath(handleDeath);
+    api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);
     api.onCustomEvent("combat:safe-pvp", describeSafePvp);
     api.onShouldDropItemsOnDeath(shouldDrop);
@@ -824,6 +857,8 @@ module.exports = {
     api.onCanTrade(preventDuringDuel);
     api.onCanBank(preventDuringDuel);
     api.onCanShop(preventDuringDuel);
+    api.onCanShop(shopsInDuel);
+    api.onCustomEvent("custom-shops:can-open", shopsInDuel);
     api.onCanEat(canEat);
     api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
     api.onCanDrink(canDrink);
@@ -834,11 +869,12 @@ module.exports = {
     Hospital.attach(api);
     Matchmaking.attach(api, { inArena: inZone });
     Stash.attachStash(api);
+    shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they fight with lent things
     Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge });
     Battle.attachBattle(api, { leftFight: refreshMenu });
     UnrankedDuel.attachUnranked(api, { request: legacyChallenge, pending: legacyPending, busy: legacyBusy });
     api.onCustomEvent("player:option-route", routeChallenge);
   },
   /** For server/tests/pvp-arena-scoreboard.test.cjs and server/tests/ironman.test.cjs. */
-  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge },
+  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge, updateMenu },
 };

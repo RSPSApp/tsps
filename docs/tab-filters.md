@@ -36,7 +36,19 @@ The client never sets these varbits itself. The server flips them, and the tab's
   skips. Tutorial Island emits `tutorial:started` and `tutorial:completed`, and TabFilters sets and clears the
   filter on them.
 
+## Turning the filters off
+
+Right-clicking the Prayer or Magic tab's stone offers "Disable prayer filtering" or "Disable spell filtering"
+("Enable ..." while off). It flips `prayer_hidefilterbutton` (6579) or `magic_spellbook_hidefilterbutton` (6718),
+from which the cache scripts name the option, hide the filter button and list everything. It also shows the tab with
+its sound, as every stone option does (rsprox 241/911410, 911411, 911413; `SideTabOptions.js`). In the mobile
+layout the cache leaves both options out of the stones' menus.
+
+`prayer_hidefilterbutton` is bit 30 of `options_save_sounds` (varp 3109), beside the levels the mute buttons save. A
+mute sends that varp whole, so `Settings.plugin.js` changes only the levels in it.
+
 ## Saving
 
 Each menu is saved as a bitmask by row, in `tab-filters:prayer` and `tab-filters:magic`. On login, the rows
-that are set are sent again.
+that are set are sent again. Filtering turned off is saved in `tab-filters:prayer-off` and `tab-filters:magic-off`; login
+sends either varbit when it differs from what the client was sent, as the saved sound levels can hold an older one.

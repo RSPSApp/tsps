@@ -148,6 +148,7 @@ class EntityMirror(
         }
         custom.name?.let(info::setNameChange)
         custom.combatLevel?.let(info::setCombatLevelChange)
+        if (custom.noOps) info.setVisibleOps(0)
     }
 
     /**
@@ -217,6 +218,7 @@ class EntityMirror(
     private fun level(tile: PlayerSync.Tile) = if (onDeck(tile.x, tile.z)) EntityWorld.DECK_LEVEL else tile.level
 
     private fun applyNpc(info: NpcAvatarExtendedInfo, block: ActorBlock, type: Int) {
+        block.enabledOps?.let { info.setVisibleOps(it.toByte()) }
         block.modelCustomisation?.let { applyModelCustomisation(info, type, it) }
         block.typeCustomisation?.let { applyTypeCustomisation(info, type, it) }
         block.tint?.let { info.setTinting(it.start, it.end, it.hue, it.saturation, it.lightness, it.weight) }
@@ -286,6 +288,8 @@ class EntityMirror(
             }
         }
         appearance.colours.forEachIndexed(info::setColour)
+        for (slot in 0 until WORN_SLOTS) info.resetObjTypeCustomisation(slot)
+        appearance.retextures.forEach { (wearpos, textures) -> info.setObjRetextures(wearpos, textures) }
         val anims = appearance.animations
         info.setBaseAnimationSet(anims[0], anims[1], anims[2], anims[3], anims[4], anims[5], anims[6])
     }

@@ -52,12 +52,14 @@ export class HitDamage {
     }
 
     public setDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage = damage;
         this.uncapped = undefined;
         this.update();
     }
 
     public incrementDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage += damage;
         this.uncapped = undefined;
         this.update();
@@ -96,12 +98,52 @@ export class HitDamage {
      * health a multi-splat hit has left for this splat), else to what it was cut to.
      */
     public multiplyDamage(mod: number, limit?: number): void {
-        const scaled = (this.uncapped ?? this.damage) * mod;
+        this.changeRoll((rolled) => rolled * mod, limit);
+    }
+
+    /** multiplyDamage for any change to the roll (flat armour, a boss's own maximum): `change` gets the uncapped roll. */
+    public changeRoll(change: (rolled: number) => number, limit?: number): void {
+        if (this.blocked) return;
+        const changed = change(this.uncapped ?? this.damage);
         const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
         this.uncapped = undefined;
-        this.damage = scaled;
+        this.damage = changed;
         this.update();
         if (cap !== undefined) this.capTo(cap);
+    }
+
+    /** Whether capTo cut this splat, and nothing has set it since. */
+    public isCapped(): boolean {
+        return this.uncapped !== undefined;
+    }
+
+    /** Rolled at a target immune to it: see block. */
+    private blocked = false;
+
+    /**
+     * Makes this splat a 0 for good, for a target immune to the hit as it was rolled: whatever sets, adds to or
+     * scales the damage afterwards (a scythe's later hits, a special's own roll, a life leech) changes nothing.
+     * getUncappedDamage still gives what was rolled.
+     */
+    public block(): HitDamage {
+        this.capTo(0);
+        this.blocked = true;
+        return this;
+    }
+
+    /**
+     * Rolled while its target could be hurt: it lands in full even if the target has stopped taking
+     * damage by then (NPC.setTakesNoDamage). Damage without this is decided as it lands.
+     */
+    private counted = false;
+
+    public markCounted(): HitDamage {
+        this.counted = true;
+        return this;
+    }
+
+    public isCounted(): boolean {
+        return this.counted;
     }
 
     /** Damage is always whole: anything scaled (prayer, the Elysian, bolt effects) rounds down. */
@@ -178,6 +220,28 @@ export class HitDamage {
 
     public isReflected(): boolean {
         return this.reflected;
+    }
+
+    private attack = false;
+
+    /**
+     * A monster's attack queued as bare damage (a special on a tile, a stomp, a boss's own hazard): the player it
+     * lands on is in combat for the logout timer, as after an ordinary attack. For one that names no source, since
+     * a source also decides credit and what an animation stall holds. Nothing else changes.
+     */
+    public markAttack(): HitDamage {
+        this.attack = true;
+        return this;
+    }
+
+    /**
+     * Whether this hit counts for its target's logout timer by itself: marked, or dealt by an NPC. Live lets a player
+     * log out right after a poison splat, a boss's too (rsprox_transcripts/227/02121.txt ticks 43-61), and a rebound
+     * is the player's own doing.
+     */
+    public countsAsAttack(): boolean {
+        if (this.reflected || this.startHitmask === HitMask.GREEN) return false;
+        return this.attack || this.source?.isNpc() === true;
     }
 
     /**

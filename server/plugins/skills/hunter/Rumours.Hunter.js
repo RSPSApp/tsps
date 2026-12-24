@@ -36,6 +36,8 @@ function eligible(player, task) {
     && (!["CHINCHOMPA","CARNIVOROUS_CHINCHOMPA","EMBERTAILED_JERBOA"].includes(task.npc) || C.questComplete(player,"eagles_peak"))
     && (task.npc !== "SWAMP_LIZARD" || C.questComplete(player,"priest_in_peril"))
     && (task.npc !== "HERBIBOAR" || C.questComplete(player,"bone_voyage") && player.getSkillManager().getMaxLevel(H.core.Skill.HERBLORE) >= 31)
+    // Wiki (Hunters' Rumours): the goats ask for the quest and for the Sailing level that reaches Wyrmscraig.
+    && (task.npc !== "WYRMSCRAIG_GOAT" || C.questComplete(player,"sheep_herder") && player.getSkillManager().getMaxLevel(H.core.Skill.SAILING) >= 62)
     && (Number.isInteger(N[task.npc]) || task.npc === "RAZOR_BACKED_KEBBIT");
 }
 // The six hunters' first names, in masters() order. They sign the status message ("Aco was the source of the rumour.").
@@ -72,7 +74,9 @@ function say(player, npcId, text) {
 }
 function target(task) {
   const part = H.core.ItemDefinition.forId(H.core.ItemIdentifiers[task.part]).getName();
-  return { creature: task.name.toLowerCase(), part: partPhrase(part) };
+  // Only the goat has a proper name in it (Transcript:Guild Hunter Teco: "a slightly different Wyrmscraig goat").
+  const creature = task.npc === "WYRMSCRAIG_GOAT" ? task.name : task.name.toLowerCase();
+  return { creature, part: partPhrase(part) };
 }
 /** "Rumour" on a guild hunter: hand in a found part (the next click offers another), else offer or remind. */
 function assign(player, index, npcId = masters()[index][0]) {
@@ -188,7 +192,10 @@ const PART_FOUND = "<col=229628>You find a rare piece of the creature! You shoul
 const PART_DROPPED = "<col=229628>You find a rare piece of the creature! Though without space in your inventory, it drops to the ground.";
 const PITY_FULL = "Free an inventory slot to receive the rare creature part on your next catch.";
 const PART_SOUND = 2655, PART_DESPAWN_TICKS = 200;
-function success({player,npcId,method,creature}) {
+/** "hunter:success": a trap that rolls its part ahead of its dismantle lines (Traps) says so with `partRolled`. */
+function success(event) { if(!event.partRolled)rollPart(event); }
+/** Counts a catch of the rumour's creature and rolls its rare part. */
+function rollPart({player,npcId,method,creature}) {
   if(method === "herbiboar-tracking")return;
   const s=state(player),a=s.assignments[s.active];if(!a)return;
   const task=tasks[a.task];if(creature ? task.npc!==creature : H.core.NpcIdentifiers[task.npc]!==npcId || npcId===undefined)return;
@@ -196,7 +203,7 @@ function success({player,npcId,method,creature}) {
   const part=H.core.ItemIdentifiers[task.part],I=H.core.ItemIdentifiers;
   if(tasks.some(t=>player.getInventory().contains(I[t.part])))return;
   const category=method==="herbiboar"?"herbiboar": ["orange","red","black","swamp","tecu"].includes(method)?"net":method;
-  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12]};
+  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12],goat:[48,96,90]};
   const rate=rates[category];if(!rate)return;
   const outfit=C.outfit(player),pity=a.count>=rate[outfit?2:1];
   if(!pity&&Math.random()>=(outfit?1.05:1)/rate[0])return;
@@ -279,9 +286,9 @@ function open({player,itemId}) {
 function completedCount(request){if(request?.player)request.completed=state(request.player).completed|0;}
 /**
  * Guildmaster Apatura offers one milestone at a time: the tattered request note at 50 rumours, the
- * guild history excerpt at 100, and her key at 150. Her note is in the chest that key opens. Each is
- * given once, when its hand-over line plays. Declining leaves it for the next talk. The upstairs
- * bookshelf she mentions is not here.
+ * guild history excerpt at 100, and her key at 150. Her note is in the chest that key opens
+ * (docs/key-chests.md). Each is given once, when its hand-over line plays. Declining leaves it for the
+ * next talk, or for the bookshelf upstairs (searchLoreShelf).
  */
 const MILESTONE_CONDITION=/^If the player has completed (\d+) Hunters' Rumours:$/;
 const MILESTONES=[
@@ -319,6 +326,23 @@ function milestoneReward(event){
   s.milestones[row.count]=true;
 }
 /**
+ * Search on her bookshelf upstairs: what the player has done the rumours for and doesn't own. She sends a player who turns a
+ * paper down there, and the Destroy text of both papers and of the key names it (Wiki, oldid=15255841, 15192448, 15192384 and
+ * 15192332). Ours: one of them a search, the oldest first, and the lines, which follow the chest's "You take a note from the chest."
+ */
+function searchLoreShelf({player,objectId}){
+  const {CacheDefinitions,ItemIdentifiers,DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=H.core;
+  if(objectId!==CacheDefinitions.getLocId("hg_loreshelf"))return false;
+  const row=MILESTONES.find(({count,item})=>(state(player).completed|0)>=count&&!owns(player,ItemIdentifiers[item]));
+  if(!row){player.sendMessage("You search the bookshelf but find nothing of interest.");return true;}
+  if(player.getInventory().isFull()){player.getInventory().full();return true;}
+  const itemId=ItemIdentifiers[row.item];
+  player.getInventory().adds(itemId,1);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new ItemStatementDialogue(0,itemId,`You take a ${row.item==="APATURAS_KEY"?"key":"note"} from the bookshelf.`),new EndDialogue(1)));
+  return true;
+}
+/**
  * `hunter:verity-introduction` { player, done?, introduced }: whether Verity has explained the rumours to the player,
  * and with `done: true` marks it so. At First Light's first Verity talk is that explanation (live: after the quest
  * she greets "Nilsal, hunter.", not a newcomer; the user's rev 243 capture ticks 243-258 and 1352).
@@ -329,4 +353,4 @@ function verityIntroduction(request){
   if(request.done===true)s.unlocked=true;
   request.introduced=s.unlocked===true;
 }
-module.exports={ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,verityIntroduction};
+module.exports={rollPart,ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,searchLoreShelf,verityIntroduction};

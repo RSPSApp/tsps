@@ -32,6 +32,7 @@ const core = {
 const providers = [];
 const hitHooks = [];
 const dealtHooks = [];
+const customEvents = new Map();
 const Mother = require("../plugins/npcs/GelatinnothMother.plugin");
 const { PHASES, families, phaseOf, weaknessOf, enforceWeakness, changeColour, cycles } = Mother._test;
 
@@ -41,6 +42,7 @@ before(() => {
     registerNpcCombatMethodProvider: (ids, ctor, options) => providers.push({ ids, ctor, options }),
     onNpcHitModify: (handler, options) => hitHooks.push({ handler, options }),
     onPlayerDealtDamage: (handler) => dealtHooks.push(handler),
+    onCustomEvent: (name, handler) => customEvents.set(name, handler),
   });
 });
 
@@ -86,6 +88,8 @@ test("every quest and Nightmare Zone form fights with the one script", () => {
   // Checked as a player's hit is queued (before its XP) and again, before ordinary hooks, as it lands.
   assert.deepEqual(hitHooks, [{ handler: enforceWeakness, options: { stage: "base" } }]);
   assert.deepEqual(dealtHooks, [Mother._test.blockQueuedHit]);
+  // Recipe for Disaster's finale starts her cycle as the Culinaromancer summons her, through this event.
+  assert.equal(typeof customEvents.get("gelatinnoth-mother:start-cycle"), "function");
 });
 
 test("forms follow the cache names: air, melee, water, fire, ranged, earth", () => {
@@ -95,18 +99,20 @@ test("forms follow the cache names: air, melee, water, fire, ranged, earth", () 
   assert.deepEqual(hard, { air: 6312, melee: 6313, water: 6314, fire: 6315, ranged: 6316, earth: 6317 });
 });
 
-test("she cycles white, blue, orange, brown, red, green and tells her owner", () => {
+test("she cycles white, blue, orange, brown, red, green, says each form's sound and tells her owner (RFD-Finish)", () => {
   const messages = [];
   const owner = { isPlayer: () => true, sendMessage: (text) => messages.push(text) };
   const npc = mother(4884, 4884, { owner });
+  const said = [];
+  npc.forceChat = (text) => said.push(text);
   const seen = [];
   for (let i = 0; i < PHASES.length; i++) {
     changeColour(npc);
     seen.push(npc.getId());
   }
   assert.deepEqual(seen, [4886, 4885, 4889, 4887, 4888, 4884]);
-  assert.deepEqual(messages.map((text) => text.replace("The Gelatinnoth Mother turns ", "")),
-    ["blue.", "orange.", "brown.", "red.", "green.", "white."]);
+  assert.deepEqual(messages, ["blue", "orange", "brown", "red", "green", "white"].map((colour) => `The Gelatinnoth changes to ${colour}...`));
+  assert.deepEqual(said, ["Krrrrrrk", "Chkhkhkhkhk", "Krrrrrrssssssss", "Sssssrrrkkkkkk", "Krkrkrkrkrkrkrkr", "Tktktktktktkt"]);
 });
 
 test("a Nightmare Zone mother changes within her own family", () => {

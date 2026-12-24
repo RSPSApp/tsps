@@ -48,7 +48,7 @@ function createSoulsBaneScenes(api, ctx) {
         musicTrack: room.music,
         multi: room.multi === true,
         canTeleport: () => (busy(run) ? false : null),
-        npcAggression: () => (busy(run) ? false : null),
+        npcAggression: (_player, npc) => aggression(run, npc),
         beforeEnd: () => { run.inside = standsInside(run); },
       };
       run.scene = Scenes.open(player, "souls-bane", BOUNDS, rules, { instance: room.copy, at, exit: SURFACE });
@@ -60,6 +60,16 @@ function createSoulsBaneScenes(api, ctx) {
     run.scene.rules.multi = room.multi === true;
     music(run, room.music);
     return run;
+  }
+
+  /**
+   * None while a cut scene or a dark hole has the player. Tolna's heads attack on sight, whatever the player's level
+   * or how long they have been down here: the recording's east head shoots as the chamber fades in, before the
+   * player clicks one (issue 8179).
+   */
+  function aggression(run, npc) {
+    if (busy(run)) return false;
+    return metaOf(npc)?.kind === "tolna" ? true : null;
   }
 
   function standsInside(run) {

@@ -7,6 +7,11 @@
  * the plant depletes, its removal for everyone (or its "empty" version), until it respawns.
  * Nettles (rsprox recs 1001702, 1000376): two ticks later instead, with sound 2581 on the first
  * tick as well (the data's pickTicks/startSound).
+ * On members worlds a potato, onion, cabbage or sweetcorn pick can give that crop's seed in place
+ * of the crop (Wiki drop tables, 3/103 each). A seed sends its own pick line: "You pick a cabbage
+ * seed." is recorded (rsprox local 1003006, rev 243, members world 508, tick 982); the other
+ * three follow that pattern.
+ * Wheat (the data's stepOnto) is picked from its own tile, as live: the player steps onto it first.
  * Matched by object name + "Pick", so decorative variants without the option fall through.
  */
 const fs = require("fs");
@@ -45,6 +50,14 @@ function plantKey(object) {
 function respawnTicks(pickable, random = Math.random) {
   const ticks = pickable.respawnTicks;
   return Array.isArray(ticks) ? ticks[0] + Math.floor(random() * (ticks[1] - ticks[0] + 1)) : ticks;
+}
+
+/** The seed this pick gives in place of the crop, or null. Seeds only drop on members worlds. */
+function seedDrop(pickable, object, random = Math.random) {
+  const seed = pickable.seed;
+  if (!seed || !pluginApi.core.WorldDefinition.isMembersWorld()) return null;
+  if ((seed.exclude ?? []).includes(object?.getId?.())) return null;
+  return random() < seed.numerator / seed.denominator ? seed : null;
 }
 
 /**
@@ -109,7 +122,7 @@ class PickTask extends Task {
   execute() {
     this.stop();
     const { player, object, pickable } = this;
-    if (!player.isRegistered()) {
+    if (!player.isRegistered() || (pickable.stepOnto && !player.getLocation().equals(object.getLocation()))) {
       picked.delete(plantKey(object));
       return;
     }
@@ -120,13 +133,15 @@ class PickTask extends Task {
       player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1 + Math.floor(Math.random() * NETTLE_DAMAGE_MAX), HitMask.GREEN)]);
       return;
     }
-    player.getInventory().adds(pickable.item, 1);
+    const seed = seedDrop(pickable, object);
+    const itemId = seed ? seed.item : pickable.item;
+    player.getInventory().adds(itemId, 1);
     // Every recording has the pick line as spam (rsprox_transcripts/242/900282.txt: "You pick a handful of nettles.").
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, pickable.message);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, seed?.message ?? pickable.message);
     // "world:picked" { player, itemId, plant, region }: something picked from a field (a league's "Pick 6 flax").
     const at = object.getLocation();
     const region = ((at.getX() >> 6) << 8) | (at.getY() >> 6);
-    pluginApi?.emitCustomEvent?.("world:picked", { player, itemId: pickable.item, plant: pickable.name, region });
+    pluginApi?.emitCustomEvent?.("world:picked", { player, itemId, plant: pickable.name, region });
     Sounds.sendSound(player, Sound.PICK);
     if (Math.random() < pickable.deplete) deplete(object, pickable);
     else picked.delete(plantKey(object));
@@ -144,17 +159,37 @@ function pick(event) {
     return true;
   }
   picked.add(key);
+  // Wheat (rsprox 3181 ticks 1623-1627, 1718 t5-t8): live reaches the tile beside it, then a tick later steps onto
+  // the wheat's own tile and picks there, so the grain comes the tick after that step. PickTask drops the pick if
+  // the player is not on the wheat by then.
+  const at = object.getLocation();
+  if (pickable.stepOnto && !player.getLocation().equals(at)) {
+    player.getMovementQueue().walkToTile(at.clone(), () => {});
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        this.stop();
+        if (player.isRegistered()) startPick(player, object, pickable);
+        else picked.delete(key);
+      }
+    })());
+    return true;
+  }
+  startPick(player, object, pickable);
+  return true;
+}
+
+function startPick(player, object, pickable) {
   player.setPositionToFace(object.getLocation());
   player.performAnimation(PICK_ANIMATION);
   // rsprox captures (nettles): sound 2581 with the animation as well as with the item.
   if (pickable.startSound) Sounds.sendSound(player, Sound.PICK);
   TaskManager.submit(new PickTask(player, object, pickable));
-  return true;
 }
 
 module.exports = {
   name: "Pickable",
-  description: "Picking wheat, potatoes, onions, cabbages, sweetcorn, flax and nettles from the fields, with respawn timers and nettle stings.",
+  description: "Picking wheat, potatoes, onions, cabbages, sweetcorn, flax and nettles from the fields, with respawn timers, nettle stings and rare crop seeds on members worlds.",
   register(api) {
     TaskManager = api.getTaskManager();
     pluginApi = api;
@@ -164,4 +199,4 @@ module.exports = {
   },
 };
 
-module.exports._test = { pick, deplete, respawnTicks, pickTicks, wearsGloves, picked, PICKABLES };
+module.exports._test = { pick, deplete, respawnTicks, pickTicks, wearsGloves, seedDrop, picked, PICKABLES };

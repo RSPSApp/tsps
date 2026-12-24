@@ -5,7 +5,7 @@
 //   node client/scripts/osrs-translate-keys.mjs <dictionary clone> <output folder>
 //
 // <dictionary clone> is a checkout of walterrezende12-tech/osrs-translate-translations (main).
-// Our bundled additions (client/public/osrstranslate/additions-*.json) count as present too.
+// Our bundled additions (../tsps-client-plugins/plugins/osrstranslate/assets/additions-*.json) count as present too.
 // Needs the cache in server/caches (`yarn --cwd server ensure-cache`).
 //
 // Output: one `<dictionary file>.json` per target file, an array of { key, source, note? }.
@@ -88,7 +88,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function loadDictionaries() {
     const additions = {};
     for (const language of LANGUAGES) {
-        const path = join(ROOT, "client", "public", "osrstranslate", `additions-${language}.json`);
+        const path = join(ROOT, "..", "tsps-client-plugins", "plugins", "osrstranslate", "assets", `additions-${language}.json`);
         additions[language] = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).files ?? {} : {};
     }
     const byFile = new Map(); // file -> language -> { exact:Set, shapes:Set, patterns:RegExp[] }

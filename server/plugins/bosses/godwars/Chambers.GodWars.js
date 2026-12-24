@@ -8,7 +8,7 @@
  *   door lets the player out. An Ironman finds the shared chamber closed while someone fights
  *   there (captured message).
  * - The instance option: a private copy of the chamber for 150,000 coins on top of the essence.
- *   tsps has no Combat Achievements, so the Hard tier's price applies to everyone. As captured,
+ *   The Hard Combat Achievements tier's price applies to everyone. As captured,
  *   godwars_fader_init fades the overlay, the chamber is rebuilt a tick later around the same
  *   inside tile, and varbit godwars_instance is 1 while in it.
  * - Peek: how many adventurers are in the shared chamber.
@@ -16,9 +16,11 @@
  *   and not in combat; Teleport leaves the chamber, in combat too (Wiki). The lines, the shared
  *   cooldown and the teleport's ticks are recorded (Common.prayAtAltar / altarTeleport).
  */
+const { died } = require("../../world/Landing");
 const fs = require("fs");
 const path = require("path");
 const Combat = require("./Combat.GodWars");
+const CombatAchievements = require("./CombatAchievements.GodWars");
 const Common = require("./Common.GodWars");
 const Dungeon = require("./Dungeon.GodWars");
 const Rules = require("./Rules.GodWars");
@@ -112,6 +114,7 @@ function instanceClass() {
 
     process(mobile) {
       if (!mobile.isPlayer() || mobile.getHitpoints() <= 0) return;
+      CombatAchievements.noteTarget(mobile.getAsPlayer());
       Combat.engage(mobile.getAsPlayer(), this.faction, this.entities.filter((entity) => entity.isNpc?.()));
     }
 
@@ -187,7 +190,8 @@ function payEntry(player, faction) {
     player.getInventory().delete(Common.core.ItemIdentifiers.ECUMENICAL_KEY, 1);
     // rsprox: spam (224/01461.txt:3604).
     player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "Your ecumenical key melts into the door.");
-  } else {
+  } else if (!(player.getProfile?.() === "league" && Common.keepsEssence(player))) {
+    // Leagues: the kill count is never reduced (Wiki, Update:Revenant Cave Tweaks and Leagues II Fixes).
     Common.setEssence(player, faction, Common.getEssence(player, faction) - result.spendsEssence);
     player.sendMessage(`The door devours the life-force of ${result.spendsEssence} followers of ${faction.name} that you have slain.`);
   }
@@ -202,7 +206,7 @@ function leaveChamber(player, faction, area) {
     return;
   }
   Common.swingDoor(faction);
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(faction.door.outside)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(faction.door.outside)));
 }
 
 function openDoor({ player, objectId }) {
@@ -220,7 +224,7 @@ function openDoor({ player, objectId }) {
   if (!payEntry(player, faction)) return true;
   player.getMovementQueue().reset();
   Common.swingDoor(faction);
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(faction.door.inside)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(faction.door.inside)));
   return true;
 }
 
@@ -244,7 +248,7 @@ function startInstance({ player, objectId }) {
   const { overlay } = Common.data;
   player.getPacketSender().sendClientScript(overlay.faderScript, 1, 0, 1, (overlay.group << 16) | overlay.fader);
   Common.later(1, () => {
-    if (!player.isRegistered()) return;
+    if (!player.isRegistered() || died(player)) return;
     end(player);
     const area = new (instanceClass())(faction, player);
     instances.set(player, area);
@@ -307,11 +311,23 @@ function respawnInChamber(event) {
   Common.later(Common.data.respawnTicks, () => chamber.area.spawn(chamber.row, chamber.slot));
 }
 
+/**
+ * A death in a boss room, shared or private, leaves the grave outside its door (Wiki, God Wars Dungeon:
+ * "dying inside one of the four God Wars Dungeon boss rooms").
+ */
+function graveOutside(request) {
+  const inside = chamberOf(request.player);
+  if (!inside) return;
+  const [x, y, z = 0] = inside[0].door.outside;
+  request.tile = { x, y, z };
+}
+
 function attachChambers(api) {
   loadChamberSpawns();
   api.persistAttribute(Common.ALTAR_ATTRIBUTE);
-  api.persistAttribute(Common.CHAMBER_ATTRIBUTE);
+  api.persistAttribute(Common.CHAMBER_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   const doors = Common.factions.map((faction) => faction.door.id);
   const altars = Common.factions.map((faction) => faction.altar);
   api.onObjectFirstClick(doors, openDoor);
@@ -322,4 +338,4 @@ function attachChambers(api) {
   api.onNpcDeath(respawnInChamber);
 }
 
-module.exports = { attachChambers, instanceOf };
+module.exports = { attachChambers, instanceOf, payEntry };

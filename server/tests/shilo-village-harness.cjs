@@ -3,6 +3,7 @@
 // clicks are packets and each tick runs as World.process does.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("shilo-village");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -130,8 +131,30 @@ h.watchLocs = function watchLocs(f) {
   }
 };
 
+/** The skill's XP with its tenths, as saved (getExperience shows whole points). */
+h.xp = (f, skill) => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill[skill].getIndex()];
+
+/** Fills the inventory with logs, leaving `free` slots. */
+h.fill = function fill(f, free = 0) {
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > free) inventory.add(new h.core.Item(h.core.ItemIdentifiers.LOGS, 1), false);
+};
+
+/** A teleport the player casts (it closes the chat), or with `forced` a move by something else. */
+h.leave = function leave(f, forced = false) {
+  const { Location, TeleportHandler, TeleportType } = h.core;
+  const lumbridge = new Location(3222, 3218, 0);
+  if (forced) f.player.moveTo(lumbridge);
+  else TeleportHandler.teleport(f.player, lumbridge, TeleportType.NORMAL, false);
+};
+
 h.at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
 h.lines = (f) => f.messages.map((m) => m.text);
+
+/** Drops an item with the inventory's own Drop packet, without a tick passing. */
+h.drop = (f, itemId) => f.connection.dispatch([{
+  type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(itemId), itemId, widgetId: 3214, option: "Drop",
+}]).then(() => f.connection.processTurnPackets());
 
 h.tick = function tick(f) {
   const { core } = h;
@@ -147,6 +170,17 @@ h.tick = function tick(f) {
   const line = h.shown(f);
   const last = f.said.at(-1);
   if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
+};
+/** A tick through Player.process itself, where a walk's click acts as live's does: the tick after the player arrives. */
+h.turn = function turn(f) {
+  const { core } = h;
+  f.tick++;
+  core.World.processCycle++;
+  core.TaskManager.process();
+  f.connection.processTurnPackets();
+  f.player.process();
+  f.player.getSession().flushClient(core.World.processCycle);
+  f.player.resetUpdating();
 };
 h.ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };
 

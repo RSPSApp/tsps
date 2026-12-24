@@ -137,6 +137,37 @@ const COINS_PER_TOKEN = 1000;
 const MAX_STACK = 0x7fffffff;
 const BANK_OBJECT_NAMES = new Set(["Bank booth", "Bank Booth", "Bank chest", "Bank Chest"]);
 
+const banksForItems = (event, definition) => BANK_OBJECT_NAMES.has(definition?.getName?.()) || definition?.getName?.() === "Banker"
+  || (event.target && definition?.getActions?.()?.includes?.("Bank"));
+
+/**
+ * Any item used on a booth, a chest or a banker where nobody serves yet: the same question as a booth's Bank
+ * ("bank:booth-closed", here with the `item` and, at a banker, the `npc`). The content that answers gives its own
+ * `message`; nothing is taken or exchanged. Heard before every handler below.
+ */
+function refuseWhereClosed(api, event) {
+  const definition = event.object ? event.object.getDefinition?.() : event.definition ?? event.target?.getDefinition?.();
+  // A booth whose parent has no name (Sophanem's fourth, 27262) is known by its Bank option.
+  if (!banksForItems(event, definition) && !(event.object && definition?.getInteractions?.()?.includes?.("Bank"))) return;
+  const request = { player: event.player, object: event.object, objectId: event.objectId, npc: event.target, item: event.item, closed: false, message: null };
+  api.emitCustomEvent("bank:booth-closed", request);
+  if (!request.closed) return;
+  event.handled = true;
+  event.player.sendMessage(request.message ?? "Nothing interesting happens.");
+}
+
+/**
+ * An unnoted item used on a booth, a chest or a banker, for the content whose item it is
+ * ("bank:item-used" { player, item, slot, handled }: a fish crate), before the banker's own answers.
+ */
+function useItemAtBank(api, event, definition, slot) {
+  const item = banksForItems(event, definition) && event.player.getInventory().getItems()[slot];
+  if (!item || item.getId() !== event.itemId) return;
+  const request = { player: event.player, item, slot, handled: false };
+  api.emitCustomEvent("bank:item-used", request);
+  if (request.handled) event.handled = true;
+}
+
 function inventorySignature(items) {
   return JSON.stringify(items.map(item => [item.getId(), item.getAmount(), item.getMeta()]));
 }
@@ -253,6 +284,8 @@ function unnoteOnBanker(api, event) {
     inventory.deleteNumber(itemId, count);
     inventory.adds(unnoted, count);
     inventory.refreshItems();
+    // "bank:unnoted" { player, itemId, count }: notes exchanged for items at a banker (Deadman's eating block hears it).
+    api.emitCustomEvent("bank:unnoted", { player, itemId: unnoted, count });
     const text = count === 1 ? "The bank exchanges your banknote for an item." : "The bank exchanges your banknotes for items.";
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, unnoted, text)));
   }, "No", () => {});
@@ -320,8 +353,12 @@ module.exports = {
     api.onObjectInteraction("Big chest", { Use: openBankFromInteraction.bind(null, api) });
     api.onNpcInteraction("Banker", { "Talk-to": talkToBanker.bind(null, api), Bank: openBankFromInteraction.bind(null, api) });
     api.onCustomEvent("npc-dialogue:action", bankerDialogueAction.bind(null, api));
+    api.onItemOnNpc(refuseWhereClosed.bind(null, api));
+    api.onItemOnObject(refuseWhereClosed.bind(null, api));
     api.onItemOnNpc(useRunePouchNoteOnBanker.bind(null, api));
     api.onItemOnObject(useRunePouchNoteOnBankObject.bind(null, api));
+    api.onItemOnNpc((event) => useItemAtBank(api, event, event.definition ?? event.target?.getDefinition?.(), event.slot), { noted: false });
+    api.onItemOnObject((event) => useItemAtBank(api, event, event.object?.getDefinition?.(), event.itemSlot), { noted: false });
     api.onItemOnNpc(useCurrencyOnBanker.bind(null, api), { noted: false });
     api.onItemOnNpc(unnoteOnBanker.bind(null, api), { noted: true });
     api.onItemOnObject(useCurrencyOnBankObject.bind(null, api), { noted: false });

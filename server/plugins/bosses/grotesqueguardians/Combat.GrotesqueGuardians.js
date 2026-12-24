@@ -5,12 +5,13 @@
  * - Dusk: slashes of up to 15 from beside him (defensive or not); every sixth attack in phase 2 his
  *   explosion (up to 30 to anyone next to him two ticks on); enraged, slashes of up to 26 or two
  *   ranged orbs of up to 15, switching style 1 time in 6 (1 in 3 when the player prays against
- *   his last), and a prison every eighth attack.
+ *   his last), and now and then the prison again (Fight.GrotesqueGuardians.js times it).
  * All every 6 ticks. Dawn's normal attacks are fully protected; Dusk's melee loses 80% damage,
  * and his ranged cap is halved. His first orb is fixed at 60% of his usual max, the second rolled twice.
  */
 const Common = require("./Common.GrotesqueGuardians");
 const { bind } = require("./Fight.GrotesqueGuardians");
+const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 
 function hitDelay(style, distance) {
   if (style === "magic") return 1 + Math.floor((1 + distance) / 3);
@@ -87,6 +88,11 @@ function methods() {
   }
 
   class DawnCombat extends CombatMethod {
+    /** The Echo gargoyles' attacks send their own sounds, so the table's attack sound is not added. */
+    playsOwnAttackSound() {
+      return this.ownSounds === true;
+    }
+
     hits(character, target) {
       return hitsFor(this, character, target);
     }
@@ -95,7 +101,8 @@ function methods() {
       this.plan = null;
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
-      // The Echo gargoyles attack on their fight's tick (EchoFight.GrotesqueGuardians.js).
+      // The Echo gargoyles attack on their fight's tick (EchoFight.GrotesqueGuardians.js), with their own sounds.
+      this.ownSounds = !!npc?.__ggEcho;
       if (!fight || fight.stopped || npc.__ggEcho || fight.phase === 2 || fight.phase === 4) {
         character.getCombat().setAttackDelay(2);
         return;
@@ -145,6 +152,11 @@ function methods() {
   }
 
   class DuskCombat extends CombatMethod {
+    /** The Echo gargoyles' attacks send their own sounds, so the table's attack sound is not added. */
+    playsOwnAttackSound() {
+      return this.ownSounds === true;
+    }
+
     hits(character, target) {
       return hitsFor(this, character, target);
     }
@@ -153,6 +165,8 @@ function methods() {
       this.plan = null;
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
+      // The Echo fight plays its own attack sounds (EchoFight.GrotesqueGuardians.js).
+      this.ownSounds = !!npc?.__ggEcho;
       if (!fight || fight.stopped) return;
       if (npc.__ggEcho) {
         character.getCombat().setAttackDelay(2);
@@ -163,8 +177,8 @@ function methods() {
       const n = fight.attacks.dusk;
       const distance = distanceTo(target.getLocation(), npc);
       if (fight.phase === 4) {
-        if (n % Common.data.prison.every === 0) {
-          fight.imprison(target);
+        if (fight.tickCount >= fight.nextPrison) {
+          fight.windUp(target);
           return;
         }
         this.style = nextEnragedStyle(npc, target);
@@ -190,7 +204,8 @@ function methods() {
         Common.later(dusk.explosion.warnTicks, () => {
           if (fight.stopped) return;
           for (const player of fight.roof.players()) {
-            if (distanceTo(player.getLocation(), npc) <= 1) Common.hurtPlayer(player, Common.randomInt(0, dusk.explosion.max));
+            if (distanceTo(player.getLocation(), npc) > 1) continue;
+            if (Common.hurtPlayer(player, Common.randomInt(0, dusk.explosion.max)) > 0) CombatAchievements.specialLanded(fight, "blinding");
           }
         });
         return;

@@ -254,6 +254,102 @@ test('the finishing producer snapshot must place the completed crossbow in Yanil
   assert.equal(taskDone(witchaven), true);
 });
 
+test('each crossbow step prints the next stage line and stringing completes without stage 5', (t) => {
+  const p = player(t);
+  const messages = [];
+  t.mock.method(p, 'sendMessage', (message) => messages.push(String(message)));
+  const ids = core.ItemIdentifiers;
+  const stage = (number) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${number}.</col>`;
+  const town = { x: 2550, y: 3090, z: 0 };
+
+  api.emitCustomEvent('crafting:spun', {
+    player: p, itemId: ids.CROSSBOW_STRING, amount: 1,
+    inputs: [{ itemId: ids.SINEW, amount: 1 }], stationObjectId: 8748,
+    location: { x: 2731, y: 3278, z: 0 },
+  });
+  made(p, ids.YEW_STOCK, [{ itemId: ids.YEW_LOGS, amount: 1 }], town);
+  api.emitCustomEvent('smithing:success', {
+    player: p, skill: core.Skill.SMITHING, itemId: ids.RUNITE_LIMBS, amount: 1,
+    inputs: [{ itemId: ids.RUNITE_BAR, amount: 1 }], stationObjectId: 2097,
+    location: { x: 2613, y: 3078, z: 0 },
+  });
+  made(p, ids.RUNITE_CROSSBOW_U_, [
+    { itemId: ids.YEW_STOCK, amount: 1 }, { itemId: ids.RUNITE_LIMBS, amount: 1 },
+  ], town);
+  made(p, ids.RUNE_CROSSBOW, [
+    { itemId: ids.RUNITE_CROSSBOW_U_, amount: 1 }, { itemId: ids.CROSSBOW_STRING, amount: 1 },
+  ], town);
+  assert.equal(taskDone(p), true);
+  assert.deepEqual(messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    [1, 2, 3, 4].map(stage));
+  assert.match(messages.at(-1), /You have completed an elite task in the Ardougne area/);
+});
+
+test('a shrunk crossbow flag set rolls back so redoing the step never exceeds stage 4', (t) => {
+  const p = player(t);
+  const messages = [];
+  t.mock.method(p, 'sendMessage', (message) => messages.push(String(message)));
+  const ids = core.ItemIdentifiers;
+  const town = { x: 2550, y: 3090, z: 0 };
+  const limbs = (location) => api.emitCustomEvent('smithing:success', {
+    player: p, skill: core.Skill.SMITHING, itemId: ids.RUNITE_LIMBS, amount: 1,
+    inputs: [{ itemId: ids.RUNITE_BAR, amount: 1 }], stationObjectId: 2097, location,
+  });
+
+  api.emitCustomEvent('crafting:spun', {
+    player: p, itemId: ids.CROSSBOW_STRING, amount: 1,
+    inputs: [{ itemId: ids.SINEW, amount: 1 }], stationObjectId: 8748,
+    location: { x: 2731, y: 3278, z: 0 },
+  });
+  made(p, ids.YEW_STOCK, [{ itemId: ids.YEW_LOGS, amount: 1 }], town);
+  limbs({ x: 2613, y: 3078, z: 0 });
+  limbs({ x: 2500, y: 3000, z: 0 });
+  limbs({ x: 2613, y: 3078, z: 0 });
+  made(p, ids.RUNITE_CROSSBOW_U_, [
+    { itemId: ids.YEW_STOCK, amount: 1 }, { itemId: ids.RUNITE_LIMBS, amount: 1 },
+  ], town);
+  assert.deepEqual(messages, [1, 2, 3, 3, 4].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
+});
+
+test('materials made after the unstrung crossbow do not add stages', (t) => {
+  const p = player(t);
+  const messages = [];
+  t.mock.method(p, 'sendMessage', (message) => messages.push(String(message)));
+  const ids = core.ItemIdentifiers;
+  const stage = (number) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${number}.</col>`;
+  const town = { x: 2550, y: 3090, z: 0 };
+  const madeHere = (itemId, inputs) => made(p, itemId, inputs, town);
+
+  madeHere(ids.YEW_STOCK, [{ itemId: ids.YEW_LOGS, amount: 1 }]);
+  api.emitCustomEvent('smithing:success', {
+    player: p, skill: core.Skill.SMITHING, itemId: ids.RUNITE_LIMBS, amount: 1,
+    inputs: [{ itemId: ids.RUNITE_BAR, amount: 1 }], stationObjectId: 2097,
+    location: { x: 2613, y: 3078, z: 0 },
+  });
+  madeHere(ids.RUNITE_CROSSBOW_U_, [
+    { itemId: ids.YEW_STOCK, amount: 1 }, { itemId: ids.RUNITE_LIMBS, amount: 1 },
+  ]);
+  madeHere(ids.YEW_STOCK, [{ itemId: ids.YEW_LOGS, amount: 1 }]);
+  api.emitCustomEvent('smithing:success', {
+    player: p, skill: core.Skill.SMITHING, itemId: ids.RUNITE_LIMBS, amount: 1,
+    inputs: [{ itemId: ids.RUNITE_BAR, amount: 1 }], stationObjectId: 2097,
+    location: { x: 2613, y: 3078, z: 0 },
+  });
+  api.emitCustomEvent('crafting:spun', {
+    player: p, itemId: ids.CROSSBOW_STRING, amount: 1,
+    inputs: [{ itemId: ids.SINEW, amount: 1 }], stationObjectId: 8748,
+    location: { x: 2731, y: 3278, z: 0 },
+  });
+  madeHere(ids.RUNE_CROSSBOW, [
+    { itemId: ids.RUNITE_CROSSBOW_U_, amount: 1 }, { itemId: ids.CROSSBOW_STRING, amount: 1 },
+  ]);
+  assert.equal(taskDone(p), true);
+  assert.deepEqual(messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    [1, 2, 3, 4].map(stage));
+});
+
 test('another staged objective or a newly completed diary task clears the session sequence', (t) => {
   const p = player(t);
   const { STAGE_EVENT, QUERY_EVENT, CROSSBOW_TASK } = Tracker._test;

@@ -108,7 +108,7 @@ test("Sanfew sets stage 2 before the cauldron menu (tick 1718)", async (t) => {
   // Live: VarpSmall(80, 2) arrives with the menu, so either answer keeps it.
   assert.equal(stage(f), 2);
   const menu = h.MultiChatboxPrompt.getPending(f.player);
-  assert.deepEqual(menu.options, ["Where can I find this cauldron?", "Ok, I'll go do that then."]);
+  assert.deepEqual(menu.options, ["Where can I find this cauldron?", "Ok, I'll do that then."]);
   await h.choose(f, "Where can I find this cauldron?");
   assert.equal(stage(f), 2);
 });

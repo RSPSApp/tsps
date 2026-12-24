@@ -3,6 +3,8 @@ export type SdMapLoaderInput = {
     farOnly?: boolean;
     /** Bake 117 HD scenery attributes and terrain metadata. */
     hdMaterials?: boolean;
+    /** Include the optional terrain and scenery coverage used by Real Weather. */
+    weatherGround?: boolean;
     /** Split upper-plane geometry by placement tile for Immersive Roofs. */
     roofCutawayGeometry?: boolean;
     mapProfileEnabled?: boolean;

@@ -347,3 +347,68 @@ test("a dinner waiting on the table takes no second dinner order: one charge, on
   orderDinner();
   assert.equal(f.varbits.get(PAY), 12, "once eaten, dinner can be asked for again");
 });
+
+/** The Demon butler is back from fetching 5 planks for a player with one free slot, and holds the other 4. */
+function holdingPlanks(t) {
+  const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
+  const inventory = f.p.getInventory();
+  f.p.getBank(0).add(new core.Item(I.PLANK, 5), false);
+  inventory.setItem(0, new core.Item(I.OAK_LOGS, 1));
+  inventory.setItem(1, new core.Item(I.LOGS + 1, 4));
+  inventory.setItem(2, new core.Item(I.COINS, 5000));
+  for (let slot = 3; slot < 27; slot++) inventory.setItem(slot, new core.Item(I.BRONZE_DAGGER, 1));
+  assert.equal(Servants.startServantTask(f.p, { kind: "fetch", itemId: I.PLANK, amount: 5 }), true);
+  returnNow(t, f);
+  assert.equal(f.save.servant.cargo.amount, 4);
+  assert.equal(f.varbits.get(PAY), 14);
+  return f;
+}
+const waiting = (count) => `<col=000080>Master, I have returned with what thou asked me to <col=000080>retrieve. As I see thy inventory is full, I shall wait with <col=000080>these ${count} items until thou art ready.`;
+const RETURNED = "<col=000080>Master, I have returned with what you asked me to <col=000080>retrieve.";
+
+test("a servant still holding goods answers an item used on it as it answers Talk-to: no order is taken until they are handed over", (t) => {
+  const f = holdingPlanks(t);
+  const inventory = f.p.getInventory();
+  for (const [slot, what] of [[0, "logs, for the sawmill"], [1, "a note"], [3, "an item for the bank"]]) {
+    f.clear(); useOn(f, slot);
+    assert.deepEqual(lines(f), [waiting(4)], what);
+    assert.deepEqual(f.messages, ["You don't have enough inventory space."], what);
+    f.next();
+    assert.deepEqual(f.log.at(-1).options, ["Take them back to the bank", "Thanks"], what);
+  }
+  for (let slot = 3; slot < 8; slot++) inventory.setItem(slot, new core.Item(-1, 0));
+  f.clear(); useOn(f, 0);
+  assert.deepEqual(lines(f), [RETURNED]);
+  assert.equal(inventory.getAmount(I.PLANK), 5, "with room, the goods are handed over");
+  assert.equal(inventory.getAmount(I.OAK_LOGS), 1, "and the item used stays");
+  assert.equal(f.varbits.get(PAY), 14, "no order was charged");
+  f.clear(); useOn(f, 0);
+  assert.deepEqual(lines(f), ["<col=000080>Dost thou wish me to take those logs to the sawmill and <col=000080>bring back the planks, Master?"]);
+  f.next(); f.choose(1); f.enter(1); f.next(); f.choose(1); f.next();
+  returnNow(t, f);
+  assert.equal(inventory.getAmount(I.OAK_PLANK), 1, "then takes the next order");
+});
+
+test("an order confirmed in a menu left open while the servant was away hands over the held goods instead of going unanswered", (t) => {
+  const f = holdingPlanks(t);
+  f.clear();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), false);
+  assert.deepEqual(lines(f), [waiting(4)]);
+  assert.equal(f.p.getInventory().getAmount(I.OAK_LOGS), 1);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 5000);
+});
+
+test("goods the bank has no room for are offered to it again before a new order, which is refused aloud while it is full", (t) => {
+  const f = holdingPlanks(t);
+  const bank = f.p.getBank(0);
+  const full = [t.mock.method(core.Bank.prototype, "getFreeSlots", () => 0), t.mock.method(bank, "getItems", () => [])];
+  f.clear(); talkTo(f.p, f.npc, N.DEMON_BUTLER); f.next(); f.choose(1); f.next();
+  returnNow(t, f);
+  assert.deepEqual(f.save.servant.cargo, { itemId: I.PLANK, amount: 4, bank: true, meta: null });
+  f.clear();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), false);
+  assert.deepEqual(lines(f), ["<col=000080>I fear there is no free space in your bank for that."]);
+  for (const mock of full) mock.mock.restore();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), true);
+  assert.equal(bank.getAmount(I.PLANK), 4);
+});

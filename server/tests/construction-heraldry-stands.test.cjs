@@ -152,6 +152,20 @@ test("no full helm: an item box with the helm, \"You need a steel full helm.\" (
   assert.equal(player.getInventory().getAmount(8704), 0);
 });
 
+test("no adamant full helm or kiteshield: the box says \"an adamant ...\"; steel and rune keep \"a\" (#6988 audit; only steel is recorded)", (t) => {
+  const helm = ownerAtStand(t, "PLUMING_STAND");
+  useStand(helm.player, helm.stand);
+  pick(helm.player, 1);
+  assert.ok(helm.sent.some((entry) => entry.box === "You need an adamant full helm."));
+  useStand(helm.player, helm.stand);
+  pick(helm.player, 2);
+  assert.ok(helm.sent.some((entry) => entry.box === "You need a rune full helm."));
+  const shield = ownerAtStand(t, "SHIELD_EASEL");
+  useStand(shield.player, shield.stand);
+  pick(shield.player, 4);
+  assert.ok(shield.sent.some((entry) => entry.box === "You need an adamant kiteshield."));
+});
+
 test("kiteshields on the easel: 40 xp and \"You make a shield with your symbol on.\" (rec 2599 t4082-4102)", (t) => {
   const { player, sent, stand } = ownerAtStand(t, "SHIELD_EASEL");
   const shields = [["steel_kiteshield", 8768], ["adamant_kiteshield", 22149], ["rune_kiteshield", 8736]];

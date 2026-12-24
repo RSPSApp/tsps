@@ -48,8 +48,8 @@ function player(t, weaponId, { spellbook = core.MagicSpellbook.ANCIENT, hitpoint
 
 function sceptrePlugin(t) {
   const handlers = new Map();
-  require("../plugins/items/AncientSceptre.plugin").register({ core, onCustomEvent: (name, fn) => handlers.set(name, fn), registerMagicAccuracyPercentModifier() {} });
-  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => handlers.get(name)?.(event));
+  require("../plugins/items/AncientSceptre.plugin").register({ core, onCustomEvent: (name, fn) => handlers.set(name, [...(handlers.get(name) ?? []), fn]), registerMagicAccuracyPercentModifier() {} });
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => { for (const fn of handlers.get(name) ?? []) fn(event); });
 }
 
 const npc = () => ({ isPlayer: () => false, isNpc: () => true });
@@ -186,4 +186,69 @@ test("the ice sceptre's accuracy reaches the real magic attack roll", (t) => {
   const plain = roll(I.ANCIENT_SCEPTRE), ice = roll(I.ICE_ANCIENT_SCEPTRE_2);
   assert.ok(plain > 0);
   assert.equal(ice, Math.floor((plain * 110) / 100));
+});
+
+// Wiki (Shadow spells 15008756): with the shadow ancient sceptre 11% (rush, burst) or 16.5% (blitz, barrage) off Attack,
+// Strength and Defence, "if they have not already been drained"; any other sceptre lowers Attack only.
+const DRAIN_TIERS = [["SHADOW_RUSH", 0.11], ["SHADOW_BURST", 0.11], ["SHADOW_BLITZ", 0.165], ["SHADOW_BARRAGE", 0.165]];
+/** A guard and a player to cast on, and how each shows its Attack, Strength and Defence. */
+function drainTargets(t) {
+  const skills = [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE];
+  const guard = new NPC(core.NpcIdentifiers.GUARD, new core.Location(3222, 3218, 0));
+  const { p: victim } = player(t, I.ANCIENT_STAFF);
+  return [
+    { target: guard, levels: () => skills.map((skill) => guard.getCurrentLevel(skill)), set: (skill, level) => guard.setCurrentLevels(skill, level) },
+    { target: victim, levels: () => skills.map((skill) => victim.getSkillManager().getCurrentLevel(skill)), set: (skill, level) => victim.getSkillManager().setCurrentLevels(skill, level, false) },
+  ];
+}
+const castOn = (cast, target, spell, accurate = true) => core.CombatSpells[spell].onHitCalc({ ...hit(cast, 5, accurate), getTarget: () => target });
+
+test("the shadow ancient sceptre's Shadow spells lower Attack, Strength and Defence", (t) => {
+  sceptrePlugin(t);
+  for (const id of [I.SHADOW_ANCIENT_SCEPTRE_2, I.SHADOW_ANCIENT_SCEPTRE_L_]) {
+    for (const [spell, percent] of DRAIN_TIERS) {
+      for (const { target, levels } of drainTargets(t)) {
+        const before = levels();
+        assert.ok(before.every((level) => level >= 10), before.join());
+        castOn(player(t, id).p, target, spell);
+        const once = before.map((level) => level - Math.floor(level * percent));
+        assert.deepEqual(levels(), once, `${id} ${spell}`);
+        castOn(player(t, id).p, target, spell);
+        assert.deepEqual(levels(), once, "a second hit finds them drained");
+      }
+    }
+  }
+  const [, { target, levels }] = drainTargets(t);
+  castOn(player(t, I.SHADOW_ANCIENT_SCEPTRE_2).p, target, "SHADOW_BARRAGE");
+  assert.deepEqual(levels(), [83, 83, 83], "99 less 16");
+});
+
+test("each level is drained unless it is already lowered, and not by a miss or on an immune monster", (t) => {
+  sceptrePlugin(t);
+  const { p } = player(t, I.SHADOW_ANCIENT_SCEPTRE_2);
+  for (const { target, levels, set } of drainTargets(t)) {
+    const [attack, strength, defence] = levels();
+    castOn(p, target, "SHADOW_RUSH", false);
+    assert.deepEqual(levels(), [attack, strength, defence], "a miss");
+    set(core.Skill.DEFENCE, defence - 1);
+    castOn(p, target, "SHADOW_RUSH");
+    assert.deepEqual(levels(), [attack - Math.floor(attack * 0.11), strength - Math.floor(strength * 0.11), defence - 1]);
+  }
+  const [{ target: immune, levels }] = drainTargets(t);
+  immune.setStatDrainImmune(true);
+  const before = levels();
+  castOn(p, immune, "SHADOW_BARRAGE");
+  assert.deepEqual(levels(), before);
+});
+
+test("other sceptres' Shadow spells and the shadow sceptre's other spells leave Strength and Defence alone", (t) => {
+  sceptrePlugin(t);
+  for (const [id, spell] of [...[I.ANCIENT_SCEPTRE, I.BLOOD_ANCIENT_SCEPTRE_2, I.ICE_ANCIENT_SCEPTRE_2, I.SMOKE_ANCIENT_SCEPTRE_2, I.ANCIENT_STAFF].map((each) => [each, "SHADOW_BARRAGE"]),
+    [I.SHADOW_ANCIENT_SCEPTRE_2, "BLOOD_BARRAGE"]]) {
+    for (const { target, levels } of drainTargets(t)) {
+      const before = levels();
+      castOn(player(t, id).p, target, spell);
+      assert.deepEqual(levels().slice(1), before.slice(1), `${id} ${spell}`);
+    }
+  }
 });

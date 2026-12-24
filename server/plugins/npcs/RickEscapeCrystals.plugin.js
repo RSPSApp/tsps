@@ -14,13 +14,13 @@
  * rather than by the plugin filter. On a free-to-play world the escape-crystal options are
  * hidden and the "Members object" route refuses without a sale.
  *
- * The generated transcript still quotes the pre-3-November-2026 price. Keep Rick's sale
- * at that price until osrsreboxed-db imports the updated transcript, then change both together.
+ * The price is the transcript's 10,000 coins (Wiki revision 15392353, the 3 November 2026
+ * update; imported from osrsreboxed-db#218). Change it together with the transcript.
  */
 const RICK_IDS = new Set([11409, 11410]);
 const SHOP_OPENED_ATTRIBUTE = "rick-escape-crystals:shop-opened";
 const SHOP_OPENED_VARBIT = "rick_has_opened_shop";
-const PRICE = 75_000;
+const PRICE = 10_000;
 const BUY_ACTION = "Player is prompted to select how many to purchase.";
 const BUY_CHOICE = "Sure - I'd like to buy a crystal.";
 const PLACES_CHOICE = "Which places can the Escape crystal teleport me out of?";
@@ -192,7 +192,7 @@ function init(api) {
 
 module.exports = {
   name: "RickEscapeCrystals",
-  description: "Rick in the Wizards' Tower sells escape crystals on members worlds through Talk-to and the unlocked Buy-crystals shortcut. The price is 75,000 coins until the updated dialogue is imported.",
+  description: "Rick in the Wizards' Tower sells escape crystals on members worlds through Talk-to and the unlocked Buy-crystals shortcut. The price is 10,000 coins.",
   register(api) {
     init(api);
     api.persistAttribute(SHOP_OPENED_ATTRIBUTE, false);

@@ -136,6 +136,7 @@ function addPart(cannon) {
   player.getInventory().delete(part, 1);
   player.getPacketSender().sendTypedMessage(Cannon.core.ChatType.SPAM, PART_MESSAGES[cannon.stage]);
   cannon.stage++;
+  cannon.age = 0;
   cannon.setupTime = Cannon.core.World.getProcessCycle();
   Cannon.setLoc(cannon, kind.locs[cannon.stage - 1]);
   player.setPositionToFace(cannon.centre);

@@ -304,6 +304,8 @@ export class Autocasting {
 
     private static openCombatInterface(player: Player): void {
         player.getPacketSender().sendTabInterface(0, this.COMBAT_INTERFACE);
+        // Live re-sends "Category: <name>" after the selector closes and 593 is mounted again (rsprox 243/920609).
+        getWeaponInterfaceManager().sendCategoryText(player);
     }
 
     /**

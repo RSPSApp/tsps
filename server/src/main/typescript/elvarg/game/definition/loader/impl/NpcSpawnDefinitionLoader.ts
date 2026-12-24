@@ -66,7 +66,7 @@ export class NpcSpawnDefinitionLoader extends DefinitionLoader {
         let vetoed = 0;
 
         // Merge sources in priority order, applying their records in file order.
-        // Several spawns can share a tile (36 tiles stack the same NPC), so records pair one for one:
+        // Several spawns can share a tile (18 tiles stack the same NPC), so records pair one for one:
         // a later source's record replaces one earlier record with its key (the oldest left from an
         // earlier source), and a remove marker drops one, the oldest surviving. The slot a remove frees is
         // a one-shot credit for that source: its next record with the key fills it instead of replacing a

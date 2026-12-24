@@ -1,5 +1,5 @@
 /** Wiki's thirteen potion recipes, eight random statues, and their dolmens. */
-module.exports=function registerTemple({api,stage,advance,held,give,val,replace,ATTRIBUTES}){
+module.exports=function registerTemple({api,stage,open,advance,held,give,val,replace,ATTRIBUTES}){
  const {PrivateArea,Boundary,Location,Item,CacheDefinitions,ItemIdentifiers:I,ItemOnGroundManager,MapObjects,ObjectManager,Skill,Animation}=api.core;
  const PUZZLE_ATTRIBUTE='while-guthix-sleeps:temple-puzzle',POUCHES_ATTRIBUTE='while-guthix-sleeps:temple-pouches';
  ATTRIBUTES.push(PUZZLE_ATTRIBUTE,POUCHES_ATTRIBUTE);
@@ -42,7 +42,7 @@ module.exports=function registerTemple({api,stage,advance,held,give,val,replace,
   const puzzle = state(p);
   p.getPacketSender()
    .sendVarbit(10828, count(puzzle.placed))
-   .sendVarbit(10815, puzzle.placed === 255 ? 0 : 1)
+   .sendVarbit(10815, puzzle.placed === 255 || open(p) ? 0 : 1)
    .sendVarbit(10810, val(p, POUCHES_ATTRIBUTE) ? 1 : 0);
  }
  function count(mask){let n=0;while(mask){n+=mask&1;mask>>>=1;}return n;}
@@ -58,13 +58,13 @@ module.exports=function registerTemple({api,stage,advance,held,give,val,replace,
  }
  function refreshStatue(p,i){const s=state(p),[x,y,face]=SITES[i],recipe=RECIPES[s.types[i]];scenery(p,recipe[1]+((s.finished>>i)&1),x,y,10,face);}
  function enter({player:p}){
-  if(stage(p)<760)return;if(stage(p)>=900){const previous=p.getArea();if(previous)previous.leave(p,false);p.moveTo(loc(4061,4466));p.getPacketSender().sendVarbit(10815,0);return;}let a=sessions.get(p);if(!a){a=new TempleArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4061,4466));
+  if(!open(p)&&stage(p)<760)return;if(open(p)){const previous=p.getArea();if(previous)previous.leave(p,false);p.moveTo(loc(4061,4466));p.getPacketSender().sendVarbit(10815,0);return;}let a=sessions.get(p);if(!a){a=new TempleArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4061,4466));
    for(let i=0;i<8;i++){refreshStatue(p,i);if(state(p).revealed&(1<<i))continue;const n=api.spawnNpc({id:DRUIDS[i%2],x:SITES[i][4],y:SITES[i][5],z:0,wanderRadius:0,owner:p,ownerOnly:true});a.enter(n);a.cast.push(n);spirits.set(n,i);}
    scenery(p,SKELETON,4078,4441);scenery(p,TABLE,4076,4437);scenery(p,ENERGY_BRAZIER,4075,4445,22,1);
    if(state(p).placed!==255)scenery(p,DOOR,4072,4420,10,2);
   }sync(p);if(state(p).placed===255)openDoor(p);
  }
- function exit(e){if(visible(e)!==53637||stage(e.player)<760)return false;api.emitCustomEvent('wgs:return-chasm',{player:e.player});return true;}
+ function exit(e){if(visible(e)!==53637||!open(e.player)&&stage(e.player)<760)return false;api.emitCustomEvent('wgs:return-chasm',{player:e.player});return true;}
  function skeleton(e) {
   const p = e.player;
   if (!sessions.has(p) || ![SKELETON, ...SKELETONS].includes(visible(e))) return false;
@@ -157,7 +157,7 @@ module.exports=function registerTemple({api,stage,advance,held,give,val,replace,
   const location = player.getLocation();
   const inTemple = location.getX() >= 4032 && location.getX() <= 4159
    && location.getY() >= 4352 && location.getY() <= 4543;
-  if (stage(player) < 900 && inTemple) player.moveTo(loc(3229, 9527, 2));
+  if (!open(player) && inTemple) player.moveTo(loc(3229, 9527, 2));
  }
  api.onCustomEvent('wgs:enter-temple',enter);
  api.onObjectInteraction('Skeleton',{Search:skeleton});

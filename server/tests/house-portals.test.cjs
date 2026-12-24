@@ -232,9 +232,11 @@ test("a Group Ironman may visit a group member's house; anyone else's is refused
   Common.setMode(visitor, "group");
   click(visitor, portalId, 4);
   assert.equal(typeof visitor.enteredSyntaxAction?.execute, "function", "a Group Ironman gets the name prompt");
-  let refusals = withRefusals(() => withPlayerByName(() => mate, () => visitor.enteredSyntaxAction.execute("matehost")));
+  let refusals = withRefusals(() => withPlayerByName(() => mate, () => {
+    visitor.enteredSyntaxAction.execute("matehost");
+    tick(visitor);
+  }));
   assert.deepEqual(refusals, []);
-  tick(visitor);
   assert.equal(House.houseFor(visitor), House.houseFor(mate));
   House.releaseHouse(visitor, true);
 
@@ -263,20 +265,20 @@ test("Teleport to House's Group options land at a group mate's house portal and 
     return request;
   };
   const tablet = visitor("tabletvisitor");
-  const request = ask(tablet);
+  const request = withPlayerByName(() => mate, () => ask(tablet));
   assert.equal(request.refused, false);
   assert.ok(request.destination, "the owner's house portal");
-  request.onArrival();
+  withPlayerByName(() => mate, () => request.onArrival());
   assert.equal(House.houseFor(tablet), House.houseFor(mate), "in as a guest");
 
   const caster = visitor("spellvisitor");
-  ask(caster);
-  api.emitCustomEvent("spell:teleport-arrival", { player: caster, name: "teleport to house", option: "group" });
+  withPlayerByName(() => mate, () => ask(caster));
+  withPlayerByName(() => mate, () => api.emitCustomEvent("spell:teleport-arrival", { player: caster, name: "teleport to house", option: "group" }));
   assert.equal(House.houseFor(caster), House.houseFor(mate), "the spell's arrival, option group, does the same");
 
   const late = visitor("latevisitor");
   House.houseFor(mate).buildingMode = true;
-  const refusals = withRefusals(() => assert.equal(ask(late).refused, true));
+  const refusals = withRefusals(() => withPlayerByName(() => mate, () => assert.equal(ask(late).refused, true)));
   assert.deepEqual(refusals, ["Hosty is in building mode at the moment."]);
   House.houseFor(mate).buildingMode = false;
   House.releaseHouse(caster, true);
@@ -284,30 +286,125 @@ test("Teleport to House's Group options land at a group mate's house portal and 
   House.releaseHouse(mate, true);
 });
 
+const PRIVACY = "That player is offline, or has privacy mode enabled.";
+const privacySent = (player) => player.sent.filter(([key]) => key === "sendTypedMessage");
+
 test("each failed visit gets its own line: offline or private, building mode, locked", () => {
   const guest = playerFixture("guesty");
   click(guest, portalId, 4);
-  let refusals = withRefusals(() => withPlayerByName(() => null, () => guest.enteredSyntaxAction.execute("nobody")));
-  assert.deepEqual(refusals, ["That player is offline, or has privacy mode enabled."]);
+  guest.sent = [];
+  withPlayerByName(() => null, () => guest.enteredSyntaxAction.execute("nobody"));
+  assert.deepEqual(privacySent(guest), [["sendTypedMessage", 4, PRIVACY]], "rsprox.net 2567 tick 309, type=engine");
 
   const host = hostWithHouse();
   const house = House.houseFor(host);
   host.getRelations = () => ({ canReceivePrivateMessageFrom: () => false });
-  refusals = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty")));
-  assert.deepEqual(refusals, ["That player is offline, or has privacy mode enabled."], "private chat off");
+  guest.sent = [];
+  withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty"));
+  assert.deepEqual(privacySent(guest), [["sendTypedMessage", 4, PRIVACY]], "private chat off");
   host.getRelations = () => ({ canReceivePrivateMessageFrom: () => true });
 
   house.buildingMode = true;
-  refusals = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty")));
+  const refusals = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty")));
   assert.deepEqual(refusals, ["Hosty is in building mode at the moment."]);
   house.buildingMode = false;
 
   house.save.locked = true;
-  refusals = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty")));
-  assert.deepEqual(refusals, ["Hosty has locked his house to visitors."]);
+  const locked = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hosty")));
+  assert.deepEqual(locked, ["Hosty has locked his house to visitors."]);
   house.save.locked = false;
   assert.equal(House.houseFor(guest), null);
   House.releaseHouse(host, true);
+});
+
+test("an online host with private chat on can be visited; private chat off uses the captured refusal", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PrivateChatStatus } = require("../dist/game/model/PlayerRelations");
+  const host = hostWithHouse("privacyhost");
+  host.getRelations = Player.prototype.getRelations;
+  const guest = playerFixture("privacyguest");
+  click(guest, portalId, 4);
+
+  host.getRelations().setStatus(PrivateChatStatus.ON, false);
+  guest.sent = [];
+  withPlayerByName(() => host, () => {
+    guest.enteredSyntaxAction.execute("privacyhost");
+    assert.deepEqual(privacySent(guest), []);
+    assert.ok(has(guest.sent, "sendVarbit", ids.minimap, 2), "private chat on starts the house load");
+    tick(guest);
+  });
+  assert.equal(House.houseFor(guest), House.houseFor(host));
+  House.releaseHouse(guest, true);
+
+  host.getRelations().setStatus(PrivateChatStatus.OFF, false);
+  click(guest, portalId, 4);
+  guest.sent = [];
+  withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("privacyhost"));
+  assert.deepEqual(privacySent(guest), [["sendTypedMessage", 4, PRIVACY]]);
+  assert.equal(House.houseFor(guest), null);
+  assert.equal(has(guest.sent, "sendVarbit", ids.minimap, 2), false);
+  House.releaseHouse(host, true);
+});
+
+test("Friend's house opens for an owner who is logged in but has not entered", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PrivateChatStatus } = require("../dist/game/model/PlayerRelations");
+  const host = playerFixture("awayhost");
+  host.setLongUsername(core.Misc.stringToLongBigInt("awayhost"));
+  host.getRelations = Player.prototype.getRelations;
+  host.getDisplayName = () => "Awayhost";
+  assert.equal(House.houseFor(host), null);
+  const guest = playerFixture("awayguest");
+  guest.setLongUsername(core.Misc.stringToLongBigInt("awayguest"));
+  click(guest, portalId, 4);
+
+  host.getRelations().setStatus(PrivateChatStatus.ON, false);
+  guest.sent = [];
+  withPlayerByName(() => host, () => {
+    guest.enteredSyntaxAction.execute("awayhost");
+    assert.deepEqual(privacySent(guest), []);
+    assert.ok(has(guest.sent, "sendVarbit", ids.minimap, 2), "rsprox.net 2568 tick 1784 and 2822 tick 435 start the load");
+    tick(guest);
+  });
+  const house = House.houseFor(guest);
+  assert.ok(house, "the guest is inside");
+  assert.equal(house.owner, host);
+  assert.equal(House.houseFor(host), null, "the owner stays where they were");
+  tick(guest);
+  House.releaseHouse(guest, true);
+  House.releaseHouse(host, true);
+
+  host.getRelations().setStatus(PrivateChatStatus.FRIENDS_ONLY, false);
+  click(guest, portalId, 4);
+  guest.sent = [];
+  withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("awayhost"));
+  assert.deepEqual(privacySent(guest), [["sendTypedMessage", 4, PRIVACY]], "friends only, and the guest is not a friend");
+  assert.equal(House.houseFor(guest), null);
+
+  host.getRelations().addFriend(guest.getLongUsername());
+  click(guest, portalId, 4);
+  guest.sent = [];
+  withPlayerByName(() => host, () => {
+    guest.enteredSyntaxAction.execute("awayhost");
+    assert.deepEqual(privacySent(guest), []);
+    tick(guest);
+  });
+  assert.equal(House.houseFor(guest)?.owner, host, "friends only, and the guest is on the list");
+  assert.equal(House.houseFor(host), null);
+  tick(guest);
+  House.releaseHouse(guest, true);
+  House.releaseHouse(host, true);
+});
+
+test("Friend's house at the wrong portal names the house's town", () => {
+  const host = playerFixture("townhost");
+  host.getAttribute("construction:house").location = 1;
+  const guest = playerFixture("townguest");
+  click(guest, portalId, 4);
+  const refusals = withRefusals(() => withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("townhost")));
+  assert.deepEqual(refusals, ["Their house is in Rimmington."], "rsprox.net 272 tick 28 and 1579 tick 996");
+  assert.equal(House.houseFor(guest), null);
+  assert.equal(House.houseFor(host), null);
 });
 
 test("a visit plays the loading screen with the host house's jingle, arrives a tick later and sends no welcome line", () => {
@@ -316,15 +413,18 @@ test("a visit plays the loading screen with the host house's jingle, arrives a t
   const guest = playerFixture("guestv");
   click(guest, portalId, 4);
   guest.sent = [];
-  withPlayerByName(() => host, () => guest.enteredSyntaxAction.execute("hostv"));
-  assert.ok(has(guest.sent, "sendSound", 984));
-  assert.ok(has(guest.sent, "sendJingle", 308), "the host's style, not the guest's");
-  assert.ok(has(guest.sent, "sendVarbit", ids.busy, 1));
-  assert.ok(has(guest.sent, "sendSubInterface", ids.overlay, ids.loading, 1));
-  assert.equal(House.houseFor(guest), null);
-  tick(guest);
-  assert.equal(House.houseFor(guest), House.houseFor(host), "inside a tick after the name");
-  const closing = tick(guest);
+  let closing;
+  withPlayerByName(() => host, () => {
+    guest.enteredSyntaxAction.execute("hostv");
+    assert.ok(has(guest.sent, "sendSound", 984));
+    assert.ok(has(guest.sent, "sendJingle", 308), "the host's style, not the guest's");
+    assert.ok(has(guest.sent, "sendVarbit", ids.busy, 1));
+    assert.ok(has(guest.sent, "sendSubInterface", ids.overlay, ids.loading, 1));
+    assert.equal(House.houseFor(guest), null);
+    tick(guest);
+    assert.equal(House.houseFor(guest), House.houseFor(host), "inside a tick after the name");
+    closing = tick(guest);
+  });
   assert.ok(has(closing, "closeSubInterface", ids.overlay));
   assert.deepEqual(guest.messages, []);
   House.releaseHouse(guest, true);
@@ -370,12 +470,12 @@ test("loading keeps a movement block another system already held", () => {
 test("the board lists the owner's own house only while it is open to guests", () => {
   const host = hostWithHouse("boardhost");
   const house = House.houseFor(host);
-  assert.equal(House.canVisitHouse(host, house), true);
+  assert.equal(withPlayerByName(() => host, () => House.canVisitHouse(host, house)), true);
   house.save.locked = true;
-  assert.equal(House.canVisitHouse(host, house), false);
+  assert.equal(withPlayerByName(() => host, () => House.canVisitHouse(host, house)), false);
   house.save.locked = false;
   house.buildingMode = true;
-  assert.equal(House.canVisitHouse(host, house), false);
+  assert.equal(withPlayerByName(() => host, () => House.canVisitHouse(host, house)), false);
   house.buildingMode = false;
   House.releaseHouse(host, true);
 });

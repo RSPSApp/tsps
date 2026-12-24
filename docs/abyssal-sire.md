@@ -119,6 +119,22 @@ Ticks below count from the action named. Captured gamevals are in brackets.
   | +6 | Its double hook (5751, `sire_attack_double_hook`), up to 60 (Wiki). Up to 26 through Protect from Melee, as its double flick; captured prayed hits were 3-16. |
 
   Arrows already in the air when it pulls don't pull again.
+- **Following the player.** The recordings are rev 227-228 Leagues V worlds (public 100, 572, 1762, 2123, 2124, 2126, 2129, 2188; private 1000302, 1000622, 1000627), so older than Poll 84. That update changed the speed: "Abyssal Sire's speed has been increased to match the player's running pace" (Wiki, Abyssal Sire, Changes, 30 April 2025; no phase is named). So the direction, distances, walls and letting go below are recorded, and the speed is the Wiki's. No later recording has a follow step to check it against: 1001309 (rev 237) has nobody more than 3 tiles away in phase 2. The change may cover only the walks between phases: the walk out of the alcove went from 1 tile a tick (2126, rev 227) to 2 (1001309). We use 2 for following too, because the update post speaks of the whole fight: "in order to address Sire's sluggish movement, we've boosted its speed to match the player's running pace" ([Poll 84: Batch II](https://oldschool.runescape.wiki/w/Update:Poll_84:_Batch_II)). Distances are from its body to where the player stood at the end of the tick before, as an NPC's turn sees them.
+
+  | The player is | The Sire |
+  | --- | --- |
+  | 1-3 tiles away | Stands (2509 of 2509 ticks) and attacks. |
+  | 4 or more away | Goes towards them, from the tick after they move away (46 steps), up to 2 tiles a tick and no closer than 3 (`phase2.tilesPerTick`; the recordings show 1 a tick, before the update). It attacks on the very tick a step brings it within 3 tiles, and not from further (Wiki: "an attack range of three"). |
+  | Under it | Steps off like any NPC over its target: one of the four cardinal steps at random (19 steps), held while the player is clicking it (red X, 25 of 25 ticks). No attack goes out from over the player. |
+  | 24 or more tiles from its body on its sleeping tile | Turns from them (`facing` reset) and stands, not attacking, until they are back (2126 t539-542, 2129 t1134 on). At 23 it still comes. |
+
+  - Ours: two tiles go out as an NPC run and a single one as a walk. The walks between phases are teleports without the jump flag instead; no recording shows which live uses here.
+  - It takes the step any NPC takes towards its target (`PathFinder.naiveEntityDestination`): diagonal first, then east or west, then north or south.
+  - Only walls stop it. It walks over the alcove's blocked floor and its tentacles, which the map and the NPC flag close to an ordinary NPC, but not into a row or column a wall runs through (2129 t1128-1130: three ticks stuck at (2970, 4777) with the player to its south). `Fight.canStep` checks that.
+  - A pull holds it where it stands for its 3 ticks; the player lands beside that tile.
+  - With these rules, at the recordings' 1 tile a tick, every recorded tick comes out as recorded (46 steps, 2763 ticks standing), counting only ticks where the recorder is the player it fights: in 1000300, 1000376 and 1000377 they are a spectator.
+  - **A player it can't come to** (behind a wall, or with it frozen) who hits it from there is pulled in, and so is one it has let go who hits it from any distance, melee included, when its next attack is due (Wiki, Strategies: "if the player attempts to safespot the Sire, it will forcibly teleport them next to it"). A burn's ticks don't count as hitting it. With a step open it walks first (1762 t1087-1089). No recording has a player attacking from such a spot. If the landing tile is itself 24 tiles out, the next hit pulls them again.
+  - **Where a pull lands:** the recorded tile, (2, -1) from its own (11 of 11). Ours: if that is blocked floor or cut off from where the player stood, the nearest tile beside its body they could have walked to.
 - **Below half its hitpoints (Wiki: 212):** it walks to its phase 3 tile, as it left its alcove.
 
 ## Phase 3
@@ -127,7 +143,7 @@ Ticks below count from the action named. Captured gamevals are in brackets.
 | --- | --- |
 | +0 | The hit that takes it below half. |
 | +1 | 5889 (`abyssalsire_sire_puppet`), and it lets go of the player (rsprox `facing type=reset`, sent again with each move), so it looks where it walks. |
-| +2 to +5 | Four moves of 2 tiles, teleports without the jump flag. |
+| +2 to +5 | Four moves of 2 tiles, teleports without the jump flag. If it followed the player off its column, it goes east or west back to it first, then south (16 of 16 walks in the rev 227-228 recordings). |
 | +6 | 7096 (`sire_panic_mode`), the tick after its last move. |
 | +12 | 5891 (`abyssalsire_sire_panicking`), turned to a tile south of it, (3111, 4763) in the south-east lair, and never to the player again (5 of 5 kills). It keeps that tile after its death: the sleeping Sire comes into each client's view facing it (6 of 6), until it wakes (`NPC.holdFaceTile`, sent with each add); four spawns (Wiki), its tentacles awake. It has at least 20% of its hitpoints (Wiki, June 2025). |
 
@@ -260,6 +276,5 @@ The roll (Wiki: Unsired):
 
 ## Not done
 
-- The Sire stays on its phase 2 tile. The captures show it shuffling a tile now and then to stay in reach.
 - Melee on the lungs with a halberd (Wiki) isn't special-cased. They are attacked like any NPC in reach.
 - The Unsired pre-roll in `npc-drops.json` has no `out_of`, so NpcDrops never rolls it. 113 other pre-roll entries share the problem; that fix belongs in NpcDrops, in its own PR.

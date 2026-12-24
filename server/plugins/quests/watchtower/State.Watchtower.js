@@ -132,6 +132,7 @@ const SKAVIDS = Object.freeze(new Map([
 const TILES = Object.freeze({
   TRELLIS_TOP: Object.freeze([2548, 3117, 1]), // t332
   TOWER_FIRST_FLOOR: Object.freeze([2545, 3111, 1]), // the tower ladder's top (t259)
+  TOWER_GROUND_FLOOR: Object.freeze([2544, 3112, 0]), // back down its ladder (rsprox 2991 t27)
   TOP_FLOOR_COPY_LADDER: Object.freeze([2933, 4712, 2]), // the completed tower's top floor
   LEVER_LANDING: Object.freeze([2928, 4715, 2]), // the lever moves the player into the completed tower (t6050)
   TOBAN_ISLAND: Object.freeze([2576, 3029, 0]), // out of Toban's tunnel (t1359)

@@ -4,13 +4,20 @@ const data = require("./Data.BarbarianAssault");
 
 const QUEEN_KILLED_ATTRIBUTE = "barbarian-assault:queen-killed";
 const HIGH_GAMBLE_COUNT_ATTRIBUTE = "barbarian-assault:high-gambles";
+/** Each tier's own count, for the "[Tier] level gamble count" line; only the high one has a varbit (4768). */
+const GAMBLE_COUNT_ATTRIBUTE = Object.freeze({
+  low: "barbarian-assault:low-gambles",
+  medium: "barbarian-assault:medium-gambles",
+  high: HIGH_GAMBLE_COUNT_ATTRIBUTE,
+});
 const LAST_ROLE_ATTRIBUTE = "barbarian-assault:last-role";
 
 const QUEEN_KILL_HONOUR = 80;
-const HIGH_GAMBLE_COST = 500;
-const HIGH_GAMBLE_STEPS = new Set(["nlmkHE", "_is7KI", "WwL0Zn"]);
-const PENANCE_PET_ITEM_ID = 12703;
-const PET_CHANCE = 1 / 1000;
+const MAX_WAVE = 10;
+/** The most the shop's three Queen-kill parts can hold: 16 * 7 + 2 * 7 + 1. */
+const MAX_SHOWN_QUEEN_KILLS = 127;
+/** gamblecount (varbit 4768) is 16 bits wide. */
+const MAX_SHOWN_GAMBLES = 65535;
 
 let api = null;
 let core = null;
@@ -142,9 +149,51 @@ function awardQueen(player, role) {
   return gains;
 }
 
+/** The shop reads a role's points as 512 * extra + base (cache scripts 1371-1374). */
 function syncPoints(player, role) {
   if (!player || !data.VARBIT.POINTS[role]) return;
-  sendVarbit(player, data.VARBIT.POINTS[role], points(player, role));
+  const value = points(player, role);
+  sendVarbit(player, data.VARBIT.POINTS[role], value % 512);
+  sendVarbit(player, data.VARBIT.POINTS_EXTRA[role], Math.floor(value / 512));
+}
+
+/**
+ * The Queen kills the shop counts (script 1370), at least one for a save that only kept the
+ * "killed" flag, so the shop's Queen gate agrees with ours.
+ */
+function shownQueenKills(player) {
+  return Math.min(MAX_SHOWN_QUEEN_KILLS, Math.max(queenKills(player), queenKilled(player) ? 1 : 0));
+}
+
+/** 16 * QUEEN_KILLS_16 + 2 * QUEEN_KILLS + varp 263; the shop sends the odd kill (varp 263) when it opens. */
+function syncQueenKills(player) {
+  const kills = shownQueenKills(player);
+  sendVarbit(player, data.VARBIT.QUEEN_KILLS_16, Math.floor(kills / 16));
+  sendVarbit(player, data.VARBIT.QUEEN_KILLS, Math.floor((kills % 16) / 2));
+}
+
+/** The wave the player is on (1-10): low gambles need 3, medium ones 6 (Wiki: Barbarian Assault/Gambles). */
+function wave(player) {
+  return clamp(player?.getAttribute?.(data.ATTRIBUTE.WAVE), 1, MAX_WAVE);
+}
+
+function setWave(player, value) {
+  player?.setAttribute?.(data.ATTRIBUTE.WAVE, clamp(value, 1, MAX_WAVE));
+}
+
+function gambleCount(player, tier) {
+  const key = GAMBLE_COUNT_ATTRIBUTE[tier];
+  return key ? Math.max(0, Math.trunc(count(player, key))) : 0;
+}
+
+/** One more gamble of `tier`; returns the new count (the high one is mirrored to varbit 4768). */
+function addGambleCount(player, tier) {
+  const key = GAMBLE_COUNT_ATTRIBUTE[tier];
+  if (!player || !key) return 0;
+  const next = gambleCount(player, tier) + 1;
+  player.setAttribute(key, next);
+  if (tier === "high") sendVarbit(player, data.VARBIT.GAMBLE_COUNT, Math.min(next, MAX_SHOWN_GAMBLES));
+  return next;
 }
 
 function sendVarbit(player, varbit, value) {
@@ -158,11 +207,11 @@ function sendVarbit(player, varbit, value) {
 function sync(player) {
   if (!player) return;
   for (const role of data.ROLES) {
-    sendVarbit(player, data.VARBIT.POINTS[role], points(player, role));
+    syncPoints(player, role);
     sendVarbit(player, data.VARBIT.LEVEL[role], level(player, role));
   }
-  sendVarbit(player, data.VARBIT.QUEEN_KILLS, queenKills(player));
-  sendVarbit(player, data.VARBIT.GAMBLE_COUNT, Math.max(0, count(player, HIGH_GAMBLE_COUNT_ATTRIBUTE)));
+  syncQueenKills(player);
+  sendVarbit(player, data.VARBIT.GAMBLE_COUNT, Math.min(gambleCount(player, "high"), MAX_SHOWN_GAMBLES));
 }
 
 function addLegacyHonour(request) {
@@ -189,56 +238,7 @@ function queenKillRequest(request) {
 /** The collection log's Barbarian Assault page counts high-level gambles (cache script 2735). */
 function collectionLogCount(request) {
   if (!request?.player || request.category !== "Barbarian Assault" || request.count != null) return;
-  request.count = Math.max(0, count(request.player, HIGH_GAMBLE_COUNT_ATTRIBUTE));
-}
-
-function highGamble(player, random = Math.random, role) {
-  if (!player) return { allowed: false, reason: "player", pet: false, awarded: false };
-  if (!queenKilled(player)) {
-    player.sendMessage?.("You need to defeat the Penance Queen before you can take a high gamble, soldier.");
-    return { allowed: false, reason: "queen", pet: false, awarded: false };
-  }
-  role ??= data.ROLES.find((candidate) => points(player, candidate) >= HIGH_GAMBLE_COST);
-  if (!data.ROLE_LABEL[role] || points(player, role) < HIGH_GAMBLE_COST) {
-    player.sendMessage?.(`You need ${HIGH_GAMBLE_COST} Honour Points in one role for a high gamble.`);
-    return { allowed: false, reason: "points", pet: false, awarded: false };
-  }
-
-  addPoints(player, role, -HIGH_GAMBLE_COST);
-  player.setAttribute?.(HIGH_GAMBLE_COUNT_ATTRIBUTE, count(player, HIGH_GAMBLE_COUNT_ATTRIBUTE) + 1);
-  sync(player);
-
-  const won = random() < PET_CHANCE;
-  const request = { player, itemId: PENANCE_PET_ITEM_ID, source: "barbarian-assault:high-gamble", awarded: false };
-  if (won) api.emitCustomEvent("pets:award", request);
-  return { allowed: true, pet: won, awarded: request.awarded === true };
-}
-
-function highGambleRequest(request) {
-  if (!request || request.handled) return;
-  request.result = highGamble(request.player, Math.random, request.role);
-  request.handled = true;
-}
-
-function highGambleDialogue(request) {
-  if (!request || request.npcId !== core?.NpcIdentifiers?.COMMANDER_CONNAD || !HIGH_GAMBLE_STEPS.has(request.stepId)) return;
-  request.handled = true;
-  request.end = true;
-  highGamblePrompt(request.player);
-}
-
-function highGambleOption(event) {
-  if (!event || event.handled) return;
-  highGamblePrompt(event.player);
-  event.handled = true;
-}
-
-function highGamblePrompt(player) {
-  api.sendMultiChatboxPrompt(player, "Which role will pay the 500 Honour Points?",
-    ...data.ROLES.flatMap((role) => [
-      `${data.ROLE_LABEL[role]} (${points(player, role)})`,
-      () => highGamble(player, Math.random, role),
-    ]));
+  request.count = gambleCount(request.player, "high");
 }
 
 const roleCurrency = {
@@ -252,8 +252,9 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.persistAttribute(QUEEN_KILLED_ATTRIBUTE, false);
-  pluginApi.persistAttribute(HIGH_GAMBLE_COUNT_ATTRIBUTE, 0);
+  for (const key of Object.values(GAMBLE_COUNT_ATTRIBUTE)) pluginApi.persistAttribute(key, 0);
   pluginApi.persistAttribute(LAST_ROLE_ATTRIBUTE, "");
+  pluginApi.persistAttribute(data.ATTRIBUTE.WAVE, 1);
   for (const role of data.ROLES) {
     pluginApi.persistAttribute(data.ATTRIBUTE.POINTS[role], 0);
     pluginApi.persistAttribute(data.ATTRIBUTE.LEVEL[role], 1);
@@ -263,19 +264,17 @@ function attach(pluginApi) {
   pluginApi.onPlayerLogin?.(({ player }) => sync(player));
   pluginApi.onCustomEvent?.("barbarian-assault:honour", addLegacyHonour);
   pluginApi.onCustomEvent?.("barbarian-assault:queen-kill", queenKillRequest);
-  pluginApi.onCustomEvent?.("barbarian-assault:gamble-high", highGambleRequest);
   pluginApi.onCustomEvent?.("collection-log:category-count", collectionLogCount);
-  pluginApi.onCustomEvent?.("npc-dialogue:action", highGambleDialogue);
-  pluginApi.onNpcInteraction?.("Commander Connad", { Gamble: highGambleOption });
   pluginApi.onNpcDeath?.(queenDied);
 }
 
 module.exports = {
-  QUEEN_KILLED_ATTRIBUTE, HIGH_GAMBLE_COUNT_ATTRIBUTE,
-  QUEEN_KILL_HONOUR, HIGH_GAMBLE_COST, PENANCE_PET_ITEM_ID, PET_CHANCE,
+  QUEEN_KILLED_ATTRIBUTE, HIGH_GAMBLE_COUNT_ATTRIBUTE, GAMBLE_COUNT_ATTRIBUTE,
+  QUEEN_KILL_HONOUR, MAX_WAVE,
   honourOf, points, setPoints, addPoints, level, setLevel,
   upgradeCost, upgradeRole, allRoleMinimum, addToAllRoles, removeFromAllRoles,
-  queenKills, queenKilled, setQueenKilled, recordQueenKill, award, awardQueen,
-  sync, roleCurrency, highGamble, highGamblePrompt, collectionLogCount, attach,
-  _test: { HIGH_GAMBLE_STEPS, addLegacyHonour, queenDied },
+  queenKills, queenKilled, setQueenKilled, shownQueenKills, recordQueenKill, award, awardQueen,
+  wave, setWave, gambleCount, addGambleCount,
+  sync, roleCurrency, collectionLogCount, attach,
+  _test: { addLegacyHonour, queenDied },
 };

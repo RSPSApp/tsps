@@ -24,6 +24,7 @@ const { Session } = require("./Session.Hueycoatl");
 const Fight = require("./Fight.Hueycoatl");
 const Hud = require("./Hud.Hueycoatl");
 const CombatAchievements = require("./CombatAchievements.Hueycoatl");
+const { died, landing } = require("../../world/Landing");
 
 const TEAM_LIMIT = 20;
 const PRIVATE_FEE = 50000;
@@ -132,6 +133,11 @@ function defineAreas() {
       return "The Hueycoatl (private)";
     }
 
+    /** A copy of the Varlamore arena: league tasks judge its tiles as the arena's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
+    }
+
     isMulti() {
       return true;
     }
@@ -177,7 +183,8 @@ function departed(session, player, logout) {
   if (!session?.members.has(player)) return;
   session.members.delete(player);
   leftArena(session, player, logout === true);
-  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true);
+  // Saved inside only for a player still in the room: one whose death ended as they left stands at their respawn.
+  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true && core.AreaManager.inside(player.getLocation(), session.area));
 }
 
 /** Out of the arena however they went: the chain's state, the bar, the streak. */
@@ -210,7 +217,7 @@ function climbIn(player) {
     return;
   }
   Shared.later(ENTRY_TICKS, () => {
-    if (!player.isRegistered()) return;
+    if (!player.isRegistered() || died(player)) return;
     player.moveTo(session.tile(Shared.ARENA_ENTRY));
     const sender = player.getPacketSender();
     sender.sendVarbit(Shared.VARBIT.IN_AREA, 1);
@@ -288,8 +295,8 @@ function slide(player) {
   player.forceChat(SLIDE_SAY);
   player.sendMessage(Shared.MESSAGE.SLIDE);
   player.getPacketSender().sendSoundEffect(Shared.SOUND.SLIDE, SLIDE_LOOPS, SLIDE_DELAY);
-  core.TaskManager.submit(new core.ForceMovementTask(player, SLIDE_TICKS,
-    new core.ForceMovement(start, delta, 0, SLIDE_CYCLES, SLIDE_EAST, Shared.SEQ.SLIDE)));
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, SLIDE_TICKS,
+    new core.ForceMovement(start, delta, 0, SLIDE_CYCLES, SLIDE_EAST, Shared.SEQ.SLIDE)), player));
   if (session.isPrivate()) leftArena(session, player);
   Shared.later(SLIDE_TICKS, () => {
     if (!player.isRegistered()) return;
@@ -340,7 +347,7 @@ function travel(player, move) {
   sender.sendInterfaceRemoval();
   fade(player, true);
   Shared.later(TRAVEL.minimapTicks, () => player.isRegistered() && sender.sendVarbit(Shared.VARBIT.MINIMAP_STATE, MINIMAP_HIDDEN));
-  Shared.later(TRAVEL.moveTicks, () => player.isRegistered() && move());
+  Shared.later(TRAVEL.moveTicks, () => player.isRegistered() && !died(player) && move());
   Shared.later(TRAVEL.inTicks, () => {
     if (!player.isRegistered()) return;
     sender.sendVarbit(Shared.VARBIT.MINIMAP_STATE, MINIMAP_SHOWN);
@@ -354,9 +361,10 @@ function abandonUnentered(session) {
   if (session.members.size === 0 && !session.area.isDestroyed()) session.area.destroy();
 }
 
-function intoPrivate(player, session) {
+/** `mayEnter` is asked again as they arrive: a friend's fight may have filled up on the way. */
+function intoPrivate(player, session, mayEnter = () => true) {
   travel(player, () => {
-    if (session.area.isDestroyed()) return;
+    if (!mayEnter() || session.area.isDestroyed()) return;
     session.area.enter(player);
     session.members.add(player);
     player.moveTo(session.tile(Shared.PRIVATE_LANDING));
@@ -365,6 +373,13 @@ function intoPrivate(player, session) {
 
 /** A new private fight: the camp and the arena copied, the camp's people and a fresh set. */
 function createPrivate(player, kind) {
+  // `hueycoatl:private` { player, refused }: a game mode may refuse a private fight (Deadman: the skulled).
+  const request = { player, refused: false };
+  api.emitCustomEvent("hueycoatl:private", request);
+  if (request.refused) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   const inventory = player.getInventory();
   const tier = { player, tier: "Hard" };
   api.emitCustomEvent("combat-achievements:tier", tier);
@@ -392,22 +407,29 @@ function createPrivate(player, kind) {
   Shared.later(TRAVEL.moveTicks + 1, () => abandonUnentered(session));
 }
 
-function joinFriend(player, name) {
-  const owner = core.World.getPlayerByName(String(name).trim());
-  const session = owner ? Shared.sessionOfPlayer(owner) : null;
-  if (!session || !session.isPrivate() || session.owner !== owner || session.kind !== "friends") {
+/** Whether a player may join the owner's fight now; they are told why if not. */
+function mayJoin(player, owner, session) {
+  if (!session || !session.isPrivate() || session.owner !== owner || session.kind !== "friends"
+    || Shared.sessionOfPlayer(owner) !== session) {
     player.sendMessage(NO_FIGHT_MESSAGE);
-    return;
+    return false;
   }
   if (!owner.getRelations().isFriendWith(player.getUsername())) {
     player.sendMessage(NOT_FRIENDS_MESSAGE);
-    return;
+    return false;
   }
   if (session.members.size >= TEAM_LIMIT) {
     player.sendMessage(FULL_MESSAGE);
-    return;
+    return false;
   }
-  intoPrivate(player, session);
+  return true;
+}
+
+function joinFriend(player, name) {
+  const owner = core.World.getPlayerByName(String(name).trim());
+  const session = owner ? Shared.sessionOfPlayer(owner) : null;
+  const mayEnter = () => mayJoin(player, owner, session);
+  if (mayEnter()) intoPrivate(player, session, mayEnter);
 }
 
 function askWhoseFight(player) {
@@ -470,7 +492,7 @@ function attach(pluginApi) {
   core = pluginApi.core;
   defineAreas();
   api.persistAttribute(Shared.DEATHS_ATTRIBUTE, 0);
-  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false);
+  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(TAALA_INTRO_ATTRIBUTE, false);
   api.persistAttribute(ENCOUNTERED_ATTRIBUTE, false);
   api.onServerStartup(startPublic);

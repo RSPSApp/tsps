@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: A teleport, a death or another move away ends an experiment or the basket scene without its outcome. From that tick on no animation, sound, camera or fade of the scene is sent, Auguste's paused talk does not come up where the player went, and the closing fade-in and held music no longer follow the player away or clear a second experiment begun at once. How an interrupted scene ends is our own choice: no public recording shows one. Verified by server/tests/enlightened-journey-scene-interrupts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/enlightenedjourney/Scenes.EnlightenedJourney.js",
+    "server/tests/enlightened-journey-scene-interrupts.test.cjs"
+  ]
+}

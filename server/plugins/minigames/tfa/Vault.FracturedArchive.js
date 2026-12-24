@@ -15,8 +15,16 @@
  *   4126,5796 about 15 ticks after the party arrives.
  * - The loot itself was never seen. It follows the Wiki's chest table (data
  *   fractured-archive.json): three standard rolls (1/51 for five times as much) when no unique,
- *   and tertiaries.
- * Estimates: the unique chance and weights, the unique chest's tile, a player
+ *   and tertiaries. Jagex published the rates on 3 November 2026 (Update 15396686) and on
+ *   11 November raised the fragments' rate and the amount of ascension shards (Update 15399840).
+ * - The party rolls once for a unique, at a fixed rate for its size (Wiki, The Fractured Archive
+ *   15434770). On OSRS each player's contribution decides whose it is, and deaths lower it.
+ *   Estimate: here every player has the same chance, as the raid counts no contribution.
+ *   Ours: a party that changed size rolls for the smallest it had in a challenge (smallestSize),
+ *   so nobody who was logged out for the fights raises the chance. No source covers that.
+ * - Ours: a member logged out as the party arrives has their loot rolled when they come back
+ *   (no unique), or at their next login, into the bank, if the raid has ended by then.
+ * Estimates: the unique chest's tile, a player
  * opening only their own chest, the chest's item options (as the Tombs of Amascut's), and
  * leftovers going to the bank when a player leaves (the Wiki says the lobby's Loot Wheelbarrow
  * keeps them).
@@ -27,6 +35,7 @@ const fs = require("fs");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 const Records = require("./Records.FracturedArchive");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const { named, anim } = Shared;
 
@@ -41,6 +50,8 @@ const LAYOUT = {
   braziers: [[4131, 5805], [4123, 5805]],
 };
 const RIFT_AFTER = 15;
+/** Minigame category, as used by the other raid chests. */
+const LOOT_TRACKER_CATEGORY = 3;
 /** The reward chest's inventory (gameval inv tfa_chests) and its size in the cache. */
 const CHEST_INV = 1029;
 const CHEST_SLOTS = 6;
@@ -61,17 +72,33 @@ class VaultRoom extends Raid.Room {
       const chest = this.spawn(named("npc", `tfa_rewards_chest_vault_${slot + 1}_closed`), { x, y, z: 2 }, { scripted: true });
       if (chest) this.chests.set(slot, { npc: chest, open: false });
     });
-    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot()));
+    /** Who has had their loot rolled, by username: each member of the party once, whether they claim it or not. */
+    this.rolled = new Set();
+    const chance = 1 / this.scaled(LOOT.uniqueOneIn, this.raid.smallestSize ?? this.size);
+    const lucky = Math.random() < chance ? Shared.randomOf(this.raid.players) : null;
+    for (const player of this.raid.players) this.rollFor(player, player === lucky);
     if ([...this.loot.values()].some((loot) => loot.unique)) {
       this.uniqueChest = this.spawn(named("npc", "tfa_unique_chest_vault_closed"), LAYOUT.unique, { scripted: true });
     }
     this.later(RIFT_AFTER, () => this.spawn(named("npc", "tfa_vault_exit_small"), LAYOUT.rift, { scripted: true, fadeIn: 90 }));
   }
 
+  /**
+   * A member's loot, rolled once. A member who was logged out when the party got here has theirs
+   * rolled as they come back (the unique was decided among those present, as before).
+   */
+  rollFor(player, getsUnique = false) {
+    const name = player.getUsername();
+    if (this.rolled.has(name) || this.raid.slotOf(player) < 0) return;
+    this.rolled.add(name);
+    this.loot.set(name, toEntries(rollLoot(player, getsUnique)));
+  }
+
   onArrive(player) {
+    this.rollFor(player);
     const slot = this.raid.slotOf(player);
     player.getPacketSender().sendVarbit(named("varbit", "tfa_vault_own_chest"), slot + 1);
-    player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), this.loot.has(player.getUsername()) ? 1 : 0);
+    sendClaimable(player, this.loot.has(player.getUsername()));
   }
 
   /** Open: their own chest opens into a Rift (captured); someone else's is left alone (estimate). */
@@ -107,9 +134,16 @@ class VaultRoom extends Raid.Room {
     this.openChest(player, loot);
   }
 
-  /** The reward chest: its items, with their options, and the loot's collection log entries once. */
+  /** Reveal the chest's items and record its rewards the first time. */
   openChest(player, loot) {
-    logLoot(player, loot);
+    if (logLoot(player, loot)) {
+      Shared.api().emitCustomEvent("loot-tracker:add-loc", {
+        player,
+        locId: named("loc", "tfa_loottracker_source"),
+        category: LOOT_TRACKER_CATEGORY,
+        items: loot.entries.map(({ id, amount }) => [id, amount]),
+      });
+    }
     const sender = player.getPacketSender();
     this.sendChest(player, loot);
     sender.sendInterface(Shared.id("iface", "CHESTS"));
@@ -123,7 +157,7 @@ class VaultRoom extends Raid.Room {
     player.getPacketSender().sendInventory(CHEST_INV, CHEST_SLOTS, shown.map(({ id, amount }) => ({ id, amount })));
     if (loot.entries.length === 0) {
       this.loot.delete(player.getUsername());
-      player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), 0);
+      sendClaimable(player);
     }
   }
 
@@ -143,6 +177,7 @@ class VaultRoom extends Raid.Room {
       player.sendMessage(`There is nothing to ${destination === "bank" ? "bank" : "put in your inventory"}.`);
       return;
     }
+    if (destination === "bank" && !Shared.core().Bank.takesDeliveries(player)) return;
     loot.entries = loot.entries.filter((entry) => (entry.amount -= move(player, entry, entry.amount, destination)) > 0);
     this.sendChest(player, loot);
   }
@@ -167,9 +202,23 @@ class VaultRoom extends Raid.Room {
     this.raid.leaveFinished(player);
   }
 
-  /** Logging out (or dropping) in the vault banks their unclaimed loot before the save. */
-  onPlayerLogout(player) {
+  /** A member who logs out, drops or abandons, in the vault or in a room behind it, has their unclaimed loot banked. */
+  onPlayerGone(player) {
     this.bankUnclaimed(player);
+  }
+
+  /**
+   * The raid ends with the vault reached: a member still logged out has their loot owed, rolled and
+   * banked when they next log in (OWED_ATTRIBUTE), as nobody is left for them to come back to.
+   */
+  destroy() {
+    if (!this.destroyed && this.rolled) {
+      for (const name of this.raid.away?.keys() ?? []) {
+        const member = this.raid.roster.find((other) => other.getUsername() === name);
+        if (member && !this.rolled.has(name)) owe(member);
+      }
+    }
+    super.destroy();
   }
 
   bankUnclaimed(player) {
@@ -194,27 +243,64 @@ function weightedPick(rows, weightAt) {
   return rows[rows.length - 1];
 }
 
-/** One player's loot: a unique, or three standard rolls; then the tertiaries and the pet. */
-function rollLoot() {
+const oneIn = (chance) => Math.random() < 1 / chance;
+
+/** Carried, worn, banked or waiting among the unclaimed rewards. */
+function owns(player, id) {
+  return [player.getInventory(), player.getEquipment(), ...player.getBanks()].some((container) => container?.getAmount(id) > 0)
+    || held(player).some((entry) => entry.id === id);
+}
+
+/** Whether the player has this elemental fragment, or has broken one ("elemental-spells:fragment-absorbed"). */
+function hasFragment(player, id) {
+  if (owns(player, id)) return true;
+  const request = { player, itemId: id, absorbed: false };
+  Shared.api().emitCustomEvent("elemental-spells:fragment-absorbed", request);
+  return request.absorbed;
+}
+
+/** The elite clue, the folio and one fragment. Neither a second folio nor a second fragment of an element drops. */
+function rollTertiaries(player) {
+  const { ItemIdentifiers } = Shared.core();
+  const items = [];
+  const [clue, clueChance] = LOOT.clue;
+  if (oneIn(clueChance)) {
+    const won = awardClue(Shared.api(), player, "elite", itemId(clue));
+    if (won !== null) items.push([won, 1]);
+  }
+  const [folio, folioChance] = LOOT.folio;
+  if (oneIn(folioChance) && ![ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_, ItemIdentifiers.ARCHIVISTS_FOLIO].some((id) => owns(player, id))) {
+    items.push([folio, 1]);
+  }
+  if (oneIn(LOOT.fragments.oneIn)) {
+    const missing = LOOT.fragments.items.filter((name) => !hasFragment(player, itemId(name)));
+    if (missing.length > 0) items.push([Shared.randomOf(missing), 1]);
+  }
+  return items;
+}
+
+/** One player's loot: the party's unique if it is theirs, or three standard rolls; then the tertiaries and the pet. */
+function rollLoot(player, getsUnique = false) {
   const items = [];
   let unique = null;
-  if (Math.random() < LOOT.uniqueChance) {
+  if (getsUnique) {
     unique = weightedPick(LOOT.uniques, 1)[0];
     items.push([unique, 1]);
   } else {
     for (let i = 0; i < LOOT.rolls; i++) {
       const [name, min, max] = weightedPick(LOOT.standard, 3);
-      const bonus = Math.random() < 1 / LOOT.bonusChance ? LOOT.bonusFactor : 1;
+      const bonus = oneIn(LOOT.bonusChance) ? LOOT.bonusFactor : 1;
       items.push([name, Shared.random(min, max) * bonus]);
     }
   }
-  for (const [name, oneIn] of LOOT.tertiary) if (Math.random() < 1 / oneIn) items.push([name, 1]);
-  const [pet, petOneIn] = LOOT.pet;
-  return { unique, items, pet: Math.random() < 1 / petOneIn ? pet : null };
+  items.push(...rollTertiaries(player));
+  const [pet, petChance] = LOOT.pet;
+  return { unique, items, pet: oneIn(petChance) ? pet : null };
 }
 
-/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue). */
+/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue); an id is itself. */
 function itemId(name) {
+  if (Number.isInteger(name)) return name;
   const { ItemIdentifiers } = Shared.core();
   if (ItemIdentifiers[name] !== undefined) return ItemIdentifiers[name];
   return named("obj", name);
@@ -268,28 +354,32 @@ function logItem(player, itemId, amount) {
   if (!query.count) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount });
 }
 
-/** Each chest entry reaches the log once, and the pet once through its own award path. */
+/** Log the chest for the collection log and return whether its entries were newly recorded. */
 function logLoot(player, loot) {
   awardPet(player, loot);
-  if (loot.logged) return;
+  if (loot.logged) return false;
   loot.logged = true;
   for (const { id, amount } of loot.entries) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
+  return true;
 }
 
 /** Unclaimed loot neither the bank nor the inventory could take, kept for the next login rather than deleted. */
 const HELD_ATTRIBUTE = "tfa:unclaimed-held";
 /** Not captured (inferred). */
 const MESSAGE_HELD = "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.";
+/** Ours: an Ultimate Ironman, who has no bank. */
+const MESSAGE_HELD_NO_BANK = "You couldn't carry all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.";
 
 /**
- * Banks what it can of `entries`, puts what's left in the inventory, and keeps the rest in HELD_ATTRIBUTE
- * (saved with the player). Returns what is kept.
+ * Banks what it can of `entries` (nothing for an Ultimate Ironman), puts what's left in the inventory, and
+ * keeps the rest in HELD_ATTRIBUTE (saved with the player). Returns what is kept.
  */
 function deliver(player, entries) {
+  const banks = Shared.core().Bank.takesDeliveries(player);
   const kept = [];
   let carried = false;
   for (const entry of entries) {
-    let left = entry.amount - move(player, entry, entry.amount, "bank", true);
+    let left = entry.amount - (banks ? move(player, entry, entry.amount, "bank", true) : 0);
     if (left > 0) {
       const moved = move(player, { ...entry, amount: left }, left, "inventory", true);
       carried ||= moved > 0;
@@ -298,12 +388,14 @@ function deliver(player, entries) {
     if (left > 0) kept.push({ id: entry.id, amount: left });
   }
   player.setAttribute(HELD_ATTRIBUTE, kept.length > 0 ? kept : null);
-  return { kept, carried };
+  sendClaimable(player);
+  return { kept, carried, banks };
 }
 
 /** What became of the rewards (the inventory and held lines are not captured). */
-function deliveredMessage({ kept, carried }) {
-  if (kept.length > 0) return MESSAGE_HELD;
+function deliveredMessage({ kept, carried, banks }) {
+  if (kept.length > 0) return banks ? MESSAGE_HELD : MESSAGE_HELD_NO_BANK;
+  if (!banks) return "Your unclaimed rewards from the Archive are in your inventory.";
   return carried
     ? "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest are in your inventory."
     : "Your unclaimed rewards from the Archive have been sent to your bank.";
@@ -314,12 +406,46 @@ function held(player) {
   return Array.isArray(value) ? value : [];
 }
 
-/** Each login tries the held rewards again. */
+/** The lobby's Loot Wheelbarrow looks full while loot is owed: in the player's chest (`inChest`), or kept for want of space. */
+function sendClaimable(player, inChest = false) {
+  player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), inChest || held(player).length > 0 ? 1 : 0);
+}
+
+/** Saved on a member logged out when the raid ended past Ocellus: their loot, still to be rolled. */
+const OWED_ATTRIBUTE = "tfa:unclaimed-owed";
+
+/**
+ * Marks an offline member's save as owed loot. The raid was won, so their logout no longer counts
+ * as a fall: the saved logout goes in the same write, or their login would take the wipe's items
+ * and say they failed before banking the vault's loot.
+ */
+function owe(member) {
+  const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = member.getUsername();
+  const update = (save) => {
+    const attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+    delete attributes[Raid.ATTR_LOGOUT];
+    save.attributes = attributes;
+  };
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, update, "tfa-owed-loot", member.getProfile()))
+    .catch((error) => console.warn(`[fractured-archive] could not keep ${name}'s vault loot`, error));
+}
+
+/** Each login rolls loot owed from a vault the member missed, then tries the held rewards again. */
 function deliverHeld({ player }) {
+  if (player.getAttribute(OWED_ATTRIBUTE)) {
+    player.setAttribute(OWED_ATTRIBUTE, null);
+    const loot = toEntries(rollLoot(player));
+    logLoot(player, loot);
+    player.sendMessage(deliveredMessage(deliver(player, [...held(player), ...loot.entries])));
+    return;
+  }
   if (held(player).length === 0) return;
   const result = deliver(player, held(player));
   player.sendMessage(result.kept.length > 0
-    ? "You still have unclaimed rewards from the Archive waiting for bank or inventory space."
+    ? `You still have unclaimed rewards from the Archive waiting for ${result.banks ? "bank or inventory" : "inventory"} space.`
     : deliveredMessage(result));
 }
 
@@ -426,7 +552,11 @@ module.exports = function registerVault(api) {
   api.onObjectInteraction("Merit scroll", { Read: readMerits });
   api.onInterfaceActionClick(chestClick);
   api.persistAttribute(HELD_ATTRIBUTE, null);
+  api.persistAttribute(OWED_ATTRIBUTE, null);
   api.onPlayerLogin(deliverHeld);
+  // The vault's chest, and what neither the bank nor the inventory could take, count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...(vaultOf(player)?.loot.get(player.getUsername())?.entries ?? []), ...held(player)));
 };
 
-Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, deliverHeld });
+Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });

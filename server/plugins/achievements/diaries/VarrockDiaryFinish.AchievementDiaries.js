@@ -9,6 +9,8 @@
  * events. OSRS Wiki: Varrock Diary.
  */
 const DIARY = "varrock";
+const DiaryProgress = require("./Progress.AchievementDiaries");
+const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
 
 const TASK = {
   apothecary: "have-the-apothecary-in-varrock-make-you-a-streng",
@@ -40,7 +42,11 @@ function kittenColourChosen(registry, event) {
 }
 
 function spottierCapeTraded(registry, event) {
-  event?.player?.setAttribute(SPOTTIER_TRADED_ATTRIBUTE, true);
+  const player = event?.player;
+  if (!player) return;
+  const alreadyTraded = player.getAttribute?.(SPOTTIER_TRADED_ATTRIBUTE) === true;
+  player.setAttribute?.(SPOTTIER_TRADED_ATTRIBUTE, true);
+  if (!alreadyTraded) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.spottierCape, 1);
 }
 
 /**

@@ -18,8 +18,7 @@
  *     Sanfew's "Now go and talk to Kaqemeex..." line (not when the branch opens);
  *   - each dip is instant, with no animation or sound, and says
  *     "You dip the raw <meat> in the cauldron." (as the transcript's dipping page);
- *   - Sanfew's second option reads "Ok, I'll do that then." live; the export
- *     still says "Ok, I'll go do that then." and needs fixing in osrsreboxed-db;
+ *   - Sanfew's second option reads "Ok, I'll do that then." live (osrsreboxed-db#217);
  *   - the completion scroll shows a marrentill (obj 251) at (78, 128) and lists
  *     "Access to the Herblore Skill" before "250 Herblore XP".
  *

@@ -130,6 +130,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const SPIRIT_NPC_IDS = new Set([NIRRIE_NPC_ID, TIRRIE_NPC_ID, HALLAK_NPC_ID]);
   const GOLEM_NPC_IDS = new Set([BLACK_GOLEM_NPC_ID, WHITE_GOLEM_NPC_ID, GREY_GOLEM_NPC_ID]);
   const CHATTER_NPC_IDS = new Set([HABIBAH_NPC_ID, MESKHENET_NPC_ID, ZAHRA_NPC_ID]);
+  /** Their own talk outside the quest's asking-around stages: [before the quest, after it] (ids of data/definitions/npc-dialogues.json). */
+  const CHATTER_VARIANTS = new Map([
+    [HABIBAH_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-the-completion-of-spirits-of-the-elid"]],
+    [MESKHENET_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-spirits-of-the-elid"]],
+    [ZAHRA_NPC_ID, ["standard-dialogue-prior-to-spirits-of-the-elid", "standard-dialogue-after-completing-spirits-of-the-elid"]],
+  ]);
   const ASKING_VARIANTS = new Map([
     [ALI_THE_CARTER_NPC_ID, "asking-around-the-town-ali-the-carter"],
     [ROKUH_NPC_ID, "asking-around-the-town-rokuh"],
@@ -227,6 +233,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // The lake's double doors stand on this row; north of it is the lake shore and
   // south of it the golem corridor. Crossing follows the side the player clicked.
   const LAKE_DOOR_TILE = new Location(3354, 9558, 0);
+  // The room before the ancestral doors (x 3349-3355, y 9536-9544) ends with the doors' own tiles: they close its north
+  // edge. The golem corridor beyond them reaches rows 9543 and 9544 too, further east (x 3363 on).
+  const inAncestralEntrance = (x, y) => x <= 3355 && y <= 9544;
   const ANCESTRAL_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_250, // 10427
     ObjectIdentifiers.DOOR_251, // 10429 (mirror)
@@ -526,6 +535,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    if (CHATTER_VARIANTS.has(npcId)) return CHATTER_VARIANTS.get(npcId)[quest.isComplete(player) ? 1 : 0];
     if (npcId === AWUSAH_NPC_ID) {
       if (quest.isComplete(player)) return null; // dedicated after-quest page
       if (stage <= STAGE_NOT_STARTED) return "starting-off";
@@ -598,9 +608,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
-    if (npcId === GENIE_NPC_ID) {
-      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
-    }
     if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
       if (text.includes("deep crevice in the desert to the west")) {
         quest.setStage(player, STAGE_MAYOR);
@@ -710,9 +717,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    */
   function talkToChatter(event) {
     const { player, npcId } = event;
-    if (!CHATTER_NPC_IDS.has(npcId)) return;
+    // false: a name hook that returns anything else claims the click, and NpcDialogues never plays their own talk.
+    if (!CHATTER_NPC_IDS.has(npcId)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_SPIRITS) return;
+    if (stage < STAGE_STARTED || quest.isComplete(player)) return false;
     event.handled = true;
     startTranscript(
       api,
@@ -959,9 +967,29 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     player.getPacketSender?.().sendCameraReset?.();
   }
 
+  // The genie's lamp on his table: neither a Take nor a spell gets it, he objects in his own words (rsprox 232/03199 ticks
+  // 9215-9217 and 9303, 243/930110 ticks 2884-2887 and 2929).
+  const LAMP_ITEM_ID = 6796;
+  const LAMP_TILE = { x: 3369, y: 9317, z: 0 };
+  const isGenieLamp = (groundItem) => {
+    const at = groundItem?.getPosition?.();
+    return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === LAMP_ITEM_ID && Boolean(at)
+      && at.getX() === LAMP_TILE.x && at.getY() === LAMP_TILE.y && at.getZ() === LAMP_TILE.z;
+  };
+  function refuseLampPickup(event) {
+    if (event.handled || !isGenieLamp(event.groundItem)) return;
+    event.handled = true;
+    startTranscript(api, event.player, GENIE_NPC_ID, "Genie (Spirits of the Elid)", "attempting-to-take-the-lamp-on-his-table");
+  }
+  function refuseLampTelegrab(request) {
+    if (request.allow === false || !isGenieLamp(request.groundItem)) return;
+    request.allow = false;
+    startTranscript(api, request.player, GENIE_NPC_ID, "Genie (Spirits of the Elid)", "attempting-to-cast-any-spell-while-in-the-crevice");
+  }
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
-    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID) return;
+    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID || event.source === "telegrab") return;
     // The key sits in the shrine's alcove: OSRS requires Telekinetic Grab.
     event.handled = true;
     player.sendMessage("You can't reach that from here.");
@@ -1115,6 +1143,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       doorClickSource.delete(player);
       const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
       player.moveTo(clickY > 9312 ? CREVICE_DOOR_SOUTH_TILE : CREVICE_DOOR_NORTH_TILE);
+      // The Desert Diary's visit is going in, before any talk (rsprox 227/1788 tick 5434).
+      if (clickY <= 9312) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
     }
   }
 
@@ -1135,8 +1165,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function useAncestralDoor(player) {
     const source = doorClickSource.get(player);
     doorClickSource.delete(player);
-    const clickY = source?.y ?? player.getLocation().getY();
-    if (clickY >= 9544) {
+    const at = player.getLocation();
+    if (!inAncestralEntrance(source?.x ?? at.getX(), source?.y ?? at.getY())) {
       player.moveTo(DUNGEON_ENTRY_TILE);
       return;
     }
@@ -1164,6 +1194,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function golemKeyFor(player, room) {
     return `${player.getUsername()}:${room.doorId}`;
+  }
+
+  function removeGolems({ player }) {
+    for (const room of ROOMS) {
+      const key = golemKeyFor(player, room);
+      const golem = trackedGolems.get(key);
+      if (golem) api.removeNpc(golem);
+      trackedGolems.delete(key);
+    }
   }
 
   function openGolemDoor(player, room) {
@@ -1374,7 +1413,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
     // Wiki: Hitpoints restored with a +7 boost (a higher boost is kept), but not on a PvP world (15 May 2014).
-    if (!WorldDefinition.hasGlobalWorldTag("pvp")) {
+    const healing = { player, allowed: true };
+    api.emitCustomEvent("npc-healing:allowed", healing); // nor for a Deadman character (same page)
+    if (healing.allowed && !WorldDefinition.hasGlobalWorldTag("pvp")) {
       const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
       skills.setCurrentLevels(Skill.HITPOINTS, Math.max(skills.getCurrentLevel(Skill.HITPOINTS), boosted));
       skills.updateSkill(Skill.HITPOINTS);
@@ -1399,22 +1440,19 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Golem deaths
   // ==========================================================================
 
-  /** Only the matching melee style can hurt a guardian golem. */
+  /** Only the matching melee style can hurt a guardian golem (Wiki). */
+  function golemImmune(event) {
+    const player = event.attacker?.isPlayer?.() ? event.attacker.getAsPlayer() : null;
+    const style = event.combatType === CombatType.MELEE ? player?.getFightType?.()?.getBonusType?.() : null;
+    if (style !== GOLEM_WEAKNESS.get(event.npc.getId()).style) event.immune = true;
+  }
+
+  /** The hint, as a melee hit that would have hurt lands. */
   function handleGolemHit({ npc, hit }) {
     const weakness = GOLEM_WEAKNESS.get(npc?.getId?.());
-    if (!weakness) return;
-    if (hit?.getCombatType?.() !== CombatType.MELEE) {
-      for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-      return;
-    }
+    if (!weakness || hit.getCombatType?.() !== CombatType.MELEE || !(hit.getBlockedDamage?.() > 0)) return;
     const attacker = hit.getAttacker?.();
-    const player = attacker?.isPlayer?.() ? attacker.getAsPlayer?.() : null;
-    if (player?.getFightType?.()?.getBonusType?.() === weakness.style) return;
-    const dealt = hit.getTotalDamage?.() ?? 0;
-    for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-    if (player && dealt > 0) {
-      player.sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
-    }
+    if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
   }
 
   function handleNpcDeath(event) {
@@ -1565,6 +1603,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onGroundItemPickup(refuseLampPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseLampTelegrab);
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectRoute(handleObjectRoute);
   api.onObjectInteraction(handleObjectInteraction);
@@ -1576,11 +1616,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Shut: shutCupboard,
   });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);
   api.onNpcInteraction("Habibah", { "Talk-to": talkToChatter });
   api.onNpcInteraction("Meskhenet", { "Talk-to": talkToChatter });
   api.onNpcInteraction("Zahra", { "Talk-to": talkToChatter });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleTransitionInterrupted);
+  api.onPlayerLogout(removeGolems);
   api.onPlayerDeath(handleTransitionInterrupted);
 };

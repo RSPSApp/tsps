@@ -391,9 +391,25 @@ test('the first Talk-to with the amulet plays the first conversation and sets th
     // The existing milestone fires while the run of lines is built, so stage 10 is already set when
     // the first line is shown (unchanged by this fix); the contract here is the page and the end state.
     assert.equal(r.shown[hello][0], "Who's there? Hello?");
-    assert.equal(stage(p), 10, 'stage 10 once the briefing has been played');
+    // RFD-KingAwowogei tick 701: hundred_ilm_quest is 20 once the monkeys have told the recipe.
+    assert.equal(stage(p), 20, 'stage 20 once the briefing has been played');
     assert.ok(r.shown.some(([text]) => text.includes('secret party')), 'the surprise-party briefing was displayed');
     assert.ok(p.attrs.get(STATE) & BRIEFED, 'the briefing is remembered');
+  } finally { h.restoreTranscripts(); }
+});
+
+test('the monkeys\' stage directions show as boxes, not chat lines', () => {
+  const { h, p } = setup();
+  try {
+    const page = 'Recipe for Disaster/Freeing King Awowogei';
+    // RFD-KingAwowogei ticks 641-686: "Mizaru gives Kikazaru a slap." and the rest are boxes.
+    const message = { player: p, kind: 'message', stepId: 'TpePQ7', text: "It doesn't look like this monkey can hear you.",
+      playing: { page }, pages: [{ page }], handled: false };
+    h.api.emitCustomEvent('npc-dialogue:action', message);
+    assert.deepEqual(message.box, { statement: true });
+    const elsewhere = { player: p, kind: 'message', stepId: 'x', text: 'x', playing: { page: 'Other' }, pages: [], handled: false };
+    h.api.emitCustomEvent('npc-dialogue:action', elsewhere);
+    assert.equal(elsewhere.box, undefined, 'other pages keep their chat lines');
   } finally { h.restoreTranscripts(); }
 });
 
@@ -419,34 +435,70 @@ test('without the amulet the briefing is not consumed', () => {
   } finally { h.restoreTranscripts(); }
 });
 
-test('the banana and nut hand-overs still reveal the recipe after the briefing', () => {
+// RFD-KingAwowogei ticks 706-746 and 892-906: once briefed, a Talk-to (or a use) with an ordinary banana or monkey
+// nuts not yet shown plays that showing, the item is kept, and the clue is set on the monkey's pointing line.
+test('showing the ordinary banana and nuts reveals both clues and keeps the items', () => {
   const { h, p, talk } = setup();
   try {
     talkAndRecord(h, p, talk, BRIEF);
     const ids = core.ItemIdentifiers;
     p.items.set(ids.BANANA, 1);
     p.items.set(ids.MONKEY_NUTS, 1);
-    const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: ids.BANANA, handled: false });
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: ids.MONKEY_NUTS, handled: false });
-    assert.equal(stage(p), 15);
-    assert.ok((p.attrs.get(STATE) & 48) === 48);
+    const banana = talkAndRecord(h, p, talk, []);
+    assert.equal(banana.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-banana');
+    assert.equal(p.attrs.get(STATE) & 48, 16);
+    const nuts = talkAndRecord(h, p, talk, []);
+    assert.equal(nuts.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-monkey-nuts');
+    assert.equal(p.attrs.get(STATE) & 48, 48);
+    assert.equal(stage(p), 20);
+    assert.deepEqual([p.items.get(ids.BANANA), p.items.get(ids.MONKEY_NUTS)], [1, 1], 'the banana and nuts are kept');
   } finally { h.restoreTranscripts(); }
 });
 
-// Wiki transcript, "Showing the wise monkeys the wrong ingredients" > "Talking to them again" (after either hand-over).
-for (const [label, item] of [['banana', 'BANANA'], ['monkey nuts', 'MONKEY_NUTS']]) {
-  test(`after the ${label} hand-over a Talk-to plays the wrong-ingredients "again" page, not the first conversation`, () => {
-    const { h, p, talk } = setup();
+// Review 1 of #8187: in the recording both showings come after the briefing (1914 20 at tick 701, the
+// showings at 706 and 892). Used before it, an ordinary banana or nuts plays the first conversation, as
+// Talk-to does, and one clue bit alone never reads as briefed.
+for (const [label, state] of [['nothing done', 0], ['the King asked', kingTalked]]) {
+  for (const item of ['BANANA', 'MONKEY_NUTS']) test(`${item.toLowerCase()} used on a wise monkey before the briefing (${label}) plays the first conversation`, () => {
+    const { h, p } = setup();
     try {
-      talkAndRecord(h, p, talk, BRIEF);
+      p.attrs.set(STATE, state);
       const id = core.ItemIdentifiers[item];
       p.items.set(id, 1);
       const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
-      offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: id, handled: false });
+      assert.ok(offer);
+      const use = (event) => { const used = { ...event, itemId: id }; offer(used); return used.handled; };
+      const first = talkAndRecord(h, p, use, BRIEF);
+      assert.equal(first.variant, VARIANT_FIRST);
+      assert.equal(p.items.get(id), 1, 'the item is kept');
+      assert.equal(p.attrs.get(STATE) & 48, 0, 'no clue from the first conversation');
+      // The first conversation itself is the briefing: 20 once the recipe is told, as for Talk-to.
+      assert.equal(stage(p), 20);
+    } finally { h.restoreTranscripts(); }
+  });
+}
+
+test('one clue bit alone does not read as briefed (old saves)', () => {
+  const { h, p, talk } = setup();
+  try {
+    p.attrs.set(STATE, kingTalked | 16);
+    const r = talkAndRecord(h, p, talk, BRIEF);
+    assert.equal(r.variant, VARIANT_FIRST);
+  } finally { h.restoreTranscripts(); }
+});
+
+// After the showing: the tree's reminder is recorded (ticks 734-748); the nut bush's is the Wiki's "Talking to them again".
+for (const [label, item, first] of [['banana', 'BANANA', "Where's this red banana tree again?"],
+  ['monkey nuts', 'MONKEY_NUTS', "Where's this tchiki monkey nut bush again?"]]) {
+  test(`after the ${label} has been shown a Talk-to plays the reminder, not the first conversation`, () => {
+    const { h, p, talk } = setup();
+    try {
+      talkAndRecord(h, p, talk, BRIEF);
+      p.items.set(core.ItemIdentifiers[item], 1);
+      talkAndRecord(h, p, talk, []);
       const again = talkAndRecord(h, p, talk, []);
       assert.equal(again.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again');
-      assert.equal(again.shown[0][0], "Where's this tchiki monkey nut bush again?");
+      assert.equal(again.shown[0][0], first);
     } finally { h.restoreTranscripts(); }
   });
 }
@@ -486,6 +538,13 @@ test('Awowogei accepts the zoo monkey for MM1 despite the completed RFD introduc
     p.items.set(core.ItemIdentifiers.MONKEY, 1);
     talkToAwowogei(h, p);
     assert.deepEqual(h.transcripts.at(-1), ['Monkey Madness I', 'chapter-3-bringing-awowogei-a-monkey']);
+    // MM1 hands the monkey over on the player's "Yes, I have." line (#8188), not when the talk opens.
+    assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), undefined);
+    assert.equal(p.items.get(core.ItemIdentifiers.MONKEY), 1);
+    // The hand-over runs when the player continues past that line (event.after).
+    const line = { player: p, npcId: core.NpcIdentifiers.AWOWOGEI_3, text: 'Yes, I have.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(line));
+    line.after?.();
     assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), true);
     assert.equal(p.items.get(core.ItemIdentifiers.MONKEY), 0);
   } finally { h.restoreTranscripts(); }
@@ -500,4 +559,64 @@ test('Awowogei still opens his RFD conversation after MM1 completion', () => {
     assert.equal(talkToAwowogei(h, p).handled, true);
     assert.deepEqual(h.transcripts.at(-1), ['Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-king-awowogei']);
   } finally { h.restoreTranscripts(); }
+});
+
+test('the first talk through "Who are you?" ends with the recipe, as recorded (ticks 670-701)', () => {
+  // osrsreboxed-db#214 fills the page's {{tmissing}} after "Well, in that case..." with the recipe lines.
+  const { h, p, talk } = setup();
+  try {
+    const shown = [];
+    const queue = ['Who are you?', 'So What exactly are you doing here?'];
+    runtime.startTranscript = (...args) => { h.transcriptCalls.push(args); return h.realStartTranscript(...args); };
+    assert.equal(talk({ player: p, npcId: core.NpcIdentifiers.MIZARU, clickType: 1, definition: { getActions: () => ['Talk-to'] }, handled: false }), true);
+    withHarnessConditions(h, () => {
+      for (let i = 0; i < 300 && (p.manager.getCurrent() || p.prompt); i++) {
+        if (p.prompt) {
+          const prompt = p.prompt;
+          const wanted = queue.length ? queue.shift() : prompt.options.at(-1);
+          const index = prompt.options.indexOf(wanted);
+          assert.ok(index >= 0, `${wanted} in ${JSON.stringify(prompt.options)}`);
+          shown.push(`> ${wanted}`);
+          p.prompt = null;
+          prompt.pairs[index * 2 + 1]();
+          continue;
+        }
+        const text = p.manager.getCurrent()?.getText?.();
+        if (text) shown.push(text);
+        p.manager.advance();
+      }
+    });
+    const from = shown.indexOf('> So What exactly are you doing here?');
+    assert.ok(from > 0, JSON.stringify(shown));
+    const after = shown.slice(from);
+    const well = after.findIndex(text => text.startsWith('Well, in that case, you definitely do need to know the recipe.'));
+    assert.ok(well > 0, JSON.stringify(after));
+    assert.match(after[well + 1], /^The King has a real soft spot for Roasted Giant Snake/);
+    assert.ok(after.slice(well).some(text => text.startsWith('Every monkey knows where to get hold of nuts and bananas')), JSON.stringify(after));
+    assert.equal(stage(p), 20, 'the recipe has been told');
+  } finally { h.restoreTranscripts(); }
+});
+
+test('Sir Amik\'s "again" briefing and hand-in play the imported pages (RFD-SirAmikVarze 288-302, 3149)', () => {
+  const h = harness(), p = dialoguePlayer();
+  try {
+    const page = 'Recipe for Disaster/Freeing Sir Amik Varze';
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'starting-out-inspecting-sir-amik-varze');
+    const again = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'starting-out-inspecting-sir-amik-varze-again');
+    assert.deepEqual(again.slice(0, 2), ['Could you give me that recipe again, please?', 'Certainly, forgetful hero.']);
+    assert.deepEqual(again.slice(2), first);
+    assert.ok(again.includes('Not just any creme brulee mind you, but a creme brulee supreme!'));
+    assert.ok(again.includes('Although I happen to know that one of the ingredients is the egg of the evil chicken.'));
+    const finish = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'finishing-up-using-the-brulee-supreme-on-sir-amik-varze');
+    assert.equal(finish.length, 1, JSON.stringify(finish));
+    assert.match(finish[0], /^Good work adventurer, I've teleported them away to safety!/);
+  } finally { h.restoreTranscripts(); }
+});
+
+test('King Awowogei\'s hand-in goes from the spell line straight to the player\'s question (ticks 4505-4506)', () => {
+  const dialogues = require('../data/definitions/npc-dialogues.json');
+  const steps = dialogues['Recipe for Disaster/Freeing King Awowogei'].variants['finishing-up-feeding-king-awowogei'];
+  assert.ok(steps.every(step => step.type !== 'unavailable'));
+  const spell = steps.findIndex(step => step.text?.endsWith('Yes there is a spell.'));
+  assert.deepEqual(steps[spell + 1], { player: 'Will you let me know how to cast it?' });
 });

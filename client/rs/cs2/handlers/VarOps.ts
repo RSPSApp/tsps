@@ -7,6 +7,7 @@ import {
     popTypedValue,
     requireCs2ArrayObject,
 } from "../Cs2ArrayObject";
+import { resolveTextTemplatesKeepingEscapes } from "../../font/textTemplates";
 import { Opcodes } from "../Opcodes";
 import { javaRandom } from "../JavaRandom";
 import { getEnumOverride } from "../../../common/gamemode/GamemodeContentStore";
@@ -310,7 +311,9 @@ export function registerVarOps(handlers: HandlerMap): void {
     // string_split(string, separator)(stringarray) (8018).
     handlers.set(Opcodes.STRING_SPLIT, (ctx) => {
         const separator = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
-        const text = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        // Native (r241 Interpreter, opcode 8018) places the text templates before splitting, so a
+        // definition at the start (the skill guide's <bool_m=0>) still reaches every part.
+        const text = resolveTextTemplatesKeepingEscapes(String(ctx.stringStack[--ctx.stringStackSize] ?? ""));
         const parts = separator === "" ? [text] : text.split(separator);
         const array = new Cs2ArrayObject("object", "", parts.length, parts.length);
         parts.forEach((part, i) => array.setAt(i, part));

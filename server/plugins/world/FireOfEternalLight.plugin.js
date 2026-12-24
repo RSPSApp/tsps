@@ -219,6 +219,14 @@ function restoreFires({ player }) {
   }
 }
 
+/** `fire-pits:light-all` { player }: every pit built and lit for them (a Shattered Relics quest pack). */
+function lightAll({ player }) {
+  for (const pit of lookup().pits.values()) {
+    player.setAttribute(pit.attribute, true);
+    showFire(player, pit);
+  }
+}
+
 /** `chill:protect` { player, protected }. */
 function warmth(request) {
   const at = request.player.getLocation();
@@ -244,6 +252,7 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   for (const pit of [...PITS, ...EXTRA_PITS]) pluginApi.persistAttribute(pit.attribute, false);
+  pluginApi.onCustomEvent("fire-pits:light-all", lightAll);
   pluginApi.onCustomEvent("chill:protect", warmth);
   pluginApi.onCustomEvent("swamp-decay:protect", dehumidify);
   pluginApi.onCustomEvent("swamp-decay:warded", dehumidify);

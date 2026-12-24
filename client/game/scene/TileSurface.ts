@@ -17,10 +17,27 @@ export const TILE_SURFACE_SHAPED = 2;
 
 export const HEIGHT_MAP_LAYERS = Scene.MAX_LEVELS * 2;
 
-/** The surface kind of a tile from a height map (`size` texels a side, `ix`/`iz` border included). */
-export function tileSurfaceKind(data: Int16Array, size: number, plane: number, ix: number, iz: number): number {
+/** The kind is the entry's low byte. */
+export const TILE_SURFACE_KIND_MASK = 0xff;
+/**
+ * Flag on an entry: every face of the tile is liquid water (not ice; SdMapDataLoader). Actor
+ * parts under its surface fade into the water (npc.vert.glsl, actor.wgsl.ts).
+ */
+export const TILE_SURFACE_WATER = 0x100;
+
+function tileSurfaceEntry(data: Int16Array, size: number, plane: number, ix: number, iz: number): number {
     const index = (Scene.MAX_LEVELS + plane) * size * size + iz * size + ix;
     return index < data.length ? data[index] : TILE_SURFACE_NONE;
+}
+
+/** The surface kind of a tile from a height map (`size` texels a side, `ix`/`iz` border included). */
+export function tileSurfaceKind(data: Int16Array, size: number, plane: number, ix: number, iz: number): number {
+    return tileSurfaceEntry(data, size, plane, ix, iz) & TILE_SURFACE_KIND_MASK;
+}
+
+/** Whether a tile's floor is water (TILE_SURFACE_WATER). */
+export function tileSurfaceIsWater(data: Int16Array, size: number, plane: number, ix: number, iz: number): boolean {
+    return (tileSurfaceEntry(data, size, plane, ix, iz) & TILE_SURFACE_WATER) !== 0;
 }
 
 /** A height map with its surface layers, for a texture that always has HEIGHT_MAP_LAYERS. */

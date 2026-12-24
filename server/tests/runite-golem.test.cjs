@@ -235,6 +235,59 @@ test("a killed golem's rock gives a runite ore and 125 XP, once, then it is a sp
   assert.equal(f.inv.getAmount(I.RUNITE_ORE), 1, "a spent rock gives nothing");
 });
 
+test("Varrock armour 4 doubles the ore one time in ten, and expert mining gloves let the rock be mined once more (Wiki)", async (t) => {
+  const mined = async (tile, worn) => {
+    const f = actor(t);
+    for (const [slot, id] of worn) f.p.getEquipment().setItem(slot, new core.Item(id, 1));
+    const npc = golemAt(t, tile);
+    kill(t, f, npc);
+    await mine(t, f, npc); // every roll low: an ore each time, and the armour's one in ten
+    assert.equal(npc.getNpcTransformationId(), NO_ORE, "spent in the end");
+    assert.equal(progress(f).golems.length, 1, "one golem for the diary, however many ores");
+    core.World.getNpcs().remove(npc);
+    return f.inv.getAmount(I.RUNITE_ORE);
+  };
+  const armour = [core.Equipment.BODY_SLOT, I.VARROCK_ARMOUR_4];
+  const gloves = (id) => [core.Equipment.HANDS_SLOT, id];
+  assert.equal(await mined(SOUTH_EAST, []), 1, "control");
+  assert.equal(await mined(SOUTH_EAST, [armour]), 2, "doubled");
+  assert.equal(await mined(SOUTH_EAST, [[core.Equipment.BODY_SLOT, I.VARROCK_ARMOUR_3]]), 1, "not by the third tier");
+  assert.equal(await mined(SOUTH_EAST, [gloves(I.EXPERT_MINING_GLOVES)]), 2, "a second mining action");
+  assert.equal(await mined(SOUTH_EAST, [gloves(I.SUPERIOR_MINING_GLOVES)]), 1, "not with the lesser gloves");
+  assert.equal(await mined(SOUTH_EAST, [armour, gloves(I.EXPERT_MINING_GLOVES)]), 4, "both together");
+});
+
+test("melee against the golem is worth Mining level / 90, in accuracy and max hit; nothing else is (Wiki)", (t) => {
+  const { DamageFormulas } = require("../dist/game/content/combat/formula/DamageFormulas");
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const f = actor(t);
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.RANGED]) {
+    f.p.getSkillManager().setCurrentLevel(skill, 99);
+    f.p.getSkillManager().setMaxLevel(skill, 99);
+  }
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.ABYSSAL_WHIP, 1));
+  core.BonusManager.update(f.p);
+  let target = null;
+  t.mock.method(f.p.getCombat(), "getTarget", () => target);
+  const melee = (npc, mining) => {
+    target = npc;
+    f.p.getSkillManager().setCurrentLevel(core.Skill.MINING, mining);
+    AccuracyFormulasDpsCalc.clearRollCache(f.p);
+    return [DamageFormulas.calculateMaxMeleeHit(f.p), AccuracyFormulasDpsCalc.attackMeleeRoll(f.p)];
+  };
+  const golem = golemAt(t, SOUTH_EAST);
+  const other = core.NPC.create(412, new core.Location(3185, 3936, 0)); // a gargoyle, a golem by attribute too
+  const usual = melee(other, 99);
+  assert.ok(usual[0] > 20 && usual[1] > 0, "control: a real hit and roll");
+  assert.deepEqual(melee(other, 1), usual, "Mining does nothing against another monster");
+  for (const level of [99, 90, 85, 45, 1]) {
+    assert.deepEqual(melee(golem, level), usual.map((value) => Math.floor((value * level) / 90)), `${level} Mining`);
+  }
+  assert.ok(melee(golem, 99)[0] > usual[0], "a tenth more at 99");
+  const ranged = (mining) => { melee(golem, mining); return DamageFormulas.calculateMaxRangedHit(f.p); };
+  assert.equal(ranged(1), ranged(99), "ranged keeps its own");
+});
+
 test("the rock needs 85 Mining and a pickaxe; a living golem can't be mined", async (t) => {
   const low = actor(t, INSIDE, 84);
   const npc = golemAt(t, SOUTH_EAST);
@@ -427,8 +480,13 @@ test("the whole chain by real packets credits the elite task, and not before the
   await smeltTwo(f, furnace);
   assert.equal(progress(f).bars, 2, "two bars count");
   assert.equal(done(f), false, "not before the scimitar");
+  assert.deepEqual(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    [1, 2, 3, 4].map((stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`),
+    "two golems and two bars print stages 1 to 4");
   await smithScimitar(f);
   assert.equal(done(f), true, "credited");
+  assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 4,
+    "smithing completes without stage 5");
   assert.deepEqual(progress(f).golems, [], "and the progress is spent");
 });
 

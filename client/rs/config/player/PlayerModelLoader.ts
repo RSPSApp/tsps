@@ -85,6 +85,29 @@ const capeLayerByPriority = (priorities: ArrayLike<number>): Map<number, number>
     ]));
 };
 
+// Worn items draw decals (a full helm's visor, the Lederhosen top's straps, a platebody's trim)
+// over their base at a higher cache priority. One flat layer per item made the decal z-fight with
+// the base under it (issue 8763), so an item keeps its own priority order.
+// Body equipment replaces the torso kit and takes its band: the top group at 3, the rest counting up
+// from the legs' layer, the middle groups sharing a layer when there are more groups than layers.
+// A top-layer item (helm, weapon, shield, gloves) stays at layer 7 with the kits, as before, so its
+// base still ties with the hair under a hat, the hand round a hilt and a cape's top group. Only its
+// decal groups lift, each a small step over the one below (Model.faceDecalRanks), so they win
+// against their own base without drawing through the kits and cape around them.
+const TORSO_COMPOSITION_SLOT = 4;
+const BODY_TOP_LAYER = 3; // under the amulet (5) and a cape's cloth (4 and up)
+export const MAX_DECAL_RANK = 3;
+const layerByPriority = (priorities: ArrayLike<number>, floor: number, top: number): Map<number, number> => {
+    const distinct = [...new Set(Array.from(priorities))].sort((a, b) => a - b);
+    const last = distinct.length - 1;
+    return new Map(distinct.map((priority, i) => [priority, i === last ? top : Math.min(floor + i, top - 1)]));
+};
+// A top-layer item's distinct priorities in order: the base 0, each decal group one rank up.
+const decalRankByPriority = (priorities: ArrayLike<number>): Map<number, number> => {
+    const distinct = [...new Set(Array.from(priorities))].sort((a, b) => a - b);
+    return new Map(distinct.map((priority, i) => [priority, Math.min(i, MAX_DECAL_RANK)]));
+};
+
 // Phase A: compose body from IdentityKits only (no equipment yet)
 export class PlayerModelLoader {
     private readonly defaultKitsCache = new Map<number, number[]>();
@@ -150,6 +173,7 @@ export class PlayerModelLoader {
             } catch {}
         }
 
+        const kitModelCount = modelDatas.length;
         // Merge extra wearable object models (e.g., boots, helms)
         if (extraObjTypes && extraObjTypes.length > 0) {
             const isFemale = appearance.gender === (1 as any);
@@ -279,9 +303,14 @@ export class PlayerModelLoader {
                 }
             }
         }
-        let faceOffset = 0;
+        const faceOffsets: number[] = [];
+        for (let i = 0, offset = 0; i <= modelDatas.length; i++) {
+            faceOffsets.push(offset);
+            if (i < modelDatas.length) offset += modelDatas[i].faceCount;
+        }
         for (let i = 0; i < modelDatas.length; i++) {
-            const faceEnd = faceOffset + modelDatas[i].faceCount;
+            const faceOffset = faceOffsets[i];
+            const faceEnd = faceOffsets[i + 1];
             const layer = modelRenderLayers[i];
             const priorities = modelDatas[i].faceRenderPriorities;
             if (capeModels.has(i) && priorities) {
@@ -289,8 +318,24 @@ export class PlayerModelLoader {
                 for (let f = 0; f < priorities.length; f++) {
                     model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
                 }
-            } else if (layer !== null) model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
-            faceOffset = faceEnd;
+            } else if (layer !== null) {
+                model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
+                if (!priorities || i < kitModelCount) continue;
+                const slot = modelCompositionSlots[i];
+                if (layer === LEGS_RENDER_LAYER && slot === TORSO_COMPOSITION_SLOT) {
+                    const layers = layerByPriority(priorities, layer, BODY_TOP_LAYER);
+                    for (let f = 0; f < priorities.length; f++) {
+                        model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
+                    }
+                } else if (layer === 7) {
+                    const ranks = decalRankByPriority(priorities);
+                    if (ranks.size < 2) continue;
+                    model.faceDecalRanks ??= new Uint8Array(model.faceCount);
+                    for (let f = 0; f < priorities.length; f++) {
+                        model.faceDecalRanks[faceOffset + f] = ranks.get(priorities[f])!;
+                    }
+                }
+            }
         }
         // do not baseline-align the merged player model (PlayerComposition.getModel
         // returns the lit model without translating it to force bottomY=0). Widget modelOffsetY

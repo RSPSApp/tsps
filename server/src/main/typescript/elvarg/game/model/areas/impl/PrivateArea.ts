@@ -22,6 +22,11 @@ export abstract class PrivateArea extends Area {
         this.destroyed = false;
     }
 
+    /** An instance runs for the few who are in it, so its scenes, fights and machines keep time for a bot as for a player. */
+    public runsEveryTurnForBots(): boolean {
+        return true;
+    }
+
     postLeave(mobile: Mobile, logout: boolean) {
         this.remove(mobile);
         if (this.getPlayers().length === 0) {
@@ -58,6 +63,8 @@ export abstract class PrivateArea extends Area {
         if (this.destroyed) {
             return;
         }
+        // "private-area:closing" { area }: the instance is about to go, with whatever still lies in it.
+        require("../../../../plugins/PluginManager").PluginManager.emitCustomEvent("private-area:closing", { area: this });
         // NPCs that entered the area, and those attached with add() (a boss or minions spawned for the instance, which
         // never pass through enter() while the area is unregistered): none outlives the instance, a pending spawn included.
         const removeQueue = World.getRemoveNPCQueue();
@@ -119,9 +126,31 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
+    /**
+     * The map regions (`x << 8 | y`) the client draws from a REBUILD_REGION scene whose chunks map to
+     * themselves, or null for the ordinary cache-map scene. An area whose scene is the real map at its
+     * own coordinates can ask for one, so that clients and plugins testing `isInInstancedRegion()` see
+     * an instance. Collision and locs stay those of the real map: only the way the client is told to
+     * build the scene changes.
+     */
+    public identityInstanceRegions(): number[] | null {
+        return null;
+    }
+
     /** Template-map scenery at a tile; ordinary private areas use the regular map instead. */
     public getTemplateObjects(_location: Location): GameObject[] {
         return [];
+    }
+
+    /**
+     * The south-west tile (a multiple of 8) of the 104x104 scene this area pins for the tile its
+     * player is on, or null to keep the player-centred base. Live builds some rooms as instances
+     * whose scene centre never moves, and a plugin that keys on scene coordinates (the RuneLite
+     * Tombs of Amascut solver, whose puzzle points are fixed scene offsets) only finds them there.
+     * An area that does not pin keeps the ordinary base exactly.
+     */
+    public pinnedSceneBase(_x: number, _y: number): { x: number; y: number } | null {
+        return null;
     }
 
     /** A deregistered template loc leaves the scene's lookups; ordinary private areas have none. */

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
+require("../dist/Server").Server.installProductionPathResolver();
 const Statistics = require("../plugins/combat/PvpStatistics.plugin");
 const Layout = require("../plugins/interface/sidejournaldefaults/Layout.SideJournalDefaults");
 
@@ -114,6 +115,7 @@ test("dismissing the real welcome screen restores the custom summary after its s
   sender.sendRootInterface = id => { root = id; return sender; };
   sender.sendInterfaceFlags = () => sender;
   p.getUsername = () => "Test Player";
+  p.getDialogueManager = () => ({ refreshCurrent() {} });
   p.getSession = () => ({
     sendClientPacket(packet) {
       p.mounts.push([packet.targetUid, packet.groupId]);

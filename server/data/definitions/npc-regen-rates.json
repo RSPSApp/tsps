@@ -1,0 +1,31 @@
+{
+  "_comment": "Hand-curated. Ordinary monsters that regenerate hitpoints and stats faster or slower than the NPC default of 1 point per 100 ticks, by cache name (case-insensitive): ticks per point. Source: OSRS Wiki User:Orion/Regen (measured with Monster Examine; every row here lists the same hitpoint and stat interval), backed for demons by normal-world recording 243/923073, where a greater demon regains about 9-10 hitpoints over ticks 3285-3477 (20 ticks per hitpoint). Encounter-owned rates stay with their plugins, which set them after spawn (General Graardor, Commander Zilyana, Zulrah, Cerberus, the Corporeal Beast, Chambers of Xeric). Left out on purpose: Ghost, Dagannoth, Shade and Cave bug (the name covers unrelated monsters of very different levels and the table doesn't say which was measured) and Vorkath (its rate follows its sleeping or awake form). Loaded by NpcDefinitionLoader into NpcRegenRates.",
+  "schema_version": 1,
+  "rates": {
+    "aberrant spectre": 5,
+    "banshee": 5,
+    "cave crawler": 5,
+    "deviant spectre": 5,
+    "gargoyle": 5,
+    "greater nechryael": 5,
+    "kurask": 5,
+    "nechryael": 5,
+    "twisted banshee": 5,
+    "skeletal wyvern": 10,
+    "black demon": 20,
+    "greater demon": 20,
+    "lesser demon": 20,
+    "black dragon": 20,
+    "blue dragon": 20,
+    "green dragon": 20,
+    "red dragon": 20,
+    "bronze dragon": 20,
+    "iron dragon": 20,
+    "steel dragon": 20,
+    "brutal black dragon": 20,
+    "brutal blue dragon": 20,
+    "brutal red dragon": 20,
+    "hellhound": 50,
+    "mountain troll": 50
+  }
+}

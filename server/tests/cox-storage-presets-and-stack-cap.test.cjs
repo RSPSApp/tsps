@@ -211,6 +211,18 @@ test("relocking an open mountain view protects pending Withdraw-X, Withdraw-all 
   }
 });
 
+test("Bank-all outside the mountain banks notes left from the raid's chest as the items they stand for", (t) => {
+  const f = actor(t);
+  const plate = I.RUNE_PLATEBODY;
+  const note = core.ItemDefinition.forId(plate).getNoteId();
+  f.p.setAttribute("cox:private-storage", [{ id: note, amount: 3 }, { id: I.COINS, amount: 50 }]);
+  mountain(f);
+  click(f, 271, 10);
+  const bank = f.p.getBank(core.Bank.getTabForItem(f.p, plate));
+  assert.deepEqual([bank.getAmount(plate), bank.getAmount(note), bank.getAmount(I.COINS)], [3, 0, 50]);
+  assert.deepEqual(Storage.privateItems(f.p), [], "and the storage is empty");
+});
+
 test("mountain no-PIN and unlocked access work, without adding a PIN rule to in-raid storage", (t) => {
   for (const unlocked of [false, true]) {
     const f = actor(t);

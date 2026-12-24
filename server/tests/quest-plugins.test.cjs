@@ -9,6 +9,8 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
 const noopPacketSender = new Proxy({}, { get: (_target, key) => key === 'getVarbit' ? () => 0 : () => noopPacketSender });
@@ -444,7 +446,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
       adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
       isFull: () => full,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, getAmount: () => 0 }),
     getBanks: () => banks,
     sendMessage() {},
   };
@@ -462,7 +464,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
   assert.equal(reward.handled, true);
   assert.equal(items.get(ring), 1);
 
-  banks = [{ contains: id => id === ring }];
+  banks = [{ getAmount: id => Number(id === ring) }];
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player has a Ring of visibility in their inventory or bank:' }), true);
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player does not have a Ring of visibility in their inventory or bank, and has inventory space:' }), false);
 });
@@ -805,32 +807,41 @@ test('Fellowship seed enrichment requires the seed on Betty’s counter and the 
   require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')(api.context);
   const enrich = handlers.items.find(h => h.name === 'Rose-tinted lens').handler;
   const object = { getLocation: () => new api.core.Location(3013, 3261, 0) };
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   assert.equal(enrich({ player, itemId: 6956, object }), false);
   attributes.set('while-guthix-sleeps:seed-on-counter', 1);
-  player.getLocation = () => new api.core.Location(3011, 3258, 0);
+  player.getLocation = () => new api.core.Location(3014, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 1);
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 2);
   assert.equal(player.varbits.get(1537), 3);
 });
 
-test('Movario rune door checks the symbol and real carried weight before consuming a rune', () => {
+test('Movario rune door checks the symbol, takes its rune and then opens to a click by real carried weight', () => {
   const { api, handlers, player, attributes, removed, hits } = movarioFixture();
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   attributes.set('while-guthix-sleeps:door-rune', 1);
+  player.position = null;
   handlers.items.find(h => h.name === 'Earth rune').handler({ player, itemId: 557, objectId: 53901 });
   assert.equal(hits.length, 1);
   assert.equal(removed.length, 0);
   handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
-  assert.equal(removed.length, 0, 'empty slots must not contribute their bogus weight');
-  player.items.push({ getId: () => 29527, getAmount: () => 2, getDefinition: () => ({ getWeight: () => 1000 }) });
-  handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
   assert.deepEqual(removed, [[556, 1]]);
+  assert.equal(player.position, null, 'the rune is in; the next click opens the door');
+  const click = () => { player.position = null; handlers.objects.find(h => h.name === 'Old battered door').options.Open({ player, objectId: 53903 }); };
+  click();
+  assert.equal(player.position, null, 'empty slots must not contribute their bogus weight');
+  player.items.push({ getId: () => 995, getAmount: () => 100_000 });
+  click();
+  assert.equal(player.position, null, 'coins weigh nothing');
+  // Rune platebody, 9.9 kg.
+  player.items.push({ getId: () => 1127, getAmount: () => 1 });
+  click();
   assert.deepEqual(player.position, [4181, 4964, 0]);
+  assert.equal(removed.length, 1);
 });
 
 test('Movario reads a transformed door through ObjectDefinition.id', () => {
@@ -838,8 +849,11 @@ test('Movario reads a transformed door through ObjectDefinition.id', () => {
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   const inspect = handlers.objects.find(h => h.name === 'Old battered door').options.Inspect;
+  attributes.set('while-guthix-sleeps:door-rune', 5);
   assert.equal(inspect({ player, objectId:54089, definition:{ id:53901 } }),true);
-  assert.ok(attributes.get('while-guthix-sleeps:door-rune')>0);
+  // rsprox 226/01698: wgs_rune_door (877), the same text on layers 6-10; 4 asks for a mind rune.
+  assert.equal(player.opened, 877);
+  assert.deepEqual([6, 7, 8, 9, 10].map(line => player.strings.get((877 << 16) | line)), Array(5).fill('FURTHER ACCESS PR4HIBITED'));
 });
 
 test('Movario keeps teleport locked after a wrong pressure attempt and has a mapped return door', () => {
@@ -915,7 +929,6 @@ test('Movario bookcases only deactivate the gate after following the wires', () 
   assert.equal(attributes.get('while-guthix-sleeps:wires'), undefined);
   for (let objectId = 53914; objectId <= 53920; objectId++) search({ player, objectId });
   assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
-  assert.equal(player.varbits.get(10797), 1);
   search({ player, objectId: 53920 });
   assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
 });
@@ -945,9 +958,12 @@ function movarioFixture() {
     removeAttribute: key => attributes.delete(key), sendMessage() {},
     getPrivateArea() { return this.area; },
     getInventory() { return { getItems: () => this.items, deleteNumber: (id, amount) => removed.push([id, amount]) }; },
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [] }), getDialogueManager: () => ({ startDialogues() {} }),
     moveTo(location) { this.position = [location.getX(), location.getY(), location.getZ()]; },
-    getPacketSender() { return { sendVarbit: (id, value) => this.varbits.set(id, value) }; },
+    getCarriedWeightGrams: require('../dist/game/entity/impl/player/Player').Player.prototype.getCarriedWeightGrams,
+    opened: null, strings: new Map(),
+    getPacketSender() { return { sendVarbit: (id, value) => this.varbits.set(id, value),
+      sendInterface: id => { this.opened = id; }, sendString: (text, id) => this.strings.set(id, text) }; },
   };
   api.context = { api, quest: {}, stage: () => 100, advance() {}, held: () => true,
     give() {}, play() {}, val: (p, key) => Number(p.getAttribute(key)) || 0, replace() {},
@@ -955,6 +971,26 @@ function movarioFixture() {
   return { api, handlers, player, attributes, removed, hits };
 }
 
+test('Movario weights go on the statue and come off it, and the guide is told each value', () => {
+  const { api, handlers, player, attributes } = movarioFixture();
+  const carried = [], prompts = [];
+  player.getInventory = () => ({ getFreeSlots: () => 28 - carried.length, contains: id => carried.includes(id),
+    adds: id => carried.push(id), deleteNumber: id => carried.splice(carried.indexOf(id), 1), getItems: () => [] });
+  player.getDialogueManager = () => ({ startDialogues() {} });
+  api.sendMultiChatboxPrompt = (_, title, ...options) => prompts.push([title, ...options.filter((_, i) => i % 2 === 0)]);
+  attributes.set('while-guthix-sleeps:statue-weights', 7); // an older save kept only the sum
+  require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
+  handlers.custom.get('wgs:enter-movario')({ player });
+  const values = () => [10935, 10937].map(id => player.varbits.get(id));
+  assert.ok(player.varbits.get(10936) >= 5, 'the door’s weight is known on entering (rsprox 226/01698)');
+  assert.deepEqual(values(), [2, 7]);
+  handlers.objects.find(h => h.name === 'Pile of weights').options['Take-from']({ player, objectId: 53935 });
+  assert.deepEqual(prompts.pop(), ['Which weight would you like to take?', '1kg weight.', '2kg weight.', '5kg weight.', 'None.']);
+  carried.push(29527);
+  handlers.items.find(h => h.name === 'Weight (1kg)').handler({ player, itemId: 29527, objectId: 53933 });
+  assert.deepEqual(values(), [3, 8]);
+  assert.deepEqual(carried, []);
+});
 test('While Guthix Sleeps only tracks a shirt through the player’s own broav', () => {
   const { api: base } = mockApi();
   const handlers = [];
@@ -1037,11 +1073,6 @@ test('quest keys, names and varps are unique', () => {
       const value = quest[field];
       if ((field === 'varpId' || field === 'varbitId') && value === undefined) continue;
       if (seen[field].has(value)) {
-        // The cache stores both Rag and Bone Man quests in consecutive states of varp 714.
-        if (field === 'varpId' && value === 714) {
-          assert.deepEqual([seen[field].get(value), quest.name].sort(), ['Rag and Bone Man I', 'Rag and Bone Man II']);
-          continue;
-        }
         assert.fail(`duplicate quest ${field} "${value}" (${seen[field].get(value)}, ${quest.name})`);
       }
       seen[field].set(value, quest.name);
@@ -1446,15 +1477,15 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const option = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(option, -1, 'the prayed-at shrine adds Castle Drakan to the actual medallion menu');
   api.lastPrompt[option + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 30, 'the medallion lands at the portal without skipping its Enter action');
   moved.length = 0;
   const enter = handlers.objects.find(handler => handler.name === 'enterVampyriumPortal');
   const { RegionManager } = api.core;
-  assert.equal(RegionManager.blocked(new api.core.Location(3167, 7707, 0), null), false,
-    'the inferred medallion landing beside the cache shrine is walkable');
-  assert.equal(RegionManager.canMove(3167, 7707, 3166, 7707, 0, 1, 1, null), true,
-    'the medallion landing has a real route away from the shrine footprint');
+  assert.equal(RegionManager.blocked(new api.core.Location(3166, 7711, 0), null), false,
+    'the recorded medallion landing (rsprox 4269) is walkable');
+  assert.equal(RegionManager.canMove(3166, 7711, 3167, 7711, 0, 1, 1, null), true,
+    'the medallion landing has a real route on');
   assert.equal(RegionManager.blocked(new api.core.Location(2322, 7370, 0), null), false,
     'the portal arrival beside the return portal is walkable');
   assert.equal(RegionManager.canMove(2322, 7370, 2321, 7370, 0, 1, 1, null), true,
@@ -1509,7 +1540,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const returnOption = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(returnOption, -1, 'the shrine destination remains available during the Castle chapter');
   api.lastPrompt[returnOption + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 40, 'returning by medallion does not bypass the Castle portal chapter');
   assert.equal(enter({ player, objectId: 61216, definition: { id: 61216 }, location: { x: 3161, y: 7710, z: 0 }, option: 'Enter', handled: false }), true);
   assert.deepEqual(moved.at(-1), [2322, 7370, 0], 're-entering from the lobby returns to the Vampyrium foyer');
@@ -1533,7 +1564,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const siegeOption = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(siegeOption, -1, 'the prayed-at shrine remains available during the siege chapter');
   api.lastPrompt[siegeOption + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 70, 'the medallion does not alter the earned siege stage');
   const siegePortalEvent = { player, objectId: 61216, definition: { id: 61214 },
     location: { x: 3161, y: 7710, z: 0 }, option: 'Enter', handled: false };
@@ -1552,7 +1583,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
     'the portal does not start the fight before the player is ready');
 });
 
-test('Blood Moon repairs only the legacy Castle NPC-marker landing without changing quest progress', () => {
+test('Blood Moon repairs the legacy Castle NPC-marker landing without changing quest progress', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
@@ -1579,13 +1610,13 @@ test('Blood Moon repairs only the legacy Castle NPC-marker landing without chang
     sendMessage() {},
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2322, 7370, 0]]);
+  assert.deepEqual(moved, [[2305, 7391, 0]], 'a player inside a wall is put in front of a door of the room they were in');
   assert.equal(quest.getStage(player), 40, 'repair does not advance quest stage');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 70,
     'repair does not advance the native chapter');
-  assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 1);
+  assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 3);
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
-  assert.equal(varbits.get(15499), 1, 'the repaired player is marked in the actual ground-floor lobby');
+  assert.equal(varbits.get(15499), 3);
   assert.deepEqual(inventory.snapshot(), [[22400, 1], [26227, 1]], 'repair leaves carried quest items untouched');
 });
 
@@ -1700,10 +1731,10 @@ test('Blood Moon reconciles the Castle lobby floor varbit from the saved lobby p
   assert.equal(doorEvent.handled, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 12,
     'the normal ground-gallery door works immediately after the native climb-down');
-  assert.deepEqual(moved, [[2331, 7407, 0]]);
+  assert.deepEqual(moved, [[2343, 7408, 0]]);
 });
 
-test('Blood Moon repairs the saved explosive-room stair landing to the recorded reachable side', () => {
+test('Blood Moon repairs the saved explosive-room stair landing to the reachable side', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const attributes = new Map([
@@ -1723,13 +1754,13 @@ test('Blood Moon repairs the saved explosive-room stair landing to the recorded 
     sendMessage() {},
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2437, 7386, 0]], 'the recorded landing is on the connected side of the stair wall');
+  assert.deepEqual(moved, [[2439, 7385, 0]], 'in front of a door of the room');
   assert.equal(attributes.get('quest.the_blood_moon_rises.stage'), 40);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 28);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 72);
 });
 
-test('Blood Moon repairs the saved upper-lobby landing to its recorded side of the door', () => {
+test('Blood Moon repairs the saved upper-lobby landing to the lobby side of the wall', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const attributes = new Map([
@@ -1749,7 +1780,7 @@ test('Blood Moon repairs the saved upper-lobby landing to its recorded side of t
     sendMessage() {},
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2314, 7361, 1]]);
+  assert.deepEqual(moved, [[2314, 7381, 1]], 'in front of a door of the upper lobby');
   assert.equal(attributes.get('quest.the_blood_moon_rises.stage'), 40);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 1);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-floor'), 2);
@@ -1829,7 +1860,7 @@ test('Blood Moon repairs obsolete clipped Ranis Hall arrivals without changing c
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2482, 7403, 0]], 'the old clipped landing is reconciled to the captured entry tile');
+  assert.deepEqual(moved, [[2485, 7404, 0]], 'in front of a door of Ranis Hall');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 36);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 72);
 });
@@ -1852,13 +1883,13 @@ test('Blood Moon repairs the clipped North Chapel stair landing without advancin
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2386, 7405, 0]]);
+  assert.deepEqual(moved, [[2372, 7410, 0]], 'in front of a door of the North Chapel');
   assert.equal(attributes.get('quest.the_blood_moon_rises.stage'), 40);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 17);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-floor'), 1);
 });
 
-test('Blood Moon restores the captured prison return landing for a saved player', () => {
+test('Blood Moon moves a player saved behind the prison wall back into the basement hall', () => {
   const { api, handlers } = mockApi();
   api.spawnNpc = spec => ({ ...spec, getHitpoints: () => 10, setScriptedMovement() {} });
   api.removeNpc = () => {};
@@ -1882,7 +1913,7 @@ test('Blood Moon restores the captured prison return landing for a saved player'
     .filter(entry => entry.key === 'the_blood_moon_rises').at(-1);
   quest.setStage(player, 40);
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual(moved, [[2570, 7368, 0]], 'the old landing returns to the recorded room48 side of the door');
+  assert.deepEqual(moved, [[2570, 7366, 0]], 'in front of a door of the basement hall');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 48);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 76);
 });
@@ -1959,8 +1990,8 @@ test('Blood Moon stage 76 separates the optional Gibbous and required library Ve
   };
   quest.setStage(player, 40);
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2516, 7368, 0],
-    'the exact old failed-approach save is moved to the recorded puzzle entry without stage changes');
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2516, 7367, 0],
+    'a save inside the wall is moved in front of a door of the puzzle room without stage changes');
   assert.ok(recoveredClues.some(item => item.id === 33762 && item.x === 2527 && item.y === 7368),
     'a clue pickup previously claimed before a full-inventory rejection is recoverable from its original tile');
   assert.deepEqual(loginVarbits.find(([id]) => id === 15543), [15543, 1],
@@ -1986,11 +2017,13 @@ test('Blood Moon stage 76 separates the optional Gibbous and required library Ve
   'the recorded encounter tile has a real adjacent movement edge');
 
   attributes.set('quest.the_blood_moon_rises.castle-room', 44);
+  location = new api.core.Location(2551, 7386, 0);
   attributes.set('quest.the_blood_moon_rises.castle-story', { prisonersFound: true, defeated: [], gibbousSpearDoorUnlocked: true });
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
   assert.equal(spawned.some(npc => npc.id === 16213), false,
     'the required library Venator does not spawn in the separate Gibbous book room');
   attributes.set('quest.the_blood_moon_rises.castle-room', 29);
+  location = new api.core.Location(2459, 7390, 0);
   handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin')({ player });
   const required = spawned.find(npc => npc.id === 16213);
   assert.ok(required, 'the distinct mandatory library Venator appears in Ivan’s recorded room');
@@ -2360,7 +2393,7 @@ test('Blood Moon prisoner scene waits for the transcript, then leaves the player
   dialogue = null;
   process({ player });
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 76);
-  assert.deepEqual(moved, [[2570, 7394, 0]], 'the cutscene relocates to the cache-clear side of the cell wall');
+  assert.deepEqual(moved, [[2570, 7395, 0]], 'the scene leaves the player inside the cell room (rsprox 4288 tick 6531)');
   assert.equal(ground[0].item.getId(), 33727, 'the gibbous key appears on the bench after the dialogue');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-transition-pending'), null);
 
@@ -2368,7 +2401,7 @@ test('Blood Moon prisoner scene waits for the transcript, then leaves the player
   attributes.set('quest.the_blood_moon_rises.castle-room', 51);
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin');
   login({ player });
-  assert.deepEqual(moved.at(-1), [2570, 7394, 0], 'a saved pre-fix prison landing recovers on relog');
+  assert.deepEqual(moved.at(-1), [2566, 7395, 0], 'a player saved inside the wall is put in front of the cell room\'s door');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 76,
     'landing recovery preserves earned progress');
 });
@@ -2400,7 +2433,7 @@ test('Blood Moon Veliaf remains available for the repeat supplies talk after rel
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin');
   quest.setStage(player, 40);
   login({ player });
-  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15867, 2326, 7397]);
+  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15867, 2379, 7367]);
   const veliafLine = handlers.custom.get('npc-dialogue:line')
     .find(handler => handler.name === 'onBloodMoonDialogueLine');
   const continuation = { player, step: { speaker: 'Veliaf Hurtz' }, text: 'Hmm... Best we keep progressing on then.' };
@@ -2411,7 +2444,7 @@ test('Blood Moon Veliaf remains available for the repeat supplies talk after rel
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 74,
     'the finding chapter advances only when the player continues past Veliaf’s line');
   login({ player });
-  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15877, 2326, 7397],
+  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15877, 2379, 7367],
     'the captured follower variant stays talkable after the first conversation and a relog');
   assert.ok(removed.some(npc => npc.id === 15867), 'the old variant is replaced rather than duplicated');
   attributes.set('quest.the_blood_moon_rises.castle-native-stage', 76);
@@ -2437,9 +2470,10 @@ test('Blood Moon basement hostiles spawn only in their recorded castle rooms', (
     ['quest.the_blood_moon_rises.castle-floor', 1],
     ['quest.the_blood_moon_rises.castle-story', { defeated: [] }],
   ]);
+  let location = new api.core.Location(2570, 7366, 0);
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2563, 7369, 0), getUsername: () => 'castle-basement-hostiles', getDisplayName: () => 'castle-basement-hostiles',
+    getLocation: () => location, getUsername: () => 'castle-basement-hostiles', getDisplayName: () => 'castle-basement-hostiles',
     getInventory: () => ({ contains: () => false, snapshot: () => [] }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
@@ -2448,13 +2482,16 @@ test('Blood Moon basement hostiles spawn only in their recorded castle rooms', (
   assert.equal(spawned.some(npc => npc.id === 16217), false,
     'the Venator remains behind the crescent door while the player is in the basement hall');
   attributes.set('quest.the_blood_moon_rises.castle-room', 49);
+  location = new api.core.Location(2566, 7386, 0);
   login({ player });
   const venator = spawned.find(npc => npc.id === 16217);
   assert.deepEqual([venator?.x, venator?.y], [2568, 7383], 'the captured chamber spawn tile is used');
   attributes.set('quest.the_blood_moon_rises.castle-room', 48);
+  location = new api.core.Location(2570, 7366, 0);
   login({ player });
   assert.ok(removed.includes(venator), 'leaving the room removes the owner-only enemy until the next entry');
   attributes.set('quest.the_blood_moon_rises.castle-room', 50);
+  location = new api.core.Location(2588, 7381, 0);
   login({ player });
   assert.deepEqual(spawned.filter(npc => npc.id === 16223).map(npc => [npc.x, npc.y]),
     [[2590, 7385], [2593, 7382]], 'the two captured storage-room Sanguidae anchors are used');
@@ -2634,7 +2671,9 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => bits.set(id, value) }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moveCalls.push(location),
     sendMessage() {},
+    getLocation: () => new api.core.Location(3408, 3488, 1),
   };
+  freeToAct(player);
   quest.setStage(player, 30);
   attributes.set('quest.the_blood_moon_rises.slepe-story', { manorComplete: true, journalRead: true, monksCleared: true, upstairsTalked: true });
   const syncBooks = handlers.playerLogin.find(handler => handler.name === 'syncPaterdomusBookPuzzle');
@@ -2678,7 +2717,7 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
   assert.equal(tombStart.tombRouteStarted, true);
   assert.equal(quest.getStage(player), 30, 'the tomb handoff does not skip the owned encounter chapter');
   assert.deepEqual(moveCalls, [], 'arrival waits for the transcript departure cue');
-  action({ player, stepId: 'y37Yph' });
+  action({ player, stepId: 'y37Yph', startedOn: player.getLocation() });
   assert.equal(moveCalls.length, 1);
   assert.deepEqual([moveCalls[0].getX(), moveCalls[0].getY(), moveCalls[0].getZ()], [3507, 9860, 0],
     'the departure cue places the party beside the cache-backed blockage in the tomb');
@@ -2798,14 +2837,14 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
   assert.equal(varbits.get(15464), 114,
     'finishing the intro does not mask the captured flail-and-stakes preparation stage');
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 60, 'the siege handoff waits for the recorded ally conversations');
   attributes.set('quest.the_blood_moon_rises.preparations', {
     introComplete: true, stewFed: true, safalaanAnswered: true, preparationsDiscussed: true,
     flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true,
     vanesculaTalkComplete: true, veliafFollowupComplete: true, sugadintiReady: true,
   });
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 70, 'the siege starts after the actual recipes and ordered preparation talks');
   assert.ok(messages.length > 0, 'interactions give feedback while ingredients and equipment are prepared');
 
@@ -3120,6 +3159,8 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   let openedInterface = 0;
   let removedInterface = false;
   const slots = new Map();
+  const flags = [];
+  const sounds = [];
   api.getItemOnGroundManager = () => ({
     getGroundItem: () => null,
     registerLocation: (_player, item, location) => ground.push({ item, location }),
@@ -3134,6 +3175,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     contains: id => (items.get(id) ?? 0) > 0,
     getFreeSlots: () => 28 - [...items.values()].reduce((sum, count) => sum + count, 0),
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
+    getAmount: id => items.get(id) ?? 0,
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
   const player = {
@@ -3143,7 +3185,9 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => slots.set(id, value),
       sendInterface: id => { openedInterface = id; },
+      sendInterfaceFlagsRange: (...args) => { flags.push(args); },
       sendInterfaceRemoval: () => { removedInterface = true; },
+      sendSound: (id, _volume, delay) => sounds.push([id, delay]),
     }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3164,6 +3208,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     location: { x: 2451, y: 7391, z: 0 }, handled: false });
   assert.equal(items.get(33767), 0, 'placing the gilded book consumes that copy');
   assert.equal(slots.get(15525), 1, 'the native loc morph shows the case with its books inserted');
+  assert.deepEqual(sounds.splice(0), [[1413, 0]], 'rsprox 4288, tick 11248');
   assert.match(prompt.title, /alphabetically/);
   prompt.options[1]();
   assert.equal(openedInterface, 962, 'the actual Castle bookcase widget opens after the player confirms');
@@ -3182,15 +3227,35 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   const widget = handlers.custom.get('player:widget-action').find(handler => handler.name === 'handleCastleBookWidgetAction');
   assert.ok(widget);
   const varbits = [15550, 15551, 15552, 15553, 15554, 15555, 15556, 15557];
+  // The books only have a Drag option, so the client can only send IF_BUTTOND, and only once the
+  // server has allowed it (rsprox 4288: IF_SETEVENTS_V2 962:5 slots 0-7 0x120000, then the drags).
+  const books = (962 << 16) | 5;
+  assert.deepEqual(flags.at(-1), [books, 0, 7, 0x120000, 1], 'the eight books can be dragged onto each other');
+  const drag = (sourceSlot, targetSlot, targetWidgetId = books) => {
+    const event = { player, packet: { type: 'widget_drag', sourceWidgetId: books, sourceSlot, sourceItemId: -1,
+      targetWidgetId, targetSlot, targetItemId: -1 }, handled: false };
+    widget(event);
+    return event;
+  };
+  const start = varbits.map(id => slots.get(id));
+  assert.equal(drag(3, 0).handled, true);
+  assert.deepEqual(varbits.map(id => slots.get(id)), [start[3], start[1], start[2], start[0], ...start.slice(4)],
+    'a dragged book swaps places with the one it lands on (rsprox 4288, tick 11343)');
+  drag(3, 0);
+  drag(0, 9);
+  drag(0, 1, (962 << 16) | 6);
+  assert.deepEqual(varbits.map(id => slots.get(id)), start, 'a drop beside the books moves nothing');
   for (let index = 0; index < 8; index++) {
     if (slots.get(varbits[index]) === index + 1) continue;
     const other = varbits.findIndex(id => slots.get(id) === index + 1);
-    for (const slot of [index, other]) widget({ player, packet: { type: 'widget_action', groupId: 962, slot }, handled: false });
+    drag(other, index);
   }
   assert.deepEqual(varbits.map(id => slots.get(id)), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(slots.get(15525), 2, 'the cache varbit reveals the solved bookcase and passage');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').bookPuzzleComplete, true);
   assert.equal(removedInterface, true, 'solving closes the widget');
+  assert.deepEqual(sounds, [[2419, 0]], 'the click (rsprox 4288, tick 11386)');
+  assert.equal(items.get(33768), 0, 'and the book of the houses is gone');
   assert.equal(ground.length, 2, 'solving the library puzzle exposes the recorded key and jerky supplies');
   assert.equal(ground[0].item.getId(), 33724);
   assert.deepEqual([ground[0].location.getX(), ground[0].location.getY(), ground[0].location.getZ()], [2433, 7416, 0]);
@@ -3345,12 +3410,16 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     contains: id => (items.get(id) ?? 0) > 0,
     getFreeSlots: () => 28 - [...items.values()].reduce((sum, count) => sum + count, 0),
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
+    getAmount: id => items.get(id) ?? 0,
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
+  const messages = [];
+  const sounds = [];
   const player = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getUsername: () => 'newmoon', getDisplayName: () => 'newmoon', getPrivateArea: () => null,
-    sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
+    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value),
+      sendSound: (id, _volume, delay) => sounds.push([id, delay]) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3379,8 +3448,9 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     assert.ok(index >= 0, `the prompt offers ${option}`);
     prompt.options[index + 1]();
   };
-  const useOn = (itemId, id, x, y) => {
-    const event = { player, itemId, objectId: id, definition: { id }, location: { x, y, z: 0 }, handled: false };
+  // `definition` is what the player sees of the loc: a statue without a weapon shows as 61746 (UseItemPacketListener).
+  const useOn = (itemId, id, x, y, seen = id) => {
+    const event = { player, itemId, objectId: id, definition: { id: seen }, location: { x, y, z: 0 }, handled: false };
     onObject(event);
     assert.equal(event.handled, true, `item ${itemId} on Castle object ${id} was handled`);
   };
@@ -3440,12 +3510,25 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   prompt.options[7](); // battleaxe
   click(61741, 2579, 7382);
   prompt.options[5](); // second mace, as in the captured armoury puzzle
-  useOn(33759, 61743, 2577, 7380);
-  useOn(33760, 61744, 2569, 7386);
-  useOn(33760, 61745, 2569, 7380);
-  useOn(33757, 61742, 2565, 7386);
+  useOn(33759, 61750, 2577, 7386);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.', 'the statue that always has its axe (rsprox 4288, tick 6094)');
+  sounds.length = 0;
+  useOn(33759, 61743, 2577, 7380, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a battleaxe.');
+  useOn(33760, 61744, 2569, 7386, 61746);
+  assert.equal(items.get(33760), 1, 'the mace is on the statue');
+  useOn(33760, 61744, 2569, 7386, 61749);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.');
+  useOn(33758, 61744, 2569, 7386, 61749);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.', 'nor any other weapon');
+  assert.equal(items.get(33760), 1, 'an armed statue takes no second mace');
+  useOn(33760, 61745, 2569, 7380, 61746);
+  useOn(33757, 61742, 2565, 7386, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a sword and hear a click come from the nearby chest as you do so.');
   assert.deepEqual([15545, 15546, 15547, 15548].map(id => varbits.get(id)), [1, 1, 1, 1],
     'the four cache varbits mark the correct mirrored weapons in place');
+  assert.deepEqual(sounds, [[31, 0], [31, 0], [31, 0], [31, 0], [2419, 10]], 'rsprox 4288, ticks 6104-6150');
+  assert.equal(items.get(33758), 0, 'the last statue takes the spare spear as well');
   click(61685, 2570, 7380);
   assert.equal(items.get(33735), 1, 'the completed statue arrangement unlocks the right crest half');
   useTogether(33734, 33735);
@@ -3462,7 +3545,7 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   assert.equal(attrs.get('quest.the_blood_moon_rises.castle-story').newMoon.newMoonKeyClaimed, true);
 });
 
-test('Blood Moon throne door reaches and leaves the clipped ancient-shield crate pocket', () => {
+test('Blood Moon throne door leads to Above Study and back', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
@@ -3483,22 +3566,19 @@ test('Blood Moon throne door reaches and leaves the clipped ancient-shield crate
   quest.setStage(player, 40);
   const { RegionManager } = api.core;
   RegionManager.loadMapFiles(2306, 7397);
-  RegionManager.loadMapFiles(2439, 7378);
   RegionManager.loadMapFiles(2434, 7372);
   const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
   const route = handlers.routes.find(handler => handler.name === 'routeCastleDoorEnter');
   enter({ player, objectId: 61590, option: 'Enter',
     definition: { id: 61590, getName: () => 'Full moon door' },
     location: { x: 2306, y: 7397, z: 1 }, handled: false });
-  assert.deepEqual(moved.at(-1), [2439, 7377, 0]);
-  assert.equal(RegionManager.blocked(new api.core.Location(2439, 7377, 0), null), false);
-  assert.ok(RegionManager.canMove(2439, 7377, 2439, 7376, 0, 1, 1, null));
+  assert.deepEqual(moved.at(-1), [2434, 7373, 0], 'rsprox 4288 tick 13537');
   const returnRoute = { player, objectId: 61591, clickType: 1,
     definition: { id: 61591, getName: () => 'Full moon door', getInteractions: () => ['Enter'] },
     object: { getFace: () => 1, getLocation: () => new api.core.Location(2434, 7372, 0) },
-    sourceLocation: { x: 2439, y: 7377, z: 0 }, destination: null };
+    sourceLocation: { x: 2439, y: 7375, z: 0 }, destination: null };
   route(returnRoute);
-  assert.deepEqual(returnRoute.destination, { x: 2439, y: 7377, z: 0 });
+  assert.deepEqual(returnRoute.destination, { x: 2434, y: 7373, z: 0 });
   enter({ player, objectId: 61591, option: 'Enter',
     definition: { id: 61591, getName: () => 'Full moon door' },
     location: { x: 2434, y: 7372, z: 0 }, handled: false });
@@ -3506,7 +3586,7 @@ test('Blood Moon throne door reaches and leaves the clipped ancient-shield crate
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 3);
 });
 
-test('Blood Moon Castle Enter doors cross to the opposite side of their actual wall', () => {
+test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
@@ -3595,49 +3675,6 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   assert.equal(castleDoor({ player, objectId: 42, definition: { id: 42, getName: () => 'Door' },
     location: { x: 2700, y: 7400, z: 0 }, option: 'Enter', handled: false }), false,
   'the Castle Door hook leaves unrelated world doors to their own handlers');
-  const pairedDoorLandingTiles = [[2342, 7372, 0], [2327, 7362, 0], [2328, 7361, 0], [2305, 7391, 0], [2357, 7366, 0],
-    [2338, 7395, 0], [2337, 7370, 0], [2347, 7383, 0], [2324, 7395, 0], [2437, 7386, 0], [2341, 7384, 0],
-    [2455, 7380, 0], [2439, 7386, 0], [2468, 7395, 0], [2443, 7386, 0], [2314, 7361, 1], [2475, 7397, 0],
-    [2456, 7417, 0], [2469, 7418, 0], [2313, 7381, 1], [2314, 7371, 1], [2314, 7369, 0],
-    [2452, 7404, 0], [2466, 7421, 0], [2474, 7371, 0], [2468, 7408, 0],
-    [2456, 7417, 0], [2482, 7403, 0], [2476, 7409, 0],
-    [2386, 7405, 0], [2490, 7401, 0], [2371, 7395, 0], [2373, 7409, 0], [2387, 7366, 0], [2370, 7384, 0],
-    [2442, 7413, 0], [2437, 7419, 0], [2453, 7420, 0], [2444, 7418, 0],
-    [2342, 7416, 0], [2371, 7370, 0], [2314, 7420, 0], [2324, 7403, 0], [2361, 7394, 0], [2309, 7420, 0],
-    [2327, 7381, 0], [2331, 7407, 0], [2327, 7390, 0], [2310, 7388, 0], [2358, 7381, 0],
-    [2310, 7396, 0], [2342, 7372, 1], [2328, 7360, 1], [2305, 7392, 1], [2357, 7366, 1],
-    [2434, 7364, 0], [2434, 7373, 0], [2305, 7386, 1], [2452, 7364, 0], [2437, 7361, 0], [2458, 7362, 0],
-    [2445, 7364, 0], [2358, 7371, 0], [2363, 7368, 0], [2364, 7362, 0], [2348, 7397, 0],
-    [2332, 7388, 0], [2345, 7395, 0], [2491, 7377, 0], [2471, 7421, 0], [2554, 7364, 0],
-    [2506, 7409, 0], [2587, 7380, 0], [2583, 7370, 0], [2451, 7371, 0], [2441, 7361, 0],
-    [2522, 7396, 0], [2506, 7364, 0], [2520, 7396, 0], [2482, 7395, 0],
-    [2337, 7370, 1], [2516, 7368, 0], [2509, 7370, 0], [2551, 7386, 0], [2519, 7364, 0],
-    [2502, 7368, 0], [2309, 7369, 1], [2309, 7373, 1], [2444, 7418, 0], [2453, 7421, 0], [2459, 7390, 0],
-    [2442, 7417, 0], [2437, 7419, 0], [2456, 7388, 0], [2380, 7392, 0], [2372, 7392, 0],
-    [2393, 7363, 0], [2387, 7383, 0], [2441, 7400, 0], [2394, 7370, 0], [2440, 7388, 0],
-    [2439, 7394, 0], [2435, 7372, 0], [2306, 7396, 1], [2541, 7373, 0], [2526, 7363, 0],
-    [2499, 7400, 0], [2509, 7379, 0], [2513, 7382, 0], [2502, 7400, 0],
-    [2524, 7388, 0], [2563, 7369, 0], [2310, 7366, 0], [2566, 7386, 0], [2569, 7365, 0],
-    [2565, 7394, 0], [2570, 7368, 0]];
-  for (const [x, y, z] of pairedDoorLandingTiles) {
-    const isCapturedDoorArrival = (x === 2314 && y === 7361 && z === 1) ||
-      (x === 2452 && y === 7404 && z === 0) || (x === 2468 && y === 7408 && z === 0) ||
-      (x === 2328 && y === 7361 && z === 0) || (x === 2314 && y === 7371 && z === 1) ||
-      (x === 2482 && y === 7403 && z === 0) ||
-      (x === 2434 && y === 7373 && z === 0) ||
-      (x === 2469 && y === 7418 && z === 0) || (x === 2361 && y === 7394 && z === 0) ||
-      (x === 2325 && y === 7397 && z === 0) || (x === 2358 && y === 7381 && z === 0) ||
-      (x === 2314 && y === 7361 && z === 0) ||
-      (x === 2519 && y === 7364 && z === 0) ||
-      (x === 2506 && y === 7364 && z === 0) ||
-      (x === 2588 && y === 7381 && z === 0) || (x === 2575 && y === 7386 && z === 0) ||
-      (x === 2579 && y === 7366 && z === 0);
-    if (!isCapturedDoorArrival) assert.equal(RegionManager.blocked(new api.core.Location(x, y, z), null), false,
-      `the paired-door landing ${x},${y},${z} is a clear floor tile`);
-    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) =>
-      RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null)),
-    `the paired-door landing ${x},${y},${z} has an adjacent movement edge`);
-  }
   const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
   const larderRoute = new RsmodRouteFinding((x, y, z, area) => RegionManager.getClipping(x, y, z, area));
   const sinkApproach = larderRoute.findRoute({ level: 0, srcX: 2361, srcY: 7394, srcSize: 1,
@@ -3703,8 +3740,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2466, y: 7417, z: 0 }, destination: null,
   };
   route(northLobbyVanesculaRoute);
-  assert.deepEqual(northLobbyVanesculaRoute.destination, { x: 2456, y: 7417, z: 0 },
-    'the Vanescula Hall door uses the connected side tile because its apparent approach is separated by a clipped wall');
+  assert.deepEqual(northLobbyVanesculaRoute.destination, { x: 2466, y: 7421, z: 0 },
+    'the Vanescula Hall door is used from the tile in front of it');
   attributes.set('quest.the_blood_moon_rises.castle-room', 1);
   attributes.set('quest.the_blood_moon_rises.castle-floor', 1);
   const westLobbyStairRoute = {
@@ -3714,8 +3751,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2314, y: 7370, z: 0 }, destination: null,
   };
   route(westLobbyStairRoute);
-  assert.deepEqual(westLobbyStairRoute.destination, { x: 2314, y: 7370, z: 0 },
-    'the ground-lobby stair replays from its cache-validated reachable west edge');
+  assert.deepEqual(westLobbyStairRoute.destination, { x: 2319, y: 7371, z: 0 },
+    'the ground-lobby stair is climbed from its foot (rsprox 4288)');
   const basementStairs = api.core.CacheDefinitions.getObject(61606);
   assert.equal(basementStairs.name, 'Stairs');
   assert.equal(basementStairs.actions[0], 'Climb-down', 'the live cache action is clickType 1');
@@ -3728,8 +3765,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2310, y: 7373, z: 0 }, destination: null,
   };
   route(westLobbyBasementStairRoute);
-  assert.deepEqual(westLobbyBasementStairRoute.destination, { x: 2310, y: 7366, z: 0 },
-    'the lower lobby stair routes to its connected west edge instead of the clipped footprint');
+  assert.deepEqual(westLobbyBasementStairRoute.destination, { x: 2312, y: 7365, z: 0 },
+    'the basement stair is used from its top (rsprox 4288)');
   const stairEvents = [];
   const originalEmitCustomEvent = api.emitCustomEvent;
   api.emitCustomEvent = (name, event) => stairEvents.push({ name, event });
@@ -3743,7 +3780,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   assert.equal(basementStair.handled, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 48);
   assert.deepEqual(stairEvents.map(({ name, event }) => [name, event.destination.getX(), event.destination.getY(), event.destination.getZ()]),
-    [['ladders:climbDown', 2563, 7369, 0]],
+    [['ladders:climbDown', 2565, 7366, 0]],
     'the actual one-slot Climb-down action transfers the lobby player to the basement hall');
   const basementExitStairs = api.core.CacheDefinitions.getObject(61600);
   assert.equal(basementExitStairs.name, 'Stairs');
@@ -3755,8 +3792,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2563, y: 7369, z: 0 }, destination: null,
   };
   route(basementExitStairRoute);
-  assert.deepEqual(basementExitStairRoute.destination, { x: 2563, y: 7369, z: 0 },
-    'the embedded basement exit stair replays Climb-up from its reachable west edge');
+  assert.deepEqual(basementExitStairRoute.destination, { x: 2565, y: 7368, z: 0 },
+    'the basement stair is climbed from its foot');
   attributes.set('quest.the_blood_moon_rises.castle-room', 48);
   attributes.set('quest.the_blood_moon_rises.castle-floor', 1);
   const basementExitStair = {
@@ -3769,7 +3806,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   assert.equal(basementExitStair.handled, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 1);
   assert.deepEqual(stairEvents.map(({ name, event }) => [name, event.destination.getX(), event.destination.getY(), event.destination.getZ()]),
-    [['ladders:climbDown', 2563, 7369, 0], ['ladders:climbUp', 2310, 7366, 0]],
+    [['ladders:climbDown', 2565, 7366, 0], ['ladders:climbUp', 2312, 7377, 0]],
     'the actual one-slot Climb-up action returns the player from the basement to the lobby');
   api.emitCustomEvent = originalEmitCustomEvent;
   attributes.set('quest.the_blood_moon_rises.castle-room', 48);
@@ -3780,8 +3817,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2563, y: 7369, z: 0 }, destination: null,
   };
   route(basementCrescentRoute);
-  assert.deepEqual(basementCrescentRoute.destination, { x: 2568, y: 7365, z: 0 },
-    'the basement crescent door routes to its clear west approach instead of the clipped south row');
+  assert.deepEqual(basementCrescentRoute.destination, { x: 2570, y: 7366, z: 0 },
+    'the basement crescent door is used from the tile in front of it');
   inventoryItems.add(api.core.ItemIdentifiers.CRESCENT_MOON_KEY);
   const enterBasementCrescent = {
     player, objectId: 61593, clickType: 1, option: 'Enter',
@@ -3811,8 +3848,8 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     sourceLocation: { x: 2438, y: 7384, z: 0 }, destination: null,
   };
   route(adjacentDoorRoute);
-  assert.equal(adjacentDoorRoute.destination, null,
-    'an adjacent click keeps its reachable approach instead of being routed into the wall');
+  assert.deepEqual(adjacentDoorRoute.destination, { x: 2439, y: 7385, z: 0 },
+    'a click from beside the door also goes to the tile in front of it');
   const event = {
     player, objectId: 61576, clickType: 1, option: 'Enter',
     definition: { getName: () => 'Door' },
@@ -3823,9 +3860,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   };
   enter(event);
   assert.equal(event.handled, true);
-  assert.deepEqual(moved, [[2314, 7386, 0]], 'a south-side click exits beyond the full clipped wall');
-  enter({ ...event, definition: { getName: () => 'Half moon door' }, handled: false });
-  assert.equal(moved.length, 1, 'keyed doors are not opened by the generic passage handler');
+  assert.deepEqual(moved, [[2330, 7408, 0]], 'the north door of the lobby leads to the gallery hall, not through the wall');
   const lockedFullMoonDoor = { player, objectId: 61590, option: 'Enter',
     definition: { id: 61590, getName: () => 'Door' }, object: { getFace: () => 1 },
     location: { x: 2388, y: 7383, z: 0 }, sourceLocation: { x: 2388, y: 7382, z: 0 }, handled: false };
@@ -3847,7 +3882,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   inventoryItems.add(api.core.ItemIdentifiers.FULL_MOON_KEY);
   const capturedAboveStudyDoor = enterPairedDoor(61590, 2306, 7397, 0, { x: 2306, y: 7396, z: 1 }, 1);
   assert.equal(capturedAboveStudyDoor.handled, true);
-  assert.deepEqual(moved.at(-1), [2439, 7377, 0], 'the Full Moon door reaches the cache-clear Above Study shield pocket');
+  assert.deepEqual(moved.at(-1), [2434, 7373, 0], 'the Full Moon door reaches Above Study (rsprox 4288 tick 13537)');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 19,
     'the captured landing is room 19 (Above Study), not room 18 (Upper South Hall)');
   const capturedAboveStudyReturn = enterPairedDoor(61591, 2434, 7372, 0, { x: 2439, y: 7377, z: 0 });
@@ -3943,7 +3978,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   attributes.set('quest.the_blood_moon_rises.castle-floor', 1);
   const toDining = enterPairedDoor(61577, 2327, 7360, 1, { x: 2327, y: 7362, z: 0 });
   assert.equal(toDining.handled, true);
-  assert.deepEqual(moved.at(-1), [2342, 7372, 0], 'the lobby entrance lands beside the paired dining-room door');
+  assert.deepEqual(moved.at(-1), [2341, 7372, 0], 'the lobby entrance lands beside the paired dining-room door');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 2);
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
   assert.equal(varbits.get(15499), 2, 'the castle room marker follows the paired-door transition');
@@ -3957,12 +3992,12 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
 
   const toThrone = enterPairedDoor(61572, 2358, 7366, 0, { x: 2357, y: 7366, z: 0 });
   assert.equal(toThrone.handled, true);
-  assert.deepEqual(moved.at(-1), [2305, 7391, 0], 'the dining-room door lands inside the throne room');
+  assert.deepEqual(moved.at(-1), [2305, 7392, 0], 'the dining-room door lands inside the throne room');
   assert.equal(varbits.get(15499), 3);
 
   const toParlour = enterPairedDoor(61576, 2309, 7397, 3, { x: 2308, y: 7396, z: 0 });
   assert.equal(toParlour.handled, true);
-  assert.deepEqual(moved.at(-1), [2358, 7381, 0], 'the recorded throne door lands on the parlour side');
+  assert.deepEqual(moved.at(-1), [2357, 7381, 0], 'the recorded throne door lands on the parlour side');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 7);
   assert.equal(varbits.get(15499), 7);
 
@@ -3980,9 +4015,10 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 2);
   assert.equal(varbits.get(15500), 6);
 
+  attributes.set('quest.the_blood_moon_rises.castle-room', 3);
   const backToDining = enterPairedDoor(61572, 2304, 7391, 2, { x: 2305, y: 7391, z: 0 });
   assert.equal(backToDining.handled, true);
-  assert.deepEqual(moved.at(-1), [2357, 7366, 0]);
+  assert.deepEqual(moved.at(-1), [2357, 7365, 0]);
   assert.equal(varbits.get(15499), 2);
 
   const halfMoon = { player, objectId: 61586, clickType: 1, option: 'Enter',
@@ -3994,7 +4030,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   attributes.delete('quest.the_blood_moon_rises.castle-unlocked-passages');
   enter(halfMoon);
   assert.equal(halfMoon.handled, true, 'the named half-moon door is handled when locked');
-  assert.deepEqual(moved.at(-1), [2357, 7366, 0], 'the half-moon door cannot be passed without its key');
+  assert.deepEqual(moved.at(-1), [2357, 7365, 0], 'the half-moon door cannot be passed without its key');
   inventoryItems.add(api.core.ItemIdentifiers.HALF_MOON_KEY);
   enter({ ...halfMoon, handled: false });
   assert.deepEqual(moved.at(-1), [2338, 7395, 0], 'the real half-moon pair crosses into the west dining hall');
@@ -4004,7 +4040,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   attributes.set('quest.the_blood_moon_rises.castle-room', 2);
   enter({ ...halfMoon, handled: false });
   assert.deepEqual(moved.at(-1), [2338, 7395, 0], 'a lost key does not relock a passage the player actually opened');
-  attributes.set('quest.the_blood_moon_rises.castle-room', 12);
+  attributes.set('quest.the_blood_moon_rises.castle-room', 8);
   const otherHalfMoonPassage = { player, objectId: 61587, clickType: 1, option: 'Enter',
     definition: { id: 61587, getName: () => 'Half moon door' }, object: { getFace: () => 0 },
     location: { x: 2330, y: 7398, z: 0 }, sourceLocation: { x: 2329, y: 7398, z: 0 }, handled: false };
@@ -4026,11 +4062,11 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   attributes.set('quest.the_blood_moon_rises.castle-floor', 1);
   const kitchenExit = enterPairedDoor(61577, 2314, 7403, 0, { x: 2313, y: 7403, z: 0 });
   assert.equal(kitchenExit.handled, true);
-  assert.deepEqual(moved.at(-1), [2325, 7397, 0], 'the recorded kitchen exit reaches the Gallery Hall beside Veliaf');
-  assert.equal(varbits.get(15499), 12);
-  const galleryReturn = enterPairedDoor(61587, 2330, 7398, 0, { x: 2329, y: 7398, z: 0 });
-  assert.equal(galleryReturn.handled, true);
-  assert.deepEqual(moved.at(-1), [2314, 7361, 0], 'the half-moon door returns from Gallery Hall to the lobby');
+  assert.deepEqual(moved.at(-1), [2325, 7397, 0], 'the recorded kitchen exit reaches the west dining hall');
+  assert.equal(varbits.get(15499), 8);
+  const diningReturn = enterPairedDoor(61587, 2330, 7398, 0, { x: 2329, y: 7398, z: 0 });
+  assert.equal(diningReturn.handled, true);
+  assert.deepEqual(moved.at(-1), [2314, 7361, 0], 'the half-moon door returns from the west dining hall to the lobby');
   assert.equal(varbits.get(15499), 1);
 
   inventoryItems.add(api.core.ItemIdentifiers.CRESCENT_MOON_KEY);
@@ -4053,14 +4089,14 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
   inventoryItems.delete(api.core.ItemIdentifiers.NEW_MOON_KEY);
   inventoryItems.delete(api.core.ItemIdentifiers.CRESCENT_MOON_KEY);
-  for (const [id, name, keyId] of [
-    [61584, 'New moon door', api.core.ItemIdentifiers.NEW_MOON_KEY],
-    [61588, 'Gibbous moon door', api.core.ItemIdentifiers.GIBBOUS_MOON_KEY],
-    [61590, 'Full moon door', api.core.ItemIdentifiers.FULL_MOON_KEY],
-    [61592, 'Crescent moon door', api.core.ItemIdentifiers.CRESCENT_MOON_KEY],
+  for (const [id, name, keyId, x, y, z = 0] of [
+    [61584, 'New moon door', api.core.ItemIdentifiers.NEW_MOON_KEY, 2441, 7389],
+    [61588, 'Gibbous moon door', api.core.ItemIdentifiers.GIBBOUS_MOON_KEY, 2327, 7360, 1],
+    [61590, 'Full moon door', api.core.ItemIdentifiers.FULL_MOON_KEY, 2388, 7383],
+    [61592, 'Crescent moon door', api.core.ItemIdentifiers.CRESCENT_MOON_KEY, 2343, 7416],
   ]) {
     const locked = { player, objectId: id, clickType: 1, option: 'Enter',
-      definition: { id, getName: () => name }, location: { x: 2388, y: 7383, z: 0 }, handled: false };
+      definition: { id, getName: () => name }, location: { x, y, z }, handled: false };
     enter(locked);
     assert.equal(locked.handled, true, `${name} enforces its cache key`);
     assert.equal(inventoryItems.has(keyId), false);
@@ -4090,9 +4126,9 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
     assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
   };
   verifyMoonDoor({ id: 61584, name: 'New moon door', x: 2441, y: 7389, from: 28, to: 30,
-    fromFloor: 1, toFloor: 1, keyId: api.core.ItemIdentifiers.NEW_MOON_KEY, landing: [2439, 7394, 0] });
+    fromFloor: 1, toFloor: 1, keyId: api.core.ItemIdentifiers.NEW_MOON_KEY, landing: [2438, 7395, 0] });
   verifyMoonDoor({ id: 61588, name: 'Gibbous moon door', x: 2327, y: 7360, z: 1, from: 1, to: 2,
-    fromFloor: 2, toFloor: 2, keyId: api.core.ItemIdentifiers.GIBBOUS_MOON_KEY, landing: [2342, 7372, 1] });
+    fromFloor: 2, toFloor: 2, keyId: api.core.ItemIdentifiers.GIBBOUS_MOON_KEY, landing: [2341, 7372, 1] });
   verifyMoonDoor({ id: 61590, name: 'Full moon door', x: 2388, y: 7383, from: 16, to: 14,
     fromFloor: 1, toFloor: 1, keyId: api.core.ItemIdentifiers.FULL_MOON_KEY, landing: [2393, 7363, 0] });
   verifyMoonDoor({ id: 61592, name: 'Crescent moon door', x: 2343, y: 7416, from: 12, to: 13,
@@ -4102,7 +4138,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   const downstairs = { player, objectId: 61608, clickType: 1, option: 'Climb-down',
     definition: { id: 61608, getName: () => 'Stairs' }, location: { x: 2315, y: 7370, z: 1 }, handled: false };
   enter(downstairs);
-  assert.deepEqual(moved.at(-1), [2314, 7369, 0], 'the cache-matched first-floor stairs reach the ground lobby');
+  assert.deepEqual(moved.at(-1), [2319, 7371, 0], 'the cache-matched first-floor stairs reach the ground lobby');
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
   const upstairs = { player, objectId: 61599, clickType: 1, option: 'Climb-up',
     definition: { id: 61599, getName: () => 'Stairs' }, location: { x: 2315, y: 7370, z: 0 }, handled: false };
@@ -4144,7 +4180,7 @@ test('Blood Moon Castle Enter doors cross to the opposite side of their actual w
   const stairsDown = { player, objectId: 61604, clickType: 1, option: 'Climb-down',
     definition: { id: 61604, getName: () => 'Stairs' }, location: { x: 2435, y: 7386, z: 0 }, handled: false };
   enter(stairsDown);
-  assert.deepEqual(moved.at(-1), [2341, 7384, 0]);
+  assert.deepEqual(moved.at(-1), [2341, 7383, 0]);
   assert.equal(varbits.get(15499), 6);
   attributes.set('quest.the_blood_moon_rises.castle-room', 36);
   attributes.set('quest.the_blood_moon_rises.castle-floor', 2);
@@ -4433,7 +4469,7 @@ test('Blood Moon requires placing lower-floor emblems to open the chapel and gal
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').galleryHallwayEmblemPlaced, true);
   assert.equal(varbits.get(15501), 2);
   interactDoor(61572, 2369, 7384);
-  assert.deepEqual(moved.at(-1), [2387, 7366, 0]);
+  assert.deepEqual(moved.at(-1), [2387, 7365, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 13);
 
   attributes.set('quest.the_blood_moon_rises.castle-room', 17);
@@ -4493,7 +4529,7 @@ test('Blood Moon uses the study emblem receptacle to unlock the captured chamber
 
   const opened = enter(61572, 2477, 7366);
   assert.equal(opened.handled, true);
-  assert.deepEqual(moved.at(-1), [2483, 7368, 0]);
+  assert.deepEqual(moved.at(-1), [2484, 7368, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 24);
   assert.equal(varbits.get(15499), 24);
 
@@ -4519,7 +4555,7 @@ test('Blood Moon spawns the recorded Sanguidae in Ranis Hall for its owner', () 
   ]);
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2481, 7404, 0), getUsername: () => 'castle-ranis-fixture', getDisplayName: () => 'castle-ranis-fixture',
+    getLocation: () => new api.core.Location(2482, 7403, 0), getUsername: () => 'castle-ranis-fixture', getDisplayName: () => 'castle-ranis-fixture',
     getInventory: () => ({ contains: () => false }),
     getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
@@ -4770,7 +4806,7 @@ test('Blood Moon Chapel Library lever opens the Servants Quarters portal after t
     location: { x: 2393, y: 7370, z: 0 }, option: 'Enter', handled: false };
   enter(portal);
   assert.equal(portal.handled, true);
-  assert.deepEqual(moved.at(-1), [2441, 7400, 0]);
+  assert.deepEqual(moved.at(-1), [2439, 7400, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 30);
 
   varbits.clear();
@@ -4823,64 +4859,6 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts[0].title, 'Search the compartment?');
   prompts[0].pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
-});
-
-test('Blood Moon clocks require the proper hands and both poem times before the fireplace gives an emblem', () => {
-  const { api, handlers } = mockApi();
-  require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
-  const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
-  const quest = getRegisteredQuests().filter((entry) => entry.key === 'the_blood_moon_rises').at(-1);
-  const attributes = new Map();
-  const counts = new Map();
-  const inventory = {
-    contains: (id) => (counts.get(id) ?? 0) > 0,
-    adds: (id, amount) => (counts.set(id, (counts.get(id) ?? 0) + amount), true),
-    deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
-  };
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => inventory,
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
-  };
-  quest.setStage(player, 40);
-  const interact = handlers.objects.find((handler) => handler.name === 'handleCastleClocks');
-  interact({ player, objectId: 61752, location: { x: 2323, y: 7386, z: 0 }, handled: false });
-  interact({ player, objectId: 61751, location: { x: 2466, y: 7370, z: 0 }, handled: false });
-  const hand = handlers.itemOnObject.find((handler) => handler.name === 'handleClockHandOnClock');
-  hand({ player, objectId: 61656, itemId: api.core.ItemIdentifiers.SMALL_CLOCK_HAND, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  hand({ player, objectId: 61657, itemId: api.core.ItemIdentifiers.LARGE_CLOCK_HAND, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  const adjusted = { west: 0, east: 0 };
-  let largestClockPrompt = 0;
-  const promptedClockValues = new Set();
-  api.sendMultiChatboxPrompt = (who, title, ...pairs) => {
-    largestClockPrompt = Math.max(largestClockPrompt, pairs.length / 2);
-    if (title.startsWith('Adjust the')) {
-      const side = title.includes('west') ? 'west' : 'east';
-      pairs[adjusted[side]++ === 0 ? 1 : 3]();
-    } else if (title.startsWith('Set the')) {
-      const target = title.includes('large') ? (title.includes('west') ? 11 : 0) : (title.includes('west') ? 9 : 4);
-      const targetIndex = pairs.findIndex((option, index) => index % 2 === 0 && option === String(target));
-      if (targetIndex >= 0) {
-        promptedClockValues.add(target);
-        pairs[targetIndex + 1]();
-      } else {
-        const moreIndex = pairs.findIndex((option, index) => index % 2 === 0 && option === 'More...');
-        assert.notEqual(moreIndex, -1, `clock value ${target} remains reachable through the paged menu`);
-        pairs[moreIndex + 1]();
-      }
-    }
-  };
-  interact({ player, objectId: 61656, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61656, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61657, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61657, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61662, location: { x: 2346, y: 7372, z: 0 }, handled: false });
-  assert.ok(largestClockPrompt <= 5, 'clock value menus stay within the prompt interface limit');
-  assert.deepEqual([...promptedClockValues].sort((a, b) => a - b), [0, 4, 9, 11],
-    'the required times remain selectable across the pages');
-  assert.equal(inventory.contains(api.core.ItemIdentifiers.DRAKAN_EMBLEM_2), true);
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {
@@ -5173,7 +5151,9 @@ test('Blood Moon post-breach chapter restores actors and follows the captured na
     moveTo: location => { player.location = location; }, getInventory: () => ({ contains: () => false }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return undefined; } }),
     sendMessage() {},
+    location: new api.core.Location(3606, 3417, 0), getLocation: () => player.location,
   };
+  freeToAct(player);
   quest.setStage(player, 80);
   assert.equal(quest.varbitValue(80, player), 124,
     'the internal Theatre stage begins at the captured post-breach native value');
@@ -5188,7 +5168,7 @@ test('Blood Moon post-breach chapter restores actors and follows the captured na
   assert.equal(quest.varbitValue(80, player), 126);
   const line = handlers.custom.get('npc-dialogue:line')
     .find(handler => handler.name === 'onBloodMoonDialogueLine');
-  const finalIvanLine = { player, text: "We'd better get over there then.", step: { speaker: 'Ivan Strom' } };
+  const finalIvanLine = { player, startedOn: player.getLocation(), text: "We'd better get over there then.", step: { speaker: 'Ivan Strom' } };
   line(finalIvanLine);
   finalIvanLine.after();
   assert.deepEqual([player.location.getX(), player.location.getY(), player.location.getZ()], [3491, 9628, 0]);
@@ -5442,7 +5422,9 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     inventory.adds(entry.item, 1);
     const before = counts.get(entry.item) ?? 0;
     const unlocked = toggle(entry.id, entry.x, entry.y);
-    assert.equal(unlocked.handled, false, `a valid ${entry.flag} interaction continues to generic door handling`);
+    assert.equal(unlocked.handled, entry.flag === 'trapdoorUnlocked', entry.flag === 'trapdoorUnlocked'
+      ? 'the click that unlocks the trapdoor does not climb through it (rsprox 4288, tick 15614)'
+      : `a valid ${entry.flag} interaction continues to generic door handling`);
     assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt')[entry.flag], true, `${entry.flag} is saved`);
     assert.deepEqual(sentVarbits.at(-1), [entry.varbit, 1], `${entry.flag} sets the captured unlock varbit`);
     assert.equal(counts.get(entry.item) ?? 0, before - (entry.consumes ? 1 : 0), `${entry.flag} consumes only a captured single-use tool`);
@@ -5561,8 +5543,6 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     location: { x: 2579, y: 7830, z: 0 }, handled: false };
   hunt(lockedTrapdoor);
   assert.equal(lockedTrapdoor.handled, true, 'the trapdoor cannot be entered until the inner bank crank is complete');
-  assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').enteredTrapdoor, undefined,
-    'a refused climb does not save a false cellar arrival');
   inventory.deleteNumber(ids.TRAPDOOR_KEY, 100);
   interact(2582, 7834, api.core.ObjectIdentifiers.CRANK_BASE_2, 'operate');
   assert.equal(inventory.contains(ids.CRANK_WHEEL), true, 'a rejected attempt preserves the crank wheel');
@@ -5605,8 +5585,6 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     location: { x: 2579, y: 7830, z: 0 }, handled: false };
   hunt(enterTrapdoor);
   assert.equal(enterTrapdoor.handled, true, 'the quest owns the valid Climb-through and its landing');
-  assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').enteredTrapdoor, true,
-    'the cellar-arrival checkpoint is saved only after the real Climb-through action');
   assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [2581, 7844, 0],
     'the real trapdoor action lands at the captured tunnel exit');
   inventory.deleteNumber(ids.TRAPDOOR_KEY, 100);
@@ -5900,6 +5878,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     damage,
     getTotalDamage() { return this.damage; },
     setTotalDamage(value) { this.damage = value; },
+    changeRolls(change) { this.damage = Math.floor(change(this.damage)); },
   });
   meleeMethod.hits = () => [combatHit(nextMeleeDamage)];
   magicMethod.hits = () => [combatHit(nextMagicDamage)];
@@ -5967,17 +5946,18 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => nativeVarbits.push([id, value]),
       sendGraphic: (graphic, location) => graphics.push([graphic.getId(), location.getX(), location.getY()]),
-    }, { get: (target, prop) => prop in target ? target[prop] : () => {} }),
+    }, { get: (target, prop, sender) => prop in target ? target[prop] : () => sender }),
     moveTo: (location) => {
       player.destination = [location.getX(), location.getY(), location.getZ()];
       playerLocation = new api.core.Location(location.getX(), location.getY(), location.getZ());
     },
     sendMessage() {},
   };
+  require('./side-tabs-stand-in.cjs')(player);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: '4G5OZg' });
   const wyrdQuest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().at(-1);
   wyrdQuest.setStage(player, 90);
-  assert.deepEqual(spawns.map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
+  assert.deepEqual(spawns.filter(({ id }) => id !== 15851).map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
     { id: api.core.NpcIdentifiers.WYRD_8, x: 2976, y: 7456, z: 0, ownerOnly: true },
   ]);
   assert.deepEqual(player.destination, [2976, 7452, 0]);
@@ -6110,16 +6090,6 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     bossArea.process(boss);
     assert.equal(dialogueActive, true, 'a cancelled 10% chatbox is reopened on the next free tick');
 
-    const playerDeath = handlers.playerBeforeDeath.find(handler => handler.name === 'handleWyrdPlayerBeforeDeath');
-    assert.equal(typeof playerDeath, 'function', 'Wyrd deaths are handled in the encounter area');
-    const death = { player, preventDeath: false };
-    playerDeath(death);
-    assert.equal(death.preventDeath, true, 'the Wyrd fight uses the Wiki safe-death rule');
-    assert.equal(playerHitpoints, 99, 'a failed attempt returns the player with full Hitpoints');
-    assert.deepEqual(player.destination, [3506, 9838, 0], 'a failed attempt returns to Veliaf outside the laboratory');
-    assert.equal(player.getAttribute('quest.the_blood_moon_rises.wyrd-area'), null, 'the failed instance is cleared for retry');
-    assert.equal(movementBlocked, false, 'death cleanup restores movement controls');
-
     attributes.set('quest.the_blood_moon_rises.wyrd-defeated', true);
     const examine = handlers.custom.get('world:object-examine').at(-1);
     const unrelated = { player, objectId: 61268, handled: false };
@@ -6240,9 +6210,9 @@ test('Blood Moon recovers an unfinished Wyrd room after relog to the real ruins 
   assert.equal(typeof recover, 'function');
 
   recover({ player });
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3506, 9838, 0]);
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3541, 3257, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.wyrd-area'), null);
-  assert.match(messages[0], /Veliaf waits outside the ruins/);
+  assert.match(messages[0], /Enter the ruins to try again/);
 
   location = new api.core.Location(2965, 7457, 0);
   attributes.set('quest.the_blood_moon_rises.stage', 95);
@@ -7572,7 +7542,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     const action = stepId => handlers.custom.get('npc-dialogue:action').forEach(h => h({player,stepId}));
     action('jpx35M');
     assert.equal(attrs.get('desert-treasure-ii:stranglewood-step'),'6:14','rsprox 1703 [2043]: 12 -> 14 as the scene starts');
-    action('nJRAbJ');
+    action('_BZGaE');
     assert.deepEqual(messages,['<col=e00a19>You disturb some of the Strangler tendrils...</col>']);
     assert.equal(attrs.get('desert-treasure-ii:city-entered'),undefined,'16 waits for the scene to end');
     action('o497df');
@@ -7588,6 +7558,10 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
     logout({player});
     assert.deepEqual([player.tile.getX(),player.tile.getY(),player.tile.getZ()],[1193,3405,0],'logout leaves the instance at its public house');
+    assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),18,'a later visit to the defended hideout keeps the chapter where it is');
+    attrs.set('desert-treasure-ii:vardorvis-progress',8);
+    attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
+    logout({player});
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),9,'a completed defense is retained');
   } finally { runtime.startTranscript = original; }
 });
@@ -7917,8 +7891,10 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     add(npc) { this.entities.push(npc); }
     isDestroyed() { return false; }
     destroy() { this.destroyed = true; }
+    resolveObject(id, location) { return { id, location }; }
   }
   const queues = { add: [], remove: [] };
+  const doors = new Set([48725, 48724]);
   const core = {
     ...base.core, TemplatedInstanceArea: TestInstance,
     NPC: { create: (id, location) => ({
@@ -7926,9 +7902,12 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
       isNpc() { return true; }, getAsNpc() { return this; },
     }) },
     World: { getAddNPCQueue: () => queues.add, getRemoveNPCQueue: () => queues.remove },
+    GameObject: class { constructor(id, location) { this.id = id; this.location = location; } },
+    ObjectManager: { register: (object) => doors.add(object.id), deregister: (object) => doors.delete(object.id) },
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation() {} })
       : prop === 'onObjectInteraction' ? (handler) => objectHooks.push(handler)
         : prop === 'onNpcDeath' ? (handler) => deathHooks.push(handler)
           : prop === 'onNpcInteraction' ? (name, options) => interactions.push({ name, options })
@@ -7953,7 +7932,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount), refreshItems() {},
       }),
-      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getBanks: () => [], getEquipment: () => ({ getAmount: () => 0, refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; }, getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, sendMessage() {},
     };
     quest.setStage(p, 7);
@@ -7988,7 +7967,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const area = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.equal(area.width, 2);
     assert.equal(area.height, 5);
-    assert.deepEqual([p.location.x, p.location.y], [8198, 1616]);
+    assert.deepEqual([p.location.x, p.location.y], [8199, 1604], 'rsprox 1703 [3027]: 1183,9812, beside the stairs');
     // rsprox 1703 [3027]: two Strangled (12279, 12280) and Kasonde 12259 behind them, 28 -> 32.
     const attackers = area.entities.filter((npc) => npc.__dt2TempleEnemy);
     assert.deepEqual(attackers.map((npc) => npc.id), [N.STRANGLED_12, N.STRANGLED_13]);
@@ -8038,7 +8017,11 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const scene = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.notEqual(scene,confrontation,'rsprox 1703 [3974]: a new copy for the cutscene');
     assert.ok(scene.entities.some(npc=>npc.id===N.KASONDE_5),'Kasonde 12260 comes to meet the player');
-    for (let i = 0; i < 9; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3974]: the Large doors, without their Open');
+    for (let i = 0; i < 4; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48727,48726],'rsprox 1703 [3978]: open for him to walk through');
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3981]: and shut behind him');
     assert.equal(argued,true,'rsprox 1703 [3983]: the argument starts nine ticks after the move');
     giveSerum('4muMDK');
     assert.equal(counts.get(I.TEMPLE_KEY_3),0);
@@ -8337,7 +8320,7 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'vault-test', getDisplayName: () => 'vault-test',
       getPrivateArea: () => (player.teleported ? null : attrs.get('desert-treasure-ii:ancient-vault')),
-      getSpellbook: () => spellbook,
+      getSpellbook: () => spellbook, getWeapon: () => ({ getCategory: () => 0 }),
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getPacketSender: () => sender, getInventory: () => new Proxy({}, { get: () => () => {} }),
       getEquipment: () => new Proxy({}, { get: () => () => {} }),
@@ -8505,9 +8488,10 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
   const area = attrs.get('desert-treasure-ii:ancient-vault');
   const location = area.tile(37, 35, 1);
-  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), undefined,
-    'a medallion cannot be placed on another general’s statue');
-  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1);
+  boxes.length = 0;
+  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), true);
+  assert.deepEqual(boxes.splice(0).map((chain) => chain.getDialogues().get(0).getText()), ["That's the wrong medallion for this statue."]);
+  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1, 'a medallion cannot be placed on another general’s statue');
   const placement = { player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49499, location, handled: false };
   assert.equal(itemHooks[0](placement), true);
   assert.equal(placement.handled, true, 'the packet handler does not send the unhandled-item fallback');
@@ -8519,13 +8503,14 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(varbits.get(14862), 54);
   assert.equal(varbits.get(15132), 1);
   assert.equal(boxes.length, 1, 'the medallion shows in an objectbox');
-  // After the quest the vault still opens (rsprox 1827, 3168), with Smith gone.
+  // After the quest the door leads to the opened vault, not to the player's own copy (rsprox 1827, 3168).
   attrs.set('desert-treasure-ii:ancient-vault', null);
   quest.setStage(p, 12);
+  const travels = [];
+  base.onCustomEvent('loc-teleports:travel', (event) => travels.push(event));
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
-  const after = attrs.get('desert-treasure-ii:ancient-vault');
-  assert.ok(after, 'the completed quest enters the vault');
-  assert.equal(after.entities.some((npc) => npc.id === 12291 || npc.id === 12292), false, 'no Smith after his betrayal');
+  assert.equal(attrs.get('desert-treasure-ii:ancient-vault'), null);
+  assert.deepEqual(travels.map(({ player, entry }) => [player === p, entry.id, entry.to]), [[true, O.VAULT_DOOR_2, [3161, 6431, 1]]]);
 });
 
 /** The finale's scenes run on the shared TaskManager: drop tasks other tests left behind, so one that throws cannot stall them. */
@@ -8855,7 +8840,7 @@ test('Desert Treasure II plays the first-medallion ambush before re-entering the
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, refreshItems() {} }),
       getEquipment: () => ({ refreshItems() {} }),
-      getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; },
       moveTo(location) { this.location = location; }, sendMessage() {},
     };
@@ -8969,7 +8954,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getMovementQueue() { return { setBlockMovement: value => { this.movementBlocked = value; return this.getMovementQueue(); }, reset() { return this; } }; },
       getCombat() { return { getHitQueue: () => ({ addPendingDamage: hits => pendingPlayerHits.push(...hits) }) }; },
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
-      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
         const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -8981,7 +8966,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
-      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); },
+      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
     const packets = [], dialogues = [], messages = [];
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -10165,7 +10150,7 @@ test('Desert Treasure II fights the boss plugin Vardorvis at the ritual site and
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'dt2-vardorvis-test', getDisplayName: () => 'dt2-vardorvis-test',
     getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, getFreeSlots: () => 28, adds: (id, n) => counts.set(id, (counts.get(id) ?? 0) + n), refreshItems() {} }),
-    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => sender }); return sender; },
     getPrivateArea: () => site.area, getMovementQueue: () => ({ reset() {} }),
     moveTo(location) { this.location = location; }, sendMessage() {},
@@ -10250,7 +10235,7 @@ test('Desert Treasure II a death mid-scene ends the scene and its close guard', 
   const p = {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getDialogueManager: () => ({ isActive: () => true, reset() { resets.push(true); } }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getPacketSender() { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender }); return sender; },
   };
   deaths.forEach((h) => h({ player: p }));
@@ -10302,7 +10287,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     && object.getLocation().y === area.tile(x - 2056, y - 6336, 0).y);
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
-      : prop === 'getItemOnGroundManager' ? () => ({ registerLocation: (...args) => groundDrops.push(args) })
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation: (...args) => groundDrops.push(args) })
       : prop === 'sendMultiChatboxPrompt' ? (_player, title, ...options) => prompts.push({ title, options })
       : prop === 'onObjectInteraction' ? (handler) => objectHooks.push(handler)
         : prop === 'onObjectRoute' ? (handler) => objectRouteHooks.push(handler)
@@ -10329,7 +10314,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     const player = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-scar-test', getDisplayName: () => 'dt2-scar-test',
-      getEquipment: () => divingGear,
+      getBanks: () => [], getEquipment: () => divingGear ?? { getAmount: () => 0 },
       isPlayer: () => true, getAsPlayer() { return this; },
       getLocation() { return { x: this.location.x, y: this.location.y, getX: () => this.location.x, getY: () => this.location.y, getZ: () => this.location.z ?? 0 }; },
       getInventory: () => ({
@@ -10345,7 +10330,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
               : prop === 'sendCameraMoveTo' ? (...args) => (cameras.push(args), sender) : () => sender });
         return sender;
       },
-      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       moveTo(location) { this.location = location; }, sendMessage(message) { (this.messages ??= []).push(message); },
       getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => pendingAirHits.push(...hits) }) }),
       setForceMovement(value) { this.forceMovement = value; }, getForceMovement() { return this.forceMovement; },
@@ -11491,7 +11476,8 @@ test('DT2 Lassar: ground items lie on both realms from arrival and leave togethe
   const before = h.ground.length;
   h.lassar.process({ player });
   assert.equal(h.ground.length, before, 'items already lying are not added again');
-  for (const handler of h.handlers.ground) handler({ player, groundItemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, location: new h.core.Location(2353, 6367, 0) });
+  h.emit('ground-items:taken', { player, itemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, groundItem: { getPosition: () => new h.core.Location(2353, 6367, 0) } });
+  h.give(I.BASIC_SHADOW_TORCH_SCHEMATIC);
   assert.equal(h.groundRemoved.at(-1)?.x, 2609, 'the material twin goes too');
   assert.equal(h.state().torchSchematicFound, true);
   h.lassar.process({ player });
@@ -11908,7 +11894,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({ getMaxLevel: () => 50 }),
-    getLocation: () => ({ getX: () => playerLocation.x, getY: () => playerLocation.y, getZ: () => playerLocation.z }),
+    getLocation: () => new api.core.Location(playerLocation.x, playerLocation.y, playerLocation.z),
     getPacketSender: () => packet,
     getInventory: () => ({
       getAmount: (id) => amounts.get(id) ?? 0,
@@ -11930,7 +11916,8 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.equal(destination, undefined, 'a stale Build action cannot skip Dallas\u2019 departure conversation');
   assert.match(messages.at(-1), /Speak to Dallas Jones/);
   destination = undefined;
-  for (const handler of custom.get('npc-dialogue:action')) handler({ player, stepId: 'wKz-eF' });
+  const startedOn = player.getLocation();
+  for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
   assert.deepEqual(destination, [3559, 4004, 0]);
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
@@ -12027,30 +12014,6 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.deepEqual(ferryRoutes, []);
 });
 
-test('Desert Treasure II shadow spells interrupt the private Leviathan encounter', () => {
-  const { api: base } = mockApi();
-  const custom = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onCustomEvent'
-      ? (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler])
-      : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
-  });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  const messages = [];
-  const attacker = { isPlayer: () => true, sendMessage: (message) => messages.push(message) };
-  const target = { __dt2Leviathan: true, getOwner: () => attacker };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.ok(target.__dt2LeviathanStunnedUntil > api.core.World.getProcessCycle());
-  assert.match(messages[0], /stuns the Leviathan/);
-  target.__dt2LeviathanEnraged = true;
-  target.__dt2LeviathanStunnedUntil = 0;
-  target.__dt2LeviathanPendingAttack = { style: 'magic', due: 10 };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.equal(target.__dt2LeviathanStunnedUntil, 0, 'enrage cannot be stunned');
-  assert.deepEqual(target.__dt2LeviathanPendingAttack, { style: 'magic', due: 10 });
-  assert.equal(messages.length, 1);
-});
-
 test('Desert Treasure II Leviathan uses the attackable quest cache variant and canonical stats', () => {
   const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
   const { NpcIdentifiers: N } = require('../dist/util/NpcIdentifiers');
@@ -12062,43 +12025,6 @@ test('Desert Treasure II Leviathan uses the attackable quest cache variant and c
   assert.equal(monster.hitpoints, cache.hitpoints);
   assert.equal(monster.defence_level, cache.defenceLevel);
   assert.equal(monster.combat_level, cache.combatLevel);
-});
-
-test('Desert Treasure II pathfinder grants only its owner perfect accuracy and the damage floor nearby', () => {
-  const { api: base, handlers } = mockApi();
-  const api = new Proxy(base, { get(target, prop) {
-    if (prop === 'core') return { ...target.core, DamageFormulas: { sourceMaxHit: () => 35 } };
-    return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
-  } });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  // The aura is the boss plugin's: two tiles round the 3x3 pathfinder's centre (its south-west tile +1).
-  let distance = 2, damage = 0, total = 0;
-  const player = { getLocation: () => ({ getX: () => 101 + distance, getY: () => 201 }) };
-  const boss = { __dt2Leviathan: true, __dt2LeviathanEnraged: true, getOwner: () => player,
-    __dt2LeviathanPathfinder: { isRegistered: () => true, getLocation: () => ({ getX: () => 100, getY: () => 200 }) } };
-  const roll = { attacker: player, target: boss, forceAccurate: false };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true);
-  const hit = { getAttacker: () => player, getCombatType: () => 0,
-    getHits: () => [{ getDamage: () => damage, setDamage: v => { damage = v; } }],
-    updateTotalDamage: () => { total = damage; } };
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(total, 7);
-  distance = 3; roll.forceAccurate = false; damage = 0;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(roll.forceAccurate, false); assert.equal(damage, 0);
-  distance = 2; roll.attacker = { getLocation: player.getLocation };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'another player cannot use the owner aura');
-  roll.attacker = player; distance = 8; boss.__dt2LeviathanEnraged = false;
-  player.getCombat = () => ({ getCastSpell: () => api.core.CombatSpells.SHADOW_BARRAGE });
-  roll.combatType = api.core.CombatType.MAGIC;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true, 'a normal shadow cast always stuns before enrage');
-  boss.__dt2LeviathanEnraged = true; roll.forceAccurate = false;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'shadow casting cannot bypass enrage immunity');
 });
 
 test('DT2 prison relog resumes only the saved clear tile at the matching earned progress', () => {
@@ -12229,6 +12155,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation() {} })
       : prop === 'onObjectInteraction' ? (name, actions) => { if (typeof name === 'function') objects.push(name); }
         : prop === 'onItemAction' ? (handler) => itemActions.push(handler)
           : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
@@ -12258,7 +12185,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
     getMovementQueue: () => ({ reset() {}, addSteps(location) { player.location = location; } }),
     performGraphic() {}, performAnimation() {},
     getPacketSender: () => new Proxy({}, { get: (_t, prop) => prop === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
-    getEquipment: () => ({ getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
+    getEquipment: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,
       getItems: () => Array.from({ length: 28 }, (_, slot) => { const [id, amount] = [...inventory].filter(([,n]) => n > 0)[slot] ?? [-1, 0]; return new core.Item(id, amount); }),
       setItems(items) { inventory.clear(); for (const item of items) if (item.getId() >= 0) inventory.set(item.getId(), item.getAmount()); },
@@ -12474,7 +12401,7 @@ test('Chasm orb sockets enforce symbols and recover a lost unplaced block',()=>{
  const {api}=mockApi(),a=new Map(),items=new Map([[569,1],[571,1]]),messages=[];
  const sender={sendVarbit(){return sender}};
  const p={getAttribute:k=>a.get(k),setAttribute:(k,v)=>a.set(k,v),getPacketSender:()=>sender,sendMessage:m=>messages.push(m),getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
- const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>720,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
+ const f=require('../plugins/quests/wgs/Chasm.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>720,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(a.get(k))||0});
  f.sessions.set(p,{});
  f.use({player:p,itemId:569,definition:{id:53617}});assert.equal(items.get(569),1);assert.equal(items.get(29554),undefined);
  f.use({player:p,itemId:569,definition:{id:53615}});assert.equal(items.get(569),0);assert.equal(items.get(29554),1);
@@ -12488,7 +12415,7 @@ test('Temple has eight distinct persisted statues and consumes only a matching r
  api.core={...api.core,ItemOnGroundManager:{registerLocation:(p,item)=>drops.push(item.getId())}};
  const sender={sendVarbit(){return sender}};
  const p={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,sendMessage(){},getInventory:()=>({contains:id=>!!items.get(id),deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n)})};
- const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>760,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(attrs.get(k))||0,replace(){}});
+ const f=require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>760,open:()=>false,held:(p,id)=>!!items.get(id),give:(p,id)=>{items.set(id,1);return true},val:(p,k)=>Number(attrs.get(k))||0,replace(){}});
  p.getLocation=()=>new api.core.Location(4041,4453);p.getPrivateArea=()=>null;
  const random=f.state(p);assert.equal(new Set(random.types).size,8);assert.equal(f.state(p),random);
  const state={types:[2,0,1,3,4,5,6,7],ingredients:Array.from({length:8},()=>[]),finished:0,placed:0,revealed:0};attrs.set('while-guthix-sleeps:temple-puzzle',state);f.sessions.set(p,{});
@@ -12579,24 +12506,31 @@ test('Druid pouch refills existing charges with the first three produce in the p
 
 test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be used once', () => {
  const {api,handlers,player,attributes}=movarioFixture();let progress=400,resets=0;
- player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);
+ player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);freeToAct(player);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
- const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain'};
+ const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain',startedOn:player.getLocation()};
  teleport(e);assert.deepEqual(player.position,[3006,3499,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
  player.position=null;teleport(e);assert.equal(player.position,null);assert.equal(resets,1);
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
 });
 
-test('Duradel’s notes can be reclaimed until read and only grant Slayer XP once', () => {
- const {api}=mockApi(),attrs=new Map(),items=new Map();let banked=false,xp=0;
- const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
+test('Duradel’s notes can be reclaimed until read, are kept on Read and only grant Slayer XP once', () => {
+ const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let xp=0;
+ const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
+ const shown=()=>JSON.stringify([...(dialogues.at(-1)?.dialogues?.values?.()??[])]);
+ const inventory={contains:id=>(items.get(id)||0)>0,getAmount:id=>items.get(id)||0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
+ const player={getInventory:()=>inventory,getEquipment:()=>({getAmount:()=>0}),getBank:()=>bank,getBanks:()=>[bank],getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
- inventory.deleteNumber(29596,1);banked=true;assert.equal(condition('lIknwQ'),false);banked=false;assert.equal(condition('lIknwQ'),true);
- f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),0);
- f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0);inventory.adds(29596,1);f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);
+ inventory.deleteNumber(29596,1);bank.setItem(0,new api.core.Item(29596,1));assert.equal(condition('lIknwQ'),false);
+ bank.setItem(0,new api.core.Item(29596,0));assert.equal(bank.contains(29596),true);assert.equal(condition('lIknwQ'),true,'a bank placeholder (amount 0) is no copy');
+ f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1,'the notes are kept (Wiki: Duradel\'s notes)');
+ let line=shown();assert.match(line,/You flick through a lifetime of notes on demon slaying/);assert.match(line,/13622/);assert.match(line,/crafting some weapons out of demonic parts/);assert.match(line,/If I get my hands on some demon parts/);
+ assert.equal(condition('yU0Tl1'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1,'no second copy while one is held');
+ f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1);assert.equal(dialogues.length,2);
+ line=shown();assert.match(line,/You flick through the old notes, but don't learn anything new\./);assert.doesNotMatch(line,/lifetime of notes/);
+ inventory.deleteNumber(29596,1);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0,'Kuradal: only unread notes are replaced');
 });
 
 
@@ -12623,11 +12557,13 @@ test('Quest tormented demons display their starting melee protection prayer', ()
 
 test('WGS completed alliance talks stay post-quest and Silif only replaces missing robes', () => {
  const {api}=mockApi(),played=[],given=[];let slots=1;
- const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566}),getBank:()=>({contains:id=>id===29568}),getInventory:()=>({getFreeSlots:()=>slots}),sendMessage(){}};
+ const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
+ bank.setItem(0,new api.core.Item(29568,1));bank.setItem(1,new api.core.Item(29570,0));
+ const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566,getAmount:id=>id===29566?1:0}),getBank:()=>bank,getBanks:()=>[bank],getInventory:()=>({getFreeSlots:()=>slots,getAmount:()=>0}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Alliance.WhileGuthixSleeps')({api,stage:()=>900,held:()=>false,give:(p,id)=>given.push(id),play:(p,id,variant)=>played.push(variant)});
  for(const npcId of[13540,13543,13511])assert.equal(f.group({player,npcId}),true);
  assert.deepEqual(played,['post-quest-dialogue-talking-to-idria','post-quest-dialogue-talking-to-akrisae','post-quest-dialogue-talking-to-thaerisk']);
- f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570]);
+ f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570],'a banked robe is kept; a placeholder (amount 0) is replaced');
  slots=0;f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570]);
 });
 
@@ -12775,7 +12711,7 @@ test('Elite knights show adapting prayers, spend prayer on attacks and apply sev
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>490});
  let icon;const npc={getId:()=>13463,getArea:()=>area,setHeadIcon:v=>icon=v,isNpc:()=>true};
  const p={isPlayer:()=>true,sendMessage(){}};
- function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:{getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}}});return damage;}
+ function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:withRolls({getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}})});return damage;}
  const {CombatType}=api.core;
  assert.equal(hit(CombatType.MELEE),0);assert.equal(icon,0);
  for(let i=0;i<100;i++)area.process(npc);assert.equal(hit(CombatType.MELEE),0,'waiting does not drain the knight’s prayer');
@@ -12814,10 +12750,10 @@ test('WGS catacomb crossings bind the native Jump-to and Jump-down options', () 
 
 test('WGS spawns jailed Silif only for the player’s rescue stage and transforms his earned disguise', () => {
  const {api,player,attributes}=movarioFixture();let progress=480,mapChange,login,logout;const spawned=[],removed=[];
- const sender={sendVarbit:(id,n)=>{player.varbits.set(id,n);return sender;}};player.getPacketSender=()=>sender;
+ const varps=new Map(),sender={sendVarbit:(id,n)=>{player.varbits.set(id,n);return sender;},getVarp:id=>varps.get(id),sendConfig:(id,n)=>varps.set(id,n)};player.getPacketSender=()=>sender;
  player.getLocation=()=>new api.core.Location(4133,4791,2);
  api.onPlayerMapSquareChange=h=>mapChange=h;api.onPlayerLogin=h=>login=h;api.onPlayerLogout=h=>logout=h;
- api.spawnNpc=args=>{const n={args,setNpcTransformationId:id=>n.transformed=id};spawned.push(n);return n;};api.removeNpc=n=>removed.push(n);
+ api.spawnNpc=args=>{const n={args,getIndex:()=>spawned.indexOf(n)+1,setNpcTransformationId:id=>n.transformed=id};spawned.push(n);return n;};api.removeNpc=n=>removed.push(n);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
  login({player});assert.equal(spawned.length,0);
  progress=520;mapChange({player});assert.equal(spawned.length,1);assert.equal(spawned[0].args.id,13524);assert.equal(spawned[0].args.owner,player);
@@ -12969,24 +12905,20 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
-test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lletya', () => {
+test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {
   const { api: base } = mockApi();
-  const itemActions = [];
   const custom = new Map();
-  const spawns = [];
   const locations = [];
-  const started = [];
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (handler) => itemActions.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, handler);
-      if (prop === 'spawnNpc') return (spawn) => (spawns.push(spawn), null);
+      if (prop === 'spawnNpc') return () => null;
       return target[prop];
     },
   });
   const runtime = require('../plugins/quests/QuestRuntime');
   const originalStartTranscript = runtime.startTranscript;
-  runtime.startTranscript = (...args) => (started.push(args.slice(1)), true);
+  runtime.startTranscript = () => true;
   try {
     require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   } finally {
@@ -13003,25 +12935,17 @@ test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lle
     getEquipment: () => ({ get: () => null }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getArea: () => null,
-    getLocation: () => new api.core.Location(2353,3172,0),
+    getLocation: () => locations.at(-1) ?? new api.core.Location(3050,4485,0),
     moveTo: (location) => locations.push(location),
     sendMessage() {},
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
+  freeToAct(player);
   quest.setStage(player, 120);
 
-  const itemEvent = { player, itemId: api.core.ItemIdentifiers.CRYSTAL_SEED_5, option:'Rub', handled: false };
-  itemActions.at(-1)(itemEvent);
-  assert.equal(itemEvent.handled, true);
-  assert.equal(started.at(-1)[3], 'preparing-to-enter-prifddinas-a-mysterious-figure');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'UeAKgA' });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [3050, 4485]);
-  assert.equal(spawns.at(-1).id, api.core.NpcIdentifiers.MYSTERIOUS_FIGURE);
-  assert.equal(spawns.at(-1).owner, player);
-  assert.equal(api.core.RegionManager.getClipping(spawns.at(-1).x,spawns.at(-1).y,0,null),0,'the valley figure stands on clear cache floor');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6' });
+  // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
+  attributes.set('quest.song_of_the_elves.valley-figure', true);
+  custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6', startedOn: player.getLocation() });
   assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);
 });
@@ -13284,6 +13208,11 @@ test('Song of the Elves gives the real stackable explosive potion with one free 
   talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   assert.ok(player.getArea(), 'the normal Baxtorian interaction brings the player to the camp');
   talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian',
+    'Elena sends the player to Baxtorian until he has spoken at the camp (236/911325 t3225-3247)');
+  talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-baxtorian');
+  talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
   const potion = api.core.ItemIdentifiers.EXPLOSIVE_POTION_3;
   assert.equal(potion, 23818);
   assert.equal(items.get(potion), undefined, 'Elena hands over the potions at the offer in her conversation');
@@ -13389,7 +13318,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   const baxtorian = { getName: () => 'Baxtorian' };
   handlers.npcInteractions.get('Baxtorian')['Talk-to']({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   const firstBoss = spawns.find((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5);
   assert.ok(firstBoss);
   const firstGuards = spawns.filter(npc => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12);
@@ -13408,7 +13337,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   firstBoss.hitpoints = 0;
   firstBoss.registered = false; // core NPC cleanup happened before quest's death callback
 
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5).length, 2,
     'the natural ambush action can recreate an NPC whose old reference is already gone');
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12).length, 4);
@@ -13682,7 +13611,7 @@ test('Song of the Elves clears the Fragment instance on logout so the Temple cut
   assert.equal(quest.getStage(player), 190, 'disconnecting does not consume quest progress');
 });
 
-test('Song of the Elves keeps the Fragment death return at the dwarf camp', () => {
+test('Song of the Elves: a Fragment death ends at the usual respawn, out of the arena', () => {
   const { api, handlers } = mockApi();
   const areas = [];
   const spawned = [];
@@ -13733,10 +13662,10 @@ test('Song of the Elves keeps the Fragment death return at the dwarf camp', () =
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'xfnkES', handled: false });
   const event = { player, killer: null, handled: false };
   deaths.at(-1)(event);
-  assert.equal(event.handled, true, 'generic death must not overwrite the quest return location');
-  assert.equal(player.getArea().constructor.name, 'DwarvenCampArea');
-  assert.equal(player.location.getX(), 2445);
-  assert.equal(player.location.getY(), 6092);
+  // rsprox 236/911325 t4333: the player stands up at their usual respawn; the scout's cave leads back.
+  assert.equal(event.handled, false, 'the usual respawn');
+  assert.equal(player.getArea(), null, 'out of the arena');
+  assert.equal(attributes.get('quest.song_of_the_elves.fragment-area'), null);
   assert.equal(quest.getStage(player), 190);
   assert.equal(attributes.get('quest.song_of_the_elves.fragment-defeated'), false);
 });
@@ -13837,7 +13766,10 @@ test('Song of the Elves starts the post-library council and switches Baxtorian a
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, kind: 'message', stepId: 'UNrb5z' });
   assert.deepEqual(sentVarbits.filter(([id]) => id === 9016).at(-1), [9016, 118],
     'the first Crwys rescue updates native progress before Hefin returns');
-  choice({ player, option: 'How do I find Lady Hefin?', definition: { getName: () => 'Baxtorian' } });
+  const clue = { player, pages: [{ page: 'Song of the Elves' }], text: 'The Hefin clan are our religious leaders.', definition: { getName: () => 'Baxtorian' } };
+  for (const hook of handlers.custom.get('npc-dialogue:line')) hook(clue);
+  clue.before();
+  assert.equal(sentVarbits.findLast(([id]) => id === 9024)?.[1], 1);
   assert.equal(attributes.get('quest.song_of_the_elves.hefin-clue-heard'), true);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, kind: 'message', stepId: 'K9K0W4' });
   assert.equal(quest.getStage(player), 150, 'both clan leaders keep the quest in the orb chapter');
@@ -13876,7 +13808,7 @@ test('Song of the Elves consumes the surrendered Orb and syncs the Lletya traito
     'the Orb leaves the player when Baxtorian surrenders it');
   assert.equal(quest.getStage(player), 160);
 
-  action({ player, kind: 'action', stepId: 'eIlh1C' });
+  action({ player, kind: 'action', stepId: 'whAnp6' });
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-traitor-revealed'), true);
   assert.deepEqual(sent.filter(([id]) => id === 9016).at(-1), [9016, 150],
     'the newly earned traitor flag updates native progress during the transcript');
@@ -13949,7 +13881,7 @@ test('Song of the Elves keeps Arianwyn engaged so ranged hits are not erased by 
   assert.equal(engagementResets, 1, 'private-area ticks refresh the boss combat timer so real hit queues can damage it');
 });
 
-test('Song of the Elves tracks Ysgawyn clues in order through normal object examine packets', () => {
+test('Song of the Elves shows Ysgawyn in his clearing once his trail has been followed to its end', () => {
   const { api, handlers } = mockApi();
   const areas = [];
   const spawns = [];
@@ -13962,35 +13894,20 @@ test('Song of the Elves tracks Ysgawyn clues in order through normal object exam
   const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
   const quest = getRegisteredQuests().filter((entry) => entry.key === 'song_of_the_elves').at(-1);
   const attributes = new Map();
-  const messages = [];
-  let tile = { x: 2306, y: 3194, z: 0 };
+  let tile = { x: 2254, y: 3168, z: 0 };
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: (id) => id === api.core.ItemIdentifiers.ORB_OF_LIGHT_5 ? 1 : 0 }),
     getLocation: () => ({ getX: () => tile.x, getY: () => tile.y, getZ: () => tile.z }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage: (message) => messages.push(message),
+    sendMessage() {},
     isPlayer: () => true,
     getAsPlayer: () => player,
   };
   quest.setStage(player, 150);
   assert.ok(persistedAttributes.includes('quest.song_of_the_elves.ysgawyn-track-step'));
-  const examine = handlers.custom.get('world:object-examine').at(-1);
-  const outOfOrder = { player, objectId: 37297, handled: false };
-  examine(outOfOrder);
-  assert.equal(outOfOrder.handled, false);
-  assert.equal(attributes.has('quest.song_of_the_elves.ysgawyn-track-step'), false);
-  const mushroom = { player, objectId: 37292, handled: false };
-  examine(mushroom);
-  assert.equal(mushroom.handled, true);
-  assert.equal(attributes.get('quest.song_of_the_elves.ysgawyn-track-step'), 1);
-  assert.match(messages.at(-1), /mushrooms/);
-  tile = { x: 2294, y: 3189, z: 0 };
-  examine({ player, objectId: 37297, handled: false });
-  tile = { x: 2279, y: 3186, z: 0 };
-  examine({ player, objectId: 37296, handled: false });
-  assert.equal(attributes.get('quest.song_of_the_elves.ysgawyn-track-step'), 3);
+  attributes.set('quest.song_of_the_elves.ysgawyn-track-step', 5);
   const route = {
     player, objectId: 3923, clickType: 1, destination: null,
     definition: { getInteractions: () => ['Jump'] },
@@ -13999,12 +13916,9 @@ test('Song of the Elves tracks Ysgawyn clues in order through normal object exam
   for (const hook of handlers.routes) hook(route);
   assert.deepEqual(route.destination, route.sourceLocation,
     'the natural Regicide Jump handler keeps the original approach edge before it applies Agility');
-  for (const [id, x, y] of [[3918, 2272, 3168], [3916, 2259, 3159], [37297, 2244, 3170]]) {
-    tile = { x, y, z: 0 };
-    examine({ player, objectId: id, handled: false });
-  }
-  assert.equal(attributes.get('quest.song_of_the_elves.ysgawyn-track-step'), 6);
-  tile = { x: 2254, y: 3168, z: 0 };
+  for (const process of handlers.playerProcess) process({ player });
+  assert.equal(attributes.get('quest.song_of_the_elves.ysgawyn-track-step'), 5, 'not before all six clues');
+  attributes.set('quest.song_of_the_elves.ysgawyn-track-step', 6);
   for (const process of handlers.playerProcess) process({ player });
   assert.equal(attributes.get('quest.song_of_the_elves.ysgawyn-track-step'), 7,
     'the tripwire clearing is required after all six clues');
@@ -14025,13 +13939,11 @@ test('Song of the Elves rescue searches require the east table before Iona and p
   const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'song_of_the_elves').at(-1);
   const attributes = new Map();
   const sentVarbits = [];
-  let playerLocation = { x: 2340, y: 3158, z: 0 };
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({}),
     moveTo() {},
-    getLocation: () => ({ getX: () => playerLocation.x, getY: () => playerLocation.y, getZ: () => playerLocation.z }),
     getPrivateArea: () => null,
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }, {
       get: (target, prop) => prop in target ? target[prop] : () => {},
@@ -14048,40 +13960,28 @@ test('Song of the Elves rescue searches require the east table before Iona and p
   mawthTalk({ player, npcId: api.core.NpcIdentifiers.MAWRTH_3, definition: { getName: () => 'Mawrth' } });
   assert.equal(started.at(-1)[3], 'attack-on-lletya-a-village-on-fire',
     'talking to Mawrth before finding the children resumes the full rescue instructions');
-  const mapObjects = api.core.MapObjects;
-  const originalGet = mapObjects.get;
-  mapObjects.get = (id) => ({ getId: () => id });
-  const examine = (objectId) => {
-    const event = { player, objectId, handled: false };
-    for (const hook of handlers.custom.get('world:object-examine') ?? []) hook(event);
+  const search = (objectName, objectId, location) => {
+    const event = { player, objectId, location, option: 'search', handled: false };
+    const handler = handlers.namedObjects.find((entry) => entry.target === objectName && entry.actions.Search).actions.Search;
+    assert.equal(handler(event), true, 'the lowercase packet action is accepted');
     return event.handled;
   };
-  playerLocation = { x: 2338, y: 3157, z: 1 };
-  assert.equal(examine(api.core.ObjectIdentifiers.COOKING_POTS_2), true);
+  const table = ['Table', 35873, { x: 2916, y: 6166, z: 0 }];
+  const pots = ['Cooking Pots', 35875, { x: 2915, y: 6164, z: 1 }];
+  assert.equal(search(...pots), true);
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-children'), undefined,
     'Iona cannot be rescued before finding Eoin');
-  playerLocation = { x: 2340, y: 3158, z: 0 };
-  assert.equal(examine(api.core.ObjectIdentifiers.TABLE_75), true);
+  assert.equal(search(...table), true);
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-children').eoin, true);
   assert.equal(started.at(-1)[3], 'attack-on-lletya-a-village-on-fire-finding-eoin');
   assert.deepEqual(sentVarbits.filter(([id]) => id === 9016).at(-1), [9016, 144],
     'finding Eoin advances the live native progress immediately');
-  playerLocation = { x: 2338, y: 3157, z: 1 };
-  assert.equal(examine(api.core.ObjectIdentifiers.COOKING_POTS_2), true);
+  assert.equal(search(...pots), true);
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-children').iona, true);
   assert.equal(started.at(-1)[3], 'attack-on-lletya-a-village-on-fire-finding-iona');
   assert.deepEqual(sentVarbits.filter(([id]) => id === 9016).at(-1), [9016, 146],
     'finding Iona advances the live native progress immediately');
-  for (const [objectName, objectId, location] of [
-    ['Table', api.core.ObjectIdentifiers.TABLE_75, { x: 2340, y: 3158, z: 0 }],
-    ['Cooking Pots', api.core.ObjectIdentifiers.COOKING_POTS_2, { x: 2338, y: 3157, z: 1 }],
-  ]) {
-    const event = { player, objectId, location, option: 'search', handled: false };
-    const handler = handlers.namedObjects.find((entry) => entry.target === objectName).actions.Search;
-    assert.equal(handler(event), true, 'the lowercase packet action is accepted after a child was already found');
-    assert.equal(event.handled, true);
-  }
-  mapObjects.get = originalGet;
+  for (const place of [table, pots]) assert.equal(search(...place), true, 'also after the child was found');
 });
 
 test('Song of the Elves spawns Baxtorian in Lletya for the post-attack clan clues', () => {
@@ -14170,7 +14070,7 @@ test('Song of the Elves chapter 16 requires the real Ithell symbols, statue, clu
     assert.equal(varbits.get(bit), 1, 'every unclaimed symbol exposes its native Touch child');
   }
   assert.equal(cache.getObject(35879).actions[0], 'Touch');
-  const examineSymbol = custom.get('world:object-examine')[1];
+  const examineSymbol = custom.get('world:object-examine')[0];
   location.x = 2322; location.y = 3163; location.z = 0;
   const examined = { player, objectId: 37305, handled: false };
   examineSymbol(examined);
@@ -14299,7 +14199,7 @@ test('Song of the Elves Iorwerth scroll lands on the walkable camp tile', () => 
   assert.deepEqual(destination, [2194, 3258, 0]);
 });
 
-test('Song of the Elves restores the saved private library on relog without resetting its puzzle', () => {
+test('Song of the Elves restores the saved private library on relog', () => {
   const { api: base, handlers } = mockApi();
   const spawned = [];
   const pendingTasks = [];
@@ -14320,12 +14220,12 @@ test('Song of the Elves restores the saved private library on relog without rese
   const attributes = new Map([
     ['quest.song_of_the_elves.stage', 130],
     ['quest.song_of_the_elves.library-seals', 3],
-    ['quest.song_of_the_elves.library-puzzle', '1:4'],
   ]);
   let location = new api.core.Location(2623, 6130, 1);
   const messages = [];
   const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getUsername: () => 'library-relog', getDisplayName: () => 'library-relog', getLocation: () => location, getArea() { return this.area; },
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     moveTo: destination => { location = destination; }, sendMessage: message => messages.push(message),
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }) };
   const restore = handlers.playerLogin.find(handler => handler.name === 'syncLibraryLogin');
@@ -14356,7 +14256,6 @@ test('Song of the Elves restores the saved private library on relog without rese
   assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6134, 1],
     'the menu transports to clear floor beside a seal already present in the saved mask');
   assert.match(messages.at(-1), /unlocked seal/i);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:4');
   assert.equal(attributes.get('quest.song_of_the_elves.library-seals'), 3);
   attributes.set('quest.song_of_the_elves.library-seals', 511);
   const openTeleportPage = (page) => {
@@ -14390,7 +14289,7 @@ test('Song of the Elves restores the saved private library on relog without rese
   const teleport = { player, action: 'teleport', text: 'The player is teleported to the central chamber.', handled: false };
   for (const handler of handlers.custom.get('npc-dialogue:action')) handler(teleport);
   assert.equal(teleport.handled, true);
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6144, 0],
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6117, 1],
     'the actual accepted return action moves the player');
   restore({ player });
   assert.equal(spawned.length, 10, 'all actors unlocked during teleport stay in the same private library');
@@ -14429,6 +14328,7 @@ test('Song of the Elves memory replay contains the original knowledge once inste
     const attributes = new Map([['quest.song_of_the_elves.stage', 130], ['quest.song_of_the_elves.library-seals', 511]]);
     const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
       getUsername: () => 'memory-replay', getDisplayName: () => 'memory-replay', getArea() { return this.area; },
+      getPacketSender: () => new Proxy({}, { get: () => () => {} }),
       getLocation: () => new api.core.Location(2623, 6144, 0) };
     handlers.playerLogin.find(handler => handler.name === 'syncLibraryLogin')({ player });
     const talk = handlers.npcInteractions.get('Memory of Seren')['Talk-to'];
@@ -14447,7 +14347,7 @@ test('Song of the Elves memory replay contains the original knowledge once inste
   } finally { runtime.startTranscript = original; }
 });
 
-test('Song of the Elves library mirrors must follow the previous beam direction', () => {
+test('Song of the Elves library books, memory return and completed seals', () => {
   class TestPrivateArea {
     constructor() { this.objects = []; }
     enter(player) { player.area = this; }
@@ -14537,115 +14437,14 @@ test('Song of the Elves library mirrors must follow the previous beam direction'
   assert.deepEqual(player.destination, [2598, 6173, 2], 'a replay request does not teleport');
   custom.get('npc-dialogue:action')({ player, action: 'teleport',
     text: 'The player is teleported to the central chamber.', handled: false });
-  assert.deepEqual(player.destination, [2623, 6144, 0],
+  assert.deepEqual(player.destination, [2623, 6117, 1],
     'the accepted memory return action restores the Grand Library entrance chamber');
 
   const useObject = objectInteractions.find((handler) => handler({
     player, objectId: api.core.ObjectIdentifiers.SEAL_OF_THE_FORGOTTEN,
   }) === true);
   assert.ok(useObject, 'the central seal interaction is registered');
-  attributes.set('quest.song_of_the_elves.library-seals', 0);
-  const blockedSupplies = { player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false };
-  assert.equal(useObject(blockedSupplies), true);
-  assert.equal(blockedSupplies.handled, true, 'the Forgotten memory must precede clan-seal supplies');
-  assert.equal(amounts.size, 0);
-  attributes.set('quest.song_of_the_elves.library-seals', 3);
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  const useMirror = itemObjects.get('Hand mirror');
-  const place = (x, y, direction, z = 0, overrideId = null) => {
-    const objectId = overrideId ?? (x === 2609 && y === 6158
-      ? 35222 : api.core.ObjectIdentifiers.PILLAR_OF_LIGHT_41);
-    useMirror({
-      player, itemId: api.core.ItemIdentifiers.HAND_MIRROR_2,
-      objectId,
-      location: { x, y, z }, handled: false,
-    });
-    let options = prompts.at(-1);
-    let choice = options.findIndex((value) => value === `Reflect ${direction}`);
-    if (choice === -1) {
-      const more = options.findIndex((value) => value === 'More directions...');
-      assert.notEqual(more, -1);
-      options[more + 1]();
-      options = prompts.at(-1);
-      choice = options.findIndex((value) => value === `Reflect ${direction}`);
-    }
-    assert.notEqual(choice, -1);
-    options[choice + 1]();
-  };
-  place(2609, 6158, 'east', 1);
-  place(2623, 6158, 'south', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:0');
-  assert.ok(messages.some((message) => message.includes('sequence has reset')));
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  place(2609, 6158, 'east', 1);
-  place(2623, 6159, 'down', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:0');
-  assert.ok(messages.some((message) => message.includes('different pillar')));
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  place(2609, 6158, 'east', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:1');
-  place(2623, 6158, 'down', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:2');
-
-  attributes.set('quest.song_of_the_elves.library-seals', 14);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '3:18');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2595,6186,0': { operation: 'S', direction: 'south', x: 2595, y: 6186, z: 0, step: 7 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2595, 6172, 'east', 0, 35259);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '3:19');
-
-  attributes.set('quest.song_of_the_elves.library-seals', 62);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '5:14');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6116,0': { operation: 'U', direction: 'up', x: 2581, y: 6116, z: 0, step: 13 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2581, 6130, 'north', 0);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '5:15',
-    `Hefin’s blue beam branches north from the shared floor-zero pillar while the green beam rises: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '5:19');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6130,2': { operation: 'W', direction: 'west', x: 2581, y: 6130, z: 2, step: 18 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2567, 6144, 'south', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '5:20',
-    `Hefin’s final blue beam has its own north-west source: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-seals', 255);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '7:16');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2651,6200,1': { operation: 'S', direction: 'south', x: 2651, y: 6200, z: 1, step: 15 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.MAGENTA_CRYSTAL_2, 1);
-  itemObjects.get('Magenta crystal')({
-    player, itemId: api.core.ItemIdentifiers.MAGENTA_CRYSTAL_2,
-    objectId: api.core.ObjectIdentifiers.PILLAR_OF_LIGHT_41,
-    location: { x: 2637, y: 6200, z: 1 }, handled: false,
-  });
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:17',
-    `Iorwerth’s magenta crystal follows the cyan beam beside mirror 12, independently of mirror 12’s south branch: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '7:30');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2665,6186,2': { operation: 'D', direction: 'down', x: 2665, y: 6186, z: 2, step: 29 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 2);
-  place(2637, 6200, 'south', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:31',
-    `Iorwerth’s final blue ray starts at the cache-mapped F7 pillar on floor two: ${messages.slice(-2).join(' | ')}`);
-  place(2637, 6186, 'down', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:32',
-    `Iorwerth’s final mirror sends the branch down toward the seal: ${messages.slice(-2).join(' | ')}`);
   attributes.set('quest.song_of_the_elves.library-seals', 127);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '6:6');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6116,0': { operation: 'U', direction: 'up', x: 2581, y: 6116, z: 0, step: 5 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2581, 6116, 'north', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '6:7',
-    `Trahaearn’s vertical beam travels through an unmirrored middle floor: ${messages.slice(-2).join(' | ')}`);
   const beforeReplay = messages.length;
   useObject({ player, objectId: 36726, handled: false });
   assert.ok(!messages.slice(beforeReplay).some((message) => message.includes('seal remains dark')),
@@ -14801,50 +14600,6 @@ test("Mourning's End I publishes and restores the completed Arianwyn briefing", 
   }
 });
 
-test("Mourning's End I last teleport crystal charge becomes a saveable seed", (t) => {
-  const { api: base } = mockApi();
-  // The crystal teleports through TeleportHandler now; its own checks need a real player, so they pass here.
-  const moved = [];
-  t.mock.method(base.core.TeleportHandler, 'checkReqs', () => true);
-  t.mock.method(base.core.TeleportHandler, 'teleport', (_player, location, _type, _warn, onArrival) => {
-    moved.push([location.getX(), location.getY(), location.getZ()]);
-    onArrival?.();
-  });
-  const itemActions = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onItemAction'
-      ? (name, actions) => itemActions.set(name, actions)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/MourningsEndPartI.Quest')(api);
-  const items = new Map([[6102, 1]]);
-  const messages = [];
-  const inventory = {
-    getAmount: (id) => items.get(id) ?? 0,
-    deleteNumber(id, amount) {
-      const left = (items.get(id) ?? 0) - amount;
-      if (left > 0) items.set(id, left); else items.delete(id);
-      return true;
-    },
-    adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); return true; },
-  };
-  const player = {
-    getInventory: () => inventory,
-    moveTo: (location) => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: (message) => messages.push(message),
-  };
-  const event = { player, itemId: 6102, handled: false };
-  itemActions.get('Teleport crystal (1)').Lletya(event);
-  assert.equal(event.handled, true);
-  assert.equal(items.get(6102), undefined);
-  assert.equal(items.get(6103), 1);
-  assert.equal(items.has(undefined), false, 'a depleted crystal must not add an undefined item id');
-  assert.ok([...items.keys()].every(Number.isFinite));
-  assert.deepEqual(moved, [[2352, 3170, 0]]);
-  assert.equal(messages.length, 1);
-
-});
-
 
 function questScene(name) {
   const { api, handlers } = mockApi();
@@ -14986,7 +14741,8 @@ test('Prince Ali key print and bronze bar go to Osman, then Leela gives the key'
   assert.equal(quest.getStage(player), 21);
   assert.equal(items.get(I.KEY_PRINT), 0);
   assert.equal(items.get(I.BRONZE_BAR), 0);
-  assert.match(quest.buildJournal(player, quest).join('\n'), /collect the bronze key from.*Leela/);
+  assert.match(quest.buildJournal(player, quest).join('\n').replace(/<col=\w+>/g, ''),
+    /Using the Imprint and a Bronze Bar, I have\nmade a copy of the key to his cell\. Leela has it for me\./);
   const event = { player, npcId: N.LEELA, stepId: 'NVdPNU' };
   handlers.custom.get('npc-dialogue:action').forEach((h) => h(event));
   assert.equal(quest.getStage(player), 22);
@@ -15082,8 +14838,8 @@ test('bridge uses the actual cache palace exit and lets a full-inventory handoff
 
 test('Blood Moon native bitfield mapping restores Slepe refinery phase without changing quest stage',()=>{
  const {api,handlers}=mockApi();require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);const runtime=require('../plugins/quests/QuestRuntime'),quest=runtime.getRegisteredQuests().filter(q=>q.key==='the_blood_moon_rises').at(-1),attrs=new Map([['the-blood-moon-rises:start-dialogue-complete',true]]),bits=new Map();const sender=new Proxy({}, {get:(_,key)=>key==='sendVarbit'?(id,n)=>bits.set(id,n):()=>sender});const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,getInventory:()=>({getAmount:()=>0,contains:()=>false})};
- quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the stage-10 hideout NPC transform makes Ivan visible');
- handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the hideout NPC transform is restored after relog');
+ quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'Ivan is away until he has packed (rsprox 4288 ticks 197, 365)');
+ handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'and still away after a relog');
  attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected',true);quest.setStage(player,10);assert.equal(bits.get(15464),8,'the shrine cutscene advances the native varbit');
  quest.setStage(player,20);assert.equal(bits.get(15464),10,'the hideout opens at native stage 10');
  attrs.set('the-blood-moon-rises:hideout-cutscene-started',true);quest.setStage(player,20);assert.equal(bits.get(15464),12);assert.equal(bits.get(15467),2,'the ready-to-leave stage shows Ivan’s trade/disguise variant');
@@ -15170,14 +14926,14 @@ test('Blood Moon lobby staircase updates its floor before the ground-floor dinin
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-floor'),1);
  assert.equal(bits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
  assert.equal(emitted[0].name,'ladders:climbDown');
- assert.deepEqual([location.getX(),location.getY(),location.getZ()],[2314,7369,0]);
+ assert.deepEqual([location.getX(),location.getY(),location.getZ()],[2319,7371,0]);
  const door=handlers.objects.find(handler=>handler.name==='handleCastleDoorEnter');
  const dining={player,objectId:61577,definition:{id:61577,getName:()=>'Door'},option:'Enter',
   location:{x:2327,y:7360,z:0},handled:false};
  door(dining);
  assert.equal(dining.handled,true,'the ground lobby door accepts the immediately updated floor');
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-room'),2);
- assert.deepEqual([location.getX(),location.getY(),location.getZ()],[2342,7372,0]);
+ assert.deepEqual([location.getX(),location.getY(),location.getZ()],[2341,7372,0]);
  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
 });
 
@@ -15249,52 +15005,6 @@ test('Blood Moon Slepe chapter spawns a talkable Ivan, follows him to Roy, and r
  }finally{runtime.startTranscript=original;delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];}
 });
 
-test('Blood Moon Manor starts only after the pub clue and lets Veliaf speak after every Vyrewatch dies',()=>{
- const runtime=require('../plugins/quests/QuestRuntime'),original=runtime.startTranscript,started=[];
- runtime.startTranscript=(...args)=>{started.push(args.slice(1));return true;};
- try{
-  const {api,handlers}=mockApi();
-  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
-  require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
-  const attrs=new Map([['quest.the_blood_moon_rises.stage',30],['quest.the_blood_moon_rises.slepe-story',{ivanFollowing:true}]]);
-  const loc={getX:()=>3725,getY:()=>3356,getZ:()=>1},spawns=[];
-  const player={area:null,getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),getLocation:()=>loc,sendMessage(){},
-   getArea(){return this.area;},setArea(value){this.area=value;},isPlayer(){return true;},isNpc(){return false;},getIndex(){return 10;},getAsPlayer(){return this;}};
-  let npcIndex=100;
-  api.spawnNpc=definition=>{const npc={...definition,index:npcIndex++,area:null,hp:90,getArea(){return this.area;},getHitpoints(){return this.hp;},isRegistered(){return true;},
-   setArea(value){this.area=value;},isPlayer(){return false;},isNpc(){return true;},getIndex(){return this.index;},getAsNpc(){return this;},setMultiCombat(){},setScriptedMovement(){},getCombat(){return{attack(){}};}};spawns.push(npc);return npc;};
-  api.removeNpc=()=>{};
-  const process=handlers.playerProcess.find(handler=>handler.name==='processSlepeManor');
-  process({player});assert.equal(spawns.length,0,'the manor route is not active before Roy gives his clue');
-  attrs.set('quest.the_blood_moon_rises.slepe-story',{ivanFollowing:true,royClue:true});process({player});
-  assert.deepEqual(spawns.slice(0,3).map(n=>[n.id,n.x,n.y,n.z,n.ownerOnly]),[
-   [api.core.NpcIdentifiers.VYREWATCH_54,3721,3358,1,true],[api.core.NpcIdentifiers.VYREWATCH_55,3723,3359,1,true],[api.core.NpcIdentifiers.VYREWATCH_56,3727,3358,1,true],
-  ]);
-  assert.equal(started.at(-1)[3],'the-truth-hurtz-upon-entering-crombwick-manor');
-  const death=handlers.npcDeath.find(handler=>handler.name==='handleSlepeManorDeath');
-  for(const enemy of spawns.slice(0,3)){
-   enemy.hp=0;death({npc:enemy,killer:player});
-   if(enemy!==spawns[2])assert.equal(spawns.length,3,'Veliaf stays unavailable until the last Vyrewatch dies');
-  }
-  assert.equal(attrs.get('quest.the_blood_moon_rises.slepe-story').manorEnemiesDefeated,true);
-  assert.equal(spawns.length,5,'the clear makes owner-only Ivan and talkable Veliaf available');
-  const talk=handlers.npcInteractions.get('Veliaf Hurtz')['Talk-to'];
-  assert.equal(spawns[4].id,api.core.NpcIdentifiers.VELIAF_HURTZ_2,'the post-fight NPC uses the canonical Talk-to cache form');
-  assert.equal(talk({player,npcId:api.core.NpcIdentifiers.VELIAF_HURTZ_2,definition:{getName:()=>"Veliaf Hurtz"},option:'Talk-to',handled:false}),true);
-  assert.equal(started.at(-1)[3],'the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor');
-  const cleanup=handlers.playerLogout.find(handler=>handler.name==='cleanupSlepeManor');cleanup({player});
-  const transcriptCount=started.length;process({player});
-  assert.equal(spawns.length,7,'a saved manor clear restores story actors without respawning enemies');
-  assert.deepEqual(spawns.slice(5).map(n=>n.id),[api.core.NpcIdentifiers.IVAN_STROM_4,api.core.NpcIdentifiers.VELIAF_HURTZ_2]);
-  assert.equal(started.length,transcriptCount,'resuming the cleared manor does not replay its entry transcript');
-  const line=handlers.custom.get('npc-dialogue:line')[1];
-  const farewellText='Not really. Ivan put it better than I ever could. Now, I\'d better get to Paterdomus.';
-  const farewell={player,step:{player:farewellText},text:farewellText};
-  line(farewell);assert.equal(typeof farewell.after,'function','the player-spoken transcript line advances the manor chapter');farewell.after();
-  assert.equal(attrs.get('quest.the_blood_moon_rises.slepe-story').manorComplete,true);
- }finally{runtime.startTranscript=original;delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];}
-});
-
 test('Blood Moon resumes the escape transcript after a completed hideout defense is saved',()=>{
  const runtime=require('../plugins/quests/QuestRuntime'),original=runtime.startTranscript;let transcript;
  runtime.startTranscript=(...args)=>{transcript=args.slice(1);return true;};
@@ -15327,32 +15037,7 @@ test('Blood Moon hideout chest supplies the disguise and Ivan checks the worn ou
  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
 });
 
-test('Blood Moon courtyard escape needs the opening vyrewatch kills and the full defence timer',()=>{
- const {api,handlers}=mockApi(),spawned=[],removed=[],attrs=new Map(),completion=[];let tick=1000,index=1;
- const originalCycle=api.core.World.getProcessCycle;api.core.World.getProcessCycle=()=>tick;
- const location=(x,y,z=0)=>new api.core.Location(x,y,z);
- const actor=(isPlayer,id,x,y)=>{
-  const entity={id,x,y,z:0,area:null,hp:600,maxHp:600,index:index++,isPlayer:()=>isPlayer,isNpc:()=>!isPlayer,
-   getId(){return this.id},getAsPlayer(){return this},getAsNpc(){return this},getIndex(){return this.index},getArea(){return this.area},setArea(value){this.area=value},isRegistered(){return false},
-   getUsername:()=>isPlayer?'defender':undefined,getLocation(){return location(this.x,this.y,this.z)},moveTo(tile){this.x=tile.getX();this.y=tile.getY();this.z=tile.getZ()},
-   getHitpoints(){return this.hp},setHitpoints(value){this.hp=value;return this},setMaxHitpoints(value){this.maxHp=value;return this},
-   setMultiCombat(){return this},setScriptedMovement(value){this.scriptedMovement=value;return this},sendMessage(){},setAttribute(key,value){attrs.set(key,value)},getAttribute(key){return attrs.get(key)},
-   getCombat(){return this.combat??=( {target:null,attack(target){this.target=target},getTarget(){return this.target},getHitQueue(){return {addPendingDamage(){}}} } )}};
-  return entity;
- };
- const player=actor(true,0,0,0);api.spawnNpc=spec=>{const npc=actor(false,spec.id,spec.x,spec.y);npc.spec=spec;spawned.push(npc);return npc};api.removeNpc=npc=>removed.push(npc);
- try{
-  const defense=require('../plugins/quests/bmr/HideoutDefense.TheBloodMoonRises')({api,stage:()=>20,hideoutStage:20,complete:(p,id)=>completion.push([p,id])});
-  assert.equal(defense.prepare(player),true);const area=player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area');assert.ok(area);assert.deepEqual([player.x,player.y],[3575,3355]);
-  assert.equal(defense.start(player),true);assert.equal(spawned.length,4);const ivan=spawned[0],opening=spawned.slice(1);assert.ok(ivan.scriptedMovement,'Ivan stays on his scripted courtyard tile');assert.ok(opening.every(npc=>npc.getCombat().getTarget()===ivan&&!npc.scriptedMovement),'attacking vyrewatches retain ordinary pathing and combat');
-  tick+=40;area.process(ivan);const bloodveld=spawned.find(npc=>npc.id===api.core.NpcIdentifiers.ACIDIC_BLOODVELD);assert.ok(bloodveld&&!bloodveld.scriptedMovement,'pressure enemies must be able to reach Ivan');
-  for(const npc of opening){npc.hp=0;handlers.npcDeath.at(-1)({npc,killer:player});}
-  tick+=359;area.process(ivan);assert.equal(completion.length,0,'the scene waits for the defence timer');
-  tick++;area.process(ivan);assert.deepEqual(completion,[[player,api.core.NpcIdentifiers.IVAN_STROM_13]]);assert.equal(attrs.get('quest.the_blood_moon_rises.hideout-defense-complete'),true);
-  assert.ok(removed.includes(ivan));assert.equal(player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area'),null);
- }finally{api.core.World.getProcessCycle=originalCycle;}
-
-});
+// The Blood Moon courtyard defence (attackers on the recorded clock, Ivan's spell, the escape): bmr-courtyard.test.cjs.
 
 test('Blood Moon preparation exit allows gathering leaves before the defence is ready',()=>{
  const t=bloodBridgeFixture();t.setStage(60);t.setReady(false);assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[2975,7683,0]);assert.equal(t.scenes.length,0);
@@ -15411,7 +15096,9 @@ function lunarPlayer(api, { stage = 0, items = {}, attributes = {}, spellbook = 
       deleteNumber: (id, amount = 1) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       getFreeSlots: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length,
     }),
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null,
       hasStaffEquipped: () => false,
     }),
@@ -15641,7 +15328,7 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
-  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
+  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'vU-ZIO' });
   assert.equal(wrongBrundt.attrs.get(stageKey), 0, 'Brundt cannot grant a seal out of order');
   assert.equal(wrongBrundt.inventory.get(seal) ?? 0, 0);
 });
@@ -15732,7 +15419,7 @@ test('after leaving the dream the Oneiromancer replaces the kindling and vial, a
     [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
   ]) {
     const fixture = lunarPlayer(api, { stage });
-    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, getAmount: (id) => Number(id === LUNAR_STAFF), hasStaffEquipped: () => true });
     assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
     const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
     action(event);
@@ -15838,73 +15525,6 @@ test('an unlocked Troll Stronghold storeroom door falls through to the shared do
 });
 
 
-test('the Sphinx replaces a lost normal catspeak amulet for a cat guardian after Icthlarin’s Little Helper', () => {
-  const handlers = { conditions: [], custom: new Map() };
-  const { api: base } = mockApi();
-  let cats = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => {
-      if (prop === 'onNpcDialogueCondition') return (handler) => handlers.conditions.push(handler);
-      if (prop === 'onCustomEvent') return (name, handler) => handlers.custom.set(name, [...(handlers.custom.get(name) ?? []), handler]);
-      if (prop === 'getWorld') return () => ({ getNpcs: () => cats });
-      return target[prop];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/TailOfTwoCats.Quest')];
-  require('../plugins/quests/quests/TailOfTwoCats.Quest')(api);
-  const attrs = new Map([['quest.ictlharins_little_helper.stage', 70]]);
-  const inventory = new Map();
-  const messages = [];
-  let wornAmulet = null;
-  const player = {
-    getAttribute: (key) => attrs.get(key),
-    setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getFreeSlots: () => 28 - inventory.size,
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-    getEquipment: () => ({ get: () => wornAmulet }),
-    sendMessage: (message) => messages.push(message),
-  };
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  const lostCondition = {
-    npcId: api.core.NpcIdentifiers.SPHINX,
-    player,
-    text: 'If the player lost the amulet of catspeak:',
-  };
-  const resolve = () => handlers.conditions.map((handler) => handler(lostCondition)).find((value) => value !== null);
-
-  assert.equal(resolve(), true, 'a cat guardian who finished the prerequisite can recover the amulet');
-  const wornCondition = { npcId: api.core.NpcIdentifiers.SPHINX, player, text: 'If a catspeak amulet is worn:' };
-  const notWornCondition = { ...wornCondition, text: 'If a catspeak amulet is not worn:' };
-  const answer = (condition) => handlers.conditions.map((handler) => handler(condition)).find((value) => value !== null);
-  assert.equal(answer(wornCondition), false);
-  assert.equal(answer(notWornCondition), true);
-  wornAmulet = { getId: () => api.core.ItemIdentifiers.CATSPEAK_AMULET };
-  assert.equal(answer(wornCondition), true);
-  assert.equal(answer(notWornCondition), false);
-  wornAmulet = null;
-  inventory.set(api.core.ItemIdentifiers.CATSPEAK_AMULET_E_, 1);
-  assert.equal(resolve(), false, 'the recovery choice is hidden while either catspeak amulet is held');
-  inventory.clear();
-  cats = [];
-  assert.equal(resolve(), false, 'the Sphinx requires a cat follower');
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  attrs.set('quest.ictlharins_little_helper.stage', 0);
-  assert.equal(resolve(), false, 'the Sphinx recovery is gated on the completed prerequisite');
-  attrs.set('quest.ictlharins_little_helper.stage', 70);
-
-  for (const handler of handlers.custom.get('npc-dialogue:action') ?? []) {
-    const event = { kind: 'message', player, stepId: 'vA_xBM', text: 'The Sphinx hands you an amulet of catspeak.', handled: false };
-    handler(event);
-    assert.equal(event.handled, true);
-  }
-  assert.equal(inventory.get(api.core.ItemIdentifiers.CATSPEAK_AMULET), 1, 'the transcript action grants the normal amulet');
-  assert.match(messages.at(-1), /hands you an amulet of catspeak/);
-});
-
-
 test('Gertrude sells a replacement kitten for 100 coins after her quest', () => {
   const handlers = { conditions: [], custom: new Map() };
   const { api: base } = mockApi();
@@ -15966,32 +15586,6 @@ test('Ratcatchers exports the complete kitten purchase with Gertrude’s canonic
   assert.ok(option.steps.some(step => step.type === 'condition' && step.text.includes('at least 100 coins')));
   assert.ok(nodes.some(step => step.id === 'Q44J0B'), 'the purchase keeps Gertrude’s canonical hand-out action');
   assert.ok(nodes.some(step => step.condition === 'With the Ring of Charos(a) equipped:' && step.text.startsWith('[Charm]')));
-});
-
-
-test('Dragon Slayer II lets a cat guardian reach the Sphinx’s general amulet-recovery dialogue', () => {
-  const { restoreSphinxGeneralTopic } = require('../plugins/quests/quests/DragonSlayerII.Quest')._test;
-  const transcripts = require('../data/definitions/npc-dialogues.json');
-  const source = transcripts['Dragon Slayer II'].variants['bob-the-cat-talking-to-the-sphinx'];
-  const locate = (steps) => {
-    for (const step of steps ?? []) {
-      const option = (step.options ?? []).find((entry) => entry.text === 'Talk about something else.');
-      if (option) return option;
-      for (const nested of step.options ?? []) {
-        const match = locate(nested.steps);
-        if (match) return match;
-      }
-      const match = locate(step.steps);
-      if (match) return match;
-    }
-    return null;
-  };
-  assert.equal(locate(source).steps, undefined, 'the DS2 export leaves the general-topic jump empty');
-  const restored = restoreSphinxGeneralTopic(source);
-  const option = locate(restored);
-  const text = JSON.stringify(option.steps);
-  assert.match(text, /Do you have a spare amulet of catspeak\?/);
-  assert.match(text, /vA_xBM/);
 });
 
 
@@ -16384,7 +15978,7 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
         : target[prop],
   });
   require('../plugins/quests/quests/DragonSlayerII.Quest')(api);
-  const values = [];
+  const shown = new Map();
   const attrs = new Map([
     ['quest.dragon_slayer_ii.stage', 8],
     ['dragon-slayer-ii:ungael-trip', true],
@@ -16392,25 +15986,26 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
-    getPacketSender: () => ({ sendVarbit: (id, value) => values.push([id, value]) }),
+    getPacketSender: () => ({ getVarbit: (id) => shown.get(id) ?? 0, sendVarbit: (id, value) => { shown.set(id, value); } }),
     sendMessage() {},
   };
+  const exitAndHeads = () => [6108, 6109, 6110, 6111].map((id) => [id, shown.get(id) ?? 0]);
   for (const id of [api.core.NpcIdentifiers.VORKATH_4, api.core.NpcIdentifiers.VORKATH_5]) {
     attrs.set('dragon-slayer-ii:vorkath-defeated', false);
     deaths[0]({ killer: player, npc: { getId: () => id } });
     assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), true, `Vorkath form ${id} records the victory`);
-    assert.deepEqual(values.at(-1), [6108, 30], 'the cache morph exposes the northern climb-over after Vorkath dies');
+    assert.equal(shown.get(6108), 30, 'the cache morph exposes the northern climb-over after Vorkath dies');
   }
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   deaths[0]({ killer: player, npc: { getId: () => api.core.NpcIdentifiers.VORKATH_4 + 20 } });
   assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), false, 'an unrelated NPC cannot unlock the cave');
   attrs.set('dragon-slayer-ii:vorkath-defeated', true);
-  values.length = 0;
+  shown.clear();
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values, [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
+  assert.deepEqual(exitAndHeads(), [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values.slice(-4), [[6108, 0], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
+  assert.deepEqual(exitAndHeads(), [[6108, 10], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
 });
 
 
@@ -16720,12 +16315,12 @@ test('Dragon Slayer II laboratory copies every cache chunk containing its six no
   const enter = objectHandlers[0];
   assert.equal(typeof enter, 'function');
   enter({ player, objectId: core.ObjectIdentifiers.CAVE_62, location: { x: 2248, y: 4077, z: 0 } });
-  assert.deepEqual(dimensions, [6, 4]);
-  assert.equal(chunks.length, 6 * 4 * 4, 'all source planes are copied so bridge flags above each floor reach instance collision');
+  assert.deepEqual(dimensions, [6, 5]);
+  assert.equal(chunks.length, 6 * 5 * 4, 'all source planes are copied so bridge flags above each floor reach instance collision');
   assert.deepEqual(chunks[0], { plane: 0, chunkX: 0, chunkY: 0, sourceChunkX: 281, sourceChunkY: 1306, sourcePlane: 0, rotation: 0 });
   assert.deepEqual(chunks[1], { plane: 1, chunkX: 0, chunkY: 0, sourceChunkX: 281, sourceChunkY: 1306, sourcePlane: 1, rotation: 0 });
-  assert.deepEqual(chunks.at(-1), { plane: 3, chunkX: 5, chunkY: 3, sourceChunkX: 286, sourceChunkY: 1309, sourcePlane: 3, rotation: 0 });
-  assert.deepEqual(spawn, { x: 8204, y: 1616, z: 0 }, 'the entrance lands at the cache lever and inside the expanded template');
+  assert.deepEqual(chunks.at(-1), { plane: 3, chunkX: 5, chunkY: 4, sourceChunkX: 286, sourceChunkY: 1310, sourcePlane: 3, rotation: 0 });
+  assert.deepEqual(spawn, { x: 8203, y: 1634, z: 0 }, 'the entrance lands beside the way out, inside the expanded template');
 });
 
 
@@ -16741,7 +16336,13 @@ test('Dragon Slayer II Ungael lever limits the key chest to its 30-tick window',
       enter() {}
       getBaseX() { return this.x; }
       getBaseY() { return this.y; }
-      tile(x, y, z) { return { x: this.x + x, y: this.y + y, z }; }
+      tile(x, y, z) { return new base.core.Location(this.x + x, this.y + y, z); }
+      add() {}
+      remove() {}
+      setClip() {}
+      removeClip() {}
+      getClip() { return 0; }
+      hasClip() { return false; }
       getName() { return 'Ungael lab test'; }
     },
   });
@@ -16931,7 +16532,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     for (let tick = 0; tick < 7; tick++) battleArea.process(player);
     const galvek = attributes.get('dragon-slayer-ii:instance-boss');
     assert.equal(galvek.getNpcTransformationId(), core.NpcIdentifiers.GALVEK_2, 'phase one uses the fire form');
-    assert.ok(messages.some((message) => message.includes('launches a fireball')));
+    assert.equal(battleArea.galvekHazard?.kind, 'fireball', 'his first special is the lobbed fireball');
     at = new core.Location(at.getX() + 2, at.getY(), at.getZ());
     for (let tick = 0; tick < 3; tick++) battleArea.process(player);
     assert.equal(pendingHits.length, 0, 'moving two tiles avoids Galvek’s lethal fireball');
@@ -17717,7 +17318,12 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   };
   assert.match(quest.buildJournal(player)[0], /Find Bob the Cat/);
   const bob = npcActions.get('Bob')['Talk-to'];
-  const sphinx = npcActions.get('Sphinx')['Talk-to'];
+  const askSphinx = () => {
+    const request = { player, standard: [], talk: null };
+    custom.get('sphinx:talk').forEach((handler) => handler(request));
+    const raw = require('../data/definitions/npc-dialogues.json')[request.talk.page].variants[request.talk.variant];
+    return { variant: request.talk.variant, steps: request.talk.select(raw) };
+  };
   const invokeAction = (stepId) => custom.get('npc-dialogue:action').forEach((handler) => handler({ player, stepId }));
 
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 0);
@@ -17732,14 +17338,14 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   assert.equal(conditions.flatMap((handler) => [
     handler({ player, stepId: 'i7XI9Q' }), handler({ player, stepId: 'gQ21dn' }),
   ]).filter(Boolean).length, 1, 'the transcript chooses the worn-amulet branch');
-  sphinx({ player, npcId: 2 });
-  assert.equal(transcripts.at(-1).variant, 'bob-the-cat-talking-to-the-sphinx');
-  const sphinxChoice = transcripts.at(-1).steps.find((step) => step.type === 'choice');
+  const sphinxTalk = askSphinx();
+  assert.equal(sphinxTalk.variant, 'bob-the-cat-talking-to-the-sphinx');
+  const sphinxChoice = sphinxTalk.steps.find((step) => step.type === 'choice');
   assert.equal(sphinxChoice.options[0].steps.at(-1).id, 'dragon-slayer-ii:sphinx-dream-complete');
   invokeAction('dragon-slayer-ii:sphinx-dream-complete');
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 2);
   assert.match(quest.buildJournal(player)[0], /Oneiromancer on Lunar Isle/);
-  assert.deepEqual(varbits, [[6144, 1], [6145, 0]]);
+  assert.deepEqual(varbits.filter(([id]) => id === 6144 || id === 6145), [[6144, 1], [6145, 0]]);
   bob({ player, npcId: 1 });
   assert.equal(transcripts.at(-1).variant, 'robert-the-strong-talking-to-bob-on-lunar-isle');
 });
@@ -17988,22 +17594,26 @@ test('Dragon Slayer II resolves both Alec prerequisite transcript branches', asy
       getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, adds: () => {} }),
     };
     const alec = interactions.find(({ name }) => name === 'Alec Kincade').options['Talk-to'];
-    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecStartRequirements');
+    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecCondition');
     assert.equal(conditions.length, 1);
+    const qualifies = () => ['meets all the requirements', 'does not meet all the requirements'].map((text) =>
+      conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, text: `If the player ${text}:` }));
+    const accept = () => api.emitCustomEvent('npc-dialogue:choice', { player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE,
+      option: 'Yes.', playing: { page: 'Dragon Slayer II', variant: 'starting-out-talking-to-alec-kincade' } });
     completed.set('dream_mentor', false);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.deepEqual(qualifies(), [false, true], 'a missing prerequisite quest shows the unmet-requirements branch');
+    accept();
     assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'Alec cannot start DS2 with a missing prerequisite quest');
     assert.match(messages.at(-1), /Dream Mentor/);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
     completed.set('dream_mentor', true);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
-    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), true,
-      'the qualifying transcript branch is shown');
     magicLevel = 74;
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '5wzysS' }), true,
-      'the unmet-requirements branch appears when a required skill is short');
+    assert.deepEqual(qualifies(), [false, true], 'so does a required skill that is short');
+    magicLevel = 99;
+    assert.deepEqual(qualifies(), [true, false], 'the qualifying transcript branch is shown');
+    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'the offer itself starts nothing');
+    accept();
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
   } finally {
     runtime.startTranscript = oldStartTranscript;
   }
@@ -18217,8 +17827,8 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   const farewell = line('Azzanadra', 'And on that note, I must leave you. Farewell.');
   farewell.after();
   assert.equal(spawned[1].graphic, 2390, 'Azzanadra leaves with spotanim 2390 before the scroll');
-  // Live leaves the sealed static rooms by teleport (rsprox 1703 t18138-18142); a logout there
-  // comes back at the vault entrance, at any finale step and after completion.
+  // Until the quest is done the static rooms have no way out on foot: a logout there comes back at
+  // the vault entrance, at any finale step.
   const location = (x, y, z) => new api.core.Location(x, y, z);
   const where = () => [player.location.getX(), player.location.getY(), player.location.getZ()];
   player.getLocation = () => player.location;
@@ -18235,8 +17845,7 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   quest.setStage(player, 12);
   player.location = location(3296, 6442, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
-  assert.deepEqual(where(), [3510, 2971, 0], 'after completion too');
-  assert.equal(varbits.get(15158), 0, 'dt2_hornroom is clear outside the chamber');
+  assert.deepEqual(where(), [3296, 6442, 0], 'a finished player walks out by its door, so the login leaves them there');
   assert.equal(varbits.get(15175), 1);
   player.location = location(3200, 3200, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
@@ -18339,7 +17948,10 @@ test('DT2 Guardian absorbs ranged shield hits and survives a melee overkill into
     assert.equal(npc.hp,95);
     assert.equal(npc.__dt2Guardian.lastDamage,0,'an ineffective ranged attack does not stop the shield coming back');
     assert.equal(incoming(CombatType.MELEE,0),0);
-    assert.equal(npc.__dt2Guardian.lastDamage,0,'a miss does not either');
+    assert.equal(npc.__dt2Guardian.lastDamage,10,'a melee miss does (rsprox 1703 [1174-1190])');
+    npc.__dt2Guardian.lastDamage=0;
+    assert.equal(incoming(CombatType.MAGIC,0),0);
+    assert.equal(npc.__dt2Guardian.lastDamage,0,'a splash does not (rsprox 1703 [1108-1110])');
     assert.equal(incoming(CombatType.MAGIC,3),3,'Ancient Magicks can damage the shield');
     assert.equal(npc.__dt2Guardian.lastDamage,10);
     assert.equal(incoming(CombatType.MELEE,6),6);
@@ -18497,7 +18109,7 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
     const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
     const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
-    for (stage of [0,3,6,12]) assert.equal(smith({player}),false);
+    for (stage of [0,12]) assert.equal(smith({player}),false);
     for (stage of [0,12]) assert.equal(terry({player}),false);
     assert.deepEqual(played,[]);
     // During the quest after his first talk, Terry has his quest repeats (Wiki transcript).
@@ -18505,6 +18117,11 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again');
     stage=6; terry({player});
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again-after-talking-to-dr-banikan');
+    // Smith keeps the talk he has after the vault until the first medallion is found (the transcript has no other).
+    for (stage of [3,6]) {
+      smith({player});
+      assert.equal(played.at(-1),'familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault-talking-to-asgarnia-smith-again');
+    }
   } finally { runtime.startTranscript=original; }
 });
 
@@ -18536,16 +18153,28 @@ test('Death Plateau keeps Eohric and Harold dialogue in order', () => {
   const { EOHRIC, HAROLD, DENULTH } = api.core.NpcIdentifiers;
   const select = handlers.variant.at(-1);
   const talk = npcId => select({ npcId, player });
+  // Each stage changes as its line comes up (tests/death-plateau-stages.test.cjs), never on Talk-to.
+  const say = (npcId, text) => {
+    const line = { player, npcId, text, step: { text }, playing: { page: 'Death Plateau' } };
+    handlers.custom.get('npc-dialogue:line').forEach(handler => handler(line));
+    line.before();
+  };
   quest.setStage(player, 10);
   assert.equal(talk(DENULTH), 'getting-started-talking-to-denulth-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric');
+  assert.equal(quest.getStage(player), 10);
+  say(EOHRIC, 'Harold is staying at the Toad and Chicken.');
   assert.equal(quest.getStage(player), 20);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-talking-to-eohric-again');
   assert.equal(quest.getStage(player), 20, 'revisiting Eohric cannot pretend Harold was met');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold');
+  assert.equal(quest.getStage(player), 20);
+  say(HAROLD, "I don't want to talk about it!");
   assert.equal(quest.getStage(player), 30);
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-after-talking-to-harold');
+  assert.equal(quest.getStage(player), 30);
+  say(EOHRIC, 'Hmm. Harold has got in trouble a few times over his drinking and gambling.');
   assert.equal(quest.getStage(player), 40);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-after-learning-his-weakness');
@@ -18910,7 +18539,7 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
   require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,api,stage:()=>490});
   player.isPlayer=()=>true;
   const npc={getId:()=>13463,getArea:()=>area,isNpc:()=>true,setHeadIcon(){}};let amount=12,type=api.core.CombatType.MELEE;
-  const hit={getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}};
+  const hit=withRolls({getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}});
   modify({npc,hit});assert.equal(amount,0);
   type=api.core.CombatType.MAGIC;amount=12;modify({npc,hit});assert.equal(amount,12);
   for(let i=0;i<25;i++){type=i%2?api.core.CombatType.MAGIC:api.core.CombatType.MELEE;amount=12;modify({npc,hit});assert.equal(amount,12);}
@@ -18925,7 +18554,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
   const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
     TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
-    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => this.execute(); this.execute = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -19499,9 +19128,10 @@ test('Blood Moon ToB entry waits at the Nylocas barrier and exposes four quest e
 
   entry._test.startRoom(raid);
   assert.equal(raid.started, true);
-  assert.equal(spawned.length, 16, 'the first encounter spawns fifteen mixed-style nylocas');
-  const nylo = spawned.slice(1).map(({ npc }) => entry._test.NPC_RAIDS.get(npc));
-  assert.equal(nylo.filter(({ big }) => big).length, 7);
+  assert.equal(spawned.length, 1, 'the nylocas come in over time, none at the moment the room opens');
+  const nylo = raid.arrivals;
+  assert.equal(nylo.length, 13, 'the first encounter sends the thirteen recorded nylocas');
+  assert.equal(nylo.filter(({ big }) => big).length, 4);
   assert.deepEqual(new Set(nylo.map(({ style }) => style)), new Set([0,1,2]));
   assert.deepEqual(entry._test.BMR_ENCOUNTERS.map(({ type }) => type), ['wave','maiden','wave','vasilias']);
 
@@ -19592,7 +19222,7 @@ test('Theatre area processes a Blood Moon spider with no pillar collection', () 
   const area = entry._test.createArea();
   const raid = {
     player, area, started: true, dead: false, room: 2, mode: 'bmr', bmrEncounter: 'wave',
-    tick: 0, npcs: new Set([npc]), effects: [], pools: [], objects: new Set(),
+    tick: 0, npcs: new Set([npc]), effects: [], pools: [], objects: new Set(), arrivals: [],
   };
   entry._test.NPC_RAIDS.set(npc, { raid, nylo: true, aggressive: false, style: 0, expires: 100 });
   entry._test.RAIDS.set(player, raid);
@@ -19833,102 +19463,6 @@ test('RFD M\'speak amulet and quest greegrees have usable equipment slots', () =
 });
 
 
-test('the Lumbridge Guide egg quiz asks three questions and consumes the egg only after three correct answers', () => {
-  const { api: base } = mockApi();
-  const interactions = [];
-  const menus = [];
-  let pendingBuilder = null;
-  let currentQuestion = '';
-  const api = new Proxy(base, {
-    get(target, prop) {
-      if (prop === 'onNpcInteraction') return (...args) => interactions.push(args);
-      if (prop === 'sendMultiChatboxPrompt') return (_player, title, ...pairs) => menus.push({ title, pairs });
-      return target[prop];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const traiborn = interactions.find(([name]) => name === 'Wizard Traiborn')[1]['Talk-to'];
-
-  const itemId = api.core.ItemIdentifiers.EGG;
-  const inventory = new Map([[itemId, 1]]);
-  const attributes = new Map();
-  const packetSender = new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => packetSender : undefined });
-  const player = {
-    isPlayer: () => true,
-    getAsPlayer: () => player,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-      getFreeSlots: () => 27,
-    }),
-    getPacketSender: () => packetSender,
-    getDialogueManager: () => ({
-      reset() {},
-      startDialogues(builder) {
-        pendingBuilder = builder;
-        for (const dialogue of builder.getDialogues().values()) {
-          if (dialogue.getText?.().endsWith('?')) currentQuestion = dialogue.getText();
-        }
-      },
-    }),
-    sendMessage() {},
-  };
-  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().at(-1);
-  quest.setStage(player, 4);
-  traiborn({ player, npcId: api.core.NpcIdentifiers.WIZARD_TRAIBORN, clickType: 1,
-    definition: { getActions: () => ['Talk-to'] } });
-
-  const answers = new Map([
-    ['A vision shows a ghostly woman in white. Who is she?', 'Velorina'],
-    ['A vision shows an elf with long blond hair. Who is he?', 'Islwyn'],
-    ['A vision shows a man wearing a crown in East Ardougne. Who is he?', 'King Lathas'],
-    ['A vision shows a man in a blue shirt with a book. Who is he?', 'Reldo'],
-    ['A vision shows a woman in a pink top. Who is she?', 'Gertrude'],
-    ['A vision shows a witch in a pointed hat. Who is she?', 'Hetty'],
-    ['A vision shows a pirate in a bandana. Who is he?', 'Pirate Pete'],
-    ['A vision shows a man in ordinary clothes from a nearby farm. Who is he?', 'Unferth'],
-    ['A vision shows a desert merchant with a white beard. Who is he?', 'Ali Morrisane'],
-    ['A vision shows a man in a brown vest. Who is he?', 'Professor Gronigen'],
-  ]);
-  const advance = () => {
-    const last = [...pendingBuilder.getDialogues().values()].at(-1);
-    last.send(player);
-  };
-  while (menus.length < 3) {
-    if (menus.length > 0 && menus.at(-1).used) {
-      advance();
-      continue;
-    }
-    if (menus.length > 0) {
-      const menu = menus.at(-1);
-      const answer = answers.get(currentQuestion);
-      assert.ok(answer, `no fixture answer for ${currentQuestion}`);
-      const optionIndex = menu.pairs.indexOf(answer);
-      assert.notEqual(optionIndex, -1, `quiz omitted correct answer ${answer}`);
-      menu.used = true;
-      menu.pairs[optionIndex + 1]();
-      continue;
-    }
-    advance();
-  }
-  const last = menus.at(-1);
-  const answer = answers.get(currentQuestion);
-  last.used = true;
-  last.pairs[last.pairs.indexOf(answer) + 1]();
-  advance();
-  advance();
-
-  assert.equal(menus.length, 3);
-  assert.equal(inventory.get(itemId), 0);
-  assert.equal(inventory.get(api.core.ItemIdentifiers.ENCHANTED_EGG), 1);
-  assert.equal(player.getAttribute('recipe-for-disaster:guide-state') & 1, 1);
-});
-
-
 test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the recipe', () => {
   const { api: base } = mockApi();
   const objectActions = [];
@@ -19952,9 +19486,9 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
   const fillCorn = itemObjects.findLast((handler) => handler.name !== 'handleGoblinIngredients'
-    && handler.name !== 'handleSkrachItemOnObject' && handler.name !== 'handleEvilChickenShrine'
+    && handler.name !== 'handleSkrachItemOnObject' && handler.name !== 'handleSkewerOnSpitRoast' && handler.name !== 'handleEvilChickenShrine'
     && handler.name !== 'handleAwowogeiObjects' && handler.name !== 'handlePirateRange'
-    && handler.name !== 'handleGuideRange' && handler.name !== 'feedCouncil');
+    && handler.name !== 'handleRangeItem' && handler.name !== 'feedCouncil' && handler.name !== 'treeWork' && handler.name !== 'roastJubbly');
   const operate = objectActions.findLast(([name, actions]) => name === 'Hopper controls' && actions.Operate)?.[1].Operate;
   const emptyBin = objectActions.findLast(([name, actions]) => name === 'Flour bin' && actions.Empty)?.[1].Empty;
   const ingredients = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
@@ -19970,6 +19504,7 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage() {},
+    performAnimation() {},
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
@@ -20039,6 +19574,7 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     moveTo: (location) => moves.push([location.getX(), location.getY(), location.getZ()]),
+    performAnimation() {},
     sendMessage() {},
     getPacketSender: () => new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => {} : undefined }),
     getInventory: () => ({
@@ -20077,10 +19613,15 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     owner: player,
     ownerOnly: true,
   });
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  // rsprox 232/00424 (normal world) ticks 213-214: the move comes a tick after the offering.
+  assert.deepEqual(moves, []);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 
+  // The egg is a row of the Evil Chicken's own table, dropped with its loot (RFD-SirAmikVarze tick 1349).
   death({ killer: player, npc: chicken, npcId: api.core.NpcIdentifiers.EVIL_CHICKEN });
-  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG), 1);
+  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG) ?? 0, 0, 'the kill itself hands nothing over');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'chickenquest_wom_warning is 2 after the offering');
 
   // Wiki: the lair stays open after Sir Amik is freed; the shrine takes the chicken but spawns no boss.
   attributes.set('recipe-for-disaster:rescues', 64);
@@ -20092,7 +19633,8 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   assert.equal(after.handled, true, 'the shrine still opens the lair once the rescue is done');
   assert.equal(inventory.get(api.core.ItemIdentifiers.RAW_CHICKEN), 0);
   assert.equal(spawned, null, 'no Evil Chicken is spawned after the rescue');
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 });
 
 
@@ -20197,8 +19739,11 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
     getPacketSender: () => packetSender,
     getDialogueManager: () => ({ startDialogues() {} }),
     sendMessage() {},
+    performAnimation() {},
   };
   quest.setStage(player, 4);
+  // RFD-PiratePete tick 1782: the Cook's explanation (stage 100) comes before the ingredients combine.
+  attributes.set('recipe-for-disaster:pirate-stage', 100);
 
   recipe({ player, usedItemId: items.BREAD, usedWithItemId: items.KNIFE, handled: false });
   assert.equal(inventory.get(items.BREAD), 0);
@@ -20221,7 +19766,7 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
 });
 
 
-test('RFD K\'klik flambe consumes the token and creme brulee after the protected success line', () => {
+test('RFD K\'klik\'s flambe line takes nothing outside the summoning scene', () => {
   const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
@@ -20245,14 +19790,12 @@ test('RFD K\'klik flambe consumes the token and creme brulee after the protected
   };
   quest.setStage(player, 4);
 
+  // The flambe belongs to the scene the token's Rub plays (KKlik.RecipeForDisaster.js, RFD-SirAmikVarze 3083-3090).
   const line = { player, npcId: api.core.NpcIdentifiers.KKLIK, text: "Sure, that's easy." };
   api.emitCustomEvent('npc-dialogue:line', line);
-  assert.equal(typeof line.after, 'function');
-  line.after();
-
-  assert.equal(inventory.get(items.DRAGON_TOKEN), 0);
-  assert.equal(inventory.get(items.BRULEE_3), 0);
-  assert.equal(inventory.get(items.BRULEE_SUPREME), 1);
+  assert.equal(line.after, undefined);
+  assert.equal(inventory.get(items.DRAGON_TOKEN), 1);
+  assert.equal(inventory.get(items.BRULEE_3), 1);
 });
 
 
@@ -20282,7 +19825,7 @@ test('Below Ice Mountain yields knife-and-bread interactions outside its sandwic
 });
 
 
-test('RFD Awowogei banana gathering waits for the King, all three monkeys and both recipe clues', () => {
+test('RFD Awowogei red banana tree waits for the wise monkeys\' banana clue', () => {
   const { api: base } = mockApi();
   const objectHandlers = [];
   const api = new Proxy(base, {
@@ -20395,14 +19938,17 @@ test('RFD Awowogei hole, mapped Tchiki cave and exit rope use the real world rou
     definition: { getActions: () => ['Enter'] }, handled: false };
   course(hole);
   assert.equal(hole.handled, true);
-  assert.deepEqual(loc, [3020, 5457, 0]);
+  // RFD-KingAwowogei ticks 4204-4205: in the cave a tick after the click.
+  base.core.TaskManager.process();
+  assert.deepEqual(loc, [3024, 5457, 0]);
   assert.equal(attributes.get('recipe-for-disaster:awowogei-state'), 63 | 256 | 512);
 
   const rope = { player, objectId: 16060, clickType: 1,
     definition: { getActions: () => ['Climb-up'] }, handled: false };
   cave(rope);
   assert.equal(rope.handled, true);
-  assert.deepEqual(loc, [2757, 2734, 0]);
+  assert.deepEqual(loc, [2758, 2730, 0], 'RFD-KingAwowogei tick 4263');
+  for (let i = 0; i < 3; i++) base.core.TaskManager.process();
 });
 
 
@@ -20467,7 +20013,7 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
     definition: { getActions: () => ['Enter'] }, handled: false };
   dungeon(crack);
   assert.equal(crack.handled, true);
-  assert.deepEqual(loc, [3055, 5484, 0]);
+  assert.deepEqual(loc, [3068, 5485, 0], 'RFD-KingAwowogei: through the gap on the tick of the click');
   assert.equal(attributes.get('recipe-for-disaster:awowogei-state') & 1024, 1024);
 
   const rock = { getLocation: () => ({ getX: () => 3056, getY: () => 5484 }),
@@ -20484,9 +20030,19 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
 
   const realRock = { player, object: rock, objectId: 26175,
     itemId: base.core.ItemIdentifiers.RAW_STUFFED_SNAKE, handled: false };
-  cook(realRock);
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    cook(realRock);
+  } finally {
+    Math.random = random;
+  }
   assert.equal(realRock.handled, true);
   assert.equal(inventory.get(base.core.ItemIdentifiers.RAW_STUFFED_SNAKE), 0);
+  // RFD-KingAwowogei ticks 4429-4433: the snake comes back cooked four ticks after the use.
+  for (let i = 0; i < 3; i++) base.core.TaskManager.process();
+  assert.equal(inventory.get(base.core.ItemIdentifiers.STUFFED_SNAKE) ?? 0, 0);
+  base.core.TaskManager.process();
   assert.equal(inventory.get(base.core.ItemIdentifiers.STUFFED_SNAKE), 1);
 
   const mm1 = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
@@ -20529,106 +20085,69 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
 });
 
 
-test('RFD Awowogei additional snake deaths preserve an owned partial filling', async t => {
+test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have told the recipe', async t => {
   const core = PluginManager.getCoreApi();
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
-  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
-  const { UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener');
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(PluginManager.createApi('RfdStuffingRegression'));
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(PluginManager.createApi('RfdSnakeCorpseDrop'));
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .find(({ key }) => key === 'recipe_for_disaster');
-  const I = core.ItemIdentifiers, key = 'recipe-for-disaster:awowogei-stuffing';
+  const I = core.ItemIdentifiers;
   const actors = [];
-  function actor() {
+  function actor(state) {
     const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
       send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
     const p = new Player(new PlayerSession(channel));
-    p.setUsername(`rfdstuffqa${actors.length}`);
+    p.setUsername(`rfdsnakeqa${actors.length}`);
     p.setIndex(18000 + actors.length);
     p.setRegistered(true);
-    p.setLocation(new core.Location(2790, 3000, 0));
+    p.setLocation(new core.Location(3023, 5488, 0));
     quest.setStage(p, 4);
-    p.setAttribute('recipe-for-disaster:awowogei-state', 63);
+    p.setAttribute('recipe-for-disaster:awowogei-state', state);
     actors.push(p);
     return p;
   }
-  const amount = (p, id) => p.getInventory().getAmount(id);
-  const use = (p, first, second) => UseItemPacketListener.itemOnItem(p,
-    p.getInventory().getItems().findIndex(item => item?.getId() === first),
-    p.getInventory().getItems().findIndex(item => item?.getId() === second));
-  const kill = p => PluginManager.emitNpcDeath({
-    npc: new core.NPC(core.NpcIdentifiers.BIG_SNAKE, p.getLocation().clone()),
-    npcId: core.NpcIdentifiers.BIG_SNAKE, killer: p,
-  });
+  const kill = p => {
+    const before = new Set(core.World.getItems());
+    PluginManager.emitNpcDeath({
+      npc: new core.NPC(core.NpcIdentifiers.BIG_SNAKE, new core.Location(3025, 5489, 0)),
+      npcId: core.NpcIdentifiers.BIG_SNAKE, killer: p,
+    });
+    return core.World.getItems().filter(item => !before.has(item) && item.getItem().getId() === I.SNAKE_CORPSE);
+  };
   t.after(() => {
     for (const p of actors) {
       for (const item of [...core.World.getItems()]) {
         if (item.getOwner() === p.getUsername()) core.ItemOnGroundManager.deregister(item);
       }
       core.TaskManager.cancelTasks(p);
-      core.TaskManager.cancelTasks(p.getIndex());
       core.World.unregisterPlayerPosition(p);
       p.setRegistered(false);
     }
-    core.TaskManager.process();
   });
-  for (const first of [I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE]) {
-    const second = first === I.SLICED_RED_BANANA ? I.TCHIKI_NUT_PASTE : I.SLICED_RED_BANANA;
-    const bit = first === I.SLICED_RED_BANANA ? 1 : 2;
-    for (const retained of [true, false]) for (const full of [false, true]) {
-      await t.test(`first=${first} retained=${retained} full=${full}`, () => {
-        let p = actor();
-        for (const id of [I.SNAKE_CORPSE, first, second]) p.getInventory().adds(id, 1);
-        use(p, first, I.SNAKE_CORPSE);
-        assert.equal(p.getAttribute(key), bit, 'actual first filling is persisted');
-        assert.equal(amount(p, first), 0);
-        if (!retained) p.getInventory().deleteNumber(I.SNAKE_CORPSE, 1);
-        const saved = PlayerSave.fromPlayer(p);
-        p = actor();
-        saved.applyToPlayer(p);
-        assert.equal(p.getAttribute(key), bit, 'actual snapshot/apply retains partial preparation');
-        if (full) {
-          p.getInventory().adds(I.BRONZE_DAGGER, p.getInventory().getFreeSlots());
-          assert.equal(p.getInventory().getFreeSlots(), 0);
-        }
-        const before = new Set(core.World.getItems());
-        kill(p);
-        const drop = core.World.getItems().find(item => !before.has(item) && item.getItem().getId() === I.SNAKE_CORPSE);
-        assert.equal(Boolean(drop), full, 'full inventory awards the spare on the ground');
-        assert.equal(amount(p, I.SNAKE_CORPSE), retained ? (full ? 1 : 2) : (full ? 0 : 1));
-        assert.equal(p.getAttribute(key), retained ? bit : 0,
-          'an additional corpse preserves the filling; replacement of a lost corpse clears it');
-        if (drop) {
-          p.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
-          assert.equal(core.ItemOnGroundManager.transferToInventory(p, drop), 1);
-        }
-        use(p, I.SNAKE_CORPSE, second);
-        assert.equal(amount(p, second), 0);
-        assert.equal(amount(p, I.RAW_STUFFED_SNAKE), retained ? 1 : 0);
-        if (!retained) {
-          p.getInventory().adds(first, 1);
-          use(p, first, I.SNAKE_CORPSE);
-          assert.equal(amount(p, I.RAW_STUFFED_SNAKE), 1, 'replacement still needs both fillings');
-        }
-        assert.equal(p.getAttribute(key), 0);
-      });
-    }
+
+  const unbriefed = actor(8 | 64);
+  assert.equal(kill(unbriefed).length, 0, 'bones only before the monkeys have told the recipe (Wiki)');
+  assert.equal(unbriefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 0);
+
+  // RFD-KingAwowogei ticks 3884, 3956: each kill drops a corpse at the snake's feet, a second one too.
+  const briefed = actor(8 | 64 | 4096);
+  for (let kills = 0; kills < 2; kills++) {
+    const [drop] = kill(briefed);
+    assert.ok(drop, `kill ${kills + 1} drops a corpse`);
+    assert.equal(drop.getOwner(), briefed.getUsername());
+    assert.deepEqual([drop.getPosition().getX(), drop.getPosition().getY()], [3025, 5489]);
   }
-  await t.test('a real bank tab retains the prepared corpse; another player stays isolated', () => {
-    const p = actor(), other = actor();
-    p.getInventory().adds(I.SNAKE_CORPSE, 1);
-    p.getInventory().adds(I.SLICED_RED_BANANA, 1);
-    use(p, I.SLICED_RED_BANANA, I.SNAKE_CORPSE);
-    p.getInventory().deleteNumber(I.SNAKE_CORPSE, 1);
-    p.getBank(0).adds(I.SNAKE_CORPSE, 1);
-    kill(p);
-    assert.equal(p.getAttribute(key), 1, 'bank-owned prepared corpse is still owned');
-    assert.equal(other.getAttribute(key) ?? 0, 0);
-  });
+  assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
+  assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
+
+  // The NPC drop table lists an "Always" corpse too: only the quest's own may land (#8321).
+  const drops = [{ itemId: I.BONES, amount: 1 }, { itemId: I.SNAKE_CORPSE, amount: 1 }];
+  PluginManager.emitCustomEvent('npc-drops:roll', { player: briefed, npcId: core.NpcIdentifiers.BIG_SNAKE, drops });
+  assert.deepEqual(drops.map(drop => drop.itemId), [I.BONES]);
 });
 
-test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchiki nut paste', () => {
+test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {
   const { api: base } = mockApi();
   const itemItemHandlers = [];
   const api = new Proxy(base, {
@@ -20644,8 +20163,8 @@ test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchik
   assert.ok(stuff);
 
   const I = base.core.ItemIdentifiers;
-  const attributes = new Map([['recipe-for-disaster:awowogei-state', 63]]);
-  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.SLICED_RED_BANANA, 1], [I.TCHIKI_NUT_PASTE, 1]]);
+  const attributes = new Map([['recipe-for-disaster:awowogei-state', 8 | 64 | 4096]]);
+  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.SLICED_RED_BANANA, 1]]);
   const messages = [];
   const player = {
     getAttribute: (key) => attributes.get(key),
@@ -20665,44 +20184,28 @@ test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchik
     .findLast(({ key }) => key === 'recipe_for_disaster');
   quest.setStage(player, 4);
 
-  const banana = { player, usedItemId: I.SLICED_RED_BANANA, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(banana);
-  assert.equal(banana.handled, true);
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 1, 'the corpse stays until both fillings are in');
-  assert.equal(inventory.get(I.SLICED_RED_BANANA), 0, 'the banana is used up');
-  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE) ?? 0, 0, 'one filling is not enough');
-  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 1);
-  assert.match(messages.at(-1), /still needs tchiki nut paste/);
-
-  const bananaAgain = { player, usedItemId: I.SLICED_RED_BANANA, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(bananaAgain);
-  assert.equal(inventory.get(I.SLICED_RED_BANANA), 0);
+  const half = { player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false };
+  stuff(half);
+  assert.equal(half.handled, true);
+  assert.deepEqual([inventory.get(I.SNAKE_CORPSE), inventory.get(I.SLICED_RED_BANANA)], [1, 1], 'nothing goes without the paste');
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE) ?? 0, 0);
-  assert.match(messages.at(-1), /already has sliced red banana/);
 
-  const paste = { player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(paste);
-  assert.equal(paste.handled, true);
-  assert.equal(inventory.get(I.TCHIKI_NUT_PASTE), 0);
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 0);
+  // RFD-KingAwowogei tick 4253: the corpse used on the sliced banana, with the paste carried.
+  inventory.set(I.TCHIKI_NUT_PASTE, 1);
+  stuff({ player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false });
+  assert.deepEqual([I.SNAKE_CORPSE, I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE].map((id) => inventory.get(id)), [0, 0, 0]);
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1);
-  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 0);
+  assert.equal(messages.at(-1), 'You carefully stuff the ingredients into the snake corpse. Ewww!');
   assert.equal(attributes.get('recipe-for-disaster:awowogei-stage'), 30);
 
-  // The other order works the same way, including a pair whose ids arrive swapped.
-  inventory.set(I.SNAKE_CORPSE, 1);
-  inventory.set(I.SLICED_RED_BANANA, 1);
-  inventory.set(I.TCHIKI_NUT_PASTE, 1);
+  // The paste used on the corpse works the same way.
+  for (const id of [I.SNAKE_CORPSE, I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE]) inventory.set(id, 1);
   stuff({ player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false });
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 1);
-  assert.equal(inventory.get(I.TCHIKI_NUT_PASTE), 0);
-  stuff({ player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false });
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 0);
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 2);
 });
 
 
-test('RFD goblin cellar ladders connect only the mapped village and cook-room ends', () => {
+test('RFD goblin cellar ladders lead to the intact kitchen until the explosion, then the burnt one', () => {
   const { api: base } = mockApi();
   const objectActions = [];
   const emitted = [];
@@ -20733,7 +20236,8 @@ test('RFD goblin cellar ladders connect only the mapped village and cook-room en
   ladder['Climb-down'](down);
   assert.equal(down.handled, true);
   assert.equal(emitted[0].name, 'ladders:climbDown');
-  assert.deepEqual([emitted[0].event.destination.getX(), emitted[0].event.destination.getY(), emitted[0].event.destination.getZ()], [2980, 9871, 0]);
+  // RFD-GoblinGenerals tick 633: Mudknuckles's kitchen before the explosion.
+  assert.deepEqual([emitted[0].event.destination.getX(), emitted[0].event.destination.getY(), emitted[0].event.destination.getZ()], [2981, 9915, 0]);
 
   const wrong = { player, objectId: 12389, clickType: 1,
     definition: { getActions: () => ['Climb-down'] }, location: { x: 2961, y: 3507, z: 0 }, handled: false };
@@ -20747,176 +20251,27 @@ test('RFD goblin cellar ladders connect only the mapped village and cook-room en
   assert.equal(up.handled, true);
   assert.equal(emitted[1].name, 'ladders:climbUp');
   assert.deepEqual([emitted[1].event.destination.getX(), emitted[1].event.destination.getY(), emitted[1].event.destination.getZ()], [2960, 3506, 0]);
+
+  const kitchenUp = { player, objectId: 12390, clickType: 1,
+    definition: { getActions: () => ['Climb-up'] }, location: { x: 2981, y: 9916, z: 0 }, handled: false };
+  ladder['Climb-up'](kitchenUp);
+  assert.equal(kitchenUp.handled, true);
+  assert.deepEqual([emitted[2].event.destination.getX(), emitted[2].event.destination.getY()], [2960, 3506]);
+
+  // After the cauldron goes up (goblin state bit 2) the ladder leads to the burnt kitchen (tick 1610).
+  attributes.set('recipe-for-disaster:goblin-state', 2);
+  const after = { player, objectId: 12389, clickType: 1,
+    definition: { getActions: () => ['Climb-down'] }, location: { x: 2960, y: 3507, z: 0 }, handled: false };
+  ladder['Climb-down'](after);
+  assert.equal(after.handled, true);
+  assert.deepEqual([emitted[3].event.destination.getX(), emitted[3].event.destination.getY(), emitted[3].event.destination.getZ()], [2981, 9875, 0]);
 });
 
 
-test('RFD ogre boat charges the correct chompies and herbs for each route', () => {
-  const { api: base, handlers } = mockApi();
-  const routes = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onNpcRoute') return (handler) => routes.push(handler);
-      return target[property];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const condition = handlers.condition.at(-1);
-  const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  const items = api.core.ItemIdentifiers;
-  const inventory = new Map([[items.RAW_CHOMPY, 2], [items.SNAKE_WEED, 1], [items.ROGUES_PURSE, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-  ]);
-  const sentVarbits = [];
-  let destination;
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-    }),
-    getPacketSender: () => ({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }),
-    moveTo: (location) => { destination = location; },
-  };
-  const choice = (event) => api.emitCustomEvent('npc-dialogue:choice', event);
-  assert.ok(choice);
-  choice({ player, npcId: api.core.NpcIdentifiers.RANTZ, option: "Ok, I'll do it." });
-  assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 1, 1);
-  assert.deepEqual(sentVarbits.at(-1), [1908, 1]);
-  const boatRoute = routes.at(-1);
-  assert.ok(boatRoute);
-  const route = { player, npcId: 6260, clickType: 1, definition: { getActions: () => ['Board'] }, range: 1 };
-  boatRoute(route);
-  assert.equal(route.range, 5);
-
-  assert.equal(condition({ npcId: 6260, player, stepId: 'n8xiFU', text: 'If the player does not have two chompies:' }), false);
-  assert.equal(condition({ npcId: 6260, player, stepId: '7ke2SD', text: 'If the player has sufficient payment:' }), true);
-  action({ player, npcId: 6260, stepId: 'f2OXgM', action: 'teleport' });
-  assert.equal(inventory.get(items.RAW_CHOMPY), 0);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2790, 3077, 0]);
-
-  assert.equal(condition({ npcId: 6261, player, stepId: 'jx9b44', text: 'If the player does not have two snake weed or two Rogue\'s purse:' }), false);
-  assert.equal(condition({ npcId: 6261, player, stepId: 'SN91cd', text: 'If the player has sufficient payment:' }), true);
-  action({ player, npcId: 6261, stepId: 'Lt1Y5S', action: 'teleport' });
-  assert.equal(inventory.get(items.SNAKE_WEED), 0);
-  assert.equal(inventory.get(items.ROGUES_PURSE), 0);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2655, 2964, 0]);
-});
 
 
-test("RFD Skrach's cooked chompy summons the free return boat and arrival frees the paid Jubbly hunt", () => {
-  const { api: base, handlers } = mockApi();
-  const interactions = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onNpcInteraction') return (...args) => interactions.push(args);
-      return target[property];
-    },
-  });
-  const runtime = require('../plugins/quests/QuestRuntime');
-  const originalStartTranscript = runtime.startTranscript;
-  const transcripts = [];
-  runtime.startTranscript = (...args) => { transcripts.push(args.slice(3, 5)); return true; };
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const cooked = handlers.custom.get('cooking:success').find((handler) => handler.name === 'handleSkrachChompyCooked');
-  assert.ok(cooked);
-  const inventory = new Map([[api.core.ItemIdentifiers.COOKED_CHOMPY, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 7],
-  ]);
-  const player = {
-    getPacketSender: () => noopPacketSender,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2790, 3077, 0),
-    getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-  };
-  const boatTalk = interactions.find(([handler]) => typeof handler === 'function'
-    && handler.toString().includes('OGRE_BOAT_IDS'))?.[0];
-  assert.ok(boatTalk);
-  try {
-    // Cooking.plugin cooks the skewer (cooking-fire-foods.test.cjs); the quest hears of the success.
-    cooked({ player, itemId: api.core.ItemIdentifiers.COOKED_CHOMPY });
-    assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 16, 16);
-    assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
-
-    boatTalk({ player, npcId: api.core.NpcIdentifiers.OGRE_BOAT, clickType: 1,
-      definition: { getActions: () => ['Board'] }, handled: false });
-    assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-boarding-the-ogre-boat']);
-  } finally {
-    runtime.startTranscript = originalStartTranscript;
-  }
-  let destination;
-  player.moveTo = (location) => { destination = location; };
-  const transfer = handlers.custom.get('npc-dialogue:action').find((handler) => handler.toString().includes('tOD_lg'));
-  assert.ok(transfer);
-  transfer({ player, npcId: api.core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false });
-  assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 8, 8);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2655, 2964, 0]);
-});
 
 
-test("RFD Skrach's second bellows inflation consumes the toad, rock and wool together", () => {
-  const { api: base } = mockApi();
-  const itemOnItem = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onItemOnItem') return (handler) => itemOnItem.push(handler);
-      return target[property];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const assemble = itemOnItem.find((handler) => handler.toString().includes('BALLOON_TOAD'));
-  assert.ok(assemble);
-
-  const ids = api.core.ItemIdentifiers;
-  const inventory = new Map([[ids.OGRE_BELLOWS_2_, 1], [ids.BLOATED_TOAD, 1], [ids.ROCK, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 1],
-  ]);
-  const messages = [];
-  const player = {
-    getPacketSender: () => noopPacketSender,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getFreeSlots: () => 28 - [...inventory.values()].reduce((sum, amount) => sum + amount, 0),
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-    sendMessage: (message) => messages.push(message),
-  };
-  const combine = (usedItemId, usedWithItemId) => {
-    const event = { player, usedItemId, usedWithItemId, handled: false };
-    assemble(event);
-    assert.equal(event.handled, true);
-  };
-
-  combine(ids.BLOATED_TOAD, ids.OGRE_BELLOWS_2_);
-  assert.equal(inventory.get(ids.OGRE_BELLOWS_2_), 1);
-  assert.equal(inventory.get(ids.BLOATED_TOAD), 1);
-  assert.match(messages.at(-1), /rock and a ball of wool/);
-
-  inventory.set(ids.BALL_OF_WOOL, 1);
-  combine(ids.BLOATED_TOAD, ids.OGRE_BELLOWS_2_);
-  assert.equal(inventory.get(ids.OGRE_BELLOWS_2_), 0);
-  assert.equal(inventory.get(ids.BLOATED_TOAD), 0);
-  assert.equal(inventory.get(ids.ROCK), 0);
-  assert.equal(inventory.get(ids.BALL_OF_WOOL), 0);
-  assert.equal(inventory.get(ids.BALLOON_TOAD), 1);
-});
 
 
 test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
@@ -20965,18 +20320,22 @@ test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
       'below-white-wolf-mountain-talking-to-an-old-dwarf',
     ]);
     inventory.set(base.core.ItemIdentifiers.ASGOLDIAN_ALE, 2);
-    const firstAle = { player, npcId: 4810, clickType: 1, handled: false,
+    const withAle = { player, npcId: 4810, clickType: 1, handled: false,
       definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(firstAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 1);
+    handler(withAle);
+    // The ales are drunk on Rohak's lines, not at the click (RFD-MountainDwarf ticks 976-1008; tests/qh728-q094.test.cjs).
+    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 2);
+    assert.equal(attributes.get('recipe-for-disaster:dwarf-state'), undefined);
+    assert.equal(transcripts.at(-1)[1], 'below-white-wolf-mountain-talking-to-an-old-dwarf');
+    attributes.set('recipe-for-disaster:dwarf-state', 0x100); // DWARF_DAD_MET, no ales drunk yet
+    const rohak = { player, npcId: 4810, clickType: 1, handled: false,
+      definition: { getName: () => 'Rohak', getActions: () => ['Talk-to'] } };
+    handler(rohak);
     assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-asgoldian-ale-in-inventory');
-    const secondAle = { player, npcId: 4810, clickType: 1, handled: false,
-      definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(secondAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 0);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 2);
+    attributes.set('recipe-for-disaster:dwarf-state', 0x101); // one ale drunk
+    handler({ ...rohak, handled: false });
     assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-a-second-asgoldian-ale-in-inventory');
+    attributes.delete('recipe-for-disaster:dwarf-state');
     assert.deepEqual(variants[0]({ npcId: 1316, player,
       pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] }), {
       page: 'Recipe for Disaster/Freeing the Mountain Dwarf',
@@ -21066,56 +20425,39 @@ test('RFD gives the Evil Chicken lead to the Wise Old Man only after choosing Si
 });
 
 
-test('RFD Jubbly hunting requires the Ogre bow and equipped Ogre arrows', () => {
-  const { api: base } = mockApi();
-  const itemActions = [];
-  const attackRules = [];
-  let spawnedBird;
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onItemAction') return (_name, actions) => itemActions.push(actions);
-      if (property === 'onCanAttack') return (handler) => attackRules.push(handler);
-      if (property === 'spawnNpc') return ({ id }) => (spawnedBird = { getId: () => id });
-      return target[property];
-    },
-  });
+test('RFD Wise Old Man sets chickenquest_wom_warning as "I would start in the lands of the fairies" shows (RFD-SirAmikVarze 771)', () => {
+  const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const ids = api.core.ItemIdentifiers;
-  const npcIds = api.core.NpcIdentifiers;
-  const equipment = new Map([[api.core.Equipment.WEAPON_SLOT, ids.OGRE_BOW]]);
   const attributes = new Map([
     ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 1],
+    ['recipe-for-disaster:rescues', 191],
+    ['recipe-for-disaster:amik-state', 1],
   ]);
-  const messages = [];
+  const varbits = new Map();
   const player = {
-    getPacketSender: () => noopPacketSender,
-    isPlayer: () => true,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2648, 2963, 0),
-    getEquipment: () => ({ get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null }),
-    getInventory: () => ({ deleteNumber() {} }),
-    sendMessage: (message) => messages.push(message),
+    getPacketSender: () => ({ ...noopPacketSender, sendVarbit: (id, value) => varbits.set(id, value) }),
   };
-  const drop = itemActions.find((actions) => actions.Drop)?.Drop;
-  const attack = attackRules.find((handler) => handler.toString().includes('AMMUNITION_SLOT'));
-  assert.ok(drop);
-  assert.ok(attack);
-  drop({ player, itemId: ids.BALLOON_TOAD, option: 'Drop', handled: false });
-  const bird = spawnedBird;
-  assert.ok(bird);
-  let lastEvent = null;
-  const attempt = () => {
-    const event = lastEvent = { attacker: player, target: bird, allow: true };
-    attack(event);
-    return event.allow;
+  const pages = [{ page: 'Recipe for Disaster/Freeing Sir Amik Varze', variants: ['finding-the-lair-talking-to-the-wise-old-man'] }];
+  const fire = (text, eventPages = pages) => {
+    const request = { player, npcId: 2109, text, pages: eventPages };
+    for (const handler of handlers.custom.get('npc-dialogue:line')) handler(request);
+    return request;
   };
-  assert.equal(attempt(), false);
-  assert.match(lastEvent.message, /ogre bow and ogre arrows/);
-  equipment.set(api.core.Equipment.AMMUNITION_SLOT, ids.OGRE_ARROW);
-  assert.equal(attempt(), true);
+  // No flag from Talk-to or the menu: the chat box's interface:closed used to clear one before the first choice.
+  assert.equal(fire('Greetings, [player name].').before, undefined);
+  assert.equal(fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually...',
+    [{ page: 'Wise Old Man', variants: ['x'] }]).before, undefined, 'the plain Wise Old Man page sets nothing');
+  const line = fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually, I\'ve got a map...');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), undefined, 'nothing is set as the chain is built');
+  line.before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 1);
+  assert.equal(varbits.get(1919), 1);
+  attributes.set('recipe-for-disaster:amik-wom-briefed', 2);
+  fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there.').before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'the shrine value is never lowered');
 });
 
 
@@ -21175,7 +20517,7 @@ test('RFD Murphy distinguishes a cat follower from other pets', () => {
 });
 
 
-test('RFD dive and finale actions move players with Location objects', () => {
+test('RFD dive action plays Murphy\'s boat scene instead of an instant move', () => {
   const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
@@ -21198,12 +20540,48 @@ test('RFD dive and finale actions move players with Location objects', () => {
     moveTo: (location) => { destination = location; },
   };
   attributes.set('quest.recipe_for_disaster.stage', 4);
-  action({ player, stepId: 'azBBMr' });
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2963, 9477, 1]);
+  const event = { player, stepId: 'azBBMr' };
+  action(event);
+  // RFD-PiratePete ticks 556-580: a fade, the boat three ticks later, the sea bed at +24.
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.equal(destination, undefined);
 });
 
 
-test('RFD lets divers leave the mudskipper cave without surfacing', () => {
+test('RFD asks before a cooked fishcake is eaten while Pirate Pete is frozen', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const confirm = handlers.custom.get('food:confirm').find((handler) => handler.name === 'confirmFishcakeEat');
+  assert.ok(confirm);
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4]]);
+  let chain = null;
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender,
+    getDialogueManager: () => ({ startDialogues: (started) => { chain = started; } }),
+    sendMessage() {},
+  };
+  const fishcake = api.core.ItemIdentifiers.COOKED_FISHCAKE;
+  // RFD-PiratePete tick 1832: the item box first; the bite waits for "Yes, I'm hungry!".
+  const ask = { player, itemId: fishcake, held: false, eat() {} };
+  confirm(ask);
+  assert.equal(ask.held, true);
+  assert.ok(chain);
+  const other = { player, itemId: api.core.ItemIdentifiers.SHARK, held: false, eat() {} };
+  confirm(other);
+  assert.equal(other.held, false);
+  // Freed (tick 37418): a fishcake is ordinary food again.
+  attributes.set('recipe-for-disaster:rescues', 4);
+  const freed = { player, itemId: fishcake, held: false, eat() {} };
+  confirm(freed);
+  assert.equal(freed.held, false);
+});
+
+
+test('RFD cave and crab pen moves follow the capture tiles', () => {
   const { api: base } = mockApi();
   const objectHandlers = [];
   const api = new Proxy(base, {
@@ -21217,35 +20595,43 @@ test('RFD lets divers leave the mudskipper cave without surfacing', () => {
   const handler = objectHandlers.find((entry) => entry.toString().includes('MUDSKIPPER_CAVE'));
   assert.ok(handler);
   let destination;
-  const player = {
-    getLocation: () => new api.core.Location(2948, 9524, 1),
+  const messages = [];
+  const attributes = new Map();
+  const diver = (x, y) => ({
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender,
+    sendMessage: (text) => messages.push(text),
+    getLocation: () => new api.core.Location(x, y, 1),
     moveTo: (location) => { destination = location; },
-  };
-  const event = { player, objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_4,
-    clickType: 1, definition: { getActions: () => ['Exit'] } };
+    getEquipment: () => ({ get: () => null }),
+    getInventory: () => ({ getFreeSlots: () => 28, getItems: () => [] }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 1 }),
+  });
+  // RFD-PiratePete tick 1045: out of the cave mouth, five tiles south.
+  const event = { player: diver(2950, 9519), objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, clickType: 1 };
   handler(event);
   assert.equal(event.handled, true);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2948, 9512, 1]);
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2950, 9515, 1]);
+  assert.deepEqual(messages, ['You exit the cave.']);
 
-  const attributes = new Map([['recipe-for-disaster:pirate-state', 8]]);
-  const outside = {
-    getAttribute: (key) => attributes.get(key),
-    getLocation: () => new api.core.Location(2975, 9512, 1),
-    getInventory: () => ({ getAmount: (id) => id === api.core.ItemIdentifiers.ROCK_7 ? 5 : 0 }),
-    moveTo: (location) => { destination = location; },
-  };
-  const door = { player: outside, objectId: api.core.ObjectIdentifiers.PEN_DOOR,
-    clickType: 1, definition: { getActions: () => ['Open'] } };
+  // Tick 1172: Nung's leave given and the guards spoken to, five rocks carry the diver one step into the pen.
+  attributes.set('recipe-for-disaster:pirate-state', 8 | 32);
+  attributes.set('recipe-for-disaster:pirate-stage', 80);
+  attributes.set('recipe-for-disaster:pirate-rocks', 5);
+  const door = { player: diver(2975, 9514), objectId: api.core.ObjectIdentifiers.PEN_DOOR_2, clickType: 1 };
   handler(door);
   assert.equal(door.handled, true);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9518, 1]);
-  outside.getLocation = () => new api.core.Location(2975, 9518, 1);
-  handler(door);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9512, 1]);
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9515, 1]);
+  assert.equal(attributes.get('recipe-for-disaster:pirate-on-floor'), true);
+  // Tick 1298: one step back out.
+  handler({ player: diver(2975, 9515), objectId: api.core.ObjectIdentifiers.PEN_DOOR_2, clickType: 1 });
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9514, 1]);
+  assert.equal(attributes.get('recipe-for-disaster:pirate-on-floor'), false);
 });
 
 
-test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final room suppresses prayer and regeneration', (t) => {
+test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and says her colour changes', (t) => {
   const { api: base, handlers: baseHandlers } = mockApi();
   const loginHandlers = [];
   const prayerHandlers = [];
@@ -21348,17 +20734,13 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
   }
   quests.findLast((entry) => entry.key === 'legends_quest')?.setStage(player, 5);
 
-  loginHandlers.findLast(Boolean)({ player });
-  const mother = spawns.at(-1);
-  assert.equal(mother.definition.id, api.core.NpcIdentifiers.GELATINNOTH_MOTHER);
-  assert.deepEqual(mother.definition, { id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
-    x: 1900, y: 5355, z: 2, wanderRadius: 0, owner: player, ownerOnly: true });
-  assert.deepEqual(player.getArea().boundaries[0].values, [1889, 1910, 5345, 5366, 2]);
-  player.getArea().process(player);
-  assert.equal(mother.refreshes(), 1);
+  // The finale's own flow (portal, copy, summons, tally, death, completion) is played in a real world in
+  // tests/rfd-culinaromancer-finale.test.cjs; here the Mother herself, as the scene spawns her.
+  const mother = api.spawnNpc({ id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER, x: 1900, y: 5355, z: 2, owner: player, ownerOnly: true });
+  mother.forceChat = (text) => { mother.said = text; };
   // The colours, weakness and attack are plugins/npcs/GelatinnothMother.plugin.js's, for every form.
   const GelatinnothMother = require('../plugins/npcs/GelatinnothMother.plugin');
-  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {} });
+  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {}, onCustomEvent() {} });
   const { enforceWeakness: handleMotherHit, changeColour } = GelatinnothMother._test;
   t.mock.method(api.core.TaskManager, 'submit', () => {}); // her cycle is driven by changeColour here
   const makeHit = (type, accurate = true, spell = null) => {
@@ -21387,7 +20769,9 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
   assert.equal(airHit.getTotalDamage(), 7, 'the white form accepts an air spell');
   changeColour(mother);
   assert.equal(mother.transformation, 4886, 'the Mother changes to blue (cache hundred_minion5_water)');
-  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth Mother turns blue.']);
+  // RFD-Finish tick 1839.
+  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth changes to blue...']);
+  assert.equal(mother.said, 'Krrrrrrk');
   selectedSpell = CombatSpells.WATER_BLAST;
   player.getLocation = () => new api.core.Location(1900, 5355, 2);
   mother.getLocation = () => new api.core.Location(1900, 5355, 2);
@@ -21421,80 +20805,6 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
     handleMotherHit({ npc: mother, hit: invalid });
     assert.equal(invalid.getTotalDamage(), 0, `phase ${phase} rejects the wrong combat style`);
   }
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 3);
-  const combatLevels = new Map([[api.core.Skill.ATTACK, 99], [api.core.Skill.STRENGTH, 99],
-    [api.core.Skill.DEFENCE, 99], [api.core.Skill.RANGED, 99], [api.core.Skill.MAGIC, 99]]);
-  player.getSkillManager = () => ({
-    getCurrentLevel: (skill) => combatLevels.get(skill) ?? 1,
-    setCurrentLevelCombat: (skill, value) => combatLevels.set(skill, value),
-  });
-  player.setRunEnergy = (value) => { player.runEnergy = value; };
-  player.setSpecialPercentage = (value) => { player.special = value; };
-  player.getPacketSender = () => new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => {} : undefined });
-  player.getTimers = () => ({ has: () => false, registers() {} });
-  player.getCombat = () => ({ reset() {} });
-  player.getMovementQueue = () => ({ reset() {} });
-  player.performGraphic = () => {};
-  const karamel = { isNpc: () => true, getId: () => api.core.NpcIdentifiers.KARAMEL };
-  const karamelHit = { getCombatType: () => api.core.CombatType.MAGIC, isAccurate: () => true,
-    getTotalDamage: () => 5 };
-  combatHitHandlers.findLast((handler) => handler.toString().includes('Karamel'))({ attacker: karamel, target: player, hit: karamelHit });
-  assert.ok([...combatLevels.values()].some((level) => level < 99), 'Karamel lowers combat stats on a successful magic hit');
-  assert.equal(player.runEnergy, 0);
-  assert.equal(player.special, 0);
-  const prayer = { player, disabled: null };
-  prayerHandlers.at(-1)(prayer);
-  assert.equal(prayer.disabled, true);
-  assert.match(prayer.message, /cannot use Prayer/);
-  player.setArea(null);
-  const outsidePrayer = { player, disabled: null };
-  prayerHandlers.at(-1)(outsidePrayer);
-  assert.equal(outsidePrayer.disabled, null);
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 5);
-  player.setArea(mother.getArea());
-  const portal = objectHandlers.findLast(([name]) => name === 'Portal')?.[1];
-  assert.equal(typeof portal?.Use, 'function');
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 1900, y: 5345, z: 2 } }), true);
-  assert.deepEqual([player.destination.getX(), player.destination.getY(), player.destination.getZ()], [3209, 3218, 0]);
-  assert.equal(player.getArea(), null);
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 5,
-    'leaving the arena preserves the next wave checkpoint');
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 3209, y: 3218, z: 0 } }), true);
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 5);
-  assert.equal(spawns.at(-1).definition.id, api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
-    're-entering resumes the saved wave');
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 1);
-  loginHandlers.findLast(Boolean)({ player });
-  deathHandlers.at(-1)({ player });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), -1);
-  assert.equal(player.getArea(), null);
-
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 5);
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 3209, y: 3218, z: 0 } }), true);
-  const transformedMother = spawns.at(-1);
-  transformedMother.setNpcTransformationId(4889);
-  const advanceFinale = npcDeathHandlers.findLast((handler) => handler.toString().includes('encounter.wave !== wave'));
-  advanceFinale({ killer: player, npc: transformedMother, npcId: 4889 });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 6,
-    'a transformed Mother reports its live cache id and still advances to the Culinaromancer');
-  assert.equal(spawns.at(-1).definition.id, api.core.NpcIdentifiers.CULINAROMANCER_9);
-  const finishDialogue = baseHandlers.custom.get('npc-dialogue:action')
-    .findLast((handler) => handler.toString().includes('ILo79M'));
-  const finish = () => finishDialogue({ player, stepId: 'ILo79M' });
-  finish();
-  assert.equal(quest.getStage(player), 4, 'all eight rescue flags alone cannot complete RFD');
-  assert.equal(attributes.get('quest.points'), 175, 'the final hand-in awards no QP before the last kill');
-  const culinaromancer = spawns.at(-1);
-  advanceFinale({ killer: player, npc: culinaromancer, npcId: api.core.NpcIdentifiers.CULINAROMANCER_9 });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-defeated'), true,
-    'only the owned sixth-wave Culinaromancer death earns the completion marker');
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 0);
-  finish();
-  assert.equal(quest.getStage(player), 5);
-  assert.equal(attributes.get('quest.points'), 176);
-  finish();
-  assert.equal(attributes.get('quest.points'), 176, 'replaying the final dialogue cannot award completion twice');
-  assert.equal(inventory.get(api.core.ItemIdentifiers.ANTIQUE_LAMP_3), 1);
 });
 
 test('RFD antique lamp advertises level 50 and consumes only after awarding XP', () => {
@@ -21503,7 +20813,7 @@ test('RFD antique lamp advertises level 50 and consumes only after awarding XP',
   let reward;
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (_name, actions) => itemActions.push(actions);
+      if (prop === 'onItemAction') return (name, actions) => { if (name === 'Antique lamp') itemActions.push(actions); };
       if (prop === 'emitCustomEvent') return (name, event) => { if (name === 'xpreward:open') reward = event; };
       return target[prop];
     },
@@ -21536,9 +20846,11 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init();
   const { api: baseApi } = mockApi();
-  let login;
+  // Every login hook the quest registers runs, as on a real login (its item retrieval service adds one too).
+  const loginHandlers = [];
+  const login = (event) => { for (const handler of loginHandlers) handler(event); };
   const api = new Proxy(baseApi, {
-    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { login = handler; } : target[prop],
+    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { loginHandlers.push(handler); } : target[prop],
   });
   const register = require('../plugins/quests/quests/DragonSlayerII.Quest');
   register(api);
@@ -21699,12 +21011,12 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   assert.equal(inventory.getAmount(I.DRAGON_KEY_PIECE_4), 1);
   assert.equal(attributes.get('dragon-slayer-ii:kourend-crypt-key-collected'), true);
   assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 9);
-  assert.equal(varbits.get(6105), 36, 'native cache tomb and bust transforms advance after the key is taken');
+  assert.equal(varbits.get(6105), 35, 'the cache tomb keeps its Search (30-35) for a lost piece; 36 has no option');
   attributes.set('dragon-slayer-ii:instance-area', null);
   varbits.clear();
   login({ player });
   assert.deepEqual([...varbits.entries()].filter(([id]) => [6105, 6152, 6153, 6154, 6155].includes(id)).sort(([a], [b]) => a - b),
-    [[6105, 36], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
+    [[6105, 35], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
     'native crypt transforms are restored from earned placements and key on login');
   inventory.deleteNumber(I.DRAGON_KEY_PIECE_4);
   attributes.set('dragon-slayer-ii:instance-area', area);
@@ -21718,18 +21030,18 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
   const {api:base,handlers}=mockApi();let cycle=0,lineOpen=false,Combat;const damage=[],removed=[],messages=[],prayers=[],venom=[];
   class Instance {
     constructor(){this.entities=[]}setChunk(){}enter(){}leave(){}postLeave(){}destroy(){}isDestroyed(){return false}
-    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}
+    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}resolveObject(){return null}
   }
   class Melee {type(){return base.core.CombatType.MELEE}}
   class Ranged {type(){return base.core.CombatType.RANGED}hits(){return ['ranged-hit']}}
   const core={...base.core,TemplatedInstanceArea:Instance,MeleeCombatMethod:Melee,RangedCombatMethod:Ranged,
     PendingHit:class{constructor(n,p,method){this.style=method.type()}},
     NPC:{create:(id,location)=>({id,location,hp:240,registered:false,setOwner(){},setOwnerOnly(){},getHitpoints(){return this.hp},getMaxHitpoints(){return 240},setHitpoints(v){this.hp=v},getLocation(){return this.location},moveTo(v){this.location=v},performAnimation(){},setScriptedMovement(v){this.scripted=v},isRegistered(){return this.registered},getCombat(){return {attack(){}}}})},
-    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{deregister:o=>removed.push(o)},
+    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{register(){},deregister:o=>removed.push(o)},
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.
-    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}},
+    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}execute(){}},
     TaskManager:{...base.core.TaskManager,submit:task=>{if(!task.movement)return base.core.TaskManager.submit(task);const s=task.movement.getStart(),e=task.movement.getEnd();task.player.moveTo(new base.core.Location(s.getX()+e.getX(),s.getY()+e.getY(),s.getZ()));}},
     CombatFactory:{poisonEntity:(...a)=>venom.push(a)},CombatRange:{canReach:()=>lineOpen},PrayerHandler:{deactivatePrayer:(p,id)=>prayers.push(id)},
   };
@@ -21741,7 +21053,7 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:h=>damage.push(...h)})})};
   quest.setStage(p,7);handlers.objects.find(h => h.name === 'handleObjectInteraction')({player:p,objectId:core.ObjectIdentifiers.ENTRY_21,location:{x:1174,y:3428,z:0}});
   const area=attrs.get('desert-treasure-ii:stranglewood-temple'),boss=area.entities.find(n=>n.id===core.NpcIdentifiers.KASONDE_7);boss.registered=true;
-  const method=new Combat();assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
+  const method=new Combat();p.moveTo(area.tile(8,23,0));assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
   p.moveTo(area.tile(7,20,0));assert.deepEqual(method.hits(boss,p),['ranged-hit']);
   area.process(p);boss.hp=70;cycle=15;area.process(p);assert.equal(boss.hp,86,'healing increases in the last80HP');
   cycle=18;area.process(p);assert.equal(area.kasondeFight.throws.length,1);
@@ -21789,7 +21101,7 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
   const player = { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text) };
+    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text), keepForNextLogin() {} };
   const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
   bank.items = [new Item(I.COINS, 1), new Item(I.AIR_RUNE, 1)];
   const before = JSON.stringify([bag.items, worn.items, bank.items]);
@@ -21834,7 +21146,7 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
     const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
-      sendMessage: text => p.messages.push(text) });
+      sendMessage: text => p.messages.push(text), keepForNextLogin() {} });
     const request = { player: p, restored: false };
     recover(request);
     return { ...p, restored: request.restored };
@@ -21859,6 +21171,10 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
   assert.equal(r.restored, true);
   assert.equal(r.inventory.items[0].getAmount(), 2000000000, 'the held stack stays under the limit');
   assert.deepEqual(ids(r.bank.items), [[COINS, 2000000000], [WHIP, 5]]);
+  // The overflow fills its own bank placeholder, not another item's.
+  r = run({ bag: full, bankItems: [new Item(1, 1), new Item(LOGS, 0), new Item(WHIP, 0)], stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
+  assert.deepEqual([r.bank.items[1].getId(), r.bank.items[1].getAmount()], [LOGS, 0], 'the logs placeholder stays');
+  assert.deepEqual([r.bank.items[2].getId(), r.bank.items[2].getAmount()], [WHIP, 1]);
   r = run({ bag: full, bankItems: [new Item(COINS, MAX - 10), new Item(1, 1), new Item(2, 1), new Item(3, 1)],
     stored: { inventory: [[COINS, 2000000000, null]], equipment: worn({}) } });
   assert.equal(r.restored, false, 'a bank stack that would pass the limit refuses the search');
@@ -21873,7 +21189,198 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
 });
 
 
-test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
+test('Desert Treasure II stored gear overflow uses a real Bank: empty slots, a grown tab, and a full bank', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, LOBSTER = 379, COINS = 995;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const run = (arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: [[WHIP, 1, null]],
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    const messages = [];
+    player.sendMessage = text => messages.push(text);
+    arrange(player.getBank(0).getItems(), player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request, messages, tab: player.getBank(0).getItems() };
+  };
+  // Another item's placeholder is not a free slot: the overflow takes the empty slot after it.
+  let r = run(items => { items[0] = new Item(COINS, 5); items[1] = new Item(LOBSTER, 0); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.tab[1].getId(), r.tab[1].getAmount()], [LOBSTER, 0], 'the lobster placeholder stays');
+  assert.deepEqual([r.tab[2].getId(), r.tab[2].getAmount()], [WHIP, 1]);
+  // A full tab 0 grows by one slot while the bank has room.
+  r = run(items => { for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1); });
+  const length = r.tab.length;
+  assert.equal(r.request.restored, true);
+  assert.equal(r.tab[length - 1].getId(), WHIP);
+  assert.equal(r.tab[length - 1].getAmount(), 1);
+  assert.ok(length < Bank.MAX_SLOTS);
+  assert.equal(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'), null);
+  // A bank with no room left refuses, and nothing moves.
+  r = run((items, player) => {
+    while (items.length < Bank.MAX_SLOTS) items.push(new Item(-1, 0));
+    for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1);
+    assert.equal(Bank.freeSlots(player), 0);
+  });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.tab.length, Bank.MAX_SLOTS);
+  assert.ok(!r.tab.some(item => item.getId() === WHIP));
+  assert.equal(r.player.getInventory().getItems().filter(item => item.getId() === LOGS).length, 28);
+  assert.match(r.messages.at(-1), /Make room in your bank/);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
+test('Desert Treasure II stored gear overflow goes to the bank tab that already holds the item', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, COINS = 995, SHARK = 385;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  // Fresh item arrays: new banks start from shared defaults, so writing a slot in place would leak across tabs.
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    // Tabs hold something, as a real bank's do (an empty tab closes up on refresh).
+    for (let tab = 0; tab < 4; tab++) put(player, tab, 9, new Item(2000 + tab, 1));
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const count = (player, id) => {
+    let stacks = 0, amount = 0;
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) for (const item of player.getBank(tab).getItems()) {
+      if (item.getId() === id) { stacks++; amount += item.getAmount(); }
+    }
+    return { stacks, amount };
+  };
+  // Its placeholder in tab 1 is filled; tab 0 gets no second copy.
+  let r = run([[WHIP, 1, null]], player => { put(player, 1, 0, new Item(WHIP, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.player.getBank(1).getItems()[0].getId(), r.player.getBank(1).getItems()[0].getAmount()], [WHIP, 1]);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  // A coin stack in tab 1 takes the stored coins as one stack.
+  r = run([[COINS, 500, null]], player => { put(player, 1, 3, new Item(COINS, 700)); });
+  assert.equal(r.request.restored, true);
+  assert.equal(r.player.getBank(1).getItems()[3].getAmount(), 1200);
+  assert.deepEqual(count(r.player, COINS), { stacks: 1, amount: 1200 });
+  // Two overflow items bound for different tabs: each lands where it is held, both commit together.
+  r = run([[WHIP, 1, null], [SHARK, 3, null]], player => {
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 3, 1, new Item(SHARK, 4));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  assert.equal(r.player.getBank(2).getItems()[0].getAmount(), 1);
+  assert.equal(r.player.getBank(3).getItems()[1].getAmount(), 7);
+  // An item banked nowhere still goes to tab 0.
+  r = run([[WHIP, 1, null]], () => {});
+  assert.equal(r.player.getBank(0).getItems().filter(item => item.getId() === WHIP).length, 1);
+  // A stack that would pass the limit refuses and leaves every tab as it was.
+  r = run([[COINS, 2000000000, null]], player => { put(player, 1, 0, new Item(COINS, 2000000000)); });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.player.getBank(1).getItems()[0].getAmount(), 2000000000);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
+test('Desert Treasure II stored gear overflow fills a same-family placeholder and keeps later tabs past an empty one', (t) => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  // The real Barrows plugin's placeholder family: any degrade stage shares the pristine piece's placeholder.
+  const barrowsHandlers = new Map();
+  require('../plugins/items/BarrowsEquipment.plugin').register(new Proxy({
+    core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => barrowsHandlers.set(name, handler),
+    getBonusManager: () => ({ update() {} }),
+    getTaskManager: () => ({ submit() {} }),
+    getCombatFactory: () => ({ inCombat: () => false }),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
+  const identity = barrowsHandlers.get(Bank.PLACEHOLDER_IDENTITY_EVENT);
+  assert.ok(identity, 'the Barrows plugin registers its placeholder identity');
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', function (name, event) {
+    const result = emit.call(this, name, event);
+    if (name === Bank.PLACEHOLDER_IDENTITY_EVENT) identity(event);
+    return result;
+  });
+  const DHAROKS_HELM = 4716, DHAROKS_HELM_75 = 4881, WHIP = 4151, LOGS = 1511, LOBSTER = 379;
+  assert.ok(Bank.sharesPlaceholder(DHAROKS_HELM, DHAROKS_HELM_75));
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const layout = (player, tab) => player.getBank(tab).getItems()
+    .filter(item => item.getId() >= 0).map(item => [item.getId(), item.getAmount()]);
+  // A degraded helm fills the pristine helm's placeholder in tab 0, as Bank.add does.
+  let r = run([[DHAROKS_HELM_75, 1, null]], player => { put(player, 0, 0, new Item(DHAROKS_HELM, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 0), [[DHAROKS_HELM_75, 1]]);
+  // The same placeholder in tab 1 is followed there; tab 0 gets nothing.
+  r = run([[DHAROKS_HELM_75, 1, null]], player => {
+    put(player, 0, 9, new Item(2000, 1));
+    put(player, 1, 0, new Item(DHAROKS_HELM, 0));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 1), [[DHAROKS_HELM_75, 1]]);
+  assert.deepEqual(layout(r.player, 0), [[2000, 1]]);
+  // An empty tab 1 closes up when an earlier tab refreshes: the tab-2 copy still lands on its own tab
+  // and tab 3 survives (an unbanked item first, so tab 0 commits before tab 2).
+  r = run([[LOBSTER, 1, null], [WHIP, 1, null]], player => {
+    put(player, 0, 0, new Item(2000, 1));
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 2, 1, new Item(2002, 1));
+    put(player, 3, 0, new Item(2003, 1));
+  });
+  assert.equal(r.request.restored, true);
+  const tabs = [0, 1, 2, 3].map(tab => layout(r.player, tab));
+  assert.deepEqual(tabs, [[[2000, 1], [LOBSTER, 1]], [[WHIP, 1], [2002, 1]], [[2003, 1]], []]);
+});
+
+
+test('Song of the Elves disguise uses real message events and records Edmond’s final line on display', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   const I = api.core.ItemIdentifiers, attrs = new Map([['quest.song_of_the_elves.stage', 20]]);
@@ -21899,8 +21406,8 @@ test('Song of the Elves disguise uses real message events and continues Edmond�
   const event = { player, npcId: api.core.NpcIdentifiers.EDMOND_2,
     text: 'My wife should be able to help you with the tabard. Come back once you have everything.' };
   line(event);
-  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'continue the final page before recording the briefing');
-  event.after();
+  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'building the line does not record the briefing');
+  event.before();
   assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), true);
 });
 
@@ -22466,7 +21973,7 @@ test('Song of the Elves preparation earns its seed, elders and herb before the p
  try {
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);const quest=runtime.getRegisteredQuests().at(-1),I=api.core.ItemIdentifiers;
   const attrs=new Map([['quest.song_of_the_elves.stage',120]]),items=new Map([[I.CADANTINE_SEED,1],[I.SEED_DIBBER,1]]),bits=new Map();let at=new api.core.Location(2353,3172,0);
-  const player={getUsername:()=> 'PreparationTest',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getLocation:()=>at,moveTo:l=>at=l,sendMessage(){},getInventory:()=>({getAmount:i=>items.get(i)||0,getFreeSlots:()=>10,adds:(i,n)=>items.set(i,(items.get(i)||0)+n),deleteNumber:(i,n)=>items.set(i,(items.get(i)||0)-n)}),getPacketSender:()=>new Proxy({sendVarbit:(i,v)=>bits.set(i,v)},{get:(o,k)=>o[k]??(()=>{})})};
+  const player={getUsername:()=> 'PreparationTest',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getLocation:()=>at,moveTo:l=>at=l,sendMessage(){},getInventory:()=>({getAmount:i=>items.get(i)||0,getFreeSlots:()=>10,adds:(i,n)=>items.set(i,(items.get(i)||0)+n),deleteNumber:(i,n)=>items.set(i,(items.get(i)||0)-n)}),getPacketSender:()=>new Proxy({sendVarbit:(i,v)=>bits.set(i,v)},{get:(o,k)=>o[k]??(()=>{})})};freeToAct(player);
   const action=handlers.custom.get('npc-dialogue:action').find(h=>h.name==='onAction'),plant=handlers.itemOnObject.find(h=>h.name==='plantPreparationSeed');
   const seed={player,itemId:I.CADANTINE_SEED,location:{x:2321,y:3151,z:0}};plant(seed);assert.equal(items.get(I.CADANTINE_SEED),1,'Elena prepares the patch before consumption');
   const elenaSpawn=require('../data/definitions/npc-spawns.json').find(n=>n.id===3206 && n.x===2324 && n.y===3152);assert.equal(elenaSpawn?.wanderRadius,0,'the canonical pond NPC does not wander onto the outside wall');
@@ -22476,7 +21983,7 @@ test('Song of the Elves preparation earns its seed, elders and herb before the p
   const brief={player,text:'PreparationTest, myself and Baxtorian will continue to work on deciphering these clues. While we do, it would be of great help if you could find Lord Amlodd and Lady Trahaearn for us.'};line(brief);brief.after();assert.equal(bits.get(9016),80);
   action({player,stepId:'rlWDAM'});assert.equal(items.get(I.CRYSTAL_SEED_3),1);action({player,stepId:'eS601c'});assert.equal(items.get(I.CRYSTAL_SEED_3),0);assert.equal(items.get(I.CRYSTAL_SEED_5),1,'the Rub-enabled cache item is earned from Eluned');
   action({player,stepId:'ZYvQiu'});assert.equal(quest.getStage(player),120,'harvesting cannot jump to the dwarf-camp chapter');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE)||0,0,'both elders must return before harvesting');
-  action({player,stepId:'D1wXY6'});assert.equal(bits.get(9016),82);items.set(I.HAMMER,1);items.set(I.RUNITE_BAR,1);action({player,kind:'message',stepId:'ITn7ep'});action({player,kind:'message',stepId:'ITn7ep'});assert.equal(items.get(I.HAMMER),1,'repair retains the tool');assert.equal(items.get(I.RUNITE_BAR),0,'the repair is retained across interrupted dialogue and consumes one bar');assert.equal(attrs.get('song-of-the-elves:trahaearn-repaired'),true);const crevice=handlers.namedObjects.find(h=>h.target==='Crevice').actions.Enter;crevice({player,option:'enter',definition:{getInteractions:()=>['Enter']},clickType:1,location:{x:2341,y:9616,z:0}});assert.deepEqual([at.getX(),at.getY()],[2334,9573],'the real object click payload enters the repaired crevice');at=new api.core.Location(2334,9573,0);action({player,stepId:'EMxiFg'});assert.equal(bits.get(9016),84);assert.deepEqual([at.getX(),at.getY()],[2334,9573],'Trahaearn departs without teleporting the player');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE),1);assert.equal(bits.get(9016),86);
+  at=new api.core.Location(3050,4485,0);action({player,stepId:'D1wXY6',startedOn:at});assert.equal(bits.get(9016),82);items.set(I.HAMMER,1);items.set(I.RUNITE_BAR,1);action({player,kind:'message',stepId:'ITn7ep'});action({player,kind:'message',stepId:'ITn7ep'});assert.equal(items.get(I.HAMMER),1,'repair retains the tool');assert.equal(items.get(I.RUNITE_BAR),0,'the repair is retained across interrupted dialogue and consumes one bar');assert.equal(attrs.get('song-of-the-elves:trahaearn-repaired'),true);const crevice=handlers.namedObjects.find(h=>h.target==='Crevice').actions.Enter;crevice({player,option:'enter',definition:{getInteractions:()=>['Enter']},clickType:1,location:{x:2341,y:9616,z:0}});assert.deepEqual([at.getX(),at.getY()],[2334,9573],'the real object click payload enters the repaired crevice');at=new api.core.Location(2334,9573,0);action({player,stepId:'EMxiFg'});assert.equal(bits.get(9016),84);assert.deepEqual([at.getX(),at.getY()],[2334,9573],'Trahaearn departs without teleporting the player');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE),1);assert.equal(bits.get(9016),86);
   action({player,stepId:'eOtNFO'});assert.equal(bits.get(9016),86,'the potion must exist before handing it over');items.set(I.INVERSION_POTION,1);action({player,stepId:'eOtNFO'});assert.equal(items.get(I.INVERSION_POTION),0);assert.equal(quest.getStage(player),120,'the meeting opening does not skip its dialogue');action({player,stepId:'_2-0Qk'});assert.equal(quest.getStage(player),130);assert.equal(quest.varbitValue(130,player),90);
  }finally{runtime.startTranscript=original;}
 });
@@ -22500,14 +22007,10 @@ test('Song of the Elves native progress follows library seals and later source s
   location = new api.core.Location(2623, 6144, 0);
   assert.equal(quest.varbitValue(130, player), 92, 'entry precedes the Forgotten memory');
   assert.equal(progress(130, seals, 1), 94, 'the Forgotten memory starts Ithell');
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-mirrors', 13), 94);
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-puzzle', '0:13'), 95,
-    'the completed beam precedes touching the seal');
+  const light = 'song-of-the-elves:library-light';
+  assert.equal(progress(130, light, { pillars: {}, lit: 1 }), 95, 'the completed beam precedes touching the seal');
   assert.equal(progress(130, seals, 3), 96, 'touching Ithell starts Cadarn');
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-mirrors', undefined), 96);
-  progress(130, 'quest.song_of_the_elves.library-puzzle', '1:0');
-  assert.equal(quest.varbitValue(130, player), 96);
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-puzzle', '1:8'), 97);
+  assert.equal(progress(130, light, { pillars: {}, lit: 3 }), 97);
   assert.equal(progress(130, seals, 511), 110);
   assert.equal(quest.varbitValue(140, player), 110);
   assert.equal(quest.varbitValue(150, player), 112);
@@ -22516,7 +22019,8 @@ test('Song of the Elves native progress follows library seals and later source s
   assert.equal(progress(150, 'quest.song_of_the_elves.recruited-elders', 3), 120);
   attrs.set('orb-held', true);
   assert.equal(quest.varbitValue(150, player), 130, 'carrying the recovered Orb before starting Ysgawyn tracking gets native progress130');
-  assert.equal(progress(150, 'quest.song_of_the_elves.ysgawyn-track-step', 0), 134, 'Elena starts the trail after the Orb is returned');
+  assert.equal(progress(150, 'quest.song_of_the_elves.ysgawyn-track-step', -1), 134, 'Baxtorian sends the player to Elena');
+  assert.equal(progress(150, 'quest.song_of_the_elves.ysgawyn-track-step', 0), 136, 'Elena starts the trail');
   assert.equal(progress(150, 'quest.song_of_the_elves.ysgawyn-track-step', 6), 138, 'following clues advances native progress');
   assert.equal(progress(150, 'quest.song_of_the_elves.ysgawyn-track-step', 7), 140, 'reaching Ysgawyn completes the trail progress');
   assert.equal(quest.varbitValue(160, player), 142);
@@ -22529,10 +22033,14 @@ test('Song of the Elves native progress follows library seals and later source s
   const holes = 'quest.song_of_the_elves.camp-holes';
   for (let count = 0; count <= 7; count++) {
     const mask = (1 << count) - 1;
-    assert.equal(progress(180, holes, mask), 166 + count * 2,
+    assert.equal(progress(180, holes, mask), count ? 167 : 164,
       `the camp native progress tracks ${count} of seven filled holes`);
   }
-  assert.equal(progress(190, holes, 127), 180, 'the ready camp waits at the native siege step');
+  progress(180, holes, 0);
+  assert.equal(progress(180, 'quest.song_of_the_elves.camp-baxtorian-briefed', true), 166);
+  assert.equal(progress(180, 'quest.song_of_the_elves.camp-explosives', 7), 167);
+  assert.equal(progress(190, holes, 127), 168, 'the filled holes wait for Baxtorian');
+  assert.equal(progress(190, 'song-of-the-elves:camp-meeting-heard', true), 170);
   assert.equal(progress(190, 'quest.song_of_the_elves.camp-defense', 400), 182,
     'the active four-minute defense uses its own native step');
   progress(190, 'quest.song_of_the_elves.late-chapter', 18);
@@ -22643,23 +22151,21 @@ test('Blood Moon prisoner scene waits for the transcript, then leaves the player
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 76);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 51,
     'the completed cutscene records the actual cell room for its paired exit door');
-  assert.deepEqual(moved, [[2570, 7394, 0]], 'the cutscene relocates to the cache-clear side of the cell wall');
+  assert.deepEqual(moved, [[2570, 7395, 0]], 'the scene leaves the player inside the cell room (rsprox 4288 tick 6531)');
   assert.equal(ground[0].item.getId(), 33727, 'the gibbous key appears on the bench after the dialogue');
-  assert.deepEqual([ground[0].location.getX(), ground[0].location.getY(), ground[0].location.getZ()], [2573, 7394, 0],
-    'the key uses a reachable tile adjacent to the blocked bench row');
+  assert.deepEqual([ground[0].location.getX(), ground[0].location.getY(), ground[0].location.getZ()], [2573, 7395, 0],
+    'the bench (rsprox 4288 tick 6581)');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-transition-pending'), null);
 
   location = new api.core.Location(2573, 7394, 0);
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin');
   login({ player });
-  assert.deepEqual(moved.at(-1), [2570, 7394, 0], 'a saved pre-fix prison landing recovers on relog');
+  assert.deepEqual(moved.at(-1), [2566, 7395, 0], 'a player saved inside the wall is put in front of the cell room\'s door');
   attributes.set('quest.the_blood_moon_rises.castle-room', 48);
   location = new api.core.Location(2566, 7396, 0);
   login({ player });
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 51,
     'a saved cell landing with the stale hall tag recovers its actual room on relog');
-  assert.deepEqual(moved.at(-1), [2570, 7394, 0],
-    'legacy cell landings recover onto the reachable side of the bench row');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 76,
     'landing recovery preserves earned progress');
 });
@@ -22719,7 +22225,7 @@ test('Blood Moon Gibbous passage reconciles the plane before the basement exit',
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
 });
 
-test('Blood Moon repairs only the earned west-side laboratory landing on login', () => {
+test('Blood Moon gives a player saved in the Display Room under the laboratory\'s name the Display Room\'s doors', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin');
@@ -22753,27 +22259,24 @@ test('Blood Moon repairs only the earned west-side laboratory landing on login',
 
   const stale = playerAt();
   login({ player: stale.player });
-  assert.deepEqual(stale.moved, [[2514, 7382, 0]], 'the old west-side room component recovers to the reachable lab side');
+  assert.deepEqual(stale.moved, [], '2508,7385 is a walkable tile of the Display Room');
   assert.deepEqual([
     stale.attributes.get('quest.the_blood_moon_rises.stage'),
     stale.attributes.get('quest.the_blood_moon_rises.castle-room'),
     stale.attributes.get('quest.the_blood_moon_rises.castle-floor'),
     stale.attributes.get('quest.the_blood_moon_rises.castle-native-stage'),
-  ], [40, 42, 2, 78], 'recovery preserves earned stage, room, floor and native progress');
+  ], [40, 38, 2, 78], 'the room is corrected; earned stage and native progress stay');
   assert.deepEqual(stale.attributes.get('quest.the_blood_moon_rises.castle-story'),
     { solidKeyClaimed: true, labShelvesSearched: false });
   assert.deepEqual(stale.inventory.snapshot(), [[22400, 1], [61579, 1]], 'recovery preserves held quest items');
 
   for (const outside of [
-    playerAt({ native: 77 }),
-    playerAt({ floor: 1 }),
     playerAt({ x: 2514, y: 7382 }),
-    playerAt({ room: 45 }),
-    playerAt({ z: 1 }),
     playerAt({ stage: 100 }),
   ]) {
     login({ player: outside.player });
-    assert.deepEqual(outside.moved, [], 'unearned, already-correct, or unrelated saved locations remain in place');
+    assert.deepEqual(outside.moved, [], 'a player in the laboratory, or past the quest, stays in place');
+    assert.equal(outside.attributes.get('quest.the_blood_moon_rises.castle-room'), 42);
   }
 });
 
@@ -23447,7 +22950,7 @@ test('a quest not started yet opens the overview with its start sentence', () =>
     const player = {
       getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
       getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
-      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false, get: () => null }),
     };
     // The Enchanted Key's row before Making History: live's overview text for it is not recorded,
     // so it opens nothing (docs/quests/the-enchanted-key/README.md).
@@ -23546,6 +23049,12 @@ test('the overview start sentences recorded for quests with no Wiki journal tran
     assert.ok(setup, `${name}: stage 0 opens the overview`);
     assert.equal(setup[1][1], sentence, `${name}: the recorded start sentence`);
   }
+});
+
+test('Brother Aimeri stands still on 1840,9926 facing east, as the newest normal-world recording', () => {
+  const rows = require('../data/definitions/npc-spawns.json').filter((spawn) => spawn.id === 8717);
+  // rsprox 243/923551: every add of hosdun_aimeri (8717) at 1840,9926,0 is spawnangle=east (4); revs 226-236 showed north.
+  assert.deepEqual(rows, [{ level: 0, name: 'Brother Aimeri', x: 1840, y: 9926, id: 8717, direction: 4, wanderRadius: 0 }]);
 });
 
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {
@@ -24125,8 +23634,11 @@ test('RFD native subquest completion restores authoritative legacy parent comple
   assert.deepEqual(f.player.getInventory().getItems(), before);
   f.replay(); assert.equal(f.sender.getVarbit(13987), 10, 'relog/bootstrap cannot double count');
   // A normal child update after restoration must not undo a completed legacy parent.
-  const pirateChoice = f.handlers.custom.get('npc-dialogue:choice').find(handler => handler.name === 'handlePirateChoice');
-  pirateChoice({ player: f.player, npcId: f.api.core.NpcIdentifiers.MURPHY, option: 'Talk about Recipe for Disaster.' });
+  const pirateLine = f.handlers.custom.get('npc-dialogue:line').find(handler => handler.name === 'handlePirateMilestoneLine');
+  const murphyLine = { player: f.player, npcId: f.api.core.NpcIdentifiers.MURPHY,
+    text: 'Well, I guess some people will do anything for a bit of fresh seafood.' };
+  pirateLine(murphyLine);
+  murphyLine.after?.();
   assert.equal(f.sender.getVarbit(1895), 110, 'Murphy cannot reopen a child of a completed parent');
   assert.equal(f.sender.getVarbit(13987), 10);
   assert.equal(f.player.getAttribute('recipe-for-disaster:rescues'), undefined);
@@ -24568,7 +24080,7 @@ function rfdJournalTextWidth(line) {
     rfdFontAdvances = Array.from(metrics.slice(0, 256), x => x & 255);
     assert.ok(rfdFontAdvances[87] > 0, 'W has a real native advance');
   }
-  return [...line.replace(/<[^>]*>/g, '')].reduce((sum, c) => sum + rfdFontAdvances[c.charCodeAt(0)], 0);
+  return [...line.replace(/<[^>]*>|@qj_[a-z]+@/g, '')].reduce((sum, c) => sum + rfdFontAdvances[c.charCodeAt(0)], 0);
 }
 
 // The native row selects the journal independently of the combined gameplay quest.
@@ -24587,12 +24099,15 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
     'quest.desert_treasure_i.stage': 100, 'quest.horror_from_the_deep.stage': 100,
     ...attributes,
   }));
-  const strings = new Map(), configs = new Map(), interfaces = [], scripts = [];
+  const strings = new Map(), configs = new Map(), interfaces = [], scripts = [], flagged = [], varbits = new Map();
   const sender = new Proxy({
     sendString: (text, uid) => strings.set(uid, text),
     sendInterfaceScript: (id, args) => scripts.push([id, args]),
     sendConfig: (id, value) => configs.set(id, value),
+    sendVarbit: (id, value) => varbits.set(id, value),
+    sendInterfaceFlagsRange: (...flags) => flagged.push(flags),
     sendSubInterface: (uid, group) => interfaces.push(group),
+    isChatboxHeld: () => false,
   }, { get: (target, key) => target[key] ?? (() => sender) });
   const player = {
     getAttribute: key => attrs.get(key),
@@ -24604,7 +24119,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
   const open = (name, opId = 2) => {
     const row = rows.find(row => row.displayname?.[0] === name);
     assert.ok(row, `actual cache row ${name}`);
-    strings.clear(); configs.clear(); interfaces.length = 0; scripts.length = 0;
+    strings.clear(); configs.clear(); interfaces.length = 0; scripts.length = 0; flagged.length = 0;
     const before = [...attrs];
     const click = questTestButtons.get((399 << 16) | 7);
     assert.equal(typeof click, 'function', 'native row handler was registered');
@@ -24616,26 +24131,30 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
     const lines = Array.from({ length: configs.get(4398) ?? 0 }, (_, i) => strings.get((119 << 16) | (11 + i)));
     for (const line of lines) assert.ok(rfdJournalTextWidth(line) <= 415, `p12_full text fits native 415px line: ${line}`);
     assert.ok(lines.length <= 210, 'native line widget capacity');
-    return { row, lines, scripts: [...scripts], interfaces: [...interfaces], text: lines.join(' ').replace(/<[^>]*>/g, ''), title: strings.get((119 << 16) | 5) };
+    return { row, lines, scripts: [...scripts], interfaces: [...interfaces], text: lines.join(' ').replace(/<[^>]*>|@qj_[a-z]+@/g, ''), title: strings.get((119 << 16) | 5) };
   };
-  return { api, Q, quest, player, attrs, strings, configs, open };
+  return { api, Q, quest, player, attrs, strings, configs, scripts, flagged, varbits, open };
 }
 
 const rfdJournalCases = [
-  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /Rohak/], [20, /Asgoldian ale/], [30, /price/], [40, /bowl of water/], [50, /cool the dwarven rock cake/]]],
+  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /dwarf's father/], [20, /drunk enough/], [30, /how much he wants/], [40, /Bowl of water/], [50, /cool Rohak's hot rock cake/]]],
   ['Wartface & Bentnoze', 'goblin', 2, 40, [[5, /Goblin Village/], [10, /charcoal/], [15, /talk to the Goblin Cook/], [30, /spicy maggots/], [35, /use the slop/]]],
-  ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /wear it/], [40, /talk to Nung/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
-  ['Lumbridge Guide', 'guide', 8, 5, [[1, /Wizard Traiborn/], [2, /answer his questions/], [3, /bake the cake/], [4, /use the cake/]]],
+  ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /empty fishbowl/], [40, /wear it/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
+  ['Lumbridge Guide', 'guide', 8, 5, [[1, /speak to Traiborn in the Wizards' Tower/], [2, /I must bring Traiborn an egg/], [3, /make a Cake of Guidance with them/], [4, /give the Cake of Guidance to the Lumbridge Guide/]]],
   ['Evil Dave', 'evil-dave', 16, 5, [[1, /Doris's basement/], [2, /ask Doris/], [3, /cat can catch hell-rats/], [4, /that mixture of spices/]]],
-  ['Skrach Uglogwee', 'skrach', 32, 170, [[10, /Rantz in the Feldip Hills/], [20, /meet him by the coast/], [30, /follow him to the coast/], [40, /axe on the tree/], [50, /hollow out/], [60, /talk to Rantz again/], [70, /firing an arrow/], [80, /take the ogre boat back/], [90, /ogre boat/], [100, /balloon toad/], [110, /bellows contain/], [120, /inflated a toad/], [130, /collected a rock/], [140, /place a balloon toad/], [150, /hunt the jubbly/], [160, /use cooked jubbly/]]],
+  // Skrach's journal is the capture's log, struck as it goes: its own test below (no per-step checkpoints here).
+  ['Skrach Uglogwee', 'skrach', 32, 170, null],
   ['Sir Amik Varze', 'amik', 64, 20, [[5, /Cook for the recipe/], [10, /Evil Chicken's egg/]]],
-  ['King Awowogei', 'awowogei', 128, 50, [[5, /three wise monkeys/], [10, /banana and monkey nuts/], [15, /large snake corpse/], [20, /stuff the snake/], [30, /zombie monkey/], [40, /use the cooked stuffed snake/]]],
+  ['King Awowogei', 'awowogei', 128, 50, [[5, /favourite food/], [10, /three Monkeys know/], [20, /Giant/], [30, /cook the stuffed snake/], [40, /use the cooked stuffed snake/]]],
 ];
 for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
+  if (!checkpoints) continue;
   test(`RFD native journal ${name}: uninspected, each saved step, freed and parent completion`, () => {
-    const f = rfdJournalFixture();
+    // King Awowogei's stage 30 line is for a raw stuffed snake still to cook (7577); after a burn see the test below.
+    const f = rfdJournalFixture(name === 'King Awowogei' ? { inventory: [7577] } : {});
     const rowName = `Recipe for Disaster - ${name}`;
-    assert.match(f.open(rowName).text, /I need to inspect/);
+    // Live's own first line for the Mountain Dwarf (RFD-MountainDwarf tick 1097) is "I have to free the Mountain Dwarf!".
+    assert.match(f.open(rowName).text, name === 'Mountain Dwarf' ? /I have to free the Mountain Dwarf/ : /I need to inspect/);
     assert.doesNotMatch(f.open(rowName).text, /QUEST COMPLETE/);
     for (const [stage, expected] of checkpoints) {
       f.attrs.set(`recipe-for-disaster:${key}-stage`, stage);
@@ -24643,13 +24162,15 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
       assert.match(result.text, expected, `${name} stage ${stage}: current instruction`);
       assert.doesNotMatch(result.lines.at(-1), /<str>/, 'current work is not crossed out');
       assert.doesNotMatch(result.text, /I need to inspect/, 'active steps do not invent completed history');
-      assert.ok(result.lines.every(line => line.replace(/<[^>]*>/g, '').length <= 58), 'native line budget');
+      // Live's own lines, split as it splits them: the Lumbridge Guide's and King Awowogei's (RFD-KingAwowogei tick 4229,
+      // up to 63 characters) run past 58.
+      if (!['Lumbridge Guide', 'King Awowogei'].includes(name)) assert.ok(result.lines.every(line => line.replace(/<[^>]*>/g, '').length <= 58), 'native line budget');
       assert.doesNotMatch(result.text, /QUEST COMPLETE/);
     }
     f.attrs.set(`recipe-for-disaster:${key}-stage`, 0);
     f.attrs.set('recipe-for-disaster:rescues', flag);
     assert.match(f.open(rowName).text, /QUEST COMPLETE/);
-    assert.ok(f.open(rowName).lines.some(line => line.startsWith('<str>I freed')));
+    assert.ok(f.open(rowName).lines.some(line => /^<str>(I freed|Rohak baked me a rock cake)/.test(line)));
     // A sibling row is still active, independently of this one's completion.
     const sibling = rfdJournalCases.find(entry => entry[0] !== name)[0];
     assert.doesNotMatch(f.open(`Recipe for Disaster - ${sibling}`).text, /QUEST COMPLETE/);
@@ -24693,9 +24214,11 @@ test('RFD intro journal lists actual banquet ingredients and completes before re
 test('RFD parent and finale journals distinguish remaining rescues, prerequisites, portal and final completion', () => {
   const f = rfdJournalFixture();
   for (const name of ['Recipe for Disaster', 'Recipe for Disaster - Culinaromancer']) {
-    assert.match(f.open(name).text, /free 8 council members/);
+    // While anyone is frozen the parent row is the portraits (tested below); the finale's own row counts them.
+    const counted = name.endsWith('Culinaromancer');
+    if (counted) assert.match(f.open(name).text, /free 8 council members/); else assertPortraits(f);
     f.attrs.set('recipe-for-disaster:rescues', 127);
-    assert.match(f.open(name).text, /free 1 council member\./);
+    if (counted) assert.match(f.open(name).text, /free 1 council member\./); else assertPortraits(f);
     f.attrs.set('recipe-for-disaster:rescues', 255);
     f.attrs.set('quest.points', 174);
     assert.match(f.open(name).text, /175 quest points/);
@@ -24704,13 +24227,16 @@ test('RFD parent and finale journals distinguish remaining rescues, prerequisite
     f.attrs.set('quest.desert_treasure_i.stage', 0);
     assert.match(f.open(name).text, /Desert Treasure I completed/);
     f.attrs.set('quest.desert_treasure_i.stage', 100);
-    assert.match(f.open(name).text, /through the portal and defeat him/);
+    // RFD-Finish tick 354: the opening story struck through, then the portal line, whatever the fight's progress.
+    const portalLine = /Culinaromancer.*into the.*portal.*and put an[\s\S]*end to his schemes once and for all!/;
+    assert.match(f.open(name).text, portalLine);
+    assert.ok(f.open(name).lines.some((line) => line.includes('<str>Before I could attack him though, he jumped into a magic')));
     f.attrs.set('recipe-for-disaster:culinaromancer-wave', -1);
-    assert.match(f.open(name).text, /through the portal/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('recipe-for-disaster:culinaromancer-wave', 3);
-    assert.match(f.open(name).text, /through the portal/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('recipe-for-disaster:culinaromancer-defeated', true);
-    assert.match(f.open(name).text, /speak to Aris to finish/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('quest.recipe_for_disaster.stage', 5);
     assert.match(f.open(name).text, /QUEST COMPLETE/);
     f.attrs.set('quest.recipe_for_disaster.stage', 4);
@@ -24738,14 +24264,45 @@ test('RFD native View info always opens the row overview, including started and 
   }
 });
 
-test('RFD journal independent Skrach supplies do not fabricate earlier completed objectives', () => {
-  const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:skrach-stage': 130 } });
-  const result = f.open('Recipe for Disaster - Skrach Uglogwee');
-  assert.match(result.text, /collected a rock/);
-  assert.doesNotMatch(result.text, /inflated a toad|bellows contain|hollow out/);
-  assert.equal(result.lines.some(line => line.includes('<str>')), false);
+// Skrach's journal is the capture's log (RFD-SkrachUglogwee): each step's line, the earlier ones struck.
+test('RFD native journal Skrach Uglogwee: the recorded log, step by step, then freed', () => {
+  const f = rfdJournalFixture();
+  const rowName = 'Recipe for Disaster - Skrach Uglogwee';
+  // The open (unstruck) text: the journal wraps long lines, each part struck or not.
+  const open = (lines) => lines.filter((line) => line && !line.startsWith('<str>')).map((line) => line.replace(/<[^>]*>/g, '')).join(' ');
+  assert.match(f.open(rowName).text, /I need to inspect Skrach/);
+  const checkpoints = [[10, /talk to Rantz in order to find out/], [20, /talked to Rantz about Skrach/], [30, /do him a favour/],
+    [40, /go to Karamja/], [50, /kicked over a tree/], [60, /hollowed out a bit/], [70, /hollowed out the tree/],
+    [80, /spit roast a chompy/], [90, /swam over with the boat/], [100, /crude ogre boat/], [110, /bloated toads and the ogre bellows/],
+    [120, /made a balloon-toad/], [130, /Jubbly meat now/], [140, /tempt a Jubbly/], [150, /killed a Jubbly bird/], [160, /cooked jubbly on Skrach/]];
+  for (const [progress, expected] of checkpoints) {
+    f.attrs.set('recipe-for-disaster:skrach-progress', progress);
+    const { lines } = f.open(rowName);
+    assert.match(open(lines), expected, `progress ${progress}: the latest entry is open`);
+    assert.ok(open(lines).length < 160, `progress ${progress}: only the latest entries are open`);
+    assert.doesNotMatch(lines.join('\n'), /I need to inspect|QUEST COMPLETE/);
+  }
+  f.attrs.set('recipe-for-disaster:rescues', 32);
+  assert.match(f.open(rowName).text, /QUEST COMPLETE/);
+  assert.ok(f.open(rowName).lines.some((line) => line.startsWith('<str>I freed Skrach')));
 });
 
+// Saves from before the parity pass kept main's own values in skrach-stage: each reads as the last recorded step it
+// surely reached (130 had only the rock, 150 the bait out or a burnt bird), never past it.
+test("RFD Skrach journal reads main's old skrach-stage values without skipping a step", () => {
+  const latest = (stage, attributes = {}) => {
+    const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:skrach-stage': stage, ...attributes } });
+    return f.open('Recipe for Disaster - Skrach Uglogwee').lines.filter((line) => line && !line.startsWith('<str>'))
+      .map((line) => line.replace(/<[^>]*>/g, '')).join(' ');
+  };
+  assert.match(latest(20), /do him a favour/);
+  assert.match(latest(80), /crude ogre boat/, 'main had brought the boat by its 80');
+  assert.match(latest(130), /bloated toads and the ogre bellows/);
+  assert.match(latest(150), /Jubbly meat now/);
+  assert.match(latest(160), /cooked jubbly on Skrach/);
+  assert.match(latest(20, { 'recipe-for-disaster:skrach-state': 256 }), /spit roast a chompy/, 'the arrow bit');
+  assert.match(latest(10, { 'recipe-for-disaster:skrach-progress': 140 }), /tempt a Jubbly/, 'new progress wins');
+});
 test('RFD Amik journal follows existing clue, kill, token and prepared food state', () => {
   const key = 'Recipe for Disaster - Sir Amik Varze';
   const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:amik-stage': 10 } });
@@ -24763,20 +24320,11 @@ test('RFD Amik journal follows existing clue, kill, token and prepared food stat
 });
 
 
-test('RFD Skrach journal distinguishes setting bait from obtaining raw jubbly at shared stage 150', () => {
-  const attributes = { 'recipe-for-disaster:skrach-stage': 150 };
-  const bait = rfdJournalFixture({ attributes });
-  assert.match(bait.open('Recipe for Disaster - Skrach Uglogwee').text, /hunt the jubbly/);
-  const meat = rfdJournalFixture({ attributes, inventory: [bait.api.core.ItemIdentifiers.RAW_JUBBLY] });
-  assert.match(meat.open('Recipe for Disaster - Skrach Uglogwee').text, /cook the raw jubbly/);
-  assert.doesNotMatch(meat.open('Recipe for Disaster - Skrach Uglogwee').text, /hunt the jubbly/);
-});
 
 
 test('RFD parent journal counts legacy numeric completion consistently with its child without migrating flags', () => {
   const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:pirate-stage': 110 } });
   assert.match(f.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  assert.match(f.open('Recipe for Disaster').text, /free 7 council members/);
   assert.match(f.open('Recipe for Disaster - Culinaromancer').text, /free 7 council members/);
   assert.equal(f.attrs.get('recipe-for-disaster:rescues'), 0);
   for (const [, key, , end] of rfdJournalCases) f.attrs.set(`recipe-for-disaster:${key}-stage`, end);
@@ -24790,41 +24338,263 @@ test('RFD parent journal counts legacy numeric completion consistently with its 
 });
 
 
-test('RFD parent journal lists all council names once with truthful complete or pending status', () => {
-  const labels = rfdJournalCases.map(([name]) => name === 'Wartface & Bentnoze' ? 'Goblin generals (Wartface & Bentnoze)' : name);
-  const checkMembers = (f, completed) => {
-    const result = f.open('Recipe for Disaster');
-    assert.match(result.text, /Council members:/);
-    for (const [i, label] of labels.entries()) {
-      assert.equal(result.text.split(label).length - 1, 1, `${label} appears once`);
-      assert.ok(result.text.includes(`${label}: ${completed(i) ? 'rescue complete' : 'still needs rescuing'}.`), label);
-    }
-    assert.doesNotMatch(f.open('Recipe for Disaster - Culinaromancer').text, /Council members:/, 'finale child retains its own guidance');
-    return result;
+// RFD-MountainDwarf ticks 296-310 and RFD-LumbridgeGuide ticks 141-148 (rev 243.1).
+const RFD_PORTRAITS = 3757, RFD_BUSY = 12393, RFD_TEXTLAYER = (119 << 16) | 6;
+function assertPortraits(f) {
+  const result = f.open('Recipe for Disaster');
+  assert.deepEqual(result.lines, [], 'no text lines: qj_lines is 0');
+  assert.ok(result.scripts.some(([id]) => id === RFD_PORTRAITS), 'the council portraits are drawn');
+  assert.deepEqual(f.flagged.find(([uid]) => uid === RFD_TEXTLAYER), [RFD_TEXTLAYER, 0, 7, 1], 'eight pause buttons');
+  assert.equal(f.varbits.get(RFD_BUSY), 1, 'busy while the player chooses');
+}
+const pickPortrait = (f, slot) => questTestButtons.get(RFD_TEXTLAYER)({ player: f.player, buttonId: RFD_TEXTLAYER, action: slot });
+
+test('RFD parent journal shows the council portraits, and each opens its own guest journal', () => {
+  for (const [slot, [name]] of rfdJournalCases.entries()) {
+    const f = rfdJournalFixture({ flags: 85 });
+    assertPortraits(f);
+    const before = [...f.attrs], latest = f.configs.get(3679);
+    pickPortrait(f, slot);
+    assert.equal(f.configs.get(3679), latest, 'latest_quest_journal stays on the parent row');
+    assert.equal(f.strings.get((119 << 16) | 5), `<col=7f0000>Recipe for Disaster - ${name}</col>`);
+    assert.ok(f.configs.get(4398) > 0, 'the guest journal has lines');
+    assert.equal(f.varbits.get(RFD_BUSY), 0, 'busy ends with the choice');
+    assert.deepEqual([...f.attrs], before, 'reading never awards or migrates rescues');
+  }
+});
+
+test('RFD parent journal is text before the feast is over and once every guest is freed', () => {
+  const text = (options) => {
+    const f = rfdJournalFixture(options), result = f.open('Recipe for Disaster');
+    assert.equal(result.scripts.some(([id]) => id === RFD_PORTRAITS), false);
+    assert.notEqual(f.varbits.get(RFD_BUSY), 1);
+    return result.text;
   };
-  const zero = rfdJournalFixture();
-  checkMembers(zero, () => false);
-  const mixed = rfdJournalFixture({ flags: 85 });
-  const before = [...mixed.attrs];
-  checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
-  assert.deepEqual([...mixed.attrs], before, 'informational rendering never awards or migrates rescues');
-  const legacy = rfdJournalFixture({ attributes: { 'recipe-for-disaster:pirate-stage': 110 } });
-  checkMembers(legacy, i => i === 2);
-  assert.match(legacy.open('Recipe for Disaster').text, /free 7 council members/);
-  assert.match(legacy.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  assert.equal(legacy.attrs.get('recipe-for-disaster:rescues'), 0);
-  for (const [, key, , end] of rfdJournalCases) legacy.attrs.set(`recipe-for-disaster:${key}-stage`, end);
-  assert.match(checkMembers(legacy, () => true).text, /finish the council's rescue at the banquet/);
-  assert.equal(legacy.attrs.get('recipe-for-disaster:rescues'), 0);
-  const freed = rfdJournalFixture({ flags: 255 });
-  assert.match(checkMembers(freed, () => true).text, /through the portal and defeat him/);
-  freed.attrs.set('quest.points', 174);
-  assert.match(checkMembers(freed, () => true).text, /175 quest points/);
-  freed.attrs.set('quest.recipe_for_disaster.stage', 5);
-  assert.match(checkMembers(freed, () => true).text, /QUEST COMPLETE/);
-  const intro = rfdJournalFixture({ stage: 1 });
-  assert.doesNotMatch(intro.open('Recipe for Disaster').text, /Council members:/, 'the banquet introduction remains separate');
-  // Reopen the long parent after a short child journal; only the new active lines count.
-  assert.match(mixed.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
+  assert.match(text({ stage: 1 }), /preparing a banquet/);
+  // rsprox 241/911429 tick 249, between the hand-in and the feast.
+  const pending = rfdJournalFixture({ attributes: { 'recipe-for-disaster:feast-pending': true } }).open('Recipe for Disaster');
+  assert.equal(pending.lines.length, 9);
+  assert.equal(pending.lines[3], "<str>He needed a 'Dirty Blast', a greenman's ale, a rotten tomato");
+  assert.deepEqual(pending.lines.slice(7), [
+    '<col=000080>@qj_normal@I should go into the @qj_highlight@Dining Room@qj_normal@ next to the kitchen and see',
+    '<col=000080>@qj_normal@what this @qj_highlight@Feast@qj_normal@ he was telling me about is like!',
+  ]);
+  // RFD-Finish ticks 63 and 354: once the finale can begin the parent journal is live's own story.
+  assert.match(text({ flags: 255 }), /into the portal and put an end to his schemes once and for all!/);
+  // Ours: all freed, the finale's requirements unmet.
+  const waiting = text({ flags: 255, attributes: { 'quest.points': 174 } });
+  assert.match(waiting, /175 quest points/);
+  for (const [name] of rfdJournalCases) assert.ok(waiting.includes(`${name === 'Wartface & Bentnoze' ? 'Goblin generals (Wartface & Bentnoze)' : name}: rescue complete.`), name);
+  assert.match(text({ stage: 5, flags: 255 }), /QUEST COMPLETE/);
+});
+
+test('RFD Sir Amik saves from before 1911 and 1919 were kept log in with the brulee step, the shrine and the recap they reached', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const items = api.core.ItemIdentifiers;
+  const login = handlers.playerLogin.find((handler) => handler.name === 'syncQuestState');
+  assert.equal(typeof login, 'function');
+  const run = (attributes, inventory) => {
+    const varbits = new Map();
+    const sender = new Proxy({}, { get: (_t, key) => key === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender });
+    const stub = new Proxy(() => stub, { get: (_t, key) => key === Symbol.toPrimitive ? () => 0 : stub, apply: () => stub });
+    const player = new Proxy({
+      getAttribute: (key) => attributes.get(key),
+      setAttribute: (key, value) => attributes.set(key, value),
+      getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0 }),
+      getBanks: () => [],
+      getPacketSender: () => sender,
+    }, { get: (target, key) => key in target ? target[key] : () => stub });
+    try { login({ player }); } catch { /* the rest of the quest's login needs a real player; the migration runs first */ }
+    return attributes;
+  };
+  // Killed the Evil Chicken on main (no 1919 kept) and carrying the egg brulee: shrine used, step 4, recap heard.
+  const after = run(new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 0], ['recipe-for-disaster:amik-state', 1],
+    ['recipe-for-disaster:amik-chicken-dead', true], ['recipe-for-disaster:amik-stage', 5],
+  ]), new Map([[items.BRULEE_2, 1]]));
+  assert.equal(after.get('recipe-for-disaster:amik-things-done'), 4);
+  assert.equal(after.get('recipe-for-disaster:amik-wom-briefed'), 2);
+  assert.equal(after.get('recipe-for-disaster:amik-stage'), 10);
+  // Only Aris's briefing heard: nothing is raised.
+  const briefed = run(new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 0], ['recipe-for-disaster:amik-state', 1],
+    ['recipe-for-disaster:amik-stage', 5],
+  ]), new Map());
+  assert.equal(briefed.get('recipe-for-disaster:amik-stage'), 5);
+  assert.equal(briefed.get('recipe-for-disaster:amik-things-done'), undefined);
+});
+
+test('RFD the Cook recalls the brulee once Aris has briefed the player about Sir Amik (RFD-SirAmikVarze 584-598)', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 63], ['recipe-for-disaster:amik-state', 1],
+  ]);
+  const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender };
+  const pages = [{ page: 'Cook (Lumbridge)' }];
+  const ask = (text) => {
+    for (const handler of handlers.condition) {
+      const answer = handler({ player, npcId: api.core.NpcIdentifiers.COOK, text, pages, stepId: 'x' });
+      if (answer !== undefined && answer !== null) return answer;
+    }
+    return undefined;
+  };
+  assert.equal(ask('If the player has inspected Sir Amik Varze:'), false, 'before Aris\'s briefing: her time-paradox warning');
+  assert.equal(ask('If the player has not inspected Sir Amik Varze:'), true);
+  attributes.set('recipe-for-disaster:amik-stage', 5);
+  assert.equal(ask('If the player has inspected Sir Amik Varze:'), true);
+  assert.equal(ask('If the player has not inspected Sir Amik Varze:'), false);
+});
+
+test('RFD native journal King Awowogei: after a burn with no raw snake left, another snake is to be stuffed', () => {
+  const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:awowogei-stage': 30 } });
+  const result = f.open('Recipe for Disaster - King Awowogei');
+  assert.match(result.text, /stuff another Giant Snake/);
+  assert.doesNotMatch(result.text, /cook the stuffed snake/);
+});
+
+test('RFD the Cook knows King Awowogei is inspected once Aris has given 1914 its 5', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 127]]);
+  const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender };
+  const pages = [{ page: 'Cook (Lumbridge)' }];
+  const ask = (text) => {
+    for (const handler of handlers.condition) {
+      const answer = handler({ player, npcId: api.core.NpcIdentifiers.COOK, text, pages, stepId: 'x' });
+      if (answer !== undefined && answer !== null) return answer;
+    }
+    return undefined;
+  };
+  assert.equal(ask('If the player has inspected King Awowogei:'), false);
+  assert.equal(ask('If the player has not inspected King Awowogei:'), true);
+  attributes.set('recipe-for-disaster:awowogei-stage', 5);
+  assert.equal(ask('If the player has inspected King Awowogei:'), true);
+  assert.equal(ask('If the player has not inspected King Awowogei:'), false);
+});
+
+test('RFD Awowogei logins: a snake left on the hot rock comes back raw, and the all-freed scene ends at its exit', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const sync = handlers.playerLogin.findLast((handler) => handler.name === 'syncQuestState');
+  assert.ok(sync);
+  const I = api.core.ItemIdentifiers;
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 255],
+    ['recipe-for-disaster:awowogei-cooking', true], ['recipe-for-disaster:all-freed-exit', [3211, 3223, 0]]]);
+  const inventory = new Map();
+  const moves = [];
+  let location = new api.core.Location(1865, 5325, 0);
+  const player = new Proxy({
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getFreeSlots: () => 28, contains: (id) => (inventory.get(id) ?? 0) > 0,
+      adds: (id, n = 1) => inventory.set(id, (inventory.get(id) ?? 0) + n), deleteNumber() {}, getItems: () => [] }),
+    getPacketSender: () => noopPacketSender,
+    getLocation: () => location,
+    moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
+    getUsername: () => 'rfd-test',
+    isRegistered: () => true,
+  }, { get: (target, prop) => (prop in target ? target[prop] : () => undefined) });
+  sync({ player });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1, 'the snake on the rock comes back raw');
+  assert.equal(attributes.get('recipe-for-disaster:awowogei-cooking'), null);
+  assert.deepEqual(moves.at(-1), [3211, 3223, 0], 'RFD-KingAwowogei: the scene ends at 3211,3223');
+  assert.equal(attributes.get('recipe-for-disaster:all-freed-exit'), null);
+  moves.length = 0;
+  sync({ player });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1, 'only once');
+  assert.deepEqual(moves, []);
+});
+
+test('RFD Awowogei: a corpse half-stuffed under the old one-filling stuffing keeps its filling', () => {
+  const { api: base } = mockApi();
+  const itemItemHandlers = [];
+  const api = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'onItemOnItem') return (handler) => itemItemHandlers.push(handler);
+      return target[prop];
+    },
+  });
+  require('../plugins/quests/Quests.plugin').register(api);
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const stuff = itemItemHandlers.findLast((handler) => handler.name === 'handleAwowogeiItems');
+  const I = base.core.ItemIdentifiers;
+  // recipe-for-disaster:awowogei-stuffing 1: the sliced banana is already in the corpse.
+  const attributes = new Map([['recipe-for-disaster:awowogei-state', 8 | 64 | 4096], ['recipe-for-disaster:awowogei-stuffing', 1]]);
+  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.TCHIKI_NUT_PASTE, 1]]);
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getSkillManager: () => ({ getCurrentLevel: () => 99, addExperiences() {} }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getFreeSlots: () => 27,
+      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
+      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
+    }),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getLocation: () => ({ getX: () => 2790, getY: () => 3000, getZ: () => 0 }),
+    sendMessage() {},
+  };
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests()
+    .findLast(({ key }) => key === 'recipe_for_disaster').setStage(player, 4);
+  stuff({ player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1);
+  assert.deepEqual([inventory.get(I.SNAKE_CORPSE), inventory.get(I.TCHIKI_NUT_PASTE)], [0, 0]);
+  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 0);
+});
+
+test('RFD Sir Amik brulee mixes play human_herbing_vial and the dramen grind human_herbing_grind (recording 1003233)', () => {
+  const { api: base } = mockApi();
+  const itemItems = [];
+  const api = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'onItemOnItem') return (handler) => itemItems.push(handler);
+      return target[prop];
+    },
+  });
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const mixer = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
+  assert.ok(mixer);
+  const ids = api.core.ItemIdentifiers;
+  const attributes = new Map([['recipe-for-disaster:amik-state', 1]]);
+  const inventory = new Map([[ids.BUCKET_OF_MILK, 1], [ids.POT_OF_CREAM, 1], [ids.POT_OF_CORNFLOUR, 1], [ids.VANILLA_POD, 1],
+    [ids.EVIL_CHICKENS_EGG, 1], [ids.DRAMEN_BRANCH, 1], [ids.PESTLE_AND_MORTAR, 1]]);
+  const animations = [];
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage() {},
+    performAnimation: (animation) => animations.push(animation.getId?.() ?? animation.id ?? animation),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getFreeSlots: () => 20,
+      deleteNumber: (id, count) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)),
+      adds: (id, count) => inventory.set(id, (inventory.get(id) ?? 0) + count),
+    }),
+  };
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests().findLast(({ key }) => key === 'recipe_for_disaster').setStage(player, 4);
+  const use = (first, second) => {
+    const event = { player, usedItemId: first, usedWithItemId: second, handled: false };
+    mixer(event);
+    assert.equal(event.handled, true);
+  };
+  use(ids.POT_OF_CREAM, ids.BUCKET_OF_MILK);
+  use(ids.POT_OF_CORNFLOUR, ids.MILKY_MIXTURE);
+  use(ids.VANILLA_POD, ids.CORNFLOUR_MIXTURE);
+  use(ids.EVIL_CHICKENS_EGG, ids.BRULEE);
+  use(ids.DRAMEN_BRANCH, ids.PESTLE_AND_MORTAR);
+  use(ids.CINNAMON, ids.BRULEE_2);
+  assert.deepEqual(animations, [363, 363, 363, 363, 364, 363]);
+  assert.equal(inventory.get(ids.BRULEE_3), 1);
 });

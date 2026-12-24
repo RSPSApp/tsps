@@ -16,6 +16,7 @@ const BRONZE_DAGGER = 1205;
 const hooks = {};
 const shown = [];
 const answers = [];
+const events = [];
 class Statement { constructor(index, itemId, text) { this.text = text; this.itemId = itemId; } }
 class Chain { constructor() { this.entries = []; } add(entry) { this.entries.push(entry); return this; } }
 const core = {
@@ -29,6 +30,7 @@ const core = {
 Nest.register({
   core,
   persistAttribute() {},
+  emitCustomEvent: (name, payload) => events.push([name, payload]),
   onItemOnObject: (handler) => { hooks.use = handler; },
   onObjectInteraction: (name, actions) => { hooks.search = actions.Search; },
   onPlayerLogin: (handler) => { hooks.login = handler; },
@@ -117,4 +119,22 @@ test("dragon claws moved while the confirm is open are still placed on Yes", () 
   answers.at(-1).executeOption(1);
   assert.equal(player.getAttribute("aldarin-nest:item"), CLAWS);
   assert.equal(player.slots[3], null);
+});
+
+test("an adamant scimitar left over a logout comes back as a cake and says so (league deed)", () => {
+  const player = createPlayer(1331);
+  events.length = 0;
+  use(player, 1331);
+  hooks.login({ player });
+  search(player);
+  assert.equal(player.slots[0].getId(), 1891);
+  assert.deepEqual(events.map(([name, e]) => [name, e.itemId, e.swapped]), [["aldarin-nest:retrieved", 1891, true]]);
+});
+
+test("an item taken back before logging out is not a swap", () => {
+  const player = createPlayer(1331);
+  events.length = 0;
+  use(player, 1331);
+  search(player);
+  assert.equal(events[0][1].swapped, false);
 });

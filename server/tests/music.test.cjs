@@ -711,6 +711,7 @@ test('quest unlock hints parse into the quests they need', () => {
     { all: ['While Guthix Sleeps', 'Dragon Slayer II'] });
   assert.deepEqual(QuestUnlocks.parseQuestHint('during The Heart of Darkness or Perilous Moons quest.'),
     { any: ['Heart of Darkness', 'Perilous Moons'] });
+  assert.deepEqual(QuestUnlocks.parseQuestHint('during the Rag and Bone Man III quest.'), { all: ['Rag and Bone Man III'] });
   assert.equal(QuestUnlocks.parseQuestHint('in Varrock.'), undefined);
   assert.equal(QuestUnlocks.parseQuestHint('while fighting the Alchemical Hydra.'), undefined);
   assert.equal(QuestUnlocks.parseQuestHint('during a Christmas event.'), undefined);
@@ -836,7 +837,9 @@ test('every quest a cache hint names is a registered quest, or a known missing o
   const knownMissing = ['A Night at the Theatre', 'Blood Moon Rises', 'Garden of Death',
     'Lair of Tarn Razorlor', 'Song of the Elves', 'While Guthix Sleeps',
     // Rev 242: The Writing's on the Wall (its track hint drops the "The").
-    "Writing's on the Wall"];
+    "Writing's on the Wall",
+    // Rev 243: tracks whose quests the server has not got.
+    'Rag and Bone Man III', 'Graveyard'];
   const unmatched = catalog.questUnlocks.questNames
     .filter((hint) => ![...registered].some((name) => QuestUnlocks.hintNamesQuest(hint, name)));
   assert.deepEqual(unmatched.filter((name) => !knownMissing.includes(name)), [],

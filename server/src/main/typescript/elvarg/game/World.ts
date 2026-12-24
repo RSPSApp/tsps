@@ -7,9 +7,11 @@ import { NPC } from './entity/impl/npc/NPC';
 import { CoordinateState } from './entity/impl/npc/NPCMovementCoordinator';
 import { GameObject } from './entity/impl/object/GameObject';
 import { MapObjects } from './entity/impl/object/MapObjects';
+import { RemovedObjectList } from './entity/impl/object/RemovedObjectList';
 import { Player } from './entity/impl/player/Player';
 import { Graphic } from './model/Graphic';
 import { Location } from './model/Location';
+import { AreaManager } from './model/areas/AreaManager';
 import { TaskManager } from './task/TaskManager';
 import { GameConstants } from '../game/GameConstants'
 import { Misc } from '../util/Misc';
@@ -20,6 +22,7 @@ import { CrossFloor } from "./CrossFloor";
 import { ActiveRegionIndex, ActiveRegionSnapshot } from './ActiveRegionIndex';
 import { ShopManager } from './model/container/shop/ShopManager';
 import { BoatManager } from "./content/sailing/BoatManager";
+import { WorldEntitySync } from "./content/sailing/WorldEntitySync";
 import type { Mobile } from "./entity/impl/Mobile";
 import { HitQueue } from './content/combat/hit/HitQueue';
 import { NpcSpawnDefinitionLoader } from './definition/loader/impl/NpcSpawnDefinitionLoader';
@@ -51,10 +54,10 @@ export class World {
     private static playerBots: Map<string, any> = new Map<string, any>();
     private static npcs: MobileList<NPC> = new MobileList<NPC>(
         World.MAX_NPCS,
-        // The owner index follows the list itself, so every way in and out (the queues,
-        // PluginManager.removeNpc's direct removal, a rolled-back add) keeps it exact.
+        // The owner index and the areas' lists follow the list itself, so every way in and out (the
+        // queues, PluginManager.removeNpc's direct removal, a rolled-back add) keeps them exact.
         (npc) => { World.registerNpcPosition(npc); NPC.indexOwner(npc); },
-        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); },
+        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); AreaManager.forgetNpc(npc); },
         // A removed NPC's index waits for the cycle's updates before another NPC can take it.
         { holdFreedSlots: true }
     );
@@ -105,7 +108,7 @@ export class World {
     /**
      * The collection of removed {@link GameObject}s..
      */
-    private static removedObjects: GameObject[] = [];
+    private static removedObjects: RemovedObjectList = new RemovedObjectList();
 
     /**
      * The collection of {@link Players}s waiting to be added to the game.
@@ -370,7 +373,9 @@ export class World {
         // see every player standing there.
         blockingNpcsOnly = false,
         /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
-        from: Location | null = null
+        from: Location | null = null,
+        /** A moving NPC only its owner sees: players who cannot see it do not stop it (World.seenTogether). */
+        mover: NPC | null = null
     ): boolean {
         if (!location) return false;
         for (let x = 0; x < Math.max(1, size); x++) {
@@ -379,7 +384,11 @@ export class World {
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
                 if (World.playerTileOccupants.get(key)?.some((player) => player && player !== ignoredPlayer &&
                     (privateArea === undefined || player.getPrivateArea() === privateArea) &&
-                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false))) {
+                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false) &&
+                    // A personal NPC walks past players who cannot see it, and through its owner (a quest dog leading the way)
+                    // unless it is fighting them: a chase ends beside its target (docs/entity-collision.md, "Personal NPCs").
+                    (!mover || (mover.canBeObservedBy(player) && !(mover.isOwnerOnly?.() && mover.getOwner() === player &&
+                        mover.getCombat().getTarget() !== player))))) {
                     return true;
                 }
             }
@@ -422,6 +431,8 @@ export class World {
         if (leaving && (!leaving.holdsNpcFlag() || !leaving.isVisible())) return;
         for (const npc of World.npcTileOccupants.get(key) ?? []) {
             if (npc === leaving || !npc.holdsNpcFlag() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
+            // An NPC no one sees together with this one never stood in its way, so it lowers nothing (World.seenTogether).
+            if (leaving && !World.seenTogether(leaving, npc)) continue;
             let cleared = World.clearedNpcFlags.get(npc);
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
@@ -436,7 +447,8 @@ export class World {
         if (!leaving.holdsNpcFlag() || !leaving.isVisible()) return;
         const privateArea = leaving.getPrivateArea() ?? null;
         for (const player of World.playerTileOccupants.get(key) ?? []) {
-            if ((player.getPrivateArea?.() ?? null) === privateArea) player.deferTileOccupancy?.();
+            // A player who cannot see the NPC (another player's personal spawn) keeps their hold.
+            if ((player.getPrivateArea?.() ?? null) === privateArea && leaving.canBeObservedBy(player)) player.deferTileOccupancy?.();
         }
     }
 
@@ -531,6 +543,19 @@ export class World {
     }
 
     /**
+     * Whether some player sees both NPCs, so they can stand in each other's way. A personal spawn
+     * (ownerOnly: a quest's own stray dog, guard or scene actor) is out of the world for everyone but
+     * its owner, so it neither stops nor is stopped by another player's personal spawns: forty
+     * players' own dogs on one street used to queue behind each other and none could walk (A Ruff
+     * Situation, 2026-12-22). A shared NPC and a personal one still collide: the owner sees both.
+     */
+    public static seenTogether(a: NPC, b: NPC): boolean {
+        if (a.isOwnerOnly?.() && !b.canBeObservedBy(a.getOwner())) return false;
+        if (b.isOwnerOnly?.() && !a.canBeObservedBy(b.getOwner())) return false;
+        return true;
+    }
+
+    /**
      * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
      * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
      * holds the full flag.
@@ -561,7 +586,8 @@ export class World {
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
                     !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
-                    (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
+                    (privateArea === undefined || npc.getPrivateArea() === privateArea) &&
+                    (!byFlag || !ignoredNpc || World.seenTogether(ignoredNpc, npc)))) {
                     return true;
                 }
             }
@@ -961,6 +987,13 @@ export class World {
         const viewDistance = World.npcViewDistance(player);
         const origin = BoatManager.rootLocation(player);
         const privateArea = BoatManager.syncArea(player);
+        // Live sends the NPCs aboard a ship with the ship and keeps them as long as the client has it, however
+        // far off (rsprox 907, 948 and 3863: each world entity has an NPC list of its own).
+        const boats = new Set(WorldEntitySync.boatsInView(player));
+        const inView = (npc: NPC): boolean => {
+            const boat = BoatManager.getBoatAboard(npc);
+            return boat ? boats.has(boat) : CrossFloor.visible(origin, npc.getLocation(), viewDistance);
+        };
         const localIndexes = new Set<number>();
         for (let index = 0; index < localNpcs.length;) {
             const npc = localNpcs[index];
@@ -970,7 +1003,7 @@ export class World {
                 World.getNpcs().get(npc.getIndex()) === npc &&
                 npc.isRegistered() &&
                 npc.isVisible() &&
-                CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance) &&
+                inView(npc) &&
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
                 BoatManager.syncArea(npc) === privateArea &&
                 BoatManager.canSeeAboard(player, npc) &&
@@ -993,7 +1026,7 @@ export class World {
             (!currentPet.isNeedsPlacement() || World.staysInViewWhenPlaced(currentPet)) &&
             BoatManager.syncArea(currentPet) === privateArea &&
             BoatManager.canSeeAboard(player, currentPet) &&
-            CrossFloor.visible(origin, BoatManager.rootLocation(currentPet), viewDistance)) {
+            inView(currentPet)) {
             if (localNpcs.length === World.MAX_LOCAL_NPCS) {
                 localIndexes.delete(localNpcs.pop()!.getIndex());
             }
@@ -1001,7 +1034,8 @@ export class World {
             localIndexes.add(currentPet.getIndex());
         }
 
-        for (const npc of nearbyNpcs) {
+        const aboard = Array.from(boats, (boat) => BoatManager.getDeck(boat)?.getNpcs() ?? []);
+        for (const npc of nearbyNpcs.concat(...aboard)) {
             if (localNpcs.length >= World.MAX_LOCAL_NPCS) break;
             if (npc == null || localIndexes.has(npc.getIndex()) || !npc.isVisible()) continue;
             if (!npc.isRegistered() || World.getNpcs().get(npc.getIndex()) !== npc) continue;
@@ -1009,7 +1043,7 @@ export class World {
             if (BoatManager.syncArea(npc) !== privateArea) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
             if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
-            if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
+            if (!inView(npc)) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());
         }
@@ -1042,6 +1076,12 @@ export class World {
         }
     }
 
+    /** Wakes the regions of everyone who keeps one awake, and their NPCs: when a bot starts being watched (its frame tap), as at login. */
+    public static wakeRegions(): void {
+        World.refreshActiveRegions();
+        World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
+    }
+
     public static refreshActiveRegions(): void {
         const snapshot = World.activeRegionIndex.update(
             World.players,
@@ -1072,9 +1112,9 @@ export class World {
         if (!player) {
             return false;
         }
-        // Bots have no real client session and do not need to receive world update packets.
+        // A bot nothing observes (no client, no SDK mirror) needs no world update packets.
         // Keeping them out of update-recipient loops avoids O(players^2) visibility work.
-        if (player.isPlayerBot?.() === true && !player.getSession().hasNetworkClient()) {
+        if (player.isPlayerBot?.() === true && !player.getSession().isObserved()) {
             return false;
         }
         if (!World.isPlayerSessionConnected(player)) {
@@ -1090,6 +1130,10 @@ export class World {
         if (!player || player.isPlayerBot?.() !== true || player.getSession().hasNetworkClient()) {
             return true;
         }
+
+        // Its plan asks for every turn (`fullSpeed`), idle and with nobody near too.
+        if (player.botRule?.("fullSpeed")) return true;
+        if (player.getArea?.()?.runsEveryTurnForBots?.() === true) return true;
 
         if (player.getForceMovement?.() != null) {
             return true;
@@ -1248,7 +1292,7 @@ export class World {
         return this.objects;
     }
 
-    public static getRemovedObjects(): GameObject[] {
+    public static getRemovedObjects(): RemovedObjectList {
         return this.removedObjects;
     }
 
@@ -1268,9 +1312,54 @@ export class World {
             player.getSession().refuseLogout(refusal);
             return;
         }
+        // Content may hold the logout back ("logout:delay", Deadman's 7-second timer); it queues the request again when due.
+        const delay = { player, delayed: false };
+        PluginManager.emitCustomEvent("logout:delay", delay);
+        if (delay.delayed === true) return;
         player.setDisconnectSource("logout");
         World.removePlayerQueue.push(player);
         player.getSession().logout();
+    }
+
+    /** Whether a queued player leaves this tick. An update skips the combat hold, not a death still taking the player's items or paying them. */
+    public static canRemoveNow(player: Player): boolean {
+        return Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld();
+    }
+
+    /**
+     * Logs a player out and takes them out of the world in this call, whatever would keep them in it (a fight, a death,
+     * rewards due). They do nothing more: the rest of their turn and of their input is dropped. All they own stays with
+     * them: nothing goes on the floor, and "player:removing-now" `{ player }` comes first, for an activity that holds
+     * items of two players at once (a stake) to call it off and give each their own back.
+     */
+    public static removeNow(player: Player): void {
+        player.requestLogout();
+        player.setRemovingNow();
+        PluginManager.emitCustomEvent("player:removing-now", { player });
+        World.removePlayerQueue.splice(World.removePlayerQueue.indexOf(player), 1);
+        World.deregister(player);
+        World.refreshActiveRegions();
+    }
+
+    private static deregister(player: Player): void {
+        // A socket closing after its player already left queues them again.
+        if (player.isRegistered()) {
+            // "player:leaving-world" { player }: first of all, while the instance they leave, if any, still stands.
+            PluginManager.emitCustomEvent("player:leaving-world", { player });
+            player.leaveAreaBehind?.();
+            PluginManager.emitPlayerDisconnect({
+                player,
+                username: player.getUsername(),
+                source: player.getDisconnectSource() ?? "removed",
+            });
+        }
+        try {
+            World.players.remove(player);
+        } catch (e) {
+            // A removal hook (logout/save) threw: the player is already deregistered,
+            // so keep the tick alive and leave the failure observable.
+            console.error(`[world] Failed to remove player ${player.getUsername?.() ?? "unknown"}`, e);
+        }
     }
 
     public static getRemovePlayerQueue(): Player[] {
@@ -1369,6 +1458,11 @@ export class World {
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {
                     existingPlayer.requestLogout();
+                    // A player keeps their place until their death, or a kill of theirs, is settled.
+                    if (existingPlayer.heldToSettle?.() === true) {
+                        player.getSession()?.logout();
+                        continue;
+                    }
                 }
                 // Bots must not be dropped by a host-imposed human player cap: they
                 // share the list but never take a human slot.
@@ -1395,7 +1489,8 @@ export class World {
         });
 
         // Deregister queued players. A player hit in combat stays in the world after
-        // their connection is gone until combat ends or the hold runs out.
+        // their connection is gone until combat ends or the hold runs out, and a dying one
+        // until the death is finished, or one with rewards due until they have them.
         timed("queue_remove_players", () => {
             let amount = 0;
             let activeRegionsChanged = false;
@@ -1408,25 +1503,11 @@ export class World {
                     World.removePlayerQueue.splice(index, 1);
                     continue;
                 }
-                if (Server.isUpdating() || player.readyToLeaveWorld()) {
+                if (World.canRemoveNow(player)) {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }
-                    // A socket closing after its player already left queues them again.
-                    if (player.isPlayerBot?.() !== true && player.isRegistered()) {
-                        PluginManager.emitPlayerDisconnect({
-                            player,
-                            username: player.getUsername(),
-                            source: player.getDisconnectSource() ?? "removed",
-                        });
-                    }
-                    try {
-                        World.players.remove(player);
-                    } catch (e) {
-                        // A removal hook (logout/save) threw: the player is already deregistered,
-                        // so keep the tick alive and leave the failure observable.
-                        console.error(`[world] Failed to remove player ${player.getUsername?.() ?? "unknown"}`, e);
-                    }
+                    World.deregister(player);
                     World.removePlayerQueue.splice(index, 1);
                 }
                 amount++;
@@ -1530,12 +1611,15 @@ export class World {
             const cycle = World.processCycle;
             for (const player of World.orderedPlayersForCycle(cycle)) {
                 try {
-                    if (!World.shouldProcessBotPlayerThisTick(player, cycle)) continue;
-                    player.process();
-                    ShopManager.processPlayer(player);
-                    if (player.isPlayerBot?.() !== true) {
-                        PluginManager.emitPlayerProcess({ player });
+                    // One can leave the world during another's turn, or their own (removeNow).
+                    if (player.hasLeftWorld?.()) continue;
+                    if (World.shouldProcessBotPlayerThisTick(player, cycle)) {
+                        player.process();
+                        if (player.hasLeftWorld?.()) continue;
+                        ShopManager.processPlayer(player);
                     }
+                    // Every tick for bots too, idle ones included: plugins see areas entered and count ticks here.
+                    PluginManager.emitPlayerProcess({ player });
                 } catch (e) {
                     console.error(e);
                     player.requestLogout();

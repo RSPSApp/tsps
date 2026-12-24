@@ -24,9 +24,15 @@
  * fights, unless its owner goes too far), and Looting (items, noted, a minimum value). Check says
  * the time left. No recording of Rules or Check, so their lines are ours.
  *
+ * Automatic looting (Wiki: "The minion will try to automatically loot items from creatures you kill ... A minimum
+ * value threshold and whether or not these should be noted is configurable on the whistle"): while its minion is
+ * out and the Looting items setting is on, each drop of the owner's kill worth at least the threshold (Grand
+ * Exchange value of one) goes to the owner's inventory, noted when the noted setting is on and the item has a note,
+ * as far as the inventory has room; the rest stays among the drops. Where the Wiki leaves it open the loot goes
+ * to the inventory at once (ours: no source says where, or when).
+ *
  * Not here, and why: the AoE in multicombat (no source gives its reach: the recordings show up to
- * five targets 0 to 7 tiles apart) and the automatic looting (nothing records where the loot goes
- * or when it is picked up); their Rules settings are stored for them. Its other messages (no
+ * five targets 0 to 7 tiles apart); its Rules setting is stored for it. Its other messages (no
  * recording of the whistle in use on a Demonic Pacts world; Grid Master's guardian lines name
  * another relic).
  */
@@ -248,6 +254,47 @@ function tick(player, minion) {
   return true;
 }
 
+/** The piles the minion is taking right now: `ground-items:reward` notes them when the Rules say so. */
+const taking = new WeakSet();
+
+/**
+ * `npc-drops:placed`: the owner's minion takes the piles worth the threshold, through the ground pickup path so a
+ * second looting bag and an Ironman's limits apply, and (noting off) the pickup hooks of the herb sack, gem bag and
+ * seed box see it first, as for any pickup. Runs after
+ * every `npc-drops:generated` listener, so only real kill drops are looted and a plugin that claims a drop (a
+ * chest, a corpse, Hespori, sea creatures) keeps it. What does not fit stays on the floor. Plugins load in path
+ * order, so the bonecrusher and ash sanctifier (plugins/items) have already taken their bones and ashes:
+ * "prioritised over the minion looting" (Wiki).
+ */
+function loot({ player, items }) {
+  if (!player || !Array.isArray(items) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
+  const threshold = pickupValue(player);
+  for (const pile of items) {
+    const definition = core.ItemDefinition.forId(pile.getItem().getId());
+    if (!definition || (definition.getGrandExchangeValue?.() ?? 0) < threshold) continue;
+    taking.add(pile);
+    try {
+      // Not noting: the pickup hooks (gem bag, herb sack, seed box) get the pile first, as a Take offers it.
+      const at = pile.getPosition();
+      const event = { player, groundItem: pile, groundItemId: pile.getItem().getId(), clickType: 1,
+        location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+      // Skipped only for a pile that really notes (as ItemOnGroundManager.rewardItem tests it), so a quest or random
+      // event guard on an item with no note (the Heroes' fire feather) still applies. A refusal hook's side effect
+      // (the feather's "Ouch!") also runs at range here, as on a Take: accepted.
+      const noteId = definition.isNoted() ? -1 : definition.getNoteId();
+      const notes = ruleOn(player, "noted") && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted();
+      if (notes || !core.PluginManager.emitGroundItemPickup(event)) core.ItemOnGroundManager.transferToInventory(player, pile);
+    } finally {
+      taking.delete(pile);
+    }
+  }
+}
+
+/** The Rules' noted setting turns what the minion takes into notes (where a note exists). */
+function noteTaken(request) {
+  if (taking.has(request.groundItem) && ruleOn(request.player, "noted")) request.noted = true;
+}
+
 function dismiss(player) {
   const minion = minions.get(player);
   minions.delete(player);
@@ -260,6 +307,8 @@ function summon(player) {
   const here = player.getLocation();
   const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return;
+  // Summoned inside an instance (the Gauntlet, Vorkath), it is in the owner's instance.
+  player.getPrivateArea()?.add(npc);
   npc.setPet(true);
   // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
   npc.setFlag?.("movement:walk-through-entities");
@@ -354,7 +403,16 @@ function feed(event) {
   const whistleId = core.ItemIdentifiers.MINION_WHISTLE;
   const other = event.usedItemId === whistleId ? event.usedWithItemId : event.usedWithItemId === whistleId ? event.usedItemId : -1;
   const slot = event.usedItemId === whistleId ? event.usedWithItemSlot : event.usedItemSlot;
-  if (other < 0 || !zamorakIds.has(other) || !active(event.player)) return;
+  if (other < 0 || !active(event.player)) return;
+  if (DATA.echoItems.includes(core.CacheDefinitions.getItem(other)?.name)) {
+    // Wiki (Minion, Notes): offering an echo item makes the minion say so.
+    event.handled = true;
+    const npc = minions.get(event.player)?.npc;
+    if (npc?.forceChat) npc.forceChat(DATA.echoRefusal);
+    else event.player.sendMessage(DATA.echoRefusal);
+    return;
+  }
+  if (!zamorakIds.has(other)) return;
   event.handled = true;
   const player = event.player;
   const items = given(player);
@@ -368,6 +426,11 @@ function login({ player }) {
   if (Common.leagueOf(player) === null) return;
   sendActive(player, false);
   sendRules(player);
+}
+
+/** Wiki: the whistle may be taken into the Gauntlet. */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => core.ItemDefinition.forId(item.id)?.getName?.() === DATA.whistle);
 }
 
 function logout({ player }) {
@@ -386,11 +449,14 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PICKUP_VALUE_ATTRIBUTE, 0);
   api.onItemAction(DATA.whistle, { Blow: only(summon), Banish: only(dismiss), Rules: onlyEvent(rules), Check: only(check) });
   api.onItemOnItem(feed);
+  api.onCustomEvent("npc-drops:placed", loot);
+  api.onCustomEvent("ground-items:reward", noteTaken);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
 };
 
 Object.assign(module.exports, {
   ITEMS_ATTRIBUTE, AOE_DISABLED_ATTRIBUTE, FOLLOW_DISABLED_ATTRIBUTE, ITEMS_DISABLED_ATTRIBUTE, NOTED_DISABLED_ATTRIBUTE, PICKUP_VALUE_ATTRIBUTE,
-  minions, tick, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn, defenceRoll, targetOf, follow, approach,
+  minions, tick, loot, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn, defenceRoll, targetOf, follow, approach,
 });

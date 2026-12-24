@@ -3,7 +3,9 @@
 // (Auguste's sapling): it goes in a tree patch and grows into a willow tree. The Farming plugin plants it as one, with
 // the transcript's "You have now planted Auguste's sapling. He will not give you any more." and "You plant the special
 // willow sapling in the tree patch." in place of its own line ("Enlightened Journey" transcript). Every plugin loaded, a real
-// Player and the native item-on-loc packet on Lumbridge's tree patch (8391, rsprox recording 127).
+// Player and the native item-on-loc packet on Lumbridge's tree patch (8391, rsprox 241/911547 tick 1189, normal world).
+// Planting a sapling hands back the Empty plant pot (plantpot_empty 5350: 241/911547 ticks 1112-1114), as the Farming
+// plugin does since #8280.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
@@ -24,7 +26,7 @@ const BIT_SAPLING_GIVEN = 1 << 5;
 const PATCH = { id: 8391, at: [3192, 3230, 0] };
 const AUGUSTES_SAPLING = 9932;
 const SPADE = 952;
-const PLANT_POT = 5356;
+const EMPTY_PLANT_POT = 5350;
 let core, Farming, next = 9880;
 
 before(async () => {
@@ -80,7 +82,7 @@ test("Auguste's sapling in Lumbridge's tree patch grows a willow there, with the
   assert.equal(state.crop, 'WILLOW', 'a willow is growing on the patch');
   assert.equal(state.status, 'growing');
   assert.equal(f.p.getInventory().getAmount(AUGUSTES_SAPLING), 0);
-  assert.equal(f.p.getInventory().getAmount(PLANT_POT), 1);
+  assert.equal(f.p.getInventory().getAmount(EMPTY_PLANT_POT), 1, 'the Empty plant pot comes back');
   assert.deepEqual(f.said, ["You have now planted Auguste's sapling. He will not give you any more.",
     'You plant the special willow sapling in the tree patch.'], "the transcript's lines in its order, not Farming's own");
   const record = f.p.getAttribute(SAPLING_KEY);
@@ -127,4 +129,20 @@ test('a planted sapling (the new record) is left alone at login', (t) => {
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
   assert.equal(f.p.getInventory().getAmount(AUGUSTES_SAPLING), 0);
   assert.deepEqual(f.p.getAttribute(SAPLING_KEY), planted);
+});
+
+test("Auguste's lost-item checks: a placeholder in a real bank (amount 0) is not owned, a banked item is", (t) => {
+  const f = actor(t, { items: [] });
+  const ask = (stepId) => PM.emitNpcDialogueCondition({ npcId: core.NpcIdentifiers.AUGUSTE, player: f.p, stepId });
+  const bank = f.p.getBank(0);
+  const I = core.ItemIdentifiers;
+  for (const [id, owned, lost] of [[AUGUSTES_SAPLING, 'kuyqhV', 'KYWowe'], [I.BOMBER_JACKET, 'h866A5', 'w_NjLo'], [I.BOMBER_CAP, 'bOybQz', 'oNjpBD']]) {
+    bank.setItem(0, new core.Item(id, 0));
+    assert.equal(bank.contains(id), true, 'the real bank keeps the amount-0 placeholder');
+    assert.deepEqual([ask(owned), ask(lost)], [false, true], `${id}: a placeholder is not owned`);
+    bank.setItem(0, new core.Item(id, 1));
+    assert.deepEqual([ask(owned), ask(lost)], [true, false], `${id}: banked is owned`);
+    bank.setItem(0, new core.Item(-1, 0));
+    f.p.getInventory().resetItems();
+  }
 });

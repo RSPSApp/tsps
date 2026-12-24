@@ -14,7 +14,8 @@ From easy upwards, every step is its own "Clue scroll (<tier>)" item, and item p
 that step's clue-helper row. `Catalogue.TreasureTrails.js` joins the two, so the item in the
 player's hand *is* the step. For each step it resolves:
 - the target: an NPC (with its live morphs), a loc, a tile, or a keyed loc with the NPCs that drop
-  its key;
+  its key. An NPC who stands in several places has a target row for each, and any of them counts:
+  Eluned and Jardric are another NPC in their second place;
 - the outfit: one requirement per worn slot. It is either "any of these items", "any item of this
   clue item group" (item param 258: ring of dueling is 18, amulet of glory 6), or "nothing worn
   here". The cache writes the last as its `blankobject` item: "Have nothing equipped at all",
@@ -27,12 +28,12 @@ player's hand *is* the step. For each step it resolves:
 Only rows with a "Clue scroll (<tier>)" item are clue steps. Quest scrolls such as the treasure
 scroll share the tables.
 
-Easy has 166 steps:
+Easy has 165 steps (166 before rev 242):
 
 | Family | Target | Steps |
 | --- | --- | --- |
 | Cryptic | NPC | 41 |
-| Cryptic | Loc (search/open) | 71 |
+| Cryptic | Loc (search/open) | 70 |
 | Cryptic | Dig | 8 |
 | Emote | Tile, outfit, Uri | 33 |
 | Map | Dig | 7 |
@@ -57,7 +58,7 @@ Hard has 186 steps:
 | Anagram | NPC / loc | 17 / 1 | 13 question challenges, 5 puzzle boxes |
 | Cipher | NPC | 11 | 6 questions, 5 puzzle boxes |
 | Coordinate | Dig | 54 | 53 summon a wizard named by the row: Saradomin 2955 (32), Zamorak 2954 (21) |
-| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges |
+| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges, 13 puzzle boxes |
 | Emote | Tile, outfit, Uri | 17 | the row names a double agent: 1778 (14), 1777 (3) |
 | Fairy ring | Dig | 11 | read as "The cryptic reveals where to dig:" then the code, as on the Wiki |
 | Map | Dig / crate | 4 / 3 | |
@@ -94,16 +95,21 @@ beginner runtime does. Master has 265 steps, plus Falo's 20 songs:
 - **Hot/cold targets** are reached through Jorral's cryptic, never rolled themselves.
 - **Three-part steps:** the targetless "Combine the torn clue scroll parts." row draws three of the
   other master cryptics.
-- **Not rolled**, by the same rule as content the server lacks (`trails/data/master-parts.json`):
-  - Watson's hot/cold starter: Watson gave out the device only in the Twisted League (Wiki);
-  - Viggora's part: Curse of the Empty Lord isn't on this server;
-  - Piles's part: the Resource Area fee isn't on this server;
-  - Lovada's part: she has no world spawn;
-  - Sherlock tasks without a detector (below).
+- **Not rolled** (`trails/data/master-parts.json`): only Watson's hot/cold starter. Watson gave out the
+  device only in the Twisted League (Wiki). Viggora's part is drawn only for a player who has reached
+  him in Curse of the Empty Lord.
+- **Requirements** (every tier): a step is given whether or not the player meets its requirements, as on
+  live. The Wiki's [Treasure Trails](https://oldschool.runescape.wiki/w/Treasure_Trails?oldid=15438721)
+  page says that a player who fails them will likely have to abandon the trail. Mod Ash has named two
+  exceptions, both kept (`Withheld.TreasureTrails.js`): easy's crates in Canifis come only after Priest in Peril
+  ([2024](https://twitter.com/JagexAsh/status/1747242619317477421), "I think"), and medium's Arceuus
+  library emote never comes to Ironmen ([2019](https://twitter.com/JagexAsh/status/1121328142336110592)).
 
 The challenge answers are read from the cache. They agree with the Wiki's challenge-scroll guide
 (the osrsreboxed-db `clue-challenges.json` export) on 89 of 90 questions. The exception is the Old
-Crone's Slayer Tower question: the cache says 623, the Wiki 619. The game uses the cache.
+Crone's Slayer Tower question: the cache says 623, but the Wiki and every recording say 619 (rsprox 571 tick 2065),
+and so does the game. The Zoo keeper's question has two answers in the cache: 50, and 51 once Eagles' Peak is
+complete (Wiki, challenge scroll guide).
 
 ## Trail state
 
@@ -113,7 +119,7 @@ A trail's state lives in the scroll's item metadata, under `treasure-trails:<tie
 **Starting a trail:**
 - A scroll with no trail (a drop, box or vessel gives the tier's first cache item, 2677 for easy)
   starts one the first time it is read or used.
-- The trail starts on a uniformly random step, and the scroll becomes that step's item.
+- The first step is rolled ([which step](#which-step)), and the scroll becomes that step's item.
 
 **Solving a step:**
 - Each solved step replaces the scroll in the same slot with the next step's item, carrying the trail.
@@ -125,6 +131,21 @@ A trail's state lives in the scroll's item metadata, under `treasure-trails:<tie
 **Trail length:** easy trails are 2–4 steps, medium 3–5, hard 4–6 and elite 5–7 (Wiki, "Clue scroll (<tier>)"). The
 Wiki publishes no per-length weights, so the length is chosen uniformly; this is an implementation
 assumption.
+
+### Which step
+
+- **Master** rolls the step's kind first, each kind as likely, then one of that kind's steps (`kindFirst` in
+  `Tiers.TreasureTrails.js`, `rollStep` in `Runtime.TreasureTrails.js`). Mod Ash, 16 May 2024, quoted on the Wiki's
+  "Treasure Trails/Full guide/Master": "Category is rolled first, then clue within that category. For master clues,
+  the categories have equal weighting regardless of how many clues exist for them; other tiers handle that
+  differently."
+  - The seven kinds are that page's: anagrams, coordinates, emotes, Sherlock, Falo the Bard, hot/cold (Jorral's
+    cryptic) and the three-part cryptic. Puzzle and light boxes come with anagrams, so they are not kinds.
+  - rsprox 3931 (a normal world) fits: of the 10 master steps finished in it, three are three-part (done at ticks
+    727, 2610 and 3395) and two hot/cold (ticks 3951 and 4115).
+  - In a league, a kind with no step the player may be given takes no share.
+- **Easy to elite** roll all their steps alike. How live weighs them is not published, so this is an implementation
+  assumption.
 
 ## Steps
 
@@ -142,13 +163,16 @@ assumption.
     The challenge carries the same trail token and revision; it is not a second trail.
   - Reading the challenge scroll shows the question.
   - The next talk shows the NPC's question-request line, then opens the number prompt labelled
-    "Enter amount:". A wrong answer costs nothing; the right one consumes both scrolls in one
+    "Enter amount:". 0 is an answer too (Charlie the Tramp's). A wrong answer costs nothing; the right one consumes both scrolls in one
     inventory refresh and gives the next clue or casket with an item dialogue.
   - Without its matching clue in the inventory, the challenge remains readable but cannot advance
     a trail. Repeated answers and stale dialogue callbacks cannot grant another step.
   - The words come from the NPC's transcript. The "talk again" variant goes under nine names
     (`when-talked-to-again`, `answering-the-clue`, …), and the wrong/correct branches under several
-    wordings; any missing part uses the most common transcript wording.
+    wordings; any missing part uses the wording most transcripts of the tier share ("I have a question for
+    you.", "Correct!" and "No, try again." for medium). The recordings of Captain Tobias and Charlie the Tramp
+    have the first two.
+  - Elite's scroll works differently; see "Shared challenge scrolls" below.
 - **Key** (medium cryptic): killing one of the step's NPCs drops its key (`npc-drops:add`) while
   the trail is held and the player has no key. The target loc then opens only with the key, which
   is used up. Contextual drop events also run when the NPC has no base drop table. A search without
@@ -161,6 +185,8 @@ assumption.
 - **Map:** Read opens the step's map interface; the dig is as above.
 - **Emote:**
   - The player performs the step's emote within 3 tiles of its target while wearing the full outfit.
+    Two master rows list several outfits, and any one will do: a full set of any Barrows brother
+    (2186), or Menaphite robes of either colour (2198). Pieces of two sets don't count.
   - That spawns that tier's Uri for the player only; a successful talk advances the inventory on
     his first phrase, even if the player closes the conversation before "What?".
   - Medium steps need a second emote after Uri appears and before he is spoken to.
@@ -174,10 +200,17 @@ assumption.
   - The cache gives a target tile but no area, so the 3-tile radius follows the beginner runtime's
     usual value. This is an assumption.
 - **Puzzle box** (hard; `Puzzle.TreasureTrails.js`, Wiki "Puzzle box" and the puzzle box guide):
-  - **Hand-over:** the first talk adds the step's box alongside the held clue, on one of the
-    tier's images (hard: castle, tree, troll).
-    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`).
-    - The image is stored in the trail meta.
+  - **Hand-over:** the first talk adds the step's box alongside the held clue, with the
+    box's own picture (hard: castle, tree or troll).
+    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`). For the 13 cryptics that is
+      the only mark: the cryptic table has no challenge column.
+    - The box arrives with the NPC's last line, then an item box says "The guardian mummy has given you a
+      puzzle box!" (rsprox 227/00559 ticks 1209-1210). Master's box arrives with its item box.
+    - Each hard box always holds the same picture, listed per clue in `Tiers.TreasureTrails.js`. The Wiki's
+      Puzzle box page gives it for 21 of the 23. The recordings open 13 of them, 185 times, always with the same
+      picture: 11 as on the Wiki, and the two it doesn't list (24494 and 28917; rsprox 559 tick 298, 1106 tick 2454).
+      The other ten are from the Wiki alone. Master's NPC picks one of four boxes, each with its own picture.
+      The image is stored in the trail meta.
   - **The board:**
     - Opening the box shows interface `trail_slidepuzzle`. Its board is inventory `trail_puzzleinv`
       (slots 0–24, an empty slot is the blank), and varp `if1` picks the image.
@@ -185,32 +218,42 @@ assumption.
     - The client predicts each slide and plays the sounds.
     - The server owns the board: it accepts only a piece next to the blank and always resends the
       board, so a refused move snaps back.
+    - Monkey Madness I's reinitialisation panel is the same interface, and its plugin listens to the same
+      pieces. Each puzzle's click handler answers false unless its own puzzle is the open one, so that the
+      plugin manager passes the click on to the other.
   - **Scramble:** a box starts 101 random slides from solved (Wiki), which keeps every board
     solvable. The board lasts the session, so a relog gives a new puzzle, as the Wiki says. Each new puzzle step gets a fresh board even within the same trail.
   - **Solving and words:**
     - Solving it marks the trail; talking to the NPC with the solved box gives the next clue.
     - The NPC's words come from its transcript: the "having solved" / "without having solved"
       variants or the "holding the puzzle box" branches.
-    - "[player name]" is filled in.
+    - "[player name]" and "[mister/miss]" are filled in.
 - **Fights** (hard; Wiki coordinates guide, "Saradomin wizard", "Double agent"):
   - **Coordinate digs:** the first correct dig summons the step's wizard, owned by the player,
     seen only by them and attacking at once. Digging again does nothing while it lives. Its death
     marks the trail, and the next dig gives the clue.
   - **Emotes:** the emote summons the double agent first; its death brings Uri. There's no agent
-    when the emote is the trail's first step (Wiki "Double agent"). The outfit must be worn again
+    when the emote is the trail's first step (Wiki "Double agent"), except on a master trail, which
+    sends one there too (rsprox 1034 tick 193, 3929 tick 456). The outfit must be worn again
     to speak to Uri.
   - **A wizard that is gone** (logout, death, despawn) is summoned again by the next dig. The
     Wiki notes that hiding and digging again summons another.
   - **Drops:** the fights keep their own Wiki drop tables.
-  - **Data gaps, outside clue code:**
-    - The Saradomin wizard only melees, because the NPC loader picks one combat style.
-    - The Zamorak wizard lacks the Flames of Zamorak graphic.
-    - Their shouts are missing.
+  - **Combat and shouts** (`Wizards.TreasureTrails.js`, which cites the recordings): the Saradomin wizard
+    stabs and casts Saradomin Strike, the Zamorak wizard casts Flames of Zamorak, and wizards, double
+    agents and the two elite guards call out as they appear.
 - **Shared challenge scrolls** (elite): elite rows have no challenge scroll of their own. Every
   elite anagram hands over `trail_elite_anagram_challenge`, and Sherlock hands over
   `trail_elite_skill_challenge`. Like every challenge, the scroll is carried beside its clue and
   linked to it by the trail's token, so Read finds that trail's own question or task, and one item
-  stands for many rows.
+  stands for many rows. The anagram scroll is not answered to the NPC (rsprox 571 ticks 2062-2069, 91, 1768,
+  1862):
+  - It comes with the NPC's line ("Answer this, please."), with no item box. Talking again repeats the line.
+  - Reading it shows the question and asks "Please answer the question:". The right answer closes the scroll
+    with "Well done, hand this back!", and reading it again says "You've already solved this challenge! Go
+    hand it back."
+  - The NPC then thanks the player and gives the next clue or casket.
+  - No recording has a wrong answer. Ours: the scroll stays open and asks again.
 - **Check steps** (every clue scroll, and both elite challenge scrolls): "You have completed N steps
   on this <tier> clue scroll." (rsprox captures 1057 ticks 501, 874, 3556, and 21 more across every
   tier). On a challenge scroll it counts its clue's steps. Ours: a scroll whose clue is gone counts
@@ -243,16 +286,14 @@ assumption.
 - **Kill steps** (elite cryptic, Wiki cryptic clues: "pick up the clue or casket that it drops"):
   killing one of the step's NPCs while holding the clue takes the clue and drops the next one, or
   the casket, on the NPC's tile. The drop is the killer's alone and keeps the trail's meta.
-  - A kill step is only rolled if one of its NPCs has a world spawn (`npc-spawns.json`).
-  - That leaves out the pyre-ship barbarian spirit (Barbarian Firemaking isn't implemented), the
-    shellbane gryphon (spawned only inside Troubled Tortugans), and the clue's Frost Nagua. The clue
-    names 13788, but the world's Frost Nagua are 13787.
-  - These steps return once the content does.
+  - A kill step is only rolled if one of its NPCs has a world spawn (`npc-spawns.json`) or is spawned by
+    its own content: the pyre-ship barbarian spirit, the shellbane gryphon and the clue's Frost Nagua
+    (13788). All 14 are rolled.
 - **Guards** (elite coordinates, Wiki "Armadylean guard", "Bandosian guard"): the hard fight code
   as it is. The dig summons the step's guard, who must die before the dig gives the clue.
-  - Data gap, outside clue code: melee hits flying monsters here. That includes the Armadylean
-    guard (the Wiki allows only ranged, magic or a halberd) and the aviansies of a kill step ("fly
-    high where a sword cannot help you"). This belongs to NPC combat definitions.
+  - The Armadylean guard flies: only ranged, magic, a halberd or a salamander reaches it (Wiki;
+    `Wizards.TreasureTrails.js`). The same goes for Armadyl's followers in the God Wars Dungeon, a kill
+    step's aviansies included (`Combat.GodWars.js`).
 - **Master boxes** (`Puzzle.TreasureTrails.js`, `Light.TreasureTrails.js`):
   - **Which box:** each master anagram NPC hands over a puzzle box or a light box (the cache's
     `puzzle_or_light`); the Wiki doesn't say how one is chosen, so it is even.
@@ -261,11 +302,15 @@ assumption.
   - **Light box** (`light_puzzle_box`, Wiki "Light box"): interface `light_puzzle` draws 25 lights
     from varp `trail_lights`, a set bit unlit (cs2 1339), so 0 is solved. Switches A-H are buttons
     1-8.
-    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: nine
-      boxes in three rsprox.net recordings (rev 227) each had their own masks, a switch averaging
-      8.7 of the 25 lights. So each box gets 8 random masks (35% of the lights each) and starts a
-      few presses from solved, which keeps it solvable.
-    - The box keeps its masks and lights; all lit marks it solved. Its NPC then gives the next clue,
+    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: 16
+      boxes in six rsprox.net recordings (rev 227) each had their own masks, a switch averaging
+      8.2 of the 25 lights. So each box gets 8 random masks (33% of the lights each).
+    - Its first opening starts all lit and presses 100 random switches, as all 16 did
+      (`227/00091` tick 23398), so it always takes an even number of presses (2 to 8 in the
+      recordings). Live sends the lights after each press, all before the interface opens; ours
+      sends the last ones. Ours: a deal that ends all lit is pressed 100 times more.
+    - The box keeps its masks and lights, also when it is closed and opened again (`227/910573`
+      tick 2140); all lit marks it solved. Its NPC then gives the next clue,
       as for a solved puzzle box.
 - **Box messages** (live captures, rsprox.net):
   - **Master hand-over:** "Wingstone hands you a light puzzle box." or "Immenizz hands you a
@@ -276,6 +321,30 @@ assumption.
 - **Three Ancient Wizards** (master digs, Wiki "Ancient Wizard": "a three-on-one fight"): the fight
   code summons every NPC the cache's encounter lists. The dig gives the clue only once all of them
   are dead, and leaving dismisses all three.
+- **The Brassican Mage** (master digs, `Mage.TreasureTrails.js`; rsprox 1034 ticks 3662-3744 and
+  3764-3816, 3929 ticks 1111-1142 and 1153-1182, 3931): it calls out "Vegetate!", "Grow up or leave.",
+  "Rest in cabbage!" or "Die deliciously!" as it appears, with no smoke puff and no hint arrow. The last
+  line is in the Wiki's transcript and in rsprox 1768 (a Leagues world; ticks 4545, 11532, 12879 and 13056, as
+  the maintainers read them), the others are in the normal-world recordings. It throws a cabbage every
+  3 ticks from up to 10 tiles; the hitsplat shows 1 to 3 ticks later, with the cabbage's landing.
+  - **Where:** a random free tile up to 5 away in the player's sight (recorded: 5, 5, 2, 1, 2, 1 and 3
+    tiles) that the player can walk to. That each tile is as likely, and the walking, is ours: without it 22 of
+    the 58 free tiles in sight at the strange device's spot 3769, 3383 have no way there.
+  - **First throw:** the tick after it appears (1034 tick 3765, 3929 tick 1154). In the five other recorded
+    summons live throws on the tick it appears; no rule for that is known, so ours does not.
+  - **Protection prayers** do not work on it (rests on Wiki "Brassican Mage": "They attack with Typeless
+    Magic and as such it cannot be nullified by protection prayers.", and `monsters-complete.json`; no
+    public recording shows one used).
+  - **Leaving:** it goes the tick after the player is 15 tiles from where they dug, or on another floor.
+    Recorded: still there at 14 (1034 tick 3742, 3929 tick 1140), gone after 16 (1034 tick 3744, 3929
+    tick 1142). The exact live rule is unknown (no public recording shows distance 15 from the dug tile,
+    dug tile vs clue target, or a floor change); 15 tiles from the dug tile and leaving on another floor
+    are our choices. In 1768 (Leagues, the maintainers' reading) it is gone when a teleport cast at tick 11531
+    has taken the player away, at 11534. It still makes a throw due on that tick (1034 tick 3744). A cabbage in the air still
+    lands on a player who walked off, not on one who teleported (that part is ours).
+  - **Digging again** summons another once it has left (1034 tick 3764, 3929 tick 1153), or once a living
+    mage has lost its target (ours). While a dug-up guardian or a double agent dies, a dig or the emote brings
+    no second one, so the kill counts once its death ends (ours).
 - **Falo the Bard** (master, `Falo.TreasureTrails.js`, Wiki and Transcript:Falo the Bard):
   - **The song:** "Falo the bard wants to see you." sends the player to him. He sings one of his
     songs (`cluehelper_clue_falobard`), kept with the clue, so he sings the same one until it is
@@ -289,15 +358,21 @@ assumption.
 - **Hot/cold** (`HotCold.TreasureTrails.js`; Wiki "Strange device", Transcript:Jorral; messages
   from live captures, rsprox.net):
   - **Jorral:** without Making History he refuses ("Stop! I can't help you unless you help me out
-    first."). Without a device he hands one over ("Jorral hands you the strange device.", or "You
-    should make some room for it before I can give you it."). Either way the clue then holds a
-    random master hot/cold target.
+    first."). Without a device he is shown the clue, asks about the enchanted key ("Yes, I do." /
+    "No, I don't.") and hands one over ("Jorral hands you the strange device."), or ends with "You
+    should make some room for it before I can give you it." (rsprox 1034 ticks 2338-2655). The clue
+    gets a random master hot/cold target when he hands the device over, not after that refusal. A
+    player who already has the device gets the target from the first Feel or from his advice (rsprox
+    1034 ticks 2770-2772), and need not go back to him for a new clue (rsprox 3929 tick 783, 3931
+    ticks 3736 and 3958). Feel does not check Making History; that is an inference, as the device
+    normally comes from him after it.
   - **Feel:** "The device is warm." the first time, then "…, and warmer than last time.", "…, but
     colder than last time." or "…, and the same temperature as last time.". Beginner's bands are the
     Wiki's master table. Each feel deals 3-8 damage (Wiki) with "The power of the strange device
     hurts you in the process.".
-  - **Without a target:** with no master clue, "This device won't function yet."; with one that has
-    no target, "The strange device is inactive.".
+  - **Without a hot/cold clue:** "The strange device is inactive." with no master clue (rsprox
+    1042 ticks 31 and 131), and also with a master clue on another kind of step (inference; no public
+    recording shows that case).
   - **The dig:** inside the target's 9x9 square, the dig first summons its fight (a Brassican Mage
     or three Ancient Wizards); once they're beaten, digging again says "The strange device cools as
     you find your treasure." and gives the next clue. The device is kept (Wiki).
@@ -307,8 +382,10 @@ assumption.
   - **Torn parts:** each part gives its own torn part (1, 2 or 3, by its place on the clue). Dig
     parts say "You find a torn part of a clue scroll."; NPCs speak their transcript ("Here you
     go."), hand it over with "You are handed a torn part of a clue scroll.", then their
-    compliment. With no space they say "Hey, I have something for you but you don't have any space
-    for it!".
+    compliment (Juna's too, rsprox 3929 tick 2187). The part comes with the last line before that
+    box (inferred for the NPCs no public recording shows), and the recorded lines have their recorded
+    chatheads (`RECORDED` in `Parts.TreasureTrails.js`). With no space they say "Hey, I have
+    something for you but you don't have any space for it!".
   - **A lost part:** a destroyed or lost part is given again by solving its part again (Wiki: "You'll
     have to solve another clue to re-obtain it"). While it is still carried or banked, its NPC talks
     as normal, and its dig says "You distinctly remember already finding a torn clue scroll part
@@ -316,7 +393,8 @@ assumption.
   - **Conditions** (`data/master-parts.json`):
     - Robin wants 180 ranged attack and no toxic blowpipe; his "not the sort I'd recommend" line
       when not.
-    - Ghommal wants 100 melee strength, and Wizard Cromperty 100 magic attack.
+    - Ghommal wants 100 melee strength, and Wizard Cromperty 100 magic attack. Laidee Gnonock takes
+      his place after While Guthix Sleeps (Wiki "Laidee Gnonock").
     - Abbot Langley wants a negative prayer bonus.
     - The Monk of Entrana wants a weapon or armour worn as one talks or tries to take the boat.
     - The Mage of Zamorak and Juna want three items from their cache outfit lists, and Sir Vyvin
@@ -331,28 +409,43 @@ assumption.
     - Inspect: "There must be more parts to this. If I can combine them together...".
 - **Watson** (`Watson.TreasureTrails.js`; Wiki "Watson"; the exchange from live captures):
   - **Handing over:** using an easy, medium, hard or elite clue on him asks "Hand over <tier>
-    clue." / "Cancel.". He takes it ("You hand over the clue scroll to Watson.") and remembers the
+    clue." / "Cancel.". He takes it (a box with a master clue, "You hand over the clue scroll to
+    Watson."; two of them for several clues, rsprox 3929 tick 123, 3931 tick 2930) and remembers the
     tier (attribute `treasure-trails:watson-<tier>`, varbits `trail_watson_*`). A repeat says "You
     have already given Watson a clue scroll of that tier.".
+    - His Talk-to menu shows "I have something for you." while a clue scroll is carried: the tiers he
+      hasn't had, one by one or "Hand over all." (rsprox 3931). With that option his menu has two pages,
+      three to a page, with "More options..." and "Previous options..." (ticks 2914 and 2921).
+    - A single clue that leaves him short of four gets "Thank you very much." (Transcript:Watson).
   - **Check:** says which tiers he still needs ("I still need a medium clue from you before I give
-    you a master clue scroll.").
+    you a master clue scroll."). The option comes with the first talk, which answers "Who are you?"
+    and sets `trail_watson_spoken` (attribute `treasure-trails:watson-spoken`); a player who has
+    already handed him a clue has it too. Astral Contact gives the same answer (rsprox 4045 tick 716).
   - **All four in:** "Nice work …, I've had one of each lower tier clue scroll from you." and a
-    master clue, a box after X Marks the Spot, when clue capacity allows.
+    master clue, a box after X Marks the Spot. His options follow (rsprox 3931 tick 2934).
+    - He keeps the four while the player can't be given another master clue (Wiki "Watson") and says
+      so. The next Talk-to or Check with room for one hands it over.
+    - Ours: a full inventory waits the same way, with "You don't have enough space for it.".
+  - **The noticeboard:** his answers are missing from the dialogue data, so they are in
+    `Watson.TreasureTrails.js` (rsprox 2804 ticks 5081-5098). They end with the S.T.A.S.H blueprint for 500
+    coins (tick 5100). His refusals and his answer to "No" are Transcript:Watson's.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
-  - **The task:** the master clue reads the task. It counts when done with the clue held, and
-    Sherlock then gives the next clue.
-  - **Supported tasks:** 19 of the 27 are detected by the same JSON. The data gains several worn
-    slots (prospector, angler, lumberjack, graceful by name for its recolours) and areas (the Slayer
-    Tower demons, the Ardougne market).
+  - **The task:** the master clue reads "Show this to Sherlock." until he has been spoken to, then
+    the task, struck through once done. It counts only after he has set it, when done with the clue
+    held, and he then gives the next clue ("You've been given a new clue!") or the casket. Before it
+    is done he says "Come back to me when you've completed your challenge." (rsprox 1034 ticks
+    1404-1901, 1035 ticks 363-381 and 486-554). Ours: a talk before continuing past his first line
+    repeats that line (no public recording shows this).
+  - **Supported tasks:** all 26 are detected by the same JSON; the cache's 27th row is the three-part
+    step. The data gains several worn slots (prospector, angler, lumberjack, graceful by name for its
+    recolours) and areas (the Slayer Tower demons, the Ardougne market).
   - **New generic emits:**
     - `spirit-trees:travelled { planted }`;
     - `godwars:kill { godItems }`;
     - `crafting:made` at a furnace;
     - `thieving:success` with the stall or pickpocket target.
-  - **Not assigned:** the Barrows teleport tablet, ranging mix, fiyr remains, sacred eel, light orb,
-    reanimated abyssal, fiyr shade and the torn-scroll combine have no content or no check here.
 - **Music:** from Cecilia's Wiki transcript, the player selects the requested track, then speaks to
   her.
   - "Select the song I asked you to play, and speak to me again."
@@ -416,6 +509,23 @@ wrong:
 
 That is a separate fix; this change leaves beginner untouched.
 
+### Steps on a league
+
+A league character is only given steps inside the areas they have unlocked (Wiki: Demonic Pacts
+League/Relics, "Players will only receive clue steps they can access within an unlocked region"),
+through `league:area-at` (`trails/LeagueAreas.TreasureTrails.js`). A square no area names reads as open, so
+every step tile must sit on a square `league-areas.json` names, or be open on the Wiki (Zanaris,
+Puro-Puro, the Abyss in Demonic Pacts). `node scripts/audit-league-clue-areas.cjs <league>` (from
+`server/`, after `yarn build`) lists the step tiles that are not; `tests/treasure-trails-league-areas.test.cjs`
+runs it for leagues 4, 5 and 6. Steps only Sailing reaches (`league-clue-areas.json` `sailing`) are never
+given to a league character, since no league has Sailing. An elite "kill a ..." step has no tile: it is open
+where one of its NPCs' world spawns is. Live also gates some steps one by one, by the areas their items or
+route need; those are `league-clue-areas.json` `steps` (`never`, `all` or `any` area keys, per league, each
+with its source: the Fortis Grand Museum yawn needs Kandarin for its turquoise robe top, and Demonic Pacts'
+changelog and relic footnote give BJR 1123, the agility pyramid cheer, the Obelisk of Air coordinate and the
+catacombs arclight step; Raging Echoes' changelog gives Iban's temple and "Panic at the area flowers meet
+snow"). These rules are the same whatever relics the player chose.
+
 ## STASH units
 
 `Stash.TreasureTrails.js` handles the STASH units. Each emote step's `hidey_hole_loc` is a multiloc
@@ -431,9 +541,10 @@ page has the rules:
   - master: Construction 88, 2 mahogany planks and a gold leaf, for 1,500 XP.
 
   Building sets the unit's varbit.
-- **Search a built unit:** it stores the step's complete outfit, or returns it if the inventory has
-  room for all of it. Item-group slots take any item of the group; "nothing worn" slots store
-  nothing.
+- **Search a built unit:** it stores the step's complete outfit (any one, where the step lists
+  several), or returns it if the inventory has room for all of it, each item with the charges it went
+  in with. Item-group slots take any item of
+  the group; "nothing worn" slots store nothing.
 - **Saved state:** built units and their contents are saved per player
   (`treasure-trails:stash-built`, `treasure-trails:stash-stored`), and the varbits are re-sent at
   login.
@@ -457,10 +568,9 @@ page has the rules:
   slots; 29045: 4 items, 5 slots; 29050: 2 items, 1 slot), so the clue data may be missing or
   adding an item there. The board fills only the unit's own range, so they still chart as filled.
 
-Not yet implemented:
-- the "STASH units take equipped items" setting;
-- cosmetic variants, such as (g) or (or) items;
-- the S.T.A.S.H chart (Watson's noticeboard is done, above).
+- **"STASH units take equipped items"** (All Settings, varbit 17938): with it on, what the inventory lacks
+  is taken from the worn equipment.
+- **Cosmetic variants**, such as (g) or (or) items, count where the cache lists them for the step.
 
 ## Reward caskets
 
@@ -551,7 +661,7 @@ PR #890 review verification independently decoded RSProx recordings
 
 - `tests/treasure-trails-easy.test.cjs` runs on the real cache and checks:
   - the object-hook contract;
-  - all 166 steps resolving to distinct items and targets;
+  - all 165 steps resolving to distinct items and targets;
   - trail start and lengths;
   - every NPC, search, dig, map, emote and music step solved from the right place and refused from
     the wrong one;
@@ -638,8 +748,22 @@ PR #890 review verification independently decoded RSProx recordings
 - An unarmed walker was killed by a wizard once. The clue survived, and the next dig summoned a fresh
   wizard, as the Wiki describes.
 
+- `tests/treasure-trails-puzzle-box-native.test.cjs` loads every plugin and drives the 13 cryptic boxes by native
+  packets: the hand-over's words, a box opened and solved by clicks on its pieces, and Monkey Madness I's panel and a
+  box each moving only their own pieces.
+- `tests/treasure-trails-hand-overs-native.test.cjs` drives what an NPC asks for first by native Talk-to, Read
+  and amount packets: Charlie's 0, the Zoo keeper's two answers, the Old crone's scroll (right, wrong, read again,
+  no room, clue or scroll gone, an earlier step's scroll), a clue that needs nothing, and each hard box's picture.
+  It also clicks the real King Awowogei and spirit tree through their questions, and talks to Eluned, Jardric and
+  Laidee Gnonock where they stand after their quests.
+- `tests/treasure-trails-watson-native.test.cjs` drives Watson by native packets with every plugin loaded: the first
+  talk, no room for a master clue and then room, a save that already gave him all four, a full inventory, the
+  hand-over menu and Astral Contact. It tries every mix of tiers given and carried, with and without room, checks
+  the boxes and chatheads the client is sent, and buys the S.T.A.S.H blueprint.
+- `tests/treasure-trails-outfits-native.test.cjs` performs the two emotes that accept several outfits in each of them,
+  and in a mix, and stores each in its STASH unit.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:
-  - the skipped rows (three kill steps, four Sherlock tasks);
+  - every step being rolled and every Sherlock task having a detector;
   - all 12 anagram challenges on the shared scroll;
   - every supported Sherlock task (hand-over, task text, refusal before done, the wrong action not
     counting, the right one counting, then the next clue);
@@ -658,10 +782,14 @@ PR #890 review verification independently decoded RSProx recordings
   - the Mogre Camp map dug;
   - Sherlock's hand-over and his "bring it to me" line before the task, on several Sherlock steps.
 - The six elite maps were matched in captures against the Wiki's images.
+- `tests/treasure-trails-withheld-steps.test.cjs` loads every plugin. It checks the two steps kept from some
+  players (`Withheld.TreasureTrails.js`), by quest stage and by Ironman mode, and which weapons reach the
+  Armadylean guard, who flies (`Wizards.TreasureTrails.js`).
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
-  - the one-item meta trail (6-8 steps) and exactly the rows not rolled yet;
+  - the one-item meta trail (6-8 steps) and exactly the rows that are never rolled;
   - both box kinds, each master image's 24 pieces and its own box;
-  - light boxes over 200 seeded boards: always solvable, presses toggling their masks, varp
+  - light boxes over 200 seeded boards: dealt by 100 presses, always solvable by an even number,
+    never dealt solved, a saved box kept as it is, presses toggling their masks, varp
     `trail_lights` sent, refused unsolved, the next clue once lit;
   - the three wizards (no dig until all are dead) and the Brassican Mage;
   - the double agent then Uri on every emote;
@@ -672,7 +800,7 @@ PR #890 review verification independently decoded RSProx recordings
 
 - The master test also covers PR B:
   - Jorral's three cases and the device given once;
-  - every feel message, the damage and both inactive messages;
+  - every feel message, the damage and the inactive message (with no master clue or another step);
   - the hot/cold dig's fight, the cooling line and the next clue;
   - three-part reading and striking;
   - each part kind's torn part and NPC words;

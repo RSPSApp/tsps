@@ -20,6 +20,9 @@
  *   continue after "Well [player name]..." (t4953), and once the scroll closes Veliaf goes on with
  *   Darkness of Hallowvale's start (t4963).
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function attachRod(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, ObjectIdentifiers: O, NpcIdentifiers: N, Location, Skill, Equipment } = api.core;
@@ -211,6 +214,7 @@ module.exports = function attachRod(context) {
     common.later(player, CRAWL_TELEPORT_TICKS, (p) => {
       crawling.delete(p);
       p.getMovementQueue().setBlockMovement(false);
+      if (died(p)) return;
       p.moveTo(new Location(...TOMB_TILE));
       common.anim(p, -1);
     });

@@ -35,8 +35,7 @@ shows. Ticks below are those recordings' own. Every captured line's chathead ani
   existed, shown in the journal ("They also gave me a new name:", 1001646 t3517) and spoken wherever a dialogue says
   "[Fremennik name]". Other plugins ask for it with the custom event `fremennik-trials:name`.
 - Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick; we use the saved name for
-  both. Not shown: the quest rating interface (983), which live opens with the scroll and closes with it (1002313 t7531,
-  t7538), and the last_completed_quest varbits; both are QuestRuntime's, for every quest.
+  both. Not sent: the last_completed_quest varbits, which are QuestRuntime's, for every quest.
 - The scroll's helm sits at 74,128 (1002313 t7531, if_setposition).
 - The reward's level-ups wait until the naming line is continued (1002313: scroll closed t7538, Brundt's line, the Fishing
   level-up at t7546). SkillLevelUp holds an announcement while a plugin answers `skill-level-up:hold`; the Name unit does
@@ -163,6 +162,7 @@ Captures: 1002236, 1002247, 1002250 (rev 242), 1001364 (rev 241). Test: `server/
 | Strung lyre Play | Player line "I really wouldn't know where to begin playing anything on this..." (1001364 t2435). |
 | Altar | Raw shark / manta ray / sea turtle on the Strange altar with the strung lyre held: "Fossegrimen has enchanted your lyre so that you may play it.", seq 8315, spotanim 758, sound 136, Fossegrimen (owner-only) rises at 2626,3596 facing the player, the enchanted lyre goes into the fish's slot, her blessing line (chatneu2) (1002236 t4800). She stays until the player is more than 16 tiles away (t4825) or logs out. |
 | Summon / Talk-to | Fossegrimen rises (once) and plays "talking-to-the-fossegrimen" (first line chatquiz1); a fish not held is a message box (1001364 t2661-2700). A held worthy fish picked there enchants as the altar does, all on the pick's tick (1002313 t524). |
+| Altar after the quest | One raw shark, manta ray or sea turtle, or a raw bass with a ring of Charos(a) worn, charges a lyre (2 / 3 / 4 / 2, one more with the easy Fremennik Diary) by the same exchange, on the altar or through Summon / Talk-to (Wiki: Enchanted lyre, Transcript:Fossegrimen). Noted fish are not taken. The permanent enchantment is missing. |
 | Backstage door | With the enchanted lyre: inviswall 38848 at 2667,3683 + viking_door_inactive 4249 rot 1 at 2666,3683, sound 62, the player walks through; +1 the bouncer's "entering-the-backstage" line (+0 in 1002313 t804), he and the player face each other; +2 the door is back. Leaving: the same swap, no line (1002250 t805-808). Without the lyre: the bouncer page's refusal (Wiki; after the trial its "after-completing" variant). |
 | Tuning | Play on the enchanted lyre off stage (or with no trial to pass): W "You withdraw your lyre." + seq 1318 (W the click tick standing, 1002313 t536; a step later after a walk, 1001364); W+1/4/7/10 "Doh Ray Me So." / "Fah La Ti Doh." / "La La La La." / "De-Doo-De-Doo." with seq 1321, silence, jingle 165/164; W+13 seq 1320 + jingle 163; W+15 "Your lyre is perfectly tuned.". Walking stops it (1001364 t2712-2730, 1002313 t539). |
 | Performance | On stage (2655-2662, 3683-3685) in the trial: M "You withdraw your lyre." (movement held, faces the hall); M+1 seq 1318; M+2/6/10/14 the ballad overheads + seq 1321 + silence + jingle 165/164; M+18 "Your lyre is perfectly tuned." / "Congratulations! You have completed the Bard's Trial!" / "As you finished playing you felt Fossegrimen's power leave you...", seq 1319, jingle 163, Olaf's two chat_left lines (chatneu3, chatneu2). Last continue: "You feel the musical ability from Fossegrimen leave you..." (rev 243, 1002313 t863; rev 241/242 "from the Fossegrimen"), the vote, enchanted lyre(s) back to strung lyre(s), movement freed (1002250 t814-846, 1002236 t5724-5752, 1001364 t2844-2868). Fridgeir (if near) heckles "Is that supposed to impress us outerlander?" then "I do such feats before breakfast!" 3 ticks later. |
@@ -173,7 +173,7 @@ Ours:
 - XP for the branch, unstrung lyre and stringing is the capture's whole-number delta (1), no Wiki value.
 - Walking off the tree before the 3 ticks cancels the cut.
 - A second of the same soup item: "Nothing interesting happens.".
-- Summon-menu pick with a raw bass, or with no strung lyre: the talk just ends. Raw bass / the lyre itself on the altar: not handled ("Nothing interesting happens.").
+- Summon-menu pick with a raw bass, or with no strung lyre: the talk just ends. During the trial, raw bass / the lyre itself on the altar: not handled ("Nothing interesting happens.").
 - The heckles come in half the performances (1002236 and 1002250 had them; 1001364 and 1002313 did not, Fridgeir in view)
   and start at a random tick M+14..M+21 (captures: M+14, M+21).
 - Olaf mid-trial: the long walkthrough the first time (1002236 t3545), the short reminder ("What do I have to do to earn
@@ -182,7 +182,7 @@ Ours:
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
 - During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held.
-- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch, varbit last_quest_id on the vote.
+- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain
 
@@ -453,9 +453,11 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   Ours: the name patterns stand in for the Wiki's item classes; a rune pouch is not inspected.
 - **Arena** (an `Area`, 2641-2673 x 10064-10100 plane 2, the cache's walkable room plus a tile):
   dropping says "You cannot drop items in this area." (1001646 t2291) and keeps the item.
-- **Koschei comes** 24-55 ticks after the player enters, walking or not (1002236 24, 1001646 52, 1002313 55
-  with the player walking throughout; ours: any tick in that range), on a free tile next to the player
-  (diagonal in 1002236 and 1001646, north in 1002313), facing south, owner-only,
+- **Koschei comes** 24-65 ticks after the player enters, walking or not (1002236 24, rsprox 243/923876 48,
+  1001646 52, 1002313 55 with the player walking throughout, 242/920001 62, 243/922958 65 standing still; ours:
+  any tick in that range), on a free tile within 2 of the player (adjacent in 1002236, 1001646, 1002313 and
+  243/922958; 2 tiles from a standing player in 242/920001 and 243/923876; ours: any of the 24 tiles alike, inferred
+  from those six), facing south, owner-only,
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit
@@ -486,7 +488,7 @@ Wiki only / Ours:
   the player's "...now that I have been accepted as a member of the Fremennik clan." (t7860).
 - Wiki (data -dImPE): killing form 4 removes him with a smokepuff, gives the Fremennik blade,
   "Congratulations! you have completed the warriors trial!" (WSyuYN), trial passed.
-- Wiki "safe death" in forms 1-3. Ours: death prevented, no item loss, HP/prayer restored,
+- Wiki "safe death" in forms 1-3, but not for a Hardcore group or on a Hardcore World (`player:died` with `groupDangerous`). Ours: death prevented, no item loss, HP/prayer restored,
   "Oh dear, you are dead!", moved to 2666,3694,0, trial still started.
 - Ours: the arena ladder 4188 (no capture): the fight resets, seq 828, 2666,3694,0 a tick later.
 - Ours: leaving the arena any other way (teleport) or logging out removes Koschei; the trial stays

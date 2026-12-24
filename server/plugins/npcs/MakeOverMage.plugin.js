@@ -54,6 +54,22 @@ function talkToMakeoverMage() {
   return false;
 }
 
+/** The Wiki's "farmer's outfit" condition (zhRRWx, his own page and Land of the Goblins'). */
+const FARMER_OUTFIT_CONDITION = "zhRRWx";
+
+/** "If the player is wearing any piece of the farmer's outfit:": a worn item named Farmer's ... (strawhat, jacket, shirt, boro trousers, boots). */
+function wearingFarmersOutfit(player) {
+  return (player.getEquipment?.().getItems?.() ?? []).some((item) => {
+    const id = item?.getId?.() ?? -1;
+    return id > 0 && /^Farmer's /.test(String(core.CacheDefinitions?.getItem?.(id)?.name ?? ""));
+  });
+}
+
+function answerCondition({ player, stepId }) {
+  if (stepId !== FARMER_OUTFIT_CONDITION || !player) return null;
+  return wearingFarmersOutfit(player);
+}
+
 /**
  * "account:skip-onboarding": a test account (the agent MCP's login) keeps its default look instead of
  * designing one, so the first-login designer doesn't hold its world clicks.
@@ -180,7 +196,10 @@ function syncSkinUnlocks({ player }) {
 }
 
 /** A completed Halloween event unlocks every Halloween skin colour released before it (Wiki, Makeover). */
-function unlockHalloweenSkins({ player }) {
+/** Sets `unlocked` on the request when any of them was still locked. */
+function unlockHalloweenSkins(request) {
+  const { player } = request;
+  request.unlocked = core.Appearance.SKIN_UNLOCKS.some((unlock) => player.getAttribute(unlock.attribute) !== true);
   for (const unlock of core.Appearance.SKIN_UNLOCKS) player.setAttribute(unlock.attribute, true);
   syncSkinUnlocks({ player });
 }
@@ -268,6 +287,7 @@ module.exports = {
     }
 
     api.onCustomEvent("npc-dialogue:action", openFromTranscript);
+    api.onNpcDialogueCondition(answerCondition);
     api.onNpcInteraction("Makeover Mage", {
       "Talk-to": talkToMakeoverMage,
       Makeover: openMakeover,

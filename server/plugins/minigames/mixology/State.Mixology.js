@@ -8,9 +8,11 @@
 
 const Shared = require("./Shared.Mixology");
 const Orders = require("./Orders.Mixology");
+const Mixer = require("./Mixer.Mixology");
 
 function syncOnLogin({ player }) {
   Orders.ensureOrders(player);
+  Mixer.settleVessel(player);
   Shared.sync(player);
 }
 

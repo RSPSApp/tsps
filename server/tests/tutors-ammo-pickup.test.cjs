@@ -272,7 +272,7 @@ test('the Settings plugin applies settings:set to varbit 5697 and saves it', () 
     onPlayerLogin() {},
     onInterfaceActionButton() {},
     onCustomEvent: (name, handler) => events.set(name, handler),
-    core: { CacheDefinitions: { getComponentId: () => -1 } },
+    core: { CacheDefinitions: { getComponentId: () => -1 }, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights },
   };
   Settings.register(new Proxy(base, { get: (target, prop) => (prop in target ? target[prop] : () => {}) }));
   events.get('settings:set')({ player, settingId: 305, value: 1 });

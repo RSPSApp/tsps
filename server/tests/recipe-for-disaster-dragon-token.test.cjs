@@ -2,7 +2,7 @@
 // Wiki (Dragon token): "obtained by killing a Black dragon in the Evil Chicken's Lair". The token's
 // row sits on the shared `black_dragon` table with only the subquest condition, and Taverley's
 // dragons use the same ids as the lair's, so the table would roll it anywhere on the subquest.
-// Recipe for Disaster hands the token out itself, gated on the lair, and declines the table's row.
+// Recipe for Disaster answers the table's row itself: only in the lair, during the subquest (rfd-dragon-token-bank).
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -44,7 +44,7 @@ test("the shared black dragon table's dragon token row is declined, so Taverley'
 
   const request = questItemRequest(DRAGON_TOKEN);
   PM.emitCustomEvent("npc-drops:quest-item", request);
-  assert.equal(request.allowed, false, "the quest plugin is the token's only source");
+  assert.equal(request.allowed, false, "declined for a player not in the lair during the subquest");
 });
 
 test("other quest-gated rows are left to their own quest plugins", () => {
@@ -53,10 +53,7 @@ test("other quest-gated rows are left to their own quest plugins", () => {
   assert.equal(request.allowed, undefined, "Recipe for Disaster declines only its own token");
 });
 
-// The lair half isn't driven here: the grant runs on the global npc_death hook, and emitting that
-// with a stand-in NPC makes every other plugin's death hook throw. It is the pre-existing code path
-// this change leaves alone; what these tests pin is that the table no longer supplies a second,
-// ungated source.
+// The lair half is in rfd-dragon-token-bank.test.cjs, with a real Player in the lair.
 
 test("a black dragon kill through the real NpcDrops and Recipe for Disaster plugins never drops the token", (t) => {
   const Drops = require("../plugins/npcs/NpcDrops.plugin");
@@ -75,5 +72,5 @@ test("a black dragon kill through the real NpcDrops and Recipe for Disaster plug
   for (let kill = 0; kill < 20; kill++) {
     tokens += Drops.__internals.rollTable(table, player, npc).filter((drop) => drop.itemId === DRAGON_TOKEN).length;
   }
-  assert.equal(tokens, 0, "the guaranteed row is declined by the Recipe for Disaster plugin, not rolled by the table");
+  assert.equal(tokens, 0, "outside the lair the guaranteed row is declined by the Recipe for Disaster plugin");
 });

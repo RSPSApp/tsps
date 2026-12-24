@@ -1,0 +1,10 @@
+{
+  "item": "Armour & jewellery/Slayer helmet & black mask",
+  "note": "2026-12-24, branch feat/laidee-gnonock-slayer-helmets: Laidee Gnonock and Ghommal give a plain Slayer helmet the Tztok, Vampyric or Tzkal look for a player who has claimed the elite, master or grandmaster Combat Achievement rewards, with the Wiki's transcript, and a Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task. No recording was found of either; docs/combat-achievements.md and docs/inferno.md list what is ours. Verified by server/tests/slayer-helmet-customise.test.cjs. Existing task statuses unchanged. Still missing: making, reverting and disassembling the Radiant helmet.",
+  "implementedIn": [
+    "server/plugins/achievements/combatachievements/SlayerHelmets.CombatAchievements.js",
+    "server/plugins/items/SlayerHelmet.plugin.js",
+    "server/plugins/minigames/inferno/SlayerHelmet.Inferno.js",
+    "server/tests/slayer-helmet-customise.test.cjs"
+  ]
+}

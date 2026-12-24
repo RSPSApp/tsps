@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { importSpawns, projectMapSpawns, loadProjectedMapAreas } from "../scripts/import-osrs-ground-spawns.mjs";
+import { importSpawns, projectMapSpawns, loadProjectedMapAreas, untimedSpawns, staleSpawnCorrections } from "../scripts/import-osrs-ground-spawns.mjs";
 const row = (extra={}) => ({page:"Fire rune",id:554,x:3304,y:3311,plane:0,members:false,
   quantity:3,infobox_respawn_ticks:100,tile_respawn_raw:null,location:"[[Al Kharid mine]]",
   unresolved_reasons:[],...extra});
+const committed=()=>JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
 const source=(rows)=>({schema:1,input_sha256:"f".repeat(64),rows});
 
 test("adds exact ordinary spawn and preserves all legacy state/order",()=>{
@@ -69,7 +70,7 @@ test("rows listed under the Wiki's Scenery object spawns heading are never groun
  assert.equal(result.report.counts["scenery-object-spawn"],1);
 });
 test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
- const owned=[row({page:"Saw",id:8794,x:1212,y:3093,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
+ const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
   row({page:"Wine of Zamorak",id:245,x:3018,y:10353,members:true}),
   row({page:"Tinderbox",id:590,x:3280,y:5347,members:true,location:"[[Chambers of Xeric]]"})];
  const result=importSpawns(source(owned),[]);
@@ -77,6 +78,17 @@ test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
  assert.equal(result.report.counts["area-owned-or-instance-integration"],4);
  assert.ok(result.report.rows.every(r=>typeof r.owner==="string"&&r.owner.length));
  assert.equal(importSpawns(source([row({page:"Saw",id:8794,x:2865,y:2327,members:true})]),[]).report.counts.added,1);
+});
+test("Scrambled!'s hammer, saw and second plank are world spawns the importer writes (#8550)",()=>{
+ // rsprox 231/03072 (tick 452, before the quest starts at 536) and 237/01106 (tick 4485, quest at 4587) add all three
+ // on zone loads, public and permanent, so they are not Scrambled.Quest.js's to lay.
+ const rows=[row({page:"Hammer",id:2347,x:1207,y:3108,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Saw",id:8794,x:1212,y:3093,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Plank",id:960,x:1238,y:3076,members:true,location:"[[Tlati Rainforest]]"})];
+ const result=importSpawns(source(rows),[]);
+ assert.equal(result.report.counts.added,3);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),
+  [[2347,1207,3108,100,true],[8794,1212,3093,100,true],[960,1238,3076,100,true]]);
 });
 test("known owners/instances deferred without banning every quest region",()=>{
  const result=importSpawns(source([row({id:560,x:2500,y:2967,page:"Death rune"}),
@@ -344,6 +356,63 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a row the Wiki leaves open between versions takes the version recordings show; others stay held",()=>{
+ const sled=(extra={})=>row({page:"Sled",name:"Sled",id:null,x:2804,y:3785,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trollweiss Mountain]] - first slide down",candidate_ids:[4083,4084],
+  item_versions:[{version:"1",id:4083,respawn_raw:"30"},{version:"2",id:4084,respawn_raw:"30"}],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const legacy={id:4083,location:{x:2804,y:3785,z:0},amt:1,respawn:30,description:"Trollweiss Mountain"};
+ const result=importSpawns(source([sled()]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,id:4084,members:true}]);
+ assert.equal(result.report.counts["replaced-capture-confirmed-id"],1);
+ assert.deepEqual(importSpawns(source([sled()]),result.definitions).definitions,result.definitions);
+ for (const held of [sled({x:2805}),sled({page:"Metal spade"}),sled({item_versions:[]}),
+  sled({unresolved_reasons:["ambiguous-item-id","unparsed-coordinate"]})]) {
+  const kept=importSpawns(source([held]),[legacy]);
+  assert.deepEqual(kept.definitions,[legacy]);
+  assert.equal(kept.report.counts["unresolved-source"],1);
+ }
+});
+
+test("committed Trollweiss Mountain sled is the waxed one the recordings show",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.location.x===2804&&d.location.y===3785).map(d=>[d.id,d.amt,d.respawn]),[[4084,1,30]]);
+});
+
+test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
+ const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const red=row({page:"Red cog",id:23,x:2583,y:9613,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy=(id,x,y)=>({id,location:{x,y,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"});
+ const result=importSpawns(source([blue,red]),[legacy(22,2574,9633),legacy(23,2583,9613)]);
+ assert.deepEqual(result.definitions.map(d=>d.respawn),[91,100]);
+ assert.deepEqual(importSpawns(source([blue,red]),result.definitions).definitions,result.definitions);
+});
+
+test("committed blue cog and rat poison respawn in the measured 91 ticks, and the black cog in the blue one's number (inferred)",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(id,x,y)=>data.filter(d=>d.id===id&&d.location.x===x&&d.location.y===y&&d.location.z===0);
+ assert.deepEqual(at(22,2574,9633).map(d=>d.respawn),[91]);
+ assert.deepEqual(at(24,2564,9662).map(d=>d.respawn),[91]);
+ assert.deepEqual(at(21,2613,9639).map(d=>d.respawn),[91]);
+ assert.deepEqual([[20,2577,9655],[23,2583,9613]].flatMap(([i,x,y])=>at(i,x,y).map(d=>d.respawn)),[100,100]);
+});
+
+test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{
+ const white=row({page:"White cog",id:20,x:2578,y:9655,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy={id:20,location:{x:2578,y:9655,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"};
+ const result=importSpawns(source([white]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,location:{x:2577,y:9655,z:0}}]);
+ assert.equal(result.report.counts["existing-exact"],1);
+ assert.deepEqual(importSpawns(source([white]),result.definitions).definitions,result.definitions);
+ const elsewhere={...legacy,location:{x:2600,y:9655,z:0}};
+ assert.deepEqual(importSpawns(source([white]),[elsewhere]).definitions.find(d=>d.location.x===2600),elsewhere,"another tile is not moved");
+});
+
+test("committed white cog spawns where the recordings add it",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.id===20).map(d=>d.location),[{x:2577,y:9655,z:0}]);
+});
+
 test("committed swapped tiles hold only the item the captures show",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
@@ -352,6 +421,13 @@ test("committed swapped tiles hold only the item the captures show",()=>{
  assert.deepEqual(at(2691,3203),[1895]);
  assert.deepEqual(at(2691,3218),[1895]);
  assert.deepEqual(at(3042,3952),[2333]);
+});
+
+test("committed Kalphite Hive cactus sits at 3470,9502 as recording 224/01511 shows, not 9500",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual(at(3470,9502),[3138]);
+ assert.deepEqual(at(3470,9500),[]);
 });
 
 
@@ -374,12 +450,93 @@ test("audited dungeon display coordinates project before legacy matching, withou
 });
 
 
-test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors",async()=>{
+test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors (3470,9502 per recording 224/01511)",async()=>{
  const areas=await loadProjectedMapAreas();
  const display=[[3179,9421],[3182,9428],[3186,9437],[3191,9411],[3198,9445],[3172,9484],[3173,9480],[3177,9477]];
  const rows=display.map(([x,y])=>row({id:3138,x,y,plane:0,members:true,row_parameters:[{name:"mapID",value:"42"}]}));
  const result=projectMapSpawns(source(rows),[],areas);
  assert.deepEqual(result.source.rows.map(r=>[r.x,r.y,r.plane]),[
-  [3467,9493,0],[3470,9500,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
+  [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
+});
+test("drops the walkway barrel's inventory form a live recording never shows on the ground",()=>{
+ const barrel=(id)=>({id,location:{x:2710,y:10157,z:0},amt:1,respawn:0});
+ assert.deepEqual(importSpawns(source([]),[barrel(11045),barrel(11044)]).definitions,[barrel(11044)]);
+});
+test("the Brine Rat Cavern rope piles hold only the ground form, though the Wiki lists the ordinary rope there too",()=>{
+ const rope=(id,respawn)=>({id,location:{x:2700,y:10163,z:0},amt:1,respawn});
+ const listed=row({page:"Rope",id:954,x:2700,y:10163,quantity:1,members:true,location:"[[Brine Rat Cavern]] - [[Rope (Olaf's Quest)|special]] spawn"});
+ const result=importSpawns(source([listed]),[rope(954,100),rope(11046,0)]);
+ assert.deepEqual(result.definitions,[rope(11046,0)]);
+ assert.equal(result.report.counts["possible-replaced-id-review"],1);
+ const at=(id)=>committed().filter(d=>d.id===id&&d.location.y>10100&&d.location.y<10230&&d.location.x>2690&&d.location.x<2740)
+  .map(d=>[d.location.x,d.location.y]);
+ assert.deepEqual(at(954),[[2728,10220],[2731,10202]],"the polar eagle lair keeps its ordinary ropes");
+ assert.deepEqual(at(11046),[[2700,10163],[2703,10155],[2718,10163]]);
+});
+test("Trouble Brewing's guides are the display copies, the two in its arena included",()=>{
+ const guide=(extra={})=>row({page:"Brewin' guide (unobtainable item)",id:null,x:3811,y:2953,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trouble Brewing]]",candidate_ids:[],item_versions:[],unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const result=importSpawns(source([guide(),guide({x:3812})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.members]),[[8990,3811,true]],"a tile no recording shows stays held");
+ assert.deepEqual(importSpawns(source([guide()]),result.definitions).definitions,result.definitions);
+ assert.deepEqual(committed().filter(d=>d.id===8989),[]);
+ assert.deepEqual(committed().filter(d=>d.id===8990).map(d=>[d.location.x,d.location.y]),
+  [[3804,3010],[3812,3017],[3818,3010],[3813,3014],[3823,3001],[3818,2998],[3817,2953],[3811,2953]]);
+});
+test("Meiyerditch's buckets take the ids recordings show, in place and once; other buckets keep theirs",()=>{
+ const bucket=(extra={})=>row({page:"Bucket",id:1925,x:3624,y:3211,quantity:1,members:true,location:"[[Meiyerditch]] - all around the city",...extra});
+ const legacy=(id,x)=>({id,location:{x,y:3211,z:0},amt:1,respawn:100,members:true,description:"Meiyerditch"});
+ const result=importSpawns(source([bucket(),bucket({x:3700})]),[legacy(1925,3624),legacy(1925,3700)]);
+ assert.deepEqual(result.definitions,[legacy(9660,3624),legacy(1925,3700)]);
+ assert.equal(result.report.counts["existing-exact"],2);
+ assert.deepEqual(importSpawns(source([bucket(),bucket({x:3700})]),result.definitions).definitions,result.definitions);
+ const inCity=(id)=>committed().filter(d=>d.id===id&&d.location.x>=3590&&d.location.x<3640&&d.location.y>=3190&&d.location.y<3324).length;
+ // The one ordinary bucket left, 3604,3320, has no recording and no Wiki row.
+ assert.deepEqual([9660,9659,1925,1929].map(inCity),[18,20,1,0]);
+});
+test("the candle lantern near the Twilight Temple is the unlit one with a white candle",()=>{
+ const lantern=row({page:"Candle lantern",id:null,x:1700,y:3272,quantity:1,members:true,infobox_respawn_ticks:null,location:"North-east of [[Twilight Temple]]",
+  candidate_ids:[4529,4531,4532,4534],item_versions:[4529,4531,4532,4534].map(id=>({id,respawn_raw:id===4529?"100":"No"})),
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ assert.deepEqual(importSpawns(source([lantern]),[]).definitions.map(d=>[d.id,d.respawn,d.members]),[[4529,100,true]]);
+ assert.deepEqual(committed().filter(d=>d.location.x===1700&&d.location.y===3272).map(d=>[d.id,d.respawn,d.location.z]),[[4529,100,0]]);
+});
+test("the Overlook's cabbage and potato and the Palace's papyrus and bread each have their recorded tile",()=>{
+ const cabbage=row({page:"Cabbage",id:null,x:1645,y:3285,quantity:1,members:true,infobox_respawn_ticks:null,candidate_ids:[],item_versions:[],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ const rows=source([cabbage,row({page:"Potato",id:1942,x:1645,y:3284,quantity:1,members:true})]);
+ const potato={id:1942,location:{x:1645,y:3284,z:0},amt:1,respawn:100,members:true,description:"kept"};
+ const result=importSpawns(rows,[potato]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.description==="kept"]),[[1942,1646,3284,true],[1965,1645,3284,false]]);
+ assert.deepEqual(importSpawns(rows,result.definitions).definitions,result.definitions,"a second run changes nothing");
+ const at=(x,y,z)=>committed().filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual([at(1645,3284,0),at(1646,3284,0),at(1645,3285,0)],[[1965],[1942],[]]);
+ assert.deepEqual([at(1671,3159,1),at(1672,3159,1)],[[970],[2309]]);
+});
+
+test("a legacy spawn with no respawn timer takes its listed one, and any other comes back as untimed",()=>{
+ const legacy=[{id:10010,location:{x:1500,y:3423,z:0},amt:1,respawn:0,description:"Lands End"},
+   {id:5586,location:{x:2473,y:4941,z:0},amt:1,respawn:0},{id:995,location:{x:3000,y:3000,z:0},amt:5,respawn:0}];
+ const result=importSpawns(source([]),legacy);
+ assert.deepEqual(result.definitions.map(d=>d.respawn),[100,7,0],"an entry in the list is timed, and only a 0 is replaced");
+ assert.deepEqual(untimedSpawns(result.definitions).map(d=>d.id),[995]);
+ assert.deepEqual(importSpawns(source([]),result.definitions).definitions,result.definitions,"a second run changes nothing");
+ const kept=importSpawns(source([]),[{...legacy[0],respawn:45}]);
+ assert.equal(kept.definitions[0].respawn,45,"a timer already there stays");
+ assert.deepEqual(staleSpawnCorrections([]).length>0,true,"every listed correction needs a definition");
+});
+test("the committed spawns all come back after a pickup, bar the ones a plugin keeps in place",()=>{
+ const definitions=committed();
+ assert.deepEqual(untimedSpawns(definitions),[]);
+ assert.deepEqual(staleSpawnCorrections(definitions),[]);
+ assert.equal(definitions.some(d=>d.location.y>20000),false,"no tile runs two coordinates together");
+});
+test("the Summer Shore's keepsakes are imported without a Wiki timer; other rows without one stay held",()=>{
+ const keepsake=(extra={})=>row({page:"Broken hasta (tortugan)",id:31251,x:3172,y:2428,quantity:1,members:true,infobox_respawn_ticks:null,unresolved_reasons:["missing-positive-infobox-respawn"],...extra});
+ const result=importSpawns(source([keepsake(),keepsake({x:3173})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.amt,d.respawn,d.members]),[[31251,3172,1,100,true]]);
+ assert.equal(result.report.counts["unresolved-source"],1);
+ assert.deepEqual(committed().filter(d=>d.id>=31251&&d.id<=31254).map(d=>[d.id,d.location.x,d.location.y,d.location.z]).sort((a,b)=>a[0]-b[0]),
+  [[31251,3172,2428,0],[31252,3167,2423,0],[31253,3168,2399,0],[31254,3133,2413,1]]);
 });

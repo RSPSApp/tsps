@@ -21,13 +21,13 @@ before(() => {
 });
 
 /** A player with a Herblore level, an inventory of items and the lab varbits. */
-function fakePlayer({ level = 81, items = [], vars = {} } = {}) {
+function fakePlayer({ level = 81, base = level, items = [], vars = {} } = {}) {
   const attributes = { [Shared.STATE_ATTRIBUTE]: { vars: { ...vars } } };
   const slots = items.map((item) => item ?? null);
   return {
     getAttribute: (key) => attributes[key],
     setAttribute: (key, value) => { attributes[key] = value; },
-    getSkillManager: () => ({ getCurrentLevel: () => level, getMaxLevel: () => level }),
+    getSkillManager: () => ({ getCurrentLevel: () => level, getMaxLevel: () => base }),
     getInventory: () => ({ getItems: () => slots }),
     getPacketSender: () => ({ getVarbit: () => 0, sendVarbit() {} }),
   };
@@ -49,6 +49,26 @@ test('potions come from enum 5542 and their levels from enum 5548', () => {
   assert.equal(Shared.potion(9).name, 'Anti-leech lotion'); // lla
   assert.equal(Shared.potion(9).level, 78);
   assert.equal(Shared.potion(10).level, 81);
+});
+
+test('orders are drawn on their own: the same potion can fill two or three orders', () => {
+  // rsprox: 58 of 181 captured draws repeat a potion (53.7 expected from independent draws).
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    const orders = Orders.drawOrders(fakePlayer({ level: 99 }));
+    assert.deepEqual(orders.map((order) => order.type), [1, 1, 1]);
+  } finally { Math.random = random; }
+});
+
+test('orders follow the current Herblore level, boosts included', () => {
+  // rsprox 1107: base 62, shown 72 (Leagues +10); orders asked for Aqualux amalgam (72), never above 72.
+  const player = fakePlayer({ level: 72, base: 62 });
+  const seen = new Set();
+  for (let draw = 0; draw < 2000; draw++) for (const order of Orders.drawOrders(player)) seen.add(order.type);
+  const allowed = [...Shared.potions().values()].filter((entry) => entry.level <= 72).map((entry) => entry.index);
+  assert.deepEqual([...seen].sort((a, b) => a - b), allowed.sort((a, b) => a - b));
+  assert.ok(seen.has(6), 'Aqualux amalgam (level 72) is ordered at base 62');
 });
 
 test('three lever pulls always name a potion', () => {

@@ -75,6 +75,7 @@ function harness() {
         ...definition,
         getId: () => definition.id,
         getIndex: () => 9000 + h.spawned.length,
+        getHitpoints: () => 1, getMaxHitpoints: () => 1,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         getOwner: () => definition.owner,
         getArea: () => definition.area ?? null,
@@ -83,7 +84,7 @@ function harness() {
         isNpc: () => true,
         getAsNpc: () => npc,
         isRegistered: () => true,
-        setPositionToFace: noop,
+        setPositionToFace: (at) => { npc.facing = [at.getX(), at.getY()]; },
         performAnimation: noop,
         exactMove: noop,
         forceChat: noop,
@@ -124,31 +125,38 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({
+      refreshItems: noop,
       getAmount: (id) => inventory.get(id) ?? 0,
       adds: (id, amount) => { inventory.set(id, (inventory.get(id) ?? 0) + amount); return true; },
       deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       isFull: () => p.inventoryFull,
       getFreeSlots: () => p.inventoryFull ? 0 : 28,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 938 }),
     getSkillManager: () => ({
       getMaxLevel: (skill) => skill === core.Skill.WOODCUTTING ? woodcutting : 99,
       addExperiences: (skill, amount) => p.xp.push([skill.getIndex(), amount]),
     }),
     getLocation: () => p.location,
+    getNpcViewDistance: () => 15, getSession: () => ({ getCurrentMusicTrack: () => -1 }),
     moveTo: (to) => { p.location = to; },
+    forcePositionToFace: (at) => { p.facing = [p.location.getX(), p.location.getY(), at.getX(), at.getY()]; },
     getArea: () => p.area,
     setArea: (area) => { p.area = area; },
     getIndex: () => 1,
     isPlayer: () => true,
     isNpc: () => false,
+    isRegistered: () => true,
+    isDyingReturn: () => false,
+    getHitpoints: () => 10,
     getAsPlayer: () => p,
     setUntargetable: noop,
     setEnteredAmountAction(action) { p.enteredCode = action; },
     performAnimation: noop,
     getPrivateArea: () => null,
     getMovementQueue: () => {
-      const queue = { reset: () => queue, setBlockMovement: () => queue };
+      const queue = { reset: () => queue, setBlockMovement: () => queue, getBlockMovementGeneration: () => 0,
+        didMovePreviousCycle: () => false, didMoveThisCycle: () => false };
       return queue;
     },
     getDialogueManager: () => ({
@@ -157,10 +165,10 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getPacketSender: () => sender,
     sendMessage: (message) => messages.push(message),
   };
-  const sender = new Proxy({}, {
-    get: (_target, key) => (...args) => { sent.push([String(key), ...args]); return sender; },
+  const sender = new Proxy({ getChatboxGroupId: () => -1 }, {
+    get: (target, key) => target[key] ?? ((...args) => { sent.push([String(key), ...args]); return sender; }),
   });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 function fire(h, name, event) {
@@ -468,4 +476,23 @@ test('the orange tree refuses an axe above the player level with the live two-li
   ]);
   tick(h, 6);
   assert.equal(player.attrs.get(STAGE), 10, 'no swing, no oranges');
+});
+
+// Issue 8250. RSProx 1695 t9104-9127 (and 1102 t5861-5884, Leagues): the player lands facing west (angle 512), Sue looks at
+// where Cuthbert sank, the player turns to Gary (angle 0) and Gary turns back to answer.
+test('the hop-off turns the player and the frogs as recorded', () => {
+  const h = harness();
+  const player = makePlayer({ stage: 14 });
+  line(h, player, SUE, "Let's!");
+  tick(h, 3);
+  assert.deepEqual(player.facing, [1696, 2983, 1694, 2983], 'west, from the spot beside Gary');
+  const frog = (id) => h.spawned.find((npc) => npc.id === id);
+  action(h, player, MARCELLUS, 'cmWjC-');
+  tick(h, 3);
+  assert.deepEqual(frog(12948).facing, [1692, 2983]);
+  line(h, player, MARCELLUS, "I'm sorry, what?!");
+  assert.deepEqual(player.facing, [1696, 2983, 1696, 2982]);
+  assert.deepEqual(frog(12940).facing, [1694, 2982], 'Gary has not turned yet');
+  line(h, player, MARCELLUS, 'Yeah, totally slipped my mind, but he never learnt how to swim!');
+  assert.deepEqual(frog(12940).facing, [1696, 2983]);
 });

@@ -200,11 +200,12 @@ function newJob(player) {
     // The collection runs on the apology's continue and stops his work there (nothing accrues
     // until a new job starts, offline too); as the live transcript, the conversation ends there,
     // and the player re-talks the butler for the new job. A request closed before the
-    // collection leaves the old job running, as live.
+    // collection leaves the old job running, as live. The work is caught up again on the
+    // continue, so what he earned while the apology was read is collected, not lost to the stop.
     chain(player, [
       playerSays(line(player, "newJob")),
       npcSays(player, line(player, "collectFirst")),
-      then(() => { collect(player); pauseJob(player); }),
+      then(() => { catchUp(player); collect(player); pauseJob(player); }),
     ]);
     return;
   }

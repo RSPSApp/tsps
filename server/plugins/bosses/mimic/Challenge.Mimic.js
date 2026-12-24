@@ -10,6 +10,7 @@
 
 const Shared = require("./Shared.Mimic");
 const Lair = require("./Lair.Mimic");
+const Kills = require("./Kills.Mimic");
 
 function challenge({ player, npc }) {
   if (!npc || npc.getId?.() !== Shared.ids().CHALLENGE) return false;
@@ -23,6 +24,7 @@ function challenge({ player, npc }) {
   // 7979 entry and Near-Reality transforms silently), so the casket just wakes.
   npc.setNpcTransformationId(BOSS);
   session.boss = npc;
+  Kills.start(player, npc);
   // Retain the entered casket's attempts even if another Mimic is now carried.
   try {
     Shared.ensureRolls(player, session.casketId);

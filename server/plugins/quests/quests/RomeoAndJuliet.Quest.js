@@ -7,7 +7,7 @@
  * drink at the Apothecary's and the two cutscenes (Juliet's room and the crypt) at the recorded ticks.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CHATHEADS = require("../data/romeo-and-juliet-chatheads.json").npcs;
 
 module.exports = function registerRomeoAndJulietQuest(api) {
@@ -51,6 +51,12 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   const SCENE_EXIT = "romeo-and-juliet:scene-exit";
 
   const RJ = (variant) => ({ page: "Romeo & Juliet", variant });
+  /** Romeo gives another lamp for one lost before it was used. */
+  const LAMP_VARIANT = RJ("post-quest-claiming-an-antique-lamp-from-romeo");
+  const lamps = require("../../items/Replacements.QuestRewardLamps")(api, {
+    lamp: "ROMEO_AND_JULIET", count: 1, attribute: "romeo-and-juliet:unused-lamps", ...LAMP_VARIANT,
+    isComplete: (player) => quest.isComplete(player),
+  });
   const POTION_VARIANT = "delivering-the-potion-talking-to-juliet";
   const CRYPT_VARIANT = "rescuing-juliet-talking-to-romeo";
   const APOTHECARY_FIRST = "making-the-cadava-potion-talking-to-the-apothecary";
@@ -163,8 +169,8 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   // Which talk plays
   // ------------------------------------------------------------------------------------------
 
-  function romeoVariant(stage) {
-    if (stage >= STAGE.COMPLETE) return { page: "Romeo" };
+  function romeoVariant(stage, player) {
+    if (stage >= STAGE.COMPLETE) return lamps.missing(player) > 0 ? LAMP_VARIANT : { page: "Romeo" };
     if (stage >= STAGE.CRYPT) return RJ(CRYPT_VARIANT);
     if (stage >= STAGE.APOTHECARY) return RJ("making-the-cadava-potion-talking-to-romeo");
     if (stage >= STAGE.LAWRENCE) return RJ("finding-father-lawrence-talking-to-romeo-after-father-lawrence");
@@ -227,7 +233,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = stageOf(player);
-    if (npcId === ROMEO) return romeoVariant(stage);
+    if (npcId === ROMEO) return romeoVariant(stage, player);
     if (JULIET_IDS.has(npcId)) return julietVariant(stage);
     if (npcId === FATHER_LAWRENCE) return fatherVariant(stage);
     if (npcId === APOTHECARY) return apothecaryVariant(stage, player);
@@ -971,12 +977,10 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   }
 
   /**
-   * Escape (close_modal) inside Juliet's scene, the crypt or a timed sequence (sermon, mix, drink): the scene
-   * only moves on as its lines are continued, so the chat stays and the close is taken here.
+   * Juliet's scene, the crypt or a timed sequence (sermon, mix, drink): the scene only moves on as its lines are
+   * continued, so no click closes the chat.
    */
-  function holdOnClose(event) {
-    if (Scenes.get(event.player) || timers.has(event.player)) event.handled = true;
-  }
+  const inHeldTalk = (player) => !!Scenes.get(player) || timers.has(player);
 
   function restoreJuliet({ player }) {
     const stage = stageOf(player);
@@ -984,10 +988,9 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   }
 
   // The 3 November 2026 update's quest XP: lamps (plugins/items/QuestRewardLamps.plugin.js) (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
-  // paid on completion; held back for a completion not played through (experience: false).
-  function grantCompletionLamps(player, _quest, options = {}) {
-    if (options.experience === false) return;
-    api.emitCustomEvent("quest-lamps:give", { player, lamp: "ROMEO_AND_JULIET", count: 1 });
+  // paid on completion.
+  function grantCompletionLamps(player, _quest, options) {
+    lamps.pay(player, options);
   }
 
   quest = registerQuest(api, {
@@ -1017,8 +1020,8 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   api.persistAttribute(LEGACY_BERRIES, 0);
   api.onPlayerLogin(restoreJuliet);
   api.onPlayerLogout(handleLogout);
-  api.onCustomEvent("interface:close", holdOnClose);
+  holdSceneClicks(api, inHeldTalk);
   api.onCustomEvent("interface:closed", handleClosed);
-  api.onCustomEvent("player:dying", handleDying);
+  api.onCustomEvent("player:death-held", handleDying);
   api.onServerStartup?.(() => later(findSleepers, 5, findSleepers));
 };

@@ -242,6 +242,8 @@ function useTablet(event) {
   if (name === HOUSE_TABLET && option === HOUSE_TABLET_GROUP) return breakGroupTablet(event);
   const alternate = ALTERNATES.get(name);
   if (alternate && option === "toggle") return toggleDestination(event, alternate);
+  const warning = TABLET_WARNINGS.get(name);
+  if (warning && option === "configure") return configureTablet(event, warning);
   const target = tabletDestination(event, name, option);
   if (!target) return;
   const { player } = event;
@@ -261,7 +263,6 @@ function useTablet(event) {
   // The Wilderness warning asks first, then any other (the boat-at-sea warning).
   const breakTablet = () => core.TeleportHandler.confirm(player, target.destination,
     () => core.TeleportHandler.teleport(player, target.destination, core.TeleportType.TELE_TAB, false, target.onArrival, useUp), 20, { item: event.itemId });
-  const warning = TABLET_WARNINGS.get(name);
   if (!warning || !warningOn(player, warning)) return breakTablet();
   const [title, yes, no] = tabletWarning(warning);
   pluginApi.sendMultiChatboxPrompt(player, title, yes, () => usable() && breakTablet(), no, () => {});
@@ -357,6 +358,19 @@ function warningOn(player, warning) {
 /** Through the Settings plugin, which sends and saves the row's varbit. */
 function setWarning(player, warning, on) {
   pluginApi.emitCustomEvent("settings:set", { player, settingId: warning.setting, value: on ? warning.warns : 1 - warning.warns });
+}
+
+/**
+ * Configure on a Wilderness tablet turns its warning off, or on again (Wiki, Annakarl teleport (tablet) and the other six:
+ * "can remove and reactivate the warning at will"). The line is ours: none was captured, and the option looks the same
+ * either way.
+ */
+function configureTablet(event, warning) {
+  const { player } = event;
+  event.handled = true;
+  const on = !warningOn(player, warning);
+  setWarning(player, warning, on);
+  player.sendMessage(`You will ${on ? "now" : "no longer"} be warned before this tablet teleports you to the Wilderness.`);
 }
 
 /** op10 on a Wilderness teleport: flip its warning (the client relabels the op from the varbit). */
@@ -617,6 +631,8 @@ function describeScrolls({ list }) {
 
 module.exports = {
   name: "SpellTeleports",
+  /** The standard teleports' quest locks, read by sdk.data.server.skillMethods to name each teleport's quest. */
+  QUEST_LOCKED_SPELLS,
   description: "Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file.",
   register(api) {
     core = api.core;

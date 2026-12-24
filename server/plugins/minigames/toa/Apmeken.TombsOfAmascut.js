@@ -42,6 +42,31 @@
  *   (234/03280 ticks 6154, 6157).
  * - Baboon animations, projectiles and sounds: 234/03280 ticks 5987-5997. Volatile: seq 9756, the blast
  *   2 ticks later (234/03280 ticks 6054, 6056).
+ * - The room's end barrier opens three tiles, not two: three `invisible_type8_nonblocking` (29733) at
+ *   (3820,5279-5281) on the completion tick (234/03280 tick 6157, and the same three in a later capture's
+ *   Path of Apmeken), and the player leaves through the third. The open form goes on at live's rotation 1, and
+ *   the replacement takes the map barrier's clipping with it.
+ * - A dead baboon's body waits three ticks on its death animation, not two: the `del` follows the animation by
+ *   3 in 37 of 37 live baboon deaths (`npc-combat-defs`, deathTicks 3 for 11709-11718).
+ * - A venom pool is replaced by 29733 exactly 30 ticks after it is laid: 514 of 514 resolved pools over five
+ *   public rooms and the reference raid (234/03280, 234/00844, 235/03429, 227/01838, 227/01852). The Wiki's
+ *   "20 seconds" would be 33 ticks; the captures win.
+ * - Standing on a pool: "You have been poisoned by venom!" and the venom varp on the first tick, with the
+ *   tick's damage (227/00553 ticks 6487-6489, 227/01852 tick 12084, 234/00844 tick 1265).
+ * - A volatile's blast is a temporary 3x3 NPC (11745) one tile south-west of it carrying the graphic 2249,
+ *   plus the graphic 131 on the volatile's own tile and the sound 156 as an area sound of range 6, five
+ *   client cycles late (234/03280 tick 1141 and six more). The volatile walks over other NPCs on its way in,
+ *   and it explodes when it is one tile from a player, not on a fuse: its 6-20 ticks from spawn are the walk
+ *   (234/03280, 234/00844, 235/03429). That last part is the player's own reading of live rather than
+ *   something the captures settle - they show the gap at the blast, not a trigger - so it is implemented as a
+ *   rule and not as a measurement.
+ * - Baboon attacks fly at the tile the player stood on, with an arc of 32 (ranged) or 50 (magic) 1/128ths of
+ *   a tile; the second thrower throws 2243 and the first 2242 (234/03280, 19 sends). A magic hit or splash
+ *   sounds at the victim's tile, 158 or 227, range 4 (234/03280, 5 each).
+ * - Spawn facing is one of eight directions, varying on the same tile from wave to wave (234/03280, 34 adds,
+ *   8 angles).
+ * - The room ends on the last baboon's removal tick: `npc_mandrill_despawn02` at 274, the `del` and
+ *   "Challenge complete" both at 277 (234/03280 ticks 271-277).
  *
  * Estimates (fits, and what they rest on):
  * - Baboons alive when the next wave comes: solo 2, 2, 2, 2, 2, 2, 3 for waves 1-7, up to 4 in the
@@ -69,6 +94,8 @@ const VENTS = [{ x: 3800, y: 5284 }, { x: 3816, y: 5284 }, { x: 3816, y: 5276 },
 const ROOF_SKULLS = [{ x: 3804, y: 5288 }, { x: 3812, y: 5288 }, { x: 3812, y: 5272 }, { x: 3804, y: 5272 }];
 const ROOFS = [{ x: 3803, y: 5289 }, { x: 3811, y: 5289 }, { x: 3811, y: 5269 }, { x: 3803, y: 5269 }];
 const BARRIER_BASE = { x: 3820, y: 5279 };
+/** Every path's end barrier spans three tiles, and live opens all three. */
+const BARRIER_TILES = 3;
 const ROOM = { minX: 3798, maxX: 3818, minY: 5270, maxY: 5290 };
 
 const ROOF = 45494;
@@ -77,13 +104,32 @@ const VENOM_POOL = 45493;
 const HAMMER_CRATE = 45497;
 const POTION_CRATE = 45498;
 const ROOF_ROTATION = 3;
+/** `invisible_type8_nonblocking`: what live leaves on a path's barrier tile, and opens for the way out. */
+const OPEN_BARRIER = 29733;
+/** Live's open form at (3820,5279-5281) carries rotation 1, the same as the barrier it replaces. */
+const OPEN_BARRIER_ROTATION = 1;
+/** `spotanim_zebak_jugbreak_npc`, the 3x3 NPC live draws a volatile's blast on. */
+const EXPLOSION_NPC = 11745;
+const EXPLOSION_TICKS = 2;
+
+/**
+ * `Test of Companionship`, the Path of Apmeken's own track (`data/definitions/music-areas.json`), and
+ * `toa_ambience`, the raid's, outside its challenge. Live plays the ambience from the walk in and the path's track
+ * from the challenge start, so this room is not one that keeps the ambience: the track is its own, as the Path of
+ * Scabaras' is. The ambience is named out loud rather than left to null so the room says what it wants rather than
+ * leaning on whatever its map area plays. 730 before 41 of 41 live starts, then 741 within 0-3 ticks (+0 9, +1 7,
+ * +2 23, +3 2), and back to 730 once the path is over (+0 15, +1 13, +2 13) - 19 public rev 223-239 captures.
+ */
+const PATH_TRACK = 741;
+const AMBIENCE_TRACK = 730;
 
 const GRAPHIC = { SIGHT_GRANTED: 2132, SIGHT_LOST: 2133, SENSE_NORTH: 2134, SENSE_SOUTH: 2135, CORRUPTED: 2137, VENT: 2138, ROOF: 2139, THRALL: 2017, EXPLODE_BODY: 2249, EXPLODE_FIRE: 131 };
 const GRAPHIC_HEIGHT = { SIGHT: 180, CORRUPTED: 180, VENT_SENSE: 46, ROOF_SENSE: 96 };
 const ANIMATION = { REPAIR: 3676, POUR: 2295, TAKE: 827, MELEE: 9742, RANGED: 9745, MAGIC: 9746, SUMMON: 9747, EXPLODE: 9756 };
-const PROJECTILE = { RANGED: 2242, MAGIC: 2247 };
-const SOUND = { CYCLE: 6574, DONE: 2655, REPAIR: 938, VENT: 6569, ROOF: 6573, POUR: 2401, NEUTRALISED: 6577, CURED: 6576, CORRUPTED: 2843, TAKE: 2582, THRALL_SUMMON: 100, THRALL_BORN: 6579, EXPLODE: 156, POOL: 3308 };
-const SOUND_RADIUS = { THRALL: 6, POOL: 4, EXPLODE: 6 };
+/** `toa_baboon_ranged_travel_1`, its `_2` (the second thrower) and `toa_baboon_magic_travel_1`. */
+const PROJECTILE = { RANGED: 2242, RANGED_2: 2243, MAGIC: 2247 };
+const SOUND = { CYCLE: 6574, DONE: 2655, REPAIR: 938, VENT: 6569, ROOF: 6573, POUR: 2401, NEUTRALISED: 6577, CURED: 6576, CORRUPTED: 2843, TAKE: 2582, THRALL_SUMMON: 100, THRALL_BORN: 6579, EXPLODE: 156, POOL: 3308, MAGIC_HIT: 158, MAGIC_SPLASH: 227 };
+const SOUND_RADIUS = { THRALL: 4, POOL: 4, SUMMON: 6, EXPLODE: 6, IMPACT: 4 };
 const COLOUR = { SENSE: "a53fff", SIGHT: "3366ff", FIXED: "229628", FAILED: "ff3045" };
 
 const SIGHT_DELAY = 2;
@@ -103,7 +149,8 @@ const CURE_RADIUS = 1;
 const FIRST_WAVE = 16;
 const WAVE_CHECK_INTERVAL = 2;
 const WAVE_MIN_GAP = 8;
-const END_DELAY = 3;
+/** Long enough past the last death for it to be removed, if the room cannot see the removal. */
+const END_FALLBACK = 6;
 /** Baboons (not thralls) that may be alive for wave n + 1 to come, by party size. */
 const WAVE_THRESHOLDS = { SOLO: [2, 2, 2, 2, 2, 2, 3], SMALL: [2, 2, 2, 2, 2, 3, 3], LARGE: [3, 2, 2, 2, 3, 4, 4] };
 const LARGE_PARTY = 5;
@@ -112,9 +159,46 @@ const VENT_DAMAGE = 20;
 const ROOF_DAMAGE = 22;
 const CORRUPTION_DAMAGE = 13;
 const VENOM_DAMAGE = [6, 8];
-const VENOM_POOL_TICKS = 33; // Wiki: 20 seconds. Captured: 30.
+/**
+ * 514 of 514 resolved pools over six public rooms are replaced exactly 30 ticks after they are laid. The
+ * Wiki's "now last for 20 seconds" would be 33; the captures win.
+ */
+const VENOM_POOL_TICKS = 30;
+/**
+ * Venom stores the damage it deals rather than a severity (`CombatFactory.poisonEntity` stores it and
+ * `CombatPoisonEffect` deals it, two more a hit to a cap of 20), so this is the ramp's first hit, not its
+ * peak. It is the start the core itself uses for venom: a venomous monster rolls severity 6 in
+ * `CombatFactory`'s NPC poison path, and `CombatPoisonData.getMeleeSeverity` / `getRangedSeverity` both answer
+ * 6 for venom. Live's venom hitsplat on a pool reads 6-8 (227/00553 ticks 6487-6489, 227/01852 tick 12084, the
+ * same window as the pool's own per-tick damage above); the top of that window is the one value this cannot be,
+ * because it would shorten the ramp to seven hits and clamp.
+ */
+const VENOM_SEVERITY = 6;
+/** `poisonEntity`'s venom form: the core's own NPC poison path passes 2 for a venomous attacker, 1 for poison. */
+const VENOM_KIND = 2;
 const BLAST_DAMAGE = [17, 21];
 const BLAST_TICKS = 2;
+/**
+ * The volatile explodes once it is this close to a player, not on a fuse. The trigger is the player's reading
+ * of live (the captures show the distance at the blast, not what arms it); the 6-20 ticks from spawn are the
+ * walk, which is what the walk-through flag below is for.
+ */
+const BLAST_REACH = 1;
+/** The blast's sound is five client cycles late (234/03280 tick 1141). */
+const BLAST_SOUND_DELAY = 5;
+/**
+ * A baboon's shot leaves after 67 cycles for a thrower and 30 for a mage, and its arc is 32 or 50 1/128ths of
+ * a tile; live's heights are 68 -> 146 quarter units, which is 17 -> 36.5 here, so the end is 36 (144 on the
+ * wire, two short of live's 146) - no quarter value lands on 146.
+ */
+const RANGED_DELAY = 67;
+const RANGED_DURATION = 20;
+const RANGED_PER_TILE = 4;
+const MAGIC_DELAY = 30;
+const MAGIC_DURATION = 20;
+const MAGIC_PER_TILE = 4;
+/** The neutralise confirmation trails the pour by a tick, at 30 client cycles (234/03280). */
+const NEUTRALISED_DELAY = 30;
 const BLAST_RADIUS = 1;
 const BABOON_POINTS = 1.2;
 const THRALL_BASE_HITPOINTS = 2;
@@ -154,6 +238,8 @@ class ApmekenPuzzleRoom extends Raid.Room {
     this.nextWaveCheck = 0;
     this.lastWave = 0;
     this.ending = false;
+    this.endingAt = 0;
+    this.lastDown = null;
     this.baboons = new Set();
     this.sight = null;
     this.sightDue = 0;
@@ -186,11 +272,20 @@ class ApmekenPuzzleRoom extends Raid.Room {
     this.sendSight(player);
   }
 
+  /** The path's music: its own track while the challenge runs, the raid's ambience before and after it. */
+  getMusicTrack() {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
+  }
+
   onComplete() {
     for (const player of this.challengePlayers()) player.setVenomed?.(false);
     this.clearPools();
     this.resetRoofs();
-    for (let y = 0; y < 2; y++) this.setObject(-1, { x: BARRIER_BASE.x, y: BARRIER_BASE.y + y, z: 0 }, 10);
+    // One call per tile is enough: `setObject` takes the map's own barrier away under the replacement, and its
+    // clipping with it, so the player can run through all three (a live rev 243 Expert capture at 303-304).
+    for (let y = 0; y < BARRIER_TILES; y++) {
+      this.setObject(OPEN_BARRIER, { x: BARRIER_BASE.x, y: BARRIER_BASE.y + y, z: 0 }, 10, OPEN_BARRIER_ROTATION);
+    }
     const { ItemIdentifiers } = Shared.core();
     for (const player of this.roomPlayers()) {
       player.getInventory().delete(ItemIdentifiers.NEUTRALISING_POTION, 10000);
@@ -260,12 +355,38 @@ class ApmekenPuzzleRoom extends Raid.Room {
       for (const player of players) {
         if (player.getLocation().getX() !== pool.x || player.getLocation().getY() !== pool.y) continue;
         this.hurt(player, Shared.random(VENOM_DAMAGE[0], VENOM_DAMAGE[1]));
-        player.setVenomed?.(true);
+        this.venom(player);
         this.failPerfect(`${Shared.displayName(player)} stood in venom.`);
       }
     }
     if (this.roofTicks > 0 && --this.roofTicks <= 0) this.resetRoofs();
     this.tickBaboons(players);
+    this.tickEnding(now);
+  }
+
+  /**
+   * Venom the way the core applies it: the flag alone is nothing (`isVenomed` is the flag AND a stored
+   * damage), and the message that live sends with it comes from the core too. The third argument is the venom
+   * form of the call, the same one the core's own venomous-monster roll makes. A second tick on the same pool
+   * finds the player already venomed, so it says nothing and only rewrites the stored start.
+   */
+  venom(player) {
+    const { CombatFactory } = Shared.core();
+    CombatFactory.poisonEntity(player, VENOM_SEVERITY, VENOM_KIND);
+  }
+
+  /**
+   * The room ends on the last baboon's removal tick: live's `npc_mandrill_despawn02` at 274 and both the
+   * `del` and "Challenge complete" at 277 (234/03280, hit at 271). Starting the count at 0 hitpoints put the
+   * line two ticks early, because the death animation itself starts a tick later here than there.
+   */
+  tickEnding(now) {
+    if (!this.ending) return;
+    const corpse = this.lastDown;
+    const gone = !corpse || corpse.isRegistered?.() === false;
+    if (!gone && now - this.endingAt < END_FALLBACK) return;
+    this.ending = false;
+    this.complete();
   }
 
   /** Warnings and judgements alternate; Sight passes between them, on its own timer. */
@@ -481,7 +602,8 @@ class ApmekenPuzzleRoom extends Raid.Room {
       player.sendMessage("The fumes from this hole have already been neutralised.");
     } else {
       player.sendMessage(`<col=${COLOUR.FIXED}>You neutralise the fumes coming from the hole.`);
-      Shared.sound(player, SOUND.NEUTRALISED);
+      // Live confirms a pour with 6577 a tick later, 30 client cycles on (234/03280's room, tick 183).
+      Shared.sound(player, SOUND.NEUTRALISED, NEUTRALISED_DELAY);
       this.done[index] = true;
     }
   }
@@ -516,7 +638,7 @@ class ApmekenPuzzleRoom extends Raid.Room {
     if (this.wave >= table.waves.length) {
       if (this.baboons.size === 0 && !this.ending) {
         this.ending = true;
-        this.later(END_DELAY, () => this.complete());
+        this.endingAt = now;
       }
       return;
     }
@@ -535,14 +657,24 @@ class ApmekenPuzzleRoom extends Raid.Room {
     ids.forEach((id, index) => {
       const spawnIndex = order[index % order.length];
       const npcId = id === -1 ? Shared.randomOf(table.special) : id;
-      const baboon = this.spawnBaboon(npcId, { ...SPAWNS[spawnIndex], z: 0 }, spawnIndex < 3 ? 6 : 1);
+      // Live faces a spawn one of eight ways, varying on the same tile from wave to wave (34 adds, 8 angles):
+      // the fixed north/south pair by row was ours alone.
+      const baboon = this.spawnBaboon(npcId, { ...SPAWNS[spawnIndex], z: 0 }, this.spawnFace());
       if (!baboon) return;
       baboon.__toaBaboon = { kind: kindOf(npcId), thrallCap: Shared.random(THRALLS_AT_ONCE[0], THRALLS_AT_ONCE[1]), blastTicks: 0 };
       if (baboon.__toaBaboon.kind === "cursed") baboon.__toaScripted = true;
+      // Outside entity collision: live's volatile steps onto standing NPCs on its way in (3 rooms, 15 shared
+      // tiles), and being stopped by one is what stalled it here.
+      if (baboon.__toaBaboon.kind === "volatile") baboon.setFlag(Shared.core().NPC.WALK_THROUGH_ENTITIES_FLAG);
       this.baboons.add(baboon);
       this.engage(baboon);
     });
     this.wave++;
+  }
+
+  /** One of the eight directions per spawn, drawn for each baboon rather than picked by its row. */
+  spawnFace() {
+    return Shared.random(0, 7);
   }
 
   /** Baboons' hitpoints don't scale; the raid's accuracy and defence do. */
@@ -558,8 +690,14 @@ class ApmekenPuzzleRoom extends Raid.Room {
     if (target) baboon.getCombat().attack(target);
   }
 
+  /**
+   * The corpse the room's completion waits on is a baboon's: a shaman's thralls are hooked here too, and a
+   * thrall dying after the last baboon would otherwise be the one `tickEnding` watched - which is the
+   * two-ticks-early completion R11 exists to remove.
+   */
   baboonDied(baboon) {
     this.baboons.delete(baboon);
+    if (baboon.__toaBaboon?.kind !== "thrall") this.lastDown = baboon;
   }
 
   /** Volatile baboons blow up; cursed ones wander leaving venom; the rest find someone to fight. */
@@ -567,18 +705,55 @@ class ApmekenPuzzleRoom extends Raid.Room {
     for (const baboon of [...this.baboons]) {
       const state = baboon.__toaBaboon;
       if (baboon.getHitpoints() <= 0 || baboon.isRegistered?.() === false) continue;
-      if (state.kind !== "cursed" && !baboon.getCombat().getTarget?.() && state.blastTicks === 0) this.engage(baboon);
-      if (state.blastTicks > 0 && --state.blastTicks === 0) this.blast(baboon, players);
+      if (state.blastTicks > 0) {
+        // The blast lands two ticks after the animation, which is armed below on the tick before this one.
+        if (--state.blastTicks === 0) this.blast(baboon, players);
+      } else if (state.kind === "volatile" && this.withinReach(baboon, players)) {
+        this.startBlast(baboon);
+      } else if (state.kind !== "cursed" && !baboon.getCombat().getTarget?.()) {
+        this.engage(baboon);
+      }
       if (state.kind === "cursed") this.wander(baboon);
     }
   }
 
-  /** Hurts anyone within a tile and kills any baboon there, whatever its health. */
+  /** Whether a volatile is one tile from a player: live explodes on that, not on a fuse. */
+  withinReach(baboon, players) {
+    const location = baboon.getLocation();
+    return players.some((player) => player.getLocation().getDistance(location) <= BLAST_REACH);
+  }
+
+  /**
+   * The blast starts: the animation now, the explosion two ticks later. Live's 6-20 ticks from spawn are how
+   * long the walk took (234/03280, 234/00844, 235/03429), so the trigger is the volatile being one tile from
+   * a player, and a volatile that cannot get there never explodes late.
+   */
+  startBlast(baboon) {
+    const { Animation } = Shared.core();
+    const state = baboon.__toaBaboon;
+    if (state.blastTicks > 0) return;
+    baboon.getCombat().reset();
+    baboon.setUntargetable(true);
+    baboon.getMovementQueue().setBlockMovement(true);
+    baboon.performAnimation(new Animation(ANIMATION.EXPLODE));
+    state.blastTicks = BLAST_TICKS;
+  }
+
+  /**
+   * Hurts anyone within a tile and kills any baboon there, whatever its health. The 2249 is drawn on a
+   * temporary 3x3 NPC one tile south-west of the volatile (its model's anchor), the fire goes on the
+   * volatile's own tile, and the sound is an area sound five cycles late (234/03280 tick 1141).
+   */
   blast(baboon, players) {
     const location = baboon.getLocation();
+    const host = this.spawn(EXPLOSION_NPC, { x: location.getX() - 1, y: location.getY() - 1, z: location.getZ() }, { points: 0, scale: false });
+    if (host) {
+      host.__toaScripted = true;
+      host.performGraphic(Shared.gfx(GRAPHIC.EXPLODE_BODY));
+      this.later(EXPLOSION_TICKS, () => this.despawn(host));
+    }
     this.graphic(GRAPHIC.EXPLODE_FIRE, location);
-    this.graphic(GRAPHIC.EXPLODE_BODY, location);
-    this.areaSound(SOUND.EXPLODE, location, SOUND_RADIUS.EXPLODE);
+    Shared.areaSound(this, SOUND.EXPLODE, location, { range: SOUND_RADIUS.EXPLODE, delay: BLAST_SOUND_DELAY });
     for (const player of players) {
       if (player.getLocation().getDistance(location) > BLAST_RADIUS) continue;
       this.hurt(player, Shared.random(BLAST_DAMAGE[0], BLAST_DAMAGE[1]));
@@ -608,18 +783,12 @@ class ApmekenPuzzleRoom extends Raid.Room {
     const tile = { x: location.getX(), y: location.getY(), z: 0 };
     this.pools.set(tileKey, tile);
     this.setObject(VENOM_POOL, tile, 10, Shared.random(0, 3));
-    this.areaSound(SOUND.POOL, location, SOUND_RADIUS.POOL);
+    Shared.areaSound(this, SOUND.POOL, location, { range: SOUND_RADIUS.POOL });
     this.later(VENOM_POOL_TICKS, () => {
       if (this.pools.get(tileKey) !== tile) return;
       this.pools.delete(tileKey);
       this.setObject(-1, tile, 10);
     });
-  }
-
-  areaSound(id, location, radius) {
-    for (const player of this.roomPlayers()) {
-      if (player.getLocation().getDistance(location) <= radius) Shared.sound(player, id);
-    }
   }
 
   freeTileAround(location) {
@@ -645,8 +814,10 @@ class ApmekenPuzzleRoom extends Raid.Room {
     thrall.setMaxHitpoints(hitpoints);
     thrall.setHitpoints(hitpoints);
     thrall.__toaBaboon = { kind: "thrall", shaman, blastTicks: 0 };
+    // Live's thralls stack on each other (234/03280 ticks 227-232: two on one tile for 6 ticks).
+    thrall.setFlag(Shared.core().NPC.WALK_THROUGH_ENTITIES_FLAG);
     thrall.performGraphic(Shared.gfx(GRAPHIC.THRALL));
-    this.areaSound(SOUND.THRALL_BORN, tile, SOUND_RADIUS.THRALL);
+    Shared.areaSound(this, SOUND.THRALL_BORN, tile, { range: SOUND_RADIUS.THRALL });
     this.baboons.add(thrall);
     if (target) thrall.getCombat().attack(target);
   }
@@ -657,21 +828,16 @@ class ApmekenPuzzleRoom extends Raid.Room {
 
   /** One baboon swing, by kind. Returns the hits for the combat engine. */
   baboonAttack(npc, target, method) {
-    const { Animation, Skill } = Shared.core();
+    const { Animation, Skill, NpcIdentifiers } = Shared.core();
     const state = npc.__toaBaboon;
     const base = npc.getDefinition()?.getMaxHit?.() ?? 4;
     if (state.kind === "volatile") {
-      if (state.blastTicks > 0) return [];
-      npc.getCombat().reset();
-      npc.setUntargetable(true);
-      npc.getMovementQueue().setBlockMovement(true);
-      npc.performAnimation(new Animation(ANIMATION.EXPLODE));
-      state.blastTicks = BLAST_TICKS;
+      this.startBlast(npc);
       return [];
     }
     if (state.kind === "shaman" && !npc.isPoisoned?.() && !npc.isVenomed?.() && this.thrallsOf(npc) < state.thrallCap) {
       npc.performAnimation(new Animation(ANIMATION.SUMMON));
-      this.areaSound(SOUND.THRALL_SUMMON, npc.getLocation(), SOUND_RADIUS.THRALL);
+      Shared.areaSound(this, SOUND.THRALL_SUMMON, npc.getLocation(), { range: SOUND_RADIUS.SUMMON });
       this.later(1, () => {
         if (npc.getHitpoints() > 0 && this.baboons.has(npc)) this.summonThrall(npc, target);
       });
@@ -683,16 +849,32 @@ class ApmekenPuzzleRoom extends Raid.Room {
       if (state.kind === "thrall" && hit.isAccurate()) target.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, THRALL_DRAIN, 0);
       return [hit];
     }
+    // Live's baboon attacks fly at the tile the player stood on and lock on to nothing (19 sends in
+    // 234/03280): the entity form here curved onto wherever they walked afterwards.
+    const aimed = target.getLocation();
     if (state.kind === "ranged") {
       npc.performAnimation(new Animation(ANIMATION.RANGED));
-      const ticks = Shared.tileProjectile(this.area, npc, target, PROJECTILE.RANGED, { delay: 67, duration: 20, perTile: 4, startHeight: 17, endHeight: 36, angle: 14 });
+      const second = npc.getId?.() === NpcIdentifiers.BABOON_THROWER_2;
+      const options = { delay: RANGED_DELAY, duration: RANGED_DURATION, perTile: RANGED_PER_TILE, startHeight: 17, endHeight: 36, angle: 14, progress: 32 };
+      const ticks = Shared.tileProjectile(this.area, npc, aimed, second ? PROJECTILE.RANGED_2 : PROJECTILE.RANGED, options);
       return [this.styledHit(npc, target, method, "ranged", base, ticks)];
     }
     npc.performAnimation(new Animation(ANIMATION.MAGIC));
-    const ticks = Shared.tileProjectile(this.area, npc, target, PROJECTILE.MAGIC, { delay: 30, duration: 20, perTile: 4, startHeight: 20, endHeight: 34 });
+    const options = { delay: MAGIC_DELAY, duration: MAGIC_DURATION, perTile: MAGIC_PER_TILE, startHeight: 20, endHeight: 34, angle: 15, progress: 50 };
+    const ticks = Shared.tileProjectile(this.area, npc, aimed, PROJECTILE.MAGIC, options);
     const hit = this.styledHit(npc, target, method, "magic", base, ticks);
+    this.magicImpact(npc, target, hit, aimed);
     if (state.kind === "shaman") target.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, hit.getTotalDamage(), 0);
     return [hit];
+  }
+
+  /**
+   * A magic attack that lands sounds at the victim's tile, and a splash sounds 227 there, both range 4 and
+   * delayed by the flight still to come (234/03280, 5 of each on the landing ticks).
+   */
+  magicImpact(npc, target, hit, tile) {
+    const flight = MAGIC_DELAY + MAGIC_DURATION + npc.getLocation().getDistance(tile) * MAGIC_PER_TILE;
+    Shared.areaSound(this, hit.isAccurate() ? SOUND.MAGIC_HIT : SOUND.MAGIC_SPLASH, tile, { range: SOUND_RADIUS.IMPACT, delay: flight });
   }
 
   graphic(id, tile, options = {}) {

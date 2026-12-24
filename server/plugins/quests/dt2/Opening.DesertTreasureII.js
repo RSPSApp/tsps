@@ -18,7 +18,9 @@
  *
  * Not played: the vault's walk-in camera beyond its first shot.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -52,7 +54,7 @@ const BANIKAN_DEPARTS_TICKS = 3;
 const GUARDIAN = {
   shield: 12337, body: 12336, shieldMax: 100, bodyMax: 200,
   regenAfterTicks: 6, regenPerTick: 5, returnHp: 5,
-  attackTicks: 5, rockEvery: 5,
+  attackTicks: 5, meleeMax: 12, rockEvery: 5,
   meleeAnim: 10402, rockAnim: 10403, deathSound: 4985,
   rockSpot: 2529, rockSpotDelay: 20, rockSound: 4459, rockSoundDelay: 155, rockShake: 1678,
   rockLandTicks: 2, rockHitTicks: 3,
@@ -191,7 +193,7 @@ module.exports = function createOpening(api, ctx) {
     p.getMovementQueue?.().reset?.();
     p.performAnimation(new api.core.Animation(WINCH_ANIM));
     if (stage(p) === S.DIG) setStep(p, 14);
-    later(p, 1, () => p.moveTo(new api.core.Location(...WINCH_LANDING)));
+    later(p, 1, () => died(p) || p.moveTo(new api.core.Location(...WINCH_LANDING)));
   }
 
   /**
@@ -280,6 +282,9 @@ module.exports = function createOpening(api, ctx) {
     guardian.setFlag?.("combat:unfreezable");
     guardian.setMaxHitpoints?.(GUARDIAN.shieldMax);
     guardian.setHitpoints?.(GUARDIAN.shieldMax);
+    // rsprox 1703 (revision 226) [1035-1203]: x1.00 combat and Hitpoints XP in both forms, through
+    // every swap, where the formula on the body's 200 hitpoints gives 2.5%.
+    guardian.setCombatXpMultiplier?.(1);
     const cycle = api.core.World.getProcessCycle?.() ?? 0;
     guardian.__dt2Guardian = {
       shielded: true, bodyHp: GUARDIAN.bodyMax, lastDamage: cycle, nextAttack: cycle + GUARDIAN.attackTicks,
@@ -307,7 +312,12 @@ module.exports = function createOpening(api, ctx) {
       hit.updateTotalDamage();
       return;
     }
-    if (hit.getTotalDamage() <= 0) return;
+    // rsprox 1703 [1164-1190]: melee misses (0 hitsplats at 1174, 1179 and 1184) hold the shield off, which comes
+    // back six ticks after the last of them; a splashed spell ([1108], back at 1110) does not.
+    if (hit.getTotalDamage() <= 0) {
+      if (type === api.core.CombatType.MELEE) state.lastDamage = api.core.World.getProcessCycle();
+      return;
+    }
     state.lastDamage = api.core.World.getProcessCycle();
     if (!state.shielded || hit.getTotalDamage() < npc.getHitpoints()) return;
     for (const damage of hit.getHits()) damage.setDamage(0);
@@ -331,7 +341,7 @@ module.exports = function createOpening(api, ctx) {
     const here = player.getLocation();
     for (const rock of state.rocks.filter(rock => rock.due <= cycle)) {
       if (here.getX() === rock.x && here.getY() === rock.y) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(15 + Math.floor(Math.random() * 11), api.core.HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(15 + Math.floor(Math.random() * 11), api.core.HitMask.RED).markAttack()]);
       }
     }
     state.rocks = state.rocks.filter(rock => rock.due > cycle);
@@ -376,15 +386,18 @@ module.exports = function createOpening(api, ctx) {
           }
         }
         sender.sendAreaSound?.(GUARDIAN.rockSound, centre.x, centre.y, centre.z, 1, GUARDIAN.rockSoundDelay, 3);
-        for (const slot of [0, 1, 2]) sender.sendCameraShake?.(slot, 5, 0, 0);
+        for (const slot of [0, 1, 2]) CameraShake.send(sender, "combat", slot, 5, 0, 0);
         sender.sendSoundEffect(GUARDIAN.rockShake, 5, 0, 255);
       });
     } else {
       boss.performAnimation(new api.core.Animation(GUARDIAN.meleeAnim));
-      if (!protectedFromMelee(player)) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(Math.floor(Math.random() * 13), api.core.HitMask.RED)]);
-      }
     }
+    // rsprox 1703 [1038-1204]: every attack, the rocks' too, is a blow that rolls to hit (five of the 33 got through),
+    // up to 12.
+    if (protectedFromMelee(player)) return;
+    const accurate = api.core.AccuracyFormulasDpsCalc.rollAccuracy(boss, player, api.core.CombatType.MELEE);
+    const damage = accurate ? Math.floor(Math.random() * (GUARDIAN.meleeMax + 1)) : 0;
+    player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, damage ? api.core.HitMask.RED : api.core.HitMask.BLUE).markAttack()]);
   }
 
   /**

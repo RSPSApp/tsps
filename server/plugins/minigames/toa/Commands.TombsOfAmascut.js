@@ -70,7 +70,7 @@ function skipToWardens({ player }) {
     return true;
   }
   for (const path of Shared.PATHS) raid.completePath(path.key);
-  if (raid.startCycle === 0) raid.startCycle = Shared.cycle();
+  raid.startTimer({ announce: false });
   const nexus = raid.buildRoom("MAIN_HALL");
   for (const member of nexus.roomPlayers()) nexus.onPlayerArrive(member);
   raid.refreshHudStates();
@@ -137,7 +137,7 @@ function skipToReward({ player, parts }) {
   }
   raid.forcedLoot = forced ?? null;
   for (const path of Shared.PATHS) raid.completePath(path.key);
-  if (raid.startCycle === 0) raid.startCycle = Shared.cycle();
+  raid.startTimer({ announce: false });
   raid.setCompletion();
   if (level !== null) raid.completedRaidLevel = level;
   for (const member of raid.players) {

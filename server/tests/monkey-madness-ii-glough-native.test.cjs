@@ -146,7 +146,7 @@ function actor(t) {
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS, core.Skill.PRAYER]) {
     p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   }
-  quest.setStage(p, 155);
+  quest.setStage(p, 145);
   p.moveTo(new core.Location(...RETURN));
   const f = { p, c, boss: null, scene: null, playerDamage: 25, bossDamage: 0,
     positions: [], swings: [], received: [], deaths: [], bossReceived: [],
@@ -210,13 +210,16 @@ async function beginFight(f) {
   assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId(), 4151, 'ordinary wield producer');
   // The preceding gorilla kills are supplied producer setup, not gorilla combat
   // proof. The actual quest hook and actual mutagen/retreat transcript run.
-  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1);
-  f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 1);
-  for (const id of [7150, 7144]) {
-    const npc = PM.spawnNpc({ id, x: 2130, y: 5646, z: 0, owner: f.p, ownerOnly: true, wanderRadius: 0 });
-    assert.ok(npc?.isRegistered());
-    PM.emitNpcDeath({ killer: f.p, npc, npcId: id, location: { x: 2130, y: 5646, z: 0 }, remains: null });
-    PM.removeNpc(npc);
+  // The two tortured gorillas and the two demonic ones that drop in, beaten in the player's own copy of the cave.
+  await enterCave(f);
+  for (let round = 0; round < 2; round++) {
+    for (const kind of [[7150, 7151], [7144, 7145]]) {
+      const npc = [...core.World.getNpcs()].find(n => n?.getOwner?.() === f.p && kind.includes(n.getId()) && n.getPrivateArea() === f.p.getPrivateArea()
+        && !f.p.getPrivateArea().outside?.includes(n));
+      assert.ok(npc, `the copy has its ${kind[0]} gorilla`);
+      PM.emitNpcDeath({ killer: f.p, npc, npcId: npc.getId(), location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: 0 }, remains: null });
+      PM.removeNpc(npc);
+    }
   }
   assert.equal(quest.getStage(f.p), STAGE);
   await drain(f);
@@ -314,6 +317,8 @@ async function prayer(f, child, id) {
 }
 
 async function reachFinal(f) {
+  // He cannot be attacked between rooms, so the second room is fought from its own arrival.
+  await reachSecond(f);
   adjacent(f); await attack(f);
   until(() => f.boss.getHitpoints() <= 280, 400, 'ordinary attacks cross the second threshold on a living registered boss');
   assert.ok(f.boss.isRegistered() && f.boss.getHitpoints() > 0);
@@ -406,7 +411,16 @@ test('Glough first hallway permits actual Wind Strike damage and rune consumptio
   const costs = spell.itemsRequired(f.p).map(rune => ({ id: rune.getId(), amount: rune.getAmount() }));
   assert.ok(costs.length > 0);
   for (const rune of costs) f.p.getInventory().adds(rune.id, rune.amount * 10);
-  const hallway = f.scene.sourceTile(2109, 5677);
+  // A hallway tile east of the entry with a clear line to his recorded first-room tile.
+  const home = f.p.getLocation().clone();
+  const hallway = [[2109, 5677], [2109, 5676], [2108, 5676], [2108, 5677], [2110, 5676], [2110, 5677]]
+    .map(([x, y]) => f.scene.sourceTile(x, y)).find(at => {
+      if (core.RegionManager.blocked(at, f.scene)) return false;
+      f.p.moveTo(at); settle(f);
+      return core.RegionManager.canProjectileAttackTarget(f.p, f.boss);
+    });
+  assert.ok(hallway, 'the copied hallway has a tile with a line to him');
+  f.p.moveTo(home); settle(f);
   await input(f, { type: 'move', worldX: hallway.getX(), worldY: hallway.getY(), modifierFlags: 0, run: false });
   until(() => f.p.getLocation().equals(hallway), 12, 'ordinary walk reaches the hallway casting tile');
   assert.equal(f.boss.getHitpoints(), 575);
@@ -465,7 +479,7 @@ test('control: unrelated and foreign Glough death cannot advance the supplied pa
   const npc = PM.spawnNpc({ id: GLOUGH, x: 2075, y: 5677, z: 0, owner: other.p, ownerOnly: true, wanderRadius: 0 });
   PM.emitNpcDeath({ killer: f.p, npc, npcId: GLOUGH });
   assert.equal(quest.getStage(f.p), STAGE);
-  assert.equal(quest.getStage(other.p), 155);
+  assert.equal(quest.getStage(other.p), 145);
   PM.removeNpc(npc);
 });
 
@@ -520,9 +534,9 @@ test('Glough actual phase-two ranged impact honors the bounded protected ceiling
     f.boss.getCombat().reset();
     const ranged = f.swings.slice(swings).filter(hit => hit.type === core.CombatType.RANGED);
     assert.ok(ranged.length > 0, 'actual phase-two provider rolled ranged');
-    assert.equal(ranged[0].damage, 42, 'raw42 is the disclosed inferred policy, not a claimed retail measurement');
+    assert.equal(ranged[0].damage, 42, 'room two uses twice the protected ceiling');
     assert.equal(f.received.slice(from).find(hit => hit.source === f.boss && hit.lost > 0).lost, 21,
-      'matching protection applies approximate half once, not full NPC immunity or double reduction');
+      'matching protection halves it once, not full NPC immunity or double reduction');
     tick(8); f.p.setHitpoints(99);
     await prayer(f, 21, core.PrayerHandler.PROTECT_FROM_MAGIC);
     assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler.PROTECT_FROM_MISSILES), false);
@@ -628,28 +642,138 @@ test('Glough owner death during the actual final delayed boss-death boundary ref
 });
 
 
-test('Glough real recoil health loss arms adjacent magic while zero-loss swings do not, and actual pull obeys the copied scene movement line', async t => {
+/** Records the animations both sides play, with the cycle, while `body` runs. */
+async function watchAnimations(f, body) {
+  const seen = [];
+  const wrap = (who, mob) => {
+    const original = mob.performAnimation;
+    mob.performAnimation = function(animation) {
+      seen.push({ who, id: animation?.getId?.(), delay: animation?.getDelay?.(), cycle: core.World.getProcessCycle() });
+      return original.apply(this, arguments);
+    };
+    return () => { mob.performAnimation = original; };
+  };
+  const undo = [wrap('boss', f.boss), wrap('player', f.p)];
+  try { await body(seen); } finally { undo.forEach(restore => restore()); }
+}
+function gap(f) {
+  const b = f.boss.getLocation(), s = f.boss.getSize(), p = f.p.getLocation();
+  return Math.max(0, b.getX() - p.getX(), p.getX() - (b.getX() + s - 1), b.getY() - p.getY(), p.getY() - (b.getY() + s - 1));
+}
+function bossHitAfter(f, from) {
+  return f.received.slice(from).find(hit => hit.source === f.boss);
+}
+
+test('Glough room-one melee lands a tick after his swing and knocks the player down; the stamp lands two ticks after it', async t => {
+  const f = actor(t); await beginFight(f);
+  f.playerDamage = 0; f.bossDamage = 10;
+  adjacent(f); f.p.getCombat().reset();
+  await watchAnimations(f, async seen => {
+    const from = f.received.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => bossHitAfter(f, from), 12, 'room-one melee reaches the player');
+    const swing = seen.find(a => a.who === 'boss' && a.id === 4666);
+    assert.ok(swing, 'his melee animation (4666) plays');
+    assert.equal(bossHitAfter(f, from).cycle, swing.cycle + 1, 'the melee hit lands the tick after the swing');
+    assert.ok(seen.some(a => a.who === 'player' && a.id === 7210 && a.cycle === swing.cycle + 1), 'the player is knocked down (7210) as it lands');
+    assert.ok(!seen.some(a => a.who === 'boss' && [7183, 7176].includes(a.id)), 'room one is melee only');
+  });
+  f.boss.getCombat().reset(); f.bossDamage = 0; f.playerDamage = 25;
+  await reachSecond(f);
+  f.playerDamage = 0;
+  f.bossDamage = 10; f.boss.getCombat().reset(); tick(8);
+  standAtRange(f, 3); f.p.getCombat().reset();
+  await watchAnimations(f, async seen => {
+    const from = f.received.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => bossHitAfter(f, from), 14, 'the room-two stamp reaches the player');
+    const stamp = seen.find(a => a.who === 'boss' && a.id === 7183);
+    assert.ok(stamp, 'away from him in room two he stamps (7183)');
+    assert.equal(bossHitAfter(f, from).cycle, stamp.cycle + 2, 'the stamp lands two ticks after it');
+    assert.ok(seen.some(a => a.who === 'player' && a.id === 7212 && a.cycle === stamp.cycle + 1),
+      'the rocks reach the player (7212) the tick after the stamp');
+  });
+  f.boss.getCombat().reset();
+});
+
+test('Glough final-room melee can hit 66 and knock the player out of reach', async t => {
   const f = actor(t); await beginFight(f); await reachFinal(f);
-  f.playerDamage = 0; f.bossDamage = 0;
-  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(8);
+  f.playerDamage = 0; f.bossDamage = undefined;
+  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+  standAtRange(f, 1); f.p.getCombat().reset(); f.p.setHitpoints(99);
   const oldRandom = Math.random;
   try {
+    await watchAnimations(f, async seen => {
+      // Pick melee, then roll maximum damage once the swing has started.
+      Math.random = () => seen.some(a => a.who === 'boss' && a.id === 4666) ? 0.999999 : 0;
+      const from = f.received.length;
+      f.boss.getCombat().attack(f.p);
+      until(() => bossHitAfter(f, from), 12, 'the melee hit lands');
+      assert.equal(bossHitAfter(f, from).lost, 66);
+      assert.equal(gap(f), 2, 'the hit knocks the player just out of reach');
+    });
+  } finally { Math.random = oldRandom; }
+});
+
+test('Glough final-room spell throws the player away after melee, pulls them in after ranged, and holds them until it lands', async t => {
+  const f = actor(t); await beginFight(f); await reachFinal(f);
+  f.playerDamage = 0; f.bossDamage = 10;
+  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+  const oldRandom = Math.random;
+  try {
+    // The highest roll picks the spell from range: stamp 1, spell 2.
     Math.random = () => 0.999999;
+    // The whip hits that brought him here were melee: the spell throws the player away.
     standAtRange(f, 3); f.p.getCombat().reset();
-    const from = f.p.getLocation().clone(), swingStart = f.swings.length;
-    f.boss.getCombat().attack(f.p);
-    until(() => !f.p.getLocation().equals(from), 18, 'ordinary final magic pulls owner to boss perimeter');
-    assert.equal(f.swings.slice(swingStart)[0].type, core.CombatType.MAGIC);
-    const landing = f.p.getLocation().clone();
-    assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
-    assert.equal(core.RegionManager.canMovestart(from, landing, 1, 1, f.scene), true,
-      'actual selected pull has a full canonical walking line, not merely projectile LOS');
-    assert.equal((f.scene.getClip(landing) & 0x200100), 0);
+    await watchAnimations(f, async seen => {
+      const from = f.received.length, start = f.p.getLocation().clone();
+      f.boss.getCombat().attack(f.p);
+      until(() => seen.some(a => a.who === 'boss' && a.id === 7176), 12, 'he casts his spell (7176)');
+      const cast = seen.find(a => a.who === 'boss' && a.id === 7176).cycle;
+      assert.equal(require('../plugins/skills/agility/ObstacleRunner.Agility').isBusy(f.p), true, 'the player is held while it plays');
+      until(() => bossHitAfter(f, from), 10, 'the spell reaches the player');
+      assert.equal(bossHitAfter(f, from).cycle, cast + 5, 'the spell lands on the fifth tick');
+      // Recorded from 1 and 2 tiles away: landing 6 from him. Walls stop it short.
+      assert.ok(gap(f) > 3 && gap(f) <= 6, `thrown away from him, to at most 6 tiles (gap ${gap(f)})`);
+      assert.equal(core.RegionManager.canMovestart(start, f.p.getLocation(), 1, 1, f.scene), true, 'thrown along a clear line');
+      assert.ok(seen.some(a => a.who === 'player' && a.id === 7208 && a.cycle === cast), 'the player is lifted (7208)');
+      assert.ok(seen.some(a => a.who === 'player' && a.id === 785 && a.cycle === cast + 3), 'and lands (785) three ticks later');
+    });
+    f.boss.getCombat().reset(); tick(10);
+    // Seven hits that aren't melee (Wind Strikes, zero damage included) turn it into a pull.
+    f.p.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+    const strike = core.CacheDefinitions.getSpellByName('Wind Strike');
+    for (const rune of CombatSpells.getCombatSpellByName('Wind Strike').itemsRequired(f.p)) {
+      f.p.getInventory().adds(rune.getId(), rune.getAmount() * 20);
+    }
+    // Meanwhile the lowest roll has him stamp, which doesn't hold the player.
+    f.bossDamage = 0; f.playerDamage = 1; Math.random = () => 0;
+    const castsFrom = f.bossReceived.length;
+    for (let tries = 0; tries < 30 && f.bossReceived.length - castsFrom < 7; tries++) {
+      if (gap(f) > 8) standAtRange(f, 3);
+      const before = f.bossReceived.length;
+      await input(f, { type: 'spell_on_npc', targetIndex: f.boss.getIndex(),
+        spellWidget: strike.widgetId, spellChild: -1, spellItemId: strike.itemId });
+      for (let i = 0; i < 10 && f.bossReceived.length === before; i++) tick();
+    }
+    assert.ok(f.bossReceived.length - castsFrom >= 7, 'seven ordinary Wind Strikes reach him');
+    f.playerDamage = 0; Math.random = () => 0.999999;
+    f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+    f.bossDamage = 10; standAtRange(f, 6); f.p.getCombat().reset();
+    await watchAnimations(f, async seen => {
+      const from = f.received.length;
+      f.boss.getCombat().attack(f.p);
+      until(() => bossHitAfter(f, from), 16, 'the pulling spell reaches the player');
+      assert.ok(seen.some(a => a.who === 'boss' && a.id === 7176));
+      assert.equal(gap(f), 1, 'from 6 tiles away the pull brings the player beside him');
+      assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
+    });
+    f.bossDamage = 0;
     f.boss.getCombat().reset(); tick(8); adjacent(f);
     const zeroFrom = f.bossReceived.length, zeroSwings = f.swings.length;
     f.boss.getCombat().attack(f.p);
-    until(() => f.swings.length > zeroSwings, 16, 'ordinary adjacent provider chooses after zero-health-loss magic');
-    assert.equal(f.swings[zeroSwings].type, core.CombatType.MELEE,
+    until(() => f.swings.length > zeroSwings, 16, 'adjacent attack after a pull without new boss damage');
+    assert.equal(f.swings[zeroSwings].type, core.CombatType.RANGED,
       'zero-loss prior impacts cannot arm repeated adjacent magic');
     assert.equal(f.bossReceived.slice(zeroFrom).some(hit => hit.lost > 0), false);
     f.boss.getCombat().reset(); tick(8);
@@ -664,55 +788,102 @@ test('Glough real recoil health loss arms adjacent magic while zero-loss swings 
       20, 'actual equipped recoil producer reaches boss health through direct HitDamage');
     const recoil = f.bossReceived.slice(recoilFrom).find(hit => hit.origin === 'recoil' && hit.lost > 0);
     assert.equal(recoil.lost, 2, 'ordinary ten damage produces actual ten-percent-plus-one recoil');
-    // Re-establish adjacency after the actual knockback, before the next six-
-    // tick attack. Thus the next magic cannot be explained by distance alone.
+    // Keep the player adjacent so distance alone cannot explain the next spell.
     f.bossDamage = 0; f.p.getCombat().reset(); adjacent(f);
     const armedSwings = f.swings.length;
     assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
     until(() => f.swings.length > armedSwings, 16, 'real recoil HP loss arms the adjacent final magic choice');
     assert.equal(f.swings[armedSwings].type, core.CombatType.MAGIC);
+    f.boss.getCombat().reset();
   } finally { Math.random = oldRandom; }
 });
 
-test('Glough ordinary staggered claw lethality conserves the deferred carrier through both retreats and only final engine death credits', async t => {
+test('Glough keeps his target through a spell that moves the player: his next attack comes 6 ticks after the cast', async t => {
+  const f = actor(t); await beginFight(f); await reachFinal(f);
+  f.playerDamage = 0; f.bossDamage = 1;
+  const oldRandom = Math.random;
+  try {
+    for (const range of [1, 3]) {
+      f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+      Math.random = () => 0;
+      standAtRange(f, range); f.p.getCombat().reset(); tick(2);
+      // The highest roll picks the spell, beside him (melee 1, stamp 2, spell 1) and from range (stamp 1, spell 2).
+      Math.random = () => 0.999999;
+      await watchAnimations(f, async seen => {
+        const start = f.p.getLocation().clone();
+        f.boss.getCombat().attack(f.p);
+        until(() => seen.some(a => a.who === 'boss' && a.id === 7176), 12, `from ${range} tiles he casts his spell (7176)`);
+        const cast = seen.find(a => a.who === 'boss' && a.id === 7176).cycle;
+        // The lowest roll afterwards: a stamp from wherever the spell left the player.
+        Math.random = () => 0;
+        tick(22);
+        assert.ok(!f.p.getLocation().equals(start), `from ${range} tiles the spell moves the player`);
+        const next = seen.find(a => a.who === 'boss' && a.cycle > cast + 5 && [4666, 7183, 7176].includes(a.id));
+        assert.ok(next, `from ${range} tiles he attacks again after the spell`);
+        assert.equal(next.cycle - cast, 6, `from ${range} tiles his next attack is 6 ticks after the cast`);
+      });
+    }
+    f.boss.getCombat().reset();
+  } finally { Math.random = oldRandom; }
+});
+
+test('Glough the right protection prayer halves his room-one melee', async t => {
+  const f = actor(t); await beginFight(f);
+  f.playerDamage = 0; f.bossDamage = undefined;
+  const oldRandom = Math.random;
+  try {
+    Math.random = () => 0.999999;
+    await prayer(f, 23, core.PrayerHandler.PROTECT_FROM_MELEE);
+    adjacent(f); f.p.getCombat().reset();
+    const from = f.received.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => bossHitAfter(f, from)?.lost > 0, 14, 'his melee reaches the player through the prayer');
+    const melee = f.swings.filter(hit => hit.type === core.CombatType.MELEE).pop();
+    assert.equal(bossHitAfter(f, from).lost, Math.floor(melee.damage / 2), 'Protect from Melee halves his melee, it does not block it');
+    f.boss.getCombat().reset();
+  } finally { Math.random = oldRandom; }
+});
+
+test('Glough a staggered special that crosses a threshold cannot hurt him further while he moves to the next room', async t => {
   const f = actor(t); await beginFight(f);
   const claws = core.ItemIdentifiers.DRAGON_CLAWS;
   f.p.getInventory().adds(claws, 1);
   await input(f, { type: 'inventory_action', widgetId: 3214, itemId: claws,
     slot: f.p.getInventory().getSlotForItemId(claws), option: 'Wield', optionIndex: 2 }, 4);
   assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), claws);
-  // The claw branch rolls one base damage then distributes it into four
-  // splats, bypassing the ordinary per-splat roll observer. Supply that base
-  // via the existing canonical roll events, not by constructing a victory hit.
-  f.specialBaseDamage = 300;
+  // The claw branch rolls one base damage and spreads it over four splats on
+  // staggered cycles; the later ones are hits already on their way.
+  f.specialBaseDamage = 200;
   adjacent(f);
   await input(f, { type: 'widget_action', groupId: 593, childId: 57, widgetId: (593 << 16) | 57, buttonNum: 1 });
   await attack(f);
-  until(() => f.bossDeathBoundaries.some(boundary => boundary.prevented) && f.boss.getHitpoints() === 1,
-    30, 'actual staggered special reaches early lethal interception during a retreat');
+  until(() => f.boss.isScriptedMovement(), 30, 'the first splats cross the threshold and he starts to move');
   f.p.getCombat().reset(); f.specialBaseDamage = undefined;
-  assert.equal(f.p.getSpecialPercentage(), 50, 'ordinary special widget consumed the real claw energy cost');
-  assert.equal(quest.getStage(f.p), STAGE, 'early lethal is not final-room credit');
-  assert.ok(new Set(f.bossReceived.filter(hit => hit.lost > 0).map(hit => hit.cycle)).size >= 2,
-    'real special dealt health loss on staggered engine cycles');
-  assert.equal(f.bossReceived.reduce((sum, hit) => sum + hit.lost, 0), 575,
-    'lethal ordinary hit spent the original 575 health, not discarded damage');
+  const hpAtRetreat = f.boss.getHitpoints();
+  assert.ok(hpAtRetreat <= 425 && hpAtRetreat >= 375, `the special alone took ${575 - hpAtRetreat}`);
   const direct = new core.HitDamage(7, core.HitMask.GREEN).setSource(f.p);
-  // Supplied later queued status boundary control. It bypasses PendingHit just
-  // as recoil/status/split splats do; the live engine owns HP application.
   f.boss.getCombat().getHitQueue().addPendingDamage([direct]);
   tick();
-  assert.equal(direct.getDamage(), 0); assert.equal(direct.getHealthLost(), 0);
-  assert.equal(f.boss.getHitpoints(), 1, 'temporary movement carrier is not fresh damage or XP');
-  until(() => inFinalRoom(f), 180, 'already-lethal boss still physically traverses to final chamber');
-  assert.ok(f.positions.some(([x, y]) => x >= 2070 && x <= 2083 && y >= 5671 && y <= 5683),
-    'overflow cannot skip the actual second room');
-  until(() => quest.getStage(f.p) >= 165, 60, 'final exact arrival invokes canonical zero-HP and delayed death credit');
-  await drain(f);
-  assert.equal(quest.getStage(f.p), 170);
-  assert.equal(f.boss.isRegistered(), false); assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(direct.getDamage(), 0, 'poison, recoil and the like do nothing to him between rooms');
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hpAtRetreat, 'nothing landed on him while he moved');
+  assert.equal(f.bossDeathBoundaries.some(boundary => boundary.prevented), false);
+  assert.equal(quest.getStage(f.p), STAGE);
 });
 
+test('Glough cannot be attacked while he moves between rooms, and fights on from where he arrives', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  const hp = f.boss.getHitpoints();
+  assert.equal(f.scene.canAttack(f.p, f.boss), false, 'he is out of reach of the owner between rooms');
+  for (let i = 0; i < 6 && f.boss.isScriptedMovement(); i++) { await attack(f); tick(3); }
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hp, 'clicks on the way did nothing');
+  assert.equal(f.scene.canAttack(f.p, f.boss), true);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() < hp, 60, 'he can be hurt again in the second room');
+});
 // AFTER-only controls appended after the complete frozen 06ca baseline fixture.
 // They qualify normal second-phase combat independently of a geometric lure hypothesis.
 async function phaseOnePositive(f, style) {
@@ -857,4 +1028,199 @@ test('AFTER-only qualification: a live second-to-first-room lure permits a real 
       })}`);
     } finally { f.phaseOneProbe = null; f.phaseOneProbeState = null; }
   }
+});
+
+test('Glough poison, recoil, Vengeance and a thrall each do nothing to him between rooms, and he is attackable on arrival', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  f.p.getCombat().reset();
+  const hp = f.boss.getHitpoints();
+  const thrall = PM.spawnNpc({ id: 41, x: f.p.getLocation().getX(), y: f.p.getLocation().getY(), z: 0, owner: f.p, ownerOnly: true, wanderRadius: 0 });
+  const hits = [
+    new core.HitDamage(6, core.HitMask.GREEN),                                  // poison: no source
+    new core.HitDamage(9, core.HitMask.GREEN).setSource(f.p),                   // recoil or Vengeance, from the owner
+    new core.HitDamage(12, core.HitMask.GREEN).setSource(thrall),               // a thrall's hit
+  ];
+  for (const hit of hits) f.boss.getCombat().getHitQueue().addPendingDamage([hit]);
+  tick();
+  for (const hit of hits) assert.equal(hit.getDamage(), 0);
+  assert.equal(f.boss.getHitpoints(), hp);
+  PM.removeNpc(thrall);
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hp);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true, 'attackable in the next room');
+});
+
+test('Glough the owner dying or logging out during his walk ends the attempt cleanly and a fresh one starts at full health', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  tick(3);
+  assert.equal(f.boss.isRegistered(), false, 'his attempt is gone');
+  assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(quest.getStage(f.p), STAGE);
+  await cavernRetry(f);
+  assert.equal(f.boss.getHitpoints(), 575);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true);
+});
+
+async function enterCave(f, stage = 150) {
+  quest.setStage(f.p, stage);
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2025, 5612, 0)); settle(f);
+  await input(f, { type: 'object_option', id: 28686, x: 2026, y: 5612, clickType: 1, action: 'Enter' });
+  until(() => f.p.getPrivateArea() != null, 60, 'the cave opens as the player\'s own copy');
+  await drain(f);
+  return f.p.getPrivateArea();
+}
+const caveGorillas = (f, ids) => [...core.World.getNpcs()].filter(n => n?.getOwner?.() === f.p && ids.includes(n.getId()) && n.getPrivateArea() === f.p.getPrivateArea());
+
+test('the cave at the quest is the player\'s own: four gorillas outside, two tortured inside that turn demonic when beaten', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  assert.ok(scene, 'a private copy'); assert.equal(quest.getStage(f.p), 155);
+  assert.equal(caveGorillas(f, [7150, 7151]).length, 6, 'four outside and two inside');
+  assert.equal(caveGorillas(f, [7144, 7145, 7146, 7147, 7148, 7149]).length, 0, 'no demonic gorilla yet');
+  const outside = scene.outside[0];
+  PM.emitNpcDeath({ killer: f.p, npc: outside, npcId: outside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured') ?? 0, 0, 'an outside one does not count');
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1);
+  assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'a demonic gorilla drops in');
+});
+
+test('a player half way through goes on: the copy is rebuilt with only what is left, and leaving closes it', async t => {
+  const f = actor(t);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1); f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 0);
+  const scene = await enterCave(f);
+  assert.equal(scene.inside.size, 1, 'one tortured gorilla left');
+  assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'and the demonic one that dropped in, still to be beaten');
+  scene.leave(f.p, false); f.p.moveTo(new core.Location(3222, 3218, 0)); tick(3);
+  assert.ok(f.p.getPrivateArea() === null, 'out of the copy');
+  assert.equal(scene.closing, true, 'leaving the copy closes it');
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+});
+
+test('back at the cave a half-way player who left is put into a fresh copy with the same kills', async t => {
+  const f = actor(t);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 2); f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 1);
+  const scene = await enterCave(f, 155);
+  assert.equal(scene.inside.size, 0); assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'the second demonic gorilla is waiting');
+  const demonic = caveGorillas(f, [7144, 7145])[0];
+  PM.emitNpcDeath({ killer: f.p, npc: demonic, npcId: demonic.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(quest.getStage(f.p), 160, 'the last of the four finishes the cave');
+});
+
+test('the rope inside the copy takes the player out to the cavern entrance and closes the copy', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  const rope = scene.sourceTile(2129, 5647);
+  const near = scene.sourceTile(2129, 5645);
+  f.p.moveTo(new core.Location(near.getX(), near.getY(), 0)); settle(f);
+  await input(f, { type: 'object_option', id: 28687, x: rope.getX(), y: rope.getY(), clickType: 1, action: 'Climb-up' }, 12);
+  until(() => f.p.getPrivateArea() == null, 20, 'the rope leads out of the copy');
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2026, 5611]);
+  tick(3);
+  assert.equal(scene.closing, true);
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+  assert.equal(quest.getStage(f.p), 155, 'the quest stays at the cave; the next Enter makes a fresh copy');
+});
+
+test('dying inside the copy puts the grave outside the instance by the cavern entrance, where it can be walked to and looted', async t => {
+  const Grave = require('../plugins/world/gravestones/Grave.Gravestones');
+  const f = actor(t); const scene = await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p }); // not the first death: Death's first visit is not this test's business
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  f.p.getInventory().resetItems(); f.p.getEquipment().resetItems();
+  const SCIMITAR = 1333, SHARK = 385;
+  f.p.getInventory().adds(SCIMITAR, 1); f.p.getInventory().adds(SHARK, 5);
+  f.p.setSkullTimer(100); // skulled: nothing is kept, so the grave holds all of it
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  assert.equal(scene.closing, true, 'the copy is closed');
+  assert.ok(f.p.getPrivateArea() === null, 'back in the open world at the respawn point');
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1, 'the kill is kept');
+  assert.equal(f.p.getInventory().getAmount(SCIMITAR), 0, 'what was carried is gone from the player');
+  const grave = Grave.npcOf(f.p);
+  assert.ok(grave, 'there is a grave');
+  assert.deepEqual([grave.getLocation().getX(), grave.getLocation().getY(), grave.getLocation().getZ()], [2026, 5611, 0], 'at the cavern entrance, outside the instance');
+  assert.ok(grave.getPrivateArea() == null, 'in the open world');
+  // The player comes back (at this stage the cavern is entered as a copy again, so the real cave could not be reached).
+  f.p.setHitpoints(99);
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2025, 5611, 0)); settle(f);
+  const op = grave.getCurrentDefinition(f.p)?.getActions?.()?.indexOf('Loot') + 1 || 3;
+  await input(f, { type: 'npc_option', index: grave.getIndex(), clickType: op });
+  core.TaskManager.processWalkTo(f.p.getIndex());
+  tick(4);
+  assert.equal(f.p.getInventory().getAmount(SCIMITAR), 1, 'the grave is looted by a real click');
+  assert.equal(f.p.getInventory().getAmount(SHARK), 5, 'with its supplies: a death in an instance puts everything in the grave');
+  const again = await enterCave(f, 155);
+  assert.equal(again.inside.size, 1, 'and the cave goes on with one tortured gorilla left');
+});
+
+test('an Ultimate Ironman dying in the copy has what drops on the floor at the cavern entrance, outside the instance', async t => {
+  const f = actor(t); await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p });
+  PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode: 'ultimate' });
+  f.p.getInventory().adds(1333, 1); f.p.setSkullTimer(100);
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2026, 5611, 0)); settle(f); f.p.setHitpoints(99);
+  assert.ok(ItemOnGroundManager.getOperableGroundItem(f.p, 1333, f.p.getLocation(), ItemOnGroundManager.takeOperation(1333)), 'the drop is on the floor at the entrance');
+});
+
+test('a Hardcore Ironman dying in the copy dies an ordinary death: the status is lost and the grave is outside', async t => {
+  const f = actor(t); await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p });
+  PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode: 'hardcore' });
+  const modeOf = () => { const q = { player: f.p, mode: null }; PM.emitCustomEvent('ironman:mode', q); return q.mode; };
+  assert.equal(modeOf(), 'hardcore');
+  f.p.getInventory().adds(385, 5); f.p.setSkullTimer(100);
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  assert.equal(modeOf(), 'ironman', 'a dangerous death, as anywhere else');
+});
+test('logging out inside the copy closes it, and the next login is put in a fresh one with the kills kept', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  const persistence = new (require('../plugins/persistence/JsonPlayerPersistence.plugin').JsonPlayerPersistence)();
+  // The real order of a logout: the area is left first, then the hooks, then the save is made.
+  f.p.onLogout();
+  const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), persistence.replacer.bind(persistence));
+  assert.equal(scene.closing, true);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2130, 5645], 'saved at the real cavern, not at an instance tile');
+  tick(3);
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+  const g = actor(t);
+  persistence.hydratePlayerSave(JSON.parse(raw, persistence.reviver.bind(persistence))).applyToPlayer(g.p);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false }); settle(g);
+  until(() => g.p.getPrivateArea() != null, 60, 'back in a copy');
+  assert.equal(g.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1);
+  assert.equal(g.p.getPrivateArea().inside.size, 1);
+});
+
+test('a save made at the real cavern at the quest (before the copy existed) is put into a copy at the next login', async t => {
+  const f = actor(t); quest.setStage(f.p, 155);
+  core.RegionManager.loadMapFiles(2130, 5646, 0);
+  f.p.moveTo(new core.Location(2130, 5646, 0)); settle(f);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1);
+  const persistence = new (require('../plugins/persistence/JsonPlayerPersistence.plugin').JsonPlayerPersistence)();
+  const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), persistence.replacer.bind(persistence));
+  const g = actor(t);
+  persistence.hydratePlayerSave(JSON.parse(raw, persistence.reviver.bind(persistence))).applyToPlayer(g.p);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false }); settle(g);
+  until(() => g.p.getPrivateArea() != null, 60, 'a copy is built');
+  assert.equal(g.p.getPrivateArea().inside.size, 1, 'with what is still to be beaten');
+  const mine = caveGorillas(g, [7150, 7151]).filter(n => !g.p.getPrivateArea().outside.includes(n))[0];
+  PM.emitNpcDeath({ killer: g.p, npc: mine, npcId: mine.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(g.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 2, 'its kills count');
 });

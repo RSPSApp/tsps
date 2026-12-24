@@ -56,8 +56,7 @@ class Tentacles {
     const hit = new PendingHit(npc, fight.player, tentacleMethod(), { delay: 0 });
     CombatFactory.applyStyleDamage(hit, max, { bypassProtectionPrayer: true });
     if (PrayerHandler.isActivated(fight.player, PrayerHandler.PROTECT_FROM_MELEE)) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * prayedFactor));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(prayedFactor);
     }
     fight.stats.tentacleDamage += hit.getTotalDamage();
     fight.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());

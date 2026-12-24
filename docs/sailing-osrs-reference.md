@@ -252,17 +252,21 @@ Captured buying a raft from Shipwright Sam at Port Sarim (rev 241, 2026-10-18) a
 
 From a capture of docking at Port Sarim's buoy and disembarking at its gangplank. The ports are the cache's, in `server/plugins/skills/sailing/data/sailing-ports.json`.
 
-**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 59 rows. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
+**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 62 rows in revision 243. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
 
 **Every port has a docking buoy and a gangplank**, placed by the cache map:
 - the buoy is loc **59769 + port id**, "Buoy" with op "Dock";
 - the gangplank is loc **59835 + port id**, a multiloc on varbit 19104 (Board / Disembark; ports also have Board-previous and Board-friend).
+- The Graveyard (61, revision 243) is outside both runs: its buoy is loc 63924 (`sailing_docking_buoy_the_graveyard`) and its mooring point 63925 (`sailing_mooring_the_graveyard`).
 
 Red Rock and Last Light have neither, so they're left out.
 
 **The landing** is the one walkable tile beside the gangplank, on the jetty. Both captured ports land one tile west of their plank: Port Sarim (3050, 3193) and the Pandemonium (3069, 2987). Every other port has exactly one walkable neighbour, which matches the plank's rotation (3 west, 0 north, 1 east, 2 south) except at Entrana. Islands, where every neighbour is walkable, use the rotation, except the 18 mooring points with a captured disembark (rsprox, rev 235-238): live puts the player 1-4 tiles inland there (the Tear of the Soul (2321, 2774), Anglers' Retreat (2469, 2719), Brittle Isle (1955, 4058) and so on; only Last Light lands beside its plank). The other mooring points keep the rotation's tile.
 
-**The mooring** (where a boat is placed when it isn't where it was left) is the Pandemonium's captured one, applied to every port: out from the plank on the sea side, 4 tiles for a raft and 5 for a skiff or sloop, side-on (angle 1024 for an east-west plank, 512 for a north-south one).
+**The mooring** is where a boat is placed when it isn't where it was left: a new one, or one a shipwright recovered or a tablet summoned. Live has its own spot and facing for each dock, always the middle of a tile facing north, south, east or west. The skiff's and the sloop's are mostly the same and the raft's a tile nearer the plank. The table is server side (the cache's dock table has no positions), so ours is `sailing-ports.json`, from three sources:
+- **Recorded**, 18 docks: Port Sarim, the Pandemonium, Catherby, Port Piscarilius, the Summer Shore, the Ruins of Unkah, Port Roberts, Rellekka, Port Tyras, Deepfin Point, Prifddinas, Lunar Isle, Rainbow's End, Laguna Aurorae, Musa Point, Land's End, the Void Knights' Outpost and Port Khazard. The recordings and ticks are in `server/tests/sailing-moorings.test.cjs`. Most show a boat boarded after a recovery, a summoning or a login. The sloops at Unkah, Port Tyras and Rellekka were put there by Teleport to Boat, which at Lunar Isle uses another spot (2160, 3881, facing south) than a summoning. Prifddinas has only other players' boats, all on one spot in three recordings. A size that isn't recorded at one of these docks uses a recorded size's spot there (ours), except the raft and skiff at the Void Knights' Outpost and the raft and sloop at Port Khazard, which keep the rule's below.
+- **The rule used before the recordings**, where the whole hull floats: out from the plank on the sea side, 4 tiles for a raft and 5 for a skiff or sloop, side-on (angle 1024 for an east-west plank, 512 for a north-south one). Ours.
+- **The nearest spot that floats**, where that rule put any of the hull on land or a quay (25 docks): the closest tile to the plank or mooring point with water under the whole hull, a way to the buoy and at least 8 tiles of open water ahead. Ours.
 
 **Dock** (op 1 on a port's buoy, from the boat):
 - the boat's per-boat `port` varbit becomes the port's id;
@@ -367,7 +371,7 @@ Transcript:Junior Jim).
 - **Flags** (column 29, table 184): oak logs ×4 and a rope are used, the fabric roll is needed and kept (Wiki: Flags). 34 XP. `sailing_boat_N_flag` (block +13; sidepanel 19169) is the row's column 13 (1-3); swamp cruiser's set 0 → 2.
 - **Eternal brazier** (column 31, table 185): Sailing 78, Construction 72, 1,373 XP (capture and Wiki). Sets `sailing_boat_N_brazier` (block +14; sidepanel 19170) to 1 and `sailing_sidepanel_boat_icyseas_resistant` (19255), from its stats row's column 32.
 - Each row's loc column is `[coord, id, rotation, shape]`; the coord is a tile of the type's base template, so its deck tile is the coord less the template's corner.
-- Sail patterns (column 27, table 230) are newer than the captures (rev 241); tsps doesn't build them yet.
+- **Sail patterns** (column 27, table 230; newer than the captures, so from the rev 243 cache and the Wiki's Sail patterns page): ten rows a boat type, in the order Plain, Black, Yellow, Purple, Green, Blue, Pink, Red, Fremennik, Ghostly. `sailing_boat_N_sail_pattern` (13313-13317, one per slot, outside the boat's block) is the option's position in that list, which script 9498 reads and 9067 looks up; there is no sidepanel varbit for it. Sailing 41 and Construction 27, for 10 dye, one Fremennik sail fabric (35029) or one ghostly sail fabric (35031), all used up; Plain needs level 1 and nothing. 10 Construction XP, or 1 for Plain (Wiki). The row's loc takes the plain cloth's place on the deck whatever the sails are made of, and has the same name, options and animations. Ours, for want of a recording: the build's message ("the sail pattern on your boat", after the tab's name), and that a pattern stays through a swap of the mast and sails.
 
 ### The cache's sailing tables
 
@@ -381,6 +385,7 @@ Everything a part is lives in db tables. tsps reads them at runtime (`CacheDefin
 | 179 | Masts and sails | 15 loc [id, coord, rotation, shape], 6 Sailing, 7 Construction, 11 materials, 16 stats row |
 | 181 | Helms | 6 loc [coord, id, rotation, shape], 9 Sailing, 10 Construction, 14 materials, 15 stats row |
 | 164 | Part stats | 0 HP, 10 armour, 21 storm resistance, 22 rapids resistance, 24 base speed, 25 speed cap, 26 extra acceleration, 27 boost duration, 29 fetid water immunity (the inoculation station's row 8260), 30 crystal-flecked immunity, 31 tangled kelp immunity (adamant helms and better), 32 icy seas immunity (the eternal brazier) |
+| 230 | Sail patterns | 0 name, 6 Sailing, 7 Construction, 11 materials, 12 loc [id, coord, rotation, shape, seq] |
 | 184 | Flags | 0 name, 5 loc, 6 Sailing, 7 Construction, 11 materials, 13 flag number |
 | 185 | Eternal brazier (one per size) | 0 name, 6 loc, 7 Sailing, 8 Construction, 12 materials, 13 stats row |
 | 186 | Trims (cosmetic painted trims) | 0 name, 2 loc, 5 Sailing, 6 Construction, 10 materials (the paint) |
@@ -438,7 +443,7 @@ From a capture of building and removing a range on a sloop in the shipyard.
 5. sets the hotspot varbits and `facilities_unaltered` 0;
 6. replaces the placeholder with the facility's loc (range 59682) on the deck.
 
-Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651).
+Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651). A player who carries one gets only the box "The crate is full of saws, but you leave them as you already have one." ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Crate_of_saws)).
 
 There's no message.
 
@@ -624,14 +629,13 @@ Refusals, each with sound 2277:
   - Varbit 19134 isn't driven, so the loc's first op stays Open (no Deposit-held).
   - Guessed rather than captured:
     - the loc's "Deposit-all" (taken to mean everything storable);
-    - the full-hold message ("Your cargo hold is full.");
     - a tool you haven't stored (nothing happens);
     - diving gear needing both parts to be stored.
   - The wiki's bounty items aren't listed, since no item name matched.
 - **Shipyard:**
   - The shown boat, and the owner while aboard it, are shown only to the owner. Other players in the shipyard see neither.
   - "Shipwright assistance" (paying to build without the Construction level) isn't built yet.
-  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work, and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the chum stations, nets, fathom stone and bosun's workbench are only placed.
+  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, trawling nets, chum stations, range, anchor and crystal extractor work, the fathom stone and pearl locate shoals (docs/deep-sea-trawling.md), and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the bosun's workbench is only placed.
   - Guessed rather than captured for facilities:
     - "Replace it." opens the hotspot's options, and building over a facility replaces it without a refund;
     - a hotspot's Build and a facility's Modify do nothing away from the shipyard;
@@ -646,7 +650,7 @@ Refusals, each with sound 2277:
 - **Ports**, guessed rather than captured:
   - Disembarking at a port's gangplank docks the boat there if it wasn't (the capture docked at the buoy first). It needs the port's level unless the boat is already docked there.
   - The too-low-level message, and that boarding a port's boat needs no level.
-  - The mooring for every port but the Pandemonium (its offsets, on each port's sea side), and the landing for the mooring points without a captured disembark (by the plank's rotation).
+  - The mooring at every dock but the 18 recorded ones, and the landing for the mooring points without a captured disembark (by the plank's rotation).
   - Locs on the shore can be used from up to 12 tiles away while aboard (the capture used a gangplank from 9).
   - Islands only differ in not being a "standard dock" (19146). Column 5's requirement isn't checked.
   - A mooring point's level is checked against the unboosted level, for a guest disembarking too ([Wiki: Mooring point](https://oldschool.runescape.wiki/w/Mooring_point): not boostable; [Wiki: Tear of the Soul](https://oldschool.runescape.wiki/w/Tear_of_the_Soul): still required on a friend's boat). A port's level still counts a boost and a guest needs none there; neither case is captured.

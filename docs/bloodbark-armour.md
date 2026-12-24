@@ -29,6 +29,8 @@ The bloodbark armour's extra healing on Blood spells.
 - A Blood Rush/Burst/Blitz/Barrage hit heals floor(damage × 0.25 × the Ancient effect
   multiplier), then the armour scales that by (25 + 2 × pieces) / 25, rounded down. 40 damage
   with the full set heals floor(10 × 1.4) = 14; 15 damage heals floor(3 × 1.4) = 4.
+- The damage is what the spell rolled, before the target's remaining health capped it (the
+  event's `damage`; [ancient-area-spells.md](ancient-area-spells.md#blood-heal)).
 - Pieces are counted by name in the head, body, legs, hands and feet slots.
 - The heal stops at the Hitpoints level (a boost above it is kept), except with the blood
   ancient sceptre, which overheals to 110% as before.

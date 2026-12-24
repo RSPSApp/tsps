@@ -21,8 +21,8 @@ sources are in [docs/hopespears-will.md](../../hopespears-will.md).
 
 - **open** "It was everything you hope for." replays the "It was a wasteland." lines before the
   favour: the dialogue export loses that "above" jump. Fix in RSPSApp/osrsreboxed-db#163, to be imported.
-- **open** Land of the Goblins' priests play the 6182 death before their ghost appears; capture
-  1694 shows seq 9312. Its grave also has no step back and its own message.
+- **fixed** Land of the Goblins' priests played the 6182 death before their ghost appeared, and its
+  graves had no step back: they now follow capture 1694 (seq 9312, the names learned so far).
 - **open** No walking route leaves the Goblin Temple crypt (`travel_to`: no-route).
 - **fixed** The priests only swung in melee: no bone shard, bolt, curse or skoblins.
 - **fixed** The crypt was single-combat, and the priest death and attack animations were guesses.

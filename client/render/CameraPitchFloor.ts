@@ -52,9 +52,10 @@ export function stepPitchPressure(current: number, target: number, cycles: numbe
  * The pitch the follow camera is drawn and placed with: the player's own pitch, no lower than
  * the terrain pressure allows, and no lower than an active pitch shake's wave amplitude + 128.
  */
-export function followPitchFloor(controlPitch: number, pressure: number, pitchShakeWave?: number): number {
+export function followPitchFloor(controlPitch: number, pressure: number, pitchShakeWave?: number, relaxed = false): number {
     let pitch = controlPitch;
-    const terrainMin = (pressure | 0) >> 8;
+    // Keep the extra lift from hills even when the flat-ground limit is removed.
+    const terrainMin = ((pressure | 0) >> 8) - (relaxed ? 128 : 0);
     if (terrainMin > pitch) pitch = terrainMin;
     if (pitchShakeWave !== undefined) {
         const shakeMin = (pitchShakeWave | 0) + 128;

@@ -5,18 +5,57 @@
  * A new one holds 10,000 charges, one is used by every shot or swing, hit or miss, and crystal shards
  * add 100 each up to 20,000 (CrystalShards.js). Each charge used that leaves a multiple of 500 sends
  * a red reminder of the charges left. An emptied weapon becomes its inactive form, which has no
- * bonuses until it is charged again. Shared by the two weapon plugins in this directory.
+ * bonuses until it is charged again. A singing bowl corrupts one for good (items/crystalsinging/).
+ * Shared by the two weapon plugins in this directory and the bowl.
  *
- * `defineCrystalWeapon(api, config)`:
+ * `defineCrystalWeapon(api, config)`, with a config from WEAPONS (`attachCrystalWeapon` hooks the result up):
  * - `name`: the weapon in messages ("bow of Faerdhinen"); `chargesKey`: the item meta holding
- *   `{ charges, used }`; `chargedName` / `inactiveName`: the cache names the Check and shard hooks bind.
+ *   `{ charges, used }`; `chargedName` / `inactiveName` / `corruptedName`: the cache names the hooks bind.
  * - `pairs`: [[chargedId, inactiveId]]; `usedPerPercent`: charges used per 1% of corruption progress.
+ * - `corrupted`: the cache name of the plain corrupted form (its clan colours add `_<clan>`);
+ *   `corruptShards`: what corrupting costs before the weapon's own progress and charges.
  */
 
 const { MAX_CHARGES, CHARGES_PER_SHARD, SHARD_NAME, shardRoom, chargesWith, promptShards } = require("./CrystalShards");
+const { askFirst, UNCHARGE_SOUND } = require("./PoweredStaff");
 
 const NEW_CHARGES = 10000;
 const WARNING_STEP = 500;
+
+const WEAPONS = {
+  bow: (ids) => ({
+    name: "bow of Faerdhinen",
+    chargesKey: "bow-of-faerdhinen:charges",
+    chargedName: "Bow of Faerdhinen",
+    inactiveName: "Bow of Faerdhinen (inactive)",
+    corruptedName: "Bow of Faerdhinen (c)",
+    pairs: [[ids.BOW_OF_FAERDHINEN, ids.BOW_OF_FAERDHINEN_INACTIVE_]],
+    usedPerPercent: 2000,
+    corrupted: "bow_of_faerdhinen_infinite",
+    corruptedId: ids.BOW_OF_FAERDHINEN_C_,
+    corruptShards: 2000,
+  }),
+  blade: (ids) => ({
+    name: "blade of Saeldor",
+    chargesKey: "blade-of-saeldor:charges",
+    chargedName: "Blade of Saeldor",
+    inactiveName: "Blade of Saeldor (inactive)",
+    corruptedName: "Blade of Saeldor (c)",
+    pairs: [[ids.BLADE_OF_SAELDOR, ids.BLADE_OF_SAELDOR_INACTIVE_]],
+    usedPerPercent: 1000,
+    corrupted: "blade_of_saeldor_infinite",
+    corruptedId: ids.BLADE_OF_SAELDOR_C_,
+    corruptShards: 1000,
+  }),
+};
+
+/** The colours a corrupted weapon comes in besides its own (CrystalRecolour.plugin.js, and Deadman's scroll). */
+const COLOURS = ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "meilyr", "amlodd", "deadman"];
+
+/** Ours, on the pattern of the revenant weapons' recorded Uncharge prompt (rsprox.net 4096). */
+const UNCHARGE_QUESTION = "Are you sure you want to uncharge it?";
+const UNCHARGE_NOTE = "If you uncharge this weapon, its charges will be lost.";
+const UNCORRUPT_NOTE = "If you uncharge this weapon, the crystal shards used to corrupt it will not be returned.";
 
 function defineCrystalWeapon(api, config) {
   const core = api.core;
@@ -25,6 +64,14 @@ function defineCrystalWeapon(api, config) {
 
   const isCharged = (id) => inactiveByCharged.has(Number(id));
   const isWeapon = (id) => isCharged(id) || chargedByInactive.has(Number(id));
+  const [chargedId, inactiveId] = config.pairs[0];
+  const { corruptedId } = config;
+  /** The corrupted weapon in each colour, read from the cache at the first question. */
+  let corruptedIds = null;
+  const isCorrupted = (id) => {
+    corruptedIds ??= new Set([corruptedId, ...COLOURS.map((colour) => core.CacheDefinitions.getObjId(`${config.corrupted}_${colour}`))]);
+    return corruptedIds.has(Number(id));
+  };
   /** Player -> the weapon whose last charge their current shot or swing spent. */
   const spent = new WeakMap();
   const weaponOf = (player) => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] ?? null;
@@ -56,6 +103,28 @@ function defineCrystalWeapon(api, config) {
     const id = item.getId();
     if (charges > 0 && chargedByInactive.has(id)) item.setId(chargedByInactive.get(id));
     if (charges <= 0 && inactiveByCharged.has(id)) item.setId(inactiveByCharged.get(id));
+  }
+
+  /**
+   * The shards that corrupt this weapon: its progress and the charges it holds count towards the total
+   * (Wiki, and its calculator: 2,000 - 20 a percent - 1 a 100 charges for the bow; a new bow costs 1,900
+   * and a new blade 900 in rsprox.net 1159).
+   */
+  function corruptionCost(item) {
+    const progress = progressOf(item) * (config.usedPerPercent / CHARGES_PER_SHARD);
+    return Math.max(0, config.corruptShards - progress - Math.floor(chargesOf(item) / CHARGES_PER_SHARD));
+  }
+
+  /** The weapon in its slot becomes the corrupted one, which counts no charges. */
+  function corrupt(item) {
+    item.setId(corruptedId);
+    item.setMetaValue(config.chargesKey, undefined);
+  }
+
+  /** The inactive weapon in its slot becomes the seed it was sung from: nothing of it stays. */
+  function revert(item, seedId) {
+    item.setId(seedId);
+    item.setMetaValue(config.chargesKey, undefined);
   }
 
   function refresh(player) {
@@ -127,14 +196,39 @@ function defineCrystalWeapon(api, config) {
     });
   }
 
-  function attach() {
-    api.onCustomEvent("combat:attack-finished", onAttackFinished);
-    api.onItemAction(config.chargedName, { Check: check });
-    api.onItemOnItem(SHARD_NAME, config.chargedName, addShards, { noted: false });
-    api.onItemOnItem(SHARD_NAME, config.inactiveName, addShards, { noted: false });
+  /**
+   * Uncharge, on a charged weapon or a corrupted one of any colour: it asks first, then the weapon is
+   * inactive and its shards are gone. Progress made by using charges stays, as when they run out.
+   */
+  function uncharge({ player, item }) {
+    const id = item?.getId?.();
+    if (!isCharged(id) && !isCorrupted(id)) return false;
+    askFirst(api, player, item, UNCHARGE_QUESTION, isCorrupted(id) ? UNCORRUPT_NOTE : UNCHARGE_NOTE, () => {
+      if (item.getId() !== id) return;
+      if (isCorrupted(id)) item.setId(inactiveId);
+      else store(item, 0, usedOf(item));
+      refresh(player);
+      player.getPacketSender().sendSound(UNCHARGE_SOUND, 100, 0);
+    });
+    return true;
   }
 
-  return { attach, useCharge, onAttackFinished, check, addShards, chargesOf, progressOf, isCharged, isWeapon, weaponOf };
+  /** Sets the count and leaves what was used as it is. */
+  const setCharges = (item, charges) => store(item, charges, usedOf(item));
+
+  return {
+    api, useCharge, onAttackFinished, check, addShards, uncharge, chargesOf, setCharges, progressOf, isCharged, isWeapon, isCorrupted, weaponOf,
+    corruptionCost, corrupt, revert, config, chargedId, inactiveId, corruptedId,
+  };
 }
 
-module.exports = { defineCrystalWeapon, NEW_CHARGES, MAX_CHARGES, CHARGES_PER_SHARD };
+/** The hooks of a weapon, once each: the bowl defines the two for its own use without them. */
+function attachCrystalWeapon({ api, config, onAttackFinished, check, addShards, uncharge }) {
+  api.onCustomEvent("combat:attack-finished", onAttackFinished);
+  api.onItemAction(config.chargedName, { Check: check, Uncharge: uncharge });
+  api.onItemAction(config.corruptedName, { Uncharge: uncharge });
+  api.onItemOnItem(SHARD_NAME, config.chargedName, addShards, { noted: false });
+  api.onItemOnItem(SHARD_NAME, config.inactiveName, addShards, { noted: false });
+}
+
+module.exports = { attachCrystalWeapon, defineCrystalWeapon, WEAPONS, NEW_CHARGES, MAX_CHARGES, CHARGES_PER_SHARD };

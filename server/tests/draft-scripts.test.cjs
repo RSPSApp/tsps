@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 const SdkPlugin = require("../plugins/player-sdk/PlayerSdk.plugin");
 const Control = require("../plugins/bots/Control.Bots");
 const Host = require("../plugins/bots/Host.Bots");
@@ -80,4 +80,16 @@ test("the sdk:scripts listing carries a script's activity, so a trigger deploys 
   const deps = Plan.triggerDeps({});
   assert.equal(deps.activityOf("lms_like"), "last-man-standing");
   assert.equal(deps.activityOf("file_script"), "developer");
+});
+
+test("a named player keeps the default timer even when an event supplies a timeout override", () => {
+  const api = setup();
+  const event = { username: "nobody", id: "file_script", params: {}, timeoutMs: Infinity };
+  api.emitCustomEvent("sdk:run-script", event);
+  assert.ifError(event.error);
+  try {
+    assert.ok(event.execution.timer, "the Runner must set its default timer");
+  } finally {
+    event.execution.stop?.("cancelled", "test");
+  }
 });

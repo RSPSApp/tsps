@@ -1,5 +1,7 @@
 /**
- * One fight with the Phantom Muspah (docs/phantom-muspah.md), as captured:
+ * One fight with the Phantom Muspah, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - It appears in ranged or melee form (Wiki: either) with seq 9938 and two spikes near the edge,
  *   the darkness overlay and its music; the HUD comes up a tick later and it can be attacked three
  *   ticks in. Its first attack is seven ticks in.
@@ -18,6 +20,7 @@ const Attacks = require("./Attacks.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 const Clouds = require("./Clouds.PhantomMuspah");
 const Shield = require("./Shield.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { SpikeField } = require("./Spikes.PhantomMuspah");
 
 const OTHER_FORM = { ranged: "melee", melee: "ranged" };
@@ -76,6 +79,8 @@ class Fight {
     this.over = false;
     this.stopped = false;
     this.startCycle = Common.core.World.getProcessCycle();
+    /** What the Combat Achievements read of this fight (null for the Strange Creature). */
+    this.achievements = Achievements.track(this);
   }
 
   /** Runs `action` `ticks` ticks into the fight. */
@@ -133,6 +138,7 @@ class Fight {
   process() {
     if (this.stopped) return;
     this.tick++;
+    if (!this.over) Achievements.watchRunning(this);
     // Its attacks aren't the combat engine's, which would count it out of combat and regenerate it.
     if (this.muspah?.isRegistered()) this.muspah.getCombat().getLastAttack().reset();
     const due = this.events.filter((event) => event.tick <= this.tick);
@@ -186,7 +192,8 @@ class Fight {
 
   /** The specials, in the order its first form sets (Wiki). */
   special() {
-    // The Strange Creature's order is fixed (its one capture: clouds, then homing spikes).
+    // The Strange Creature's order is fixed (its one recording, normal-world 226/1694: clouds,
+    // then homing spikes).
     const first = this.data.specials.first ?? (this.startForm === "ranged" ? "clouds" : "homing");
     const which = this.specialsDone === 0 ? first : (first === "clouds" ? "homing" : "clouds");
     this.specialsDone++;
@@ -289,6 +296,7 @@ class Fight {
   /** A hit on the Muspah: the shield, the shield skip, and the form switch's count. */
   hitMuspah(hit) {
     if (this.over) return;
+    Achievements.hit(this, hit);
     if (this.form === "shielded") {
       Shield.hitShield(this, hit);
       return;
@@ -377,6 +385,7 @@ class Fight {
   /** It falls: no more turns; the kill itself comes with its death (Loot.PhantomMuspah). */
   fell() {
     if (this.over) return;
+    Achievements.fell(this);
     this.over = true;
     this.events = [];
     this.spikes.homing = [];
@@ -386,12 +395,14 @@ class Fight {
   /** The kill has been counted: spikes sink, the HUD goes, and the next one is on its way. */
   finished() {
     this.spikes.clear();
-    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that.
+    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that. The hide
+    // names this Muspah's npc, so a boss HUD the player opened meanwhile is left alone.
     if (this.hud) {
       const { player } = this;
+      const { npcId } = this.hud;
       this.hud = null;
       Common.later(HUD_HIDE_DELAY_TICKS, () => {
-        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player });
+        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player, npcId });
       });
     }
     Common.overlayFade(this.player, this.data.overlay.clear);
@@ -494,7 +505,9 @@ function onClearMind({ npc }) {
   const fight = npc?.__muspahFight;
   if (fight?.form !== "shielded" || fight.stopped || fight.over) return;
   // Wiki: Clear Mind drains a tenth of the target's current Ranged level, rounded down.
-  Shield.drain(fight, Math.floor(npc.getCurrentLevel(Common.core.Skill.RANGED) / 10));
+  if (Shield.drain(fight, Math.floor(npc.getCurrentLevel(Common.core.Skill.RANGED) / 10))) {
+    Achievements.drained(fight, "sapphire bolts");
+  }
 }
 
 /** It never dies before the shield is dealt with; otherwise its fall stops the fight. */

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { hdWindFlags } from "../game/plugins/hd/HdWindProfiles";
+import { WEATHER_MERGED_CANOPY } from "../game/plugins/realweather/WeatherCanopy";
 import { finishBuild } from "../common/utils/BuildSteps";
 import { ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { InteractType } from "../render/InteractType";
@@ -89,7 +91,7 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
             const first = command.offset / 4;
             for (let i = first; i < first + command.elements; i += 3) {
                 triangles.push([0, 1, 2].map((corner) => {
-                    const at = buffer.indices[i + corner] * buffer.vertexBuf.stride;
+                    const at = buffer.indices.get(i + corner) * buffer.vertexBuf.stride;
                     return [0, 4, 8].map((word) => buffer.vertexBuf.view.getInt32(at + word, true)).join(",");
                 }).join("|"));
             }
@@ -117,22 +119,22 @@ function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, 
 /** Counts what the packing does: model groups packed, and chunks packed (a reused chunk is neither). */
 function countPacking<T>(run: () => T): { result: T; packed: number; chunks: number } {
     const addModelGroup = SceneBuffer.prototype.addModelGroup;
-    const toFragment = SceneBuffer.prototype.toFragment;
+    const buildChunk = SceneBuffer.prototype.buildChunk;
     let packed = 0;
     let chunks = 0;
     SceneBuffer.prototype.addModelGroup = function (group) {
         packed += group.models.length;
         return addModelGroup.call(this, group);
     };
-    SceneBuffer.prototype.toFragment = function () {
+    SceneBuffer.prototype.buildChunk = function (build) {
         chunks++;
-        return toFragment.call(this);
+        return buildChunk.call(this, build);
     };
     try {
         return { result: run(), packed, chunks };
     } finally {
         SceneBuffer.prototype.addModelGroup = addModelGroup;
-        SceneBuffer.prototype.toFragment = toFragment;
+        SceneBuffer.prototype.buildChunk = buildChunk;
     }
 }
 
@@ -163,7 +165,7 @@ for (const hdMaterials of [false, true]) test(`a stored square restores ${hdMate
     assert.ok(prefixVertices > 0 && prefixIndices > 0);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, full, scene, false, cache, 1));
     const expected = byChunk(new SceneChunkCache(), scene, 1, false, hdMaterials);
-    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: Int32Array.from(full.indices) };
+    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: full.indices.slice() };
     const chunks = cache.geometryView(1, data.vertices, data.indices)!;
     assert.ok(chunks.size > 10);
     const stored = structuredClone({ data, chunks });
@@ -257,6 +259,25 @@ test("a changed model repacks only its own chunk", () => {
     assert.equal(again.chunks, 1, "the stump changes the one chunk it stands in");
 });
 
+test("a reused chunk never points at a vertex another chunk packed", () => {
+    // Instanced models pack model-local vertices (30 copies of the 120-face model draw instanced),
+    // so the same model drawn instanced in two chunks packs identical vertices. Each chunk must
+    // keep its own copies, or reusing the second after the first changes would leave its
+    // indices in the first chunk's old geometry.
+    const twins = (chunkX: number) => Array.from({ length: 30 }, (_, i) => sceneModel(models[4], chunkX * 1024 + 100 + (i % 6) * 128, 100 + Math.floor(i / 6) * 128, {
+        sceneHeight: 0, level: 0, priority: 0, lowDetail: false, forceMerge: false, interactId: 40001,
+    }));
+    const scene = [sceneModel(models[1], 900, 900, { level: 0, forceMerge: true }), ...twins(0), ...twins(1)];
+    const cache = new SceneChunkCache();
+    const cold = countPacking(() => byChunk(cache, scene));
+    assert.deepEqual(canonical(cold.result), canonical(direct(scene)), "cold chunked pack differs");
+
+    const changed = scene.slice(1);
+    const rebuilt = countPacking(() => byChunk(cache, changed));
+    assert.equal(rebuilt.chunks, 1, "only the first chunk changed");
+    assert.deepEqual(canonical(rebuilt.result), canonical(direct(changed)), "the reused twin chunk differs");
+});
+
 test("a model that changes colour at the same place is not mistaken for the old one", () => {
     const scene = makeScene();
     const cache = new SceneChunkCache();
@@ -323,4 +344,64 @@ test("squares are cached apart and the oldest are dropped past the limit", () =>
     const tiny = new SceneChunkCache(4, 1);
     byChunk(tiny, scene, 1);
     assert.ok(countPacking(() => byChunk(tiny, scene, 1)).packed > 0, "a square over the byte limit is not kept");
+});
+
+test("weather-off trees keep normal batching and weather toggles invalidate chunk fragments", () => {
+    const trees = Array.from({ length: 30 }, (_, i) => sceneModel(makeModel(60), i * 16, 0, {
+        interactId: 1276, weatherCanopy: true, level: 0, priority: 0, lowDetail: false, forceMerge: false,
+    }));
+    const build = (weather: boolean, minimize: boolean, cache?: SceneChunkCache, hd = false) => {
+        const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd);
+        finishBuild(cache
+            ? addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather)
+            : addSceneModels(hashBuf, textureLoader, buffer, trees, minimize, false, false, weather));
+        return buffer;
+    };
+    assert.equal(build(false, false).drawCommands.length, 1);
+    assert.equal(build(false, true).drawCommands.length, 1);
+    assert.equal(build(true, false).drawCommands.length, 30);
+    for (const hd of [false, true]) {
+        const buffer = build(true, true, undefined, hd);
+        assert.equal(buffer.vertexBuf.stride, hd ? 16 : 12);
+        assert.equal(buffer.drawCommands.length, 1, "the low draw-call preset keeps batching");
+        const texture = buffer.createModelInfoTextureData(buffer.drawCommands);
+        assert.equal(texture[1], WEATHER_MERGED_CANOPY | (hd ? hdWindFlags(1276) : 0));
+        assert.ok(texture[2] > 0, "the merged canopy height reaches the shader in both layouts");
+    }
+    const cache = new SceneChunkCache(2, 1 << 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+    assert.equal(build(true, false, cache).drawCommands.length, 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+});
+
+test("weather wind and merged canopies retain each upper-plane cutaway tile in reused chunks", () => {
+    const model = makeModel(60);
+    const trees = Array.from({ length: 4 }, (_, i) => sceneModel(model, (i >> 1) * 128 + 64, 64, {
+        interactId: 1276, weatherCanopy: true, level: 1, planeCullLevel: 1, priority: 0,
+        lowDetail: false, forceMerge: false, sceneHeight: 0, roofTile: [i >> 1, 0],
+    }));
+    for (const hd of [false, true]) {
+        for (const minimize of [false, true]) {
+            const cache = new SceneChunkCache();
+            const build = (weather: boolean, cutaway: boolean) => countPacking(() => {
+                const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd, cutaway);
+                finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather));
+                return buffer;
+            });
+            build(true, false);
+            const { result: both, chunks } = build(true, true);
+            assert.equal(chunks, 1, "enabling cutaway repacks weather geometry");
+            assert.equal(both.drawCommands.length, 2);
+            assert.deepEqual(both.drawCommands.map(command => both.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.ok(both.drawCommands.every(command => command.wind?.flags));
+            if (minimize) {
+                assert.ok(both.drawCommands.every(command => command.wind!.flags & WEATHER_MERGED_CANOPY));
+            }
+            const reused = build(true, true);
+            assert.equal(reused.chunks, 0);
+            assert.deepEqual(reused.result.drawCommands.map(command => reused.result.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.equal(build(false, true).chunks, 1, "disabling weather repacks cutaway geometry");
+            assert.equal(build(false, false).chunks, 1, "disabling cutaway restores ordinary geometry");
+        }
+    }
 });

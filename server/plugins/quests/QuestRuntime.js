@@ -31,6 +31,11 @@ const JOURNAL_GROUP = 119;
 const JOURNAL_TITLE_CHILD = 5;
 // The text layer the line widgets hang under (InterfaceID.Questjournal.TEXTLAYER, 119:6).
 const JOURNAL_TEXTLAYER_CHILD = 6;
+const JOURNAL_TEXTLAYER = (JOURNAL_GROUP << 16) | JOURNAL_TEXTLAYER_CHILD;
+/** Mount type of an interface that walking and other clicks leave open (IF_OPENSUB). */
+const OVERLAY = 1;
+/** The event mask bit that makes a component a pause button (IF_SETEVENTS). */
+const PAUSE_BUTTON = 1 << 0;
 const JOURNAL_CLOSE_CHILD = 8;
 const JOURNAL_SWITCH_CHILD = 9;
 const JOURNAL_FIRST_LINE_CHILD = 11;
@@ -60,6 +65,7 @@ const OVERVIEW_CLOSE = (OVERVIEW_GROUP << 16) | 9;
 /** The setup script's "Show on Map" line is the second child it creates in content_inner. */
 const OVERVIEW_SHOW_ON_MAP_SLOT = 1;
 const SCRIPT_QJ_OVERVIEW_SETUP = 6821;
+const attachRecentQuests = require("./Recent.QuestRuntime");
 /** "I can start this quest by " is written by the setup script; the file holds the rest. */
 const START_TEXT = require("./data/quest-start-text.json");
 const START_SENTENCE = /^I can start this (?:mini)?quest by (.+)$/;
@@ -91,6 +97,8 @@ const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
 const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { openRating, registerRating, RATING_BUTTONS } = require("./Rating.QuestRuntime");
+const { restoreAtCompletion } = require("./Completion.QuestRuntime");
 const quests = [];
 const sentQuestEvents = new WeakMap();
 const openBooks = new WeakMap();
@@ -127,6 +135,8 @@ const INDEXED_BOOK_BUTTONS = [INDEXED_BOOK.previous, INDEXED_BOOK.next, INDEXED_
   ...Array.from({ length: INDEXED_BOOK_LINES }, (_, line) => INDEXED_BOOK.right.index + line)].map(indexedUid);
 let widgetsRegistered = false;
 let coreApi = null;
+/** The plugin api the shared widgets were wired with, for the overview's "quest:closed". */
+let widgetsApi = null;
 
 function stageAttribute(questKey) {
   return `quest.${questKey}.stage`;
@@ -255,6 +265,10 @@ function questListAction({ player, slot, opId, action }) {
     if (name) player.getPacketSender().sendInterfaceScript(3300, ["Search", "", "", "", name + (op === 5 ? "/Quick guide" : "")]);
     return;
   }
+  // A journal or overview takes the place of whatever is open: a chat, a scroll, a book, the bank. While a scene
+  // holds its chat box the click does nothing (server/docs/dialogue-click-close.md, "Quest list rows").
+  if (player.getPacketSender().isChatboxHeld?.()) return;
+  player.closeInterruptibleInterfaces?.();
   const quest = nativeQuestIndex(quests, coreApi?.CacheDefinitions).get(slot);
   let start = START_TEXT[row.displayname?.[0]];
   if (op === 1 && !start && quest) {
@@ -353,7 +367,14 @@ function startSentence(row, lines) {
 /** Players' open quest overview: player -> the quest's cache row, for "Show on Map". */
 const openOverviews = new WeakMap();
 
+/** What the overview adds for a quest the world keeps shut; the wording is ours. */
+function closedNote(player, name) {
+  const key = questNamed(name)?.key;
+  return key && questClosed(widgetsApi, player, key) ? " It can't be started on this world." : "";
+}
+
 function openOverview(player, quest, row, start) {
+  endJournalSelector(player);
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
   const combatLevel = player.getSkillManager?.()?.getCombatLevel?.() ?? 3;
@@ -363,7 +384,7 @@ function openOverview(player, quest, row, start) {
   packet.sendString(`<col=7f0000>${quest.name}</col>`, OVERVIEW_TITLE);
   packet.sendInterfaceFlagsRange(OVERVIEW_CONTENT_INNER, OVERVIEW_SHOW_ON_MAP_SLOT, OVERVIEW_SHOW_ON_MAP_SLOT, 1 << 1);
   packet.sendInterfaceScript(SCRIPT_QJ_OVERVIEW_SETUP, [
-    row.rowId, start, OVERVIEW_UNIVERSE, OVERVIEW_CONTENT_INNER, OVERVIEW_CONTENT_OUTER,
+    row.rowId, start + closedNote(player, quest.name), OVERVIEW_UNIVERSE, OVERVIEW_CONTENT_INNER, OVERVIEW_CONTENT_OUTER,
     OVERVIEW_SCROLLBAR, OVERVIEW_INNER, OVERVIEW_CONTAINER, OVERVIEW_SCROLL, combatLevel,
   ]);
   openOverviews.set(player, row);
@@ -384,9 +405,10 @@ function showStartOnMap({ player, slot }) {
 
 /**
  * The quest list's "Read journal": the overview for a quest not started yet (as live OSRS opens
- * it), otherwise the journal (119) with the quest's progress lines.
+ * it), otherwise the journal (119) with the quest's progress lines. `latest` is the row the player opened,
+ * when a choice there led to this one (selectJournal).
  */
-function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDefinitions)) {
+function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDefinitions), latest = row) {
   const lines = journalLines(quest, player, row);
   if (row && !quest.isStarted(player)) {
     const start = startSentence(row, lines);
@@ -398,6 +420,12 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     // nothing while it has no start text and no journal lines, rather than an empty journal.
     if (quest.hideEmptyJournal && lines.length === 0) return;
   }
+  const selector = row && quest.journalSelector?.(player, quest, { row });
+  if (selector) {
+    openJournalSelector(player, quest, row, selector);
+    return;
+  }
+  endJournalSelector(player);
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
   // The client remounts the interface blank, but the sender's per-widget text
@@ -406,7 +434,7 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     updater?.clear?.(uid);
     packet.sendString(String(text ?? ""), uid);
   };
-  if (row) packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, row.rowId);
+  if (latest) packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, latest.rowId);
   packet.sendConfig(VARP_QJ_LINES, lines.length);
   packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, 0);
   packet.sendInterfaceFlagsRange((JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, -1, -1, 1 << 1);
@@ -417,6 +445,58 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     setText((JOURNAL_GROUP << 16) | (JOURNAL_FIRST_LINE_CHILD + index), journalText(line, quest));
   });
   packet.sendInterfaceScript(SCRIPT_QJ_SCROLL, [0, lines.length]);
+}
+
+/** Players choosing which part of a quest to read: player -> { quest, row, rows } (openJournalSelector). */
+const openSelectors = new WeakMap();
+
+/**
+ * A journal that asks which part of the quest to read (Recipe for Disaster's council portraits), as live
+ * opens it (RFD-Start ticks 1186-1216, all eight; RFD-MountainDwarf ticks 296-300): the journal as an overlay with
+ * no lines, the cache script that draws the choices in the text layer, a pause button on each, and busy until one
+ * is picked. `selector` is what the quest's `journalSelector(player, quest, { row })` returned:
+ * `script`, and `rows`, the quest table display name each choice opens, by slot.
+ */
+function openJournalSelector(player, quest, row, { script, rows }) {
+  const packet = player.getPacketSender();
+  packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, row.rowId);
+  packet.sendConfig(VARP_QJ_LINES, 0);
+  packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, OVERLAY);
+  packet.sendInterfaceFlagsRange((JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, -1, -1, 1 << 1);
+  packet.sendInterfaceScript(SCRIPT_QJ_RESET, []);
+  player.getFrameUpdater?.()?.clear?.((JOURNAL_GROUP << 16) | JOURNAL_TITLE_CHILD);
+  packet.sendString(`<col=7f0000>${row.displayname[0]}</col>`, (JOURNAL_GROUP << 16) | JOURNAL_TITLE_CHILD);
+  packet.sendInterfaceScript(script, []);
+  packet.sendInterfaceFlagsRange(JOURNAL_TEXTLAYER, 0, rows.length - 1, PAUSE_BUTTON);
+  openSelectors.set(player, { quest, row, rows });
+  packet.sendVarbit(BUSY_VARBIT, 1);
+}
+
+/**
+ * The choice is made, or its journal was closed or replaced. Ours on a close: live leaves busy at 1 there (RFD-Start
+ * ticks 1026-1032) and no recording shows what ends it without a pick, so ending it here keeps it from sticking.
+ */
+function endJournalSelector(player) {
+  if (openSelectors.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+}
+
+/** A click on a choice: its pause button resumes with the slot. latest_quest_journal stays on the row clicked first. */
+function selectJournal(event) {
+  const { player } = event;
+  const open = openSelectors.get(player);
+  const name = open?.rows[event.slot ?? event.action];
+  const row = name && questMetadata({ name }, coreApi?.CacheDefinitions);
+  if (row) openJournal(player, open.quest, row, open.row);
+}
+
+/** Another floater (the world map, or ::staff's own journal) took the selector's place. */
+function endReplacedSelector({ player, targetUid }) {
+  if (targetUid === FLOATER_OVERLAY_UID) endJournalSelector(player);
+}
+
+/** By name, so `interface:closed` ends a selector; ::staff shares this close button and may take the click first. */
+function closeJournal({ player }) {
+  player.getPacketSender().closeInterface(JOURNAL_GROUP);
 }
 
 /** The scroll's reward groups after the quest points, in live's usual order unless a quest sets its own. */
@@ -440,6 +520,46 @@ function rewardLines(quest, player) {
 
 /** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
 const completionScrolls = new WeakMap();
+/** A completion scroll waiting for the open chatbox to close, by player: { quest, questPoints }. */
+const pendingCompletedScrolls = new WeakMap();
+/** Players whose completion rewards are being applied just before their completion scroll opens. */
+const preparingCompletionScrolls = new WeakSet();
+/** The cycle a player closed their completion scroll by its button, until its IF_CLOSE is in. */
+const scrollButtonCloses = new WeakMap();
+/** The cycle a client's IF_CLOSE closed the completion scroll, until the button it came with is in. */
+const scrollClientCloses = new WeakMap();
+/** Players whose last completion scroll had the rating box beside it. */
+const ratedScrolls = new WeakSet();
+/** What a quest does once its completion scroll is closed ({ run, asked }: whether the player closed it). */
+const afterScrolls = new WeakMap();
+
+/**
+ * Runs `run` as the player closes the completion scroll that is opening: by its button, the rating box's or Escape. One
+ * who walks off, teleports, dies or logs out instead misses it.
+ */
+function afterCompletionScroll(player, run) {
+  afterScrolls.set(player, { run, asked: false });
+}
+
+function askScrollClosed({ player }) {
+  const after = afterScrolls.get(player);
+  if (after && player.getInterfaceId?.() === COMPLETED_GROUP) after.asked = true;
+}
+
+/** "interface:close": the official client sends IF_CLOSE first and the button second, a turn later at most. */
+function clientClosesScroll(event) {
+  if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollClientCloses.set(event.player, coreApi.World.getProcessCycle());
+  askScrollClosed(event);
+}
+
+function completionScrollClosed({ player, interfaceId }) {
+  if (interfaceId !== COMPLETED_GROUP) return;
+  const after = afterScrolls.get(player);
+  afterScrolls.delete(player);
+  if (after?.asked) player.getPacketSender().afterInterfaceRemoval(() => {
+    if (player.isRegistered() && !player.isDyingReturn() && player.getInterfaceId() < 0) after.run();
+  });
+}
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -453,6 +573,7 @@ function completionScrollKey(player) {
 function openCompletedScroll(player, quest, questPoints) {
   const packet = player.getPacketSender();
   completionScrolls.set(player, quest.key);
+  scrollClientCloses.delete(player);
   const updater = player.getFrameUpdater?.();
   const setText = (uid, text) => {
     updater?.clear?.(uid);
@@ -472,7 +593,8 @@ function openCompletedScroll(player, quest, questPoints) {
     ? quest.scrollItemId(player)
     : quest.scrollItemId ?? quest.rewardItemId;
   if (scrollItemId !== undefined) {
-    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, 1);
+    // `scrollItemZoom`: the model's recorded zoom, when live sets one (Recipe for Disaster: 400).
+    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, quest.scrollItemZoom ?? 1);
     // `scrollItemPosition`: where live places the model for this quest (if_setposition), when captured.
     const position = quest.scrollItemPosition;
     if (position) packet.sendInterfacePosition?.((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, position[0], position[1]);
@@ -482,6 +604,7 @@ function openCompletedScroll(player, quest, questPoints) {
   for (let i = 0; i < COMPLETED_LINE_COUNT; i++) {
     setText((COMPLETED_GROUP << 16) | (COMPLETED_FIRST_LINE_CHILD + i), lines[i] ?? "");
   }
+  if (openRating(player, quest, coreApi?.CacheDefinitions)) ratedScrolls.add(player);
 }
 
 /**
@@ -496,32 +619,94 @@ function chatboxOpen(player) {
 
 /**
  * Completion scroll entry point. Rewards, jingle and message fire immediately in
- * complete(); the scroll has to wait when the completion happens inside an open
- * chatbox, because the hand-in dialogue closes the interface right after the
- * action returns (sendInterfaceRemoval) and would wipe it. Polls a tick at a time
- * until the dialogue/prompt is gone, then opens it. A player who logs out while
- * waiting gets no scroll.
+ * complete(); when no chatbox is open the scroll opens immediately too, in the same
+ * tick. During a conversation the hand-in dialogue closes the interface right after
+ * the action returns (sendInterfaceRemoval), which would wipe a scroll opened inside
+ * it, so the scroll waits for that close: the sender's after-removal queue opens it
+ * once the turn's interface changes have settled (still that tick), with a one-tick
+ * poll fallback for callers whose chatbox is not a real packet sender. A player who
+ * logs out while waiting gets no scroll.
  */
 function showCompletedScroll(player, quest, questPoints) {
   if (player.isRegistered?.() === false) return;
-  const { CountdownTask, TaskManager } = coreApi ?? {};
-  // Always defer at least a tick: during a hand-in action the dialogue manager already
-  // reports inactive, but NpcDialogues still sends sendInterfaceRemoval right after the
-  // action returns and would wipe a scroll opened now.
-  if (!CountdownTask || !TaskManager) {
+  if (!chatboxOpen(player)) {
+    pendingCompletedScrolls.delete(player);
     openCompletedScroll(player, quest, questPoints);
     return;
   }
-  TaskManager.submit(
+  const pending = { quest, questPoints };
+  pendingCompletedScrolls.set(player, pending);
+  const sender = player.getPacketSender?.();
+  if (typeof sender?.afterInterfaceRemoval === "function") {
+    sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+  }
+  const { CountdownTask, TaskManager } = coreApi ?? {};
+  if (!CountdownTask || !TaskManager) {
+    if (typeof sender?.afterInterfaceRemoval !== "function") {
+      pendingCompletedScrolls.delete(player);
+      openCompletedScroll(player, quest, questPoints);
+    }
+    return;
+  }
+  const poll = () => TaskManager.submit(
     new CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
-      if (chatboxOpen(player)) {
-        showCompletedScroll(player, quest, questPoints);
+      if (pendingCompletedScrolls.get(player) !== pending) return;
+      if (player.isRegistered?.() === false) {
+        pendingCompletedScrolls.delete(player);
         return;
       }
+      if (chatboxOpen(player)) {
+        poll();
+        return;
+      }
+      pendingCompletedScrolls.delete(player);
       openCompletedScroll(player, quest, questPoints);
     })
   );
+  poll();
+}
+
+/** Open a completion scroll queued behind a chatbox once its interface removal has run. */
+function openPendingCompletedScroll(player) {
+  const pending = pendingCompletedScrolls.get(player);
+  if (!pending) return;
+  if (chatboxOpen(player)) {
+    const sender = player.getPacketSender?.();
+    if (typeof sender?.afterInterfaceRemoval === "function") {
+      sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+    }
+    return;
+  }
+  pendingCompletedScrolls.delete(player);
+  if (player.isRegistered?.() === false) return;
+  openCompletedScroll(player, pending.quest, pending.questPoints);
+}
+
+/**
+ * skill-level-up:hold: live keeps a quest reward's level-up (message, graphic and pop-up)
+ * back while its completion scroll is being opened, queued or up, announcing it the tick
+ * after the player closes the scroll (rsprox 243/921981 t795->t797->t798, 922261
+ * t714->t716->t717, 922415 t679->t681->t682).
+ */
+function holdLevelUpForCompletionScroll(request) {
+  const player = request?.player;
+  if (!player) return;
+  if (preparingCompletionScrolls.has(player) || pendingCompletedScrolls.has(player)
+    || player.getInterfaceId?.() === COMPLETED_GROUP) request.hold = true;
+}
+
+/**
+ * The scroll's button also sends IF_CLOSE. Live's client sends that first (rsprox 243/1003231 t1309); the web client
+ * defers if_close to the end of the script, so it comes after the button, when the conversation the scroll held back may
+ * already be up. That close was the scroll's, not the conversation's or the menu's.
+ */
+function keepTalkAfterScroll(event) {
+  const { player } = event;
+  const cycle = scrollButtonCloses.get(player);
+  if (cycle === undefined) return;
+  scrollButtonCloses.delete(player);
+  if (coreApi.World.getProcessCycle() - cycle <= 1 && player.getInterfaceId?.() !== COMPLETED_GROUP
+    && chatboxOpen(player)) event.handled = true;
 }
 
 /**
@@ -542,6 +727,16 @@ function answerIsComplete(request) {
 function answerIsStarted(request) {
   const quest = requestedQuest(request);
   if (quest && request.player) request.started = quest.isStarted(request.player);
+}
+
+/**
+ * "quest:closed" { player, key, closed }: whether a world mode keeps the quest from being started (the leagues
+ * have no Sailing, so none of its quests). Asked only before a start; a quest under way goes on.
+ */
+function questClosed(api, player, key) {
+  const request = { player, key, closed: false };
+  api?.emitCustomEvent?.("quest:closed", request);
+  return request.closed === true;
 }
 
 function answerGetStage(request) {
@@ -592,14 +787,44 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
+/** The completion scroll's Close button, and the rating box's, which closes both. Each scroll is heard to close once. */
+function closeScroll(event) {
+  const { player } = event;
+  const cycle = coreApi.World.getProcessCycle();
+  const clientClosed = scrollClientCloses.get(player);
+  scrollClientCloses.delete(player);
+  if (player.getInterfaceId?.() === COMPLETED_GROUP) {
+    scrollButtonCloses.set(player, cycle);
+    askScrollClosed(event);
+    player.getPacketSender().sendInterfaceRemoval();
+  } else if (clientClosed === undefined || cycle - clientClosed > 1 || chatboxOpen(player)) {
+    // No scroll went with this click, or a conversation or menu has the chatbox by now. A window that is open is not
+    // the scroll's either way, and stays.
+    return;
+  }
+  widgetsApi.emitCustomEvent("quest:completed-scroll-closed", { player, key: completionScrollKey(player) });
+}
+
+/** Each completion scroll starts without the box, those Recipe for Disaster's rescues and Hazeel Cult open themselves too. */
+function completionScrollOpened({ player, groupId }) {
+  if (groupId === COMPLETED_GROUP) ratedScrolls.delete(player);
+}
+
+/** A button of the rating box, which may be an earlier scroll's when the one open now has no box. */
+function closeRatedScroll(event) {
+  if (ratedScrolls.has(event.player)) closeScroll(event);
+}
+
 function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
   widgetsRegistered = true;
+  widgetsApi = api;
 
   api.onInterfaceActionButton([BOOK_CLOSE, BOOK_PREVIOUS, BOOK_NEXT], turnBookPage);
   api.onInterfaceActionButton(INDEXED_BOOK_BUTTONS, turnIndexedBookPage);
   api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
+    if (interfaceId === JOURNAL_GROUP) endJournalSelector(player);
     if (interfaceId === BOOK_GROUP || interfaceId === INDEXED_BOOK_GROUP) closeBook(player);
     if (interfaceId === LONGSCROLL_GROUP && openScrolls.delete(player)) {
       player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
@@ -611,20 +836,26 @@ function registerQuestWidgets(api) {
   // Journal close / switch-view.
   api.onInterfaceActionButton(
     [(JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, (JOURNAL_GROUP << 16) | JOURNAL_SWITCH_CHILD],
-    (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID)
+    closeJournal
   );
+  api.onInterfaceActionButton([JOURNAL_TEXTLAYER], selectJournal);
+  api.onCustomEvent("interface:opened", endReplacedSelector);
+  api.onCustomEvent("interface:opened", completionScrollOpened);
   // Overview close / "Show on Map".
   api.onInterfaceActionButton([OVERVIEW_CLOSE], (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID));
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
   // Completion scroll close. A quest with something to say once the scroll is gone (Lady
   // Shauna's last line) listens for quest:completed-scroll-closed.
-  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
-    event.player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
-  });
+  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], closeScroll);
+  api.onInterfaceActionButton(RATING_BUTTONS, closeRatedScroll);
+  registerRating(api);
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
+  api.onCustomEvent("interface:close", keepTalkAfterScroll);
+  api.onCustomEvent("interface:close", clientClosesScroll);
+  api.onCustomEvent("interface:closed", completionScrollClosed);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
@@ -636,6 +867,7 @@ function registerQuestWidgets(api) {
   // The character summary shows the same header stats without opening the list.
   api.onPlayerLogin(({ player }) => sendQuestHeaderStats(player));
   api.onPlayerLogin(sendQuestVarps);
+  attachRecentQuests(api);
 }
 
 /**
@@ -872,16 +1104,18 @@ function sendQuestVarps({ player }) {
  *               xpRewards?, rewardItemId?, rewardItemLabel?, otherRewards? (lines, or a function of player), rewardText? (the scroll's lines after
  *               "You are awarded:", in place of the generated ones),
  *               rewardOrder? (the scroll's groups after the points: "xp", "item", "other"),
- *               scrollItemId? (item id or function of player),
- *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
+ *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
+ *               buildJournal?(player, quest, { row }?), journalSelector?(player, quest, { row }), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
- *               varpValue?(stage, player) }
+ *               varpValue?(stage, player),
+ *               readStage?(player), writeStage?(player, stage): both, for a quest whose progress is kept elsewhere
+ *               (Barbarian Training's sections); no stage of its own is saved then }
  */
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
-  api.persistAttribute(stageAttribute(def.key), 0);
+  if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);
   api.persistAttribute(QUEST_POINTS_ATTRIBUTE, 0);
   api.persistAttribute(EXPERIENCE_WITHHELD_ATTRIBUTE, []);
 
@@ -896,11 +1130,18 @@ function registerQuest(api, def) {
       return def.varbitValue ? def.varbitValue(stage, player) | 0 : quest.varpValue(stage, player);
     },
     getStage(player) {
+      if (def.readStage) return def.readStage(player);
       const value = Number(player.getAttribute(stageKey));
       return Number.isFinite(value) ? value | 0 : 0;
     },
     setStage(player, value) {
-      player.setAttribute(stageKey, value | 0);
+      const previous = quest.getStage(player);
+      if (def.writeStage) {
+        def.writeStage(player, value | 0);
+        value = quest.getStage(player);
+      } else {
+        player.setAttribute(stageKey, value | 0);
+      }
       // Quests whose stage lives in a varbit of a shared varp (most post-2007
       // quests) set the varbit, so sibling bits in the same varp survive.
       if (def.varbitId !== undefined) {
@@ -909,7 +1150,7 @@ function registerQuest(api, def) {
         player.getPacketSender().sendConfig(def.varpId, quest.varpValue(value | 0, player));
       }
       // Quests whose progress shows in more than their varp publish their native state first.
-      api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, stage: value | 0 });
+      api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, quest, previous, stage: value | 0 });
       refreshQuestList(player);
     },
     isStarted(player) {
@@ -942,7 +1183,17 @@ function registerQuest(api, def) {
       player.setAttribute(QUEST_POINTS_ATTRIBUTE, points | 0);
       player.getPacketSender().sendConfig(QUEST_POINTS_VARP, points | 0);
 
-      if (def.onReward) def.onReward(player, quest, options);
+      if (def.onReward) {
+        // A reward's XP may level a skill: hold that level-up until the scroll below has been
+        // shown and closed, as live does, rather than opening a pop-up that the scroll wipes.
+        const scrollPending = options.scroll !== false;
+        if (scrollPending) preparingCompletionScrolls.add(player);
+        try {
+          def.onReward(player, quest, options);
+        } finally {
+          if (scrollPending) preparingCompletionScrolls.delete(player);
+        }
+      }
       // A plain add would clamp at a capped stack; giveReward's forceAdd floors what does not fit.
       if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);
@@ -957,7 +1208,10 @@ function registerQuest(api, def) {
      */
     announceCompletion(player, options = {}) {
       const points = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
-      if (options.scroll !== false) player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+      if (options.scroll !== false) {
+        restoreAtCompletion(api, player);
+        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+      }
       if (options.announce !== false) {
         player.sendMessage(`Congratulations, you've completed a quest: ${questLink(player, def.name)}`);
       }
@@ -1129,6 +1383,7 @@ module.exports = {
   questLink,
   questStartMessage,
   rewardLines,
+  questClosed,
   openBook,
   openLongScroll,
   bookPagesFromSpreads,
@@ -1138,6 +1393,7 @@ module.exports = {
   QUEST_POINTS_ATTRIBUTE,
   EXPERIENCE_WITHHELD_ATTRIBUTE,
   QUEST_COMPLETE_JINGLE,
+  stageAttribute,
   registerQuestWidgets,
   registerQuest,
   giveReward,
@@ -1154,4 +1410,6 @@ module.exports = {
   startTranscript,
   loadTranscripts,
   completionScrollKey,
+  afterCompletionScroll,
+  restoreAtCompletion,
 };

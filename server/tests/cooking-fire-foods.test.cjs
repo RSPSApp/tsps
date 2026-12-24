@@ -369,43 +369,34 @@ test('mixing swamp paste with no room drops the paste; the empty pot takes the f
   assert.equal(onGround().length, 1);
 });
 
-test('Skrach\'s beach scene opens once for a batch of chompies cooked from the menu, and ends the batch', (t) => {
-  // The beach east of x 2700 and south of y 3300, where the quest hears of the cooked chompy.
-  const beach = [2790, 3077, 0];
+// Freeing Skrach (#8172): the cooked chompy on Karamja beach opens the boat scene, which starts with
+// "You hear a commotion out to sea..." and moves the subquest to 90 (varbit 1904, in tens).
+function skrachBeachBatch(t, tweak) {
+  // Rantz's fire on the beach (2740-2780, 3068-3100) at the capture's 2760,3080.
+  const beach = [2760, 3080, 0];
   core.RegionManager.loadMapFiles(beach[0], beach[1]);
   const { p, object, sent, held } = setup(t, Array(3).fill('spit_skewered_chompy'), { at: beach });
   p.setAttribute('quest.recipe_for_disaster.stage', 4);
-  p.setAttribute('recipe-for-disaster:skrach-state', 7);
-  const runtime = require('../plugins/quests/QuestRuntime');
+  p.setAttribute('recipe-for-disaster:skrach-progress', 80);
   const scenes = [];
-  t.mock.method(runtime, 'startTranscript', (api, player, npcId, page, variant) => { scenes.push(variant); return true; });
+  const send = core.StatementDialogue.send;
+  t.mock.method(core.StatementDialogue, 'send', (player, text, ...rest) => { if (text.startsWith('You hear a commotion')) scenes.push(text); return send.call(core.StatementDialogue, player, text, ...rest); });
   t.mock.method(Math, 'random', () => 0.999);
+  tweak?.(t);
   useOnCooker(p, object, 'spit_skewered_chompy');
   assert.ok(sent.menu, 'three skewered chompies open the cook menu');
   sent.menu.execute(obj('spit_skewered_chompy'), 3);
   for (let i = 0; i < 20; i++) core.TaskManager.process();
-  assert.deepEqual(scenes, ['ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
+  assert.equal(scenes.length, 1, 'the beach scene opens once');
+  assert.ok(p.getAttribute('recipe-for-disaster:skrach-progress') >= 90, 'the boat step is reached');
   assert.equal(held('cooked_chompy'), 1, 'the scene ends the batch');
   assert.equal(held('spit_skewered_chompy'), 2);
+}
+
+test('Skrach\'s beach scene opens once for a batch of chompies cooked from the menu, and ends the batch', (t) => {
+  skrachBeachBatch(t);
 });
 
 test('Skrach\'s beach scene opens once when a league relic cooks the whole batch in one cycle', (t) => {
-  // The beach east of x 2700 and south of y 3300, where the quest hears of the cooked chompy.
-  const beach = [2790, 3077, 0];
-  core.RegionManager.loadMapFiles(beach[0], beach[1]);
-  const { p, object, sent, held } = setup(t, Array(3).fill('spit_skewered_chompy'), { at: beach });
-  p.setAttribute('quest.recipe_for_disaster.stage', 4);
-  p.setAttribute('recipe-for-disaster:skrach-state', 7);
-  const runtime = require('../plugins/quests/QuestRuntime');
-  const scenes = [];
-  t.mock.method(runtime, 'startTranscript', (api, player, npcId, page, variant) => { scenes.push(variant); return true; });
-  t.mock.method(Math, 'random', () => 0.999);
-  t.mock.method(require('../plugins/skills/cooking/Common.Cooking'), 'actionsPerCycle', () => 28);
-  useOnCooker(p, object, 'spit_skewered_chompy');
-  assert.ok(sent.menu, 'three skewered chompies open the cook menu');
-  sent.menu.execute(obj('spit_skewered_chompy'), 3);
-  for (let i = 0; i < 20; i++) core.TaskManager.process();
-  assert.deepEqual(scenes, ['ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
-  assert.equal(held('cooked_chompy'), 1, 'the scene ends the batch');
-  assert.equal(held('spit_skewered_chompy'), 2);
+  skrachBeachBatch(t, (t2) => t2.mock.method(require('../plugins/skills/cooking/Common.Cooking'), 'actionsPerCycle', () => 28));
 });

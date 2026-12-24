@@ -59,6 +59,27 @@ export class SplitFlagMap {
         }
     }
 
+    /** Project open edges to 8x8 chunks for the relaxed A* walking graph.
+     * Each byte holds two tiles. Include the far endpoint across a chunk edge. */
+    walkingChunks(): Set<number> {
+        const chunks = new Set<number>();
+        this.regions.forEach((data, i) => {
+            if (!data) return;
+            const x = (this.regionExtents.minX + i % this.widthInclusive) * 8;
+            const y = (this.regionExtents.minY + Math.floor(i / this.widthInclusive)) * 8;
+            const words = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+            for (let j = 0; j < words.length; j++) {
+                if (!(words[j] & 0x33333333)) continue;
+                const chunk = ((j >> 9) << 24) | ((y + ((j >> 6) & 7)) << 12) | (x + (j & 7));
+                chunks.add(chunk);
+                // Conservatively include adjacent chunks for cross-boundary movement.
+                if ((j & 56) === 56 && (words[j] & 0x11111111)) chunks.add(chunk + 4096);
+                if (data[j * 4 + 3] & 0x20) chunks.add(chunk + 1);
+            }
+        });
+        return chunks;
+    }
+
     getRegionPlaneCounts(index: number): number {
         return this.regionMapPlaneCounts[index] ?? 0;
     }

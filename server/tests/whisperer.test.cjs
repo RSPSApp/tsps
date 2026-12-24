@@ -11,6 +11,7 @@ const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
 const { Fight, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
 const Specials = require('../plugins/bosses/whisperer/Specials.Whisperer');
 const Site = require('../plugins/bosses/whisperer/Site.Whisperer');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 let core;
 const scoreboardFile = path.resolve(__dirname,'../data/saves/whisperer-scoreboard.json');
 beforeEach(t => {
@@ -22,6 +23,7 @@ beforeEach(t => {
 });
 before(async () => {
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load(); // the monsters' own stats and bonuses, as the server loads them
     core = PluginManager.getCoreApi();
     core.RegionManager.init();
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
@@ -385,10 +387,18 @@ test('normal lethal blow enters 140 HP enrage and only final lethal damage ends 
     assert.equal(f.fight.over, true);
     assert.equal(f.fight.sanity, 100);
 });
+test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
+    const f = fixture();
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825, 'the formula on her 900 hitpoints');
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.equal(f.boss.getMaxHitpoints(), 140);
+    // The formula on the enrage's 140 would give 1.45.
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825);
+});
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();
     f.fight.special = { kind: 'seeds' };
-    const hit = { parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } };
+    const hit = withRolls({ parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } });
     modifyHit({ npc: f.boss, hit });
     assert.equal(hit.parts[0].getDamage(), 30);
     f.fight.shadow = true;
@@ -568,7 +578,7 @@ test('final death cancels queued encounter damage instead of hitting after the k
     f.apply();
     assert.equal(f.player.getHitpoints(), 99);
 });
-test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later (rsprox 3281 2759, 1703 16251)', t => {
+test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later, before the kill count (rsprox 3281 2755-2761)', t => {
     const f = fixture();
     const scripts = [], sounds = [];
     const sender = new Proxy({}, { get: (_target, key) => (...args) => {
@@ -582,9 +592,12 @@ test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm
     const queued = [];
     t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
     f.fight.finish();
-    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
-    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
-    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    const { onDeathAnimation } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    f.boss.getCurrentDefinition = () => ({ getDeathTicks: () => 6 });
+    onDeathAnimation({ npc: f.boss });
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit or the death animation (2754, 2755)');
+    assert.deepEqual(queued.map(([after]) => after), [4], 'the fade is two ticks before the kill count (2759, 2761)');
+    queued[0][1]();
     assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
     assert.ok(sounds.includes(3963));
     assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
@@ -869,8 +882,8 @@ test('only pursuit after the third special stops below 100 HP and leaves the rem
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), true);
     }
 });
-test('normal source spawn suppression leaves quest and unrelated spawns untouched', () => {
-    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, null], [12204, 3000, null]]) {
+test('neither of the map\'s own Whisperers spawns in a cathedral, and unrelated spawns are untouched', () => {
+    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, false], [12206, 3000, null], [12204, 3000, null], [12234, 2399, null]]) {
         const event = { npcId, location: new core.Location(x, 6369, 0), allow: null };
         Site.suppressSpawn(event);
         assert.equal(event.allow, expected);
@@ -1815,7 +1828,9 @@ test('rsprox 20261209T204010: the doorway step fades a completed player into a c
     assert.equal(session.figure, d.spawned[0], 'the Odd Figure asleep in it');
     assert.equal(session.figure.getNpcTransformationId(), Common.data.npcs.figure);
     assert.deepEqual([session.figure.getLocation().getX(), session.figure.getLocation().getY()], [2655, 6368]);
-    assert.deepEqual(d.songs, [147]);
+    assert.deepEqual(d.songs, [], 'the silence track comes from the area music, not a one-off song packet');
+    assert.equal(session.area.getMusicTrack(d.player), 147);
+    assert.equal(d.player.getArea(), session.area, 'PlayerSession resolves the music from this area');
     assert.ok(d.opened.some(([uid, id]) => uid === Common.data.sanity.helper && id === Common.data.sanity.interface), 'sanity overlay as the fade closes');
     session.end();
 });
@@ -1996,6 +2011,51 @@ test('capture 3281: souls spawn on 668 a tick after the pulse, chant every three
     assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
     assert.ok(f.typed.some(([type,text])=>type===core.ChatType.NPC_SAY&&text==='Strange Whisper| Sanitas Mors Oratio.'));
 });
+test('rsprox 226/01703: the chant timeout plays 7297/7415/7312 and the result tick puts soul impact 2469 (slot 2) and area sound 7310 on the player', () => {
+    const f=recordingFixture(), area=[], slotted=[];
+    const sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,name)=>name==='sendAreaSound'?(...args)=>{area.push(args);return target;}:target[name]});
+    f.player.performGraphicInSlot=(slot,graphic)=>slotted.push([slot,graphic.getId()]);
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    assert.deepEqual(f.sounds.slice(-3),[[7297,0],[7415,0],[7312,76]]);
+    assert.deepEqual(slotted,[]);
+    assert.deepEqual(area,[]);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
+    assert.deepEqual(slotted,[[2,2469]]);
+    const centre=core.Projectile.centreOf(f.boss);
+    assert.deepEqual(area,[[7310,centre.getX(),centre.getY(),0,1,0,15]]);
+});
+test('rsprox 229/911000 tick 184: a failed chant puts soul impact 2469 on the player (slot 2) and on the Whisperer', () => {
+    const f=recordingFixture(), slotted=[], boss=[];
+    f.player.performGraphicInSlot=(slot,graphic)=>slotted.push([slot,graphic.getId()]);
+    f.boss.performGraphic=(graphic)=>boss.push(graphic.getId());
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    while(f.fight.special)Specials.process(f.fight);
+    assert.deepEqual(boss,[]);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsFailed));
+    assert.deepEqual(slotted,[[2,2469]]);
+    assert.deepEqual(boss,[2469]);
+});
+test('rsprox 226/01703: a partial result puts no soul impact on the Whisperer', () => {
+    const f=recordingFixture(), boss=[];
+    f.boss.performGraphic=(graphic)=>boss.push(graphic.getId());
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
+    assert.deepEqual(boss,[]);
+});
 test('capture 3281: shadow columns carry their HP model and normal columns a recorded look', () => {
     const f=recordingFixture();
     startSpecial(f.fight,'screech');
@@ -2039,7 +2099,7 @@ test('capture 3281: volley impacts, melee and binding send their recorded sounds
 test('captures 3281/3285: seed endings use the player realm ids and hatch the light seeds left standing', () => {
     for (const [shadow, vanish, hatched, sound] of [[false,2464,2465,7480],[true,2461,2462,7311]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,'seeds');
         if(shadow)f.fight.setShadow(true);
         const seeds=f.fight.special.seeds, light=seeds.filter(s=>s.light).length, dark=seeds.length-light;
@@ -2076,7 +2136,7 @@ test('captures 3281/3285/3299: souls flying into the boss use 2457 in the normal
 test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and 7 after a souls timeout', () => {
     for (const [kind, hold] of [['seeds',2],['souls',7]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,kind);
         f.fight.setShadow(true);
         f.fight.special.left=1;
@@ -2131,7 +2191,7 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     fight.entrance = () => {};
     fight.over = true;
     require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
-        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {},
+        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcDeathAnimation() {}, onNpcHitModify() {}, onCombatHitRoll() {},
         onCustomEvent(name, handler) { if (name === 'npc-drops:chance') handler({ npc: f.boss, rules }); },
         onNpcDeath(handler) { handler({ npc: f.boss }); },
     });
@@ -2140,4 +2200,34 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     assert.deepEqual(awarded, ['Whispered']);
     assert.equal(rules[0].multiplier, 3);
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
+});
+test('an awakened fight starts with her awakened levels over her own bonuses', t => {
+    const h = recordBoard(), session = new Site.Session(h.player);
+    t.after(() => session.end());
+    session.awakened = true;
+    session.start();
+    const boss = session.fight.boss;
+    assert.equal(boss.getMaxLevel(core.Skill.ATTACK), Common.data.awakened.stats[0]);
+    assert.equal(boss.getDefenceBonus(1), 300, 'her slash defence, not the 0 of a levels-only override');
+    assert.equal(boss.getCombatXpMultiplier(), 2.5, 'the combat XP formula on her 2,700 hitpoints and bonuses');
+});
+test('the awakened enrage keeps her own bonuses under the awakened levels', () => {
+    const f = fixture();
+    f.session.awakened = true;
+    f.boss.setCombatOverride({ stats: Common.awakenedStats(Common.data.awakened) });
+    f.boss.setMaxHitpoints(Common.data.awakened.hitpoints);
+    f.boss.setHitpoints(Common.data.awakened.hitpoints);
+    const fight = f.session.fight = new Fight(f.session, f.boss);
+    f.boss.__whispererFight = fight;
+    f.boss.showHitsplat = () => {};
+    assert.equal(f.boss.getCombatXpMultiplier(), 2.5, 'the formula on her 2,700 hitpoints');
+    const event = { npc: f.boss, preventDeath: false };
+    beforeDeath(event);
+    assert.equal(event.preventDeath, true);
+    assert.equal(f.boss.getMaxHitpoints(), Common.data.awakened.enrageHitpoints);
+    assert.equal(f.boss.getMaxLevel(core.Skill.ATTACK), Common.data.awakened.stats[0]);
+    assert.equal(f.boss.getDefenceBonus(1), 300, 'her slash defence, not the 0 of a levels-only override');
+    // The enrage keeps the bonus of her full 2,700 hitpoints; the formula on its 250 would give
+    // 1.625, and without her bonuses it gives 1.
+    assert.equal(f.boss.getCombatXpMultiplier(), 2.5);
 });

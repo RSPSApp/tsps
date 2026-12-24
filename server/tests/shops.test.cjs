@@ -634,7 +634,7 @@ function customShopHarness(t, steelStock = 50) {
   const buttons = new Map();
   const persisted = new Map();
   CustomShops.register({
-    core: { ItemDefinition },
+    core: { ItemDefinition, PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights },
     onServerStartup: (handler) => { startup = handler; },
     getCombatFactory: () => ({ inCombat: () => false }),
     persistAttribute: (key, value) => {

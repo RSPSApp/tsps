@@ -1,6 +1,7 @@
 // From server/: node --test tests/p2p-varlamore-group-2-parity.test.cjs (after yarn build).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -152,6 +153,7 @@ function player() {
   let location = new core.Location(3210, 3220, 0), area = null;
   const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
+    refreshItems: noop,
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
@@ -165,10 +167,11 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -177,7 +180,7 @@ function player() {
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
     getSkillAnimation: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => area, setSkillAnimation: noop, getForceMovement: () => p.forceMovement,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return freeToAct(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 
@@ -221,9 +224,42 @@ test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: no
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
   h.tick(4);
+  const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
+  h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
+  // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.
+  assert.equal(p.text, refusal, 'the refusal opens a statement box');
+  assert.ok(!p.messages.includes(refusal), 'the refusal is not sent to the chat log');
   h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
   try { h.choose(p, 'Yes.'); } catch {}
   assert.equal(h.quest.getStage(p), 0);
+});
+
+test('EAA crate shield and repeat hand-outs show object boxes, not chat (rsprox 243/920838)', () => {
+  const findStep = (node, id) => {
+    if (Array.isArray(node)) { for (const child of node) { const hit = findStep(child, id); if (hit) return hit; } return null; }
+    if (!node || typeof node !== 'object') return null;
+    if (node.id === id) return node;
+    for (const value of Object.values(node)) if (value && typeof value === 'object') { const hit = findStep(value, id); if (hit) return hit; }
+    return null;
+  };
+  const probe = eaa().h, variants = runtime.loadTranscripts(probe.api)[probe.quest.name].variants;
+  // [step, variant, speaker, item]: the capture's objectbox item for the same text (lines 468099, 461658, 463380, 466516).
+  for (const [stepId, variant, npcId, item] of [
+    ['1W8l53', 'in-varrock-museum-searching-the-two-crates', N.CURATOR_HAIG_HALEN, I.BROODOO_SHIELD_5],
+    ['-1DZ27', 'clues-in-civitas-illa-fortis-talking-to-trader-crewmember-after-agreeing-to-the-favour', 9312, I.TATTERED_SAILS],
+    ['123zW4', 'clues-in-civitas-illa-fortis-talking-to-trader-crewmember-after-agreeing-to-the-favour', 9312, I.TATTERED_SAILS],
+    ['6yZD0M', 'clues-in-civitas-illa-fortis-talking-to-artima-after-losing-the-repaired-sails', N.ARTIMA, I.SAILS],
+    ['9CiLQ7', 'clues-in-port-sarim-talking-to-betty-again', N.BETTY, I.BETTYS_NOTES],
+  ]) {
+    const { h, p } = eaa();
+    const step = findStep(variants[variant], stepId);
+    assert.ok(step && step.type === 'message', `${stepId} is a message step of ${variant}`);
+    assert.ok(runtime.startTranscript(h.api, p, npcId, h.quest.name, variant, () => [step]), `${stepId} plays`);
+    assert.equal(p.text, step.text, `${stepId} opens a box with its text`);
+    const box = p.log.findLast(row => row[0] === 'sendItemOnInterface' || row[0] === 'sendItemModelOnInterface' || row[0] === 'sendItemOnInterfaces');
+    assert.ok(box && box.includes(item), `${stepId} shows item ${item} in an object box (got ${JSON.stringify(box)})`);
+    assert.deepEqual(p.messages, [], `${stepId} is not sent to the chat log`);
+  }
 });
 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
@@ -449,6 +485,7 @@ function mag() {
   return { h, p };
 }
 const talkMag = (h, p, name, npcId, npc = null) => h.namedNpcs.get(name)['Talk-to']({ player: p, npcId, npc });
+const eatSounds = p => p.log.filter(row => row[0] === 'sendSound' && row[1] === 2393).length;
 const hp = (npc, current, max) => { npc.getHitpoints = () => current; npc.getMaxHitpoints = () => max; };
 
 test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes the captured code', () => {
@@ -482,6 +519,7 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
   assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
   h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  h.tick(1); assert.equal(alpha.target, p, 'it attacks unprompted, a tick after the growl (#8252)');
   // Exit during the fight asks first (Wiki); No stays inside.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
@@ -556,6 +594,7 @@ test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portio
   const renata = { performAnimation: a => { renata.animation = a.getId(); } };
   talkMag(h, p, 'Renata', N.RENATA, renata); assert.equal(p.text, 'What do you make of this?');
   p.manager.advance(); assert.equal(h.quest.getStage(p), 10); assert.equal(p.items.get(I.TEST_KEBAB), 0); assert.equal(renata.animation, 829);
+  assert.equal(eatSounds(p), 1, 'the bite sounds as the verdict opens, on the same tick as live');
   assert.equal(p.text, 'This is brilliant! Amazing stuff!');
 });
 
@@ -590,7 +629,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   p.manager.reset(); at(p, 1820, 9485);
   const lelia = { performAnimation: a => { lelia.animation = a.getId(); } };
   talkMag(h, p, 'Lelia', N.LELIA, lelia); h.continueUntil(p, () => /Lelia eats the kebab/.test(p.text));
-  assert.equal(h.quest.getStage(p), 16); assert.equal(p.items.get(I.TEST_KEBAB_2), 1); assert.equal(lelia.animation, 829);
+  assert.equal(h.quest.getStage(p), 16); assert.equal(p.items.get(I.TEST_KEBAB_2), 1); assert.equal(lelia.animation, 829); assert.equal(eatSounds(p), 1);
   h.continueUntil(p, () => p.text.startsWith('Yup.')); assert.equal(h.quest.getStage(p), 18);
   continueToMenu(h, p); assert.deepEqual(p.prompt.options, ['I think so.', 'I need to prepare first.']);
   h.choose(p, 'I think so.'); h.continueUntil(p, () => p.text === 'Right, get to it then.');
@@ -599,16 +638,25 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).map(row => row.slice(0, 2)), [['sendHideNpcOps', true], ['sendHideObjOps', true]], 'the advert hides ops, as captured');
   const cutscene = h.npcs.find(npc => npc.id === N.MINOTAUR_6); assert.deepEqual([cutscene.x, cutscene.y], [1824, 3111]);
   h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1819, 3099, 600, { rate: 232, rate2: 100 }]);
-  h.tick(3); assert.match(p.text, /^Welcome, one and all/);
-  h.continueUntil(p, () => p.text.startsWith('Indeed, observe')); p.manager.advance(); assert.ok(p.animations.includes(829));
-  assert.equal(p.text, 'Huh? Human... eat... friend?');
+  assert.equal(p.getLocation().getY(), 3099, 'the player walks into view from the tick the camera moves (#8252)');
+  h.tick(3); assert.match(p.text, /^Welcome, one and all/); assert.equal(p.getLocation().getY(), 3102, 'a tile a tick, still walking under the first line');
+  const guarded = name => { const event = { player: p, handled: false }; h.emit(name, event); return event.handled; };
+  assert.equal(guarded('player:world-input'), true, 'a click cannot close a line');
+  const closedTabs = () => p.log.filter(row => row[0] === 'closeSubInterface').length, openedTabs = () => p.log.filter(row => row[0] === 'sendTabInterface').length;
+  assert.equal(closedTabs(), 9, 'the advert closes the side tabs, as captured'); assert.equal(openedTabs(), 0);
+  h.tick(3); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]); h.tick(2);
+  assert.equal(p.getLocation().getY(), 3105, 'and stops there'); assert.equal(p.blocked, true, 'held throughout');
+  h.continueUntil(p, () => p.text.startsWith('Indeed, observe')); assert.equal(p.animations.includes(829), false); p.manager.advance();
+  assert.ok(p.animations.includes(829)); assert.equal(eatSounds(p), 2, "the player's bite sounds too"); assert.equal(p.text, '', 'an empty box for the bite');
+  h.tick(1); assert.equal(p.text, 'Huh? Human... eat... friend?');
   h.continueUntil(p, () => p.text === 'Oh boy...'); p.manager.advance();
   assert.equal(h.quest.getStage(p), 20); assert.equal(p.items.get(I.TEST_KEBAB_2), 0);
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
   const minotaur = h.npcs.find(npc => npc.id === N.MINOTAUR_7); assert.deepEqual([minotaur.x, minotaur.y], [1824, 3113]); assert.equal(cutscene.removed, true);
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
-  h.tick(2); assert.equal(p.blocked, false);
+  h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
+  assert.equal(guarded('player:world-input'), false, 'the fight is played with clicks'); assert.ok(openedTabs() >= 9, 'and with the side tabs back');
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
@@ -685,6 +733,7 @@ test('AFL stages 1-4 as captured: Verity names Wolf (2), the mouse (3), Kiko dis
   // Wind belongs to construction/ClockworkToys.Construction.js (tests/construction-clockwork-toys.test.cjs).
   assert.equal(h.itemActions.get('Toy mouse')?.Wind, undefined, 'the quest leaves Wind to the clockwork toys');
   p.items.set(I.TOY_MOUSE, 0); p.items.set(I.TOY_MOUSE_WOUND_, 1);
+  p.amulet = I.CATSPEAK_AMULET; // Kiko's "A mouse? Fantastic!" needs catspeak (#8549)
   h.hooks.onItemOnNpc[0]({ player: p, itemId: I.TOY_MOUSE_WOUND_, npcId: N.GUILD_HUNTER_KIKO });
   assert.equal(p.items.get(I.TOY_MOUSE_WOUND_), 0); assert.equal(p.varbits.get(9839), 1); assert.equal(p.text, 'Here you go, little guy.');
   p.manager.advance(); assert.equal(p.text, 'A mouse? Fantastic!'); p.manager.reset();
@@ -886,6 +935,21 @@ test("TP cothon: only the crate at 1778,3149 holds the weapons, in the capture's
   h.continueUntil(p, () => p.text === 'Great!'); assert.equal(p.varbits.get(9830), 3); assert.equal(h.quest.getStage(p), 16);
 });
 
+test('TP pub: Azali left behind is the follower until she is back at the pub, both told on one tick (rsprox 242/900261 t1711)', () => {
+  const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
+  tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
+  h.continueUntil(p, () => p.text.startsWith('Ohh...'));
+  const azali = h.npcs.find(npc => npc.id === 13393), named = (13393 << 16) | azali.index;
+  finish(h, p);
+  at(p, 1721, 3120);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  const seen = [];
+  for (let n = 0; n < 6; n++) { h.tick(1); seen.push([p.configs.get(447) === named, p.varbits.get(9834)]); }
+  assert.ok(azali.removed);
+  assert.deepEqual(seen.at(-1), [false, 1]); assert.equal(p.configs.get(447), -1);
+  for (const [follows, told] of seen) assert.equal(follows, told === 2, JSON.stringify(seen));
+});
+
 test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9834=3); her answer makes 3', () => {
   const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
   tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
@@ -893,10 +957,12 @@ test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9
   assert.equal(p.varbits.get(9831), 1); assert.equal(p.varbits.get(9834), 2);
   const azali = h.npcs.find(npc => npc.id === 13393); assert.ok(azali); assert.equal(azali.following, p);
   assert.deepEqual([azali.x, azali.y], [1721, 3075]);
+  // follower_npc: what the client reads the follower from, and Quest Helper that she is with you (id << 16 | index).
+  assert.equal(p.configs.get(447), (13393 << 16) | azali.index);
   finish(h, p);
   at(p, 1756, 3070); azali.moveTo(new core.Location(1755, 3069, 0));
   h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
-  assert.ok(azali.removed); h.tick(2);
+  assert.ok(azali.removed); assert.equal(p.configs.get(447), -1); h.tick(2);
   const actors = h.npcs.filter(npc => !npc.removed).map(npc => npc.id);
   assert.ok(actors.includes(12913) && actors.includes(12930));
   assertCopy(p, [213, 377]); assert.deepEqual(src(p, p.getLocation()), [1756, 3070]);
@@ -1207,6 +1273,19 @@ test('HOD start, Queen, room payment and sleep follow the captured checkpoints a
   p.manager.advance(); assert.equal(h.quest.getStage(p), 18);
 });
 
+test('HOD sends live\'s follower_npc for Itzla (14053) while he follows, keeps a pet\'s slot, and clears it when he goes (rsprox 237/01140)', () => {
+  const { h, p } = hod(); const process = () => h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  h.quest.setStage(p, 28); process();
+  const itzla = h.npcs.find(npc => npc.id === 14053 && !npc.removed);
+  assert.equal(p.configs.get(447), (14053 << 16) | itzla.getIndex());
+  h.quest.setStage(p, 32); process();
+  assert.equal(itzla.removed, true); assert.equal(p.configs.get(447), -1);
+  p.configs.set(447, (12345 << 16) | 7); h.quest.setStage(p, 54); process();
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+  h.quest.setStage(p, 60); h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+});
+
 test('HOD reclaims only missing robes when other pieces are equipped', () => {
   const { h, p, action } = hod(); h.quest.setStage(p, 50);
   p.equipment = [29868,29870,29872].map(id => new core.Item(id));
@@ -1444,6 +1523,19 @@ test('DOTI reports every cellar clue without an incorrect missing-evidence warni
   assert.ok(!p.log.some(row => row[0] === 'text' && row[2].includes('Are you sure')));
 });
 
+test('DOTI asking either of Patzi and Adala about the murder counts for the pair', () => {
+  for (const [name, npcId] of [['Patzi', N.PATZI], ['Patzi in the villa', N.PATZI_2], ['Adala', N.ADALA]]) {
+    const { h, p, npc } = doti(); h.quest.setStage(p, 21);
+    assert.ok(!p.varbits.get(11234));
+    npc(npcId);
+    h.continueUntil(p, () => p.text === 'Are you blaming Livius for his own murder?');
+    assert.ok(!p.varbits.get(11234), name + ': a talk left before the answer does not count');
+    p.manager.advance();
+    assert.match(p.text, /^Of course not!/);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, with the answer)');
+  }
+});
+
 test('DOTI holds and returns the original inventory and equipment with metadata, across login and repeat visits', () => {
   const { h, p } = doti();
   const container = size => {
@@ -1462,10 +1554,14 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14); assert.equal(inventory.getAmount(995), 0);
   assert.ok(p.attrs.get('death-on-the-isle:held-gear'));
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location while the butler holds it (1106 t6102, 1695 t6039)');
   assert.equal(equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), I.BUTLERS_TRAY_3, 'villa entry equips the captured party tray');
   inventory.adds(29922, 1);
+  p.varbits.delete(14283);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); h.hooks.onPlayerLogin.forEach(fn => fn({ player: p }));
+  assert.equal(p.varbits.get(14283), 5, 'sent again at login');
   h.action(p, 13833, 'GMJFxO'); h.tick(4);
+  assert.equal(p.varbits.get(14283), 0, 'and 0 once it is handed back (1106 t7067, 1695 t7019)');
   assert.equal(inventory.getItems()[8].getAmount(), 12345);
   assert.deepEqual(equipment.getItems()[3].meta, { charges: 6789 });
   h.action(p, 13833, '9kVMFj'); h.tick(4); assert.equal(inventory.getAmount(29922), 1);
@@ -1709,8 +1805,9 @@ test('Quetzals use cache destinations, reject closed or locked map clicks, and f
   assert.ok(slot >= 0); const site = sites[slot];
   const click = chosen => plugin._test.chooseSite({ player: p, groupId: 874, childId: 12, slot: chosen });
   click(slot); assert.notEqual(p.blocked, true);
+  h.namedNpcs.get('Renu').Travel({ player: p }); h.tick(1); const opened = h.tasks.length;
   p.setInterfaceId(874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
-  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, 1);
+  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, opened + 1);
   h.tick(3); assert.notEqual(p.getLocation().getX(), site.x);
   h.tick(1); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [site.x, site.y, site.z]);
   h.tick(3); assert.equal(p.blocked, false); assert.equal(p.varbits.get(6719), 0);
@@ -1725,7 +1822,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   const frames = [], channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: frame => { frames.push(Buffer.from(frame)); return true; }, close() {}, onData() {}, onError() {}, onClose() {} };
   const h = harness('ChildrenOfTheSun'), p = new Player(new PlayerSession(channel));
-  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setLocation(new core.Location(3210, 3220));
+  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setNeedsPlacement(false); p.setLocation(new core.Location(3210, 3220));
   p.manager = p.getDialogueManager(); p.messages = [];
   const sendMessage = p.sendMessage.bind(p);
   p.sendMessage = text => { p.messages.push(text); return sendMessage(text); };
@@ -1749,6 +1846,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   assert.match(p.messages.at(-1), /complete Children of the Sun/i);
 
   h.quest.complete(p);
+  p.getPacketSender().sendInterfaceRemoval(); // the reward scroll
   const baselineTasks = h.tasks.length;
   primio({ player: p, npcId: N.PRIMIO_2 });
   assert.notEqual(p.varbits.get(9652), 2, 'opening the conversation alone does not agree to the trip');

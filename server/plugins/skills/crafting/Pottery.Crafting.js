@@ -6,7 +6,8 @@
  * unfired cups. One Small Favour teaches pot lids.
  * rsprox captures 3121, 1757, 1858, 1098: quantity menus and delayed shaping/firing, the
  * shaping and oven lines on the spam channel, and a message box naming the pottery when an oven
- * choice isn't carried. 1692, 73, 86, 1098: the soft clay line.
+ * choice isn't carried. 1692, 73, 86, 1098: the soft clay line. rsprox.com 3fb34705c86849ce9aa3354f17c92055
+ * t2673-t2778 (pie dishes) and 7f3bb30ef5774ffe830869429df59511 t5341-t5361 (pot lids): their own lines.
  * See docs/crafting.md for source details and the unconfirmed cup crack rate.
  */
 const Shared = require("./Shared.Crafting");
@@ -151,8 +152,8 @@ function startPottery(player, station, recipe, amount, firing) {
         return;
       }
       const tick = ++this.ticks;
-      // Each piece's wait is announced, not only the first ("skills:action-interval"; the pace stays the session's).
-      if (tick % interval === 0) Shared.actionInterval(player, "pottery", interval);
+      // The session already applied the speed setting when it chose its interval.
+      if (tick % interval === 0) Shared.getApi().emitCustomEvent("skills:action-scheduled", { player, skill: Shared.getCore().Skill.CRAFTING, ticks: interval });
       if (firing && tick % interval === 0) animate();
       if (tick % interval !== delay) return;
       // Content may make several pieces in the one cycle ("skills:actions-per-cycle").

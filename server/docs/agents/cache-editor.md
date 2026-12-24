@@ -43,7 +43,7 @@ registry answers first**, and the gameval name list is only a fallback for an id
 proven absent.
 
 - `known` — the cache actually holds it (`CacheDefinitions.hasDefinition`), including real locs that
-  have no gameval name.
+  have no gameval name, and registered custom or sampled animations for `seq`.
 - `missing` — the archive proved it absent: a counted kind past the end (`loc`, `npc`, `item`) or an
   id with no file in `varbit`, `seq`, `spotanim`, `dbro`.
 - `unverified` — the target is not a decoded definition (models, sprites, sounds, frames) **or** its
@@ -193,6 +193,53 @@ Order, because each step is what the next one reads:
 4. Placement, which a loc definition does not give you on its own: reuse the map editor's
    `EditorWorldMap` and loc spawn/change rows, and link the two workbenches by tile.
 
+## Plugin tools
+
+Installed plugins can add their own tools to the editor page and to the world config page without
+either host knowing their ids. Both hosts collect them through a plugin custom event: the host emits
+`{ tools: [] }`, every listener pushes its entries into `event.tools`, and the host reads the array
+back as soon as `emitCustomEvent` returns. Listeners run synchronously, in registration order; one
+that throws is logged and skipped. With no listener the list is empty and nothing is shown. A
+listener registers with `api.onCustomEvent(name, handler)`; `ContentBuilders.entry.js` (the Creator)
+answers both events.
+
+| Event | Emitted by | When it fires | Entry a listener pushes |
+| --- | --- | --- | --- |
+| `cache-editor:tools` | `Catalog.CacheEditor.plugin.js` | on every request to the public content endpoint `/api/cache-editor-tools` | `{ id, label, url, aliases? }` |
+| `WorldAdmin:tools` | `WorldAdmin.plugin.js` (`pluginTools`) | on every `GET /api/catalog`, i.e. each time the world config page loads its catalog | `{ id, label, params }` |
+
+**`cache-editor:tools`.** The endpoint returns `{ tools: event.tools }` unfiltered; the page
+(`client/custom/cache-editor/CacheEditorTools.tsx`) does the checks. It shows tabs only when its
+content base is a local `http:` URL. It keeps an entry whose `id` matches `^[a-z][a-z0-9-]{0,63}$`,
+whose `label` is non-blank and at most 60 characters, and whose `url` is `http:` on `localhost` or
+`127.0.0.1` without credentials. A repeated `id` is dropped, and at most 20 entries are kept.
+`aliases: [{ id, view? }]` lets an older link reach the entry: `?tool=<id>` matches an entry's own
+`id` first, then an alias with that `id` and the same `?tool-view` (or none). Each entry opens as a
+tab holding a lazily loaded iframe of `url`. The page talks to the frame by `postMessage`, always
+to the `url`'s origin:
+
+- page → tool `{ type: "cache-editor-tool:ping" }` when the frame loads;
+- tool → page `{ type: "cache-editor-tool:ready" }`, sent by the tool once it is set up (the page
+  accepts it only from that frame and origin). Without it the visible tab reports "not responding"
+  after 12 s and reloads the frame 5 s later, repeating until the tool answers (or "Retry now");
+- page → tool `{ type: "cache-editor-tool:source", source: { kind, id } }` whenever the tab is
+  visible and ready and the editor's selection is an existing `npc`, `item` or `seq` below id 50,000.
+
+**`WorldAdmin:tools`.** The server filters before it answers: `id` as above, `label` non-blank and at
+most 60 characters, and `params` a plain object whose keys match `^[a-z][a-z0-9-]{0,39}$` and whose
+values are strings of at most 100 characters. A repeated `id` is dropped and at most 20 are kept. Each
+link is built on the local client origin, `http://localhost:<PORT>/?cache=1`, with every param set on
+it, and returned as `{ id, label, url }` in the catalog's `toolLinks`. A plugin never supplies the
+URL itself. The page (`worldadmin/panel/page.html`) shows a link in the Tools group only when the page
+itself is on a loopback host and the URL is `http://localhost/` with path `/`, no credentials and
+`cache=1`.
+
+**Plugin `category`.** Separate from the events: a plugin module, or the `plugin.json` manifest of an
+imported ZIP not yet loaded, may declare `category` (a string of at most 80 characters, trimmed). The
+world config page groups installed plugins by it instead of by their folder; it changes no file
+path. Categories starting with `@ Ghost` sort first, the rest alphabetically, and the category text
+is part of the plugin search.
+
 ## Assets
 
 The **Assets** tab browses the cache's models, sprites and textures, and holds what this project
@@ -233,7 +280,7 @@ Where an upload comes from:
 
 The extractor (`server/scripts/model-extractor/`, also a stand-alone page: `yarn models`) runs
 inside the editor too, on the cache the server already loaded (`ModelExtractor.attach`,
-`Extract.CacheEditor.cjs`). It reads and writes local files, so it is on the authoring service,
+`Extract.CacheEditor.cjs`). It is loaded on first use, so a world without server/scripts (a browser-hosted one) still loads the editor and only extract calls answer 501. It reads and writes local files, so it is on the authoring service,
 not on the public content endpoints:
 
 | Route | What |

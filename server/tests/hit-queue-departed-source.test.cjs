@@ -20,6 +20,8 @@ function fake(kind, name, hitpoints = 99) {
     getHitpoints: () => mobile.hitpoints,
     isUntargetable: () => false,
     getAsPlayer: () => ({ getHitpoints: () => 0 }), // CombatFactory.handleRedemption stops at once
+    getAsNpc: () => mobile, // HitQueue hands an NPC victim to ArceuusThralls.noteOwnerHit
+    getAttribute: () => null, // ...which reads the player's thrall attribute (none here)
     decrementHealth: (hit) => { mobile.hitpoints = Math.max(0, mobile.hitpoints - hit.getDamage()); return hit; },
     addTickHit: () => {},
     getCombat: () => mobile.combat,

@@ -17,8 +17,10 @@
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
- *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
- *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
+ *   `fishing:success` { itemId, amount? }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
+ *   `runecrafting:success` { runeId, rolls, amountPerEssence }. An item made outside the skills' own loops
+ *   says so with `items:made` { itemId, amount } (sunfire wine, a dragonfire shield, a divine rune pouch, a catch Animal Wrangler cooks, the fish and bars Infernal Gathering's tools make), which
+ *   production relics do not add to; singing bowls, sawmills and Plank Make have events of their own.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
  * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
  * - `clue { tier, count }`: reward caskets of the tier opened, `treasure-trails:casket-opened` { tier }.
@@ -28,7 +30,7 @@
  *   that much, `food:eaten` { restores }.
  * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
  *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
- *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn: Wiki); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -224,14 +226,26 @@ function countTasks(player, type, tasks, amount = 1, location) {
   const progress = { ...progressOf(player) };
   const reached = [];
   for (const task of open) {
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + amount;
-    if (total >= (Number(task.trigger.count) || 1)) {
-      delete progress[task.id];
-      reached.push(task);
-    } else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached, PROGRESS_ATTRIBUTE);
+}
+
+/**
+ * Completes each task and only then drops its kept progress: a task its locked area refuses
+ * (Complete) keeps its progress, at its count, so the next deed after the unlock completes it.
+ */
+function completeAndClear(player, type, tasks, attribute) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...(player.getAttribute(attribute) ?? {}) };
+    delete kept[task.id];
+    player.setAttribute(attribute, kept);
+  }
 }
 
 /**
@@ -244,9 +258,11 @@ function inArea(player, type, task, location) {
   if (task.trigger.area === undefined && task.trigger.place === undefined) return true;
   const at = location ?? player.getLocation?.();
   if (!at) return false;
-  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, at.getX(), at.getY())) return false;
+  // A private fight's instance tile counts as the map tile it copies.
+  const tile = Common.sourceTile(player, at.getX(), at.getY(), at.getZ?.() ?? 0);
+  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: at.getX(), y: at.getY(), league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, orBase: true, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
 }
@@ -426,6 +442,7 @@ function checkWorn(player) {
   const worn = wornIndexOf(player);
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(player, type, task) || !conditionsMet(player, task)) continue;
     const { kind, items, sets, count } = task.trigger;
@@ -465,10 +482,11 @@ function checkWorn(player) {
       ? counted >= Math.max(1, Number(count) || 1)
       : counted === items.length)
       || alternatives.some((unit) => wornUnit(worn, unit));
-    if (reached) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (reached) completed.push(task);
   }
   if (store) player.setAttribute(WORN_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, WORN_ATTRIBUTE);
 }
 
 function equipmentChanged({ player }) {
@@ -479,7 +497,7 @@ function produced({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
-/** One per catch or ore, or the amount a roll gave (`mining:success` { amount }: 1-3 blessed bone shards a swing, each one counts). */
+/** Count the reported yield, including delivered Endless Harvest extras, or one for uncounted success events. */
 function gathered({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount) > 1 ? Number(amount) : 1);
 }
@@ -488,8 +506,9 @@ function chopped({ player, logId, logAmount = 1 }) {
   if (player) count(player, "produce", itemName(logId), logAmount);
 }
 
-function crafted({ player, runeId, rolls, amountPerEssence }) {
-  if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
+/** A combination craft makes one rune of each essence it `bound`; a bind that failed made none. */
+function crafted({ player, runeId, rolls, amountPerEssence, combination, bound }) {
+  if (player) count(player, "produce", itemName(runeId), combination ? Number(bound) || 0 : (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
 function hunted({ player, npcId, catches = 1 }) {
@@ -588,10 +607,9 @@ function picked({ player, plant }) {
     const counts = { ...(progress[task.id] && typeof progress[task.id] === "object" ? progress[task.id] : {}) };
     counts[wanted[0]] = Math.min(Number(wanted[1]), (Number(counts[wanted[0]]) || 0) + 1);
     const complete = Object.entries(task.trigger.plants).every(([name, need]) => (Number(counts[name]) || 0) >= Number(need));
-    if (complete) delete progress[task.id];
-    else progress[task.id] = counts;
+    progress[task.id] = counts;
     player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-    if (complete) Complete.complete(player, task.id, type);
+    if (complete) completeAndClear(player, type, [task], PROGRESS_ATTRIBUTE);
   }
 }
 
@@ -781,6 +799,7 @@ function checkObtainAll(player, itemId) {
   if (!name) return;
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(player, type, task)) continue;
     const items = task.trigger.items ?? [];
@@ -788,10 +807,11 @@ function checkObtainAll(player, itemId) {
     store ??= { ...obtainedStoreOf(player) };
     const seen = { ...(store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {}) };
     items.forEach((unit, index) => { if (key(unit) === name) seen[index] = 1; });
-    if (items.every((_unit, index) => seen[index] === 1)) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (items.every((_unit, index) => seen[index] === 1)) completed.push(task);
   }
   if (store) player.setAttribute(OBTAINED_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, OBTAINED_ATTRIBUTE);
 }
 
 /** Kinds counted once per event, a filter on the event's payload (temple-trek's difficulty, pest-control's boat). */
@@ -1034,6 +1054,13 @@ function login({ player, league }) {
   checkCollectionLog(player, league);
 }
 
+/** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkWorn(player);
+  checkCollectionLog(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(PROGRESS_ATTRIBUTE, {});
   api.persistAttribute(WORN_ATTRIBUTE, {});
@@ -1042,6 +1069,11 @@ module.exports = function attach(api) {
   // Worn in an area: also as the player crosses into a map square there (league areas are squares).
   api.onPlayerMapSquareChange?.(({ player }) => player && checkWorn(player));
   api.onCustomEvent("skills:produced", produced);
+  // Made outside the skills' loops, so no production relic adds to them.
+  api.onCustomEvent("items:made", produced);
+  api.onCustomEvent("crystal-singing:sung", produced);
+  api.onCustomEvent("sawmill:planks-made", produced);
+  api.onCustomEvent("magic:plank-make", ({ player, plankId }) => produced({ player, itemId: plankId, amount: 1 }));
   api.onCustomEvent("fishing:success", gathered);
   api.onCustomEvent("woodcutting:success", chopped);
   api.onCustomEvent("mining:success", gathered);
@@ -1075,6 +1107,9 @@ module.exports = function attach(api) {
   api.onCombatHitResolved?.(hitLanded);
   api.onCustomEvent("woodcutting:success", onEvent("chop-logs"));
   api.onCustomEvent("skills:produced", onEvent("cook"));
+  // Food a fragment cooked as it was caught (Shattered Relics' Chef's Catch).
+  api.onCustomEvent("league:food-cooked", produced);
+  api.onCustomEvent("league:food-cooked", onEvent("cook"));
   api.onCustomEvent("ground-items:taken", onEvent("take"));
   // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
   api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));
@@ -1105,11 +1140,12 @@ module.exports = function attach(api) {
   // A Lunar spell by its name ("spellbook swap"), as the `cast` kind names it.
   api.onCustomEvent("magic:lunar-cast", ({ player, name }) => player && name && count(player, "cast", name));
   // Essence crafted into runes, whatever the rune (`rc-essence`): the essence the craft used.
-  // A combination craft counts the essence it bound (`runeAmount` less a runic extract's runes), not what a failed bind lost.
-  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount, extractRunes }) => {
+  // A combination craft counts the essence it bound, not what a failed bind lost. `exceptRunes`: runes a task doesn't take.
+  api.onCustomEvent("runecrafting:success", ({ player, runeId, rolls, combination, bound }) => {
     const type = player ? Common.leagueOf(player) : null;
-    const essence = combination ? Number(runeAmount) - (Number(extractRunes) || 0) : Number(rolls);
-    if (type !== null) countTasks(player, type, indexOf(type).events.get("rc-essence"), Math.max(0, essence || 0));
+    if (type === null) return;
+    const tasks = indexOf(type).events.get("rc-essence")?.filter((task) => !task.trigger.exceptRunes?.some((rune) => key(rune) === key(itemName(runeId))));
+    countTasks(player, type, tasks, Math.max(0, Number(combination ? bound : rolls) || 0));
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);
@@ -1119,6 +1155,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("potions:drunk", drank);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
   // Obtain: each source event, told apart so a deed is only ever credited from the right one.
   api.onCustomEvent("collection-log:obtain", (event) => obtained("logged", event));
   api.onCustomEvent("npc-drops:roll", (event) => rolled("drop", event));

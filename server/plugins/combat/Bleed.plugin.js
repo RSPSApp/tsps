@@ -68,6 +68,10 @@ function startBleed(event) {
   const running = bleeds.get(target);
   if (running && core.World.getProcessCycle() - running.start >= LAST_TICK) running.task.execute();
   if (bleeds.has(target)) return;
+  // Content may keep the target from bleeding at all ("combat:status-apply" { target, kind: "bleed", allow }).
+  const status = { target, kind: "bleed", allow: true };
+  pluginApi?.emitCustomEvent?.("combat:status-apply", status);
+  if (status.allow === false) return;
   target.sendMessage(START_MESSAGE);
   target.getPacketSender().sendSound(START_SOUND, 1, 0);
   const state = { damage: Math.max(0, Math.floor(damage)), onDamage, start: core.World.getProcessCycle(), elapsed: 0, ran: false, task: null };

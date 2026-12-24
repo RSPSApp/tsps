@@ -118,3 +118,40 @@ test("a new map square never replaces a saved square and can be restored to abse
         else Reflect.deleteProperty(globalThis, "window");
     }
 });
+
+test("layer history rolls back a retained save without overwriting newer files", async () => {
+    const data = new Directory("data");
+    const definitions = await data.getDirectoryHandle("definitions", { create: true });
+    definitions.entries.set("world.json", new File(["{}"], "world.json"));
+    definitions.entries.set("object-spawns.json", new File(["[]"], "object-spawns.json"));
+    const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { showDirectoryPicker: async () => data } });
+    const path = "definitions/map-warps.json";
+    const other = "definitions/ground-items-custom.json";
+    try {
+        const editor = await EditorMapFiles.open();
+        const initial = await editor.save(new Map([[path, new Blob(["[1]"])]]));
+        const target = await editor.save(new Map([[path, new Blob(["[2]"])]]));
+        // Simulate an imported layer without a native browser backup.
+        const root = await data.getDirectoryHandle("map-editor-backups");
+        await root.removeEntry(target);
+        const latest = await editor.save(new Map([[other, new Blob(["[3]"])]]));
+        const history = await editor.listLayers();
+        assert.equal(history.latest, latest);
+        assert.deepEqual(history.layers.map(({ id }) => id), [latest, target, initial]);
+        assert.deepEqual(history.layers[1].entries, [{ path, exists: true }]);
+        await assert.rejects(editor.rollbackLayer(target, target), /history changed/);
+        const rollback = await editor.rollbackLayer(target, latest);
+        assert.equal((await editor.listLayers()).latest, rollback);
+        await editor.checkLoadedDefinition("map-warps.json", "[1]");
+        await editor.checkLoadedDefinition("ground-items-custom.json", "[3]");
+        await assert.rejects(editor.rollbackLayer(target, rollback), /Newer layers changed/);
+        const removed = await editor.save(new Map([[path, null]]));
+        const restored = await editor.rollbackLayer(removed, removed);
+        assert.equal((await editor.listLayers()).latest, restored);
+        await editor.checkLoadedDefinition("map-warps.json", "[1]");
+    } finally {
+        if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+        else Reflect.deleteProperty(globalThis, "window");
+    }
+});

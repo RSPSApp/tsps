@@ -9,11 +9,13 @@
 const Common = require("./Common.ShellbaneGryphon");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const Scoreboard = require("./Scoreboard.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
 
 function bossDied({ npc, killer }) {
   if (npc?.getId?.() !== Common.ids.npcs.boss) return;
   const cave = npc.__sgCave;
-  const ticks = cave?.fight?.tickCount ?? 0;
+  const fight = cave?.fight ?? null;
+  const ticks = fight?.tickCount ?? 0;
   cave?.bossDied();
   const player = killer?.isPlayer?.() ? killer.getAsPlayer() : null;
   // Decided here, before NpcDrops rolls, the Slayer task counts this kill and Treasure Trails
@@ -24,7 +26,9 @@ function bossDied({ npc, killer }) {
   const kills = (Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig(Common.ids.varps.kills, kills);
-  Common.later(1, () => sendBossKillCount(player, Common.message("killCount", { kills })));
+  // All as it dies: a player who drops out is kept only until the kill's rewards are given.
+  sendBossKillCount(player, Common.message("killCount", { kills }));
+  if (fight) Achievements.killed(cave, fight, player);
   Scoreboard.won(player, ticks);
 }
 

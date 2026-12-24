@@ -112,6 +112,9 @@ export class GfxRenderer {
                   }
                 : undefined;
 
+        // Opaque faces blend too, for their parts under water (main.frag.glsl, ACTOR_FADE); elsewhere
+        // they write alpha 1. The opaque pass has blending off, so turn it on once, at its first graphic.
+        let blending = false;
         const renderAttachments = <T extends { inst: GfxInstance; slot: number } & GfxAttachment>(
             entries: T[],
             baseOffset: number | undefined,
@@ -200,6 +203,10 @@ export class GfxRenderer {
                     .uniform("u_sceneBorderSize", map.borderSize);
 
                 (this.renderer as any).app.disable(PicoGL.CULL_FACE);
+                if (!transparent && !blending) {
+                    (this.renderer as any).app.enable(PicoGL.BLEND);
+                    blending = true;
+                }
 
                 const yOffsetGroups = this.getReusableYOffsetMap();
                 for (const inst of instances) {
@@ -217,6 +224,7 @@ export class GfxRenderer {
                     for (const inst of groupInstances) {
                         dc.uniform("u_drawIdOverride", inst.slot | 0);
                         dc.uniform("u_visualHueShift", Number(hueStr)/360);
+                        dc.uniform("u_opaqueGraphic", !transparent);
                         if (painter) {
                             const sorted = getPainterIndices(`${key}|a`, painterGeometry!.vertices,
                                 painterGeometry!.indices, (this.renderer as any).osrsClient.camera.viewMatrix,
@@ -238,6 +246,7 @@ export class GfxRenderer {
                         } finally {
                             if (painter) app.depthMask(true).colorMask(true, true, true, true);
                             (prog as any).uniform("u_visualHueShift", 0);
+                            (prog as any).uniform("u_opaqueGraphic", false);
                         }
                     }
                 }
@@ -247,40 +256,44 @@ export class GfxRenderer {
             }
         };
 
-        if (playerOffset !== undefined) {
-            const playerEntries = this.mgr.getAttachedPlayersForMap(map);
-            renderAttachments(playerEntries, playerOffset, ({ inst }) => {
-                if (inst.anchor === "offset") {
-                    const tiles = inst.yOffsetTiles ?? 0;
-                    const units = Math.round(tiles * 128);
-                    return units;
-                }
-                return 0;
-            });
-        }
+        try {
+            if (playerOffset !== undefined) {
+                const playerEntries = this.mgr.getAttachedPlayersForMap(map);
+                renderAttachments(playerEntries, playerOffset, ({ inst }) => {
+                    if (inst.anchor === "offset") {
+                        const tiles = inst.yOffsetTiles ?? 0;
+                        const units = Math.round(tiles * 128);
+                        return units;
+                    }
+                    return 0;
+                });
+            }
 
-        if (npcOffset !== undefined) {
-            const npcEntries = this.mgr.getAttachedNpcsForMap(map);
-            renderAttachments(npcEntries, npcOffset, ({ inst }) => {
-                if (inst.anchor === "offset") {
-                    const tiles = inst.yOffsetTiles ?? 0;
-                    const units = Math.round(tiles * 128);
-                    return units;
-                }
-                return 0;
-            });
-        }
+            if (npcOffset !== undefined) {
+                const npcEntries = this.mgr.getAttachedNpcsForMap(map);
+                renderAttachments(npcEntries, npcOffset, ({ inst }) => {
+                    if (inst.anchor === "offset") {
+                        const tiles = inst.yOffsetTiles ?? 0;
+                        const units = Math.round(tiles * 128);
+                        return units;
+                    }
+                    return 0;
+                });
+            }
 
-        if (worldOffset !== undefined) {
-            const worldEntries = this.mgr.getWorldInstancesForMap(map);
-            renderAttachments(worldEntries, worldOffset, ({ inst }) => {
-                if (inst.anchor === "offset") {
-                    const tiles = inst.yOffsetTiles ?? inst.world?.heightOffsetTiles ?? 0;
-                    const units = Math.round(tiles * 128);
-                    return units + TILE_GFX_LIFT_UNITS;
-                }
-                return TILE_GFX_LIFT_UNITS;
-            }, true);
+            if (worldOffset !== undefined) {
+                const worldEntries = this.mgr.getWorldInstancesForMap(map);
+                renderAttachments(worldEntries, worldOffset, ({ inst }) => {
+                    if (inst.anchor === "offset") {
+                        const tiles = inst.yOffsetTiles ?? inst.world?.heightOffsetTiles ?? 0;
+                        const units = Math.round(tiles * 128);
+                        return units + TILE_GFX_LIFT_UNITS;
+                    }
+                    return TILE_GFX_LIFT_UNITS;
+                }, true);
+            }
+        } finally {
+            if (blending) (this.renderer as any).app.disable(PicoGL.BLEND);
         }
     }
 

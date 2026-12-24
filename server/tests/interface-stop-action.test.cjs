@@ -84,7 +84,8 @@ function goblin(t, x, y) {
 }
 
 test("a walk stops on the click's tick and does not resume after the screen closes", async (t) => {
-  // Live 227/1000433 t11626 (minimap walk), 227/01751 t3614 closed t3620 with no further step.
+  // Live 238/01227 t514 (minimap walk) and t805-807: no step until a new click. Leagues V, corroboration only:
+  // 227/1000433 t11626, 227/01751 t3614-3620.
   const f = actor(t);
   ticks(1);
   f.p.needsPlacement = false;
@@ -102,7 +103,8 @@ test("a walk stops on the click's tick and does not resume after the screen clos
 });
 
 test("a pending object route is cancelled and its action never runs", async (t) => {
-  // Live 227/1000561 t12352: the route to a rope ends on the click's tick.
+  // Live 228/00603 t263-275: the tunnel route ends on the click's tick and the shortcut never runs. Leagues V,
+  // corroboration only: 227/1000561 t12352.
   const { CacheDefinitions, GameObject, Location, ObjectManager, ItemIdentifiers: I } = core;
   const f = actor(t, { x: ROCK_TILE.x - 6, y: ROCK_TILE.y });
   f.p.getInventory().add(new core.Item(I.BRONZE_PICKAXE), true);
@@ -119,7 +121,8 @@ test("a pending object route is cancelled and its action never runs", async (t) 
 });
 
 test("a repeating skill stops and the animation resets", async (t) => {
-  // Live 227/1000507 t226: mining's animation resets on the open and no swing follows.
+  // Recorded only in Leagues V (227/1000507 t226, corroboration only): mining's animation resets and no swing
+  // follows. tsps follows it as the same full stop as a walk click.
   const { CacheDefinitions, GameObject, Location, ObjectManager, ItemIdentifiers: I } = core;
   const f = actor(t, { x: ROCK_TILE.x - 1, y: ROCK_TILE.y });
   const skills = f.p.getSkillManager();
@@ -143,7 +146,7 @@ test("a repeating skill stops and the animation resets", async (t) => {
   f.p.performGraphic(new core.Graphic(111));
   await send(f, STATS_BUTTON);
   assert.deepEqual(animations, [65535], "the animation resets on the open");
-  assert.equal(f.p.getGraphic?.()?.getId?.() ?? f.p.graphic?.getId?.(), -1, "and the spotanim (live 227/01885 t20821)");
+  assert.equal(f.p.getGraphic?.()?.getId?.() ?? f.p.graphic?.getId?.(), -1, "and the spotanim (live 238/01227 t805)");
   ticks(4);
   await send(f, { type: "interface_close" });
   ticks(10);
@@ -152,7 +155,8 @@ test("a repeating skill stops and the animation resets", async (t) => {
 });
 
 test("refused while attacking: nothing is interrupted", async (t) => {
-  // Live 227/1000539 t1780: refused; the next swing lands on its normal tick (t1781).
+  // Live 233/00476 t1240-1242 and 238/01227 t480-481: refused; the next swing lands on its normal tick. Leagues V,
+  // corroboration only: 227/1000539 t1780-1781.
   const f = actor(t);
   const npc = goblin(t, HOME.x + 1, HOME.y);
   f.p.getCombat().attack(npc);
@@ -165,7 +169,8 @@ test("refused while attacking: nothing is interrupted", async (t) => {
 });
 
 test("refused while only being hit by a living NPC", async (t) => {
-  // Live 227/1000539 t1775: walking away from an NPC that is still hitting the player.
+  // Walking away from an NPC that is still hitting the player: recorded only in Leagues V (227/1000539 t1775,
+  // corroboration only); tsps rests on the combat attacker window.
   const f = actor(t);
   const npc = goblin(t, HOME.x + 3, HOME.y);
   f.p.getCombat().setUnderAttack(npc);
@@ -175,8 +180,8 @@ test("refused while only being hit by a living NPC", async (t) => {
 });
 
 test("refused through the opponent's death animation; opens the tick it is removed", async (t) => {
-  // Live 227/01885: killed t20818, refused t20819 while abyssal_death plays, opened t20821 as it is
-  // removed. 240/1001355: goblin killed t1962, price checker refused t1964, opened t1969 on removal.
+  // Live 240/1001355: goblin killed t1963, price checker refused t1964, opened t1969 on removal. Leagues V,
+  // corroboration only: 227/01885 killed t20818, refused t20819 while abyssal_death plays, opened t20821.
   const f = actor(t);
   f.p.getSkillManager().setCurrentLevel(core.Skill.ATTACK, 99, true);
   f.p.getSkillManager().setCurrentLevel(core.Skill.STRENGTH, 99, true);
@@ -222,7 +227,7 @@ test("dropped without a message during a forced move (a ditch jump)", async (t) 
 });
 
 test("dropped without a message mid-teleport", async (t) => {
-  // Live 228/02229 t236: the click is ignored during the passageway's teleport.
+  // Recorded only in Leagues V (228/02229 t236, corroboration only): ignored during the passageway's teleport.
   const f = actor(t);
   f.p.setTeleporting(true);
   t.after(() => f.p.setTeleporting(false));
@@ -232,7 +237,8 @@ test("dropped without a message mid-teleport", async (t) => {
 });
 
 test("an NPC's hit closes the open screen", async (t) => {
-  // Live 227/1000296 t5358: the server closes it on the hit's tick (CombatFactory.executeHit).
+  // Recorded only in Leagues V (227/1000296 t5358, corroboration only): closed on the hit's tick
+  // (CombatFactory.executeHit).
   const f = actor(t);
   await send(f, STATS_BUTTON);
   assert.equal(f.p.getInterfaceId(), STATS_INTERFACE);
@@ -292,7 +298,7 @@ test("a make-X loop (fletching Make-All) ends on the open, as a walk click ends 
 });
 
 test("a loc clicked from in reach on the same tick still runs, and the screen stays shut", async (t) => {
-  // Live 228/02229 t236: an oploc and View equipment stats on one tick; the passageway runs and the
+  // Leagues V, corroboration only (228/02229 t236): an oploc and View equipment stats on one tick; the passageway runs and the
   // screen does not open. Here, the Wizards' Tower ladder (2147) from its east side, in reach.
   const f = actor(t, { x: 3105, y: 3162 });
   ticks(1);
@@ -304,7 +310,7 @@ test("a loc clicked from in reach on the same tick still runs, and the screen st
 });
 
 test("dropped while a loc's delay holds the player (mid ladder climb)", async (t) => {
-  // Live 228/02229 t238: clicks during a delayed action open nothing.
+  // Recorded only in Leagues V (228/02229 t238, corroboration only): clicks during a delayed action open nothing.
   const f = actor(t, { x: 3105, y: 3162 });
   ticks(1);
   f.p.needsPlacement = false;

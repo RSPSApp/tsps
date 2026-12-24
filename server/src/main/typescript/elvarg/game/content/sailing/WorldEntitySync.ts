@@ -45,15 +45,18 @@ interface ViewerState {
  * range is moved, and one that leaves range is removed.
  */
 export class WorldEntitySync {
-    private static readonly viewers = new WeakMap<Player, ViewerState>();
+    private static readonly viewers = new WeakMap<object, ViewerState>();
 
-    /** The packets to send this tick, before player sync, or none if nothing changed. */
-    public static flush(player: Player): Buffer[] {
-        let state = WorldEntitySync.viewers.get(player);
+    /**
+     * The packets to send this tick, before player sync, or none if nothing changed. `viewer` names the client they go to: the
+     * player's own, or a second one watching the same player (a frame tap that joined mid-session, PlayerSession.flushTapStream).
+     */
+    public static flush(player: Player, viewer: object = player): Buffer[] {
+        let state = WorldEntitySync.viewers.get(viewer);
         const session = player.getSession?.();
         if (!state || state.session !== session) {
             state = { session, order: [], boats: new Map(), positions: new Map(), locChanges: new Map(), teleports: new Map() };
-            WorldEntitySync.viewers.set(player, state);
+            WorldEntitySync.viewers.set(viewer, state);
         }
         const visible = WorldEntitySync.boatsInView(player);
         const visibleIds = new Set(visible.map((boat) => boat.entityIndex));
@@ -133,15 +136,21 @@ export class WorldEntitySync {
      * Whether a viewer's client can be sent an actor: one on a boat's deck only once the client
      * has that boat. The client places a deck actor from its boat's deck, so without the boat it
      * has nowhere to put it (the gateway put it beside the viewer: Gurtob and Ros ashore at the
-     * chompy hunting grounds, #6599, seen from further than BOAT_VIEW_DISTANCE).
+     * chompy hunting grounds, #6599, seen from further than BOAT_VIEW_DISTANCE). `viewer` is the client, as in flush: a
+     * frame tap's stream has boats of its own.
      */
-    public static showsActor(player: Player, actor: Mobile): boolean {
+    public static showsActor(viewer: object, actor: Mobile): boolean {
         const boat = BoatManager.getBoatAboard(actor);
-        return !boat || WorldEntitySync.viewers.get(player)?.boats.get(boat.entityIndex) === boat;
+        return !boat || WorldEntitySync.viewers.get(viewer)?.boats.get(boat.entityIndex) === boat;
+    }
+
+    /** Whether any boat is in the player's view (an idle bot's sync is skipped only with none: BotPlayerSession). */
+    public static anyInView(player: Player): boolean {
+        return WorldEntitySync.boatsInView(player).length > 0;
     }
 
     /** Boats near the player's root tile, nearest first, with the one they're on always shown. */
-    private static boatsInView(player: Player): Boat[] {
+    public static boatsInView(player: Player): Boat[] {
         const root = BoatManager.rootLocation(player);
         const aboard = BoatManager.getBoatAboard(player);
         const distance = (boat: Boat) =>
@@ -185,12 +194,17 @@ export class WorldEntitySync {
         );
     }
 
+    /** The deck locs a client that has just been sent the deck scene still needs, as they are now. */
     private static encodeDeckLocs(boat: Boat): Buffer[] {
-        // A static ship's template already draws its own locs; only its explicit dynamic
-        // additions/overrides are sent. Player boats send their full deck loc set.
         const spec = BoatManager.getSpec(boat)!;
-        const locs = boat.static ? spec.syncLocs ?? [] : spec.locs;
-        return locs.map((loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
+        if (!boat.static) return spec.locs.map((loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
+        // A static ship's template already draws its own locs; only its explicit dynamic
+        // additions/overrides are sent, and the tiles changed since it spawned.
+        const slot = (loc: BoatDeckLoc) => `${loc.level},${loc.x},${loc.y},${loc.shape}`;
+        const sent = new Map<string, BoatDeckLoc>();
+        for (const loc of [...spec.syncLocs ?? [], ...BoatManager.deckLocChanges(boat).changes]) sent.set(slot(loc), loc);
+        for (const loc of spec.locs) if (sent.has(slot(loc))) sent.set(slot(loc), loc);
+        return Array.from(sent.values(), (loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
     }
 
     private static encodeDeckLoc(boat: Boat, loc: BoatDeckLoc): Buffer {

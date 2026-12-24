@@ -346,7 +346,7 @@ test("Brawler's Resolve: melee speed halved, +50% accuracy and defences, double 
     assert.equal(emit("combat:consume-charge", { player, itemId: 1, skip: false }).skip, false, `${player.getUsername()} spends the charge`);
   }
 
-  for (const kind of ["poison", "venom", "dragonfire"]) {
+  for (const kind of ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed", "corruption"]) {
     assert.equal(emit("combat:status-apply", { target: who.relic, kind, allow: true }).allow, false, `immune to ${kind}`);
     for (const player of others(who)) assert.equal(emit("combat:status-apply", { target: player, kind, allow: true }).allow, true);
   }
@@ -815,4 +815,29 @@ test("Last Stand: a death during the cooldown ends it and says so, once", () => 
   } finally {
     core.TaskManager.submit = submit;
   }
+});
+
+test("Last Stand: the cooldown's end comes the line before \"Oh dear, you are dead!\", on the respawn tick (rsprox 227/00543 t2155)", (t) => {
+  const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
+  const who = cases(LAST_STAND, 5);
+  const said = [];
+  who.relic.sendMessage = (text) => said.push(text);
+  who.relic.setAttribute("league:last-stand-ready-at", Date.now() + 120000);
+  // The real death task, its plugin events routed to this file's relics.
+  const emitCustom = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => {
+    for (const handler of custom[name] ?? []) handler(payload);
+    return emitCustom.call(PluginManager, name, payload);
+  });
+  t.mock.method(PluginManager, "emitPlayerDeath", (event) => {
+    hooks.onPlayerDeath(event);
+    return true; // no respawn move
+  });
+  t.mock.method(PluginManager, "emitShouldDropItemsOnDeath", () => false);
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "requestSave", () => {});
+  const task = new PlayerDeathTask(who.relic);
+  for (let tick = 0; tick < 5; tick++) task.execute(); // the animation, then the respawn tick four ticks on
+  const ready = "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.";
+  assert.deepEqual(said, [ready, PlayerDeathTask.DEATH_MESSAGE]);
+  assert.equal(who.relic.getAttribute("league:last-stand-ready-at"), 0, "the cooldown is over");
 });

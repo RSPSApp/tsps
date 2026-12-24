@@ -132,8 +132,11 @@ function giveLoot(player) {
   inventory.delete(core.ItemIdentifiers.DARK_KEY, 1, false);
   const item = rollLoot();
   // A free slot is checked at the click, so only a stack at its limit can refuse a loot: then none is given.
-  if (inventory.getAddableAmount(item) >= item.getAmount()) inventory.add(item, false);
+  const fits = inventory.getAddableAmount(item) >= item.getAmount();
+  if (fits) inventory.add(item, false);
   inventory.refreshItems();
+  // The shield left half is in the collection log.
+  if (fits) api.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
   player.getSkillManager().addExperiences(core.Skill.THIEVING, XP);
   api.emitCustomEvent("chest:opened", { player, objectId: resolveIds().chest });
 }

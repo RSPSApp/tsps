@@ -7,6 +7,11 @@
  * is their recorded line, then (once it's continued) the sticks and the item box "You get N
  * trading sticks. You are left with P% favour.", one point spent per stick.
  *
+ * They are back in the village once Jungle Potion is complete: every chat_ varbit is 0 until then and turns 1 on the
+ * tick it completes (rsprox.com, five recordings: f1b344438d2e40c9aff4ee9d2567d0bd t2589,
+ * eccb0e8991794333b2b680e655c7bfc1 t2704, b5c8010aca0e4fc9aa766cdf4cd5d3af t7505, 9e5ba8058b764116bd114d8879690ee4
+ * t7001, 04a1ebe93855449b8c2fcc6ad53851e5 t3567).
+ *
  * The Wiki's order: Murcaily explains the cleanup (cleanup_progress 1), sticks only come after a
  * fence repair, and the first from Murcaily. The payout grows with favour; the Wiki gives no
  * formula, so it is a fit to the three recorded claims (419 -> 23, 921 -> 71, 1000 -> 79 points ->
@@ -16,6 +21,8 @@ const Common = require("./Common.TaiBwoWannaiCleanup");
 const Favour = require("./Favour.TaiBwoWannaiCleanup");
 
 const { ATTR } = Common;
+/** The chat_ value that hides a villager. */
+const HIDDEN = 0;
 
 /** By player: the villagers whose own 300-tick clock is running. */
 const counting = new WeakMap();
@@ -32,7 +39,18 @@ function cooldownOf(player, villager) {
 
 function setCooldown(player, villager, value) {
   player.setAttribute(ATTR.COOLDOWNS, { ...cooldowns(player), [villager.name]: value });
-  Common.varbit(player, villager.varbit, value);
+  sendVillager(player, villager);
+}
+
+/** The villager's chat_ varbit: hidden until Jungle Potion is complete, then the cooldown. */
+function sendVillager(player, villager) {
+  Common.varbit(player, villager.varbit, Common.questComplete(player) ? cooldownOf(player, villager) : HIDDEN);
+}
+
+/** Jungle Potion moved on (or back, by command): the villagers with it. */
+function questStageChanged({ player, key }) {
+  if (key !== Common.data.quest) return;
+  for (const villager of Common.data.villagers) sendVillager(player, villager);
 }
 
 /** Sticks for a claim at `points` favour points: at least one while any favour is left (Wiki). */
@@ -56,9 +74,10 @@ function canClaim(player, villager) {
   return sticksFor(Favour.points(player)) > 0;
 }
 
+/** Pays a claim; whether it paid (no sticks due, or no room for them: nothing, and false). */
 function grant(player, villager) {
   // Re-checked once the line is continued: nothing may have changed, but nothing pays twice.
-  if (!canClaim(player, villager)) return;
+  if (!canClaim(player, villager)) return false;
   const sticks = sticksFor(Favour.points(player));
   const item = Common.objId(Common.data.sticks.item);
   const inventory = player.getInventory();
@@ -68,7 +87,7 @@ function grant(player, villager) {
   const reward = new Common.core.Item(item, award.points);
   if (inventory.getAddableAmount(reward) < award.points) {
     player.sendMessage(Common.message("noRoom"));
-    return;
+    return false;
   }
   Favour.spend(player, sticks);
   setCooldown(player, villager, Common.data.villagerCooldown.claimed);
@@ -80,6 +99,7 @@ function grant(player, villager) {
     new ItemStatementDialogue(0, item, Common.message("claimed", { sticks: award.points, favour: Favour.percentage(player) })),
     new EndDialogue(1),
   ));
+  return true;
 }
 
 /** Talk-to: the claim when sticks are due; otherwise the villager's own transcript. */
@@ -123,7 +143,7 @@ function startCooldown(player, villager) {
 
 function sendOnLogin({ player }) {
   for (const villager of Common.data.villagers) {
-    Common.varbit(player, villager.varbit, cooldownOf(player, villager));
+    sendVillager(player, villager);
     if (cooldownOf(player, villager) > Common.data.villagerCooldown.ready) startCooldown(player, villager);
   }
 }
@@ -145,8 +165,69 @@ function toldOnLine(event) {
   }
 }
 
+/**
+ * Every villager's "I've been doing some work around the village." splits on whether they give
+ * sticks now, worded villager by villager (the Wiki transcripts): the claim side, and the side
+ * that says "I've already given you some trading sticks and I don't have any more on me at the
+ * moment...". Unanswered, the runtime took the first, the claim, every time: on a villager's
+ * cooldown it played their claim line and the Wiki's "You get [amount] trading sticks. You are left
+ * with [percentage] favour." as it stands, giving nothing.
+ */
+const CLAIM_SIDE = [
+  /^If the player can claim trading sticks from .+:$/,
+  /^If the player is due to receive trading sticks:$/,
+  /^If the player has not recently claimed trading sticks from .+:$/,
+  /^If he wants to give you trading sticks:$/,
+  /^If Murcaily wants to give the player some trading sticks:$/,
+];
+const REFUSAL_SIDE = [
+  /^If the player can't claim trading sticks from .+:$/,
+  /^If the player has already received trading sticks:$/,
+  /^If the player has recently claimed trading sticks from .+:$/,
+  /^If he doesn't want to give you trading sticks:$/,
+  /^If Murcaily already gave some trading sticks recently:$/,
+];
+
+/** The villager a transcript event is about, by its NPC's name. */
+function villagerNamed(event) {
+  const name = event.definition?.getName?.();
+  return Common.data.villagers.find((villager) => villager.name === name) ?? null;
+}
+
+/** A villager's claim conditions: the claim side when they give sticks now, the refusal otherwise. */
+function answerClaimCondition(event) {
+  const villager = villagerNamed(event);
+  if (!villager) return undefined;
+  const text = String(event.text ?? "");
+  if (CLAIM_SIDE.some((pattern) => pattern.test(text))) return canClaim(event.player, villager);
+  if (REFUSAL_SIDE.some((pattern) => pattern.test(text))) return !canClaim(event.player, villager);
+  return undefined;
+}
+
+/**
+ * The claim side's hand-over: its "receive" action, its placeholder box ("You get [amount]...",
+ * "[some amount of]") or the step the Wiki marks missing (Jagbakoba, Karaday, Safta Doc) is the
+ * real claim: the sticks, the favour spent and the box with their numbers.
+ */
+const MISSING_CLAIM_STEPS = new Set(["4WXcsG", "XlUgxz", "DyRe-6"]);
+function claimStep(event) {
+  const villager = villagerNamed(event);
+  if (!villager || event.handled) return;
+  const text = String(event.text ?? "");
+  const handOver = (event.kind === "message" && /trading sticks\. You are left with/.test(text))
+    || (event.action === "receive" && /trading sticks/.test(text))
+    || (event.step?.type === "missing" && MISSING_CLAIM_STEPS.has(event.stepId));
+  if (!handOver) return;
+  event.handled = true;
+  // A claim that paid starts its own box; one that didn't (no room) ends the branch, so a second
+  // hand-over step (Layleen's, Rionasta's) does not refuse again (review).
+  if (!grant(event.player, villager)) event.end = true;
+}
+
 /** His transcript's cleanup conditions, from the progress (the first claim itself is talkTo). */
 function answerCondition(event) {
+  const claim = answerClaimCondition(event);
+  if (claim !== undefined) return claim;
   if (event.definition?.getName?.() !== "Murcaily") return undefined;
   const { conditions } = Common.data.murcaily;
   const { player } = event;
@@ -167,9 +248,11 @@ function attachVillagers(api) {
   api.persistAttribute(ATTR.COOLDOWNS, {});
   api.persistAttribute(ATTR.HACK_TOLD, false);
   api.onPlayerLogin(sendOnLogin);
+  api.onCustomEvent("quest:stage-changed", questStageChanged);
   for (const villager of Common.data.villagers) api.onNpcInteraction(villager.name, { "Talk-to": talkTo });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", toldOnLine);
+  api.onCustomEvent("npc-dialogue:action", claimStep);
 }
 
-module.exports = { attachVillagers, talkTo, canClaim, sticksFor, cooldownOf, villagerOf, answerCondition, toldOnLine };
+module.exports = { attachVillagers, talkTo, canClaim, sticksFor, cooldownOf, villagerOf, answerCondition, claimStep, toldOnLine };

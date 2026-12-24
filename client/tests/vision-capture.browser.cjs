@@ -492,8 +492,8 @@ async function main() {
       const desktopRoot = mobileStart ? 161 : initialRoot;
       if (mobileStart ? initialRoot !== 601 : ![161, 164, 548].includes(initialRoot)) throw new Error("responsive check started on the wrong layout");
       await cdp.evaluate(`(async () => {
-        const c = ${CLIENT_JS}, pm = c.runeLite.pluginManager;
-        await pm.setPluginEnabled(pm.getPlugins().find(p => pm.getDescriptor(p).name === "Portrait Mode"), true);
+        const c = ${CLIENT_JS};
+        c.runeLite.configManager.setConfiguration("runelite", "portraitmode", true);
         c.widgetManager.setWidgetFlagsByKey((12 << 16) | 13, 0, 0x7fe);
       })()`);
       const nativeChat = () => cdp.evaluate(`(() => {
@@ -551,7 +551,7 @@ async function main() {
     if (arg("check-mobile-combat-hud", "0") === "1") {
       summary.timerPluginSwitch = await cdp.evaluate(`(async () => {
         const c = ${CLIENT_JS}, pm = c.runeLite.pluginManager;
-        await pm.setPluginEnabled(pm.getPlugins().find(p => pm.getDescriptor(p).name === "Portrait Mode"), true);
+        c.runeLite.configManager.setConfiguration("runelite", "portraitmode", true);
         const timers = pm.getPlugins().filter(p => pm.getDescriptor(p).name === "Timers");
         if (timers.length !== 1 || pm.getPlugins().some(p => /^(Attack|Vengeance|Poison|Freeze|Antifire|Teleblock|Stamina) Timer$/.test(pm.getDescriptor(p).name))) throw new Error("all timers must share one plugin");
         const plugin = timers[0];
@@ -607,23 +607,20 @@ async function main() {
             if (getComputedStyle(document.querySelector(".portrait-handedness-toggle")).display !== "none") throw new Error("handedness toggle must only show in portrait");
           }
           if (!portrait && innerWidth === 1100 && innerHeight === 864) {
-            const pm = c.runeLite.pluginManager, m = c.widgetManager;
-            const p = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Portrait Mode");
+            const m = c.widgetManager;
             const panel = m.getWidgetByUid((601 << 16) | 111), bottomY = panel.y;
-            await pm.setPluginEnabled(p, false);
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", false);
             await new Promise(resolve => setTimeout(resolve, 250));
             if (panel.y === bottomY) throw new Error("disabling Portrait Mode must restore native panel positioning immediately");
-            await pm.setPluginEnabled(p, true);
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", true);
             await new Promise(resolve => setTimeout(resolve, 250));
             if (panel.y !== bottomY) throw new Error("re-enabling Portrait Mode must restore bottom alignment immediately");
           }
           if (portrait) {
-            const pm = c.runeLite.pluginManager;
-            const plugin = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Portrait Mode");
-            await pm.setPluginEnabled(plugin, false);
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", false);
             await new Promise(resolve => setTimeout(resolve, 200));
             if (rail().width > 40 || Math.abs(rail().left - canvas().right) > 1) throw new Error("disabling portrait must restore the side rail immediately");
-            await pm.setPluginEnabled(plugin, true);
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", true);
             await new Promise(resolve => setTimeout(resolve, 200));
             if (Math.abs(rail().top - canvas().bottom) > 1) throw new Error("re-enabling portrait must restore the bottom rail immediately");
           }
@@ -704,10 +701,9 @@ async function main() {
           if (restored.height !== 85 || restored.bottom <= folded.bottom || restored.sprite !== expanded.sprite) throw new Error("Show More did not restore the portrait rows");
           summary.portraitTabToggle = { expanded, folded, restored };
           await cdp.evaluate(`(async () => {
-            const c = ${CLIENT_JS}, pm = c.runeLite.pluginManager;
-            const p = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Portrait Mode");
-            await pm.setPluginEnabled(p, false);
-            await pm.setPluginEnabled(p, true);
+            const c = ${CLIENT_JS};
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", false);
+            c.runeLite.configManager.setConfiguration("runelite", "portraitmode", true);
           })()`);
           await sleep(300);
           if (!(await handedness()).left) throw new Error("Portrait Mode must restore the saved handedness after re-enabling");

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -27,6 +28,7 @@ Carpets.register({
   onCustomEvent: (_name, handler) => { hooks.line = handler; },
   onCanTeleport: (handler) => { hooks.canTeleport = handler; },
   onPlayerLogout: (handler) => { hooks.logout = handler; },
+  onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     player.prompt = { title, options: pairs.filter((entry) => typeof entry === "string"), pairs };
     return true;
@@ -44,7 +46,7 @@ function station(key) {
 
 function merchantAt(key) {
   const [x, y] = station(key).takeoff;
-  return { getLocation: () => new Location(x + 2, y + 1, 0) };
+  return { isRegistered: () => true, getSize: () => 1, getLocation: () => new Location(x + 2, y + 1, 0) };
 }
 
 function rugMerchant() {
@@ -70,6 +72,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => log.push(`message ${message}`),
     getLocation: () => location,
+    getArea: () => null,
     setLocation: (to) => { location = to; },
     moveTo: (to) => { location = to; },
     setWalkingDirection() {},
@@ -82,6 +85,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     getUpdateFlag: () => ({ flag() {} }),
     getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getWeapon: () => core.WeaponInterfaces.UNARMED,
     getEquipment: () => ({ get: (slot) => (slot === core.Equipment.RING_SLOT && ring > 0 ? { getId: () => ring } : null), refreshItems() {} }),
     getInventory: () => ({
       getAmount: (id) => (id === COINS ? coinCount : 0),
@@ -92,7 +96,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     getBanks: () => [],
     coins: () => coinCount,
   };
-  return player;
+  return freeToAct(player);
 }
 
 function runTask(task, limit = 200) {
@@ -163,7 +167,7 @@ test("the Travel menu lists the reachable destinations with the fare", () => {
   answers.quests.add("the_golem");
   const ringed = createPlayer({ ring: RING_OF_CHAROS_A });
   hooks.travel({ player: ringed, npc: merchantAt("shantay-pass") });
-  assert.equal(ringed.prompt.title, "Carpet rides cost 100 coins.");
+  assert.equal(ringed.prompt.title, "Your charm gets you a fee of 100 coins.");
   assert.deepEqual(ringed.prompt.options, ["Uzer", "Bedabin camp", "Pollnivneach", "Cancel"]);
 
   answers.hardDiary = true;
@@ -209,6 +213,9 @@ test("a ride flies the captured path, lands on the walk-off tile and counts the 
   assert.ok(player.log.includes("interacting none"), "stops facing the merchant on setting off");
   assert.ok(player.log.includes("sendJingle 132 45909"));
   assert.ok(player.log.includes("unlock"));
+  const combatAt = player.log.indexOf("sendTabInterface 0 593");
+  assert.equal(player.log[combatAt + 1], `sendString Category: Unarmed ${(593 << 16) | 5}`,
+    "the re-mounted combat tab gets its category text back");
   const diary = events.find((event) => event.name === "diary:task");
   assert.equal(diary?.payload.task, "travel-from-the-shantay-pass-to-pollnivneach-by");
   const arrived = events.find((event) => event.name === "magic-carpets:arrived");

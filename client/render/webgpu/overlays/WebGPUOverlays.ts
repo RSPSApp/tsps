@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import type { HitsplatEventPayload } from "../../../game/GameRenderer";
 import type { Ray } from "../../../game/math/Raycast";
 import type { SdMapData } from "../../loader/SdMapData";
@@ -170,8 +171,12 @@ export class WebGPUOverlays {
         try {
             // World interaction/hover first (WebGL frame order), then the overlay entry
             // population that reads the hovered tile it produced.
+            recorder?.push("hoverPickMs");
             host.updateInteractionFrame();
+            recorder?.pop();
+            recorder?.push("overlayEntriesMs");
             host.populateFrame(timeMs, deltaMs);
+            recorder?.pop();
             screen.begin();
             const bufW = this.renderer.canvas.width;
             const bufH = this.renderer.canvas.height;
@@ -180,7 +185,9 @@ export class WebGPUOverlays {
 
             this.groundMeshes?.update(host.osrsClient.getGroundItemMeshStacks());
             this.tileMarker?.update(this.resolveTileMarkerConfig());
+            recorder?.push("highlightMs");
             this.interactHighlight?.update();
+            recorder?.pop();
         } catch (error) {
             console.warn("[webgpu] overlays update failed", error);
         }

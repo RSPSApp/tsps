@@ -94,6 +94,17 @@ test("Vengeance gives 112 Magic XP and no chat message", () => {
   assert.equal(player.timer.finished(), false);
 });
 
+// rsprox 236/911325 tick 8167 (normal world): seq 8316 and spotanim 726 at height 92.
+test("Vengeance plays its animation and graphic at the recorded height", () => {
+  const player = lunarPlayer();
+  const animations = [], graphics = [];
+  player.performAnimation = (animation) => animations.push(animation.getId());
+  player.performGraphic = (graphic) => graphics.push([graphic.getId(), graphic.getHeight()]);
+  castVengeance(player);
+  assert.deepEqual(animations, [8316]);
+  assert.deepEqual(graphics, [[726, 92]]);
+});
+
 test("a vengeance spell on cooldown gives the live message", () => {
   const player = lunarPlayer();
   castVengeance(player);
@@ -405,7 +416,7 @@ test("Vengeance can't be cast in a player-owned house, and entering one ends it"
   const Instance = require("../plugins/skills/construction/Instance.Construction");
   const House = require("../plugins/skills/construction/House.Construction");
   const api = new Proxy({}, {
-    get: (_, name) => (name === "onSpellDisabled" ? (handler) => hooks.push(handler) : () => {}),
+    get: (_, name) => (name === "onSpellDisabled" ? (handler) => hooks.push(handler) : name === "core" ? core : () => {}),
   });
   House.attach(api);
   assert.equal(hooks.length, 1);
@@ -560,4 +571,93 @@ test("vengeance goes off against a monster immune to recoil but deals it nothing
   } finally {
     done();
   }
+});
+
+test("a cosmetic override may swap Vengeance's graphic", () => {
+  const player = lunarPlayer();
+  const graphics = [];
+  player.performGraphic = (graphic) => graphics.push(graphic.id);
+  const api = PluginManager.createApi("VengeanceLookTest");
+  api.onCustomEvent("magic:vengeance-graphic", (look) => { if (look.player === player) look.graphic = 2605; });
+  castVengeance(player);
+  assert.deepEqual(graphics, [2605]);
+});
+
+// ---- A hit that is more than the hitpoints left. Wiki (Vengeance), 19 September 2013: "Previously, the reflected
+// damage was being capped at the number of hitpoints you had left at the time."
+
+/** Hits a venger on `hitpoints` for `damages` (one splat each), then lands what came back on the attacker, who has 99. */
+function lowHealthRebound(t, damages, { hitpoints = 5, pvp = false, prayer = false, ring = false, before = () => {} } = {}) {
+  const { core } = PluginManager.createApi("VengeanceLowHealthTest");
+  const { NpcIdentifiers } = require("../dist/util/NpcIdentifiers");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
+  const person = (index) => {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel), new core.Location(3222, 3218));
+    player.setIndex(index);
+    player.setUsername(`lowvenger${index}`);
+    player.setRegistered(true);
+    player.setNeedsPlacement(false);
+    t.after(() => player.setRegistered(false));
+    return player;
+  };
+  const player = person(3130);
+  player.setHitpoints(hitpoints);
+  player.setHasVengeance(true);
+  if (prayer) player.setPrayerActive(PrayerHandler.PROTECT_FROM_MELEE, true);
+  if (ring) player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_RECOIL, 1));
+  const attacker = pvp ? person(3131) : core.NPC.create(NpcIdentifiers.MAN, new core.Location(3223, 3218));
+  if (!pvp) attacker.setRegistered(true);
+  attacker.setHitpoints(99);
+  const hit = new core.PendingHit(attacker, player, { type: () => core.CombatType.MELEE, accuracyDefenceType: () => undefined },
+    { damage: damages[0], rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  let left = hitpoints;
+  hit.getHits().splice(0, 1, ...damages.map((damage) => {
+    const splat = new core.HitDamage(damage, core.HitMask.RED);
+    splat.capTo(left);
+    left -= splat.getDamage();
+    return splat;
+  }));
+  hit.updateTotalDamage();
+  before(player);
+  const returned = [];
+  const queue = attacker.getCombat().getHitQueue(), add = queue.addPendingDamage.bind(queue);
+  t.mock.method(queue, "addPendingDamage", (splats) => { returned.push(...splats.map((splat) => [splat.getOrigin(), splat.getDamage()])); add(splats); });
+  t.mock.method(Math, "random", () => 0.99); // no Elysian
+  core.CombatFactory.executeHit(hit);
+  t.mock.restoreAll();
+  player.getCombat().getHitQueue().process(++reboundCycle);
+  attacker.getCombat().getHitQueue().process(++reboundCycle);
+  return { returned, player, attacker };
+}
+
+test("a hit for more than the hitpoints left returns 75% of all of it, from a monster and from a player", (t) => {
+  for (const pvp of [false, true]) {
+    const { returned, player, attacker } = lowHealthRebound(t, [41], { pvp });
+    assert.equal(player.getHitpoints(), 0, "it kills the player");
+    assert.deepEqual(returned, [["vengeance", 30]], "floor(41 x 0.75), not floor(5 x 0.75)");
+    assert.equal(attacker.getHitpoints(), 99 - 30);
+  }
+  assert.deepEqual(lowHealthRebound(t, [1], { hitpoints: 1 }).returned, [["vengeance", 1]], "at least 1");
+  assert.deepEqual(lowHealthRebound(t, [41], { hitpoints: 99 }).returned, [["vengeance", 30]], "the same as at full health");
+});
+
+test("the splats of one attack count together, those the hitpoints left no room for as well", (t) => {
+  assert.deepEqual(lowHealthRebound(t, [20, 21]).returned, [["vengeance", 30]]);
+  assert.deepEqual(lowHealthRebound(t, [20, 21], { hitpoints: 99 }).returned, [["vengeance", 30]]);
+});
+
+test("a reduction comes off first: a player's hit through Protect from Melee returns 75% of the 60% let through", (t) => {
+  assert.deepEqual(lowHealthRebound(t, [41], { pvp: true, prayer: true }).returned, [["vengeance", 18]], "41 is 24, and 24 returns 18");
+});
+
+test("a ring of recoil still returns its share of the damage taken", (t) => {
+  assert.deepEqual(lowHealthRebound(t, [41], { ring: true }).returned, [["recoil", 1], ["vengeance", 30]]);
+});
+
+test("healing between the attack and its landing changes neither the damage nor what returns", (t) => {
+  const { returned, player } = lowHealthRebound(t, [41], { before: (player) => player.setHitpoints(25) });
+  assert.equal(player.getHitpoints(), 20, "still cut to the 5 there were");
+  assert.deepEqual(returned, [["vengeance", 30]]);
 });

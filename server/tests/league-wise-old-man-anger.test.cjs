@@ -27,6 +27,7 @@ function leaguer(t, done) {
   for (const key of done) h.quest(key).setStage(f.player, h.quest(key).completionValue);
   f.player.setProfile("league");
   f.player.setAttribute("league:type", 4);
+  f.player.setAttribute("league:areas", [1, 2]); // Trailblazer Reloaded's starting areas: Misthalin, the task's, and Karamja
   f.npc = h.spawn(f, WISE_OLD_MAN, AT);
   return f;
 }

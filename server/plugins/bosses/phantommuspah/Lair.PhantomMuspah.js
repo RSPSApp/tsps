@@ -1,11 +1,14 @@
 /**
- * The Phantom Muspah's lair, one per player, as captured: past Secrets of the North the crevice in
+ * The Phantom Muspah's lair, one per player, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources): past Secrets of the North the crevice in
  * the Ghorrock Dungeon (ghorrock_dungeon_cave_entry) copies the lair's map square into an instance
  * and moves the player in behind a fade; three ticks later the Muspah appears, and the escape
  * crevice with it. Leaving it any way - the escape crevice, a teleport, death, logging out - ends
  * it; a player saved inside comes back by the crevice, and a grave from a death there is left
  * outside it (Wiki).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.PhantomMuspah");
 const Fight = require("./Fight.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
@@ -76,6 +79,9 @@ class Session {
     this.fight = null;
     this.ended = false;
     this.escape = null;
+    /** Muspahs killed in this stay (Essence Farmer). */
+    this.kills = 0;
+    this.floorAtDeath = null;
   }
 
   /** Every chunk of the lair's map square, planes 0 and 1, unturned (as captured). */
@@ -205,6 +211,7 @@ function enter(player) {
   player.setPositionToFace(player.getLocation().clone().add(-1, 0));
   Common.travel(player, lair.enterMessage, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(lair.arrival));
     player.setPositionToFace(session.tile(lair.arrival).clone().add(-1, 0));
@@ -236,7 +243,7 @@ function enterCrevice({ player, objectId }) {
 function escape({ player }) {
   if (!sessionOf(player)) return false;
   player.getMovementQueue().reset();
-  Common.travel(player, Common.data.lair.leaveMessage, () => leave(player));
+  Common.travel(player, Common.data.lair.leaveMessage, () => !died(player) && leave(player));
   return true;
 }
 
@@ -256,10 +263,19 @@ function onLogin({ player }) {
   player.moveTo(exitLocation());
 }
 
+/** "player:death-began", the player's last hitpoint: what lies on the lair's floor by then, and how much of it. */
+function floorAtDeath({ player }) {
+  const session = sessionOf(player);
+  if (!session) return;
+  session.floorAtDeath = new Map([...Common.core.World.getItems()]
+    .filter((ground) => ground.getPrivateArea() === session.area)
+    .map((ground) => [ground, ground.getItem().getAmount()]));
+}
+
 /**
  * A death ends the lair; the usual respawn takes the player out (and nothing can pull them back).
- * What fell on its floor (the supply pile, unclaimed loot) is carried out by the crevice first, as
- * the grave is, or it would go with the instance.
+ * What lay on its floor at the player's last hitpoint is carried out by the crevice first, as the grave is, or it
+ * would go with the instance. Loot that fell after it does go with it (docs/npc-drops.md, "A death with the boss").
  */
 function endOnDeath({ player }) {
   const session = sessionOf(player);
@@ -270,6 +286,12 @@ function endOnDeath({ player }) {
     // A stack picked up this tick is only marked pending until the next ground-item pass: it is in the inventory
     // already, and moving it to the exit as well gave it twice (Gallery.ChampionsChallenge skips these too).
     if (ground.isPendingRemoval?.() || ground.getPrivateArea() !== session.area) continue;
+    if (ground.loot && session.floorAtDeath) {
+      const amount = session.floorAtDeath.get(ground);
+      if (!amount) continue;
+      // The lost kill's loot may have joined a stack that lay there: an earlier kill's, or the player's own.
+      ground.getItem().setAmount(Math.min(amount, ground.getItem().getAmount()));
+    }
     // The same stack, moved: it keeps the time it has lain there and its 200- or 300-tick life (Wiki: Drops).
     manager.relocate(ground, exitLocation(), null);
   }
@@ -295,7 +317,7 @@ function graveOutside(request) {
 }
 
 function attachLair(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(INTRO_ATTRIBUTE, false);
   api.persistAttribute(SKIP_PROMPT_ATTRIBUTE, false);
   api.onServerStartup(spawnRaymond);
@@ -304,6 +326,7 @@ function attachLair(api) {
   api.onNpcInteraction(RAYMOND, { "Talk-to": talkToRaymond });
   api.onCustomEvent("npc-dialogue:line", onRaymondLine);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onCustomEvent("player:death-began", floorAtDeath);
   api.onPlayerDefeated(diedInLair);
   api.onPlayerDeath(endOnDeath);
 }

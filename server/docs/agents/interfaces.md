@@ -110,6 +110,10 @@ draws the plain list):
   components (lines, bevels) that move and hide with their row, keeping their own offset.
 - `list.nameTarget: true` names a row by its `name` in the right-click menu ("Buy Shark")
   when the label shows something else (a price).
+- `targetComponents: [component, ...]` names rows the server fills itself (fixed row widgets,
+  no `list`): the text the server sends one of these components becomes its menu target, as
+  `cc_setopbase` sets it ("Select Woodcutting solo" in `::bots`), drawn nowhere; tags in it are
+  dropped and empty text clears it.
 - `list.headerSpan: { fontId, color, lineColor, height, fillColor }` gives each header a
   whole grid row, its title centred across the view (a shop's "Magic" section).
 - `list.jumpComponents` are buttons that scroll to the nth header. `list.jumpLit` lights the

@@ -8,6 +8,7 @@
  *   depends on the Moons already down (Wiki; data moons.<moon>.landing).
  * Then "moons-of-peril:killed" { player, moon } tells the quest and anyone else.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 
 // Ticks after login before missed kills are re-sent, so the quest's transcript opens on a
@@ -39,6 +40,7 @@ function kill(fight) {
   Common.setDead(player, moon, true);
   Common.varbit(player, "hp", 0);
   fight.sendHideNpc();
+  CombatAchievements.subdued(fight);
 
   const [x, y, z] = arena.spec.tile;
   const standIn = Common.api.spawnNpc({ id: Common.data.trackingNpc, x, y, z, wanderRadius: 0, owner: player, ownerOnly: true });

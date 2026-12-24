@@ -28,8 +28,11 @@ listener.
   - DB table 154 (`sailing_charting_core`): each task's unique id, hint (the task text), sea,
     secondary sea, kind (the kind's table, 155-160) and whether a current duck pays XP again.
     The kinds' tables only link back to it; their other columns are empty in our cache.
-  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level and
-    whether a fully charted sea opens rapids.
+  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level. Its
+    `has_charting_rapids` column is named in the gamevals but absent from our cache's rows, so
+    `seasWithoutRapids` in `data/charting.json` stands in: every sea opens rapids except
+    Backwater, Porth Gwenith and The Storm Tempor (rsprox 939, 948; the other 67 seas send the
+    rapids line in 907-948, 3455, 3467, 3792 and rev 243 922114, 922260).
   - Varps 5016-5027 (`sailing_charting_completion_0..11`): task n is bit `n & 31` of varp
     `5016 + (n >> 5)`, as script 9004 reads it. Varps 5028-5033: each sea's (bit = its unique id)
     completion and ever-completed bits. Varp 5034: the oceans' owed bonuses (bit = ocean id).
@@ -122,8 +125,9 @@ click lets go of it (`facility_lockedin` 3->0, `player_at_helm` 1->0, `helm_stat
 - An item used on it: `Nothing interesting happens.` (core).
 - The Port Sarim task board (Inspect) and salvaging station (Sort-salvage) chart their task
   before doing what they do.
-- The crab statue on Wintumber Island also adds a Medallion fragment, with its collection log
-  line and an object box.
+- The crab statue on Wintumber Island also adds a [Medallion fragment](medallion-of-the-deep.md), with its collection log
+  line and an object box, and the crab dance emote. Both only on the island, not from a boat, and charting it again there
+  gives what is missing ([Wiki](https://oldschool.runescape.wiki/w/Wintumber_Island?oldid=15396919)).
 
 **Spyglass** (rsprox 3455, 3467 and others): Look-through near an uncharted view's hint marker.
 From the helm, the click lets go of it and the rest starts a tick later.
@@ -186,7 +190,10 @@ captured tiles). Collect-data is used from the deck.
 
 **Drink crates** (rsprox, 24 recordings): a sealed crate (59283, sent with the zone, shape 10,
 rotation 0) on each drink task's tile, Pry-open from the deck.
-- The helm let go of; no crowbar: the box `You require a crowbar to do that.`
+- The helm let go of; before Prying Times is complete: the box `Steve Beanie on the Pandemonium
+  might be able to help you with prying open crates.` (rsprox 3455 tick 1821, without a crowbar;
+  ours: the same with one);
+  after it, no crowbar: the box `You require a crowbar to do that.`
 - Sound 67 and the drink, with the object box `You pry open the crate and take a bottle of
   {drink} to sample.`; holding that drink already: `The crate contains a bottle of {drink}, but
   you don't take it as you already have one.`
@@ -263,8 +270,8 @@ Fremennik Strait view, 2366,3890, is a typo for the marker's 2366,3777).
 - A mermaid's wrong answer (the Wiki): `I don't think that's right... You should try again.` and
   the riddle again. Under 38 Sailing (the Wiki): `I don't think you are practised enough to dive
   here. I don't want you getting swept away!` and `You need a Sailing level of 38 to dive here.`
-  Talk-to follows the Wiki's transcript. The Medallion of the deep (which also lets you dive) isn't
-  in our cache. Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
+  Talk-to follows the Wiki's transcript. The [Medallion of the Deep](medallion-of-the-deep.md) does in place of the helmet
+  and the apparatus (Wiki). Turtle Belt's riddle (no recording) is Selina's clue from the Wiki in the other
   clues' words. Mermaids are used from the deck within 12 tiles.
 - Charles with nothing owed or under an ocean's level: his transcript's lines. Get-training
   plays the same lines without the menu. `sailing_charting_tutor_met` is set once anything is

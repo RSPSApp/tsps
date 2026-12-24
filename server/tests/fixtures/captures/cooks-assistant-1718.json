@@ -1,0 +1,2084 @@
+{
+ "source": {
+  "recording": 1718,
+  "sha256": "3ce4b420c87e9b6740490fcd1855deb0c9df19eae5faa8cc35ac147119fd3da2",
+  "revision": 227,
+  "worldActivity": "Leagues V",
+  "ticks": [
+   7068,
+   7098
+  ],
+  "firstChatboxTick": 7072,
+  "varpsBefore": {
+   "101": 47,
+   "904": 24117569
+  },
+  "levelsBefore": {
+   "7": 50
+  }
+ },
+ "actions": [
+  {
+   "t": -2,
+   "type": "npc_option",
+   "op": 1,
+   "msBeforeFlush": 319,
+   "npc": 4626
+  },
+  {
+   "t": 2,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 301
+  },
+  {
+   "t": 4,
+   "type": "resume",
+   "widget": [
+    219,
+    1
+   ],
+   "sub": 1,
+   "msBeforeFlush": 8
+  },
+  {
+   "t": 6,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 296
+  },
+  {
+   "t": 7,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 526
+  },
+  {
+   "t": 7,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 26
+  },
+  {
+   "t": 8,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 550
+  },
+  {
+   "t": 8,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 167
+  },
+  {
+   "t": 10,
+   "type": "resume",
+   "widget": [
+    219,
+    1
+   ],
+   "sub": 1,
+   "msBeforeFlush": 537
+  },
+  {
+   "t": 11,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 469
+  },
+  {
+   "t": 12,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 587
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 390
+  },
+  {
+   "t": 13,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 1
+  },
+  {
+   "t": 14,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 558
+  },
+  {
+   "t": 14,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 172
+  },
+  {
+   "t": 15,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 346
+  },
+  {
+   "t": 16,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 580
+  },
+  {
+   "t": 16,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 111
+  },
+  {
+   "t": 17,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 349
+  },
+  {
+   "t": 18,
+   "type": "resume",
+   "widget": [
+    11,
+    4
+   ],
+   "sub": -1,
+   "msBeforeFlush": 290
+  },
+  {
+   "t": 19,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 288
+  },
+  {
+   "t": 20,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 320
+  },
+  {
+   "t": 21,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 381
+  },
+  {
+   "t": 22,
+   "type": "resume",
+   "widget": [
+    217,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 440
+  },
+  {
+   "t": 23,
+   "type": "resume",
+   "widget": [
+    231,
+    5
+   ],
+   "sub": -1,
+   "msBeforeFlush": 412
+  },
+  {
+   "t": 25,
+   "type": "close_modal",
+   "msBeforeFlush": 194
+  }
+ ],
+ "ops": [
+  {
+   "t": 0,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|What am I to do?"
+  },
+  {
+   "t": 0,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52268181,
+    1342,
+    10,
+    2,
+    14,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 0,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 0,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 0,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 0,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 610
+  },
+  {
+   "t": 0,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 0,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "What am I to do?"
+  },
+  {
+   "t": 0,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    15138822
+   ]
+  },
+  {
+   "t": 0,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 2,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 2,
+   "op": "opensub",
+   "group": 219,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 2,
+   "op": "script",
+   "id": 58,
+   "args": [
+    "Select an option",
+    "What's wrong?|You're a cook, why don't you bake me a cake?|You don't look very happy.|Nice hat!"
+   ]
+  },
+  {
+   "t": 3,
+   "op": "script",
+   "id": 4517,
+   "args": [
+    0,
+    100,
+    25
+   ]
+  },
+  {
+   "t": 3,
+   "op": "script",
+   "id": 4518,
+   "args": [
+    100,
+    100
+   ]
+  },
+  {
+   "t": 5,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|What's wrong?"
+  },
+  {
+   "t": 5,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 5,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 5,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 5,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 588
+  },
+  {
+   "t": 5,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 5,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "What's wrong?"
+  },
+  {
+   "t": 5,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    14221318
+   ]
+  },
+  {
+   "t": 5,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 6,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|Oh dear, oh dear, oh dear, I'm in a terrible terrible mess! It's the Duke's birthday today, and I should be making him a lovely big birthday cake."
+  },
+  {
+   "t": 6,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 6,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 6,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 6,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 598
+  },
+  {
+   "t": 6,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 6,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "Oh dear, oh dear, oh dear, I'm in a terrible terrible<br>mess! It's the Duke's birthday today, and I should be<br>making him a lovely big birthday cake."
+  },
+  {
+   "t": 6,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    20,
+    15138822
+   ]
+  },
+  {
+   "t": 6,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 7,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|I've forgotten to buy the ingredients. I'll never get them in time now. He'll sack me! What will I do? I have four children and a goat to look after. Would you help me? Please?"
+  },
+  {
+   "t": 7,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 7,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 7,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 7,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 613
+  },
+  {
+   "t": 7,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 7,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "I've forgotten to buy the ingredients. I'll never get<br>them in time now. He'll sack me! What will I do? I have<br>four children and a goat to look after. Would you help<br>me? Please?"
+  },
+  {
+   "t": 7,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    15138822
+   ]
+  },
+  {
+   "t": 7,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 7,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52366490,
+    1342,
+    10,
+    2,
+    19,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 7,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52219026,
+    1342,
+    10,
+    2,
+    15,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 8,
+   "op": "script",
+   "id": 5224,
+   "args": [
+    4
+   ]
+  },
+  {
+   "t": 8,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 8,
+   "op": "opensub",
+   "group": 219,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 8,
+   "op": "script",
+   "id": 58,
+   "args": [
+    "Start the Cook's Assistant quest?",
+    "Yes.|No."
+   ]
+  },
+  {
+   "t": 8,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52251805,
+    1342,
+    10,
+    2,
+    16,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 10,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|Yes, I'll help you."
+  },
+  {
+   "t": 10,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 10,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 10,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 10,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 567
+  },
+  {
+   "t": 10,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 10,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "Yes, I'll help you."
+  },
+  {
+   "t": 10,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    14221318
+   ]
+  },
+  {
+   "t": 10,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 11,
+   "op": "varp",
+   "id": 29,
+   "value": 1
+  },
+  {
+   "t": 11,
+   "op": "message",
+   "type": 0,
+   "text": "You've started a new quest: <col=0ab0ff>Cook's Assistant</col>"
+  },
+  {
+   "t": 11,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|Oh thank you, thank you. I need milk, an egg and flour. I'd be very grateful if you can get them for me."
+  },
+  {
+   "t": 11,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 11,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 11,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 11,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 568
+  },
+  {
+   "t": 11,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 11,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "Oh thank you, thank you. I need milk, an egg and<br>flour. I'd be very grateful if you can get them for me."
+  },
+  {
+   "t": 11,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    28,
+    15138822
+   ]
+  },
+  {
+   "t": 11,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 12,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|I have all of those ingredients on me already!"
+  },
+  {
+   "t": 12,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 12,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 12,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 12,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 567
+  },
+  {
+   "t": 12,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 12,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "I have all of those ingredients on me already!"
+  },
+  {
+   "t": 12,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    14221318
+   ]
+  },
+  {
+   "t": 12,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 13,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|That's an odd coincidence... Were you planning on making a cake too?"
+  },
+  {
+   "t": 13,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 13,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 13,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 13,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 555
+  },
+  {
+   "t": 13,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 13,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "That's an odd coincidence... Were you planning on<br>making a cake too?"
+  },
+  {
+   "t": 13,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    28,
+    15138822
+   ]
+  },
+  {
+   "t": 13,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 13,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52300952,
+    1342,
+    10,
+    2,
+    19,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 13,
+   "op": "script",
+   "id": 4721,
+   "args": [
+    50,
+    23965
+   ]
+  },
+  {
+   "t": 15,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|Not exactly. I just had an odd feeling you might be needing these ingredients. If I see a cook, I presume there's food of some kind! Lucky guess I suppose."
+  },
+  {
+   "t": 15,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 15,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 15,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 15,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 569
+  },
+  {
+   "t": 15,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 15,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "Not exactly. I just had an odd feeling you might be<br>needing these ingredients. If I see a cook, I presume<br>there's food of some kind! Lucky guess I suppose."
+  },
+  {
+   "t": 15,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    20,
+    14221318
+   ]
+  },
+  {
+   "t": 15,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 15,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52251800,
+    1342,
+    10,
+    2,
+    15,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 15,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52186261,
+    1342,
+    10,
+    2,
+    19,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 16,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|Well thank you! Hand them over, please."
+  },
+  {
+   "t": 16,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 16,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 16,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 16,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 567
+  },
+  {
+   "t": 16,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 16,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "Well thank you! Hand them over, please."
+  },
+  {
+   "t": 16,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    15138822
+   ]
+  },
+  {
+   "t": 16,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 17,
+   "op": "message",
+   "type": 115,
+   "text": "You hand the cook all of the ingredients."
+  },
+  {
+   "t": 17,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 17,
+   "op": "opensub",
+   "group": 11,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 17,
+   "op": "text",
+   "widget": [
+    11,
+    4
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 17,
+   "op": "item",
+   "widget": [
+    11,
+    1
+   ],
+   "obj": 1933
+  },
+  {
+   "t": 17,
+   "op": "item",
+   "widget": [
+    11,
+    3
+   ],
+   "obj": 1927
+  },
+  {
+   "t": 17,
+   "op": "text",
+   "widget": [
+    11,
+    2
+   ],
+   "text": "You hand the cook all of the ingredients."
+  },
+  {
+   "t": 18,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|You've brought me everything I need! I am saved! Thank you!"
+  },
+  {
+   "t": 18,
+   "op": "inv",
+   "obj": 1927,
+   "delta": -1
+  },
+  {
+   "t": 18,
+   "op": "inv",
+   "obj": 1933,
+   "delta": -1
+  },
+  {
+   "t": 18,
+   "op": "inv",
+   "obj": 1944,
+   "delta": -1
+  },
+  {
+   "t": 18,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 18,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 18,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 18,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 568
+  },
+  {
+   "t": 18,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 18,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "You've brought me everything I need! I am saved!<br>Thank you!"
+  },
+  {
+   "t": 18,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    28,
+    15138822
+   ]
+  },
+  {
+   "t": 18,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 19,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|So do I get to go to the Duke's Party?"
+  },
+  {
+   "t": 19,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 19,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 19,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 19,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 567
+  },
+  {
+   "t": 19,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 19,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "So do I get to go to the Duke's Party?"
+  },
+  {
+   "t": 19,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    14221318
+   ]
+  },
+  {
+   "t": 19,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 20,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|I'm afraid not, only the big cheeses get to dine with the Duke."
+  },
+  {
+   "t": 20,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 20,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 20,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 20,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 611
+  },
+  {
+   "t": 20,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 20,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "I'm afraid not, only the big cheeses get to dine with the<br>Duke."
+  },
+  {
+   "t": 20,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    28,
+    15138822
+   ]
+  },
+  {
+   "t": 20,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 21,
+   "op": "message",
+   "type": 114,
+   "text": "{player}|Well, maybe one day I'll be important enough to sit on the Duke's table."
+  },
+  {
+   "t": 21,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 21,
+   "op": "opensub",
+   "group": 217,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 21,
+   "op": "playerhead",
+   "widget": [
+    217,
+    2
+   ]
+  },
+  {
+   "t": 21,
+   "op": "anim",
+   "widget": [
+    217,
+    2
+   ],
+   "anim": 589
+  },
+  {
+   "t": 21,
+   "op": "text",
+   "widget": [
+    217,
+    4
+   ],
+   "text": "{player}"
+  },
+  {
+   "t": 21,
+   "op": "text",
+   "widget": [
+    217,
+    6
+   ],
+   "text": "Well, maybe one day I'll be important enough to sit on<br>the Duke's table."
+  },
+  {
+   "t": 21,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    28,
+    14221318
+   ]
+  },
+  {
+   "t": 21,
+   "op": "text",
+   "widget": [
+    217,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 22,
+   "op": "message",
+   "type": 114,
+   "text": "Cook|Maybe, but I won't be holding my breath."
+  },
+  {
+   "t": 22,
+   "op": "script",
+   "id": 2379,
+   "args": []
+  },
+  {
+   "t": 22,
+   "op": "opensub",
+   "group": 231,
+   "into": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 22,
+   "op": "npchead",
+   "widget": [
+    231,
+    2
+   ],
+   "npc": 4626
+  },
+  {
+   "t": 22,
+   "op": "anim",
+   "widget": [
+    231,
+    2
+   ],
+   "anim": 588
+  },
+  {
+   "t": 22,
+   "op": "text",
+   "widget": [
+    231,
+    4
+   ],
+   "text": "Cook"
+  },
+  {
+   "t": 22,
+   "op": "text",
+   "widget": [
+    231,
+    6
+   ],
+   "text": "Maybe, but I won't be holding my breath."
+  },
+  {
+   "t": 22,
+   "op": "script",
+   "id": 600,
+   "args": [
+    1,
+    1,
+    16,
+    15138822
+   ]
+  },
+  {
+   "t": 22,
+   "op": "text",
+   "widget": [
+    231,
+    5
+   ],
+   "text": "Click here to continue"
+  },
+  {
+   "t": 22,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52268177,
+    1342,
+    10,
+    2,
+    19,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 22,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52300955,
+    1342,
+    10,
+    2,
+    16,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 22,
+   "op": "script",
+   "id": 5474,
+   "args": [
+    52268181,
+    1342,
+    10,
+    2,
+    15,
+    16765184,
+    0
+   ]
+  },
+  {
+   "t": 23,
+   "op": "varp",
+   "id": 29,
+   "value": 2
+  },
+  {
+   "t": 23,
+   "op": "varp",
+   "id": 101,
+   "value": 48
+  },
+  {
+   "t": 23,
+   "op": "varp",
+   "id": 904,
+   "value": 25166145
+  },
+  {
+   "t": 23,
+   "op": "message",
+   "type": 0,
+   "text": "Congratulations, you've completed a quest: <col=0ab0ff>Cook's Assistant</col>"
+  },
+  {
+   "t": 23,
+   "op": "jingle",
+   "id": 152
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    4
+   ],
+   "text": "You have completed Cook's Assistant!"
+  },
+  {
+   "t": 23,
+   "op": "item",
+   "widget": [
+    153,
+    5
+   ],
+   "obj": 1891
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    9
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    10
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    11
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    12
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    13
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    14
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    15
+   ],
+   "text": ""
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    9
+   ],
+   "text": "1 Quest Point"
+  },
+  {
+   "t": 23,
+   "op": "text",
+   "widget": [
+    153,
+    10
+   ],
+   "text": "300 Cooking XP"
+  },
+  {
+   "t": 23,
+   "op": "script",
+   "id": 2524,
+   "args": [
+    -1,
+    -1
+   ]
+  },
+  {
+   "t": 23,
+   "op": "opensub",
+   "group": 153,
+   "into": [
+    164,
+    16
+   ]
+  },
+  {
+   "t": 23,
+   "op": "closesub",
+   "target": [
+    162,
+    565
+   ]
+  },
+  {
+   "t": 23,
+   "op": "xp",
+   "stat": 7,
+   "delta": 1500
+  },
+  {
+   "t": 26,
+   "op": "closesub",
+   "target": [
+    164,
+    16
+   ]
+  }
+ ]
+}

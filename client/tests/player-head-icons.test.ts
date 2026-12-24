@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { PlayerEcs } from "../game/ecs/PlayerEcs";
 import { Gender, PlayerAppearance } from "../rs/config/player/PlayerAppearance";
-import { SPEAKER_HEAD_ICONS } from "../game/plugins/voice/speakerIcon";
+import { IndexedSprite } from "../rs/sprite/IndexedSprite";
 import { RenderPhase } from "../ui/devoverlay/Overlay";
 import { OverheadPrayerLayer } from "../render/webgpu/overlays/OverheadPrayerLayer";
 
@@ -44,8 +44,13 @@ players.deallocatePlayer(2);
 assert.equal(players.getHeadIconPk(leaving), -1, "a freed slot drops its skull");
 assert.equal(players.getHeadIconPrayer(leaving), -1, "a freed slot drops its prayer");
 
+const icon = new IndexedSprite();
+icon.width = icon.subWidth = icon.height = icon.subHeight = 24;
+icon.palette = new Int32Array([0, 0xffffff]);
+icon.pixels = new Uint8Array(24 * 24);
+icon.pixels[12] = 1;
 const entry = { worldX: 0, worldZ: 0, plane: 0, groupKey: 1, heightOffsetTiles: 0.9,
-    headIconPk: 0, headIconPrayer: 2, customHeadIcons: SPEAKER_HEAD_ICONS };
+    headIconPk: 0, headIconPrayer: 2, customHeadIcons: [icon] };
 const stacks = new Map<number, number>();
 const sampledPlanes: number[] = [];
 const projectedHeights: number[] = [];

@@ -20,16 +20,24 @@
  * - The swamp paste goes on "You give Holgart the swamp paste." (1 -> 3), then the boat
  *   repair cutscene plays (seaslug/Scenes.SeaSlug.js), as do Kent's grab, the panel kick and
  *   the crane.
+ * - The quest starts, and Kennith's talks move it (3 -> 4, 7 -> 8, 9 -> 10), when the line in
+ *   STAGE_AFTER_LINE is continued, not when the talk opens: a talk left early changes nothing. The start
+ *   brings "You've started a new quest".
  * - The platform's and cabin's doors are ordinary doors (Doors.plugin.js): live opens them
  *   in place (18168 -> 11617) and walks the player through.
+ * - Caroline's reward (stage 12, the quest point, the pearls and the Fishing XP) lands as the player says "Thanks!";
+ *   the message, the jingle and the scroll come once her last line is continued.
  * - The platform Holgart is the world's 6241, which shows 5070 while slug2_npc_track1 is 0.
+ * - Each recorded line carries the chat animation live sent with it (seaslug/data/lines.json) and each NPC line the
+ *   head of the NPC as spawned (Holgart 5071, 6241 on the platform; Kennith 5065), not of the form it currently shows.
  *
  * Gaps: the swamp-paste mixing recipe (flour + swamp tar on a fire) is not wired here.
  */
 module.exports = function registerSeaSlugQuest(api) {
   const { Animation, Graphic, HitDamage, HitMask, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const createSeaSlugScenes = require("../seaslug/Scenes.SeaSlug");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const CAROLINE_NPC_ID = NpcIdentifiers.CAROLINE; // 5067
   const KENNITH_NPC_IDS = new Set([NpcIdentifiers.KENNITH, NpcIdentifiers.KENNITH_2]);
@@ -113,14 +121,25 @@ module.exports = function registerSeaSlugQuest(api) {
   const TORCH_BOX_STEP_IDS = new Set(["05RBJj", "wKrin9"]);
   const CRANE_FAR_VARIANT = "freeing-kennith-using-the-crane";
 
-  const START_HOOK = "quest:sea-slug:start";
+  // A line's text -> the stage before it and the one its Continue brings.
+  const STAGE_AFTER_LINE = new Map([
+    ["Ok, I'll go and see if they're ok.", [0, STAGE_STARTED]],
+    ["That's good advice, you stay here and I'll go try and find your father.", [STAGE_BOAT_REPAIRED, STAGE_SPOKEN_TO_KENNITH]],
+    ["Okay, you wait here and I'll go figure another way to get you out.", [STAGE_LIT_TORCH, STAGE_KENNITH_NEEDS_ESCAPE]],
+    ["Ok, when you have I'll come out.", [STAGE_PANEL_OPENED, STAGE_NEEDS_CRANE]],
+  ]);
   const COMPLETE_ACTION_ID = "U0muMo";
   const KENT_ACTION_ID = "EkOxin";
   const KENT_FIRST_VARIANT = "at-the-shipwreck-island-talking-to-kent";
   const PAGE = "Sea Slug";
+  const LINES = require("../seaslug/data/lines.json").lines;
   // Capture tick 450: the completion scroll's model and lines, and jingle 154.
   const SCROLL_ITEM_ID = ItemIdentifiers.SEA_SLUG; // seasluginv
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
   const COMPLETION_JINGLE = 154; // quest complete 3
+  // Caroline's line whose Continue brings the reward.
+  const REWARD_LINE = "Here, take these Oyster pearls as a reward. They're worth quite a bit and can be used to make lethal crossbow bolts.";
 
   let quest;
 
@@ -291,12 +310,7 @@ module.exports = function registerSeaSlugQuest(api) {
     }
     if (npcId === CAROLINE_NPC_ID) return carolineVariant(stage);
     if (HOLGART_NPC_IDS.has(npcId)) return holgartVariant(stage, player);
-    if (KENNITH_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_BOAT_REPAIRED) quest.setStage(player, STAGE_SPOKEN_TO_KENNITH);
-      if (stage === STAGE_LIT_TORCH) quest.setStage(player, STAGE_KENNITH_NEEDS_ESCAPE);
-      if (stage === STAGE_PANEL_OPENED) quest.setStage(player, STAGE_NEEDS_CRANE);
-      return kennithVariant(stage);
-    }
+    if (KENNITH_NPC_IDS.has(npcId)) return kennithVariant(stage);
     if (npcId === BAILEY_NPC_ID) return baileyVariant(stage, player);
     if (npcId === KENT_NPC_ID) return kentVariant(stage);
     return null;
@@ -335,9 +349,19 @@ module.exports = function registerSeaSlugQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== CAROLINE_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Continuing one of STAGE_AFTER_LINE's lines moves the quest on. */
+  function moveOnAfterLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { player, step } = request;
+    const stages = STAGE_AFTER_LINE.get(step.player ?? step.npc ?? step.text);
+    if (!stages) return;
+    const { after } = request;
+    request.after = () => {
+      after?.();
+      const starting = quest.getStage(player) === 0;
+      advance(player, ...stages);
+      if (starting && quest.isStarted(player)) player.sendMessage(questStartMessage(player, "Sea Slug"));
+    };
   }
 
   /** Register a player-owned quest item when a dialogue handout cannot fit. */
@@ -362,11 +386,18 @@ module.exports = function registerSeaSlugQuest(api) {
   }
 
   /** Hands a crossing to the Ferries plugin's rowing trip; without it, the plain move. */
-  function row(player, route, fallback) {
-    const request = { player, route, handled: false };
+  function row(player, route, npc, startedOn = null) {
+    const request = { player, route, npc, startedOn, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled && fallback) player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
-    return request.handled;
+    if (request.handled !== undefined) return;
+    const fallback = ROUTE_FALLBACK[route];
+    player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
+    rowedOut({ player, route });
+  }
+
+  /** The first crossing to the island is the quest's next stage, from the moment Holgart rows out. */
+  function rowedOut({ player, route }) {
+    if (route === ROUTE_ISLAND) advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
   }
 
   const ROUTE_FALLBACK = {
@@ -376,25 +407,145 @@ module.exports = function registerSeaSlugQuest(api) {
     [ROUTE_WITCHAVEN]: SHORE_TILE,
   };
 
+  /** Live's chat animation for the line, and the spawned NPC's head. */
+  function handleLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const own = typeof step.player === "string";
+    const name = request.definition?.getName?.();
+    const speaker = own ? "player" : step.speaker ?? name;
+    // The dump's own words: request.text may have the player's name filled in already.
+    const animation = LINES[`${speaker}|${step.player ?? step.npc ?? step.text}`];
+    if (Number.isInteger(animation)) request.expression = animation;
+    const spawnId = request.npc?.getId?.();
+    if (own || speaker !== name || !Number.isInteger(spawnId)) return;
+    request.speakerId = spawnId;
+    request.speakerName ??= name; // a multi-form spawn's own name is "null"
+  }
+
   /** A transcript travel step: the trip replaces the step's own message, which is the box it lands with. */
   function travelStep(event) {
     const route = TRAVEL_STEPS[event.stepId];
     if (!route) return false;
     event.handled = true;
     event.end = true;
-    if (route === ROUTE_ISLAND) advance(event.player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-    row(event.player, route, ROUTE_FALLBACK[route]);
+    row(event.player, route, event.npc, event.startedOn);
     return true;
+  }
+
+  /**
+   * Players rewarded in Caroline's talk whose completion scroll is still to show, keyed to what it is waiting on:
+   * "talk" (Caroline's or a replacement dialogue), "window" (a blocking interface such as Bank), or "teleport".
+   */
+  const awaitingScroll = new WeakMap();
+  /** Players with an afterInterfaceRemoval flush already queued for this turn boundary (covers immediate movement_input). */
+  const pendingScrollFlush = new WeakSet();
+
+  function rewardAfterLine(request) {
+    if (request.npcId !== CAROLINE_NPC_ID || request.playing?.page !== PAGE || request.step.text !== REWARD_LINE) return;
+    const { player, after } = request;
+    request.after = () => {
+      after?.();
+      if (quest.getStage(player) !== STAGE_SAVED_KENNITH) return;
+      awaitingScroll.set(player, "talk");
+      quest.complete(player, { scroll: false, announce: false });
+    };
+  }
+
+  function forgetScroll({ player }) {
+    awaitingScroll.delete(player);
+    pendingScrollFlush.delete(player);
+  }
+
+  function tryAnnounceReward(player, { landed = false } = {}) {
+    const state = awaitingScroll.get(player);
+    if (!state) return;
+    if (player.isRegistered?.() === false || player.isQueuedToLeave?.() || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) {
+      forgetScroll({ player });
+      return;
+    }
+    if (player.getDialogueManager?.()?.isActive?.() || api.core.MultiChatboxPrompt?.getPending?.(player)) {
+      awaitingScroll.set(player, "talk");
+      return;
+    }
+    if (!landed && state === "teleport" && !player.isTeleportingReturn?.()) {
+      forgetScroll({ player });
+      return;
+    }
+    if (player.isTeleportingReturn?.()) {
+      awaitingScroll.set(player, "teleport");
+      return;
+    }
+    if (player.getInterfaceId?.() > 0 && player.busy?.()) {
+      awaitingScroll.set(player, "window");
+      return;
+    }
+    if (!landed && player.busy?.()) {
+      forgetScroll({ player });
+      return;
+    }
+    forgetScroll({ player });
+    quest.announceCompletion(player);
+  }
+
+  function queueScrollAfterRemoval(player) {
+    const sender = player.getPacketSender?.();
+    if (typeof sender?.afterInterfaceRemoval !== "function") {
+      tryAnnounceReward(player);
+      return;
+    }
+    if (pendingScrollFlush.has(player)) return;
+    pendingScrollFlush.add(player);
+    sender.afterInterfaceRemoval(() => {
+      pendingScrollFlush.delete(player);
+      tryAnnounceReward(player);
+    });
+  }
+
+  /**
+   * Caroline's last line is continued (t14375): the message, the jingle and the scroll once this turn's packets finish.
+   * Ours (no public recording): if the talk closes early (walk, keyboard, Escape, another talk, a blocking window, or a
+   * teleport — including on the tick her last line is continued), the scroll opens once that talk, window, or teleport
+   * ends; a death or a logout drops the unshown scroll.
+   */
+  function announceReward(player) {
+    if (!awaitingScroll.has(player)) return;
+    const sender = player.getPacketSender?.();
+    if (!player.getDialogueManager?.()?.isActive?.() || typeof sender?.afterInterfaceRemoval !== "function") {
+      forgetScroll({ player });
+      quest.announceCompletion(player);
+      return;
+    }
+    queueScrollAfterRemoval(player);
+  }
+
+  function handleInterfaceClosed({ player }) {
+    if (!awaitingScroll.has(player)) return;
+    queueScrollAfterRemoval(player);
+  }
+
+  function handleTeleportLanded({ player }) {
+    if (!awaitingScroll.has(player)) return;
+    tryAnnounceReward(player, { landed: true });
+  }
+
+  function holdLevelUp(request) {
+    const { player } = request;
+    const state = awaitingScroll.get(player);
+    if (!state) return;
+    if (pendingScrollFlush.has(player)
+      || (state === "teleport" && player.isTeleportingReturn?.())
+      || (state !== "teleport" && player.getInterfaceId?.() > 0 && player.busy?.())) {
+      request.hold = true;
+    }
   }
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (Scenes.marker(event)) return;
-    if (stepId === COMPLETE_ACTION_ID) {
-      if (npcId === CAROLINE_NPC_ID && !quest.isComplete(player)) {
-        if (quest.getStage(player) < STAGE_SAVED_KENNITH) return;
-        quest.complete(player);
-      }
+    if (stepId === COMPLETE_ACTION_ID && npcId === CAROLINE_NPC_ID) {
+      event.handled = true;
+      announceReward(player);
       return;
     }
     if (stepId === KENT_ACTION_ID && npcId === KENT_NPC_ID) {
@@ -469,7 +620,7 @@ module.exports = function registerSeaSlugQuest(api) {
     Math.max(Math.abs(position.getX() - tile.x), Math.abs(position.getY() - tile.y)) <= radius;
 
   /** Holgart's Travel option: the crossing the current stage's Talk-to offers, without words. */
-  function handleHolgartTravel({ player }) {
+  function handleHolgartTravel({ player, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_BOAT_REPAIRED) return false;
     // The Slug Menace takes his boat once he has told the player about it (its capture, ticks 1441
@@ -478,18 +629,14 @@ module.exports = function registerSeaSlugQuest(api) {
     api.emitCustomEvent("sea-slug:holgart-boat", boat);
     if (boat.lost) return false;
     const place = holgartPlace(player);
-    if (place === "island") return row(player, ROUTE_ISLAND_RETURN, PLATFORM_TILE);
-    if (place === "platform") {
+    if (place === "island") row(player, ROUTE_ISLAND_RETURN, npc);
+    else if (place === "platform") {
       // Ours: the stage 4 Talk-to is the only captured way to the island; Travel follows it
       // (and stage 5, as Talk-to does).
-      if (stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT) {
-        advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-        return row(player, ROUTE_ISLAND, ISLAND_TILE);
-      }
-      return row(player, ROUTE_WITCHAVEN, SHORE_TILE);
-    }
-    if (within(player.getLocation(), SHORE_TILE, 16)) return row(player, ROUTE_PLATFORM, PLATFORM_TILE);
-    return false;
+      row(player, stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT ? ROUTE_ISLAND : ROUTE_WITCHAVEN, npc);
+    } else if (within(player.getLocation(), SHORE_TILE, 16)) row(player, ROUTE_PLATFORM, npc);
+    else return false;
+    return true;
   }
 
   /** Use Broken glass on Damp sticks: the sticks dry (the glass is kept, capture tick 276). */
@@ -547,10 +694,12 @@ module.exports = function registerSeaSlugQuest(api) {
     event.handled = true;
   }
 
-  /** The loose panel's Kick: at stage 8 the timed kick; before, the transcript's "nothing interesting". */
+  /** The loose panel's Kick: at stage 8 the timed kick, after live's arrive delay; before, the transcript's "nothing interesting". */
   function kickPanel(player) {
     if (quest.getStage(player) === STAGE_KENNITH_NEEDS_ESCAPE) {
-      Scenes.kickPanel(player);
+      afterArrival(api.core, player, () => {
+        if (quest.getStage(player) === STAGE_KENNITH_NEEDS_ESCAPE) Scenes.kickPanel(player);
+      });
       return;
     }
     if (quest.getStage(player) < STAGE_KENNITH_NEEDS_ESCAPE) {
@@ -618,6 +767,11 @@ module.exports = function registerSeaSlugQuest(api) {
     refreshQuestList(player);
   }
 
+  function handleLogout(event) {
+    forgetScroll(event);
+    Scenes.interrupted(event);
+  }
+
   quest = registerQuest(api, {
     key: "sea_slug",
     name: "Sea Slug",
@@ -629,6 +783,8 @@ module.exports = function registerSeaSlugQuest(api) {
     rewardItemId: ItemIdentifiers.OYSTER_PEARLS,
     otherRewards: ["Fishing Platform Access", "Some Oyster Pearls"],
     scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
@@ -636,13 +792,21 @@ module.exports = function registerSeaSlugQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", moveOnAfterLine);
+  api.onCustomEvent("npc-dialogue:line", rewardAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("ladders:climb", climbPlatformLadder);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(BROKEN_GLASS_ITEM_NAME, DAMP_STICKS_ITEM_NAME, handleGlassOnSticks, { noted: false });
   api.onItemAction(DRY_STICKS_ITEM_NAME, { [RUB_TOGETHER_OPTION]: handleRubSticks });
   api.onNpcInteraction("Holgart", { Travel: handleHolgartTravel });
+  api.onCustomEvent("ferries:departed", rowedOut);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(Scenes.interrupted);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
+  api.onCustomEvent("teleport:landed", handleTeleportLanded);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUp);
+  api.onCustomEvent("player:died", forgetScroll);
+  api.onPlayerLogout(handleLogout);
+  ignoreInputWhenDue(api);
 };

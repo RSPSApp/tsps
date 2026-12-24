@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/construction-chapel-instruments.test.cjs
 //
 // #6964: Play on the chapel's windchimes (13214), bells (13215) and organ (13216), from rsprox.net
-// rec 2849 (rev 229, every click in building mode): windchimes human_use_windchimes + loc anim
+// rec 2849 (rev 230, every click in building mode): windchimes human_use_windchimes + loc anim
 // windchimes + synth 2225; bells human_use_windchimes + loc anim musical_bells + synth 932; organ
 // human_use_chapel_organ + jingle 72, restarted by each click. No message or interface.
 // docs/construction.md, "Chapel instruments". Real engine: every plugin loaded, a real Player, a

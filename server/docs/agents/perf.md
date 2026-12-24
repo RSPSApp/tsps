@@ -11,8 +11,8 @@ worktree's port.
 
 ## Before and after a change
 
-1. **Load:** `load_spawn` logs in headless *real* players (bots skip `onPlayerProcess` and NPC
-   aggression, so they hide the costs you are measuring). Put them where the code under test
+1. **Load:** `load_spawn` logs in headless *real* players (an idle bot's own turn is
+   skipped on most ticks, so bots hide part of the costs you are measuring). Put them where the code under test
    runs, e.g. `{ count: 200, x: 3100, y: 3600, radius: 30 }` for the Wilderness, and leave
    some load elsewhere so global costs show too. They are never saved.
 2. **Before:** `perf_sample { seconds: 60 }` - server tick timings and per-plugin timings for

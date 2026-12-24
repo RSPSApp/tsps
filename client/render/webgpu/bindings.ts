@@ -17,8 +17,9 @@ export const WORLD_TEXTURES_GROUP = 1;
 export const MAP_UNIFORMS_GROUP = 2;
 export const MAP_TEXTURES_GROUP = 3;
 
-/** SceneUniforms data (3 mat4 + 2 vec4 + 2 vec2 + 9 floats = 69, padded to 72) and its 16-byte-aligned binding size. */
-export const SCENE_UNIFORM_FLOATS = 72;
+/** SceneUniforms: wind follows nine scalars and three padding floats, at a 16-byte boundary. */
+export const SCENE_WEATHER_WIND_OFFSET = 72;
+export const SCENE_UNIFORM_FLOATS = SCENE_WEATHER_WIND_OFFSET + 4;
 export const SCENE_UNIFORM_BYTES = Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 
 /**

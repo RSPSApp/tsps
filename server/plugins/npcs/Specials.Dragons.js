@@ -517,6 +517,7 @@ function init(pluginApi) {
 module.exports = {
   Attack,
   chooseAttack,
+  launchSound,
   init,
   createMethod,
   dragonIds,

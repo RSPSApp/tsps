@@ -2,9 +2,11 @@
  * Zanik as the player's follower: an NPC only they see, in the follower slot pets use (varp 447 the NPC, 448 the
  * item it would be: 8887 in her own clothes, 8888 in H.A.M. robes), or waiting in the castle cellar (varbit 2264).
  *
- * Captured: she follows up and down ladders and is put beside a player who has got away from her; a teleport
- * leaves her behind ("You leave Zanik behind.") and she goes back to the cellar. A pet can't be put down while
- * she follows, and none may be out when she joins (the Wiki's "You should pick up your pet thingy").
+ * Captured: she follows up and down ladders and is put beside a player who has got away from her (recording 1002637:
+ * fourteen times, from three to eight tiles behind, never further); a teleport leaves her behind ("You leave Zanik
+ * behind.") and she goes back to the cellar. A pet can't be put down while she follows, and none may be out when she
+ * joins (the Wiki's "You should pick up your pet thingy"). The worn tab's Call follower brings her from afar and
+ * answers "Your follower is already close enough." near (1002637 ticks 3130 and 3354).
  */
 const { STAGE, BIT } = require("./Script.DeathToTheDorgeshuun");
 
@@ -12,9 +14,8 @@ const FOLLOWER_NPC_VARP = 447;
 const FOLLOWER_ITEM_VARP = 448;
 const ZANIK_IN_CELLAR_VARBIT = 2264;
 const CURRENT_PET_ATTRIBUTE = "pets:current";
-const CALL_COMPONENT = "wornitems:call_follower";
-/** Beyond this, or on another floor, she is put back beside the player. */
-const LEASH = 12;
+/** Beyond this, or on another floor, she is put back beside the player (the furthest recorded, above). */
+const LEASH = 8;
 const CLOSE_DISTANCE = 4;
 const MESSAGE = {
   LEFT_BEHIND: "You leave Zanik behind.",
@@ -23,7 +24,7 @@ const MESSAGE = {
 };
 
 function createFollower(api, ctx) {
-  const { CacheDefinitions, ItemIdentifiers, Location, NpcIdentifiers } = api.core;
+  const { ItemIdentifiers, Location, NpcIdentifiers } = api.core;
   const FOLLOWER = { id: NpcIdentifiers.ZANIK_7, item: ItemIdentifiers.ZANIK_2 };
   const HAM_FOLLOWER = { id: NpcIdentifiers.ZANIK_8, item: ItemIdentifiers.ZANIK_HAM_ };
   const SHOWDOWN = { id: NpcIdentifiers.ZANIK_10, item: ItemIdentifiers.ZANIK_SHOWDOWN_ };
@@ -89,6 +90,19 @@ function createFollower(api, ctx) {
       }
     });
     return open[0] ?? new Location(at.getX(), at.getY(), at.getZ());
+  }
+
+  /** `prefer` (x, y, z) when she can stand there beside the player, or else the first free tile round them. */
+  function besideTile(player, [x, y, z]) {
+    const tile = new Location(x, y, z);
+    const region = api.core.RegionManager;
+    const area = player.getPrivateArea?.() ?? null;
+    try {
+      if (!region.blocked(tile, area) && region.canMovestart(tile, player.getLocation(), 1, 1, area)) return tile;
+    } catch {
+      // Off the loaded map: fall through to any tile round the player.
+    }
+    return beside(player);
   }
 
   /** Puts her at the player's side, or on `tile`. */
@@ -179,23 +193,28 @@ function createFollower(api, ctx) {
     else if (npcs.has(event.player)) event.message = MESSAGE.ALREADY;
   }
 
-  /** The worn tab's Call follower brings Zanik as it would a pet. */
-  function call(event) {
-    const { player, packet } = event;
-    if (event.handled || !player || !npcs.has(player)) return;
-    if (packet.widgetId !== CacheDefinitions.getComponentId(CALL_COMPONENT)) return;
-    event.handled = true;
-    if (packet.buttonNum !== 1 || player.getHitpoints() <= 0) return;
+  /** `follower:call` (the worn tab's Call follower, from Pets): Zanik comes as a pet would. */
+  function call(request) {
+    const { player } = request;
+    if (request.handled || !player || !npcs.get(player)?.isRegistered?.()) return;
+    request.handled = true;
     if (player.getLocation().isWithinDistance(npcs.get(player).getLocation(), CLOSE_DISTANCE)) player.sendMessage(MESSAGE.CLOSE);
     else summon(player);
   }
 
+  /** `movement:follow-blocked`: held behind a wall or someone, she is put beside the player. */
+  function blocked({ entity, following }) {
+    if (!following?.isPlayer?.() || npcs.get(following) !== entity || place(following) !== "follow") return;
+    summon(following);
+  }
+
   return {
-    place, sync, syncCellar, setWaiting, despawn, summon, teleported, refusePet, call,
+    place, sync, syncCellar, setWaiting, despawn, summon, besideTile, teleported, refusePet, call, blocked,
     npc: (player) => npcs.get(player) ?? null,
     isFollowing: (player) => npcs.get(player)?.isRegistered() === true && npcs.get(player).getFollowing() === player,
     hasPet: (player) => player.getAttribute?.(CURRENT_PET_ATTRIBUTE)?.isRegistered?.() === true,
     itemOf: (player) => form(player).item,
+    formId: (player) => form(player).id,
   };
 }
 

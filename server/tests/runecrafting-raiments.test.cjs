@@ -165,3 +165,17 @@ test('the Ourania Altar adds the bonus to each colour of rune it makes', () => {
     assert.ok(receipt.bonusRunes >= Math.floor(base / 10) * 6 && receipt.bonusRunes <= (Math.floor(base / 10) + 1) * 6);
   }
 });
+
+test('the Ourania Altar rolls the weights content leaves it', (t) => {
+  let weightless = true;
+  PluginManager.createApi('OuraniaWeightsTest').onCustomEvent('runecrafting:ourania-weights', (request) => {
+    if (weightless) request.weights = request.weights.map((weight, index) => (request.runes[index] === 'SOUL_RUNE' ? weight : 0));
+  });
+  t.after(() => { weightless = false; });
+  const player = crafter();
+  const objectId = core.ObjectIdentifiers.ALTAR_31;
+  const object = new core.GameObject(objectId, new core.Location(...ALTAR_LOCATION), 10, 0, null);
+  const definition = core.ObjectDefinition.forPlayer(objectId, player);
+  assert.equal(PluginManager.emitObjectInteraction({ player, object, objectId, definition, clickType: 1, handled: false }), true);
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.SOUL_RUNE), 28);
+});

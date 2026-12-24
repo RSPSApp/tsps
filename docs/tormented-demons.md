@@ -42,7 +42,7 @@ Outside the plugin:
 
 | Step | What happens | Source |
 | --- | --- | --- |
-| The light creature | After the quest, a lit sapphire lantern on the light creature at the top of the Chasm of Tears floats the player down; the two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
+| The light creatures | After the quest, a lit sapphire lantern on a light creature at the top of the Chasm of Tears offers "Travel across the chasm." and "Travel into the chasm."; the second carries the player down ([While Guthix Sleeps](quests/while-guthix-sleeps/README.md#into-the-chasm)). The two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
 | The temple door | `luc2_gt_main_temple_door` (54082, an Opening after the quest) takes the player to (4061, 4466, 0), and `td_multiway_indicator` goes 0 -> 2. | capture |
 | Guthixian temple teleport (29684) | "Teleport" lands at (4063, 4557, 0) before the walls, one scroll used. Before the quest: "You need to complete the While Guthix Sleeps quest before you can teleport to Ancient Guthixian Temple." No capture reads the scroll, so it uses the other teleport scrolls' animation 3864, graphic 1039 and sound 200. | Wiki |
 | Cannons | Already refused here (`plugins/items/data/cannon-restrictions.json`). | Wiki |
@@ -125,12 +125,30 @@ rsprox.net recordings 3315 (ticks 438-1776), 3333 (ticks 11847-12149) and 3314 (
 | On an anvil, battlestaff but no iron bar | Objectbox with an iron bar: "You need an iron bar to do that." | capture |
 | On an anvil with neither | Objectbox with the synapse: "You require either a battlestaff and an iron bar or Arclight to make a weapon out of this." | capture |
 | On an Arclight | objectbox_double (synapse, Arclight): "You try to attach the synapse to the sword. The blade sizzles for a moment, but the synapse just slides off it again." | capture |
-| On a battlestaff | "Nothing interesting happens." (sent by the plugin: item-on-item has no default line) | capture |
+| On a battlestaff | "Nothing interesting happens." | capture |
 
 Ours: the refusals for unread notes, a missing hammer, low levels and Emberlight's charges, and
 the menu when both an Arclight and a battlestaff are carried. Live takes the bow and the staff's
 battlestaff and iron bar at the click; ours takes them with the synapse at the result, so a
 walk-away keeps them.
+
+## Smouldering gland
+
+`tormenteddemons/Gland.TormentedDemons.js`. The gland (29587) has no Take, only Crush on the ground
+(op 3 in the cache). Telekinetic Grab can't lift it. All eleven crushes in rsprox.net 1756 (rev 227)
+play the same way:
+- On the crush, the gland goes. Seq 11420, spotanim 2112 (delay 15) and synths 2698 (delay 5) and
+  4265 (delay 10) play, with "You crush the gland, releasing its unholy blessing.". Varbit 10945
+  (restores left) goes to 20 and the first restore lands.
+- Every 4 ticks after that, 10945 counts down and another restore lands, 20 restores in all.
+- Four ticks after the last restore, 10945 reaches 0 with "The gland's unholy blessing dissipates.".
+
+Each restore is a whole number from the Wiki's "10–15 prayer points", picked evenly (the Wiki gives no
+rule), capped at the base level. Recorded difference: 1756 is a Leagues V world and restores 8 at
+99 Prayer. For main-game content a league recording ranks below the Wiki
+(`server/docs/agents/sources.md`), and no normal-world recording exists. Per the Wiki, teleporting
+ends the blessing. Ours ends it, without a message, on any teleport's landing (`teleport:landed`).
+Ladders and walking don't end it. A logout drops it.
 
 ## Not done
 

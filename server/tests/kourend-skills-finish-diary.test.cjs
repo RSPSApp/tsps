@@ -77,9 +77,16 @@ test("saltpetre, volcanic sulphur, the Ape Atoll tablet and the guild battlestaf
   assert.equal(done(player, TASKS.apeAtollTablet), true);
 
   const guild = fixture(t, { at: [1243, 3749, 0] });
+  const messages = [];
+  t.mock.method(guild, "sendMessage", (message) => messages.push(String(message)));
   emit("farming:harvested", { player: guild, crop: "CELASTRUS", patch: { x: 1243, y: 3749, z: 0 }, itemId: core.ItemIdentifiers.CELASTRUS_BARK, amount: 1 });
+  emit("farming:harvested", { player: guild, crop: "CELASTRUS", patch: { x: 1243, y: 3749, z: 0 }, itemId: core.ItemIdentifiers.CELASTRUS_BARK, amount: 1 });
+  assert.deepEqual(messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"],
+    "harvesting celastrus is stage 1, printed once");
   emit("fletching:made", { player: guild, itemId: core.ItemIdentifiers.BATTLESTAFF, amount: 1 });
   assert.equal(done(guild, TASKS.battlestaff), true);
+  assert.equal(messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1,
+    "fletching the battlestaff completes without stage 2");
   assert.deepEqual(Finish._test.inside(new Location(1243, 3749, 0), FARMING_GUILD), true);
 });
 

@@ -57,7 +57,7 @@ function fixture({ awakened = false, hp, quest = false } = {}) {
             Location, Animation: class { constructor(id) { this.id = id; } }, Graphic: class {},
             ChatType: { SPAM: 105 },
             HitMask: { RED: 'red', BLUE: 'blue' },
-            HitDamage: class { constructor(value) { this.value = value; } setSplatTypes() {} onApplied() {} },
+            HitDamage: class { constructor(value) { this.value = value; } setSplatTypes() {} onApplied() {} markAttack() { return this; } },
             CacheDefinitions: { getVarbitId: name => (name === 'option_precise_timing' ? 9999 : null) },
             Direction: new Proxy({}, { get: (_, name) => ({ getId: () => name }) }),
             NPC: { WALK_THROUGH_ENTITIES_FLAG: 'walk' },

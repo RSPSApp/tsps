@@ -102,6 +102,7 @@ function setup(username = 'elid-lake-door-test') {
     getPacketSender: () => sender,
     getInventory: () => ({
       getAmount: () => 0,
+      contains: () => false,
       getItems: () => [],
       deleteNumber() {},
       adds() {},
@@ -157,7 +158,7 @@ function setup(username = 'elid-lake-door-test') {
     return at();
   }
 
-  return { quest, player, messages, setLocation, at, cross, clickCaveExit };
+  return { hooks, quest, player, messages, setLocation, at, cross, clickCaveExit };
 }
 
 test('defect (BEFORE fails here): the lake landing is walkable and has no cave exit on it', () => {
@@ -169,6 +170,17 @@ test('defect (BEFORE fails here): the lake landing is walkable and has no cave e
     null,
     'no Cave exit footprint covers the lake landing (BEFORE: the plugin placed one at 3347,9563)',
   );
+});
+
+test("the genie's door: going in is the Desert Diary's visit, coming out is not (rsprox 227/1788 tick 5434)", () => {
+  const GENIE_DOOR = 10431;
+  const h = setup();
+  const visits = [];
+  h.hooks.custom.set('diary:task', [({ diary, task }) => visits.push(`${diary}:${task}`)]);
+  assert.deepEqual(h.cross(GENIE_DOOR, [3371, 9311, 0]), [3371, 9316, 0]);
+  assert.deepEqual(visits, ['desert:visit-the-genie']);
+  assert.deepEqual(h.cross(GENIE_DOOR, [3371, 9313, 0]), [3371, 9311, 0]);
+  assert.deepEqual(visits, ['desert:visit-the-genie']);
 });
 
 test('the cache cave exit stays beside the rope landing and still leaves the cave', () => {
@@ -202,4 +214,43 @@ test('control: the doors stay locked until all three channels are clear', () => 
   h.player.setAttribute(BITS_ATTRIBUTE, 0);
   assert.deepEqual(h.cross(LAKE_DOOR, GOLEM_SIDE), GOLEM_SIDE, 'the player does not move');
   assert.equal(h.messages.at(-1), 'The door is locked.');
+});
+
+test("the ancestral door: a player standing right at it, on its own tile, is still on the entrance side", () => {
+  const ANCESTRAL_DOOR = 10427; // 3353,9544, its wall on the tile's north edge
+  assert.ok(RegionManager.canMove(3353, 9543, 3353, 9544, 0, 1, 1, null), 'the door tile is reached from the entrance');
+  assert.equal(RegionManager.canMove(3353, 9544, 3353, 9545, 0, 1, 1, null), false, 'the door closes it to the north');
+  const h = setup('elid-ancestral-door');
+  for (const from of [[3353, 9543, 0], [3353, 9544, 0]]) {
+    assert.deepEqual(h.cross(ANCESTRAL_DOOR, from), from, 'without the key the player stays');
+    assert.equal(h.messages.pop(), 'The door is locked.');
+  }
+  assert.deepEqual(h.cross(ANCESTRAL_DOOR, [3353, 9545, 0]), DUNGEON_ENTRY, 'from beyond it leads back to the entrance');
+});
+
+/** Every tile on foot from `start`, doors closed. */
+function reachable(start) {
+  const seen = new Map([[start.slice(0, 2).join(), start]]);
+  for (const [x, y] of seen.values()) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const key = [x + dx, y + dy].join();
+      if (!seen.has(key) && RegionManager.canMove(x, y, x + dx, y + dy, 0, 1, 1, null)) seen.set(key, [x + dx, y + dy, 0]);
+    }
+  }
+  return [...seen.values()];
+}
+
+test('the ancestral doors keep the entrance room out and let everyone beyond them back, wherever they stand', () => {
+  const entrance = reachable(DUNGEON_ENTRY);
+  const beyond = reachable([3353, 9545, 0]);
+  assert.ok(entrance.some(([x, y]) => x === 3354 && y === 9544), "the mirror door's tile");
+  for (const [x, y] of [[3365, 9544], [3366, 9544], [3365, 9543]]) {
+    assert.ok(beyond.some((tile) => tile[0] === x && tile[1] === y), `${x},${y} is in the golem corridor`);
+  }
+  for (const door of [10427, 10429]) {
+    const h = setup(`elid-ancestral-door-${door}`);
+    for (const from of entrance) assert.deepEqual(h.cross(door, from), from, `${from} is locked out`);
+    assert.ok(h.messages.length === entrance.length && h.messages.every((message) => message === 'The door is locked.'));
+    for (const from of beyond) assert.deepEqual(h.cross(door, from), DUNGEON_ENTRY, `${from} is let out`);
+  }
 });

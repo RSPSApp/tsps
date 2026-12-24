@@ -13,6 +13,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const ToxicBlowpipe = require("../plugins/items/ToxicBlowpipe.plugin");
 
 const LUMBRIDGE = [3222, 3218];
@@ -125,8 +126,11 @@ test("Dismantle adds the scales to a stack already carried", async (t) => {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(I.ZULRAHS_SCALES, 500));
   f.inv.setItem(1, new core.Item(I.TOXIC_BLOWPIPE_EMPTY_, 1));
+  const dismantled = [];
+  PM.createApi("ZulrahDismantleStackTest").onCustomEvent("zulrah:unique-dismantled", (event) => dismantled.push(event.itemId));
   await option(f, 1, "Dismantle");
   assert.equal(f.inv.getAmount(I.ZULRAHS_SCALES), 20500);
+  assert.deepEqual(dismantled, [I.TOXIC_BLOWPIPE_EMPTY_], "the event names the pipe, not the cleared slot");
   assert.equal(f.inv.getItems()[1]?.getId() ?? -1, -1, "the pipe's slot is free");
 });
 
@@ -147,6 +151,89 @@ test("the Blazing pipe's Dismantle still takes the kit off", async (t) => {
   await option(f, 0, "Dismantle");
   assert.equal(f.inv.getAmount(I.TOXIC_BLOWPIPE_EMPTY_), 1);
   assert.equal(f.inv.getAmount(I.ZULRAHS_SCALES), 0);
+});
+
+// ------------------------------------------------------------------ Dismantle: the other Zulrah uniques (issue 8073)
+
+const UNIQUES = [["TANZANITE_FANG", "Tanzanite fang"], ["MAGIC_FANG", "Magic fang"],
+  ["SERPENTINE_VISAGE", "Serpentine visage"], ["SERPENTINE_HELM_UNCHARGED_", "Serpentine helm (uncharged)"]];
+const pending = (f) => MultiChatboxPrompt.getPending(f.p);
+/** Picks option n (1 = Yes, 2 = No) of the open 219 prompt, as the client's resume does. */
+const answer = (f, n) => send(f, { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: n });
+
+test("the cache offers Dismantle on all four uniques", () => {
+  for (const [key, name] of UNIQUES) {
+    const definition = core.CacheDefinitions.getItem(I[key]);
+    assert.equal(definition.name, name);
+    assert.deepEqual(definition.inventoryActions.filter(Boolean), ["Dismantle", "Drop"], `${name} options`);
+  }
+});
+
+for (const [key, name] of UNIQUES) {
+  test(`${name}: Dismantle asks first, then Yes adds 20,000 scales to the carried stack (rsprox 100920)`, async (t) => {
+    const f = actor(t);
+    f.inv.setItem(3, new core.Item(I[key], 1));
+    f.inv.setItem(25, new core.Item(I.ZULRAHS_SCALES, 15822));
+    const dismantled = [];
+    PM.createApi("ZulrahUniqueDismantleTest").onCustomEvent("zulrah:unique-dismantled", (event) => dismantled.push(event.itemId));
+    await option(f, 3, "Dismantle");
+    assert.deepEqual(pending(f), { title: `${name}: Dismantle item into 20,000 scales?`, options: ["Yes", "No"] });
+    assert.equal(f.inv.getItems()[3]?.getId(), I[key], "nothing changes before the answer");
+    await answer(f, 1);
+    assert.equal(f.inv.getItems()[3]?.getId() ?? -1, -1, "the item's slot empties");
+    assert.equal(f.inv.getItems()[25]?.getAmount(), 35822);
+    assert.deepEqual(dismantled, [I[key]], "zulrah:unique-dismantled (a league's task)");
+    assert.deepEqual(f.messages, [], "no message");
+  });
+}
+
+test("Dismantle with no scales carried puts the scales in the fang's slot", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.COINS, 5));
+  f.inv.setItem(4, new core.Item(I.MAGIC_FANG, 1));
+  await option(f, 4, "Dismantle");
+  await answer(f, 1);
+  assert.equal(f.inv.getItems()[4]?.getId(), I.ZULRAHS_SCALES);
+  assert.equal(f.inv.getItems()[4]?.getAmount(), 20000);
+});
+
+test("No keeps the item", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.SERPENTINE_VISAGE, 1));
+  await option(f, 0, "Dismantle");
+  await answer(f, 2);
+  assert.equal(f.inv.getItems()[0]?.getId(), I.SERPENTINE_VISAGE);
+  assert.equal(f.inv.getAmount(I.ZULRAHS_SCALES), 0);
+});
+
+test("Yes does nothing once the item has left its slot", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.TANZANITE_FANG, 1));
+  await option(f, 0, "Dismantle");
+  f.inv.setItem(5, f.inv.getItems()[0]);
+  f.inv.setItem(0, new core.Item(I.TANZANITE_FANG, 1));
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(I.TANZANITE_FANG), 2, "neither fang is taken");
+  assert.equal(f.inv.getAmount(I.ZULRAHS_SCALES), 0);
+});
+
+test("a preset unique is refused before the prompt, and a full scale stack has no room", async (t) => {
+  const f = actor(t);
+  const preset = new core.Item(I.MAGIC_FANG, 1);
+  preset.setMetaValue(core.Item.PRESET_META, true);
+  preset.setMetaValue(core.Item.UNTRADEABLE_META, true);
+  f.inv.setItem(0, preset);
+  await option(f, 0, "Dismantle");
+  assert.equal(pending(f), null);
+  assert.equal(f.inv.getItems()[0], preset);
+
+  const full = actor(t);
+  full.inv.setItem(0, new core.Item(I.TANZANITE_FANG, 1));
+  full.inv.setItem(1, new core.Item(I.ZULRAHS_SCALES, 2147483647 - 10));
+  await option(full, 0, "Dismantle");
+  assert.equal(pending(full), null);
+  assert.deepEqual(full.messages, ["You don't have enough free inventory space to do that."]);
+  assert.equal(full.inv.getAmount(I.TANZANITE_FANG), 1);
 });
 
 // ------------------------------------------------------------------ pickup

@@ -535,7 +535,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   for (const id of ["ZlVgwR", "jYmXBQ", "Hgs1hR", "4nj5Ri", "8hS3hT", "5A_4Fr"]) ctx.action(id, statementBox);
   api.persistAttribute(PITCH_ATTRIBUTE, 0);
   api.registerDefinitionSource("ground_items", { name: "fremennik-trials-keg", load: kegSpawn });
-  api.onGroundItemPickup(takeKeg);
+  api.onGroundItemPickup(takeKeg, { atCast: true });
   api.onNpcInteraction(blockTalkWhileDrinking);
   api.onCustomEvent("npc-dialogue:menu", poisonMenu);
   api.onItemOnNpc(workmanDrink);

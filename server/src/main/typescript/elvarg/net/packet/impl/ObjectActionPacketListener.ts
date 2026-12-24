@@ -64,6 +64,9 @@ export class ObjectActionPacketListener {
 
     const option = options[clickType - 1]?.toLowerCase();
     const executeInteraction = () => {
+      // The click may have started a walk: the player can open an interface, trade, teleport or
+      // die before reaching the object. Live does not run the queued interaction then.
+      if (player.getHitpoints() <= 0 || player.busy()) return;
       // Another player may have opened, emptied or replaced it on the way: nothing happens. A loc
       // on another boat's deck is checked on that deck (the player's own area doesn't hold it).
       const stands = remote

@@ -783,6 +783,9 @@ test('a disconnected player leaves out of combat, after 16 ticks of no hits, or 
       forcedLogoutTimer: { isRunning: () => false },
       logoutHoldCycle: -1,
       inLogoutCombat: Player.prototype.inLogoutCombat,
+      heldByDeath: Player.prototype.heldByDeath,
+      isFinishingDeath: Player.prototype.isFinishingDeath,
+      heldByRewards: () => false,
       getCombat: () => ({ ticksSinceAttacked: () => ticksSinceAttacked }),
     });
     const leaves = (player) => Player.prototype.readyToLeaveWorld.call(player);
@@ -1097,6 +1100,7 @@ test('a client flooding one turn with input is disconnected', async () => {
     getAttribute: () => undefined,
     getCombat: idleCombat,
     setDisconnectSource() {},
+    getDisconnectSource: () => null,
     getTrading: () => ({ closeTrade() {} }),
   };
   const originalSave = GameConstants.PLAYER_PERSISTENCE?.requestSave;

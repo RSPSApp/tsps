@@ -38,10 +38,15 @@ All entrances are one-way. The trapdoors (31557) have no options.
   - A PvP death in the caves sends "You died to another player in the Revenant Cave, you've lost your entry fee." before "Oh dear, you are dead!".
   - The killer gets the 100,000 coins as loot (Wiki; the capture is from the victim's side).
   - A death to a revenant sends no message.
+  - A death more than 30 seconds after the last fight with a player is no player's kill ([items kept on death](items-kept-on-death.md#long-after-the-last-fight)): in the caves the fee is lost without a message or loot, elsewhere it stays paid.
+- **The items:** a death to a monster or poison costs them as a player's kill does, on the floor for an hour and without a grave ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). The Items Kept on Death screen opened there shows that.
 - **Leaving by the stairs keeps the fee** (Wiki).
 - **World setting:** `pluginConfig` `"RevenantCaves:entryFee"` sets the fee (default `100000`). The prompt and the
   coins lost on a PvP death follow it. At `0` the entrances let everyone straight in, with no prompt, and there is
   no fee to lose.
+- **Leagues:** Trailblazer Reloaded, Raging Echoes and Demonic Pacts characters enter free (`revenantFeeWaived` in
+  `server/plugins/modes/data/leagues.json`; each league's Areas/Wilderness Wiki page). The earlier leagues' pages
+  waive nothing, so those characters pay.
 
 ## Revenant cave teleport (21802)
 - **"Config"** (op 6): a chat menu "Select a teleport location" with "Northern entrance." / "Middle entrance." / "Southern entrance.". The choice goes to varbit 20096 (`rev_cave_tele_location`: 0, 1, 2), then an item box (the scroll) shows "Revenant cave teleports will now teleport you to the<br>northern entrance." (or middle, or southern).
@@ -63,7 +68,6 @@ All entrances are one-way. The trapdoors (31557) have no options.
   - the crevice warning's "Don't ask me this again" toggle (720:20), which toggles varbit 6506.
 - **Spam filter:** the enter and exit messages are spam-filter messages in OSRS. The server has no filtered message type yet, so they go out as game messages.
 - **Follow-ups:**
-  - singles-plus combat (the caves act as singles);
   - revenant combat and drops, the Revenant maledictus, and the Bracelet of ethereum (captured: melee when adjacent, Magic projectile 1415, the self-heal graphic 1221, the Maledictus' area attacks);
   - the 2-tick teleport delay in combat;
   - the Wilderness Slayer Cave, which isn't PvP yet either.

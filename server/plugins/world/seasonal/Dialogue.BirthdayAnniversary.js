@@ -95,8 +95,12 @@ function speaker(api, event, session) {
 }
 
 function condition(api, event) {
-  const page = event.pages?.find(row => row.page === Data.PAGE || ORDINARY_PAGES.has(row.page))?.page;
-  if (!page) return;
+  // `pages` lists every transcript this NPC can speak. The Blue Moon cook is also on
+  // this page, so a Christmas "inventory space" line must not be answered from it.
+  // A test that names one page and no conversation still resolves through `pages`.
+  const page = event.playing?.page
+    ?? event.pages?.find(row => row.page === Data.PAGE || ORDINARY_PAGES.has(row.page))?.page;
+  if (page !== Data.PAGE && !ORDINARY_PAGES.has(page)) return;
   const { player } = event, text = String(event.text ?? "").toLowerCase();
   const done = Progress.complete(player);
   if (text.includes("25th anniversary")) return text.includes("not") ? !done : done;

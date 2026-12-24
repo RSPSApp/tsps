@@ -15,6 +15,7 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const Common = require("../plugins/bosses/thermonuclear/Common.ThermonuclearSmokeDevil");
 const EchoFight = require("../plugins/bosses/thermonuclear/EchoFight.ThermonuclearSmokeDevil");
+const { withRolls } = require("./helpers/roll-hit.cjs");
 
 const ECHO = Common.DATA.echo;
 const core = PluginManager.getCoreApi();
@@ -64,6 +65,7 @@ function setup({ hp = 1200, playerAt = [2376, 9452], prayer = null } = {}) {
       this.attacker = attacker; this.style = method.type() === core.CombatType.RANGED ? "ranged" : "magic";
       this.parts = [{ damage: 0, setDamage(d) { this.damage = d; }, getDamage() { return this.damage; } }];
       this.total = 0; this.config = config; this.bypass = false;
+      withRolls(this);
     }
     getHits() { return this.parts; }
     updateTotalDamage() { this.total = this.parts.reduce((a, p) => a + p.damage, 0); }
@@ -194,10 +196,10 @@ test("its prayer: the protected style does a quarter", () => {
   const { fight } = setup();
   fight.protecting = "magic";
   const parts = [{ d: 31, setDamage(x) { this.d = x; }, getDamage() { return this.d; } }];
-  fight.onHit({ getCombatType: () => core.CombatType.MAGIC, getHits: () => parts, updateTotalDamage() {} });
+  fight.onHit(withRolls({ getCombatType: () => core.CombatType.MAGIC, getHits: () => parts, updateTotalDamage() {} }));
   assert.equal(parts[0].d, 7, "recorded: protected magic peaked at 7 against 31");
   const ranged = [{ d: 31, setDamage(x) { this.d = x; }, getDamage() { return this.d; } }];
-  fight.onHit({ getCombatType: () => core.CombatType.RANGED, getHits: () => ranged, updateTotalDamage() {} });
+  fight.onHit(withRolls({ getCombatType: () => core.CombatType.RANGED, getHits: () => ranged, updateTotalDamage() {} }));
   assert.equal(ranged[0].d, 31, "other styles in full");
   assert.equal(fight.lastStyle, "ranged");
 });

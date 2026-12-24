@@ -6,7 +6,7 @@
  * The engine's death roll is suppressed (Instance.claimBossDrops), so the choice reads the generated
  * table itself: open-stomach rolls npc-drops.json's `maggot_king_2`, take-eggs rolls
  * `maggot_king` (the same table the old death roll used). Harvested loot goes into the pack, with
- * overflow on the floor for three hours (Wiki, 15 July 2026 update). The boss respawns shortly
+ * overflow at the player's feet for three hours (Wiki, 15 July 2026 update). The boss respawns shortly
  * after the corpse is used; it does not respawn while the corpse is waiting.
  *
  * Take-eggs' no-loot line is the Wiki's "The eggs pop as you try to take them."
@@ -20,6 +20,17 @@ const TAKE_EGGS_NPC = "MAGGOT_KING";
 /** Wiki (15 July 2026): Maggot King overflow remains for three hours. 0.6 s a tick. */
 const OVERFLOW_TICKS = 3 * 60 * 60 * 10 / 6;
 const NOTHING_LINE = "The eggs pop as you try to take them.";
+/** picking_low: the player's animation as the corpse is used, on the click (live: 7 of 7). */
+const PICKING_ANIMATION = 2282;
+/**
+ * Live: the loot (drop lines, inventory, sound) lands two ticks after the picking animation (7 of 7 kills; the
+ * animation itself is on the click, or one tick after it when the player had to step first).
+ */
+const LOOT_DELAY_TICKS = 2;
+/** The busy varbit goes on this many ticks after the click. */
+const BUSY_DELAY_TICKS = 1;
+/** araxxor_death_loot_player_01: the sound that goes with the loot, on the loot tick (live: 7 of 7 kills). */
+const LOOT_SOUND = 9485;
 
 let api = null;
 let core = null;
@@ -48,10 +59,15 @@ function roll(player, npcKey, boss = false) {
   return request.drops;
 }
 
-/** Puts the harvested loot in the pack, or on the floor when it will not fit. */
-function give(player, drops, location) {
+/**
+ * Puts the harvested loot in the pack, or at the player's feet when it will not fit. When the player is leaving the
+ * world or the lair (`leaving`), the lair copy is about to be destroyed with everything on its floor, so the overflow
+ * goes to the exit tile outside, in no private area, where the player comes back to it.
+ */
+function give(player, drops, leaving = false) {
+  const location = leaving ? Common.loc(Common.data.outside) : player.getLocation();
   const manager = api.getItemOnGroundManager();
-  const area = player.getPrivateArea?.() ?? null;
+  const area = leaving ? null : player.getPrivateArea?.() ?? null;
   const inventory = player.getInventory();
   api.emitCustomEvent("npc-drops:report", { player, npcId: core.NpcIdentifiers.MAGGOT_KING, drops });
   for (const drop of drops) {
@@ -65,7 +81,6 @@ function give(player, drops, location) {
     if (accepted > 0) inventory.adds(itemId, accepted);
     const overflow = drop.amount - accepted;
     if (overflow <= 0) continue;
-    if (!location) continue;
     if (stackable) {
       manager.registerLocation(player, new core.Item(itemId, overflow), location, area, { despawnDelay: OVERFLOW_TICKS });
     } else {
@@ -77,24 +92,50 @@ function give(player, drops, location) {
   inventory.refreshItems();
 }
 
-function finish(session) {
+/**
+ * The corpse plays npc_maggot_king_death_03 (13938, delay 60) as it is claimed and is removed
+ * four ticks later; the boss returns six ticks after its removal (live: 7 of 7 kills).
+ */
+function finish(session, npc) {
   session.corpseClaimed = true;
-  session.removeCorpse();
-  session.scheduleRespawn(session.corpseRespawn ?? 9);
+  npc.performAnimation(new (core.Animation)(Common.data.combat.animations.corpse, 60));
+  Common.later(Instance.RELOAD_DELAY_TICKS, () => {
+    if (session.ended || session.corpse !== npc) return;
+    session.removeCorpse();
+    session.scheduleRespawn(session.corpseRespawn ?? Instance.CORPSE_RESPAWN_TICKS);
+  });
 }
 
 function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   const { player, npc } = event ?? {};
   if (!player || !npc || !validCorpse(npc, player)) return false;
   const session = sessionOf(npc);
-  const location = npc.getLocation?.() ?? null;
   const drops = roll(player, npcKey, boss);
+  player.performAnimation(new core.Animation(PICKING_ANIMATION));
   // The harvest is this roll, so pets, clue capacity, ironman rules and the collection log read it
   // here; the kill itself was already counted by Combat Achievements (countKill: false).
-  api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
-  give(player, drops, location);
-  if (emptyLine && drops.length === 0) player.sendMessage(emptyLine);
-  finish(session);
+  // Live: the client's busy varbit is on from the tick after the click until the loot tick (7 of 7 off on the loot
+  // tick; on at the click in 3 and a tick after it in 4).
+  const deliver = (leaving = false) => {
+    if (session.pendingLoot !== deliver) return;
+    session.pendingLoot = null;
+    const online = player.isRegistered();
+    api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
+    if (online) {
+      player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 0);
+      player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);
+    }
+    give(player, drops, leaving === true);
+    if (online && emptyLine && drops.length === 0) player.sendMessage(emptyLine);
+  };
+  // A logout or shutdown before the loot tick delivers it from the session (Instance.closeOnLeave, Recovery.shutdown),
+  // so the roll, the pack and the collection log are not lost with the corpse.
+  session.pendingLoot = deliver;
+  Common.later(BUSY_DELAY_TICKS, () => {
+    if (session.pendingLoot === deliver && player.isRegistered()) player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 1);
+  });
+  Common.later(LOOT_DELAY_TICKS, () => deliver());
+  finish(session, npc);
   return true;
 }
 
@@ -123,5 +164,8 @@ module.exports = {
   TAKE_EGGS_NPC,
   OVERFLOW_TICKS,
   NOTHING_LINE,
+  PICKING_ANIMATION,
+  LOOT_DELAY_TICKS,
+  LOOT_SOUND,
   _test: { roll, give, validCorpse },
 };

@@ -549,6 +549,48 @@ test("Demonic Pacts: the page comes back if the tree never reopens after the cen
   assertPage(stuck, 11);
 });
 
+test("Demonic Pacts: a side-tab modal opened while the tree is away does not strand the page once it closes", async () => {
+  const busy = character("pacts-modal", { league: 6, stage: 11, isNewAccount: false });
+  await tick();
+  click(busy, uid(656, 32));
+  await openFloater(busy, 647);
+  busy.open.delete(647);
+  busy.setInterfaceId(-1);
+  emit("interface:closed", { player: busy, interfaceId: 647 });
+  for (const handler of custom["league:pact-unlocked"]) handler({ player: busy, node: 0 });
+  await tick(); // the closed-screen check
+  busy.getPacketSender().sendInterface(387); // the equipment stats screen, opened inside the wait
+  await settle();
+  await tick(); // the wait for the tree, run out with the modal up
+  assert.equal(busy.open.get(387), MAIN_MODAL, "the player's own screen stays");
+  closeMain(busy);
+  await tick();
+  await tick();
+  assertPage(busy, 11);
+  assert.equal(busy.getInterfaceId(), MAIN, "the tutorial page returns once the screen is closed");
+});
+
+test("Demonic Pacts: logging out with the page waiting on a modal leaves nothing to restore", async () => {
+  const gone = character("pacts-modal-out", { league: 6, stage: 11, isNewAccount: false });
+  await tick();
+  click(gone, uid(656, 32));
+  await openFloater(gone, 647);
+  gone.open.delete(647);
+  gone.setInterfaceId(-1);
+  emit("interface:closed", { player: gone, interfaceId: 647 });
+  for (const handler of custom["league:pact-unlocked"]) handler({ player: gone, node: 0 });
+  await tick();
+  gone.getPacketSender().sendInterface(387);
+  await settle();
+  await tick();
+  hooks.onPlayerLogout({ player: gone, username: "pacts-modal-out" });
+  const opens = gone.sent.subs.length;
+  closeMain(gone);
+  await tick();
+  await tick();
+  assert.equal(gone.sent.subs.length, opens, "nothing is mounted for a player who left");
+});
+
 test("Leagues II and IV get Leagues V's pages with their own name", async () => {
   const reloaded = character("reloaded-rookie", { league: 4 });
   const payload = reloaded.sent.content.at(-1);

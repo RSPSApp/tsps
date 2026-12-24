@@ -1,3 +1,4 @@
+import type { PlayerPersistence } from "../entity/impl/player/persistence/PlayerPersistence";
 import { GameConstants } from "../GameConstants";
 import { ItemDefinition } from "../definition/ItemDefinition";
 import { ItemOnGroundManager } from "../entity/impl/grounditem/ItemOnGroundManager";
@@ -12,7 +13,7 @@ import { Task } from "../task/Task";
 import { TaskManager } from "../task/TaskManager";
 import { Misc } from "../../util/Misc";
 import { PluginManager } from "../../plugins/PluginManager";
-import { ChatType, encodeChatMessage, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
+import { ChatType, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
@@ -41,6 +42,8 @@ class PlayerItemContainer extends ItemContainer {
   }
 
 export class Trading {
+    /** How far apart the two may be as they accept: as far as players see each other. */
+    private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
     private static readonly OFFER_INTERFACE = 335;
     private static readonly CONFIRM_INTERFACE = 334;
@@ -48,9 +51,18 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
-    /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
-    private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
+    private static readonly NOT_COMPLETED_MESSAGE = "The trade could not be completed. Your items were returned.";
+    /**
+     * All Settings "Accept trade delay" (205), trade_delay_disabled: while 0, the ticked row, Accept waits six game ticks
+     * after any change to the offers (docs/settings.md). Live sends a new account 1.
+     */
+    private static readonly ACCEPT_DELAY_DISABLED_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
+    /** trade_this_player_removed, trade_other_player_removed: "Trade modified" over an offer, on both screens. */
+    private static readonly OWN_OFFER_REDUCED_VARBIT = 4374;
+    private static readonly OTHER_OFFER_REDUCED_VARBIT = 4375;
+    /** trade_slot_changed(other's offer, slot): the red mark flashing on the slot, 15 seconds long. */
+    private static readonly SLOT_CHANGED_SCRIPT = 765;
     private static readonly OWN_OFFER_PRICES_SCRIPT = 1216;
     private static readonly OTHER_OFFER_PRICES_SCRIPT = 1217;
     // Live sends trade_accept_delay = 6 when an offer changes.
@@ -153,6 +165,12 @@ export class Trading {
         return PluginManager.emitCanTrade(player, target) !== false;
     }
 
+    /** Whether the two still stand together: a game or raid that starts moves its players with their trades open. */
+    private static together(player: Player, target: Player): boolean {
+        return (player.getPrivateArea?.() ?? null) === (target.getPrivateArea?.() ?? null)
+            && player.getLocation?.()?.isWithinDistance(target.getLocation(), Trading.MAX_DISTANCE) !== false;
+    }
+
     public requestTrade(t_: Player) {
         if (!Trading.canTrade(this.player, t_)) {
             this.player.sendMessage("You cannot trade here.");
@@ -185,15 +203,11 @@ export class Trading {
                 t_.getTrading().initiateTrade();
             } else {
                 // The client shows "<name> wishes to trade with you." and makes it clickable.
-                t_.getSession().sendClientPacket(encodeChatMessage(
-                    "trade", "wishes to trade with you.", this.player.getDisplayName(), "",
-                    this.player.getIndex(), Trading.TRADE_REQUEST_CHAT_TYPE,
-                ));
+                // Through the sender (the same frame), so what records the client's chat (the player SDK's mirror) sees it too.
+                t_.getPacketSender().sendRequestMessage(
+                    Trading.TRADE_REQUEST_CHAT_TYPE, "wishes to trade with you.", this.player.getDisplayName(), this.player.getIndex(),
+                );
                 t_.getSession().sendClientPacket(encodeTradeRequest(this.player.getIndex(), this.player.getDisplayName()));
-                if (t_.isPlayerBot && t_.isPlayerBot()) {
-                    // Player Bots: Automatically accept any trade request
-                    (t_ as any).getTradingInteraction?.().acceptTradeRequest?.(this.player);
-                }
             }
             this.request_delay.start(2);
         } else {
@@ -222,9 +236,6 @@ export class Trading {
         this.sendText(true);
         sender.sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.container))
             .sendInterfaceScript(Trading.OTHER_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.interact.getTrading().getContainer()));
-        if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-            (this.player as any).getTradingInteraction?.().addItemsToTrade?.(this.container, this.interact);
-        }
     }
 
     /**
@@ -239,24 +250,33 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            partner.getTrading().abort("Other player declined trade.");
+            // The other one is leaving the world or dying, not declining: in an instance, whose floor goes with it, what
+            // doesn't fit waits for room (their own connection may be next).
+            const area = partner.getPrivateArea?.();
+            partner.getTrading().abort("Other player declined trade.",
+                (this.player.isQueuedToLeave?.() === true || this.player.isFinishingDeath?.() === true) && area != null && !area.countsAsMainWorld());
         }
     }
 
-    private abort(message: string) {
+    private abort(message: string, holdOverflow = false) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
         let dropped = false;
+        // Not on the floor as a player leaves: the next login may be elsewhere, and an instance's floor goes with it.
+        const waiting: Item[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
+            } else if (holdOverflow || this.player.keepsOverflow?.()) {
+                waiting.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
                 dropped = true;
             }
         });
+        if (waiting.length > 0) this.player.keepForNextLogin(waiting);
         inventory.refreshItems();
         this.resetAttributes();
         this.player.sendMessage(message);
@@ -264,10 +284,14 @@ export class Trading {
             this.player.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
         }
         this.player.getPacketSender().sendInterfaceRemoval();
+        if (waiting.length > 0 && !this.player.isQueuedToLeave() && !this.player.isFinishingDeath()) {
+            this.player.sendMessage("Your inventory is full, so some of your offered items will be returned once there is room.");
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+        }
     }
 
     public acceptTrade() {
-        if (this.interact && !Trading.canTrade(this.player, this.interact)) {
+        if (this.interact && (!Trading.canTrade(this.player, this.interact) || !Trading.together(this.player, this.interact))) {
             this.closeTrade();
             return;
         }
@@ -285,8 +309,11 @@ export class Trading {
         let interact_: Player = this.interact;
         let t_state = interact_.getTrading().getState();
         if (this.state == TradeState.TRADE_SCREEN) {
-            if (!Trading.receiverCanHold(this.interact, this.container.getValidItems())) {
-                Trading.sendCannotHold(this.interact);
+            // Both players, as at the final accept: asking only about the partner let a player without room accept,
+            // and the trade then stuck half-accepted once the partner's accept was refused.
+            const short = Trading.shortOfRoom(this.player, interact_);
+            if (short) {
+                Trading.sendCannotHold(short);
                 return;
             }
             this.state = (TradeState.ACCEPTED_TRADE_SCREEN);
@@ -296,10 +323,6 @@ export class Trading {
             if (this.state == TradeState.ACCEPTED_TRADE_SCREEN && t_state == TradeState.ACCEPTED_TRADE_SCREEN) {
                 this.player.getTrading().confirmScreen();
                 interact_.getTrading().confirmScreen();
-            } else {
-                if (interact_.isPlayerBot && interact_.isPlayerBot()) {
-                    (interact_ as any).getTradingInteraction?.().acceptTrade?.();
-                }
             }
         } else if (this.state === TradeState.CONFIRM_SCREEN) {
             // Both are in the same state. Do the second-stage accept.
@@ -309,14 +332,20 @@ export class Trading {
             if (this.state === TradeState.ACCEPTED_CONFIRM_SCREEN && t_state === TradeState.ACCEPTED_CONFIRM_SCREEN) {
                 // Room was checked at the first screen; worn gear taken off since can fill it (the equipment tab stays
                 // usable through a trade), and a full inventory would drop what it receives. Ask again for both.
-                const short = [this.player, interact_].find((receiver) =>
-                    !Trading.receiverCanHold(receiver, receiver.getTrading().getInteract().getTrading().getContainer().getValidItems()));
+                const short = Trading.shortOfRoom(this.player, interact_);
                 if (short) {
                     this.state = TradeState.CONFIRM_SCREEN;
                     interact_.getTrading().setState(TradeState.CONFIRM_SCREEN);
                     this.sendState(false);
                     interact_.getTrading().sendState(false);
                     Trading.sendCannotHold(short);
+                    return;
+                }
+                // Both are saved with the trade below: one who can't be saved keeps what they have, and so does the other.
+                if (![this.player, interact_].every(Trading.canSave)) {
+                    const partner = interact_.getTrading();
+                    this.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    partner.abort(Trading.NOT_COMPLETED_MESSAGE);
                     return;
                 }
                 // Give items to both players...
@@ -343,14 +372,10 @@ export class Trading {
                     received: givingItems,
                     given: receivingItems,
                 });
-                if (this.player.isPlayerBot && this.player.isPlayerBot() && receivingItems.length > 0) {
-                    (this.player as any).getTradingInteraction?.().receivedItems?.(receivingItems, interact_);
-                }
                 // Reset attributes for both players...
                 this.resetAttributes();
                 interact_.getTrading().resetAttributes();
-                Trading.save(this.player);
-                Trading.save(interact_);
+                Trading.saveBoth(this.player, interact_);
                 this.player.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 interact_.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 // Send interface removal for both players...
@@ -360,17 +385,12 @@ export class Trading {
                 this.player.getPacketSender().sendTypedMessage(ChatType.TRADE, Trading.ACCEPTED_MESSAGE);
                 interact_.getPacketSender().sendTypedMessage(ChatType.TRADE, Trading.ACCEPTED_MESSAGE);
             }
-        } else {
-            if (interact_.isPlayerBot && interact_.isPlayerBot()) {
-                (interact_ as any).getTradingInteraction?.().acceptTrade?.();
-            }
         }
         this.button_delay.start(1);
     }
 
     private acceptDelayEnabled(): boolean {
-        return !this.player.isPlayerBot?.()
-            && this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_SETTING_VARBIT) === 1;
+        return this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_DISABLED_VARBIT) === 0;
     }
 
     private acceptDelayRemaining(): number {
@@ -393,7 +413,6 @@ export class Trading {
     }
 
     private startAcceptCountdown(): void {
-        if (this.player.isPlayerBot?.()) return;
         this.updateAcceptCountdown();
         if (this.acceptDelayTask?.isRunning()) return;
         const trade = this;
@@ -444,14 +463,25 @@ export class Trading {
         if (amount <= 0) return;
 
         const before = from.getAmount(id);
+        const offeredBefore = this.container.getItems().map((item) => item?.getAmount() ?? 0);
         Trading.moveItems(from, to, slot, amount);
         if (from.getAmount(id) === before) return;
 
         const partner = this.interact.getTrading();
         this.state = partner.state = TradeState.TRADE_SCREEN;
         this.offerChangedAt = partner.offerChangedAt = Date.now();
+        const reduced = this.container.getItems().flatMap((item, index) =>
+            (item?.isValid() ? item.getAmount() : 0) < offeredBefore[index] ? [index] : []);
+        if (reduced.length > 0) {
+            this.sendReduced(1, partner.isOfferReduced());
+            partner.sendReduced(partner.isOfferReduced(), 1);
+        }
         from.refreshItems();
         to.refreshItems();
+        for (const index of reduced) {
+            this.player.getPacketSender().sendInterfaceScript(Trading.SLOT_CHANGED_SCRIPT, [0, index]);
+            this.interact.getPacketSender().sendInterfaceScript(Trading.SLOT_CHANGED_SCRIPT, [1, index]);
+        }
 
         const prices = Trading.offerPrices(this.container);
         this.player.getPacketSender().sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, prices);
@@ -462,8 +492,20 @@ export class Trading {
         (this.interact as any).getTradingInteraction?.()?.offerChanged?.(this.player);
     }
 
+    private isOfferReduced(): number {
+        return this.player.getPacketSender().getVarbit(Trading.OWN_OFFER_REDUCED_VARBIT) === 1 ? 1 : 0;
+    }
+
+    /** Whose offer has had something taken out in this trade: it stays marked until the trade ends (rsprox 231/3055). */
+    private sendReduced(own: number, other: number): void {
+        const sender = this.player.getPacketSender();
+        for (const [varbit, value] of [[Trading.OWN_OFFER_REDUCED_VARBIT, own], [Trading.OTHER_OFFER_REDUCED_VARBIT, other]]) {
+            if (sender.getVarbit(varbit) !== value) sender.sendVarbit(varbit, value);
+        }
+    }
+
     private static canOffer(item: Item): boolean {
-        if (item.isPlayerTradeable()) return true;
+        if (item.clone().toPlainForm().isPlayerTradeable()) return true;
         if (item.isUntradeable()) return false;
 
         const request = { item, allowed: false };
@@ -494,6 +536,8 @@ export class Trading {
                 moved++;
             }
         }
+        // An offered item is its plain form from then on, taken back or not.
+        if (!(to instanceof Inventory)) for (const item of to.getValidItems()) item.toPlainForm();
     }
 
     /** Whether `item` fits: a free slot, or a stack of the same item and metadata. */
@@ -505,18 +549,37 @@ export class Trading {
             && JSON.stringify(held.getMeta() ?? null) === meta);
     }
 
-    private static save(player: Player): void {
-        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return;
+    private static canSave(player: Player): boolean {
+        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return true;
         try {
-            GameConstants.PLAYER_PERSISTENCE.save(player, "trade");
+            GameConstants.PLAYER_PERSISTENCE.checkSave?.(player);
+            return true;
         } catch (err) {
-            console.error(`[trade] Failed to save ${player.getUsername()} after a trade`, err);
+            console.error(`[trade] ${player.getUsername()} can't be saved; the trade is called off`, err);
+            return false;
+        }
+    }
+
+    /** Both in one write where the backend can: a trade is stored for the two of them or for neither. */
+    private static saveBoth(...traders: Player[]): void {
+        const persistence = GameConstants.PLAYER_PERSISTENCE;
+        const players = traders.filter((player) => player.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true);
+        try {
+            // A bot isn't saved, but what it hands on may have come from a player (SaveLinks).
+            for (const bot of traders.filter((trader) => !players.includes(trader))) {
+                for (const player of players) persistence.received?.(player, persistence.withGiver?.(null, bot));
+            }
+            if (typeof persistence.saveTogether === "function") persistence.saveTogether(players, "trade");
+            else for (const player of players) (persistence as PlayerPersistence).save(player, "trade");
+        } catch (err) {
+            console.error(`[trade] Failed to save ${players.map((player) => player.getUsername()).join(" and ")} after a trade`, err);
         }
     }
 
     resetAttributes() {
         this.offerChangedAt = 0;
         this.stopAcceptCountdown();
+        this.sendReduced(0, 0);
         // Reset trade attributes
         this.setInteract(null);
         this.setState(TradeState.NONE);
@@ -535,14 +598,23 @@ export class Trading {
         return this.state;
     }
 
-    /** The refusal when `receiver` lacks room: the same lines at either accept, to both sides. */
+    /**
+     * The refusal when `receiver` lacks room: the same lines at either accept, to both sides. No rsprox capture or Wiki
+     * page has live's wording for this refusal (searched for #773), so these keep the old wording, as plain game lines:
+     * the web client printed the 317 `@or3@` colour tag as text, and the blank line before them as an empty line.
+     */
     static sendCannotHold(receiver: Player): void {
         const freeSlots = receiver.getInventory().getFreeSlots();
         const giver = receiver.getTrading().getInteract();
-        giver.sendMessage("");
-        giver.sendMessage("@or3@" + receiver.getDisplayName() + " will not be able to hold that item.");
-        giver.sendMessage("@or3@They have " + freeSlots + " free inventory slot" + (freeSlots == 1 ? "." : "s."));
+        giver.sendMessage(receiver.getDisplayName() + " will not be able to hold that item.");
+        giver.sendMessage("They have " + freeSlots + " free inventory slot" + (freeSlots == 1 ? "." : "s."));
         receiver.sendMessage("Trade cannot be accepted, you don't have enough free inventory space.");
+    }
+
+    /** The first of `receivers` who can't hold everything their partner offers. */
+    private static shortOfRoom(...receivers: Player[]): Player | undefined {
+        return receivers.find((receiver) =>
+            !Trading.receiverCanHold(receiver, receiver.getTrading().getInteract().getTrading().getContainer().getValidItems()));
     }
 
     /**

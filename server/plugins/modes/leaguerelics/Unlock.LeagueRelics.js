@@ -301,7 +301,8 @@ function login({ player }) {
 /** `league:highest-tier` { player } -> tier: the highest tier index chosen (LeagueMode's XP rate reads it). */
 function answerHighestTier(query) {
   if (!query?.player || Common.leagueOf(query.player) === null) return;
-  query.tier = Common.highestTier(query.player);
+  // Never lowers another answer: a league without relic tiers (Shattered Relics) answers its own.
+  query.tier = Math.max(query.tier ?? -1, Common.highestTier(query.player));
 }
 
 /** `league:has-relic` { player, relic: key } -> active: the character's league has that relic and chose it. */
@@ -347,6 +348,11 @@ function keepRelicItem(event) {
   const nameOf = (id) => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
   const ids = Common.catalog(type).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
   const id = event.item.getId();
+  // Trailblazer League (2020)'s tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances).
+  if (Common.destroyedOnDeath(type, id)) {
+    event.keep = false;
+    return;
+  }
   const name = nameOf(id);
   if (NOT_RELIC_ITEMS.has(name)) return;
   if (ids.includes(id) || (name !== "" && ids.some((granted) => nameOf(granted) === name))) event.keep = true;

@@ -155,6 +155,8 @@ test("Vengeance Other: the caster pushes the magic, the target only shows the gr
   assert.deepEqual(player.graphics, []);
   assert.deepEqual(target.animations, []);
   assert.deepEqual(target.graphics, [spotanim("quest_lunar_spellbook_vengeance_spot_anim")]);
+  // rsprox 239/930011 and 930012 (normal world): every one of six receipts shows 725 at height 92.
+  assert.deepEqual(target.heights, [92]);
 });
 
 test("a Lunar teleport leaves its animation and graphic to the teleport", () => {

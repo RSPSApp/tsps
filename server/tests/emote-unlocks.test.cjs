@@ -245,8 +245,8 @@ for (const [slot, text] of [
   [47, 'This emote can be unlocked by doing an Old School RuneScape birthday event.'],
   [51, 'This emote can be unlocked by doing an Old School RuneScape birthday event.'],
   [52, 'This emote can be unlocked by doing an Old School RuneScape Halloween event.'],
-  [50, "You can't use that emote unless you have stored a tier 3 relic hunter outfit on the outfit stand in your player owned house League Hall."],
-  [53, 'This emote is unlocked by reaching <col=ff0000>Grand Champion</col> status in the </col>Fortis Colosseum.'],
+  [50, "You can't use that emote unless you have stored a tier 3 relichunter outfit on the outfitstand in your player owned house League Hall."],
+  [53, 'This emote is unlocked by reaching <col=ff0000>Grand Champion</col> status in the Fortis Colosseum.'],
 ]) {
   test(`locked emote ${slot} says what the live game said`, (t) => {
     assert.deepEqual(click(t, actor(t), slot).said, [text]);

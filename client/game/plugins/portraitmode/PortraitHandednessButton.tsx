@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { isPortraitLeftHanded, subscribePortraitHandedness } from "./PortraitLayout";
-import { PortraitModeConfig } from "./PortraitModePlugin";
 
 const HAND =
     "M7 24 3 17c-1-2 1-3 2-2l2 2V7c0-2 3-2 3 0v5-8c0-2 3-2 3 0v8-6c0-2 3-2 3 0v7-4c0-2 3-2 3 0v9l-2 6Z";
@@ -19,7 +18,7 @@ export function PortraitHandednessButton({
             aria-label="Left-handed mode"
             aria-pressed={left}
             title={`${left ? "Left" : "Right"}-handed mode — switch to ${left ? "right" : "left"}-handed mode`}
-            onClick={() => configManager.setConfigValue(PortraitModeConfig, "leftHanded", !left)}
+            onClick={() => configManager.setConfiguration("portraitmode", "leftHanded", !left)}
         >
             <svg className="portrait-handedness-icon" viewBox="0 0 48 28" aria-hidden="true">
                 <path

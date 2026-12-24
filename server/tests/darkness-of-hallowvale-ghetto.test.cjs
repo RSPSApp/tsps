@@ -315,6 +315,44 @@ test("once unlocked (2578 = 1), Open on the ghetto door swings it open at once, 
   assert.ok(seen.sounds.some(([id]) => id === 62));
 });
 
+test("after the quest the Myreque's shortcut door (17973) is still locked (rsprox 395, myq3 320, tick 13010)", (t) => {
+  const { p, seen } = player(t, 320, [3600, 3212, 0]);
+  assert.ok(click(p, 17973, "Open", [3600, 3213, 0], 3, 0));
+  assert.equal(texts(seen, MESBOX).at(-1), "This door is locked.", "the locked box (395, 13010)");
+  for (let i = 0; i < 4; i++) { tick(); p.getMovementQueue().process(); }
+  assert.deepEqual(where(p), [3600, 3212, 0], "no way through");
+});
+
+test("after the quest a reward door (18057) opens for two ticks and lets the player through, both ways (rsprox 395, 13250-13254)", (t) => {
+  const at = (x, y) => new core.Location(x, y, 0);
+  const walk = (p, n = 1) => { for (let i = 0; i < n; i++) { tick(); p.getMovementQueue().process(); } };
+  const { p, seen } = player(t, 320, [3594, 3218, 0]);
+  assert.ok(click(p, 18057, "Open", [3594, 3219, 0], 3, 0));
+  assert.ok(core.ObjectManager.exists(38848, at(3594, 3219)), "inviswall in the doorway");
+  assert.ok(core.ObjectManager.exists(18058, at(3594, 3218)), "the open leaf on the tile across");
+  assert.ok(seen.sounds.some(([id]) => id === 62), "door_open");
+  walk(p);
+  assert.deepEqual(where(p), [3594, 3219, 0], "north through the door");
+  walk(p, 2);
+  assert.ok(core.ObjectManager.exists(18057, at(3594, 3219)) && !core.ObjectManager.exists(18058, at(3594, 3218)), "shut two ticks later");
+  assert.equal(p.hasFlag?.("movement:ignore-clipping") === true, false, "clipping is back afterwards");
+  assert.ok(click(p, 18057, "Open", [3594, 3219, 0], 3, 0));
+  walk(p, 3);
+  assert.deepEqual(where(p), [3594, 3218, 0], "and back south");
+
+  // The other reward door, on its tile's north edge.
+  const east = player(t, 320, [3625, 3224, 0]);
+  assert.ok(click(east.p, 18057, "Open", [3625, 3223, 0], 1, 0));
+  walk(east.p);
+  assert.deepEqual(where(east.p), [3625, 3223, 0]);
+
+  // Before the quest the plugin leaves it alone (no recording shows one).
+  const before = player(t, 310, [3594, 3218, 0]);
+  click(before.p, 18057, "Open", [3594, 3219, 0], 3, 0);
+  walk(before.p, 3);
+  assert.deepEqual(where(before.p), [3594, 3218, 0], "shut before the quest is done");
+});
+
 test("the ladder top: the wall (2598 = 1), the broken ladder (2), the mended ladder down (t2619-2635)", (t) => {
   const { p, seen } = player(t, 65, [3625, 3241, 2]);
   const vars = { ...p.getAttribute(VARS) }; delete vars[2598]; p.setAttribute(VARS, vars);

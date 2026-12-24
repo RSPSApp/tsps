@@ -10,6 +10,7 @@ const Common = require("../plugins/modes/gridmaster/Common.GridMaster");
 const attach = require("../plugins/modes/gridmaster/Rates.GridMaster");
 const BoostedDrops = require("../plugins/modes/league/BoostedDrops.LeagueMode");
 const LeagueCommon = require("../plugins/modes/league/Common.LeagueMode");
+const YamaCommon = require("../plugins/bosses/yama/Common.Yama");
 
 const handlers = new Map();
 const api = {
@@ -27,6 +28,18 @@ before(() => {
   LeagueCommon.init(api);
   Common.init(api);
   attach(api);
+  // Yama's own plugin api: NpcDrops' read-only description of his table, as far as the cut reads it.
+  YamaCommon.init({
+    ...api,
+    emitCustomEvent(name, payload) {
+      if (name === "npc-drops:describe") {
+        payload.source = { table: {
+          reward_chain: { stages: [{ entries: [{ item_id: 30759 }] }, { entries: [{ item_id: 30803 }] }] },
+          tertiary: [{ item_id: 12113 }],
+        } };
+      }
+    },
+  });
 });
 
 test("Farming's growth rate is the data's 5x, asked by event", () => {
@@ -91,4 +104,19 @@ test("shops keep their stock, and Pest Control and Soul Wars sell a Grid Master 
   assert.equal(ask("shop:keep-stock", { player: main, keep: false }).keep, false);
   assert.equal(ask("minigame:xp-reward", { player, minigame: "soul-wars", allow: true }).allow, false);
   assert.equal(ask("minigame:xp-reward", { player: main, minigame: "soul-wars", allow: true }).allow, true);
+});
+
+test("Yama rolls only his unique table for a Grid Master (Wiki Boosted drops: \"Yama ONLY rolls drops from the unique table\")", () => {
+  const kill = (player, fight = {}) => {
+    const drops = [{ itemId: 995, amount: 1000 }, { itemId: 30803, amount: 1 }, { itemId: 565, amount: 200 }, { itemId: 12113, amount: 1 }];
+    ask("npc-drops:add", { player, npc: { __yamaFight: fight }, npcId: 14176, drops });
+    return drops.map((row) => row.itemId);
+  };
+  assert.deepEqual(kill(grid), [30803, 12113], "no contract: the standard rows go");
+  assert.deepEqual(kill(grid, { contract: { key: "familiar-acquisition" }, rules: { loot: "yama" } }), [30803, 12113], "a contract that rolls his loot as usual");
+  assert.deepEqual(kill(main), [995, 30803, 565, 12113], "a main character keeps the standard table");
+  // Another NPC's roll is not Yama's.
+  const other = [{ itemId: 995, amount: 1 }];
+  ask("npc-drops:add", { player: grid, npc: {}, npcId: 1, drops: other });
+  assert.equal(other.length, 1);
 });

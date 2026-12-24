@@ -42,6 +42,7 @@ function activate(event) {
 module.exports = {
   name: "MemoriamCrystals",
   description: "Finds Prifddinas' memoriam crystals and adds them to the Memoriam Device.",
+  members: true,
   register(pluginApi) {
     api = pluginApi;
     api.persistAttribute(ADDED_ATTRIBUTE);

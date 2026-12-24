@@ -156,12 +156,22 @@ test('the real pit rope (Rope, Climb) climbs an RFD player out of the snake pit 
   const order = [];
   const move = p.moveTo.bind(p);
   p.moveTo = target => { order.push(`move:${animations.length}`); return move(target); };
-  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  const { StatementDialogue } = require('../dist/game/model/dialogues/entries/impl/StatementDialogue');
+  const boxes = [];
+  const send = StatementDialogue.send;
+  StatementDialogue.send = (player, text, ...rest) => { boxes.push(text); return send.call(StatementDialogue, player, text, ...rest); };
+  try {
+    for (let i = 0; i < 3; i++) core.TaskManager.process();
+  } finally {
+    StatementDialogue.send = send;
+  }
   assert.deepEqual(animations, [828], 'the climb-up animation (the Ladders rope climb) plays');
   assert.deepEqual(order, ['move:1'], 'the move comes after the animation, once');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2922, 2722, 0],
+  // RFD-KingAwowogei tick 3960: out at 2922,2720 with a message box.
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2922, 2720, 0],
     'exits to the surface beside the pit');
-  assert.deepEqual(messages, ['You climb up the rope and out of the snake pit.'], 'the line comes on arrival');
+  assert.deepEqual(boxes, ['You climb up the rope and out of the pit.'], 'the box comes on arrival');
+  assert.deepEqual(messages, []);
 });
 
 test('a player who is not on Recipe for Disaster is not claimed by the quest (Ladders keeps the click)', () => {

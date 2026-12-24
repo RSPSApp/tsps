@@ -58,6 +58,80 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-23) The Stranglewood temple: a teleport tablet broken as Kasonde's cutscene starts
+  ends the cutscene. Its argument, camera and interface used to follow the player to where they landed,
+  and its doors were placed in the copy of the temple that was gone. A death just before the argument
+  ends it too; the argument used to stay open after the respawn. The next visit plays the cutscene and the fight. Not recorded.
+- **fixed** (2026-12-24) The Catalytic Guardian's ride back into the Scar takes the player 3 ticks after the screen fades, without the
+  title (1703 ticks 8235-8238, by the talk; Travel does the same). It took 16 ticks, like the first ride (4856-4872).
+  A player who leaves during the first ride was never in the Scar: the Guardian's next talk is the first one again, with the title.
+- **fixed** (2026-12-22) Seven faults in the four chapters.
+  - Graves: a death in a private room of the quest leaves its grave where that room lets out (Wiki, Grave,
+    rev 15352580: "either at the spot the player died or outside the instance"). It went to Lumbridge. The
+    bosses' own graves are unchanged.
+  - The Stranglewood ruins: the scene can't be clicked away, no Strangled reaches the player in it (live plays
+    it in a copy, 1703 [2043]-[2094]), it starts over when something else closed its chat, and a login in the
+    closed building beside the ruins starts it again. A death ends it until the player is back. Kasonde up
+    there is 12400, which the cache shows while `dt2_stranglewood` is 16-18 and 22-24 ([2074]), so he no
+    longer stands there while he waits below.
+  - The Scar's flooded rooms: leaving a passage by any way, a teleport too, ends the breath count. It ran on,
+    and the next visit was drowned on dry land.
+  - The Scar's smoke: every 50 ticks from the landing, 10 from a bare face in the second and the final passage
+    and 2 through a mask in the final one, none in the puzzle rooms (Wiki; 1703 lands on 7205, line on 7606,
+    7656, 7806, 7856 and 7906).
+  - The Catalytic Guardian lets a player who teleported out of the Scar back in; he said nothing until a relog.
+  - Lassar: at no sanity the Shadow Realm says so and then takes 5, 10, 20, 40 and on, every second tick
+    (Wiki, Sanity). It took 2 a tick, without a word.
+- **fixed** (2026-12-22) Points where the quest could not go on, and saves already there go on too.
+  - The Stranglewood temple: the player, both guards and Kasonde stand on the capture's tiles
+    (1703 [3027], [3028], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a
+    wall, so the 13 step could not be reached on foot. Kasonde walks in through the Large doors,
+    which open and shut around him ([3974]-[3981]); until his fight is won they are shut to the
+    player, and on a return to the fight they are its pair without an option ([3999]).
+  - Kasonde's hideout: leaving it, or logging out in it, sets 9 only from below 9. A later visit
+    took the chapter back to 9.
+  - A Strangler serum lost before it was drunk: Kasonde gives another unfinished one, by his
+    reclaim talk ("You'll need to make another.", its Destroy text).
+  - Lassar: a key or schematic clicked with a full pack stays where it lies, and each player sees
+    their own. Ketla gives back whatever the quest still needs and the player has nowhere: the ten
+    items lying in the city, the third schematic, the icon segments and the strange icon (Wiki, quest
+    page rev 15401542, change of 27 March 2024: "Players in Lassar during the quest can now reclaim
+    lost quest items from Ketla."). No transcript or capture has that talk; its line and box follow
+    her blackstone fragment's, and the fragment keeps its slot.
+  - Ghorrock: until the Assassin's talk outside the cell is heard to its end he stays there to be
+    talked to, after a relog too; he used to be gone, and the lockpick and the prison's 22 with him.
+    With a full pack he keeps the lockpick and the talk ends there.
+    The cell's letter, knife, chisel and lockpick, and the lockpick he gives, are found again where
+    they came from ("You might be able to reobtain it nearby.", their Destroy text).
+- **fixed** (2026-12-22) The vault after the quest. A finished player's Vault Door (46743) led to the
+  quest's private copy, which has no steps down, and the horn room's south door had no option, so the
+  Mysterious Bandit, and the ring and lamps he keeps for a full pack, could not be reached on foot.
+  - The door leads to the opened vault at 3161,6431,1 (3168 t10446, 1827 t477) and its steps 48797 to
+    3296,6416 beside him (3168 t11097, 1827 t524).
+  - `dt2_hornroom` (15158) is 1 for as long as the player is in the horn room, by the ring (2337 t56), by
+    door 49507 (3168 t12571) or after the aftermath (1703 to t18142). It shows Exit on door 49508, which
+    leads to 3296,6425 (2337 t66, 3168 t12667).
+  - A finished player who logs out in these rooms stays there; before that they still return to 3510,2971.
+- **fixed** (2026-12-23) Six smaller faults, five of them in the vault and with the Duke.
+  - Asgarnia Smith answers in the vault from the first look round to the last medallion. He was silent from Terry
+    Balando's talk on. The four talks of the chapters go by the medallions placed (Wiki transcript, rev 15410007). Ours:
+    with none placed and none in the pack he gives the talk before them, as the next has the player say they have one.
+  - A medallion on another's statue: "That's the wrong medallion for this statue." (transcript). Nothing happened.
+  - The vault's plaque can be read at any time, after the quest too (3168 [10977]-[10982]).
+  - The Mysterious Figure's six shouts come in turn and are worded by her hitpoints, above 120 or not (transcript; 1703
+    [16891]-[17161]). Eight of the twelve were said, two of them out of turn.
+  - The sleeping Duke's Feed option works, and he takes the two powders too, 5 of his 200 each (Wiki: Duke Sucellus, rev
+    15432780; the quest's page, rev 15401542). Only a poison used on him did anything.
+  - The lower vault's chest opens with a quartz ([key-chests.md](../../key-chests.md)).
+- **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
+  quest's capture shows (1703 ticks 10463-11235): the supplies two ticks after the arrival and the
+  room's clocks from the arrival's tick; a feeding faces the Duke for a tick and he roars the tick
+  after with no delay (was a 30-cycle delay); the player's hits play his hit sound (7181, range 9,
+  his centre tile) once a tick; the extremities wake with him (10186), turn to their awake locs and
+  idle (10185) every tick to the lethal hit, close (10190) on his death animation and the next tick
+  and turn to their dead locs two ticks after it; he plays his death animation (10181), which the
+  quest's form lacked, turns into his dead form (12196) on its tick, and the kill count and odd key
+  come four ticks after it (were six); he is seen from the entrance (NPC view distance 32 in the asylum).
 - **fixed** (2026-12-11, review of #7681) Reward lamps could be banked, and banked ones counted
   as owed, so the Mysterious Bandit handed out more lamps with each talk. The lamp is now refused
   by the bank (Wiki, Ancient lamp: "Bankable: No"). The bandit's lamps are now a saved count, not
@@ -78,6 +152,9 @@ Newest first.
   255, Ghorrock Prison's at live's 200; the infection retreat fades in at +7; herb and berry
   picks take three ticks and a held herb still gives a second; the medallion chest's sound 2582;
   Kasonde turns into 12264 where he falls (anim 10394, sound 512); the Figure's exit delays.
+- **fixed** (2026-12-23) Scar: the Leviathan's attacks can be seen and prayed against. The quest runs the
+  boss plugin's fight with the recorded quest numbers (1703 [8366-8607]; `docs/leviathan-normal-evidence.md`,
+  "The quest's fight") in place of a stand-in that dealt damage with no projectile, rock or warning.
 - **fixed** (2026-12-10) Scar: the enrage spawns 12220 north-west (2074,6377) and walks
   clockwise, its aura the safe spot (1703 [8572-8599]); the Leviathan rests on 2078,6369 from the
   lair's load; the brain holds turn to 49224 and work once; the debris medallion objectbox and
@@ -113,14 +190,11 @@ Newest first.
   the player in the cell ([9101]-[9104]); and a full pack at completion lost the ring of shadows.
   It is now owed: the Mysterious Bandit keeps his first talk ("Azzanadra offered me a ring...")
   until he hands it over, his lamps leave it a slot, and a full pack ends the chat.
+- **open** (2026-12-22) Four of Lassar's ground items lie on solid scenery and can't be taken from every
+  side ("I can't reach that!"): the blocker schematic from the east, the green key and the idol
+  schematic from the north, the red key from the east. Each can be taken from another side.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
-  (live walks, two ticks); ground items on solid scenery in Lassar (blocker schematic on barrel
-  47966, red key on crate 48159, green key at 2581,6387) can't be taken ("I can't reach that!",
-  core `MovementQueue.reachedGroundItem` since a8352cfbef); the Stranglewood temple guard at local
-  5,29 can't be reached, and the temple has no way out after the serum; the ruins cutscene
-  stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers
-  "I can't reach that!" (the capture clicks 49508); aftermath lines show speaker "null" after the
-  scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
+  (live walks, two ticks); aftermath lines show speaker "null" after the scene changes.
 - **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
   "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded
   version..."); a Smith line in the finale reads differently in 1703; the Mysterious Bandit's
@@ -279,6 +353,32 @@ Newest first.
 
 ## Runs
 
+### 2026-12-22 · agent · the seven faults above
+
+- **Start:** fresh accounts at stage 7 (dt2 42), each set up at its chapter by attributes: the ruins (dt2_stranglewood
+  16), the Scar's final passage, and Lassar's Shadow Realm with 6 sanity. Aid: `::tele`.
+- **Result:** at the ruins, walking away, closing the chat and two relogs left the scene on, and it ended with
+  Kasonde's talk and the way down. A death in his hideout left the grave at 1193,3405. In the final passage the
+  smoke took 10 from a bare face; a Varrock tablet broken under water, the guardian's talk and 60 ticks in the
+  passage again cost no breath. No sanity took 5, 10, 20 and 40 and then the player.
+- **Checks:** `dt2-chapters.test.cjs` (new), `quest-plugins`, `dt2-*`, `gravestones`, `instance-death-outside`, `whisperer`.
+
+### 2026-12-22 · agent · the Stranglewood, Lassar and Ghorrock chapters on foot
+
+- **Start:** fresh accounts at stage 7 (dt2 42), set up with the quest and skill requirements.
+  Vardorvis took two: one from Elissa until Kasonde asks for his ingredients, one from there to the
+  medallion. Lassar began at Prescott, Ghorrock at the prison door once Malleta has agreed. Aids:
+  `::tele` between the overland places outside the chapters, and hitpoints and prayer kept up in the
+  fights. No `::noclip`, and no stage set after the start.
+- **Result:** each chapter finished with its medallion. On the way each kind of quest item in the
+  fix above was destroyed and had again, pick-ups were tried with a full pack, and the accounts
+  relogged in the hideout, in the temple before, during and after Kasonde's fight, in Lassar, in the
+  cell, in the Assassin's talk and in the asylum. Two players in Lassar at once each had their own keys.
+- **Checks:** `dt2-dead-ends.test.cjs` (new), `quest-plugins`, `dt2-*`, `quest-items-no-room-handlers`
+  and `whisperer` pass.
+- **Seen, not fixed:** the ruins cutscene ends when the player clicks away in it, until they walk out
+  and in again; a prison gate clicked from a tile diagonal to it answers and doesn't open.
+
 ### 2026-12-10 · agent · claude-opus-5-5 · in-game check of the parity fixes
 
 - **Start:** one set of accounts per part, each after `::master`, the prerequisite quests by
@@ -296,6 +396,15 @@ Newest first.
   `ring-of-shadows` (14) pass.
 - **Not checked:** the safe-spot accuracy effect at the Scar, letter text, music and animation
   effects by eye (no client).
+
+### 2026-12-23 · agent · the six smaller faults above
+
+- **Start:** fresh accounts set up at stage 7 (dt2 42), one with the quest finished. Aid: `::tele` to the vault's door and rooms.
+- **Result:** Smith talked with a medallion in the pack and with one placed; a medallion on another's statue stayed in the
+  pack; the plaque opened during the quest and after it; the sleeping Duke took a powder and two poisons, by Feed and used on
+  him, and woke with a full bar; the lower vault's chest opened by Unlock with a blood quartz and with a smoke quartz used on
+  it, and stayed shut without one. The Figure's shouts were tested, not played.
+- **Checks:** `dt2-vault-talks.test.cjs` (new), `key-chests`, `quest-plugins`, `dt2-*`, `duke-sucellus*`.
 
 ### 2026-12-10 · agent · claude-opus-5-5 · source review, no run
 

@@ -11,9 +11,10 @@
  *   https://oldschool.runescape.wiki/w/Book_of_the_Dead
  * - Wiki Xeric's talisman: Rub opens Lookout, Glade, Inferno, Heart and Honour (Honour needs an
  *   ancient tablet); worn options are those destinations and Check; one charge per teleport,
- *   one lizardman fang per charge, 1,000 maximum.
+ *   one lizardman fang per charge, 1,000 maximum. The inert talisman has Check (also worn) and
+ *   Dismantle, which gives 100 lizardman fangs.
  *   https://oldschool.runescape.wiki/w/Xeric%27s_talisman
- * - Wiki Transcript:Xeric's talisman for the Check, charging and uncharging lines.
+ * - Wiki Transcript:Xeric's talisman for the Check, charging, uncharging and dismantling lines.
  * - rsprox captures: the Rub and Reminisce submenu entries (cache subops, in destination order)
  *   teleport straight to that destination (talisman 726, 3942; Book of the Dead 363, 3150).
  * - City and destination tiles: RuneLite TeleportLocationData.
@@ -29,6 +30,7 @@
  *   Carefully, which the memoirs leave out (no capture reads fully attached memoirs).
  */
 const { openBook, registerQuestWidgets } = require("../quests/QuestRuntime");
+const BankCharges = require("./BankCharges");
 const BOOK = require("./data/kharedsts-memoirs-pages.json");
 const MEMOIRS_ID = 21760;
 const BOOK_OF_THE_DEAD_ID = 25818;
@@ -49,6 +51,9 @@ const MEMOIRS_PAGES_ATTRIBUTE = "kharedst-memoirs:added-pages";
 /** Wiki: 20 charges per attached page; live's Check with no page reads "0/0 memories remain.". */
 const MEMOIRS_CHARGES_PER_PAGE = 20;
 const XERIC_MAX_CHARGES = 1000;
+/** Wiki (Xeric's talisman, Lizardman fang): dismantling an inert talisman gives 100 lizardman fangs. */
+const DISMANTLE_FANGS = 100;
+const DISMANTLED_MESSAGE = "You dismantle the talisman into fang-like shards.";
 const WILDERNESS_LEVEL = 20;
 const PROMPT = "Where would you like to teleport to?";
 const WORN_OPTION_PARAM = 451;
@@ -153,7 +158,11 @@ function teleport(player, item, page) {
   core.TeleportHandler.confirm(player, target, (carried) => {
     if (memoirCharges(player, carried) <= 0) return;
     setMemoirCharges(player, carried, memoirCharges(player, carried) - 1);
+    const left = memoirCharges(player, carried);
     core.TeleportHandler.teleport(player, target, core.TeleportType.NORMAL, false, () => {
+      // Told on arrival, by either book (https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=4864&to=4869#t4868;
+      // the Book of the Dead: local rsprox 243/930107 t187, 243/940001 t751, 231/00363 t3990).
+      player.sendMessage(`${BOOK_TITLES.get(carried.getId())} now has <col=800080>${left}</col> memories remaining.`);
       api.emitCustomEvent("kharedst:teleported", { player, city: page.key });
     });
   }, WILDERNESS_LEVEL, { item });
@@ -580,9 +589,54 @@ function talismanAction(event) {
   }
 }
 
+/**
+ * Transcript:Xeric's talisman, "When dismantling an inert talisman": "Dismantle your Xeric Talisman?", and on Yes a
+ * box with a lizardman fang, "You dismantle the talisman into fang-like shards." Wiki (Xeric's talisman): extra
+ * talismans "can be dismantled, providing 100 lizardman fangs".
+ */
+function dismantleTalisman(player, item, slot) {
+  api.sendMultiChatboxPrompt(player, "Dismantle your Xeric Talisman?",
+    "Yes", () => confirmDismantle(player, item, slot),
+    "No", () => {});
+}
+
+function confirmDismantle(player, item, slot) {
+  const inventory = player.getInventory();
+  // The talisman may have been worn, dropped, moved or charged while the prompt was open.
+  if (inventory.get(slot) !== item || item.getId() !== XERIC_TALISMAN_INERT_ID) return;
+  // A fang stack too close to the cap would lose part of the 100 fangs (no fang stack: the talisman's slot takes
+  // them). Ours: the talisman is kept with the engine's usual full-inventory line; no source shows this case.
+  const fangs = new core.Item(core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLE_FANGS);
+  if (inventory.getAmount(fangs.getId()) > 0 && inventory.getAddableAmount(fangs) < DISMANTLE_FANGS) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
+  inventory.deleteAtSlot(slot, 1, true);
+  inventory.addItem(new core.Item(core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLE_FANGS));
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new ItemStatementDialogue(0, core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLED_MESSAGE)));
+}
+
+/** The inert talisman: Check (Transcript: "The talisman has no charges.") and Dismantle; its only worn option is Check. */
+function inertTalismanAction(event) {
+  const { player, item } = event;
+  if (!item) return;
+  const equipped = event.interfaceId === core.Equipment.INVENTORY_INTERFACE_ID;
+  const option = normalise(event.option ?? (equipped ? wornOptionName(event.itemId, event.clickType) : null));
+  if (option === "check") {
+    event.handled = true;
+    checkTalisman(player, item);
+  } else if (option === "dismantle" && !equipped) {
+    event.handled = true;
+    dismantleTalisman(player, item, event.slot);
+  }
+}
+
 function onItemAction(event) {
   if (event.itemId === MEMOIRS_ID || event.itemId === BOOK_OF_THE_DEAD_ID) memoirsAction(event);
   else if (event.itemId === XERIC_TALISMAN_ID) talismanAction(event);
+  else if (event.itemId === XERIC_TALISMAN_INERT_ID) inertTalismanAction(event);
   else if (event.itemId === ANCIENT_TABLET_ID) inspectTablet(event);
 }
 
@@ -593,6 +647,12 @@ function describeTeleports({ list }) {
   for (const destination of XERIC_DESTINATIONS) list.push({ path: ["Jewellery", "Xeric's talisman"],
     key: destination.key, name: destination.label, tile: [...destination.tile] });
 }
+
+/** The bank's Configure-Charges (docs/bank-configure-charges.md). */
+const BANK_CHARGES = {
+  group: 4350, attribute: "bank-charges:xerics-talisman", max: XERIC_MAX_CHARGES, materials: [["LIZARDMAN_FANG", 1]],
+  read: xericCharges, write: (item, charges, player) => setXericCharges(player, item, charges),
+};
 
 module.exports = {
   name: "KourendTravelItems",
@@ -615,11 +675,13 @@ module.exports = {
     api.onCustomEvent("xerics-talisman:honour-unlocked", answerHonourUnlocked);
     api.onCustomEvent("xerics-talisman:unlock-honour", answerUnlockHonour);
     api.onCustomEvent("kharedst:memorial-inspected", inspectMemorialForRecharge);
+    BankCharges.register(api, BANK_CHARGES);
   },
   _test: {
     MEMOIRS_PAGES, XERIC_DESTINATIONS, MEMOIRS_ID, BOOK_OF_THE_DEAD_ID, XERIC_TALISMAN_ID, XERIC_TALISMAN_INERT_ID,
     memoirCharges, setMemoirCharges, memoirPageUnlocked, unlockedCities, teleport, chooseCity,
     memoirsAction, checkMemoirs, readMemoirs, bookSpreads, addPage, xericCharges, setXericCharges, teleportWithTalisman, talismanAction,
     chooseTalismanDestination, chargeTalisman, checkTalisman, unchargeTalisman, talismanDestination,
+    inertTalismanAction, confirmDismantle, DISMANTLE_FANGS, DISMANTLED_MESSAGE,
   },
 };

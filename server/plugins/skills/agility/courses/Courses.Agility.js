@@ -17,6 +17,7 @@ const COURSES = [
   require("./Werewolf.Agility"),
   require("./ColossalWyrmAdvanced.Agility"),
   require("./PollnivneachRooftop.Agility"),
+  require("./DorgeshKaan.Agility"),
   require("./PrifddinasRooftop.Agility"),
   require("./RellekkaRooftop.Agility"),
   require("./ArdougneRooftop.Agility"),

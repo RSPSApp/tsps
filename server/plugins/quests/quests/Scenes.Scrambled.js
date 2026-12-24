@@ -32,6 +32,8 @@ const ALAN_ARRIVES_ANIMATION = 12316;
 const ALAN_FALL_ANIMATION = 12314;
 const ALAN_FALL_SOUND = 10518;
 const CROWD_SHOUT = "Bollocks.";
+/** The player's walk behind Alan to the top of the steps is at walking pace, whatever their run setting. */
+const POSE_WALK = "scrambled:alan-poses";
 
 const EGG_SHOT = [[1251, 3165, 340], [1246, 3168, 140]];
 const WIDE_SHOT = [[1247, 3163, 370], [1247, 3196, 20]];
@@ -39,7 +41,7 @@ const PORTRAIT_SHOT = [[1249, 3167, 360], [1247, 3162, 300]];
 const JUDGED_SHOTS = JUDGED_EGGS.map(({ x }) => [[x, 3168, 225], [x, 3170, 215]]);
 
 module.exports = function createScrambledScenes(api, { names }) {
-  const { Animation, Location, Sound, Sounds } = api.core;
+  const { Animation, Direction, Location, Sound, Sounds } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: EXIT_ATTRIBUTE });
   /** The running cutscene per player: { kind, scene, cast }. */
   const playing = new WeakMap();
@@ -68,6 +70,7 @@ module.exports = function createScrambledScenes(api, { names }) {
 
   /** Back to the real map at `at`, with the controls, camera and tabs returned. */
   function leave(player, at) {
+    player.setWalkOnly?.(POSE_WALK, false);
     Scenes.end(player, false);
     playing.delete(player);
     Scenes.restoreTabs(player);
@@ -239,20 +242,32 @@ module.exports = function createScrambledScenes(api, { names }) {
     later(scene, 17, resume);
   }
 
-  /** Alan leads the way back to the top of the steps and strikes a pose. */
+  /**
+   * Alan leads the way back to the top of the steps and strikes a pose there, his back to the
+   * player, so he falls down them. Capture 3072 (ticks 3146-3149): he steps south from (1247, 3166)
+   * to (1247, 3162), one tile a tick, and the player sets off a tick behind him at walking pace to
+   * (1247, 3164); both end facing the steps. A player who ran, or set off with him, stood in his way:
+   * he stopped a tile on, and the player stood below him facing back up the hill (#8253).
+   */
   function alanPoses(player) {
     const current = playing.get(player);
     if (current?.kind !== "finale" || !current.cast.alan) return;
     const { scene, cast } = current;
     Scenes.walk(cast.alan, [1247, 3162, 0]);
-    player.getMovementQueue().setBlockMovement(false);
-    Scenes.walk(player, [1247, 3164, 0]);
-    later(scene, 3, () => {
+    later(scene, 2, () => {
+      player.setWalkOnly?.(POSE_WALK, true);
+      player.getMovementQueue().setBlockMovement(false);
+      Scenes.walk(player, [1247, 3164, 0]);
+    });
+    // Live poses him on his last step. Here a new type re-adds him, which would jump a walker to his
+    // tile, facing his spawn direction: so he poses a tick later, standing, and faces down the steps.
+    later(scene, 5, () => {
+      player.setWalkOnly?.(POSE_WALK, false);
       player.getMovementQueue().setBlockMovement(true);
+      cast.alan.setFace(Direction.SOUTH);
       cast.alan.setNpcTransformationId(ALAN_PROUD_NPC_ID);
       cast.alan.performAnimation(new Animation(ALAN_ARRIVES_ANIMATION));
       shot(player, PORTRAIT_SHOT);
-      player.setPositionToFace(cast.alan.getLocation());
     });
   }
 
@@ -299,6 +314,7 @@ module.exports = function createScrambledScenes(api, { names }) {
 
   /** Logout or death: drop the pending ticks and give the screen back. */
   function cancel(player, logout = false) {
+    player.setWalkOnly?.(POSE_WALK, false);
     Scenes.cancel(player);
     if (Scenes.get(player)) Scenes.end(player, logout);
     else if (playing.has(player)) {

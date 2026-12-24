@@ -51,6 +51,13 @@ module.exports = function registerRuneMysteriesQuest(api) {
   const AIR_TALISMAN_ITEM_ID = ItemIdentifiers.AIR_TALISMAN;
   const RESEARCH_PACKAGE_ITEM_ID = ItemIdentifiers.RESEARCH_PACKAGE;
   const RESEARCH_NOTES_ITEM_ID = ItemIdentifiers.RESEARCH_NOTES_4;
+  /** The elemental gems Sedridor can look at, the one he is shown first when several are carried (Transcript:Archmage Sedridor). */
+  const ELEMENTAL_GEM_ITEM_IDS = [
+    ItemIdentifiers.AIR_DIAMOND,
+    ItemIdentifiers.WATER_SAPPHIRE,
+    ItemIdentifiers.FIRE_RUBY,
+    ItemIdentifiers.EARTH_EMERALD,
+  ];
 
   const VARP_RUNE_MYSTERIES = 63;
   const STAGE_NOT_STARTED = 0;
@@ -124,6 +131,9 @@ module.exports = function registerRuneMysteriesQuest(api) {
   const STEP_HAND_PACKAGE = "44bs50";
   const STEP_GIVE_NOTES = new Set(["INsogy", "3o9zfG", "5g64gx"]);
   const STEP_TAKE_NOTES = "3-8qg3";
+  /** The item box missing from the import (an "unavailable" step) and the step played in its place. */
+  const STEP_GEM_BOX_MISSING = "E5HmBD";
+  const STEP_SHOW_GEM = "rune-mysteries:show-gem";
 
   /** Dialogue page names. */
   const PAGE_RUNE_MYSTERIES = "Rune Mysteries";
@@ -169,6 +179,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
   // Sedridor's post-quest menu: later quests' options, hidden until they apply (rsprox 105338).
   const CONDITION_PERSTEN_NEWS = "but not yet informed sedridor about persten";
   const CONDITION_TEMPLE_COMPLETE = "has completed temple of the eye:";
+  const CONDITION_ELEMENTAL_GEM = "any of the elemental gems in their inventory";
   const INFORMED_PERSTEN_ATTRIBUTE = "rune-mysteries:informed-persten";
   const PERSTEN_INFORMED_LINE = "I'd better share this news with the others.";
 
@@ -358,11 +369,19 @@ module.exports = function registerRuneMysteriesQuest(api) {
     return request.complete === true;
   }
 
+  function elementalGem(player) {
+    return ELEMENTAL_GEM_ITEM_IDS.find((id) => hasItem(player, id));
+  }
+
   function answerCondition({ npcId, player, text }) {
     if (!isQuestNpc(npcId)) return null;
     const stage = quest.getStage(player);
     const value = String(text).toLowerCase();
     const inDelivery = stage === STAGE_STARTED;
+
+    // Aubury's teleport option is guarded by this; the quest owns it, not whichever event shares his page.
+    if (value.includes("not completed rune mysteries")) return stage < STAGE_COMPLETE;
+    if (value.includes("completed rune mysteries")) return stage >= STAGE_COMPLETE;
     const talisman = hasItem(player, AIR_TALISMAN_ITEM_ID);
     const pkg = hasItem(player, RESEARCH_PACKAGE_ITEM_ID);
     const notes = hasItem(player, RESEARCH_NOTES_ITEM_ID) || Boolean(player.getAttribute(DELIVERED_ATTRIBUTE));
@@ -385,6 +404,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
     if (value.includes(CONDITION_PERSTEN_NEWS)) {
       return questComplete(player, "desert_treasure_ii") && !player.getAttribute(INFORMED_PERSTEN_ATTRIBUTE);
     }
+    if (value.includes(CONDITION_ELEMENTAL_GEM)) return elementalGem(player) !== undefined;
     if (value.includes(CONDITION_TEMPLE_COMPLETE)) return questComplete(player, "temple_of_the_eye");
 
     // Prefer the clean "end" branch over the dangling "call" continuation.
@@ -506,6 +526,16 @@ module.exports = function registerRuneMysteriesQuest(api) {
     const { player, stepId } = event;
     const stage = quest.getStage(player);
 
+    if (stepId === STEP_GEM_BOX_MISSING && SEDRIDOR_NPC_IDS.has(event.npcId)) {
+      event.steps = [{ type: "message", text: "You show Archmage Sedridor the gem.", id: STEP_SHOW_GEM }];
+      return;
+    }
+    if (stepId === STEP_SHOW_GEM) {
+      const gem = elementalGem(player);
+      if (gem === undefined) event.end = true;
+      else event.box = { items: [gem] };
+      return;
+    }
     if (stepId === "3lxHRr") { event.box = { items: [AIR_TALISMAN_ITEM_ID] }; return; }
     if (stepId === "EpfUcz" || stepId === "134Rji" || stepId === "5g64gx") {
       const variant = stepId === "EpfUcz" ? VARIANT_TALISMAN_DELIVER : VARIANT_PACKAGE_DELIVER;

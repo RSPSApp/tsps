@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/wanted-commorb-full-inventory.test.cjs
 // Wanted!: buying the commorb from Sir Tiffy takes 10,000 coins and gives the orb. Tiffy's transcript checks for a free
-// slot when "Buy One" is picked, but taking off worn gear (which leaves the dialogue open) can fill that slot before
-// the last Yes; the coins then went and the orb never arrived, yet the quest moved on. Real engine: every plugin
+// slot when "Buy One" is picked, but a slot filled between that and the last Yes once took the coins without giving the
+// orb, yet the quest moved on. Taking off worn gear did that while it left the dialogue open; it now closes it. Real engine: every plugin
 // loaded, a real Player, a native equipment Remove, the quest's own stage and its dialogue choice events.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -20,6 +20,7 @@ let QuestRuntime;
 let next = 9900;
 const MISSION = 4;
 const COMMORB = 5;
+const REFUSAL = /you'll need to free up some inventory space first!$/;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -139,19 +140,17 @@ test("the Varrock mage offers Solus and his other topics when Temple of the Eye 
   assert.equal(f.inv.getAmount(I.RUNE_ESSENCE), 0);
 });
 
-// Tiffy's transcript ends the chat after her full-inventory line (Pih8D4, then "end"). A bag filled after that check
-// (a worn ring taken off before the last YES) refused the orb in chat, then still played "Here, take this
-// Communications Orb..." and "Okay, thanks Tiffy!", and that line refused a second time.
-test("a bag filled before the last YES gets Tiffy's refusal once and the chat ends there", async (t) => {
+/** Tiffy's chat, played through native packets up to the last YES/NO of "Buy One" with one free slot and a ring worn. */
+async function atLastYes(t) {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(I.COINS, 50_000));
   for (let slot = 1; slot < 27; slot++) f.inv.setItem(slot, new core.Item(I.LOGS, 1));
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_RECOIL, 1));
   const tiffy = core.NPC.create(N.SIR_TIFFY_CASHIEN, f.p.getLocation());
-  assert.equal(PM.emitNpcInteraction({ player: f.p, npc: tiffy, npcId: tiffy.getId(), npcIndex: tiffy.getIndex(), clickType: 1,
-    location: { x: 2997, y: 3373, z: 0 }, handled: false }), true);
   const options = () => core.MultiChatboxPrompt.getPending(f.p)?.options;
   const text = () => f.p.getDialogueManager().getCurrent?.()?.getText?.();
+  const talk = () => assert.equal(PM.emitNpcInteraction({ player: f.p, npc: tiffy, npcId: tiffy.getId(), npcIndex: tiffy.getIndex(), clickType: 1,
+    location: { x: 2997, y: 3373, z: 0 }, handled: false }), true);
   async function reply(choice) {
     const widgetId = choice === undefined ? f.p.getPacketSender().getChatboxGroupId() << 16 : core.MultiChatboxPrompt.OPTIONS_WIDGET_ID;
     await f.c.dispatch([{ type: "dialogue_continue", widgetId, childIndex: choice ?? -1 }]);
@@ -164,21 +163,53 @@ test("a bag filled before the last YES gets Tiffy's refusal once and the chat en
     assert.ok(index >= 0, `${pick} in ${options()}`);
     await reply(index + 1);
   }
+  talk();
   await until("Ask about the Wanted! Quest");
   await until("Buy One");
   await until("YES");
   for (let i = 0; i < 20 && !options(); i++) await reply();
   assert.deepEqual(options(), ["YES", "NO"]);
-  await removeRing(f);
-  assert.equal(f.inv.getFreeSlots(), 0, "the ring took the last slot");
-  await reply(1);
-  assert.match(text() ?? "", /you'll need to free up some inventory space first!$/);
-  const seen = [];
-  for (let i = 0; i < 6 && text(); i++) { await reply(); if (text()) seen.push(text()); }
-  assert.deepEqual(seen, [], "nothing follows the refusal");
-  assert.equal(options(), undefined);
-  assert.deepEqual(f.messages.filter((m) => /free up some inventory space/.test(m)), [], "no second refusal in chat");
+  return { ...f, options, text, talk, reply, until };
+}
+
+function assertNothingBought(f) {
   assert.equal(f.inv.getAmount(I.COINS), 50_000);
   assert.equal(f.inv.getAmount(I.COMMORB), 0);
   assert.equal(f.quest.getStage(f.p), MISSION);
+}
+
+// A Remove from the worn-equipment tab closes the open chat (rsprox 230/00312 tick 5474; server/docs/dialogue-click-close.md),
+// so the ring can't fill the slot behind the last YES: the purchase is off, and asking again gets Tiffy's own refusal at
+// "Buy One" (Pih8D4).
+test("taking off a ring at the last YES closes the chat, and asking again gets Tiffy's refusal", async (t) => {
+  const f = await atLastYes(t);
+  await removeRing(f);
+  assert.equal(f.inv.getFreeSlots(), 0, "the ring took the last slot");
+  assert.equal(f.options(), undefined, "the menu is gone");
+  await f.reply(1);
+  assert.equal(f.text(), undefined, "a late YES answers nothing");
+  assertNothingBought(f);
+  f.talk();
+  await f.until("Ask about the Wanted! Quest");
+  await f.until("Buy One");
+  assert.match(f.text() ?? "", REFUSAL);
+  assertNothingBought(f);
+});
+
+// Tiffy's transcript ends the chat after her full-inventory line (Pih8D4, then "end"). A bag filled after that check with
+// the chat still open once refused the orb in chat, then still played "Here, take this Communications Orb..." and
+// "Okay, thanks Tiffy!", and that line refused a second time. No player click is known to do that since a Remove closes
+// the chat, so the slot is filled directly here.
+test("a bag filled before the last YES gets Tiffy's refusal once and the chat ends there", async (t) => {
+  const f = await atLastYes(t);
+  f.inv.setItem(27, new core.Item(I.LOGS, 1));
+  assert.equal(f.inv.getFreeSlots(), 0);
+  await f.reply(1);
+  assert.match(f.text() ?? "", REFUSAL);
+  const seen = [];
+  for (let i = 0; i < 6 && f.text(); i++) { await f.reply(); if (f.text()) seen.push(f.text()); }
+  assert.deepEqual(seen, [], "nothing follows the refusal");
+  assert.equal(f.options(), undefined);
+  assert.deepEqual(f.messages.filter((m) => /free up some inventory space/.test(m)), [], "no second refusal in chat");
+  assertNothingBought(f);
 });

@@ -10,7 +10,9 @@
  *
  * With Endless Harvest the burnt logs are doubled (two sets burnt, XP for both), and the bars and
  * cooked fish the doubling banks are the processed items (Wiki). It hears `storage:gather` before
- * Endless Harvest does: a log is consumed, ore and fish swap to their product as Hotfoot's do.
+ * Endless Harvest does: a log is consumed, ore and fish swap to their product as Hotfoot's do. A
+ * product with nowhere to go (a full inventory, no container or relic room for it) is not made: the
+ * gather stays raw; what the inventory can't hold at delivery goes on the floor (ours, as Hotfoot's).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -20,7 +22,7 @@ let api;
 let core;
 let effect;
 let smeltBars;
-/** Gathers being processed: request -> the raw item it replaced (delivered late if nobody stored it). */
+/** Gathers being processed: request -> the raw item it replaced and the amount made (delivered late if nobody stored it). */
 const processing = new WeakMap();
 
 function active(player) {
@@ -90,13 +92,15 @@ function tool(request) {
 }
 
 /** The cooked fish or the bar with its skill and XP; null when the item has none. */
-function processed(skill, itemId) {
+function processed(player, skill, itemId) {
   if (skill === core.Skill.FISHING) {
     const cooked = { rawId: itemId, cookedId: null, xp: null };
     api.emitCustomEvent("cooking:cooked", cooked);
     return cooked.cookedId ? { itemId: cooked.cookedId, skill: core.Skill.COOKING, xp: cooked.xp } : null;
   }
-  const bar = { oreId: itemId, outputId: smeltBars.get(itemId) ?? null, barId: null, xp: null };
+  // In Trailblazer (2020) tin ore becomes the bronze bar (Wiki), which the recipe lists copper first for.
+  const ore = itemId === core.ItemIdentifiers.TIN_ORE && effect.tinBronzeLeagues.includes(Common.effectLeague(player)) ? core.ItemIdentifiers.COPPER_ORE : itemId;
+  const bar = { oreId: ore, outputId: smeltBars.get(ore) ?? null, barId: null, xp: null };
   api.emitCustomEvent("smithing:bar-for-ore", bar);
   return bar.barId ? { itemId: bar.barId, skill: core.Skill.SMITHING, xp: bar.xp } : null;
 }
@@ -113,15 +117,18 @@ function gather(request) {
     // Endless Harvest's second set is burnt too, and pays its XP.
     const sets = Common.effectActive(player, Common.data.effects.endlessHarvest) ? Common.data.effects.endlessHarvest.multiplier : 1;
     player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * left * sets);
+    // A burnt log is a lit log to the Burn tasks (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes, 5 November 2020: tasks track the
+    // Trailblazer axe, as the 2020 relic page says; Reloaded carries it over, ours), as Woodsman's are.
+    api.emitCustomEvent("league:log-burnt", { player, itemId: request.itemId, amount: left * sets, tasks: true });
     request.stored = amount;
     request.consumed = true;
     return;
   }
   const id = skill === core.Skill.MINING ? effect.pickaxe : skill === core.Skill.FISHING ? effect.harpoon : null;
   if (id === null || !withTool(player, id) || (skill === core.Skill.FISHING && !harpooning(player, request.tool))) return;
-  const result = processed(skill, request.itemId);
-  if (!result) return;
-  processing.set(request, request.itemId);
+  const result = processed(player, skill, request.itemId);
+  if (!result || !Common.processedHasRoom(player, skill, result.itemId, left)) return;
+  processing.set(request, { raw: request.itemId, made: left });
   request.itemId = result.itemId;
   request.product = { skill: result.skill, xp: result.xp };
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * left);
@@ -136,14 +143,32 @@ function room(request) {
   if (fire.xp > 0) request.room = true;
 }
 
-/** What nobody stored goes to the inventory as the product, in the raw item's place. */
+/** What nobody stored goes to the inventory as the product, in the raw item's place (the floor for what it can't hold). */
 function deliver(request) {
-  if (!processing.has(request)) return;
+  const product = processing.get(request);
+  if (!product) return;
   processing.delete(request);
   const left = request.amount - request.stored;
-  if (left <= 0) return;
-  request.player.getInventory().adds(request.itemId, left);
-  request.stored = request.amount;
+  if (left > 0) {
+    Common.deliverProcessed(request.player, request.itemId, left);
+    request.stored = request.amount;
+  }
+  // The cooked fish or bar counts as made for the tasks that name it (the 5 November 2020 update and the 2020 relic page; Reloaded
+  // carries it over, ours; Raging Echoes' harpoon counts the same, rsprox 227/910440 and 227/910486): the
+  // catch's own, and Endless Harvest's extras when it placed them. Raw storage before the swap never counts.
+  const made = product.made + (request.bonusAmount ?? 0);
+  if (made > 0) api.emitCustomEvent("items:made", { player: request.player, itemId: request.itemId, amount: made });
+}
+
+/** 2020's tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances); the Leagues Tutor gives them back (the keep rule is Unlock's `keepRelicItem`). */
+function destroyed(player, itemId) {
+  return Common.destroyedOnDeath(Common.effectLeague(player), itemId);
+}
+
+function deathDrop(event) {
+  if (!destroyed(event.player, event.item.getId())) return;
+  event.suppressDefaultDrop = true;
+  event.handled = true;
 }
 
 module.exports = function attach(pluginApi) {
@@ -160,6 +185,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("fishing:tool", tool);
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
+  api.onPlayerDeathItemDrop(deathDrop);
 };
 
 /** The last `storage:gather` listener, after the banking relics and the containers. */

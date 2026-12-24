@@ -101,6 +101,17 @@ function sourceDrop(event) {
   if (boss) addOrb(player, boss, drops);
 }
 
+/**
+ * colosseum:victory-drops { player, source, drops }: the Fortis Colosseum's wave 12 loot, before it reaches the chest.
+ * Raging Echoes' Varlamore echo orb is a guaranteed drop of completing it (Wiki: Varlamore echo orb, Past appearances).
+ */
+function victoryDrop(event) {
+  const { player, source, drops } = event ?? {};
+  if (!player || event.echo || !source || !Array.isArray(drops) || !inEchoLeague(player)) return;
+  const boss = bossFor({ source }, player);
+  if (boss) addOrb(player, boss, drops);
+}
+
 /** Named owning boss plugins validate their entrance and start the isolated encounter. */
 function startEchoFight(player, boss) {
   const orb = orbOf(boss, player);
@@ -154,8 +165,9 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(KILLS_ATTRIBUTE, {});
   api.onCustomEvent("npc-drops:add", killDrop);
   api.onCustomEvent("npc-drops:roll", sourceDrop);
+  api.onCustomEvent("colosseum:victory-drops", victoryDrop);
   api.onCustomEvent("echo-boss:entry", entryPrompt);
 };
 
 module.exports.startEchoFight = startEchoFight;
-module.exports._test = { bossFor, rollsOrb, addOrb, killDrop, sourceDrop, entryPrompt, answerYes, KILLS_ATTRIBUTE };
+module.exports._test = { victoryDrop, bossFor, rollsOrb, addOrb, killDrop, sourceDrop, entryPrompt, answerYes, KILLS_ATTRIBUTE };

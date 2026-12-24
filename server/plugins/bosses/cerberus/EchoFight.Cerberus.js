@@ -141,6 +141,8 @@ class EchoFight {
     /** Lava pools by tile: { x, y, z, laidAt, until }. */
     this.pools = new Map();
     this.souls = [];
+    /** Soul attacks the player prayed against, for Ghost Buster (Echo.Cerberus.js). */
+    this.negated = 0;
   }
 
   get player() {
@@ -267,7 +269,7 @@ class EchoFight {
       this.queueHit(new Common.core.PendingHit(this.npc, player, style("MELEE"), 0));
       return;
     }
-    // Magic has no animation of its own.
+    // Magic has no animation of its own, as the Leagues V recordings (2000490, 2000319) show.
     if (kind === "ranged") this.npc.performAnimation(new Animation(ids.seqs.ranged));
     const flight = data().projectiles[kind];
     const from = launchTile(this.npc, data().launch[kind], { x: at.getX(), y: at.getY() });
@@ -437,7 +439,10 @@ class EchoFight {
     const { tick, end } = soul.launch;
     soul.launch = null;
     const prayers = Common.api.getPrayerHandler();
-    if (this.present() && prayers.isActivated(this.player, prayers[SOUL_PRAYER[soul.kind]])) return;
+    if (this.present() && prayers.isActivated(this.player, prayers[SOUL_PRAYER[soul.kind]])) {
+      this.negated += 1;
+      return;
+    }
     // Kept on the soul, so a shot already on its way lands even if she dies meanwhile.
     soul.hitAt = tick + Math.floor(end / CYCLES_PER_TICK);
   }

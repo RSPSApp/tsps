@@ -21,6 +21,8 @@ const N = core.NpcIdentifiers;
 const I = core.ItemIdentifiers;
 const O = core.ObjectIdentifiers;
 const VARP_LOST_CITY = 147;
+const locationX = (player) => player.getLocation().getX();
+const locationY = (player) => player.getLocation().getY();
 let nativeRegistration;
 function nativeQuest() {
   if (!nativeRegistration) {
@@ -100,7 +102,7 @@ function setup() {
     onNpcDeath(handler) { npcDeaths.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
     spawnNpc(definition) {
-      const npc = { ...definition, registered: true, isRegistered() { return this.registered; } };
+      const npc = { ...definition, registered: true, isRegistered() { return this.registered; }, forceChat() {} };
       spawned.push(npc);
       return npc;
     },
@@ -114,7 +116,18 @@ function setup() {
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'lost_city');
 
   let teleporting = false;
-  const movement = { reset() { return this; }, setBlockMovement() { return this; }, handleRegionChange() {} };
+  const movement = {
+    reset() { return this; },
+    setBlockMovement() { return this; },
+    handleRegionChange() {},
+    isMovementBlocked: () => false,
+    getBlockMovementGeneration: () => 0,
+    stepWhileHeld(dx, dy) {
+      location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ());
+      return true;
+    },
+    addSteps(next) { location = next; return this; },
+  };
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -124,9 +137,11 @@ function setup() {
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
+      setCurrentLevel: (skill, level) => { levels.set(skill, level); },
       getMaxLevel: (skill) => levels.get(skill) ?? 99,
       getCombatLevel: () => combat,
       stopSkillable() {},
+      addExperiences() {},
     }),
     getMovementQueue: () => movement,
     isPlayerBot: () => false,
@@ -168,6 +183,11 @@ function setup() {
     for (const handler of objectHandlers) handler(event);
     return event;
   };
+  const door = (objectId = O.DOOR_72, extra = {}) => {
+    const event = { player, objectId, location: { x: 3202, y: 3169, z: 0 }, handled: false, ...extra };
+    for (const handler of custom.get('door:toggle') ?? []) handler(event);
+    return event;
+  };
   const craft = () => {
     const event = { player, usedItemId: I.KNIFE, usedWithItemId: I.DRAMEN_BRANCH, handled: false };
     for (const handler of itemOnItem) handler(event);
@@ -191,7 +211,7 @@ function setup() {
 
   return {
     quest, player, attributes, items, levels, configs, messages, animations, chops, moves, spawned, removed, variants, emitted, dialogueStarts,
-    hook, variant, condition, object, craft, death, action, emit, logout,
+    hook, variant, condition, object, door, craft, death, action, emit, logout,
     setFull(value) { full = value; },
     setCombat(value) { combat = value; },
     setWeapon(id) { weapon = id; },
@@ -209,8 +229,11 @@ test('fresh-stage route completes through the registered handlers and grants no 
   const h = setup();
   assert.equal(h.quest.getStage(h.player), 0);
 
-  h.hook('quest:lost-city:start', N.WARRIOR);
-  assert.equal(h.quest.getStage(h.player), 1, 'the warrior start hook begins the quest');
+  const line = h.emit('npc-dialogue:line', { player: h.player, npcId: N.WARRIOR, playing: { page: 'Lost City' },
+    step: { player: 'So a leprechaun knows where Zanaris is eh?' } });
+  assert.equal(h.quest.getStage(h.player), 0, 'the line itself starts nothing');
+  line.after();
+  assert.equal(h.quest.getStage(h.player), 1, 'continuing it begins the quest');
 
   h.items.set(I.BRONZE_AXE, 1);
   assert.equal(h.object(O.TREE_12).handled, true, 'the leprechaun tree chop is owned');
@@ -236,15 +259,16 @@ test('fresh-stage route completes through the registered handlers and grants no 
 
   h.items.set(I.KNIFE, 1);
   h.craft();
-  assert.deepEqual(h.animations, [core.CacheDefinitions.getSeqId('human_fletching')]);
+  assert.deepEqual(h.animations, [], 'the staff swap is same-tick, with no animation');
   assert.equal(h.items.get(I.DRAMEN_BRANCH) ?? 0, 0, 'the branch is consumed');
   assert.equal(h.items.get(I.DRAMEN_STAFF), 1, 'exactly one staff is crafted');
   assert.equal(h.quest.getStage(h.player), 5);
 
   h.setWeapon(I.DRAMEN_STAFF);
   h.setLocation(3201, 3169);
-  assert.equal(h.object(O.DOOR_72).handled, true);
-  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  assert.equal(h.door().handled, true);
+  assert.deepEqual([locationX(h.player), locationY(h.player)], [3202, 3169], 'the forced step enters the shed');
+  for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
   assert.equal(h.quest.getStage(h.player), 6);
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.attributes.get('quest.points'), 3);
@@ -324,13 +348,19 @@ test('low Crafting refuses to carve the staff and keeps the branch', () => {
   assert.equal(h.quest.getStage(h.player), 4);
 });
 
-test('the shed door does nothing without a wielded Dramen staff and ignores other objects', () => {
+test('the shed door leaves a plain Open to Doors and refuses an unready Dramen staff', () => {
   const h = setup();
   h.stage(5);
-  h.object(O.DOOR_72);
+  assert.equal(h.door().handled, false, 'without staff/diary/clue Doors runs its pass-through door');
   assert.equal(h.quest.getStage(h.player), 5);
   assert.equal(h.moves.length, 0);
   h.setWeapon(I.DRAMEN_STAFF);
+  h.stage(4);
+  assert.equal(h.door().handled, true);
+  assert.ok(h.messages.includes('The staff does not yet respond to this doorway.'));
+  assert.equal(h.moves.length, 0);
+  h.setWeapon(I.DRAMEN_STAFF);
+  h.stage(5);
   h.object(O.TREE_12);
   assert.equal(h.quest.getStage(h.player), 5);
   assert.equal(h.moves.length, 0);
@@ -415,8 +445,8 @@ test('quest completion reaps the owner-only quest NPCs', () => {
   h.stage(5);
   h.setWeapon(I.DRAMEN_STAFF);
   h.setLocation(3201, 3169);
-  h.object(O.DOOR_72);
-  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  h.door();
+  for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
   assert.equal(h.quest.isComplete(h.player), true);
   assert.ok(h.removed.some((npc) => npc.id === N.SHAMUS), 'completion removes the tracked Shamus');
 });
@@ -488,34 +518,42 @@ test('native Dramen chopping animates, can be interrupted and advances only on a
   assert.equal(quest.getStage(player), 4, 'real Woodcutting success advances the quest');
 });
 
-test('Zanaris shed entry presents on the entry tile and lands three real task ticks later', t => {
+test('Zanaris shed entry sends the shimmer line, then presents on the entry tile and lands three real ticks later', t => {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const player = new Player(null, new core.Location(3201, 3169, 0));
   player.setIndex(2087); player.setUsername('zanarisentry'); player.setRegistered(true);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.DRAMEN_STAFF, 1));
-  const packets = [];
+  const packets = [], messages = [];
   t.mock.method(player.getPacketSender(), 'sendSoundEffect', (id, loops, delay) => { packets.push({ id, delay, loops }); return player.getPacketSender(); });
   t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write() {} }));
-  t.mock.method(player, 'sendMessage', () => {});
+  t.mock.method(player, 'sendMessage', (text) => { messages.push(String(text)); });
   const quest = nativeQuest();
   quest.setStage(player, 5);
-  const door = new core.GameObject(O.DOOR_72, new core.Location(3202, 3169, 0), 0, 0, null);
-  const use = () => PluginManager.emitObjectInteraction({ player, object: door, objectId: O.DOOR_72, clickType: 1, handled: false });
+  const use = () => {
+    const event = { player, objectId: O.DOOR_72, location: { x: 3202, y: 3169, z: 0 }, handled: false };
+    PluginManager.emitCustomEvent('door:toggle', event);
+    return event.handled;
+  };
   const coord = () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
   t.after(() => { core.TaskManager.cancelTasks(player); player.setRegistered(false); });
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1, 0));
-  assert.equal(use(), false, 'without a wielded Dramen staff the existing door guard remains unclaimed');
+  assert.equal(use(), false, 'without a wielded Dramen staff the plain door remains Doors\'s');
   assert.deepEqual(coord(), [3201, 3169, 0]);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.DRAMEN_STAFF, 1));
   quest.setStage(player, 4);
   assert.equal(use(), true, 'insufficient quest stage retains its existing refusal');
+  assert.deepEqual(messages, ['The staff does not yet respond to this doorway.']);
   assert.deepEqual(coord(), [3201, 3169, 0]);
   assert.equal(packets.length, 0);
   quest.setStage(player, 5);
   assert.equal(use(), true);
-  assert.deepEqual(coord(), [3202, 3169, 0], 'object interaction steps onto shed before presentation');
-  assert.equal(quest.getStage(player), 5, 'no completion on the approach');
+  assert.deepEqual(messages, ['The staff does not yet respond to this doorway.', 'The world starts to shimmer...']);
+  assert.deepEqual(coord(), [3201, 3169, 0], 'the forced step is queued, not a location snap');
+  assert.equal(quest.getStage(player), 5, 'no completion on presentation');
   use();
+  player.getMovementQueue().beginCycle();
+  player.getMovementQueue().process();
+  assert.deepEqual(coord(), [3202, 3169, 0], 'the forced step moves onto the entry tile');
   core.TaskManager.process();
   assert.deepEqual(coord(), [3202, 3169, 0]);
   assert.equal(player.getAnimation().getId(), 3265);
@@ -531,6 +569,8 @@ test('Zanaris shed entry presents on the entry tile and lands three real task ti
   core.TaskManager.process();
   assert.deepEqual(coord(), [2452, 4473, 0], 'entry destination differs from the exit shed tile');
   assert.equal(player.getAnimation().getId(), 3266);
+  assert.equal(quest.isComplete(player), false, 'live completes it once the client has loaded, a tick later at the soonest');
+  core.TaskManager.process();
   assert.equal(quest.isComplete(player), true);
   assert.equal(packets.length, 1, 'duplicate input cannot restart or double the sequence');
   assert.equal(player.isTeleportingReturn(), false);
@@ -552,8 +592,11 @@ test('Zanaris entry cancellation releases the native player without completing t
     t.mock.method(player, 'sendMessage', () => {});
     const quest = nativeQuest();
     quest.setStage(player, 5);
-    const door = new core.GameObject(O.DOOR_72, new core.Location(3202, 3169, 0), 0, 0, null);
-    PluginManager.emitObjectInteraction({ player, object: door, objectId: O.DOOR_72, clickType: 1, handled: false });
+    PluginManager.emitCustomEvent('door:toggle', {
+      player, objectId: O.DOOR_72, location: { x: 3202, y: 3169, z: 0 }, handled: false,
+    });
+    player.getMovementQueue().beginCycle();
+    player.getMovementQueue().process();
     for (let n = 0; n < ticks; n++) core.TaskManager.process();
     // Real logout cancels tasks by this same player key; no live logout/save/DB in this fixture.
     core.TaskManager.cancelTasks(player); player.setRegistered(false);

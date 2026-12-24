@@ -24,7 +24,7 @@ A boss emits these per player, through `api.emitCustomEvent`. Each one sends onl
 | `boss-hud:show` | `player, npcId, current, maximum, colours?` | The values, the colours, 2376, then a fade in from 254 |
 | `boss-hud:update` | `player, npcId?, current?, maximum?, colours?, force?` | Any of them; new colours are redrawn |
 | `boss-hud:fade` | `player, fadeIn` | A fade in (from 255) or out (from 0) |
-| `boss-hud:hide` | `player, fade = true, afterTicks = 4` | Fades out; `afterTicks` later, clears the values and hides `hp` |
+| `boss-hud:hide` | `player, npcId?, fade = true, afterTicks = 4` | Fades out; `afterTicks` later, clears the values and hides `hp`. With `npcId`, nothing unless the HUD still shows that npc |
 | `boss-hud:reset` | `player` | Hides `hp` and empties the container |
 
 - **Why the fade in from 254:** a finished fade-out leaves the bar's parts at transparency 255, and 2887 does nothing when told to start from the transparency they already have.

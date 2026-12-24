@@ -10,8 +10,8 @@
  * Saved stages (quest.priest_in_peril.stage): 10 started, 20 guardian killed,
  * 30 told King Roald, 40 met Drezel, 43 cell unlocked, 46 vampyre sealed,
  * 50 asked to meet in the mausoleum, 55 repairing the barrier, 60 complete.
- * Live sends 60 with the last essence and 61 once Drezel blesses the player at the end of
- * the same conversation (AWAITING_BLESSING_ATTRIBUTE holds the gap after completion).
+ * Live sends 60 on completion and 61 once Drezel blesses the player at the end of the same
+ * conversation, which goes on when the scroll closes (AWAITING_BLESSING_ATTRIBUTE holds the gap).
  * The client sees OSRS's own varp 302 values (see wireValue); saves made before
  * 43/46/55 existed keep their meaning (an old 50 had the vampyre sealed).
  */
@@ -20,11 +20,14 @@ module.exports = function registerPriestInPerilQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location,
     StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, DialogueChainBuilder,
     HitDamage, HitMask, Item, ItemDefinition,
-    CombatMethod, MeleeCombatMethod, MagicCombatMethod, CombatSpells, Projectile, Animation, Graphic, GraphicHeight,
+    CombatType, CombatMethod, MeleeCombatMethod, MagicCombatMethod, CombatSpells, Projectile, Animation, Graphic, GraphicHeight,
     Sounds, Sound,
   } = api.core;
-  const { registerQuest, startTranscript, startDialogue, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, startDialogue, refreshQuestList, completionScrollKey } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+  const { createQuestScenes } = require("../QuestScenes");
 
+  const QUEST_KEY = "priest_in_peril";
   const PAGE = "Priest in Peril";
   const DREZEL_PAGE = "Drezel";
 
@@ -63,13 +66,14 @@ module.exports = function registerPriestInPerilQuest(api) {
    * Varp 302 as live OSRS sends it (Quest Helper's PriestInPeril steps; the cache's
    * transforms key on the same values): 1 started, 2 agreed to kill the dog,
    * 3 dog killed, 4 King told, 5 met Drezel, 6 cell unlocked, 7 coffin sealed,
-   * 8 meet in the mausoleum, 10-60 essence (60 minus the essence still owed: 60 with the last
-   * hand-in, capture 2026-11-02 tick 13457), 60 complete, 61 blessed for Morytania (tick 13629).
+   * 8 meet in the mausoleum, 10-59 essence (10 plus what is handed in, and 59 with the last of it), 60 complete,
+   * 61 blessed for Morytania. Recordings up to 2 November 2026 went to 60 with the last hand-in; the six since,
+   * 8 November to 6 December, keep 59 until the quest is complete.
    * The guardian 3487 shows at 0-2, the cell Drezel at 4-8, the mausoleum Drezel at 8-61.
    */
   function wireValue(stage, player) {
     if (stage >= STAGE_COMPLETE) return awaitingBlessing(player) ? 60 : 61;
-    if (stage >= STAGE_REPAIRING_BARRIER) return 10 + Math.min(ESSENCE_REQUIRED, essenceHandedIn(player));
+    if (stage >= STAGE_REPAIRING_BARRIER) return Math.min(LAST_ESSENCE_VALUE, 10 + essenceHandedIn(player));
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) return 8;
     if (stage >= STAGE_VAMPYRE_SEALED) return 7;
     if (stage >= STAGE_CELL_UNLOCKED) return 6;
@@ -90,6 +94,8 @@ module.exports = function registerPriestInPerilQuest(api) {
   const PURE_ESSENCE_ITEM_ID = ItemIdentifiers.PURE_ESSENCE;
   const NOTED_ESSENCE_ITEM_IDS = [ItemIdentifiers.RUNE_ESSENCE_2, ItemIdentifiers.PURE_ESSENCE_2];
   const ESSENCE_REQUIRED = 50;
+  /** Varp 302 once all the essence is handed in. */
+  const LAST_ESSENCE_VALUE = 59;
 
   const START_HOOK = "quest:priest-in-peril:start";
   /** Transcript action that ends the "giving the last of the essence" branch. */
@@ -106,15 +112,36 @@ module.exports = function registerPriestInPerilQuest(api) {
   /** Drezel's post-quest "receive" step that hands back a lost Wolfbane. */
   const WOLFBANE_RETURN_ACTION_ID = "cb-Z4u";
   const WOLFBANE_ITEM_IDS = [ItemIdentifiers.WOLFBANE, ItemIdentifiers.WOLFBANE_2];
-  const POST_QUEST_DREZEL_VARIANT = "standard-dialogue-after-priest-in-peril";
+  /** The King's and Drezel's own pages both name their talk after this quest so. */
+  const POST_QUEST_VARIANT = "standard-dialogue-after-priest-in-peril";
   /** Set at "Quest complete!" and cleared by Drezel's blessing: varp 302 shows 60 until then. */
   const AWAITING_BLESSING_ATTRIBUTE = "priest-in-peril:awaiting-blessing";
   const ESSENCE_REMAINING_BLANK = "[1-50]";
+  /** Drezel's reply before the hand-in, on the transcript page only: in the recordings the essence box follows at once. */
+  const UNRECORDED_HAND_IN_LINE = "Quickly, give them to me!";
+  /** The player's words for a first batch, and for any after it. */
+  const FIRST_ESSENCE_LINE = "I brought you some rune essence.";
+  const MORE_ESSENCE_LINE = "I brought you some more essence.";
+  const PARTIAL_ESSENCE_VARIANT = "repairing-the-barrier-bringing-drezel-essence";
+  /** The question after the blessing: the transcript page's words, and live's. */
+  const TRANSCRIPT_HELP_OPTION = "Do you know of anything I can do in Morytania?";
+  const HELP_OPTION = "Is there anything else I can do to help you out?";
+  /** The quest completion scroll (questscroll), its jingle, and how it shows the dagger. */
+  const COMPLETION_SCROLL_GROUP = 153;
+  const COMPLETION_JINGLE = 153;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [76, 128];
   const ESSENCE_HANDED_ATTRIBUTE = "priest-in-peril:essence-handed-in";
   /** How many times Drezel has blessed water: his "first time" lines follow the first blessing. */
   const BLESSINGS_ATTRIBUTE = "priest-in-peril:blessings";
-  /** Bit per monument (MONUMENTS index) whose golden souvenir has been swapped out. */
+  /** Bit per monument item (MONUMENTS) whose golden souvenir has been swapped out. */
   const SOUVENIRS_ATTRIBUTE = "priest-in-peril:souvenirs";
+  /**
+   * priestperilevilmonk_dead: hides the hooded monk (3486) from a player who has had his key. Set with the drop; the
+   * temple keeps only the lesser monks for them.
+   */
+  const VARBIT_LEADER_DEAD = 15615;
+  const LEADER_DEAD_ATTRIBUTE = "priest-in-peril:leader-dead";
   /** Transcript message shown only below the recommended combat level. */
   const COMBAT_WARNING_STEP_ID = "gtY6Dq";
   const RECOMMENDED_COMBAT_LEVEL = 15;
@@ -143,30 +170,42 @@ module.exports = function registerPriestInPerilQuest(api) {
   const DOOR_ANSWERED_ATTRIBUTE = "priest-in-peril:door-answered";
 
   /**
-   * The seven monuments around the well. Positions from the cache, items from the
-   * wiki's golden item pages (west pot, north hammer, east feather, south needle,
-   * south-east tinderbox, north-west candle; the north-east one holds the iron key).
+   * What the seven monuments around the well hold: the iron key and six golden items, always in this order around
+   * MONUMENT_OBJECT_IDS. Which monument the key is on differs from player to player (see keyPlace). The words and
+   * their line breaks are live's; `bit` is the item's own in SOUVENIRS_ATTRIBUTE.
    */
   const MONUMENTS = [
-    { id: ObjectIdentifiers.MONUMENT, name: "pot", items: [ItemIdentifiers.POT], golden: ItemIdentifiers.GOLDEN_POT,
-      study: "Saradomin is the vessel that keeps us safe from harm." },
-    { id: ObjectIdentifiers.MONUMENT_2, name: "hammer", items: [ItemIdentifiers.HAMMER], golden: ItemIdentifiers.GOLDEN_HAMMER,
-      study: "Saradomin is the hammer that crushes evil everywhere." },
-    { id: ObjectIdentifiers.MONUMENT_3, name: "feather", items: [ItemIdentifiers.FEATHER], golden: ItemIdentifiers.GOLDEN_FEATHER,
-      study: "Saradomin is the delicate touch that brushes us with love." },
-    { id: ObjectIdentifiers.MONUMENT_4, name: "needle", items: [ItemIdentifiers.NEEDLE], golden: ItemIdentifiers.GOLDEN_NEEDLE,
-      study: "Saradomin is the needle that binds our lives together." },
-    { id: ObjectIdentifiers.MONUMENT_5, name: "key", key: true,
-      study: "Saradomin is the key that unlocks the mysteries of life." },
-    { id: ObjectIdentifiers.MONUMENT_6, name: "tinderbox", items: [ItemIdentifiers.TINDERBOX], golden: ItemIdentifiers.GOLDEN_TINDERBOX,
-      study: "Saradomin is the spark that lights the fire in our hearts." },
-    { id: ObjectIdentifiers.MONUMENT_7, name: "candle", items: [ItemIdentifiers.CANDLE, ItemIdentifiers.LIT_CANDLE],
-      golden: ItemIdentifiers.GOLDEN_CANDLE, study: "Saradomin is the light that shines throughout our lives." },
+    { name: "key", key: true,
+      study: "Saradomin is the<br>key that unlocks<br>the mysteries<br>of life." },
+    { name: "tinderbox", items: [ItemIdentifiers.TINDERBOX], golden: ItemIdentifiers.GOLDEN_TINDERBOX, bit: 1 << 5,
+      study: "Saradomin is the<br>spark that lights<br>the fire in<br>our hearts." },
+    { name: "candle", items: [ItemIdentifiers.CANDLE, ItemIdentifiers.LIT_CANDLE], golden: ItemIdentifiers.GOLDEN_CANDLE,
+      bit: 1 << 6, study: "Saradomin is the<br>light that shines<br>throughout<br>our lives." },
+    { name: "pot", items: [ItemIdentifiers.POT], golden: ItemIdentifiers.GOLDEN_POT, bit: 1 << 0,
+      study: "Saradomin is the<br>vessel that<br>keeps us safe<br>from harm." },
+    { name: "hammer", items: [ItemIdentifiers.HAMMER], golden: ItemIdentifiers.GOLDEN_HAMMER, bit: 1 << 1,
+      study: "Saradomin is the<br>hammer that<br>crushes evil<br>everywhere." },
+    { name: "feather", items: [ItemIdentifiers.FEATHER], golden: ItemIdentifiers.GOLDEN_FEATHER, bit: 1 << 2,
+      study: "Saradomin is the<br>delicate touch<br>that brushes us<br>with love." },
+    { name: "needle", items: [ItemIdentifiers.NEEDLE], golden: ItemIdentifiers.GOLDEN_NEEDLE, bit: 1 << 3,
+      study: "Saradomin is the<br>needle that binds<br>our lives<br>together." },
   ];
+  /** The monuments themselves: west, north, east, south, north-east, south-east and north-west of the well. */
+  const MONUMENT_OBJECT_IDS = [
+    ObjectIdentifiers.MONUMENT, ObjectIdentifiers.MONUMENT_2, ObjectIdentifiers.MONUMENT_3, ObjectIdentifiers.MONUMENT_4,
+    ObjectIdentifiers.MONUMENT_5, ObjectIdentifiers.MONUMENT_6, ObjectIdentifiers.MONUMENT_7,
+  ];
+  /** Which of MONUMENT_OBJECT_IDS holds the player's iron key; -1 until it is drawn. */
+  const KEY_PLACE_ATTRIBUTE = "priest-in-peril:key-monument";
+  /** The key swap plays human_opencupboard and the pick-up sound. */
+  const KEY_SWAP_SEQ_ID = 538;
+  const KEY_SWAP_SOUND_ID = 2582;
 
   const MONUMENT_WINDOW_GROUP_ID = 272;
   const MONUMENT_WINDOW_TEXT_UID = (MONUMENT_WINDOW_GROUP_ID << 16) | 7;
   const MONUMENT_WINDOW_ITEM_UID = (MONUMENT_WINDOW_GROUP_ID << 16) | 8;
+  /** The emblem's zoom, passed in the count field. */
+  const MONUMENT_WINDOW_ITEM_ZOOM = 250;
 
   const NORTH_TRAPDOOR_LOCATION = { x: 3405, y: 3507, z: 0 };
   const CHURCH_TRAPDOOR_LOCATION = { x: 3422, y: 3485, z: 0 };
@@ -179,9 +218,49 @@ module.exports = function registerPriestInPerilQuest(api) {
   const CHURCH_TRAPDOOR_APPROACH = { x: 3421, y: 3485, z: 0 };
   /** rsprox.net #365 and #4288: Climb-down lands beside the ladder below. */
   const NORTH_TRAPDOOR_LANDING = new Location(3405, 9906, 0);
+  /**
+   * The lines the quest moves on with, by how they start: live changes varp 302 on the tick each is shown, so a talk
+   * broken off before it is told again. [speaker, start of the line, from stage, to stage]
+   */
+  const STAGE_LINES = [
+    ["King Roald", "Now you get back there and get this mess sorted out.", STAGE_GUARDIAN_KILLED, STAGE_TOLD_KING_ROALD],
+    ["player", "Right. So", STAGE_TOLD_KING_ROALD, STAGE_MET_DREZEL],
+    ["Drezel", "Excellent work, adventurer! Now, meet me down in the mausoleum.", STAGE_VAMPYRE_SEALED, STAGE_MEET_IN_MAUSOLEUM],
+    ["Drezel", "Exactly. If you could bring me fifty essence", STAGE_MEET_IN_MAUSOLEUM, STAGE_REPAIRING_BARRIER],
+  ];
+  /** Set once the King has heard about the job at the temple while the dog was alive: he was warned. */
+  const KING_WARNED_ATTRIBUTE = "priest-in-peril:king-warned";
+  const KING_WARNED_VARIANT = "at-the-temple-talking-to-king-roald-after-accepting-to-kill-the-dog";
+  const MEETING_VARIANT = "saving-drezel-and-the-world-meeting-drezel";
+  const CELL_FIRST = /^First, we need to get me out of this cell\./;
+  /**
+   * Lines live words differently from the transcript page since its update between 2 and 8 November 2026, with the chat
+   * animation they came with: [start of the page's line, live's line, animation, when].
+   */
+  const NEWER_LINES = [
+    ["I tried to tell you it was a bit suspicious", "Well, it was a bit suspicious, but you told me to help Drezel!", 576,
+      (player) => !player.getAttribute(KING_WARNED_ATTRIBUTE)],
+    ["Ah, [player name]. Glad you made it.", "Ah, [player name]. Glad you made it. Things are worse than I feared down here. It seems those Zamorakians were able to kill the guardian of this place. There was nothing to stop their desecration.", 613],
+    ["How bad is it?", "Ah... that's... not good. How bad is the damage?", 554],
+    ["From what I can tell, those Zamorakians used some kind of potion", "From what I can tell, they used some kind of potion to pollute the Salve. With this being the source, it has already started to spread down the river.", 612],
+  ];
+  /** Meeting Drezel with a key already in hand: the lines of the meeting that change. */
+  const MEETING_WITH_KEY = [
+    [CELL_FIRST, [{ type: "line", speaker: "Drezel", text: "First, we need to get me out of this cell. The leader of those Zamorakians probably has the key.", expression: 589 }]],
+    [/^So I need to go and find this key\./, [
+      { player: "Yes, I think I might have it here.", expression: 567 },
+      { type: "line", speaker: "Drezel", text: "Excellent work! However, that isn't our only problem.", expression: 588 },
+      { player: "What do you mean?", expression: 554 },
+    ]],
+    [/^I'm afraid so\. When the Salve/, [{ type: "line", speaker: "Drezel", text: "When the Salve was first blessed, a small number of vampyres were left trapped on this side of it. They were heavily weakened, but still posed a dangerous threat.", expression: 591 }]],
+    [/^Right\. So, I need to find the key/, [{ player: "Right. So I need to unlock your cell and do something about the vampyre. Got it.", expression: 589 }]],
+  ];
   /** The voice's last line before the player agrees to deal with the dog. */
   const DOG_REQUEST_LINE = "Then please, deal with that dog for me.";
   const HOLY_BARRIER_LANDING = new Location(3423, 3485, 0);
+  /** The knock on the temple's large door, and a key or a hand on a lock that stays shut (knock_knock, locked). */
+  const KNOCK_SOUND_ID = 1735;
+  const LOCKED_SOUND_ID = 2402;
   /** "You use the key to unlock the cell gate." plays this (capture 2026-11-02 tick 11429). */
   const CELL_UNLOCK_SOUND_ID = 2419;
   // Rev 241 capture 2026-11-02. Drezel's blessings (water tick 11453, the player tick 13629):
@@ -201,9 +280,67 @@ module.exports = function registerPriestInPerilQuest(api) {
   const COFFIN_SPELL_TILES = [new Location(3413, 3486, 2), new Location(3413, 3487, 2)];
   const COFFIN_POUR_SOUND_ID = 1733;
   const COFFIN_POUR_SOUND_DELAY = 30;
+  /**
+   * The message steps live shows in a box: `statement` (messagebox 229) or the item it pictures (objectbox 193), with
+   * the sound that comes with it. Recordings and ticks are in docs/quests/priest-in-peril/README.md. The knock before
+   * the quest, "Doesn't seem like anyone's home." and the knock before the dog is dead are in none of them and follow
+   * the recorded knocks (inferred). Drezel's essence box pictures what he is given (essenceBox).
+   */
+  const MESSAGE_BOXES = new Map([
+    ["ch9R1D", { statement: true, sound: KNOCK_SOUND_ID }],
+    ["I8itCC", { statement: true }],
+    ["VZ0aSK", { statement: true, sound: KNOCK_SOUND_ID }],
+    ["tLDqL4", { statement: true, sound: KNOCK_SOUND_ID }],
+    ["dpW3H0", { statement: true, sound: KNOCK_SOUND_ID }],
+    ["pPDIGQ", { statement: true }], // "You hear someone moving around..."
+    ["GdAlnf", { statement: true, sound: LOCKED_SOUND_ID }], // "The gate is securely locked."
+    ["mzretB", { items: [GOLDEN_KEY_ITEM_ID], sound: LOCKED_SOUND_ID }], // the golden key on the cell gate
+    ["TtVTbz", { items: [IRON_KEY_ITEM_ID] }], // "You use the key to unlock the cell gate."
+    ["q27ghK", { statement: true }], // looking down the well
+    ["0VsEMK", { items: [MURKY_WATER_ITEM_ID] }], // "You fill the bucket from the well."
+    ["feQ9cD", { items: [BLESSED_WATER_ITEM_ID] }], // Drezel's prayer over the water
+    ["Xf1JK6", { items: [BLESSED_WATER_ITEM_ID] }], // "You pour the blessed water over the coffin..."
+    ["R9VGgf", { statement: true }], // Drezel's blessing
+    ["ab5TxS", { statement: true }],
+  ]);
+  /**
+   * The quest's own varbits in varp 5662 that move with these boxes (b63de824 ticks 658 to 1278; five later recordings agree)
+   * and with three later steps (ticks in docs/quests/priest-in-peril/README.md). No NPC or loc in the cache reads them.
+   * priestperilevilmonk_hunt: 1 from the King's warning, 2 from meeting Drezel until his cell is unlocked, then 1 again.
+   * The others are set once and stay.
+   */
+  const VARBIT_MONK_HUNT = 15614;
+  const VARBIT_TRIED_GOLDEN_KEY = 15616; // priestperil_tried_fake_key: the golden key on the cell gate
+  const VARBIT_SALVE_DIALOGUE = 15618; // priestperil_salve_dialogue: Drezel's prayer over the water
+  const TRIED_GOLDEN_KEY_ATTRIBUTE = "priest-in-peril:tried-golden-key";
+  const VARBIT_RETURNED_TO_VOICES = 15613; // priestperil_returned_to_fake_drezel: the voices told of the dog's death
+  const RETURNED_TO_VOICES_ATTRIBUTE = "priest-in-peril:returned-to-voices";
+  const VARBIT_ENDING_DIALOGUE = 15617; // priestperil_ending_dialogue: Drezel offers his dagger
+  const DAGGER_OFFERED_ATTRIBUTE = "priest-in-peril:dagger-offered";
+  const VARBIT_ALL_ESSENCE = 16799; // priestperil_all_essence_delivered: with the last of it
+  /** The lines that set one of them, by how they start: [start of the line, its attribute]. */
+  const VARBIT_LINES = [
+    ["Okay... I guess I'd better go and let the King know.", RETURNED_TO_VOICES_ATTRIBUTE],
+    ["For now though, please take this dagger.", DAGGER_OFFERED_ATTRIBUTE],
+  ];
   /** Drezel's cell spawn is on the temple's top floor; the mausoleum one is underground. */
   const MAUSOLEUM_MIN_Y = 9000;
 
+  /**
+   * The dog's fight: a player who has agreed to it climbs down into a copy of the mausoleum of their own, with a guardian
+   * made for it at 3405,9900. Climbing up, walking out or teleporting leaves it; the next climb down makes a new one.
+   */
+  const FIGHT_SCENE = "temple-guardian";
+  const FIGHT_COPY = { sourceChunk: [424, 1235], size: [7, 5] };
+  const FIGHT_BOUNDS = [[3392, 3447, 9880, 9919, 0]];
+  const FIGHT_GUARDIAN_ID = 3487;
+  const FIGHT_GUARDIAN_TILE = [3405, 9900, 0];
+  const FIGHT_GUARDIAN_WANDER = 3;
+  const FIGHT_LANDING = [3405, 9906, 0];
+  const FIGHT_EXIT = [3405, 3506, 0];
+  const FIGHT_EXIT_ATTRIBUTE = "priest-in-peril:fight-exit";
+  const MAUSOLEUM_LADDER_ID = ObjectIdentifiers.LADDER_216; // 17385
+  const MAUSOLEUM_LADDER_TILE = { x: 3405, y: 9907, z: 0 };
   /** The mausoleum's ladder room, where the guardian roams (north of gate 3444). */
   const GUARDIAN_ROOM = new api.core.Boundary(3398, 3412, 9896, 9910, 0);
 
@@ -264,7 +401,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       .sendInterface(MONUMENT_WINDOW_GROUP_ID)
       .sendString(monument.study, MONUMENT_WINDOW_TEXT_UID)
       .sendItemOnInterfaces(MONUMENT_WINDOW_ITEM_UID,
-        monument.key ? IRON_KEY_ITEM_ID : monument.golden, 1);
+        monument.key ? IRON_KEY_ITEM_ID : monument.golden, MONUMENT_WINDOW_ITEM_ZOOM);
   }
 
   function showItemStatement(player, itemId, text) {
@@ -307,72 +444,53 @@ module.exports = function registerPriestInPerilQuest(api) {
     }
   }
 
+  // The journal as rsprox.com b63de824bdba4e69aa92d65753388aa8 (normal world) opened it, line by line.
+  const JOURNAL = require("../data/priest-in-peril-journal.json");
+  /** The journal's font (p12_full) and width in pixels: every recorded line fits it and none leaves room for a word more. */
+  const JOURNAL_FONT_ID = 495;
+  const JOURNAL_WIDTH = 350;
+  const BLUE = "<col=000080>";
+  const RED = "<col=800000>";
+
+  const struck = (...paragraphs) => paragraphs.flatMap((name) => JOURNAL.done[name].map((line) => `<str>${line}`));
+
+  /** Ours: `text` with *names* in red, for a stage the recording does not show. */
+  const ours = (text) => api.core.ChatTextLayout.colouredLines(
+    BLUE + text.replace(/\*([^*]+)\*/g, `${RED}$1${BLUE}`), JOURNAL_WIDTH, JOURNAL_FONT_ID);
+
+  /** "He needs 50 Essence in total.", then "He still needs 26 Essence.". */
+  function essenceLines(owed) {
+    const needs = owed >= ESSENCE_REQUIRED ? `needs *${owed} Essence* in total.` : `still needs *${owed} Essence*.`;
+    return [...JOURNAL.now.essence, ...ours(`to bring *Drezel* some *Rune Essence*. He ${needs}`)];
+  }
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
+    if (stage < STAGE_STARTED) return ["I can start this quest by speaking to", "<col=800000>King Roald</col> in Varrock Palace."];
     if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I restored the River Salve barrier.</str>",
-        "<str>Drezel can safely guard the temple again.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
+      const past = struck("sent", "dog", "king", "drezel", "vampyre");
+      return awaitingBlessing(player)
+        ? [...past, ...struck("restored"), "", "<col=ff0000>QUEST COMPLETE!", "", ...JOURNAL.now.unblessed]
+        : [...past, ...struck("blessed"), "", "<col=ff0000>QUEST COMPLETE!"];
     }
     if (stage >= STAGE_REPAIRING_BARRIER) {
-      const owed = ESSENCE_REQUIRED - essenceHandedIn(player);
-      return [
-        "<str>I freed Drezel and sealed the vampyre's coffin.</str>",
-        `Drezel needs <col=800000>${owed} more rune or pure essence</col>`,
-        "to restore the River Salve barrier.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...essenceLines(ESSENCE_REQUIRED - essenceHandedIn(player))];
     }
-    if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
-      return [
-        "<str>I freed Drezel and sealed the vampyre's coffin.</str>",
-        "I should meet <col=800000>Drezel</col> in the mausoleum.",
-      ];
-    }
+    if (stage >= STAGE_MEET_IN_MAUSOLEUM) return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...JOURNAL.now.sealed];
     if (stage >= STAGE_VAMPYRE_SEALED) {
-      return [
-        "<str>I sealed the vampyre's coffin with blessed water.</str>",
-        "I should talk to <col=800000>Drezel</col> again.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...ours("I should talk to *Drezel* again.")];
     }
     if (stage >= STAGE_CELL_UNLOCKED) {
-      return [
-        "<str>I unlocked Drezel's cell.</str>",
-        "Drezel can bless <col=800000>water from the Salve</col> to deal",
-        "with the vampyre in the coffin.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel"), ...(held(player, MURKY_WATER_ITEM_ID) ? JOURNAL.now.murkyWater
+        : ours("I unlocked *Drezel's* cell. *Drezel* can bless water from the *River Salve* to deal with the *Vampyre* in the *Coffin*."))];
     }
     if (stage >= STAGE_MET_DREZEL) {
-      return [
-        "<str>I found Drezel imprisoned at the top of the temple.</str>",
-        "I need to find the <col=800000>key to his cell</col> and deal",
-        "with the vampyre in the coffin.",
-      ];
+      return [...struck("sent", "dog", "king"), ...(held(player, GOLDEN_KEY_ITEM_ID) ? JOURNAL.now.goldenKey
+        : ours("I found *Drezel* imprisoned at the top of the temple. I need to find the *Key* to his cell and deal with the *Vampyre* in the *Coffin*."))];
     }
-    if (stage >= STAGE_TOLD_KING_ROALD) {
-      return [
-        "King Roald explained that the creature guarded Misthalin.",
-        "I must return to the temple and rescue <col=800000>Drezel</col>.",
-      ];
-    }
-    if (stage >= STAGE_GUARDIAN_KILLED) {
-      return [
-        "<str>I killed the creature at the temple.</str>",
-        "I should report back to <col=800000>King Roald</col>.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "King Roald sent me to check on <col=800000>Drezel</col>.",
-        "I should investigate the temple east of Varrock.",
-      ];
-    }
-    return [
-      "I can start this quest by speaking to",
-      "<col=800000>King Roald</col> in Varrock Palace.",
-    ];
+    if (stage >= STAGE_TOLD_KING_ROALD) return [...struck("sent", "dog"), ...JOURNAL.now.king];
+    if (stage >= STAGE_GUARDIAN_KILLED) return [...struck("sent"), ...JOURNAL.now.dog];
+    return agreedToKillDog(player) ? [...struck("sent"), ...JOURNAL.now.voice] : JOURNAL.now.sent;
   }
 
   function grantReward(player) {
@@ -385,7 +503,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (shieldStage >= SHIELD_OF_ARRAV_HAND_IN_STAGE && shieldStage < SHIELD_OF_ARRAV_COMPLETE_STAGE
       && SHIELD_OF_ARRAV_HAND_IN_ITEMS.some((id) => held(player, id))) return null;
     if (stage >= STAGE_COMPLETE) {
-      return { page: "King Roald", variant: "standard-dialogue-after-priest-in-peril" };
+      return { page: "King Roald", variant: POST_QUEST_VARIANT };
     }
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
       return "after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-king-roald-again";
@@ -393,14 +511,10 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (stage >= STAGE_CELL_UNLOCKED) return "talking-to-drezel-with-the-iron-key-updating-king-roald";
     if (stage >= STAGE_MET_DREZEL) return "saving-drezel-and-the-world-updating-king-roald";
     if (stage >= STAGE_TOLD_KING_ROALD) return "you-killed-a-dog-talking-to-him-again";
-    if (stage >= STAGE_GUARDIAN_KILLED) {
-      // Telling him about the dog is what completes "report back to King Roald".
-      quest.setStage(player, STAGE_TOLD_KING_ROALD);
-      return "you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog";
-    }
+    if (stage >= STAGE_GUARDIAN_KILLED) return "you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog";
     if (stage >= STAGE_STARTED) {
       return agreedToKillDog(player)
-        ? "at-the-temple-talking-to-king-roald-after-accepting-to-kill-the-dog"
+        ? KING_WARNED_VARIANT
         : "starting-the-quest-talking-to-king-roald-again";
     }
     return "starting-the-quest";
@@ -408,14 +522,14 @@ module.exports = function registerPriestInPerilQuest(api) {
 
   /** The Drezel in the mausoleum takes the essence once the vampyre is sealed. */
   function mausoleumDrezelVariant(stage, player) {
-    if (stage >= STAGE_COMPLETE) return { page: DREZEL_PAGE, variant: POST_QUEST_DREZEL_VARIANT };
+    if (stage >= STAGE_COMPLETE) return { page: DREZEL_PAGE, variant: POST_QUEST_VARIANT };
     if (stage >= STAGE_REPAIRING_BARRIER) {
       // Paid in full: talkToPaidMausoleumDrezel resumes after the hand-in.
       if (essenceAllHandedIn(player)) return FINAL_ESSENCE_VARIANT;
       if (essenceCount(player) > 0) {
         return essenceHandedIn(player) + essenceCount(player) >= ESSENCE_REQUIRED
           ? FINAL_ESSENCE_VARIANT
-          : "repairing-the-barrier-bringing-drezel-essence";
+          : PARTIAL_ESSENCE_VARIANT;
       }
       if (NOTED_ESSENCE_ITEM_IDS.some((itemId) => held(player, itemId))) {
         return "repairing-the-barrier-bringing-drezel-noted-essence";
@@ -424,10 +538,7 @@ module.exports = function registerPriestInPerilQuest(api) {
         ? "repairing-the-barrier-talking-to-drezel-again-2"
         : "repairing-the-barrier-talking-to-drezel-again";
     }
-    if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
-      quest.setStage(player, STAGE_REPAIRING_BARRIER);
-      return "repairing-the-barrier";
-    }
+    if (stage >= STAGE_MEET_IN_MAUSOLEUM) return "repairing-the-barrier";
     return null;
   }
 
@@ -436,10 +547,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
       return "after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-drezel-again";
     }
-    if (stage >= STAGE_VAMPYRE_SEALED) {
-      quest.setStage(player, STAGE_MEET_IN_MAUSOLEUM);
-      return "after-drezel-is-freed-and-the-vampyre-is-sealed";
-    }
+    if (stage >= STAGE_VAMPYRE_SEALED) return "after-drezel-is-freed-and-the-vampyre-is-sealed";
     // Without blessed water, talkToUnlockedDrezel already played his conversation.
     if (stage >= STAGE_CELL_UNLOCKED) return "talking-to-drezel-with-the-iron-key-talking-to-drezel-with-blessed-water";
     if (stage >= STAGE_MET_DREZEL) {
@@ -450,13 +558,69 @@ module.exports = function registerPriestInPerilQuest(api) {
       }
       return "saving-drezel-and-the-world-talking-to-drezel-again";
     }
-    quest.setStage(player, STAGE_MET_DREZEL);
-    return "saving-drezel-and-the-world-meeting-drezel";
+    return MEETING_VARIANT;
+  }
+
+  /** Moves the quest on as one of STAGE_LINES is shown. */
+  function advanceOnLine(event) {
+    const { player, step } = event;
+    if (event.playing?.page !== PAGE) return;
+    const words = step.player ?? step.text ?? "";
+    const line = STAGE_LINES.find(([speaker, start, from]) => speaker === (step.player ? "player" : step.speaker)
+      && words.startsWith(start) && quest.getStage(player) === from);
+    const warned = event.playing.variant === KING_WARNED_VARIANT && words === "But-";
+    if (!line && !warned) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      if (warned) player.setAttribute(KING_WARNED_ATTRIBUTE, true);
+      if (line && quest.getStage(player) === line[2]) quest.setStage(player, line[3]);
+    };
+  }
+
+  /** Live's newer words for NEWER_LINES. */
+  function speakNewerLines(event) {
+    if (event.playing?.page !== PAGE) return;
+    const words = event.step.player ?? event.step.text ?? "";
+    const line = NEWER_LINES.find(([start, , , when]) => words.startsWith(start) && (when?.(event.player) ?? true));
+    if (line) [, event.text, event.expression] = line;
+  }
+
+  /**
+   * The meeting: "What do we do?" is said aloud, and with a key in hand Drezel's plan starts from it (MEETING_WITH_KEY).
+   * The page's second answer only jumps into the first one's talk, so it is written out here.
+   */
+  function meetingSteps(steps, player) {
+    const at = steps.findIndex((step) => step.type === "choice");
+    const [warriors, plan] = steps[at]?.options ?? [];
+    if (!warriors || !plan) return steps;
+    const hasKey = held(player, GOLDEN_KEY_ITEM_ID) || held(player, IRON_KEY_ITEM_ID);
+    const words = hasKey
+      ? warriors.steps.flatMap((step) => MEETING_WITH_KEY.find(([line]) => line.test(step.player ?? step.text ?? ""))?.[1] ?? [step])
+      : warriors.steps;
+    const first = words.findIndex((step) => CELL_FIRST.test(step.text ?? ""));
+    return [...steps.slice(0, at), { ...steps[at], options: [
+      { ...warriors, steps: words },
+      { ...plan, steps: [{ player: plan.text, expression: 554 }, ...words.slice(first)] },
+    ] }, ...steps.slice(at + 1)];
+  }
+
+  /** Drezel's Talk-to for the meeting, as the cell gate's Open plays it. */
+  function talkToMeetDrezel(event) {
+    const { player, npc, npcId, clickType } = event;
+    const stage = quest.getStage(player);
+    if (event.handled || npcId !== DREZEL_NPC_ID || clickType !== 1 || inMausoleum(npc)) return;
+    if (stage < STAGE_TOLD_KING_ROALD || stage >= STAGE_MET_DREZEL) return;
+    event.handled = playMeeting(player, npc);
+  }
+
+  function playMeeting(player, npc = null) {
+    return startTranscript(api, player, DREZEL_NPC_ID, PAGE, MEETING_VARIANT, (steps) => meetingSteps(steps, player), npc);
   }
 
   const UNLOCK_VARIANT = "talking-to-drezel-with-the-iron-key-unlocking-drezel-s-cell";
-  /** The unlock message and "The key fit the lock!" open the variant; the rest is Drezel's. */
-  const UNLOCK_OPENING_STEPS = 2;
+  /** The unlock message opens the variant; the player says "The key fit the lock!" again each time. */
+  const UNLOCK_OPENING_STEPS = 1;
 
   function needsUnlockedTalk(player) {
     return quest.getStage(player) === STAGE_CELL_UNLOCKED
@@ -493,15 +657,42 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /**
-   * Ours (not captured): complete but walked off before the blessing (varp 302 still 60).
-   * Talking to the mausoleum Drezel resumes the final conversation after "Quest complete!".
+   * Complete but walked off before the blessing (varp 302 still 60): talking to the mausoleum Drezel
+   * resumes the final conversation after "Quest complete!" (rsprox.com f1af1a45 tick 1894).
    */
   function talkToUnblessedDrezel(event) {
     const { player, npc, npcId, clickType } = event;
     if (npcId !== DREZEL_NPC_ID || clickType !== 1 || !inMausoleum(npc)) return;
     if (!quest.isComplete(player) || !awaitingBlessing(player)) return;
-    event.handled = startTranscript(api, player, DREZEL_NPC_ID, PAGE, FINAL_ESSENCE_VARIANT,
-      (steps) => steps.slice(steps.findIndex((step) => step?.id === COMPLETE_ACTION_ID) + 1), npc);
+    event.handled = playAfterCompletion(player, npc);
+  }
+
+  const LOST_DAGGER_LINE = "I've lost my wolfbane dagger.";
+  const HEIRLOOM_LINE = "It's a family heirloom after all!";
+  /** "If the player has lost their wolfbane dagger:" on Drezel's page. */
+  const LOST_DAGGER_STEP_ID = "pepn_m";
+  /**
+   * The dagger's return as rsprox.net 365 plays it (t4930-4933): the player asks once, where the page has it again after
+   * the dagger, Drezel's "Yes, I know!" has a comma and his last sentence is a box of its own. The heads are put on these
+   * lines alone: the page's next talk, In Aid of the Myreque's lost library key, also ends with "Thanks for that!".
+   */
+  function returnDaggerSteps(page) {
+    return page.map((step) => step.id === LOST_DAGGER_STEP_ID ? { ...step, steps: speakDaggerSteps(step.steps) } : step);
+  }
+
+  function speakDaggerSteps(steps) {
+    return steps.flatMap((step, index) => {
+      if (step.steps) return [{ ...step, steps: speakDaggerSteps(step.steps) }];
+      if (step.player === LOST_DAGGER_LINE && steps[index - 1]?.id === WOLFBANE_RETURN_ACTION_ID) return [];
+      if (!step.npc?.endsWith(` ${HEIRLOOM_LINE}`)) return [withDaggerHead(step)];
+      const returned = step.npc.slice(0, -HEIRLOOM_LINE.length - 1).replace(/^Yes I know!/, "Yes, I know!");
+      return [withDaggerHead({ ...step, npc: returned }), withDaggerHead({ npc: HEIRLOOM_LINE })];
+    });
+  }
+
+  function withDaggerHead(step) {
+    const expression = CHATHEADS.lostDagger.player[step.player] ?? CHATHEADS.lostDagger.npc[step.npc];
+    return expression === undefined ? step : { ...step, expression };
   }
 
   /**
@@ -514,8 +705,8 @@ module.exports = function registerPriestInPerilQuest(api) {
     const { player, npc, npcId, clickType } = event;
     if (event.handled || npcId !== DREZEL_NPC_ID || clickType !== 1) return;
     if (!quest.isComplete(player) || awaitingBlessing(player) || ownsWolfbane(player)) return;
-    event.handled = startTranscript(api, player, DREZEL_NPC_ID, DREZEL_PAGE, POST_QUEST_DREZEL_VARIANT,
-      undefined, npc);
+    event.handled = startTranscript(api, player, DREZEL_NPC_ID, DREZEL_PAGE, POST_QUEST_VARIANT,
+      returnDaggerSteps, npc);
   }
 
   /** Which transcript variant the speaker plays. */
@@ -557,6 +748,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     inventory.deleteNumber(MURKY_WATER_ITEM_ID, amount);
     inventory.adds(BLESSED_WATER_ITEM_ID, amount);
     player.setAttribute(BLESSINGS_ATTRIBUTE, blessings(player) + 1);
+    sendQuestVarbits(player);
     playBlessing(player, npc);
   }
 
@@ -581,13 +773,63 @@ module.exports = function registerPriestInPerilQuest(api) {
 
   /** Wolfbane anywhere the player keeps it: inventory, worn or banked. */
   function ownsWolfbane(player) {
-    return WOLFBANE_ITEM_IDS.some((itemId) => held(player, itemId)
-      || (player.getEquipment?.()?.getAmount?.(itemId) ?? 0) > 0
-      || inBank(player, itemId));
+    return api.core.Bank.owns(player, WOLFBANE_ITEM_IDS);
   }
 
   function blessings(player) {
     return Number(player.getAttribute(BLESSINGS_ATTRIBUTE)) || 0;
+  }
+
+  /** Shows a message step in the box live has for it (MESSAGE_BOXES). */
+  function showRecordedBox(event) {
+    if (event.kind !== "message" || event.handled) return;
+    const box = ESSENCE_MESSAGE_IDS.has(event.stepId) ? essenceBox(event.player) : MESSAGE_BOXES.get(event.stepId);
+    if (!box) return;
+    event.box = box.statement ? { statement: true } : { items: box.items };
+    if (box.sound) Sounds.sendSound(event.player, new Sound(box.sound, 1, 0, 0));
+  }
+
+  function monkHunt(stage) {
+    if (stage < STAGE_TOLD_KING_ROALD) return 0;
+    return stage >= STAGE_MET_DREZEL && stage < STAGE_CELL_UNLOCKED ? 2 : 1;
+  }
+
+  /**
+   * Saves from before this know the prayer by their blessings, or by the coffin the blessed water sealed, and the essence
+   * and the dagger by the completed quest. Nothing in them tells whether the player went back to the voices.
+   */
+  function sendQuestVarbits(player) {
+    const stage = quest.getStage(player);
+    player.getPacketSender()
+      .sendVarbit(VARBIT_MONK_HUNT, monkHunt(stage))
+      .sendVarbit(VARBIT_TRIED_GOLDEN_KEY, player.getAttribute(TRIED_GOLDEN_KEY_ATTRIBUTE) === true ? 1 : 0)
+      .sendVarbit(VARBIT_SALVE_DIALOGUE, blessings(player) > 0 || stage >= STAGE_VAMPYRE_SEALED ? 1 : 0)
+      .sendVarbit(VARBIT_RETURNED_TO_VOICES, player.getAttribute(RETURNED_TO_VOICES_ATTRIBUTE) === true ? 1 : 0)
+      .sendVarbit(VARBIT_ENDING_DIALOGUE, player.getAttribute(DAGGER_OFFERED_ATTRIBUTE) === true || stage >= STAGE_COMPLETE ? 1 : 0)
+      .sendVarbit(VARBIT_ALL_ESSENCE, essenceHandedIn(player) >= ESSENCE_REQUIRED || stage >= STAGE_COMPLETE ? 1 : 0);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === quest.key) sendQuestVarbits(player);
+  }
+
+  /** Sets the varbit of one of VARBIT_LINES as the line is shown. */
+  function setVarbitOnLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const words = event.step.player ?? event.step.text ?? "";
+    const line = VARBIT_LINES.find(([start]) => words.startsWith(start));
+    if (!line) return;
+    const { player, before } = event;
+    event.before = () => {
+      before?.();
+      player.setAttribute(line[1], true);
+      sendQuestVarbits(player);
+    };
+  }
+
+  /** The recordings hand in pure essence and show it; rune essence shows itself (inferred). */
+  function essenceBox(player) {
+    return { items: [held(player, RUNE_ESSENCE_ITEM_ID) ? RUNE_ESSENCE_ITEM_ID : PURE_ESSENCE_ITEM_ID] };
   }
 
   /** The transcript's blessing, hand-in and "Quest complete!" steps. */
@@ -622,10 +864,71 @@ module.exports = function registerPriestInPerilQuest(api) {
     }
     if (stepId !== COMPLETE_ACTION_ID) return;
     if (quest.getStage(player) === STAGE_REPAIRING_BARRIER && essenceHandedIn(player) >= ESSENCE_REQUIRED) {
-      // Set first, so completing keeps 60; the blessing a few lines on sends 61.
+      // Set first, so completing sends 60; the blessing a few lines on sends 61.
       player.setAttribute(AWAITING_BLESSING_ATTRIBUTE, true);
+      // The chat closes for the scroll, and the talk goes on once that is closed (resumeAfterScroll).
+      afterScroll.set(player, { npc: event.npc, at: player.getLocation().clone() });
+      event.handled = true;
+      event.end = true;
       quest.complete(player);
     }
+  }
+
+  /** Players whose completion scroll is up, with the Drezel they were talking to and where they stood. */
+  const afterScroll = new WeakMap();
+  /** Players whose own IF_CLOSE is closing that scroll. */
+  const closingScroll = new WeakSet();
+
+  /**
+   * "So can I pass through that barrier now?" comes on the tick the player closes the scroll. A player who left, or
+   * closed it by walking off, picks the talk up again at Drezel (talkToUnblessedDrezel).
+   */
+  function resumeAfterScroll({ player }) {
+    const talk = afterScroll.get(player);
+    if (!talk || completionScrollKey(player) !== QUEST_KEY) return;
+    afterScroll.delete(player);
+    if (!awaitingBlessing(player) || !player.isRegistered() || player.isDyingReturn() || player.isTeleportingReturn()
+      || !player.getLocation().equals(talk.at)) return;
+    playAfterCompletion(player, talk.npc);
+  }
+
+  /** IF_CLOSE, which the scroll's button sends as well (quest:completed-scroll-closed); a walk closes it with neither. */
+  function closeScroll({ player }) {
+    if (afterScroll.has(player) && player.getInterfaceId() === COMPLETION_SCROLL_GROUP) closingScroll.add(player);
+  }
+
+  function scrollClosed(event) {
+    if (event.interfaceId === COMPLETION_SCROLL_GROUP && closingScroll.delete(event.player)) resumeAfterScroll(event);
+  }
+
+  function playAfterCompletion(player, npc) {
+    return startTranscript(api, player, DREZEL_NPC_ID, PAGE, FINAL_ESSENCE_VARIANT,
+      (steps) => steps.slice(steps.findIndex((step) => step?.id === COMPLETE_ACTION_ID) + 1), npc);
+  }
+
+  /** The hand-in's words as recorded, on the quest's own page only. */
+  function speakHandIn(event) {
+    if (event.playing?.page !== PAGE) return;
+    if (event.text === UNRECORDED_HAND_IN_LINE) event.skip = true;
+    else if (event.text === FIRST_ESSENCE_LINE && event.playing.variant === PARTIAL_ESSENCE_VARIANT
+      && essenceHandedIn(event.player) > 0) event.text = MORE_ESSENCE_LINE;
+  }
+
+  /** Live's words for the last menu's first option; what it leads to is in no public recording read. */
+  function nameHelpOption(menu) {
+    if (menu.npcId !== DREZEL_NPC_ID || !Array.isArray(menu.options)) return;
+    if (!menu.options.some((option) => option.text === TRANSCRIPT_HELP_OPTION)) return;
+    menu.options = menu.options.map((option) => option.text === TRANSCRIPT_HELP_OPTION ? { ...option, text: HELP_OPTION } : option);
+  }
+
+  /** Essence used on Drezel is handed in without a word from the player. */
+  function useEssenceOnDrezel(event) {
+    const { player, target: npc, itemId } = event;
+    if (event.npcId !== DREZEL_NPC_ID || !inMausoleum(npc)) return;
+    if (itemId !== RUNE_ESSENCE_ITEM_ID && itemId !== PURE_ESSENCE_ITEM_ID) return;
+    if (quest.getStage(player) !== STAGE_REPAIRING_BARRIER || essenceAllHandedIn(player)) return;
+    event.handled = startTranscript(api, player, DREZEL_NPC_ID, PAGE, mausoleumDrezelVariant(STAGE_REPAIRING_BARRIER, player),
+      (steps) => steps.slice(steps.findIndex((step) => ESSENCE_MESSAGE_IDS.has(step?.id))), npc);
   }
 
   /** Fill Drezel's "[1-50] more" blank with the essence still owed. */
@@ -641,29 +944,84 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (!killer || !TEMPLE_GUARDIAN_NPC_IDS.has(npcId)) return;
     if (quest.getStage(killer) !== STAGE_STARTED || !agreedToKillDog(killer)) return;
     quest.setStage(killer, STAGE_GUARDIAN_KILLED);
-    startTranscript(api, killer, DREZEL_NPC_ID, PAGE, "you-killed-a-dog");
+  }
+
+  const Fights = createQuestScenes(api, { recoveryAttribute: FIGHT_EXIT_ATTRIBUTE });
+  const FIGHT_RULES = {
+    canTeleport: () => null, // as anywhere else
+    npcAggression: () => null,
+    canAttack: (attacker, target, method) => guardianAttack(attacker, target, method),
+  };
+
+  function openFight(player) {
+    const scene = Fights.open(player, FIGHT_SCENE, FIGHT_BOUNDS, FIGHT_RULES,
+      { instance: FIGHT_COPY, at: FIGHT_LANDING, exit: FIGHT_EXIT });
+    Fights.actor(scene, FIGHT_GUARDIAN_ID, FIGHT_GUARDIAN_TILE, undefined, { wanderRadius: FIGHT_GUARDIAN_WANDER });
+  }
+
+  function facesGuardian(player) {
+    return quest.getStage(player) === STAGE_STARTED && agreedToKillDog(player);
+  }
+
+  /** The copy's own ladder; the real one is LocTeleports'. */
+  function claimFightLadder(request) {
+    const { player } = request;
+    if (request.handled || request.objectId !== MAUSOLEUM_LADDER_ID || !Fights.get(player)) return;
+    if (!sameTile(Fights.toSource(player, request.object.getLocation()), MAUSOLEUM_LADDER_TILE)) return;
+    api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(...FIGHT_EXIT), arriveDelay: true });
+    request.handled = true;
   }
 
   /**
-   * The hooded monk drops the golden key from the King's warning until the coffin is
-   * sealed. The generated drop table lists it as a 1/1 tertiary without a quest
+   * The hooded monk drops the golden key from the King's warning until the player has it. The generated drop table lists it as a 1/1 tertiary without a quest
    * condition, which NpcDrops skips, so the quest drops it.
    */
   function handleHoodedMonkDeath({ killer, npcId, location }) {
     if (!killer || !HOODED_MONK_NPC_IDS.has(npcId) || !location) return;
     const stage = quest.getStage(killer);
     if (stage < STAGE_TOLD_KING_ROALD || stage >= STAGE_VAMPYRE_SEALED) return;
+    // One key each: ours for a player who got a key back from the ground or a grave, or hit him while he was hidden.
+    if (leaderGone(killer) || ownsTempleKey(killer)) {
+      settleLeader(killer);
+      return;
+    }
     api.getItemOnGroundManager().registerLocation(killer, new Item(GOLDEN_KEY_ITEM_ID, 1),
       new Location(location.x, location.y, location.z));
     // Live tells the killer about the untradeable drop (rev 241 capture, 2026-11-02).
     killer.sendMessage("<col=ef1020>Untradeable drop: Golden key</col>");
+    killer.setAttribute(LEADER_DEAD_ATTRIBUTE, true);
+    showLeader(killer);
+  }
+
+  /** The golden key or the iron key it is swapped for: carried or banked. */
+  function ownsTempleKey(player) {
+    return api.core.Bank.owns(player, [GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID]);
+  }
+
+  /** Gone for a player who has had his key, and for good once the cell is unlocked. */
+  function leaderGone(player) {
+    return player.getAttribute(LEADER_DEAD_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_CELL_UNLOCKED;
+  }
+
+  function showLeader(player) {
+    player.getPacketSender().sendVarbit(VARBIT_LEADER_DEAD, leaderGone(player) ? 1 : 0);
+  }
+
+  /**
+   * On logging in and at the temple door: a player who has a key has had his, also in a save from before he was hidden,
+   * and one who has lost both finds him again. The Wiki (Monk of Zamorak (Paterdomus)): "After killing the level 30
+   * hooded monk for the golden key, he will not respawn unless the player loses the key." Where and when he is back is
+   * ours; no public recording read shows it.
+   */
+  function settleLeader(player) {
+    if (quest.getStage(player) < STAGE_CELL_UNLOCKED) player.setAttribute(LEADER_DEAD_ATTRIBUTE, ownsTempleKey(player));
+    showLeader(player);
   }
 
   /**
    * The temple's Monks of Zamorak punch every 4 ticks and now and then cast a spell instead
-   * (rev 241 captures, 2026-10-17 and 2026-11-02). Casts seen per monk: 3484 Weaken and
-   * Curse, 3485 Weaken and Confuse, 3486 Fire Bolt; a small sample, so a spell they never
-   * cast in it is not ruled out. Cast animation, projectile, launch and end cycle, the cast
+   * (eight public recordings, 16 October to 6 December 2026). All three cast Weaken, Confuse and Curse; only the
+   * hooded one (3486) also casts Fire Bolt. Cast animation, projectile, launch and end cycle, the cast
    * (92) and impact (124) graphic heights and the landing tick are the captured ones: every
    * cast was from the next tile, Weaken ending at cycle 60 and landing 2 ticks after the cast,
    * Confuse, Curse and Fire Bolt ending at 90 and landing after 3. Their attack range is 1, so
@@ -674,7 +1032,7 @@ module.exports = function registerPriestInPerilQuest(api) {
    * attack 27 -> 25, defence 1 -> 0 in the captures) and says "You feel weakened.". The
    * floor-plus-one split of that rule could not be told from a ceiling in the data.
    * Not from the captures: the cast share (the captured share of swings, a small sample),
-   * an even pick between a monk's two spells, and leaving an already lowered skill alone
+   * an even pick between a monk's spells, and leaving an already lowered skill alone
    * (every captured drain was from a full level; the standard curses' rule).
    */
   // Sequence, projectile and graphic ids as captured (the cache's names in the comments).
@@ -708,16 +1066,17 @@ module.exports = function registerPriestInPerilQuest(api) {
   };
 
   /**
-   * Per monk (3484/3485/3486, and the 16271-16273 variants the world shows): spells and the
-   * share of swings that are casts, as counted in the captures (3 of 26, 5 of 20, 2 of 4).
+   * Per monk (3484/3485/3486, and the 16271-16273 variants the world shows): spells and the share of swings that are
+   * casts, as counted in the recordings (13 of 76, 11 of 64 and 7 of 11).
    */
+  const CURSES = ["weaken", "confuse", "curse"];
   const MONK_CASTERS = new Map([
-    [NpcIdentifiers.MONK_OF_ZAMORAK_4, { spells: ["weaken", "curse"], chance: 3 / 26 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_5, { spells: ["weaken", "confuse"], chance: 5 / 20 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_6, { spells: ["firebolt"], chance: 2 / 4 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_15, { spells: ["weaken", "curse"], chance: 3 / 26 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_16, { spells: ["weaken", "confuse"], chance: 5 / 20 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_17, { spells: ["firebolt"], chance: 2 / 4 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_4, { spells: CURSES, chance: 13 / 76 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_5, { spells: CURSES, chance: 11 / 64 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_6, { spells: [...CURSES, "firebolt"], chance: 7 / 11 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_15, { spells: CURSES, chance: 13 / 76 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_16, { spells: CURSES, chance: 11 / 64 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_17, { spells: [...CURSES, "firebolt"], chance: 7 / 11 }],
   ]);
   const monkSpellCache = new Map();
 
@@ -790,13 +1149,18 @@ module.exports = function registerPriestInPerilQuest(api) {
    * The open north trapdoor's Climb-down, as captured (rsprox.net #365, #4288): the
    * message and the floor animation, then the tile beside the mausoleum ladder. The
    * capture sync left this one to the quest, so Ladders would only guess from the map.
+   * On the way to the dog there is no message, and the landing is in the player's own copy.
    */
   function claimNorthTrapdoorClimb(request) {
     if (request.handled || request.objectId !== NORTH_TRAPDOOR_OPEN_ID) return;
     const location = request.object?.getLocation?.();
     if (!location || location.getX() !== NORTH_TRAPDOOR_LOCATION.x || location.getY() !== NORTH_TRAPDOOR_LOCATION.y) return;
-    request.player.sendMessage("You climb down through the trapdoor...");
-    api.emitCustomEvent("ladders:climbDown", { player: request.player, destination: NORTH_TRAPDOOR_LANDING.clone() });
+    const { player } = request;
+    const fight = facesGuardian(player);
+    if (!fight) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You climb down through the trapdoor...");
+    api.emitCustomEvent("ladders:climbDown", {
+      player, destination: NORTH_TRAPDOOR_LANDING.clone(), onArrival: fight ? () => openFight(player) : undefined,
+    });
     request.handled = true;
   }
 
@@ -826,6 +1190,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   function handleLargeDoor(request) {
     if (!LARGE_DOOR_IDS.has(request.objectId)) return;
     const { player } = request;
+    settleLeader(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_TOLD_KING_ROALD || inTemple(player)) return;
     if (stage < STAGE_STARTED) {
@@ -858,6 +1223,28 @@ module.exports = function registerPriestInPerilQuest(api) {
     ["Mysterious Voice 2", NpcIdentifiers.MONK_OF_ZAMORAK_6],
   ]);
 
+  // The chat animation live sends with each line, by speaker and words, from the public recordings listed in
+  // docs/quests/priest-in-peril/README.md. Two lines live changed between 2 and 8 November 2026 have the newer head. A
+  // line repeated in a talk none of them shows gets the same head there (inferred). `afterQuest`: the King's page,
+  // which this plugin plays once the quest is done. `lostDagger`: Drezel's return of the dagger (see returnDaggerSteps).
+  const CHATHEADS = require("../data/priest-in-peril-chatheads.json");
+
+  /**
+   * Only on the quest's own page and in the King's talk after it: Drezel, the King and the player say the same words with
+   * other heads elsewhere. The dagger's return carries its heads itself (returnDaggerSteps).
+   */
+  function animateHead(event) {
+    const { playing, step } = event;
+    if (!playing || event.expression !== undefined) return;
+    const isPlayer = typeof step.player === "string";
+    if (playing.page === PAGE) {
+      event.expression = isPlayer ? CHATHEADS.player[step.player] : CHATHEADS[step.speaker]?.[step.text];
+    } else if (playing.variant === POST_QUEST_VARIANT) {
+      const heads = CHATHEADS.afterQuest[playing.page];
+      event.expression = isPlayer ? heads?.player[step.player] : heads?.npc[step.npc];
+    }
+  }
+
   function showVoiceHeads(event) {
     if (event.npcId !== MYSTERIOUS_VOICE_NPC_ID || event.speakerId != null) return;
     const head = VOICE_HEADS.get(event.step?.speaker);
@@ -888,21 +1275,19 @@ module.exports = function registerPriestInPerilQuest(api) {
    */
   function handleMausoleumGate(request) {
     if (request.handled || request.objectId !== MAUSOLEUM_GATE_ID) return;
-    const location = request.object?.getLocation?.();
-    if (!location || location.getX() !== MAUSOLEUM_GATE_LOCATION.x || location.getY() !== MAUSOLEUM_GATE_LOCATION.y) return;
     const { player } = request;
+    const place = request.object?.getLocation?.();
+    // The fight's copy has the gate too.
+    const location = place && Fights.toSource(player, place);
+    if (!location || location.getX() !== MAUSOLEUM_GATE_LOCATION.x || location.getY() !== MAUSOLEUM_GATE_LOCATION.y) return;
     if (quest.getStage(player) >= STAGE_CELL_UNLOCKED || player.getAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE)) return;
-    if (player.getLocation().getY() < MAUSOLEUM_GATE_LOCATION.y) return;
+    if (Fights.toSource(player).getY() < MAUSOLEUM_GATE_LOCATION.y) return;
     if (held(player, GOLDEN_KEY_ITEM_ID)) {
       player.setAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, true);
       return;
     }
     playPage(player, "pre-quest-attempting-to-open-the-gate");
     request.handled = true;
-  }
-
-  function inBank(player, itemId) {
-    return (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(itemId));
   }
 
   /** Doors swings the unlocked gate open, walks the player across and shuts it (PASS_THROUGH_GATES). */
@@ -917,6 +1302,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   function unlockCellGate(player) {
     player.getInventory().deleteNumber(IRON_KEY_ITEM_ID, 1);
     quest.setStage(player, STAGE_CELL_UNLOCKED);
+    showLeader(player);
     Sounds.sendSound(player, new Sound(CELL_UNLOCK_SOUND_ID, 1, 0, 0));
     playPage(player, UNLOCK_VARIANT);
   }
@@ -934,8 +1320,10 @@ module.exports = function registerPriestInPerilQuest(api) {
       passCellGate(player, object);
     } else if (stage >= STAGE_MET_DREZEL && held(player, IRON_KEY_ITEM_ID)) {
       unlockCellGate(player);
-    } else if (stage >= STAGE_TOLD_KING_ROALD) {
+    } else if (stage >= STAGE_MET_DREZEL) {
       playPage(player, cellDrezelVariant(stage, player));
+    } else if (stage >= STAGE_TOLD_KING_ROALD) {
+      playMeeting(player);
     } else {
       playPage(player, "pre-quest-attempting-to-open-the-gate");
     }
@@ -952,6 +1340,8 @@ module.exports = function registerPriestInPerilQuest(api) {
       return true;
     }
     if (itemId === GOLDEN_KEY_ITEM_ID && stage >= STAGE_MET_DREZEL && stage < STAGE_CELL_UNLOCKED) {
+      player.setAttribute(TRIED_GOLDEN_KEY_ATTRIBUTE, true);
+      sendQuestVarbits(player);
       playPage(player, "saving-drezel-and-the-world-using-the-golden-key-on-the-lock");
       return true;
     }
@@ -967,19 +1357,12 @@ module.exports = function registerPriestInPerilQuest(api) {
     return true;
   }
 
+  /** The water is poured two ticks after the last step, or at once by a player standing there. */
   function useItemOnCoffin(player, itemId) {
     const stage = quest.getStage(player);
     if (itemId === BLESSED_WATER_ITEM_ID) {
       if (stage !== STAGE_CELL_UNLOCKED) return false;
-      player.getInventory().deleteNumber(BLESSED_WATER_ITEM_ID, 1);
-      player.getInventory().adds(BUCKET_ITEM_ID, 1);
-      quest.setStage(player, STAGE_VAMPYRE_SEALED);
-      player.performAnimation(new Animation(COFFIN_POUR_SEQ_ID));
-      for (const tile of COFFIN_SPELL_TILES) {
-        player.getPacketSender().sendGlobalGraphic(Graphic.delayed(COFFIN_SPELL_GFX_ID, COFFIN_SPELL_GFX_DELAY), tile);
-      }
-      Sounds.sendSound(player, new Sound(COFFIN_POUR_SOUND_ID, 1, COFFIN_POUR_SOUND_DELAY, 0));
-      playPage(player, "talking-to-drezel-with-the-iron-key-pouring-blessed-water-on-the-coffin");
+      afterArrival(api.core, player, () => pourBlessedWater(player));
       return true;
     }
     if (stage >= STAGE_VAMPYRE_SEALED) return false;
@@ -992,6 +1375,19 @@ module.exports = function registerPriestInPerilQuest(api) {
       return true;
     }
     return false;
+  }
+
+  function pourBlessedWater(player) {
+    if (quest.getStage(player) !== STAGE_CELL_UNLOCKED || !held(player, BLESSED_WATER_ITEM_ID)) return;
+    player.getInventory().deleteNumber(BLESSED_WATER_ITEM_ID, 1);
+    player.getInventory().adds(BUCKET_ITEM_ID, 1);
+    quest.setStage(player, STAGE_VAMPYRE_SEALED);
+    player.performAnimation(new Animation(COFFIN_POUR_SEQ_ID));
+    for (const tile of COFFIN_SPELL_TILES) {
+      player.getPacketSender().sendGlobalGraphic(Graphic.delayed(COFFIN_SPELL_GFX_ID, COFFIN_SPELL_GFX_DELAY), tile);
+    }
+    Sounds.sendSound(player, new Sound(COFFIN_POUR_SOUND_ID, 1, COFFIN_POUR_SOUND_DELAY, 0));
+    playPage(player, "talking-to-drezel-with-the-iron-key-pouring-blessed-water-on-the-coffin");
   }
 
   function inspectWell(event) {
@@ -1017,8 +1413,23 @@ module.exports = function registerPriestInPerilQuest(api) {
     return true;
   }
 
-  function monumentFor(objectId) {
-    return MONUMENTS.find((monument) => monument.id === objectId) ?? null;
+  /**
+   * The monument with this player's iron key. Recordings have it north-west (b63de824 tick 1180), east (ff298b27
+   * tick 18415, cd06b7e1 tick 1107), south-east (fe1eb0e6 tick 1130), south (fa1a85db tick 20800, 6128eda8 tick 1390)
+   * and west (e17eda3c tick 8508), and it stays put for the player.
+   * When live draws it is not known; ours does the first time a monument is used in the quest.
+   */
+  function keyPlace(player) {
+    const saved = player.getAttribute(KEY_PLACE_ATTRIBUTE);
+    if (Number.isInteger(saved) && saved >= 0 && saved < MONUMENTS.length) return saved;
+    const place = Math.floor(Math.random() * MONUMENTS.length);
+    player.setAttribute(KEY_PLACE_ATTRIBUTE, place);
+    return place;
+  }
+
+  function monumentFor(player, objectId) {
+    const place = MONUMENT_OBJECT_IDS.indexOf(objectId) - keyPlace(player);
+    return MONUMENTS[(place + MONUMENTS.length) % MONUMENTS.length];
   }
 
   /** The monuments hold their items until the blessed water seals the coffin. */
@@ -1026,28 +1437,28 @@ module.exports = function registerPriestInPerilQuest(api) {
     return quest.getStage(player) < STAGE_VAMPYRE_SEALED;
   }
 
+  /** Study acts a tick after the arrival when the player has just walked up, as every use of a monument does. */
   function studyMonument(event) {
-    const monument = monumentFor(event.objectId);
-    if (!monument) return false;
-    const { player } = event;
-    if (quest.isStarted(player) && monumentsGuarded(player)) {
-      showMonumentWindow(player, monument);
-    } else {
-      showStatement(player, "A monument dedicated to the fallen.");
-    }
+    if (!MONUMENT_OBJECT_IDS.includes(event.objectId)) return false;
+    const { player, objectId } = event;
+    afterArrival(api.core, player, () => {
+      if (quest.isStarted(player) && monumentsGuarded(player)) showMonumentWindow(player, monumentFor(player, objectId));
+      else showStatement(player, "A monument dedicated to the fallen.");
+    });
     return true;
   }
 
   function takeFromMonument(event) {
-    const monument = monumentFor(event.objectId);
-    if (!monument) return false;
-    const { player } = event;
-    if (!quest.isStarted(player) || !monumentsGuarded(player)) {
-      showStatement(player, "It would be wrong to dishonour this monument.");
-      return true;
-    }
-    player.sendMessage(`You try to take the ${monument.name} from the monument but a holy power stops you!`);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
+    if (!MONUMENT_OBJECT_IDS.includes(event.objectId)) return false;
+    const { player, objectId } = event;
+    afterArrival(api.core, player, () => {
+      if (!quest.isStarted(player) || !monumentsGuarded(player)) {
+        showStatement(player, "It would be wrong to dishonour this monument.");
+        return;
+      }
+      player.sendMessage(`You try to take the ${monumentFor(player, objectId).name} from the monument but a holy power stops you!`);
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
+    });
     return true;
   }
 
@@ -1056,18 +1467,29 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   function useItemOnMonument(player, objectId, itemId) {
-    const monument = monumentFor(objectId);
-    if (!monument || !quest.isStarted(player) || !monumentsGuarded(player)) return false;
+    if (!MONUMENT_OBJECT_IDS.includes(objectId) || !quest.isStarted(player) || !monumentsGuarded(player)) return false;
+    afterArrival(api.core, player, () => {
+      // The coffin may be sealed, or the item gone, since the click.
+      if (!monumentsGuarded(player) || !held(player, itemId)) return;
+      if (!swapAtMonument(player, monumentFor(player, objectId), itemId)) player.sendMessage("Nothing interesting happens.");
+    });
+    return true;
+  }
+
+  /** False when the monument has no use for the item. */
+  function swapAtMonument(player, monument, itemId) {
     const inventory = player.getInventory();
     if (monument.key) {
       if (itemId === GOLDEN_KEY_ITEM_ID) {
-        if (held(player, IRON_KEY_ITEM_ID) || inBank(player, IRON_KEY_ITEM_ID)) {
+        if (api.core.Bank.owns(player, IRON_KEY_ITEM_ID)) {
           showStatement(player, "You have already swapped the golden key for the iron key.");
           return true;
         }
         inventory.deleteNumber(GOLDEN_KEY_ITEM_ID, 1);
         inventory.adds(IRON_KEY_ITEM_ID, 1);
-        showSwap(player, GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID, "You swap your Golden key for the iron key.");
+        player.performAnimation(new Animation(KEY_SWAP_SEQ_ID));
+        Sounds.sendSound(player, new Sound(KEY_SWAP_SOUND_ID, 1, 0, 0));
+        showSwap(player, GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID, "You swap the golden key for the iron key.");
         return true;
       }
       if (itemId === IRON_KEY_ITEM_ID) {
@@ -1076,7 +1498,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       }
       return false;
     }
-    const bit = 1 << MONUMENTS.indexOf(monument);
+    const { bit } = monument;
     if (itemId === monument.golden) {
       sayAsPlayer(player, `You know... I think I'd rather keep the valuable solid gold ${monument.name}.`);
       return true;
@@ -1111,32 +1533,51 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /**
+   * An attack that actually uses Magic. A staff's remembered autocast and a hand cast both
+   * count; a default spell kept after equipping another weapon is only remembered, not cast
+   * (Autocasting.isActive), so a bow or melee weapon still reaches the guardian.
+   */
+  function isMagicAttack(player, method) {
+    if (typeof method?.type === "function") return method.type() === CombatType.MAGIC;
+    const combat = player.getCombat();
+    if (typeof combat.getCastSpell === "function" || typeof combat.getAutocastSpell === "function") {
+      return combat.getCastSpell?.() != null
+        || (combat.getAutocastSpell?.() != null && api.core.Autocasting.isActive(player));
+    }
+    return Boolean(combat.getSelectedSpell?.());
+  }
+
+  /**
    * The temple guardian before the quest, and against spells (Transcript:Priest in Peril):
    * "You have no reason to do that!" and "Your spells do not seem to affect it."
    */
   class GuardianRoomArea extends api.core.Area {
     getName() { return "Paterdomus mausoleum"; }
-    canAttack(attacker, target) {
-      if (!attacker?.isPlayer?.() || !TEMPLE_GUARDIAN_NPC_IDS.has(target?.getId?.())) return null;
-      const player = attacker.getAsPlayer();
-      if (!quest.isStarted(player)) {
-        player.sendMessage("You have no reason to do that!");
-        return false;
-      }
-      if (player.getCombat().getSelectedSpell()) {
-        player.sendMessage("Your spells do not seem to affect it.");
-        return false;
-      }
-      return null;
+    canAttack(attacker, target, method) { return guardianAttack(attacker, target, method); }
+  }
+
+  function guardianAttack(attacker, target, method) {
+    if (!attacker?.isPlayer?.() || !TEMPLE_GUARDIAN_NPC_IDS.has(target?.getId?.())) return null;
+    const player = attacker.getAsPlayer();
+    if (!quest.isStarted(player)) {
+      player.sendMessage("You have no reason to do that!");
+      return false;
     }
+    if (isMagicAttack(player, method)) {
+      player.sendMessage("Your spells do not seem to affect it.");
+      return false;
+    }
+    return null;
   }
 
   function handleLogin({ player }) {
     refreshQuestList(player);
+    sendQuestVarbits(player);
+    settleLeader(player);
   }
 
   quest = registerQuest(api, {
-    key: "priest_in_peril",
+    key: QUEST_KEY,
     name: "Priest in Peril",
     varpId: VARP_PRIEST_IN_PERIL,
     startedValue: STAGE_STARTED,
@@ -1144,34 +1585,59 @@ module.exports = function registerPriestInPerilQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: 1406, label: "Prayer" }],
     rewardItemId: ItemIdentifiers.WOLFBANE,
-    rewardItemLabel: "Wolfbane dagger",
-    otherRewards: ["Access to Morytania"],
+    // The scroll as sent on rsprox.com fe1eb0e6 tick 2174.
+    rewardText: ["1 Quest Point", "Access to Morytania", "1,406 Prayer XP", "The Wolfbane Dagger"],
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
+    journalAsSent: true, // JOURNAL has live's own colour tags
     onReward: grantReward,
     varpValue: wireValue,
   });
 
+  api.persistAttribute(TRIED_GOLDEN_KEY_ATTRIBUTE, false);
+  api.persistAttribute(RETURNED_TO_VOICES_ATTRIBUTE, false);
+  api.persistAttribute(DAGGER_OFFERED_ATTRIBUTE, false);
   api.persistAttribute(DOOR_ANSWERED_ATTRIBUTE, false);
   api.persistAttribute(ESSENCE_HANDED_ATTRIBUTE, 0);
   api.persistAttribute(BLESSINGS_ATTRIBUTE, 0);
   api.persistAttribute(SOUVENIRS_ATTRIBUTE, 0);
+  api.persistAttribute(KEY_PLACE_ATTRIBUTE, -1);
   api.persistAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, false);
   api.persistAttribute(AWAITING_BLESSING_ATTRIBUTE, false);
+  api.persistAttribute(KING_WARNED_ATTRIBUTE, false);
+  api.persistAttribute(LEADER_DEAD_ATTRIBUTE, false);
 
+  ignoreInputWhenDue(api);
   api.registerArea(new GuardianRoomArea([GUARDIAN_ROOM]));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:action", showRecordedBox); // before the essence is taken
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", setVarbitOnLine);
   api.onCustomEvent("npc-dialogue:line", fillEssenceLine);
+  api.onCustomEvent("npc-dialogue:line", speakHandIn);
+  api.onCustomEvent("npc-dialogue:menu", nameHelpOption);
+  api.onCustomEvent("interface:close", closeScroll);
+  api.onCustomEvent("interface:closed", scrollClosed);
+  api.onCustomEvent("quest:completed-scroll-closed", resumeAfterScroll);
+  api.onItemOnNpc(useEssenceOnDrezel);
   api.onCustomEvent("door:toggle", handleLargeDoor);
   api.onCustomEvent("door:toggle", handleMausoleumGate);
   api.onCustomEvent("npc-dialogue:line", agreeToKillDog);
+  api.onCustomEvent("npc-dialogue:line", speakNewerLines);
+  api.onCustomEvent("npc-dialogue:line", advanceOnLine);
   api.onCustomEvent("npc-dialogue:line", showVoiceHeads);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
+  api.onCustomEvent("ladders:climb", claimFightLadder);
   api.onCustomEvent("ladders:climb", claimNorthTrapdoorClimb);
   api.onNpcDeath(handleGuardianDeath);
   api.onNpcDeath(handleHoodedMonkDeath);
   api.registerNpcCombatMethodProvider([...MONK_CASTERS.keys()], MonkOfZamorakCombat, { singleton: false });
+  api.onNpcInteraction(talkToMeetDrezel);
   api.onNpcInteraction(talkToUnlockedDrezel);
   api.onNpcInteraction(talkToPaidMausoleumDrezel);
   api.onNpcInteraction(talkToUnblessedDrezel);

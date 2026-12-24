@@ -398,8 +398,9 @@ module.exports = function registerWantedQuest(api) {
     return hasItem(player, SOLUSS_HAT_ITEM_ID);
   }
 
+  /** In any bank tab, not carried. */
   function bankHasHat(player) {
-    return Number(player.getBank?.()?.getAmount?.(SOLUSS_HAT_ITEM_ID) ?? 0) > 0;
+    return !hasHat(player) && api.core.Bank.owns(player, SOLUSS_HAT_ITEM_ID);
   }
 
   function wearsInitiateArmour(player) {
@@ -818,11 +819,11 @@ module.exports = function registerWantedQuest(api) {
     return playClaimedVariant(player, npcId, daquariusVariantKey(player));
   }
 
-  function talkToMage({ player, npcId }) {
+  function talkToMage({ player, npcId, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_FUR || stage > STAGE_MAGE_DEAL) return false;
     if (npcId !== WILDERNESS_MAGE_NPC_ID) return false;
-    return startTranscript(api, player, npcId, "Mage of Zamorak", "standard-dialogue-wilderness");
+    return startTranscript(api, player, npcId, "Mage of Zamorak", "standard-dialogue-wilderness", undefined, npc);
   }
 
   function mageDealMenu([menu]) {
@@ -885,7 +886,7 @@ module.exports = function registerWantedQuest(api) {
       if (stepId === "ANzKYK") return false; // only routed here after asking Tiffy
       if (stepId === "w_d7ap") return wearsInitiateArmour(player);
       if (stepId === "OUdNKz") return hasHat(player);
-      if (stepId === "T0nCk0") return !hasHat(player) && bankHasHat(player);
+      if (stepId === "T0nCk0") return bankHasHat(player);
       if (stepId === "bv_oxV") return !hasHat(player) && !bankHasHat(player);
       return null;
     }
@@ -944,8 +945,8 @@ module.exports = function registerWantedQuest(api) {
   function grantCommorbFromTiffy(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_MISSION || quest.isComplete(player) || hasItem(player, COMMORB_ITEM_ID)) return true;
-    // The transcript checks for space when Buy One is picked (Pih8D4), but worn gear taken off since can fill the
-    // slot; paying first would then lose the coins. The caller refuses with Tiffy's line from that check.
+    // The transcript checks for space when Buy One is picked (Pih8D4); should the bag fill after that, paying first
+    // would lose the coins. The caller refuses with Tiffy's line from that check. (Taking off worn gear closes the chat.)
     if (!roomForCommorb(player, stage === STAGE_MISSION ? orbPathByPlayer.get(player) : null)) return false;
     if (stage === STAGE_MISSION) {
       const path = orbPathByPlayer.get(player);

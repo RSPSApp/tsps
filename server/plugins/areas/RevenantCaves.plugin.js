@@ -10,7 +10,7 @@
  *   the entrances.
  * - The Revenant cave teleport scroll: "Teleport" to an entrance (its sub-options, or the one
  *   chosen with "Config" on a left-click).
- * - Singles-plus indicator (varbit 5961) while inside.
+ * - Singles-plus combat inside (docs/single-combat.md).
  * - The caves are Wilderness: an actor holds one area, so the caves' area runs the Wilderness
  *   plugin's own rules ("wilderness:rules") first - PvP attacks, the overlay, teleport limits.
  */
@@ -27,7 +27,6 @@ const MAX_FEE = 2_147_483_647;
 const FEE_CONFIG = "RevenantCaves:entryFee";
 
 const BUSY_VARBIT = 12393;
-const SINGLES_PLUS_VARBIT = 5961;
 const SCROLL_LOCATION_VARBIT = 20096;
 const CREVICE_WARNING_VARBIT = 6506;
 
@@ -85,6 +84,7 @@ function inCaves(location) {
   return !!location && CAVES.inside(location);
 }
 
+/** Not for a player who dies first: they stay where they fell. */
 function later(player, ticks, action) {
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -93,7 +93,7 @@ function later(player, ticks, action) {
 
     execute() {
       this.stop();
-      if (player.isRegistered?.() !== false) action();
+      if (player.isRegistered?.() !== false && player.isDyingReturn?.() !== true) action();
     }
   })());
 }
@@ -108,9 +108,12 @@ function itemBox(player, itemId, text, then) {
 // ------------------------------------------------------------------ the entry fee
 
 /** The configured entry fee in coins: 100,000 as in OSRS, 0 for free entry, at most a coin stack. */
-function entryFee() {
-  const fee = Number(api?.getPluginConfig(FEE_CONFIG, FEE));
-  return Number.isSafeInteger(fee) && fee >= 0 ? Math.min(fee, MAX_FEE) : FEE;
+function entryFee(player) {
+  const configured = Number(api?.getPluginConfig(FEE_CONFIG, FEE));
+  // `revenant-caves:fee` { player, fee }: content may waive or change it (a league's Wilderness).
+  const request = { player, fee: Number.isSafeInteger(configured) && configured >= 0 ? Math.min(configured, MAX_FEE) : FEE };
+  api?.emitCustomEvent("revenant-caves:fee", request);
+  return request.fee;
 }
 
 function feePaid(player) {
@@ -122,7 +125,7 @@ function feePaid(player) {
  * other two are ours (docs/revenant-caves.md).
  */
 function payFee(player) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   const inventory = player.getInventory();
   const bank = player.getBank(core.Bank.getTabForItem(player, COINS));
   const carried = Math.min(inventory.getAmount(COINS), fee);
@@ -151,7 +154,7 @@ function enterCaves(player, entrance) {
  * without a fee lets everyone straight in.
  */
 function feeThenEnter(player, entrance) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   if (fee === 0) {
     enterCaves(player, entrance);
     return;
@@ -336,24 +339,76 @@ function configOption({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/** How long what a death to no player leaves lies there (Wiki: "up to 60 minutes"). */
+const DEATH_DROP_TICKS = 6000;
+/** Who is dying a death that counts as PvP even if no player is credited with it. */
+const pvpDeaths = new WeakSet();
+
+/**
+ * `player:death-began`: dying in the caves without a player's damage "will be considered a player-versus-player death and
+ * follows its death mechanics accordingly" (Wiki, Revenant Caves, revision 15397220; Items Kept on Death, revision
+ * 15433911: "anywhere within the Revenant Caves"). Settled here, as the respawn comes some ticks later.
+ */
+function deathBegan({ player }) {
+  pvpDeaths.delete(player);
+  if (deathHereCountsAsPvp(player)) pvpDeaths.add(player);
+}
+
+/**
+ * Whether a death to no player where `player` stands counts as PvP. `revenant-caves:counts-as-pvp` { player, pvp }: another
+ * plugin may answer no, and the death makes a grave (a league's does).
+ */
+function deathHereCountsAsPvp(player) {
+  if (!inCaves(player.getLocation())) return false;
+  const request = { player, pvp: true };
+  api?.emitCustomEvent("revenant-caves:counts-as-pvp", request);
+  return request.pvp === true;
+}
+
+/** `items-kept-on-death:place` { player, pvp }: the Items Kept on Death screen, opened in the caves. */
+function previewDeath(query) {
+  if (deathHereCountsAsPvp(query.player)) query.pvp = true;
+}
+
+function deathOver({ player }) {
+  pvpDeaths.delete(player);
+}
+
+/** `player-death:counts-as-pvp` { player, pvp } (PlayerDeathTask.costsAsPvp): asked of a death to no player. */
+function countsAsPvp(query) {
+  if (pvpDeaths.has(query.player)) query.pvp = true;
+}
+
+/** `player-death:drop-options`: what a death to no player leaves. A player's kill has the usual times. */
+function deathDropOptions({ player, killer, options }) {
+  if (!killer && pvpDeaths.has(player)) options.despawnDelay ??= DEATH_DROP_TICKS;
+}
+
+/** Whether a player's kill is a PvP death; one long after their last fight is not (`wilderness:pvp-death`). */
+function killedByPlayer(player, killer) {
+  const query = { player, pvp: killer?.isPlayer?.() === true };
+  if (query.pvp) api?.emitCustomEvent("wilderness:pvp-death", query);
+  return query.pvp;
+}
+
 /**
  * Dying in the caves, or to another player anywhere in the Wilderness, loses the fee; another
  * player who killed them gets it as loot (Wiki). Runs before the respawn, so the player is still
  * where they died. A world without a fee has none to lose.
  */
 function onDeath({ player, killer }) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   if (fee === 0 || !feePaid(player)) return;
   const location = player.getLocation();
-  const byPlayer = !!killer?.isPlayer?.();
+  const byPlayer = killedByPlayer(player, killer);
   const inside = inCaves(location);
   if (!inside && !(byPlayer && Wilderness.isIn(player))) return;
   player.setAttribute(FEE_PAID_ATTRIBUTE, false);
   if (!byPlayer) return;
   if (inside) player.sendMessage("You died to another player in the Revenant Cave, you've lost your entry fee.");
-  // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
-  const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer?.() ?? killer);
-  core.ItemOnGroundManager.registerLocation(owner, new core.Item(COINS, fee), location.clone());
+  // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.dropLoot).
+  if (!core.PlayerDeathTask.allowsLoot(player, killer, COINS)) return;
+  core.PlayerDeathTask.dropLoot({ player, killer: killer.getAsPlayer?.() ?? killer, location }, new core.Item(COINS, fee));
 }
 
 function sendStateOnLogin({ player }) {
@@ -380,12 +435,14 @@ function createCavesArea() {
 
     postEnter(mobile) {
       rules()?.postEnter(mobile);
-      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 1);
     }
 
     postLeave(mobile, logout) {
       rules()?.postLeave(mobile, logout);
-      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 0);
+    }
+
+    isSinglesPlus() {
+      return true;
     }
 
     canAttack(attacker, target, method) {
@@ -444,6 +501,12 @@ module.exports = {
     pluginApi.onInterfaceActionClick(creviceWarning);
     pluginApi.onCustomEvent("interface:closed", warningClosed);
     pluginApi.onPlayerDeath(onDeath);
+    pluginApi.onCustomEvent("player:death-began", deathBegan);
+    pluginApi.onCustomEvent("player:died", deathOver);
+    pluginApi.onCustomEvent("player:death-failed", deathOver);
+    pluginApi.onCustomEvent("player-death:counts-as-pvp", countsAsPvp);
+    pluginApi.onCustomEvent("items-kept-on-death:place", previewDeath);
+    pluginApi.onCustomEvent("player-death:drop-options", deathDropOptions);
     pluginApi.onPlayerLogin(sendStateOnLogin);
     pluginApi.registerArea(createCavesArea());
   },

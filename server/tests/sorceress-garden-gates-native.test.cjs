@@ -117,25 +117,26 @@ test('Player-key task cancellation unlocks without crossing and a later native O
   assert.deepEqual(busy(f).map(([, value]) => value), [1, 0, 1, 0]);
 });
 
-test('pending logout safely clears the gate before later turns can move the player', async (t) => {
+test('a logout mid-entry lands the player and clears the gate before later turns can move them', async (t) => {
   const entry = ENTRIES[0];
   const f = actor(t, entry);
   await open(f, entry);
   tick(f);
   // World removal uses Player.onLogout; bot-skip-persistence prevents this unit test writing a save.
   f.player.onLogout();
-  // Existing Quests logout hooks cancel Player-key tasks before Agility.completeNow runs.
-  // No capture establishes a different mid-entry logout outcome; preserve safe cancellation.
-  assert.deepEqual(position(f), entry.from);
+  // Since #6574 (15c3dc613d) a logout mid-obstacle lands the player: ObstacleRunner.stop fast-forwards while
+  // Player.isLoggingOut, even when another logout hook cancels the task first, so nobody is saved mid-entry.
+  assert.deepEqual(position(f), entry.to);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(f.player.getAttribute('agility.obstacle'), null);
   assert.equal(h.core.TaskManager.hasActiveTask(f.player), false);
   assert.equal(busy(f)[0][1], 1);
   assert.ok(busy(f).length >= 2);
   assert.ok(busy(f).slice(1).every(([, value]) => value === 0), 'later logout hooks may repeat the clear, never relock');
+  const placed = f.placements.length;
   tick(f);
-  assert.deepEqual(position(f), entry.from);
-  assert.deepEqual(f.placements, []);
+  assert.deepEqual(position(f), entry.to, 'later turns leave the landed player where they are');
+  assert.equal(f.placements.length, placed, 'no later placement');
 });
 function actor(t, entry, { at = entry.from, level = entry.level, base = level } = {}) {
   const f = h.actor(t, { at, done: [], stage: 0 });

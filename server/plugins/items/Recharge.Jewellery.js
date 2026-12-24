@@ -3,6 +3,8 @@ const QuestRuntime = require("../quests/QuestRuntime");
 
 const RUNE_CHARGES = 6;
 const GUILD_CHARGES = 4;
+/** Wiki, Amulet of glory: the Fountain of Uhld asks for this quest in place of the jewellery's own. */
+const UHLD_QUEST = "Dragon Slayer II";
 const WEALTH_CHARGES = 5;
 const ARDOUGNE_HARD_TASK = "recharge-some-jewellery-at-the-totem-in-the-lege";
 const rechargeTables = new WeakMap();
@@ -50,6 +52,7 @@ function chargingSite(core, event) {
   const name = definition?.getName();
   if (name === "Fountain of Rune") return "rune";
   if (name === "Fountain of Heroes") return "heroes";
+  if (name === "Fountain of Uhld") return "uhld";
   // Totem Pole is shared by unrelated scenery; only the Legends' Guild variants charge.
   const ids = core.ObjectIdentifiers;
   if ([ids.TOTEM_POLE_5, ids.TOTEM_POLE_7].includes(definition?.id)) return "totem";
@@ -62,8 +65,8 @@ function rechargeableEntry(core, table, item, site) {
   const noted = definition.isNoted();
   const entry = table.get(noted ? definition.unNote() : item.getId());
   if (!entry) return null;
-  // Only skills necklaces and combat bracelets can be charged as banknotes at Rune.
-  if (noted && (site !== "rune" || !entry.piece.recharge.totem)) return null;
+  // Only skills necklaces and combat bracelets can be charged as banknotes, at Rune and Uhld.
+  if (noted && ((site !== "rune" && site !== "uhld") || !entry.piece.recharge.totem)) return null;
   return { ...entry, noted };
 }
 
@@ -98,6 +101,7 @@ function rechargeAtFountain(api, event) {
   if (!used) return;
   const fits = (piece) => {
     if (piece.recharge.wealth) return site === "rune";
+    if (site === "uhld") return (piece.recharge.heroes === true || piece.recharge.totem === true) && questComplete(player, UHLD_QUEST);
     if (!questComplete(player, piece.recharge.quest)) return false;
     if (site === "rune") return true;
     return site === "totem" ? piece.recharge.totem === true : piece.recharge.heroes === true;
@@ -142,7 +146,7 @@ function rechargeAtFountain(api, event) {
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
   if (recharged) api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_HARD_TASK });
   // `jewellery:recharged` { player, site, piece }: once per kind of piece charged ("Charge an Amulet of Glory at
-  // the Fountain of Heroes"); site is "heroes", "totem" or "rune", piece the jewellery table's key ("glory").
+  // the Fountain of Heroes"); site is "heroes", "totem", "uhld" or "rune", piece the jewellery table's key ("glory").
   for (const piece of pieces) api.emitCustomEvent("jewellery:recharged", { player, site, piece });
   if (site === "totem") {
     totemBox(core, player, last);

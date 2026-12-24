@@ -339,7 +339,7 @@ export interface EditModeHost {
     search(kind: EditModeSearchKind, query: string): Promise<EditModeSearchResult[]>;
     describeDefinition?(kind: EditModeSearchKind, id: number): EditModeDefinitionSummary | undefined;
     /** Saved npc-spawns-custom.json records, converted to editor edits. */
-    loadPersistedNpcSpawnEdits?(): Promise<EditModeEdit[]>;
+    loadPersistedNpcSpawnEdits?(): Promise<{ edits: EditModeEdit[]; contents: string } | undefined>;
     /** Cache-backed overlay colours and textures for the terrain palette. */
     isWaterOverlay?(id: number): boolean;
     getOverlaySwatches?(): readonly EditModeOverlaySwatch[];
@@ -391,6 +391,7 @@ export interface EditModeHost {
     /** Moves the camera over a world tile, for navigating while flying. */
     jumpCameraToTile(tile: EditModeTile): void;
     /** Serializes the map square under the camera for data/regions/{regionId}.pack. */
+    getLoadedObjectSpawns?(): ObjectSpawn[] | undefined;
     getLoadedMapData?(id: number): { terrainData: Uint8Array; objectData?: Uint8Array } | undefined;
     markMapEditsSaved?(packs: readonly EditModeRegionPack[], spawns?: ObjectSpawn[]): void;
     exportObjectSpawns?(edits: readonly EditModeEdit[], saveToJson: boolean): ObjectSpawn[] | undefined;

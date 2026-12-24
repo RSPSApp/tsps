@@ -24,43 +24,29 @@ export class NPCOptionPacketListener {
         ` npcId=${npc?.getId?.() ?? "-"} npcHp=${npc?.getHitpoints?.() ?? "-"}` +
         ` busy=${player?.busy?.()} hp=${player?.getHitpoints?.()}`
       );
-    if (!player || player.getHitpoints?.() <= 0 || player.busy?.() || clickType < 1 || clickType > 5) {
-      trace("DROPPED: busy/hp/clickType");
-      return;
-    }
+    if (!player || clickType < 1 || clickType > 5) { trace("DROPPED: clickType"); return; }
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
-    if (!npc) { trace("DROPPED: npc slot empty"); return; }
-    const npcOwner = npc.getOwner?.();
-    if (npcOwner && npcOwner !== player) { trace("DROPPED: foreign owner", npc); return; }
-    const playerBoat = BoatManager.getBoatAboard(player);
+    const dropped = NPCOptionPacketListener.clickDropReason(player, npc);
+    if (dropped) { trace(`DROPPED: ${dropped}`, npc); return; }
     const npcBoat = BoatManager.getBoatAboard(npc);
-    if (npcBoat && npcBoat !== playerBoat) {
-      // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
-      // shore, without boarding: "I can't reach that!" further away (rsprox). A ship the player
-      // can't see (another player's quest ship) can't be reached at all.
-      if (!npcBoat.static || !BoatManager.canSeeBoat(player, npcBoat)) { trace("DROPPED: other boat", npc); return; }
+    if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
       NPCOptionPacketListener.operateAcross(player, npc, index, clickType);
       return;
     }
-    const npcArea = npc.getPrivateArea?.() ?? null;
-    if (npcArea && npcArea !== player.getPrivateArea?.()) { trace("DROPPED: private area", npc); return; }
-    // Aboard, the client sees main-world NPCs at their root position while the player stands
-    // in a deck scene; range must be measured root-to-root.
     const playerRoot = BoatManager.rootLocation(player);
     const npcRoot = BoatManager.rootLocation(npc);
-    if (!CrossFloor.visible(playerRoot, npcRoot, 24)) { trace("DROPPED: >24 tiles", npc); return; }
 
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (NpcDefinition.isCombatOption(option)) {
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
       if (!definition?.isAttackable() || npc.getHitpoints?.() <= 0) {
         trace("DROPPED: not attackable / hp<=0", npc);
         return;
       }
       trace("ACCEPTED attack", npc);
       if (PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false })) return;
-      if (player.getCombat?.().getAutocastSpell?.() != null) player.getCombat().setCastSpell(null);
+      player.getCombat().setCastSpell?.(null); // a cast still waiting for the cooldown: this click replaces it
       player.getCombat().attack(npc);
       return;
     }
@@ -70,15 +56,18 @@ export class NPCOptionPacketListener {
     const routeEvent = {
       player, npc, definition, npcId: npc.getContentId(player), npcIndex: index, clickType,
       location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: npc.getLocation().getZ() },
-      handled: false, range: 1, ignoreProjectileClip: false,
+      handled: false, range: 1, ignoreProjectileClip: false, reachDiagonal: false,
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the option, as clickDropReason refuses the click itself.
+      if (player.busy()) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
       const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-      if (NpcDefinition.isCombatOption(option)) return;
+      if (NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
 
       NPCOptionPacketListener.operate(player, npc, index, clickType, definition, option);
 
@@ -89,13 +78,40 @@ export class NPCOptionPacketListener {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true);
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, undefined,
+    routeEvent.reachDiagonal === true);
+  }
+
+  /**
+   * Why a click on this NPC is dropped before anything is done with it, or null when it gets to the
+   * NPC: an option on it, or an item or a spell used on it. Only a click that gets to the NPC makes
+   * it the one the player last interacted with (Player.getLastInteractedNpc), reached or not.
+   */
+  public static clickDropReason(player: any, npc: any): string | null {
+    if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
+    if (!npc) return "npc slot empty";
+    const npcOwner = npc.getOwner?.();
+    if (npcOwner && npcOwner !== player) return "foreign owner";
+    if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
+    const npcBoat = BoatManager.getBoatAboard(npc);
+    if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
+      // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
+      // shore, without boarding: "I can't reach that!" further away (rsprox). A ship the player
+      // can't see (another player's quest ship) can't be reached at all.
+      return npcBoat.static && BoatManager.canSeeBoat(player, npcBoat) ? null : "other boat";
+    }
+    const npcArea = npc.getPrivateArea?.() ?? null;
+    if (npcArea && npcArea !== player.getPrivateArea?.()) return "private area";
+    // Aboard, the client sees main-world NPCs at their root position while the player stands
+    // in a deck scene; range must be measured root-to-root.
+    if (!CrossFloor.visible(BoatManager.rootLocation(player), BoatManager.rootLocation(npc), 24)) return ">24 tiles";
+    return null;
   }
 
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option)) return;
+    if (!option || NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
     if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
       player.sendMessage("I can't reach that!");
       return;
@@ -183,7 +199,10 @@ export class NPCOptionPacketListener {
     // Only a CombatSpell may enter Combat.castSpellOn: an effect spell has no hits/maximumHit, so
     // the combat method would throw on it. Utility spells stay on the scripted route, which also
     // rejects them when no plugin takes the cast.
-    const allowed = !!combatSpell && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
+    // A plugin whose scene answers a combat spell on an attackable NPC sets `scripted`, and its spell-on-NPC hook gets the cast.
+    const route = { player, npc, spell, spellId, scripted: false };
+    if (combatSpell && areaPermission !== false) PluginManager.emitCustomEvent("magic:npc-spell-route", route);
+    const allowed = !!combatSpell && !route.scripted && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
     if (!allowed) {
       if (BoatManager.rootLocation(player).getZ() !== BoatManager.rootLocation(npc).getZ()) return false;
       player.getMovementQueue().reset();
@@ -221,7 +240,11 @@ export class NPCOptionPacketListener {
       if (approached) return false;
       player.getMovementQueue().walkToEntity(
         npc,
-        () => NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true),
+        () => {
+          // As for an option: a trade, a teleport or a death on the way ends the cast.
+          if (player.busy()) return;
+          NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true);
+        },
         10,
         !needsLineOfSight,
         false,

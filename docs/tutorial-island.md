@@ -14,6 +14,7 @@ The plugin is on in the shipped `world.json`, as in OSRS: every new account star
 Progress is the OSRS `tutorial` varp (281) itself, saved as the attribute `tutorial-island:progress`:
 - **Values:** 1 on the past-experience screen, 2 at the Gielinor Guide, 30 once the Survival Expert has handed over the net, … 680 before the Home Teleport, 1000 when done. Every value is a step in the data file, named in code (`STEP.FISH` is 40).
 - **Old saves:** the old 0–53 stage index (`tutorial.island.stage`) is moved to the step it showed, the first time it's read.
+- **Off the island (ours):** a player part-way through who logs in somewhere else (they left on a world without the island) has finished: they stay there, keep what they carry and get the starter kit.
 - **Admins:** `::tutnext` / `::tutlast` walk the steps.
 
 ## The first login (captured)
@@ -69,7 +70,7 @@ An item and the step it completes arrive together, on the instructor's line that
 - The "gives you" lines are item boxes: `objectbox` for one item, `objectbox_double` (11) for two. The net has no box.
 - The Wiki transcripts write the step text as message lines ("InventoryThis is your inventory…"). Those lines are skipped, since the step text already shows it.
 
-**Lost tools:** the net, the axe and tinderbox, and the pickaxe are only handed out once in the transcripts. Talking to their instructor again while on that step gives back what's missing. This is ours; the recording doesn't show it. The chef's flour and water, the hammer, the combat gear and the runes already have "lost it" branches in the transcripts.
+**Lost tools:** the net, the axe and tinderbox, and the pickaxe are only handed out once in the transcripts. Talking to their instructor again gives back what's missing while the step still needs it: the net until the shrimps are cooked (if the raw ones are lost too), the axe and tinderbox until then, and the pickaxe until the dagger is worn, so lost ores, a lost bar or a lost dagger can be made again. This is ours; the recording doesn't show it. The chef's flour and water, the hammer, the combat gear and the runes already have "lost it" branches in the transcripts. The chef's branch also covers dough lost before it is baked: he hands over flour and water again, since the range sends the player to him.
 
 ## The island's own skilling (captured)
 
@@ -95,7 +96,7 @@ The pond, the trees, the fire and the range are tutorial content. They always su
 
 The tutorial's doors and gates never stay open.
 - **Passing:** clicking one walks the player through (the agility runner's forced walk), while its open leaves show for 2 ticks with the captured sound: 62 for doors, 67 for the wooden gate, 71 for the metal gates. Then it's closed again.
-- **The swaps:** the open leaves are the captured ones, in data `passages`: `inactivepoordoor` 1539 for doors, `inactivefencegate_l/r` 1566/1565 for the wooden gate, and `inacmetalgateopenl/r` 1573/1574 for the mine's gates and the rat pen. OSRS also puts an `inviswall` in the doorway meanwhile; that isn't sent here.
+- **The swaps:** the open leaves are the captured ones, in data `passages`: `inactivepoordoor` 1539 for doors, `inactivefencegate_l/r` 1566/1565 for the wooden gate, and `inacmetalgateopenl/r` 1573/1574 for the mine's gates and the rat pen. An `inviswall` (38848, data `doorway`) stands where each closed leaf was meanwhile, as in OSRS: only the player who clicked is walked through, and nobody else gets past.
 - **Leaving early:** a section's exit refuses with the Wiki's "You need to … first." lines until its step.
 
 ## Leaving (captured)
@@ -123,6 +124,5 @@ The tutorial's doors and gates never stay open.
 
 - **The display name screen** before the character design.
 - **The returning player's option defaults:** not recorded.
-- **The poll booth's ballot interface** (928). The booth's three boxes are shown.
 - **Music unlocks** on arrival in Lumbridge.
 - **The quest completion scroll** (`questscroll` 153).

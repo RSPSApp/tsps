@@ -139,7 +139,10 @@ module.exports = {
     api.onObjectInteraction("Pool of Rejuvenation", { Drink: rejuvenation });
     api.onObjectInteraction("Fancy pool of Rejuvenation", { Drink: fancyRejuvenation });
     api.onObjectInteraction("Ornate pool of Rejuvenation", { Drink: drinkFromPool });
-    // Themed variants (frozen = Christmas decorations, fiery = cosmetic ornate upgrade) keep the base pool's effect.
+    // Themed variants (frozen = Christmas goblin decorations, fiery = cosmetic ornate upgrade)
+    // keep the base pool's effect.
+    api.onObjectInteraction("Frozen Pool of Restoration", { Drink: restoration });
+    api.onObjectInteraction("Frozen Pool of Revitalisation", { Drink: revitalisation });
     api.onObjectInteraction("Frozen Pool of Rejuvenation", { Drink: rejuvenation });
     api.onObjectInteraction("Frozen fancy pool of Rejuvenation", { Drink: fancyRejuvenation });
     api.onObjectInteraction("Frozen ornate pool of Rejuvenation", { Drink: drinkFromPool });

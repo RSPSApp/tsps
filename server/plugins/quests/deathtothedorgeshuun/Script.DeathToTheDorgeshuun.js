@@ -98,7 +98,6 @@ function createScript(api) {
 
   /** Where a variant stops at a menu's ordinary options: the NPC's own page, which has their answers. */
   const ORDINARY = {
-    "a-tour-of-lumbridge-cook": ["Cook (Lumbridge)", "standard-dialogue-after-cook-s-assistant"],
     "a-tour-of-lumbridge-mistag": ["Mistag", "standard-dialogue"],
     "a-tour-of-lumbridge-kazgar": ["Kazgar"],
     "ham-infiltrators-talking-to-ham-guard-near-the-door": ["H.A.M. Guard"],

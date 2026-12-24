@@ -7,6 +7,7 @@
  *   players helped you kill the monster." (bar what its plugin keeps, such as Scurrius' clues)
  * - Attacking an npc another player has damaged warns once: "As an Ironman, you might not receive
  *   kill-credit for this monster."
+ * - A Slayer kill another player helped with counts for the task, for half its Slayer experience at most.
  * - A player an Ironman kills drops loot the Ironman can't take: it's registered to the fallen
  *   player instead, so only non-Iron players get it once it goes public (Wiki). The same answer,
  *   `player-death:loot-owner`, covers what other plugins drop for the killer (repair coins, ether, fees).
@@ -45,6 +46,20 @@ function cannotTake(event) {
   return true;
 }
 
+/** Whether a player outside their group damaged what this Ironman killed. */
+function helped(player, damagers) {
+  return (damagers ?? []).some((other) => other && other !== player && !Common.groupMate(player, other));
+}
+
+/**
+ * "slayer:kill-share" { player, damagers, share } (Tasks.Slayer.js): half at most for a kill they were helped with, even
+ * with the most damage and the last hit (rsprox 1104 ticks 22645 and 22930, 1144 tick 7732: half the experience, and
+ * the task counted down; eleven more in 91, 96, 550, 555, 1768 and 1788).
+ */
+function slayerShare(event) {
+  if (Common.isIron(event.player) && helped(event.player, event.damagers)) event.share = Math.min(event.share, 0.5);
+}
+
 /**
  * A shared kill's loot is lost, except what the monster's plugin keeps for Ironmen
  * (`ironman:shared-kill-keeps` { player, npc, npcId, drops, keep }: item ids pushed onto `keep`).
@@ -52,7 +67,7 @@ function cannotTake(event) {
 function rolledDrops(event) {
   const { player, drops, damagers } = event;
   if (!Common.isIron(player)) return;
-  if (!(damagers ?? []).some((other) => other && other !== player && !Common.groupMate(player, other))) return;
+  if (!helped(player, damagers)) return;
   const request = { player, npc: event.npc, npcId: event.npcId, drops, keep: [] };
   Common.api.emitCustomEvent("ironman:shared-kill-keeps", request);
   const kept = drops.filter((drop) => request.keep.includes(drop.itemId));
@@ -106,6 +121,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:can-telekinetic-grab", telegrab);
   api.onCustomEvent("ground-item:can-store", telegrab);
   api.onCustomEvent("npc-drops:roll", rolledDrops);
+  api.onCustomEvent("slayer:kill-share", slayerShare);
   api.onCanAttack(attacking);
   api.onPlayerDeathItemDrop(playerLoot);
   api.onCustomEvent("player-death:loot-owner", lootOwner);

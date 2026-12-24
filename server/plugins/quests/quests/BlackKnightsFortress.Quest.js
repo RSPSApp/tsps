@@ -9,6 +9,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { standsIn, closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
 
 module.exports = function registerBlackKnightsFortressQuest(api) {
   const { Location, Equipment, Animation, Graphic, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, Item, WorldDefinition, World, GameObject, ObjectManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -16,6 +17,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   const { registerQuest, startTranscript, QUEST_POINTS_ATTRIBUTE, questStartMessage } = require("../QuestRuntime");
 
   const BKF_PAGE = "Black Knights' Fortress";
+  /** Sir Amik gives the lamps again that were lost before they were used. */
+  const AMIK_LAMPS = { page: "Sir Amik Varze", variant: "when-claiming-the-antique-lamps-from-black-knights-fortress" };
 
   const SIR_AMIK_VARZE_NPC_ID = NpcIdentifiers.SIR_AMIK_VARZE_4;
   const FORTRESS_GUARD_NPC_IDS = new Set([
@@ -338,6 +341,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (!FORTRESS_GUARD_NPC_IDS.has(event.npcId)) return;
     const action = String(event.definition?.getActions?.()[event.clickType - 1] ?? "").toLowerCase();
     if (action !== "talk-to") return;
+    pluginApi.emitCustomEvent("black-knights-fortress:guard-talk", event); // King's Ransom gives them news
+    if (event.handled) return;
     if (playVariant(pluginApi, event.player, event.npcId, BKF_PAGE, guardVariant(event.player))) event.handled = true;
   }
 
@@ -395,6 +400,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
       return true;
     }
     if (!quest.isComplete(player)) return false;
+    // Before the other quests' talks with him: it takes one visit, and the next is theirs again.
+    if (lamps.missing(player) > 0) {
+      event.handled = true;
+      return startTranscript(api, player, SIR_AMIK_VARZE_NPC_ID, AMIK_LAMPS.page, AMIK_LAMPS.variant, undefined, event.npc);
+    }
     const request = { player, key: "wanted", started: false };
     api.emitCustomEvent("quest:is-started", request);
     if (request.started) return false;
@@ -474,6 +484,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     for (const id of [4606, 542, 12139, 18141]) player.getPacketSender().sendVarbit(id, active ? 1 : 0);
     player.getPacketSender().sendVarbit(6719, active ? 2 : 0);
     if (!active) player.getPacketSender().sendVarbit(12393, 0);
+    if (active) closeSideTabs(player);
+    else reopenSideTabs(player);
   }
 
   function fade(player, out) {
@@ -504,8 +516,10 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
 
   function returnFromScene(player, state) {
     state.returning = true;
+    const inside = standsIn(state.area, player);
     if (player.getPrivateArea() === state.area) state.area.leave(player, false);
-    player.moveTo(state.returnTile);
+    // A death's respawn has already put them somewhere else, which stays.
+    if (inside) player.moveTo(state.returnTile);
     state.area.destroy();
     player.getPacketSender().sendCameraReset();
   }
@@ -574,6 +588,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   }
 
   function handleLogout({ player }) { cleanup(player); }
+  /** Died before the copy opened: the scene doesn't fetch them from their respawn. In the copy, leaving it ends the scene. */
+  function handleDied({ player }) {
+    const state = scenes.get(player);
+    if (state && player.getPrivateArea() !== state.area) cleanup(player);
+  }
   function handleLogin({ player }) {
     if (!player.getAttribute(SCENE_ATTRIBUTE)) return;
     player.moveTo(new Location(3031, 3506, 1));
@@ -657,6 +676,10 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
 
     if (objectId === SECRET_WALL_LOC_ID) {
       if (!action.includes("push")) return;
+      // King's Ransom has its own terms for who goes behind it.
+      const push = { player, handled: false };
+      pluginApi.emitCustomEvent("black-knights-fortress:push-wall", push);
+      if (push.handled) { event.handled = true; return; }
       player.sendMessage("You push against the wall. You find a secret passage.");
       crossDoor(player, event.object);
       event.handled = true;
@@ -728,15 +751,15 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   pluginApi = api;
   ObstacleRunner.init(api);
   // The 3 November 2026 update's quest XP: lamps (plugins/items/QuestRewardLamps.plugin.js) (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
-  // paid on completion; held back for a completion not played through (experience: false).
-  function grantCompletionLamps(player, _quest, options = {}) {
-    if (options.experience === false) return;
-    api.emitCustomEvent("quest-lamps:give", { player, lamp: "BLACK_KNIGHTS_FORTRESS", count: 2 });
-  }
+  // paid on completion.
+  const lamps = require("../../items/Replacements.QuestRewardLamps")(api, {
+    lamp: "BLACK_KNIGHTS_FORTRESS", count: 2, attribute: "black-knights-fortress:unused-lamps", ...AMIK_LAMPS,
+    isComplete: (player) => quest.isComplete(player),
+  });
 
   function rewardOnCompletion(player, completed, options) {
     reward(player, completed, options);
-    grantCompletionLamps(player, completed, options);
+    lamps.pay(player, options);
   }
 
   quest = registerQuest(api, {
@@ -771,6 +794,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleBanquetChoice);
   api.onItemOnObject(handleItemOnHole);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("player:died", handleDied);
+  holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerLogin(handleLogin);
-  api.persistAttribute(SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });
 };

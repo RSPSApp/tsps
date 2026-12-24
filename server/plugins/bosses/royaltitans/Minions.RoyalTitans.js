@@ -372,8 +372,16 @@ function hitResolved({ attacker, target }) {
 
 /**
  * The fuse: the first minion of a trio to expire plays the explode anim + spot graphic and
- * deals small area damage; its trio-mates despawn silently over the next ticks (captured).
+ * deals small area damage a tick later; its trio-mates despawn silently over the next ticks (captured).
  */
+/** Ticks from an elemental's explosion to its damage (recorded). */
+const EXPLODE_LANDS_AFTER = 1;
+/**
+ * Ticks from an elemental's explosion to it leaving the world, by kind, so its explode animation is
+ * seen: an ice one 1, a fire one 2 (rsprox 3398, 3402: 13 of 13 ice, 9 of 9 fire).
+ */
+const EXPLODE_REMOVED_AFTER = Object.freeze({ ice: 1, fire: 2 });
+
 function explodeTrio(session, minion) {
   const { group } = minion.getAttribute(Shared.MINION_ATTRIBUTE);
   const kind = Shared.minionKind(minion.getId());
@@ -382,17 +390,29 @@ function explodeTrio(session, minion) {
   require("./Specials.RoyalTitans").areaSounds(Shared.SOUND.minionExplode, at.x, at.y, Shared.EXPLODE_SOUND_RANGE);
   session.players[0]?.getPacketSender().sendGlobalGraphic(
     new core.Graphic(Shared.MINION_EXPLODE_GFX[kind]), new core.Location(at.x, at.y, 0));
-  for (const player of session.players) {
-    if (!alive(player)) continue;
+  // The damage lands a tick after the explosion on whoever was within a tile of it as it went off, however far
+  // they are by then (2283 ticks 1620, 1667 and 1741, 3402 tick 1791; stepping up to it a tick late is safe, 3402
+  // tick 858). Plain damage: no recording has Demonic Pacts against an elemental's explosion.
+  const caught = session.players.filter((player) => {
+    if (!alive(player)) return false;
     const pos = tileOf(player);
-    if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
-    const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
-    if (damage <= 0) continue;
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
-    CombatAchievements.avoidableDamage(player, damage, "explode");
-  }
+    return Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) <= 1;
+  });
+  later(EXPLODE_LANDS_AFTER, () => {
+    if (session.area?.isDestroyed?.()) return;
+    for (const player of caught) {
+      if (!alive(player) || !session.players.includes(player)) continue;
+      const damage = Shared.randomBetween(Shared.EXPLODE_MIN, Shared.EXPLODE_MAX);
+      Shared.hitPlayer(null, player, damage);
+      CombatAchievements.avoidableDamage(player, damage, "explode");
+    }
+  });
   session.minions.delete(minion);
-  if (minion.isRegistered()) core.World.getRemoveNPCQueue().push(minion);
+  // It stays to play its explosion, but fights no more.
+  minion.getCombat().reset();
+  later(EXPLODE_REMOVED_AFTER[kind], () => {
+    if (minion.isRegistered()) core.World.getRemoveNPCQueue().push(minion);
+  });
   let delay = 1;
   for (const sibling of [...session.minions]) {
     if (sibling.getAttribute(Shared.MINION_ATTRIBUTE)?.group !== group) continue;

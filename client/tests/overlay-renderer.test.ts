@@ -1,6 +1,5 @@
 import { strict as assert } from "node:assert";
 
-import { TimersPlugin } from "../game/plugins/statustimer/TimersPlugin";
 import { mobileCombatTimerStyle } from "../game/widgets/MobileHudLayout";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
@@ -251,10 +250,9 @@ renderer.stop();
 // Overlays below the minimap use the combat-status anchor, independent of DPR.
 const overlayBelowMinimap: WidgetOverlay = { signature: () => "", draw: () => [],
     movable: { name: "TestBelowMinimapOverlay", position: OverlayPosition.BELOW_MINIMAP } };
-const timers = new TimersPlugin();
-timers.poison.sync(300, 1);
-timers.freeze.sync(300, 1);
-client.runeLite = { pluginManager: { getPlugin: () => timers } };
+const timers = { visibleInfoboxCount: (before: number) => Math.min(before, 2), config: { position: () => undefined, scale: () => 100 } };
+let enabled = true;
+client.runeLite = { pluginManager: { getPluginByKey: () => enabled ? timers : undefined } };
 for (const [width, height, dpr] of [[848, 720, 1], [640, 385, 2], [1200, 800, 1]]) {
     canvas = { w: width * dpr, h: height * dpr };
     layoutFor();
@@ -281,10 +279,10 @@ for (const [width, dpr] of [[844, 1], [375, 2], [708, 2]]) {
     assert.equal(wrap.x, 8 * dpr);
     assert.equal(wrap.y, (173 + 54 + 4 * 1.25) * dpr, "wrapped overlays clear the Wilderness level and range");
     mobile.widgetOverlay.draw(context);
-    timers.setEnabledState(false);
+    enabled = false;
     const disabled = mobile.placeOverlay(overlayBelowMinimap, 28, 28, canvas)!;
     assert.equal(disabled.x, at.x, "disabling timers keeps overlays on their own row");
-    timers.setEnabledState(true);
+    enabled = true;
     assert.equal(disabled.y, at.y);
     assert.ok(at.y >= (Number(mobileCombatTimerStyle(client, 0)!.top) + 28 * 1.25) * dpr,
         "even a single overlay clears the timers above");

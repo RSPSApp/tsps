@@ -40,6 +40,10 @@ function drink(f, key) {
   const slot = f.player.getInventory().getSlotForItemId(id);
   const { ClientConnection } = require('../dist/net/NetworkBuilder');
   ClientConnection.prototype.inventoryAction.call({ player: f.player }, { type: 'inventory_action', widgetId: core.CacheDefinitions.getComponentId('inventory:items'), slot, itemId: id, option: 'Drink' });
+  // A potent drink always asks first, whatever the general opt-out says (1d74a39d71): answer "Yes.".
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  for (let i = 0; i < 5 && !MultiChatboxPrompt.getPending(f.player); i++) f.player.getDialogueManager().advance();
+  MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, groupId: 219, childId: 1, buttonId: (219 << 16) | 1, slot: 1, action: 1 });
   ticks(2);
   return [...effects.effects.get(f.player).get('drink_crate_' + key).npcs][0];
 }

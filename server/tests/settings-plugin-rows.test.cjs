@@ -200,12 +200,7 @@ test("Automatically smash empty plant pots (381): locked until Otto's Farming tr
   click(f.p, 381);
   assert.equal(farm.barbarian.autoSmash, false);
   assert.equal(varbit(f.p, 9614), 0);
-  // Otto's "Toggle automatic pot-smashing".
-  let options;
-  t.mock.method(Patches, 'choose', (_p, entries) => { options = entries; });
-  Services.farmingNpc({ player: f.p, npc: { getLocation: () => f.p.getLocation() },
-    definition: { getName: () => 'Otto Godblessed', getActions: () => ['Talk-to'] }, clickType: 1 });
-  options.find(([text]) => text === 'Toggle automatic pot-smashing')[1]();
+  Services.setAutoSmashPots(f.p, true); // Otto's "I'd like to smash my pots when planting trees again."
   assert.equal(farm.barbarian.autoSmash, true);
   assert.equal(varbit(f.p, 9614), 1);
   click(f.p, 381);

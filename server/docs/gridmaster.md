@@ -34,7 +34,9 @@ account's Grid Master character, saved apart from its other characters. `::grid`
 Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 - **Character** (Account): starts in Lumbridge with Herblore 3 and the Wiki's completed
-  quests, an Ironman for good, 5x experience plus each claimed XP reward. It never visits
+  quests, an Ironman for good (the login sends `ironman` varbit 1777 = 1 and the Ironman
+  chat icon 2, as rsprox 234/03275 and all 201 other Grid Master login captures with
+  varbits show), 5x experience plus each claimed XP reward. It never visits
   Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
   New characters see welcome → appearance designer → welcome, then open the minimap orb for
   the complete 19-item starter kit and the grid tutorial. The grid's final local tutorial page
@@ -44,6 +46,14 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
   the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
   column rewards, the tile banner, and the claim flow (bank for items, a warning for quests, which complete with their prerequisites from the cache's quest table).
+- **Closing the grid**: its X is child 11 of `bingo_overlay:frame` (926:3), made by the cache's
+  steelborder script 228, and live enables only OP1 on that slot (rsprox 3275). Esc sends no
+  IF_CLOSE while the grid is in the floater (script 2068); with "Esc closes the current interface"
+  on, the X's own onKey (script 8184) triggers its Close op, which the client sends as a click on
+  926:3 sub 11. With no Grid Master event active (bit 3 of varp `feature_flags_cached`, 4920,
+  clear), the grid's onLoad (8093) instead leaves the frame empty but for a throwaway slot 0 and
+  triggers Close on it; that slot has no op enabled, so it never reaches the server. `Grid.sync`
+  sets the bit before the grid opens, so a Grid Master character never takes that path.
 - **Tiles**: 48 complete from game events through the league task engine
   (`data/tile-triggers.json`); the 49th is the tutorial.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed

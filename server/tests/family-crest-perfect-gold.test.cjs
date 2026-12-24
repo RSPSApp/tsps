@@ -329,6 +329,55 @@ for (const [label, stage, itemName, banked] of [
   });
 }
 
+/** A native op3 ground click (opobj3), as tests/ground-item-action-routing.test.cjs encodes it. */
+function nativeOp3(itemId, x, y) {
+  return Buffer.from([103, itemId & 255, itemId >>> 8, (x & 255) + 128 & 255, x >>> 8, y >>> 8, (y & 255) + 128 & 255, 128]);
+}
+
+// rsprox_transcripts/242/912170.txt tick 10369 (also 242/930066.txt tick 2897, 243/923999.txt tick 4296):
+// obj_add_specific johnathon_crest despawn=200, ownership=self, neverturnpublic=true, then opobj3 Take.
+test("Chronozon's crest fragment stays the killer's for 200 ticks and is taken with the native op3 click", async t => {
+  const f = actor(t, { stage: 10, pickaxe: null, at: [3086, 9933] });
+  const I = core.ItemIdentifiers;
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const { State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
+  const [stack, ...extra] = killChronozon(t, f);
+  assert.ok(stack); assert.equal(extra.length, 0);
+  const timing = ItemOnGroundManager.getTiming(stack);
+  assert.equal(timing.privateUntilTick, 0, "never turns public (neverturnpublic=true)");
+  assert.equal(timing.expiresTick - timing.createdTick, 200, "despawn=200");
+  while (stack.getTick() < 150) stack.process();
+  assert.equal(stack.getState(), State.SEEN_BY_PLAYER, "still the killer's after the usual 100-tick reveal");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const connection = new ClientConnection(channel);
+  connection.player = f.p;
+  const at = stack.getPosition();
+  const decoded = decodeClientPackets(nativeOp3(I.CREST_PART_3, at.getX(), at.getY()));
+  assert.equal(decoded.length, 1);
+  await connection.dispatch(decoded, true);
+  for (let turn = 0; turn < 6 && count(f, I.CREST_PART_3) === 0; turn++) {
+    core.TaskManager.process();
+    const queue = f.p.getMovementQueue();
+    queue.beginCycle();
+    if (queue.hasPendingWork()) queue.process();
+    core.TaskManager.processWalkTo(f.p.getIndex());
+  }
+  assert.equal(count(f, I.CREST_PART_3), 1, "the native Take picks the fragment up");
+  assert.equal(stack.isPendingRemoval(), true);
+});
+
+test("Chronozon's crest fragment left on the floor despawns after 200 ticks, not the 300 of other untradeables", t => {
+  const f = actor(t, { stage: 10, pickaxe: null, at: [3086, 9933] });
+  const [stack] = killChronozon(t, f);
+  assert.ok(stack);
+  while (stack.getTick() < 199) stack.process();
+  assert.equal(stack.isPendingRemoval(), false, "still there at tick 199");
+  stack.process();
+  assert.equal(stack.isPendingRemoval(), true, "gone at tick 200");
+});
+
 test("a full inventory leaves the one quest fragment available for normal ground pickup", t => {
   const f = actor(t, { stage: 10, pickaxe: null, at: [3086, 9933] });
   const inventory = f.p.getInventory(), I = core.ItemIdentifiers;

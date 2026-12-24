@@ -356,6 +356,21 @@ test("Tolna's three heads must all fall before he is human", async (t) => {
   }
 });
 
+test("Tolna's heads attack on sight, whatever the player's level or tolerance (#8179)", async (t) => {
+  const { NpcAggression } = require('../dist/game/entity/impl/npc/NpcAggression');
+  const f = actor(t, 10);
+  await enterRift(f);
+  const back = f.p.getLocation();
+  f.p.setLocation(new core.Location(back.getX() + 3, back.getY(), 0)); // where the confrontation leaves the player
+  t.mock.method(f.p.getSkillManager(), 'getCombatLevel', () => 126);
+  t.mock.method(f.p.getAggressionTolerance(), 'finished', () => true);
+  const heads = [1075, 1076, 1077].map((id) => alive(f, id)[0]);
+  assert.ok(heads.every(Boolean), 'all three heads stand');
+  t.mock.method(f.p, 'getLocalNpcs', () => heads); // the client's view, which this test does not send
+  NpcAggression.process(f.p);
+  assert.deepEqual(heads.map((npc) => npc.getCombat().getTarget() === f.p), [true, true, true]);
+});
+
 /** Dies as the engine has it: no hitpoints left, and nobody to credit, as with a late poison splat. */
 function diesUncredited(npc) {
   npc.setHitpoints(0);

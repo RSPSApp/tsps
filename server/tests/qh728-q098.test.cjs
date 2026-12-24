@@ -35,6 +35,11 @@ runtime.startTranscript = (_api, player, npcId, page, variant) => {
   return true;
 };
 
+const PAGE = require(root + '/data/definitions/npc-dialogues.json')['Roving Elves'].variants;
+/** The two elves' lines the stage moves on, from the page itself. */
+const SENT_TO_ELUNED = PAGE['roving-elves-talking-to-islwyn-again'][1].text;
+const TASK_TAKEN = PAGE['consecrating-the-tomb-talking-to-eluned'][5].text;
+
 function makeHarness({ both = false, completed = [] } = {}) {
   const custom = new Map();
   const variants = [];
@@ -114,6 +119,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require('./free-to-act.cjs')(player);
 
   const api = new Proxy({
     core: {
@@ -162,6 +168,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
       return npc;
     },
     removeNpc(npc) { if (npc) removed.push(npc); },
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
   }, { get: (target, key) => (key in target ? target[key] : noop) });
 
   if (both) require(root + '/plugins/quests/quests/MourningsEndPartI.Quest')(api);
@@ -174,7 +181,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
   if (both) assert.ok(mep1, "Mourning's End Part I registered");
 
   const fire = (name, event = {}) => {
-    const request = { player, handled: false, ...event };
+    const request = { player, startedOn: location, handled: false, ...event };
     for (const handler of custom.get(name) ?? []) handler(request);
     return request;
   };
@@ -190,6 +197,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
     }
     return null;
   };
+  const line = (npcId, text) => fire('npc-dialogue:line', { npcId, text }).before?.();
   const itemAction = (itemId, option = 'Plant') => {
     const event = { player, itemId, option, handled: false };
     for (const handler of itemActions) handler(event);
@@ -209,7 +217,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
   const logout = () => { for (const handler of logouts) handler({ player }); };
 
   return {
-    both, player, roving, mep1, fire, variant, condition, itemAction, itemOnObject,
+    both, player, roving, mep1, fire, line, variant, condition, itemAction, itemOnObject,
     pickup, login, logout, attributes, inventory, configs, varbits, messages, xp,
     spawned, removed, transcripts, completedQuests,
     setFull: (value) => { full = value; },
@@ -224,8 +232,7 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   const h = makeHarness({ completed: ['regicide', 'waterfall_quest'] });
 
   h.login();
-  assert.deepEqual(h.spawned.map((npc) => npc.id).sort((a, b) => a - b),
-    [N.ILFEEN, N.ELUNED, N.ISLWYN].sort((a, b) => a - b));
+  assert.equal(h.spawned.length, 0, 'the three are world spawns');
 
   assert.equal(h.stage(), 0);
   assert.equal(h.variant(N.ISLWYN).variant, 'roving-elves-talking-to-islwyn-or-eluned');
@@ -233,10 +240,18 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   assert.equal(h.stage(), 1);
   assert.equal(h.configs.get(402), 1);
 
-  assert.equal(h.variant(N.ELUNED).variant, 'consecrating-the-tomb-talking-to-eluned');
-  assert.equal(h.stage(), 2);
+  h.line(N.ISLWYN, 'Deal, what do I need to do?');
+  assert.equal(h.stage(), 1, 'not on the player\'s own line');
+  h.line(N.ISLWYN, SENT_TO_ELUNED);
+  assert.equal(h.stage(), 2, 'rsprox 970670: varp 402 1 -> 2 on this line');
 
-  h.pickup(I.CONSECRATION_SEED);
+  assert.equal(h.variant(N.ELUNED).variant, 'consecrating-the-tomb-talking-to-eluned');
+  assert.equal(h.stage(), 2, 'not before her task is accepted');
+  h.line(N.ELUNED, "That's okay, I've been there before. It's just south east of Baxtorian Falls.");
+  assert.equal(h.stage(), 2, 'not on the player\'s own line');
+  h.line(N.ELUNED, TASK_TAKEN);
+  assert.equal(h.configs.get(402), 3, 'rsprox 970879: 2 -> 3 on this line');
+
   h.inventory.set(I.CONSECRATION_SEED, 1);
   assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.ELUNED).variant, 'enchanting-the-seed-talking-to-eluned-with-the-crystal-seed');
@@ -279,18 +294,17 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   h.fire('npc-dialogue:action', { npcId: N.ISLWYN, stepId: 'xMZIqj' });
   assert.equal(h.stage(), 6);
   assert.equal(h.configs.get(402), 6);
-  assert.equal(h.inventory.get(I.NEW_CRYSTAL_SHIELD), 1);
-  assert.equal(h.roving.scrollItemId(h.player), I.NEW_CRYSTAL_SHIELD, 'the completion scroll matches the chosen shield');
+  assert.equal(h.inventory.get(I.CRYSTAL_SHIELD), 1);
+  assert.equal(h.roving.scrollItemId(h.player), I.CRYSTAL_SHIELD_3, 'the completion scroll matches the chosen shield');
   assert.equal(h.xp.filter(([skill, amount]) => skill === core.Skill.STRENGTH.getIndex() && amount === 10000).length, 1);
 
   h.fire('npc-dialogue:action', { npcId: N.ISLWYN, stepId: 'xMZIqj' });
-  assert.equal(h.inventory.get(I.NEW_CRYSTAL_SHIELD), 1);
+  assert.equal(h.inventory.get(I.CRYSTAL_SHIELD), 1);
   assert.equal(h.xp.length, 1);
 
   h.configs.delete(402);
   h.login();
   assert.equal(h.configs.get(402), 6);
-  assert.equal(h.spawned.length, 3, 'login replay does not duplicate the owner NPCs');
 });
 
 test('early tomb entry: a seed picked up before speaking to Eluned is still enchantable', () => {
@@ -298,8 +312,6 @@ test('early tomb entry: a seed picked up before speaking to Eluned is still ench
   h.roving.setStage(h.player, 1);
   h.inventory.set(I.CONSECRATION_SEED, 1);
 
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.ELUNED).variant, 'enchanting-the-seed-talking-to-eluned-with-the-crystal-seed');
   assert.equal(h.stage(), 3);
 
@@ -308,14 +320,16 @@ test('early tomb entry: a seed picked up before speaking to Eluned is still ench
   assert.equal(h.stage(), 3);
 });
 
-test('completing Regicide online spawns the roving pair without a relog', () => {
-  const h = makeHarness({ completed: [] });
-  h.login();
-  assert.equal(h.spawned.length, 0);
-
-  h.completedQuests.add('regicide');
-  h.fire('quest:completed', { key: 'regicide' });
-  assert.equal(h.spawned.length, 3);
+test('the three stand where live has them, once each, and Ilfeen in both her clearings', () => {
+  const rows = require(root + '/data/definitions/npc-spawns.json')
+    .filter(({ id, x, y }) => [890, 1116, 4003].includes(id) && x < 2400 && y < 3400)
+    .map(({ id, x, y, level, wanderRadius }) => [id, x, y, level, wanderRadius]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  assert.deepEqual(rows, [
+    [890, 2206, 3158, 0, 4],
+    [1116, 2205, 3159, 0, 3],
+    [4003, 2224, 3211, 0, 3],
+    [4003, 2260, 3213, 0, 3],
+  ]);
 });
 
 test('full bag at the completion action keeps the quest planted so the reward is not lost', () => {
@@ -329,13 +343,13 @@ test('full bag at the completion action keeps the quest planted so the reward is
   });
   h.fire('npc-dialogue:action', { npcId: N.ISLWYN, stepId: 'xMZIqj' });
   assert.equal(h.stage(), 5);
-  assert.equal(h.inventory.get(I.NEW_CRYSTAL_BOW) ?? 0, 0);
+  assert.equal(h.inventory.get(I.CRYSTAL_BOW) ?? 0, 0);
   assert.equal(h.xp.length, 0);
 
   h.setFull(false);
   h.fire('npc-dialogue:action', { npcId: N.ISLWYN, stepId: 'xMZIqj' });
   assert.equal(h.stage(), 6);
-  assert.equal(h.inventory.get(I.NEW_CRYSTAL_BOW), 1);
+  assert.equal(h.inventory.get(I.CRYSTAL_BOW), 1);
 });
 
 test('MEP1 handoff: actual MEP1 requirements select the start branch and reach its owner hook', () => {
@@ -389,16 +403,12 @@ test('MEP1 handoff checks requirements and keeps an already-started quest on its
   assert.equal(started.mep1Stage(), 1, 'reopening the shared dialogue does not reset MEP1');
 });
 
-test('a full-bag seed pickup does not advance the stage before the item is received', () => {
+test('a player who left Islwyn before he named Eluned moves on when he repeats himself', () => {
   const h = makeHarness({ completed: ['regicide', 'waterfall_quest'] });
-  h.roving.setStage(h.player, 2);
-  h.setFull(true);
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 2, 'the engine has not delivered the non-stackable seed');
-
-  h.setFull(false);
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 3, 'the stage advances once inventory space is available');
+  h.roving.setStage(h.player, 1);
+  assert.equal(h.variant(N.ISLWYN).variant, 'roving-elves-talking-to-islwyn-again');
+  h.line(N.ISLWYN, SENT_TO_ELUNED);
+  assert.equal(h.stage(), 2);
 });
 
 test('completion scroll icons follow each player’s persisted bow or shield choice', () => {
@@ -417,11 +427,11 @@ test('completion scroll icons follow each player’s persisted bow or shield cho
   h.fire('npc-dialogue:choice', { player: bowPlayer, npcId: N.ISLWYN, option: 'Bow please.' });
   h.fire('npc-dialogue:choice', { player: shieldPlayer, npcId: N.ISLWYN, option: 'Shield please.' });
 
-  assert.equal(h.roving.scrollItemId(bowPlayer), I.NEW_CRYSTAL_BOW);
-  assert.equal(h.roving.scrollItemId(shieldPlayer), I.NEW_CRYSTAL_SHIELD);
+  assert.equal(h.roving.scrollItemId(bowPlayer), I.CRYSTAL_BOW_3);
+  assert.equal(h.roving.scrollItemId(shieldPlayer), I.CRYSTAL_SHIELD_3);
   const legacyShieldPlayer = {
     getAttribute: () => undefined,
-    getInventory: () => ({ getAmount: (itemId) => itemId === I.NEW_CRYSTAL_SHIELD ? 1 : 0 }),
+    getInventory: () => ({ getAmount: (itemId) => itemId === I.CRYSTAL_SHIELD_3 ? 1 : 0 }),
   };
-  assert.equal(h.roving.scrollItemId(legacyShieldPlayer), I.NEW_CRYSTAL_SHIELD, 'older shield rewards still show the matching icon');
+  assert.equal(h.roving.scrollItemId(legacyShieldPlayer), I.CRYSTAL_SHIELD_3, 'older shield rewards still show the matching icon');
 });

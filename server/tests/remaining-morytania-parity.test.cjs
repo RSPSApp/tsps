@@ -525,7 +525,7 @@ test('Sins tomb lock follows the client tile cycle: blank, marked, flagged, blan
 function scenePlayer() {
   const p = player();
   Object.assign(p, {
-    setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), setLocation: to => p.moveTo(to),
+    setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), setLocation: to => p.moveTo(to),
   });
   const inventory = p.getInventory(), equipment = p.getEquipment();
   inventory.refreshItems = noop;
@@ -937,7 +937,7 @@ test('Children captured cell cutaways are personal and restore base scenery on e
     assert.equal(MapObjects.getType(wall, 0, null), original);
     assert.equal(RegionManager.getClipping(wall.getX(), wall.getY(), wall.getZ(), null), clipping);
     assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1] === original), 'base wall is explicitly restored to its owner');
-    assert.deepEqual(World.getRemovedObjects(), removedBefore, 'cleanup leaves no map-removal marker');
+    assert.deepEqual([...World.getRemovedObjects()], removedBefore, 'cleanup leaves no map-removal marker');
     const replayStart = p.log.length;
     ObjectManager.onRegionChange(p, 3200, 3456);
     const replay = p.log.slice(replayStart);

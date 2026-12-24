@@ -2371,7 +2371,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   blisterwood = require("./Blisterwood.SinsOfTheFather")(api, { stageOf, advance, held, give, field, setField });
   vanstrom = require("./Vanstrom.SinsOfTheFather")(api, { cutscenes, stageOf, advance, STAGE });
   retrieval = require("./Retrieval.SinsOfTheFather")(api, {
-    cutscenes, inCastle: (player) => castle.inCastle(player), play, veliafIds: VELIAF_IDS,
+    inCastle: (player) => castle.inCastle(player), play, veliafIds: VELIAF_IDS,
   });
   hideout = require("./Hideout.SinsOfTheFather")(api, {
     cutscenes, play, complete: (player) => { if (!quest.isComplete(player)) quest.complete(player); },
@@ -2406,6 +2406,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     stageIs: (player) => quest.getStage(player),
     advance, play, give, held, hasKnife, STAGE_ESCORT: STAGE.ESCORT, STAGE_ESCORT_DONE: STAGE.ESCORT_DONE,
   });
+  api.onCustomEvent("combat:damage-apply", trek.handleDamage);
+  api.onNpcBeforeDeath(trek.handleBeforeDeath);
+  api.onCustomEvent("vampyres:guthix-balance", trek.handleGuthixBalance);
   api.onPlayerDisconnect(handleLogout);
   api.onRegionLoaded(handleRegionLoaded);
 };

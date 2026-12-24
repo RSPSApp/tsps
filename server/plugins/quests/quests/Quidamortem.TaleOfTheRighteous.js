@@ -1,6 +1,23 @@
 // Wiki 15402882/15202362: two boulders, Mine with a pickaxe/10 Mining,
 // Push with 16 Strength. Existing private areas isolate the ordinary cache map.
-// Action presentation is uncaptured; no animation, delay, XP or roll is invented.
+// Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (10294-10298, 10357):
+// Mine says "You swing your pickaxe at the blockage...", sets busy and plays the
+// pickaxe's mining animation; 4 ticks later "...and successfully mine through it.",
+// busy clears, the animation stops, the loc goes and mine_ore plays. No XP, no roll.
+// Push says "You push the boulder out of the way." with human_push and the loc goes
+// at once. Both face (x+1, y+1) of the boulder's origin on the swing/push tick.
+// The push rolls the boulder south (923028 ticks 2983-2991, 923982 from 10357, 923341,
+// 921179): NPC 8188 appears on the boulder's tile on the push tick, steps one tile south
+// each of the next 6 ticks with a rumbling area sound (1678, range 6) at x+1 of the tile
+// it leaves, and 2 ticks after the last step it goes and loc 32505 rests at (1200, 9953).
+const MINE_TICKS = 4;
+const MINE_SOUND = 3600; // mine_ore
+const PUSH_ANIMATION = 810; // human_push
+const ROLLING_BOULDER_NPC = 8188; // shayzienquest_boulder
+const RESTING_BOULDER_LOC = 32505; // shayzienquest_boulder_noop
+const RUMBLING_SOUND = 1678;
+const ROLL_STEPS = 6;
+const ROLL_SETTLE_TICKS = 2;
 const BOULDERS = [{
   id: 32503,
   x: 1180,
@@ -133,19 +150,84 @@ function createCaveBoulders(api, {
       player.sendMessage(`You need a ${mining ? "Mining" : "Strength"} level of ${level} to ${b.option.toLowerCase()} this boulder.`);
       return;
     }
-    if (mining) {
-      const request = {
-        player,
-        pickaxe: null
-      };
-      api.emitCustomEvent("mining:best-pickaxe", request);
-      if (!request.pickaxe) {
-        player.sendMessage("You need a pickaxe to mine this boulder.");
-        return;
-      }
+    if (!mining) {
+      player.setPositionToFace(new c.Location(b.x + 1, b.y + 1, 0));
+      player.performAnimation(new c.Animation(PUSH_ANIMATION));
+      player.sendMessage("You push the boulder out of the way.");
+      c.ObjectManager.deregister(object, true);
+      room.objects.delete(b.id);
+      roll(player, room, b);
+      return;
     }
-    c.ObjectManager.deregister(object, true);
-    room.objects.delete(b.id);
+    if (room.mining) return;
+    const request = {
+      player,
+      pickaxe: null
+    };
+    api.emitCustomEvent("mining:best-pickaxe", request);
+    if (!request.pickaxe) {
+      player.sendMessage("You need a pickaxe to mine this boulder.");
+      return;
+    }
+    mine(player, room, object, b, request.pickaxe);
+  }
+  function sendBusy(player, busy) {
+    const varbit = c.CacheDefinitions.getVarbitId("busy");
+    if (varbit != null) player.getPacketSender().sendVarbit(varbit, busy ? 1 : 0);
+  }
+  function roll(player, room, b) {
+    const boulder = api.spawnNpc({ id: ROLLING_BOULDER_NPC, x: b.x, y: b.y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!boulder) return;
+    attach(player, boulder);
+    let ticks = 0;
+    const live = () => rooms.get(player) === room && !room.isDestroyed() && player.isRegistered();
+    c.TaskManager.submit(new (class extends c.Task {
+      constructor() { super(1, room, false); }
+      execute() {
+        ticks++;
+        if (!live()) {
+          api.removeNpc(boulder);
+          return this.stop();
+        }
+        if (ticks <= ROLL_STEPS) {
+          const from = boulder.getLocation();
+          player.getPacketSender().sendAreaSound(RUMBLING_SOUND, from.getX() + 1, from.getY(), 0, 1, 0, 6);
+          boulder.moveTo(new c.Location(from.getX(), from.getY() - 1, 0));
+          return;
+        }
+        if (ticks < ROLL_STEPS + ROLL_SETTLE_TICKS) return;
+        const at = boulder.getLocation();
+        api.removeNpc(boulder);
+        const rest = new c.GameObject(RESTING_BOULDER_LOC, new c.Location(at.getX(), at.getY(), 0), 10, 0, room);
+        c.ObjectManager.register(rest, true);
+        room.objects.set(RESTING_BOULDER_LOC, rest);
+        this.stop();
+      }
+    })());
+  }
+  function mine(player, room, object, b, pickaxe) {
+    room.mining = true;
+    player.setPositionToFace(new c.Location(b.x + 1, b.y + 1, 0));
+    player.performAnimation(pickaxe.animation);
+    player.sendMessage("You swing your pickaxe at the blockage...");
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    sendBusy(player, true);
+    // Keyed on the visit, not the player, so cancelling the player's tasks cannot leave them held.
+    c.TaskManager.submit(new c.CountdownTask(room, MINE_TICKS, () => {
+      room.mining = false;
+      if (!player.isRegistered()) return;
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      sendBusy(player, false);
+      if (!owns(player) || rooms.get(player) !== room || room.objects.get(b.id) !== object) return;
+      player.performAnimation(new c.Animation(-1));
+      player.sendMessage("...and successfully mine through it.");
+      player.getPacketSender().sendSound(MINE_SOUND, 1, 0);
+      c.ObjectManager.deregister(object, true);
+      room.objects.delete(b.id);
+    }));
   }
   return {
     enter,

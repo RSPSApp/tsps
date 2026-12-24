@@ -168,7 +168,7 @@ for (const [name, seed] of [['a scramble whose blank oscillates (Math.random = 0
     clickSlot(p, way.at(-1));
     assert.deepEqual(board(p), solvedBoard());
     assert.ok(calls(p, 'sendInterfaceRemoval').length >= 1, 'the puzzle closes (the closing lines also clear the chatbox, so not exactly one)');
-    for (let guard = 0; quest.getStage(p) < STAGE_REINITIALISED && p.manager.getCurrent() && guard < 80; guard++) p.manager.advance();
+    for (let i = 0; i < 60 && p.getAttribute(DAERO_STATE) < 6; i++) core.TaskManager.process();
     assert.equal(quest.getStage(p), STAGE_REINITIALISED);
     assert.equal(p.getAttribute(DAERO_STATE), 6);
   });

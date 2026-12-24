@@ -202,10 +202,10 @@ for (const container of CONTAINERS) {
     for (const kept of [true, false]) {
       test(named(`${kept ? "kept" : "lost"} on a PvP death, its contents go to the killer`), (t) => {
         const { after } = die(t, container, { kept, kind: "pvp", setting });
-        // Untradeable, the container stays with the player either way, except a lost rune pouch: it is never kept
-        // on a PvP death (Wiki: Items Kept on Death).
-        assert.equal(amount(after.carried, container.id), !kept && container.lostInPvp ? 0 : 1);
-        assert.equal(after.grave.size, 0, "a PvP death makes no grave");
+        // Untradeable, a lost container goes to the player's grave, except a rune pouch, which a PvP death destroys
+        // (Wiki: Items Kept on Death).
+        assert.equal(amount(after.carried, container.id), kept ? 1 : 0);
+        assert.deepEqual([...after.grave], kept || container.lostInPvp ? [] : [[container.id, 1]], "the grave has the container alone");
         assert.equal(held(after.stored, container), 0);
         assert.equal(held(after.carried, container), 0, "the container is empty");
         assert.equal(held(container.toBankInPvp ? after.bank : after.floor, container), all);
@@ -257,7 +257,27 @@ test("an Ultimate Ironman's seed box seeds drop for the killer, not into the ban
   assert.equal(amount(tally(new Map(), floor), RANARR_SEED), 10);
 });
 
-test("a fish barrel keeps its fish on a PvP death, protected or given back as an untradeable", (t) => {
+// An Ultimate Ironman's untradeables drop too, so the tackle box lands in the death pile. Its contents stay in its
+// storage (Wiki, Ultimate Ironman Guide/Item Management, revision 15426949: the tackle box works for ghost storage,
+// through a death pile that expires); its "Always empty" setting still empties it there (Settings, revision 15430119).
+test("an Ultimate Ironman's tackle box drops with its contents still in it, unless its setting empties it", (t) => {
+  const container = CONTAINERS.find((entry) => entry.name === "tackle box");
+  for (const setting of [false, true]) {
+    const player = loadout(t, container, false, setting);
+    PluginManager.emitCustomEvent("ironman:set-mode", { player, mode: "ultimate" });
+    const floor = [];
+    t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => floor.push(item));
+    PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, player.getLocation()));
+    const pile = tally(new Map(), floor);
+    assert.equal(player.getAttribute("gravestones:grave") ?? null, null, "no grave: the death pile has everything");
+    assert.equal(amount(pile, container.id), 1, "the box is in the death pile");
+    assert.equal(amount(pile, FISHING_BAIT), setting ? 40 : 0);
+    assert.deepEqual(container.stored(player), setting ? [] : [[FISHING_BAIT, 40]]);
+    t.mock.restoreAll();
+  }
+});
+
+test("a fish barrel keeps its fish on a PvP death, protected or sent to the grave as an untradeable", (t) => {
   const barrel = Storage.FAMILIES.get("fish-barrel");
   for (const kept of [true, false]) {
     const player = actor(t, "barrel");
@@ -267,7 +287,8 @@ test("a fish barrel keeps its fish on a PvP death, protected or given back as an
     const floor = [];
     t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => floor.push(item));
     PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, actor(t, "killer"), player.getLocation()));
-    assert.equal(amount(tally(new Map(), player.getInventory().getValidItems()), 25582), 1, "the barrel comes back");
+    const grave = tally(new Map(), player.getAttribute("gravestones:grave")?.items ?? []);
+    assert.deepEqual([amount(tally(new Map(), player.getInventory().getValidItems()), 25582), amount(grave, 25582)], kept ? [1, 0] : [0, 1]);
     assert.equal(Storage.total(player, barrel), 5);
     assert.equal(amount(tally(new Map(), floor), 383), 0);
     t.mock.restoreAll();

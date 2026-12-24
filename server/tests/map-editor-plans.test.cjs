@@ -9,6 +9,60 @@ const { z } = require("zod");
 const registerLandscapeTools = require("../plugins/agent/mcp/EditLandscape.AgentMcp");
 const { planLandscape, findEmptySite, buildPacks, overview } = require("../plugins/world/LandscapePlans");
 
+test("Map Creator reads retained layers and returns north-up PNG landscape previews", async (t) => {
+  const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
+  const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
+  const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
+  const { createContext } = require("../plugins/agent/mcp/Context.AgentMcp");
+  const registerMapCreator = require("../plugins/agent/mcp/MapCreator.AgentMcp");
+  const { commitMapEdit } = require("../plugins/world/MapEditFiles");
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "map-creator-preview-"));
+  t.after(() => fs.rmSync(data, { recursive: true, force: true }));
+  const resolve = path.resolve;
+  t.mock.method(path, "resolve", (...segments) =>
+    segments.length === 1 && segments[0] === "data" ? data : resolve(...segments));
+  const client = new Client({ name: "map-creator-test", version: "1" });
+  const server = new McpServer({ name: "map-creator", version: "1" });
+  t.after(async () => { await client.close(); await server.close(); });
+  const core = {
+    CacheMaps: { getRegion: () => null, getArchiveIds: () => null },
+    CachePipeline: { getActive: () => ({ revision: 242 }) },
+    MapRegionReplacementManager: { getReplacementMapData: () => null },
+  };
+  const ctx = createContext(core, server);
+  registerMapCreator(ctx);
+  registerLandscapeTools(ctx);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  const call = async (name, args = {}) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, JSON.stringify(result));
+    return result;
+  };
+  const read = async (name, args) => JSON.parse((await call(name, args)).content[0].text);
+  const { workflow } = await read("map_guide");
+  assert.ok(workflow.some(({ tools }) => tools.includes("find_landscape_site")));
+  const site = await read("find_landscape_site", { size: "tiny" });
+  const { squares } = await read("inspect_map_squares", { squares: site.regions });
+  assert.ok(squares.every(({ occupied }) => !occupied));
+  const { x, y, width, height } = site;
+  const image = await call("generate_landscape", { x, y, width, height, previewFormat: "image" });
+  assert.deepEqual(JSON.parse(image.content[0].text).preview, { columns: width, rows: height, northUp: true });
+  const png = Buffer.from(image.content[1].data, "base64");
+  assert.equal(image.content[1].mimeType, "image/png");
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), width);
+  assert.equal(png.readUInt32BE(20), height);
+  assert.ok((await read("generate_landscape", { x, y, width, height })).preview.pixels);
+  const first = path.basename(commitMapEdit(new Map([["definitions/map-warps.json", "[]"]]), data));
+  const second = path.basename(commitMapEdit(new Map([["definitions/ground-items-custom.json", "[]"]]), data));
+  const page = await read("map_list_layers", { limit: 1 });
+  assert.equal(page.latest, second);
+  assert.equal(page.layers[0].id, second);
+  assert.equal((await read("map_list_layers", { before: page.nextBefore })).layers[0].id, first);
+});
+
 test("editor exposes the agent's construction presets and previews editable area data", () => {
   const core = { ObjectDefinition: { forId: () => ({ getSizeX: () => 1, getSizeY: () => 1 }) } };
   assert.ok(catalog().styles.some(({ name, roof }) => name === "varrock-house" && roof));

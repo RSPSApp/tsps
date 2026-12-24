@@ -8,8 +8,8 @@
  * - viking_warrior_ladder (4187) op2 Climb-down: seq 828 and the move to 2671,10098,2 on the
  *   same tick (t8388), then "Explore this battleground and find your foe..." 3 ticks later
  *   (t8391). Dropping in the arena: "You cannot drop items in this area." (1001646 t2291).
- * - Koschei comes 24-55 ticks after the player enters, walking or not (242: 24, t8388 -> t8412;
- *   241: 52; 243: 55, 1002313 t4728 -> t4783), on a free tile next to the player, facing south,
+ * - Koschei comes 24-65 ticks after the player enters, walking or not (242: 24, t8388 -> t8412;
+ *   241: 52; 243: 55, 1002313 t4728 -> t4783; 243: 65, 922958 t5136 -> t5201), on a free tile next to the player, facing south,
  *   with a random overhead, smokepuff 86 and area sound 1930 (range 10) on his tile, varbit
  *   current_hint_arrow 14192 = 7 and a hint arrow on him. He attacks first (t8415).
  * - One NPC through four forms: at 0 HP, next tick seq sanctuary 1057 and the transformation
@@ -31,6 +31,9 @@
  * timeout in forms 3/4 (data ppj2xU); prayer kept at 0 through form 4. Ours: see the notes
  * at each constant and docs/fremennik-trials.md.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { died } = require("../../world/Landing");
+
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
@@ -82,12 +85,13 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const CHATLAUGH2 = 606;
 
   /**
-   * Ticks in the arena before Koschei comes, walking or not: 24 (1002236 t8388 -> t8412), 52 (1001646
-   * t2279 -> t2331) and 55 (1002313 t4728 -> t4783, the player walking the whole time). Ours: any
-   * tick in that range.
+   * Ticks in the arena before Koschei comes, walking or not: 24 (1002236 t8388 -> t8412), 48 (rsprox
+   * 243/923876 t3462 -> t3510), 52 (1001646 t2279 -> t2331), 55 (1002313 t4728 -> t4783, the player
+   * walking the whole time), 62 (242/920001 t3566 -> t3628) and 65 (243/922958 t5136 -> t5201, the
+   * player standing still). Ours: any tick in that range.
    */
   const SPAWN_AFTER_MIN = 24;
-  const SPAWN_AFTER_MAX = 55;
+  const SPAWN_AFTER_MAX = 65;
   /**
    * Ticks after he appears that he starts his attack. Live's first slash shows 3 ticks after the spawn
    * (1002236 t8412 -> t8415); the engine swings on the combat tick after the attack starts.
@@ -327,7 +331,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 
@@ -338,13 +342,16 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 
   // --- The arena ---------------------------------------------------------------------------------
 
   class WarriorArena extends Area {
+    /** Koschei comes after a wait, drains Prayer and gives up, all by the tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (mobile.isPlayer()) arenaTick(mobile.getAsPlayer());
     }
@@ -394,17 +401,19 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     endFight(player);
   }
 
-  /** Any free tile next to the player: diagonal in 1002236 and 1001646, straight north in 1002313 t4783. */
+  /**
+   * Any free tile within 2 of the player, all 24 alike: adjacent in 1002236, 1001646, 1002313 t4783 and 243/922958,
+   * 2 tiles away from a standing player in 242/920001 and 243/923876. Uniform is inferred from those six samples only.
+   */
+  const SPAWN_OFFSETS = [];
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (dx || dy) SPAWN_OFFSETS.push([dx, dy]);
   function spawnTile(player) {
     const here = player.getLocation();
     const area = player.getPrivateArea?.() ?? null;
-    const sides = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]].sort(() => Math.random() - 0.5);
-    for (const [dx, dy] of sides) {
-      const tile = new Location(here.getX() + dx, here.getY() + dy, here.getZ());
-      if (api.core.RegionManager.blocked(tile, area)) continue;
-      return tile;
-    }
-    return here.clone();
+    const free = SPAWN_OFFSETS
+      .map(([dx, dy]) => new Location(here.getX() + dx, here.getY() + dy, here.getZ()))
+      .filter((tile) => !api.core.RegionManager.blocked(tile, area));
+    return free.length ? free[Math.floor(Math.random() * free.length)] : here.clone();
   }
 
   function spawnKoschei(player, state) {
@@ -547,12 +556,22 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     return conditionSteps(V_DONE, STEP_PASSED_TALK).filter((step) => step.type !== "message" && step.type !== "end");
   }
 
+  /** Whether the fight, not a death, is what a fall here ends. */
+  function isFighting(player) {
+    const state = fights.get(player);
+    return !!state && (ctx.trialState(player, T.WARRIOR) === 1 || !!state.passing);
+  }
+
+  /** The Items Kept on Death screen: a safe area. */
+  function deathNotice(notice) {
+    if (isFighting(notice.player)) notice.safe = true;
+  }
+
   /** Any other way to 0 HP in the arena. */
   function playerBeforeDeath(event) {
     const { player } = event;
+    if (!isFighting(player)) return;
     const state = fights.get(player);
-    if (!state && !inArena(player)) return;
-    if (!state || ctx.trialState(player, T.WARRIOR) !== 1 && !state.passing) return;
     event.preventDeath = true;
     if (state.passing) return;
     if (state.form === LAST_FORM && !state.transforming) {
@@ -560,9 +579,13 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
       return;
     }
     // Wiki: a safe death in forms 1-3, respawning outside the room. Ours: no items lost, HP and
-    // prayer back, below the balcony; the trial stays started.
-    endFight(player);
+    // prayer back, below the balcony; the trial stays started. "Unsafe" for Hardcore groups and on
+    // Hardcore Worlds (Wiki, The Fremennik Trials), so the death is told all the same, with the
+    // player healed (they may be saved with it) and still where they died.
+    const killer = player.getCombat().getKiller?.(true) ?? null;
     restore(player);
+    api.emitCustomEvent("player:died", { player, killer, itemsLost: false, groupDangerous: true, area: player.getArea() });
+    endFight(player);
     player.sendMessage(MSG_SAFE_DEATH);
     player.moveTo(at(HUT));
   }
@@ -645,6 +668,8 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   api.onNpcBeforeDeath(koscheiBeforeDeath);
   api.onPlayerHitModify(koscheiHitLands);
   api.onPlayerBeforeDeath(playerBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onItemDropPolicy(dropInArena);
+  shutRemoteSupplies(api, inArena); // Thorvald's rule at the ladder holds below it
   api.onPlayerLogout(handleLogout);
 };

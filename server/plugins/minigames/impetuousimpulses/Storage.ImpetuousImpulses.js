@@ -56,6 +56,9 @@ const BANKNOTES_OP = 9;
 const PIN_FEATURE = "elnock-storage";
 /** How far from Elnock a PIN's delayed resume still runs (his options are used from next to him). */
 const RESUME_DISTANCE = 2;
+/** Elnock Inquisitor, and his menu's "Could you store some equipment for me?" open_interface step. */
+const ELNOCK_NPC_ID = 5734;
+const STORE_STEP = "Kzan6f";
 const MODE_X = 3;
 const QUANTITY_AMOUNTS = new Map([[0, 1], [1, 5], [2, Number.MAX_SAFE_INTEGER]]);
 const UNEQUIP_SOUND = 2238;
@@ -81,6 +84,8 @@ let api;
 let core;
 /** Each opening of the storage; an Enter-amount prompt only counts for the opening it came from. */
 const sessions = new WeakMap();
+/** The store option's pending storage, opened a tick after the chat closes. */
+const pendingOpens = new WeakMap();
 
 function init(pluginApi) {
   api = pluginApi;
@@ -364,6 +369,27 @@ function click(event) {
   if (childId === STORE_ALL) storeAll(player);
 }
 
+/**
+ * "Could you store some equipment for me?": after his two lines the chat ends and the storage opens a
+ * tick later through `open`, so the Bank PIN still guards it, unless the player moved, started another
+ * chat or opened something meanwhile.
+ */
+function dialogueAction(event) {
+  if (event.handled || event.npcId !== ELNOCK_NPC_ID || event.stepId !== STORE_STEP) return;
+  event.handled = true;
+  event.end = true;
+  const { player, npc } = event;
+  const context = { location: player.getLocation().clone(), area: player.getPrivateArea() };
+  pendingOpens.set(player, context);
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    if (pendingOpens.get(player) !== context) return;
+    pendingOpens.delete(player);
+    if (!player.isRegistered() || player.getPrivateArea() !== context.area || !player.getLocation().equals(context.location)) return;
+    if (player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
+    open({ player, npc });
+  }));
+}
+
 function register(pluginApi) {
   init(pluginApi);
   for (const key of Object.values(STORAGE_ATTRIBUTE)) pluginApi.persistAttribute(key, 0);
@@ -376,13 +402,14 @@ function register(pluginApi) {
   });
   pluginApi.onInterfaceActionClick(click);
   pluginApi.onCustomEvent("interface:closed", closed);
+  pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
 }
 
 module.exports = register;
 Object.assign(module.exports, {
   init,
   _test: {
-    open, closed, click, store, withdraw, withdrawAll, withdrawNoted, stored, count, PIN_FEATURE,
+    open, closed, click, dialogueAction, store, withdraw, withdrawAll, withdrawNoted, stored, count, PIN_FEATURE,
     STORAGE_ATTRIBUTE, QUANTITY_ATTRIBUTE, STORED_VARBIT, QUANTITY_VARBIT, BUSY_VARBIT, NET_VALUE,
     MESSAGE, MAIN, SIDE, CAPACITY,
   },

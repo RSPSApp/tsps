@@ -1,7 +1,9 @@
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { isRepeatKill, trackRecentKill } = require("./RepeatKills");
 const Presets = require("../modes/pvp/Presets.PvpMode");
 
 const GLOW_PRESET_ATTRIBUTE = "visual:glow-preset";
@@ -20,7 +22,6 @@ const STREAK_STEP = 5;
 const STREAK_STEP_REWARD = 25;
 const STREAK_MILESTONE_REWARD = 100;
 const MAX_BLOOD_MONEY_STREAK = 10;
-const RECENT_KILL_TARGET_LIMIT = 5;
 
 const GLOW_PRESETS = Object.freeze({
   off: 0,
@@ -108,22 +109,14 @@ function killDeathRatio(player, statistics = pvpStatistics(player)) {
   return RATIO_FORMAT.format(deaths === 0 ? kills : kills / deaths);
 }
 
-function recentKills(player) {
-  let kills = player.getAttribute(RECENT_KILLS_ATTRIBUTE);
-  if (!Array.isArray(kills)) {
-    kills = [];
-    player.setAttribute(RECENT_KILLS_ATTRIBUTE, kills);
-  }
-  return kills;
-}
-
 function sayKillDeathRatio({ player }) {
   player.forceChat(`I currently have ${killDeathRatio(player)} kdr!`);
   return true;
 }
 
+/** Any player, a bot included: a bot's kills and deaths follow the player rules (the repeat-kill guard applies to all). */
 function isEligibleKillstreakPlayer(player) {
-  return player?.isPlayer?.() === true && player?.isPlayerBot?.() !== true;
+  return player?.isPlayer?.() === true;
 }
 
 function resolveColorTier(killstreak) {
@@ -217,16 +210,6 @@ function formatThresholdAnnouncement(player, tier, streak) {
   return `@red@[Killstreak] @whi@${username} has reached ${tier.messageColorTag}${tier.label}@whi@ status with ${streak} kills in a row!`;
 }
 
-function shouldIncrementForBotKill(killer, victim) {
-  return (
-    isEligibleKillstreakPlayer(killer) &&
-    victim?.isPlayerBot?.() === true &&
-    killer !== victim &&
-    Wilderness.isIn?.(killer) === true &&
-    Wilderness.isIn?.(victim) === true
-  );
-}
-
 function updatePvpInterface(player) {
   if (!isEligibleKillstreakPlayer(player)) {
     return;
@@ -245,34 +228,12 @@ function persistKillstreak(player) {
   pluginApi.emitCustomEvent("pvp:stats-changed", { player });
 }
 
-function trackRecentKill(killer, victim) {
-  const victimHost = victim?.getHostAddress?.();
-  if (!killer || !victimHost) {
-    return;
-  }
-  const kills = recentKills(killer);
-  if (kills.length >= RECENT_KILL_TARGET_LIMIT) {
-    kills.shift();
-  }
-  kills.push(victimHost);
-}
-
 function shouldRewardPlayerKill(killer, victim) {
   if (!isEligibleKillstreakPlayer(killer) || !isEligibleKillstreakPlayer(victim)) {
     return false;
   }
 
-  const killerHost = killer.getHostAddress?.();
-  const victimHost = victim.getHostAddress?.();
-  if (killerHost && victimHost && killerHost === victimHost) {
-    return false;
-  }
-
-  if (victimHost && recentKills(killer).includes(victimHost)) {
-    return false;
-  }
-
-  return true;
+  return !isRepeatKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
 }
 
 function resolveStepReward(streak) {
@@ -296,17 +257,14 @@ function awardBloodMoney(player, victim, amount) {
     return;
   }
 
-  if (
+  if (!player.hasLeftWorld?.() && (
     player.getInventory?.().contains?.(ItemIdentifiers.BLOOD_MONEY) ||
     (player.getInventory?.().getFreeSlots?.() ?? 0) > 0
-  ) {
+  )) {
     player.getInventory().adds(ItemIdentifiers.BLOOD_MONEY, amount);
   } else {
-    ItemOnGroundManager.registerNonGlobals(
-      player,
-      new Item(ItemIdentifiers.BLOOD_MONEY, amount),
-      victim?.getLocation?.()?.clone?.() ?? victim?.getLocation?.()
-    );
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.BLOOD_MONEY, amount),
+      victim.getLocation().clone(), PlayerDeathTask.dropArea({ player: victim }), { goesGlobal: false });
   }
 }
 
@@ -406,6 +364,7 @@ function awardKillstreakScaledReward(killer, victim, streak, options = {}) {
     return;
   }
 
+  if (!PlayerDeathTask.allowsLoot(victim, killer, ItemIdentifiers.BLOOD_MONEY)) return;
   awardBloodMoney(killer, victim, totalReward);
   const sender = killer.getPacketSender?.();
   if (!sender) {
@@ -459,7 +418,7 @@ function handlePlayerKill(killer, victim) {
     return;
   }
 
-  trackRecentKill(killer, victim);
+  trackRecentKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
   incrementAttribute(killer, TOTAL_KILLS_ATTRIBUTE);
 
   const progress = applyKillstreakProgressAndAnnouncements(killer);
@@ -486,9 +445,7 @@ function playerDefeated({ killer, victim }) {
   const eligibility = { killer, victim, allow: true };
   pluginApi.emitCustomEvent("pvp:count-stats", eligibility);
   if (eligibility.allow === false) return;
-  const botKill = shouldIncrementForBotKill(killer, victim);
   const playerKill = isEligiblePlayerKill(killer, victim);
-  if (botKill) applyKillstreakProgressAndAnnouncements(killer);
   handleVictimDefeat(victim, { countDeath: playerKill });
   if (playerKill) handlePlayerKill(killer, victim);
 }
@@ -500,7 +457,7 @@ module.exports = {
   register(api) {
     initialize(api);
     api.persistAttribute(STREAK_ATTRIBUTE, 0);
-    api.registerCommand("kdr", sayKillDeathRatio, undefined, "Say your kill/death ratio");
+    api.registerCommand("kdr", sayKillDeathRatio, api.core.PlayerRights.NONE, "Say your kill/death ratio");
     api.onPlayerLogin(login);
     api.onPlayerDefeated(playerDefeated);
   },

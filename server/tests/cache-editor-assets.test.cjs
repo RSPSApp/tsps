@@ -339,3 +339,23 @@ test("editor animation allocation skips sampled package IDs and refuses requeste
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a registered sampled animation is a known sequence, but a graphic cannot link to it", () => {
+  const root = rootWith({ "zamorak-godsword-special/graphic": "zgs-trail" });
+  const source = "sampled-seq-definition-regression";
+  const bytes = require("node:zlib").deflateSync(Buffer.alloc(6));
+  let hash = 2166136261; for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
+  const row = { id: 50000, modelId: 1100000, vertexCount: 1, frameLengths: [3], loop: false,
+    part: 0, total: 1, hash: (hash >>> 0).toString(16), data: bytes.toString("base64") };
+  assert.equal(CacheDefinitions.hasDefinition("seq", 50000), false);
+  try {
+    CacheDefinitions.registerSampledAnimations([row], source);
+    assert.equal(CacheDefinitions.hasDefinition("seq", 50000), true, "getSeq answers it, so it exists");
+    assert.throws(() => Assets.addAsset(root, { kind: "graphic", library: "zgs-trail", animation: 50000 }, core), /sampled animation/);
+    assert.equal(Assets.assetsOf(root).length, 0, "nothing was stored");
+  } finally {
+    CacheDefinitions.registerSampledAnimations([], source);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  assert.equal(CacheDefinitions.hasDefinition("seq", 50000), false, "unregistering removes it");
+});

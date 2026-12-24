@@ -21,11 +21,14 @@ function christmasBundle() {
   return bundle;
 }
 
-let files;
+/** Every world also serves what live added after the cache (data/definitions/cache-additions.json). */
+let files, additions;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  additions = CacheDefinitions.getDefinitionArchiveFiles();
   CacheDefinitions.registerDefinitionArchives([christmasBundle()]);
-  files = CacheDefinitions.getDefinitionArchiveFiles();
+  const permanent = new Set(additions.map((file) => `${file.kind}:${file.id}`));
+  files = CacheDefinitions.getDefinitionArchiveFiles().filter((file) => !permanent.has(`${file.kind}:${file.id}`));
 });
 after(() => CacheDefinitions.registerDefinitionArchives([]));
 
@@ -42,6 +45,18 @@ test('every installed archived definition is served as a cache file, in kind and
     const ids = files.filter((file) => file.kind === kind).map((file) => file.id);
     assert.deepEqual(ids, [...ids].sort((a, b) => a - b), `${kind} ids ascend`);
   }
+});
+
+test('the additions to the cache are served with no event open, under their live ids', () => {
+  const [bundle] = CacheDefinitions.getCacheAdditions();
+  assert.equal(additions.length, bundle.definitions.length + bundle.files.length);
+  for (const row of [...bundle.definitions, ...bundle.files]) {
+    const served = additions.find((file) => file.kind === row.kind && file.id === row.id);
+    assert.ok(served, `${row.kind} ${row.id}`);
+    if (row.kind !== 'obj') assert.equal(served.dataBase64, row.dataBase64, `${row.kind} ${row.id}`);
+  }
+  const paper = additions.find((file) => file.kind === 'obj' && file.id === CacheDefinitions.getObjId('xmas26_wrapping_paper'));
+  assert.equal(decodeArchivedType(ObjType, paper.id, { cacheInfo: bundle.sourceCache, dataBase64: paper.dataBase64 }).name, 'Wrapping paper');
 });
 
 test('a served file decodes, with no reference overlay, to the definition the server uses', () => {
@@ -105,7 +120,7 @@ test('a definition that cannot be served is left out, and the others are still s
   });
   const warn = t.mock.method(console, 'warn', () => {});
   const served = CacheDefinitions.getDefinitionArchiveFiles();
-  assert.equal(served.length, files.length - 1);
+  assert.equal(served.length, additions.length + files.length - 1);
   assert.ok(!served.some((file) => file.kind === skipped.kind && file.id === skipped.id));
   assert.match(warn.mock.calls[0].arguments[0], new RegExp(`archived loc ${skipped.id} is left out`));
 });

@@ -50,6 +50,7 @@ function fixture({ awakened = false, quest = false } = {}) {
         getMovementQueue: () => movement,
         sendMessage(text) { messages.push(text); }, performAnimation() {}, performGraphicInSlot() {},
         getEquipment: () => ({ get: () => null, getItems: () => [] }),
+        getInventory: () => ({ getItems: () => [] }),
     };
     const queue = new HitQueue(player);
     queue.addPendingHit = hit => pending.push(hit);
@@ -173,6 +174,8 @@ test('a flawless kill supplies perfect context to canonical loot, only after dea
     assert.deepEqual(f.context({ context: { perfectKill: false, bountyTask: 'unchanged' } }),
         { perfectKill: true, bountyTask: 'unchanged' });
     f.session.ended = true;
+    assert.equal(f.context().perfectKill, true, 'the grade stands for a player who has left since');
+    f.session.fight = {};
     assert.equal(f.context().perfectKill, false);
 });
 

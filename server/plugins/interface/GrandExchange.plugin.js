@@ -277,12 +277,13 @@ function tradedTotal(offer) {
   return Number.isSafeInteger(offer?.traded) ? offer.traded : Number(offer?.total) || 0;
 }
 
-/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins. */
+/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins, if any. */
 function coinStacks(total) {
   if (total <= 0) return [];
   if (total <= MAX) return [{ itemId: COINS, amount: total }];
   const tokens = Math.min(MAX, Math.floor(total / COINS_PER_TOKEN));
-  return [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  const stacks = [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  return stacks.filter(({ amount }) => amount > 0);
 }
 
 /** Scripts 773/779 price controls: -1, +1, -5%, guide, +5% (custom entry is handled separately). */
@@ -480,6 +481,12 @@ function scheduleCompletion(player, offer) {
 
 function restoreCompletedOffers({ player }) {
   let historyUpdated = false;
+  // Saved when a payout in platinum tokens alone still had a part of 0 coins: everything else was taken, so nothing waits.
+  for (const [slot, offer] of Object.entries(completedOffers(player))) {
+    if (!offer?.finished || !collectedParts(offer).length || collection(offer).slots.length) continue;
+    delete completedOffers(player)[slot];
+    historyUpdated = true;
+  }
   // Offers that filled while offline complete in the order they filled, not slot order: the buy-limit window opens
   // at the first item bought (Wiki), so a later fill in a lower slot must not open it first.
   const byFill = Object.values(completedOffers(player))
@@ -622,6 +629,11 @@ function allMarketVarps(player) {
   return varps;
 }
 
+/** The `ge_transmit_taxrate` value the client draws: 0 for exempt items and fee-free (Deadman) offers. */
+function taxRate(offer) {
+  return offer?.feeFree === true || taxExempt(offer?.itemId) ? 0 : 1000 / TAX_DIVISOR;
+}
+
 function taxExempt(itemId) {
   if (!(itemId > 0)) return false;
   const name = ItemDefinition.forId(ItemDefinition.forId(itemId).unNote()).getName();
@@ -633,7 +645,7 @@ function taxExempt(itemId) {
  * at 5M per item. Exempt items, buy offers and aborted offers pay nothing.
  */
 function tax(offer) {
-  if (!offer?.sell || offer.aborted || taxExempt(offer.itemId)) return 0;
+  if (!offer?.sell || offer.aborted || offer.feeFree === true || taxExempt(offer.itemId)) return 0;
   const quantity = Math.max(0, Number(offer.quantity) || 0);
   if (!quantity) return 0;
   // The fee is on the price the item sold for (FEE_INFORMATION). Saved offers from before fill prices, or
@@ -692,7 +704,7 @@ function refreshCollectionBox(player) {
 function refresh(player, offer) {
   player.getPacketSender()
     .sendConfig(SELECTED_ITEM, offer.itemId)
-    .sendVarbit(TAX_RATE, taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(offer))
     .sendVarbit(SELL, offer.sell ? 1 : 0)
     .sendVarbit(QUANTITY, offer.quantity)
     .sendVarpLong(PRICE_LONG, offer.itemId > 0 ? offerPrice(offer) : 1)
@@ -701,7 +713,7 @@ function refresh(player, offer) {
 }
 
 function feeLabel(offer) {
-  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${taxExempt(offer.itemId) ? "None" : "2%"}` : "";
+  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${offer.feeFree === true || taxExempt(offer.itemId) ? "None" : "2%"}` : "";
 }
 
 function examine(itemId) {
@@ -774,7 +786,7 @@ function showCompleted(player, slot) {
   viewing.set(player, slot);
   player.getPacketSender()
     .abortInputPrompt()
-    .sendVarbit(TAX_RATE, taxExempt(completedOffers(player)[slot].itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(completedOffers(player)[slot]))
     .sendConfig(SELECTED_ITEM, -1)
     .sendVarbit(SELECTED_SLOT, 0)
     .sendVarbit(SELECTED_SLOT, slot + 1)
@@ -824,6 +836,10 @@ function start(player, sell, slot = 0, itemId = -1) {
     quantity: 1,
     price: itemId > 0 ? (sell ? sellPrice(itemId) : price(itemId)) : 1,
   };
+  // Content may waive the convenience fee ("grand-exchange:fee-free", Deadman has none); recorded on the offer, which outlives the session.
+  const waiver = { player, free: false };
+  pluginApi?.emitCustomEvent("grand-exchange:fee-free", waiver);
+  if (waiver.free === true) offer.feeFree = true;
   offers.set(player, offer);
   player.getPacketSender().abortInputPrompt();
   refresh(player, offer);
@@ -1089,7 +1105,7 @@ function confirm(player, offer, warned = null) {
   viewing.set(player, offer.slot);
   player.getPacketSender().abortInputPrompt();
   sender.sendInterfaceScript(786, [], { [SELECTED_ITEM]: -1, ...marketVarps(offer.slot, finished) },
-      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR },
+      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxRate(offer) },
       { [COLLECTIONS[offer.slot]]: collection(finished) })
     .sendInterfaceScript(SET_DESCRIPTION_SCRIPT, [examine(offer.itemId), feeLabel(offer), DETAILS_DESC, DETAILS_FEE_INFO])
     .sendMessage("Offer placed. It will fill when the market meets your price.");
@@ -1129,7 +1145,8 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
   const taken = collectedParts(offer);
   const all = payout(offer);
   const wanted = all.map((paid, index) => ({ paid, index }))
-    .filter(({ index }) => !taken.includes(index) && (part === null || index === part));
+    // Only two slots are drawn: the coins left over beside a refund in platinum tokens come with the second.
+    .filter(({ index }) => !taken.includes(index) && (part === null || Math.min(index, 1) === part));
   if (!wanted.length) return;
   // A bank collection must obey the same account restrictions as bank access.
   if (action === 3 && pluginApi.emitCanBank(player, "grand-exchange-collect") === false) return false;
@@ -1175,7 +1192,7 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
     if (heard) heard.add(sound);
     else playSound(player, sound);
   }
-  const remaining = all.length - taken.length - wanted.length;
+  const remaining = all.filter((_, index) => !taken.includes(index)).length - wanted.length;
   if (remaining > 0) offer.collected = [...taken, ...wanted.map(({ index }) => index)];
   else delete completedOffers(player)[slot];
   saveOffers(player);
@@ -1196,19 +1213,26 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
   return true;
 }
 
-/** Abort offer (465:23, dynamic child 0): an offer still trading stops; its input waits in the collection. */
+/**
+ * Abort offer: an offer still trading stops; its input waits in the collection. From its details (465:23, dynamic
+ * child 0, https://rsprox.com/recordings/387b0757f46c45e29ae209dbb689dc90/?from=3502&to=3506#t3504) or from the list
+ * (465:7-14, dynamic child 2, op 2, https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=193&to=200#t195),
+ * which stays open. The refusal: https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=2015&to=2019#t2017.
+ */
 function abort(player, slot = viewing.get(player)) {
-  const offer = stopOffer(player, slot);
-  if (!offer) return;
-  player.getPacketSender().sendVarbit(SELECTED_SLOT, 0).sendVarbit(SELECTED_SLOT, slot + 1)
-    .sendMessage("Abort request acknowledged. Please be aware that your offer may have already been completed.");
+  const sender = player.getPacketSender();
+  // Only an accepted abort sends the request line; a refused one has the refusal alone (rsprox.com 7a81e774 t2984).
+  const offer = completedOffers(player)[slot];
+  if (offer && !offer.finished) sender.sendTypedMessage(pluginApi.core.ChatType.SPAM, "Sending Abort request...");
+  if (!stopOffer(player, slot, "You cannot abort this offer at the moment.")) return;
+  if (viewing.get(player) === slot) sender.sendVarbit(SELECTED_SLOT, 0).sendVarbit(SELECTED_SLOT, slot + 1);
 }
 
-/** Stops an offer still trading: its input waits in the slot's collection. Null when it has already completed. */
-function stopOffer(player, slot) {
+/** Stops an offer still trading: its input waits in the slot's collection. Null, with the refusal if given, when it has already completed. */
+function stopOffer(player, slot, refusal) {
   const offer = completedOffers(player)[slot];
   if (!offer || offer.finished) {
-    player.sendMessage("That offer has already completed.");
+    if (refusal) player.sendMessage(refusal);
     return null;
   }
   offer.finished = true;
@@ -1235,6 +1259,7 @@ function modify(player, slot = viewing.get(player)) {
     player.sendMessage("You need to be on a members' world to use this slot.");
     return;
   }
+  // An offer that has just completed refuses Modify without a word (local rsprox 243/922279 t1102, 243/923485 t166).
   const stopped = stopOffer(player, slot);
   if (!stopped) return;
   const task = new pluginApi.core.CountdownTask(modifyKey(player), MODIFY_TICKS, () => {
@@ -1278,9 +1303,13 @@ function collectAll(player, action) {
   if (heard.has(SOUND_COLLECT_COINS)) playSound(player, SOUND_COLLECT_COINS, COLLECT_ALL_COINS_DELAY);
 }
 
-/** "grand-exchange:can-open": other content may keep a player out. */
+/**
+ * "grand-exchange:can-open" { player, allow, message }: other content may keep a player out of the
+ * exchange and its Collection Box (activities entered without one's own things). The default
+ * message's wording is ours: live has no exchange or bank to open there.
+ */
 function refusedEntry(player) {
-  const request = { player, allow: true, message: null };
+  const request = { player, allow: true, message: "You can't use the Grand Exchange here." };
   pluginApi.emitCustomEvent("grand-exchange:can-open", request);
   if (request.allow) return false;
   if (request.message) player.sendMessage(request.message);
@@ -1321,9 +1350,9 @@ function openGrandExchange({ player }) {
   sender.sendConfig(SELECTED_ITEM, -1);
   sender.sendInterfaceScript(786, [], undefined, undefined, allCollections(player));
   player.getInventory().refreshItems();
-  // Scripts 794/798: child 2 views offers; children 3/4 create buy/sell offers.
+  // Scripts 794/798: child 2 views, aborts and modifies offers (ops 1-3); children 3/4 create buy/sell offers.
   for (let child = 7; child <= 14; child++) {
-    sender.sendInterfaceFlagsRange(uid(child), 2, 4, 2);
+    sender.sendInterfaceFlagsRange(uid(child), 2, 2, 14).sendInterfaceFlagsRange(uid(child), 3, 4, 2);
   }
   sender.sendInterfaceFlagsRange(uid(26), 0, 16, 2)
     .sendInterfaceFlags(uid(30), 2)
@@ -1343,6 +1372,7 @@ function openGrandExchange({ player }) {
 }
 
 function openCollectionBox({ player }) {
+  if (refusedEntry(player)) return true;
   // A locked Bank PIN asks first, under the Grand Exchange's title; the right PIN opens the box at once.
   const pin = { player, feature: "grand-exchange", delay: 0, resume: () => openCollectionBox({ player }) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
@@ -1376,8 +1406,9 @@ function handleCollectionButton({ player, buttonId, slot, action }) {
   const child = buttonId & 0xffff;
   if ((child === 3 || child === 4) && action === 1) {
     collectAll(player, child === 4 ? 2 : 1);
-  } else if (child >= 5 && child <= 12 && slot === 3 && action >= 1 && action <= 3) {
-    collect(player, action, child - 5);
+  } else if (child >= 5 && child <= 12 && (slot === 3 || slot === 4) && action >= 1 && action <= 3) {
+    // Scripts 791/792 give the offer's two collection slots their own options at 3 and 4; each click takes only its own, as on 465:24.
+    collect(player, action, child - 5, false, slot - 3);
   }
   return true;
 }
@@ -1422,6 +1453,14 @@ function handleExchangeButton({ player, buttonId, slot, action }) {
   if (buttonId === uid(23) && action === 1) {
     if (slot === 0) abort(player);
     else if (slot === 1) modify(player);
+    return true;
+  }
+  // An offer in the list (script 798): 1 View, 2 Abort, 3 Modify.
+  const listed = (buttonId & 0xffff) - 7;
+  if ((action === 2 || action === 3) && slot === 2 && listed >= 0 && listed <= 7) {
+    if (!Object.hasOwn(completedOffers(player), listed)) return true;
+    if (action === 2) abort(player, listed);
+    else modify(player, listed);
     return true;
   }
   if (action !== 1) return true;
@@ -1504,31 +1543,6 @@ function handleHistoryButton({ player, buttonId, slot, action }) {
   return true;
 }
 
-/**
- * Answers `grand-exchange:read-state` (the player SDK's getGEState) with what this player's exchange
- * screens show: whether it is open, the offer being set up, and every placed offer by slot.
- */
-function readState(event) {
-  const { player } = event;
-  const name = (id) => (id > 0 ? ItemDefinition.forId(id).getName() : null);
-  const setup = offers.get(player);
-  event.state = {
-    isOpen: player.getInterfaceId() === GE,
-    collectionBoxOpen: player.getInterfaceId() === GE_COLLECT,
-    searching: searching.has(player),
-    setup: setup ? {
-      slot: setup.slot, type: setup.sell ? "sell" : "buy", itemId: setup.itemId, item: name(setup.itemId),
-      quantity: setup.quantity, price: setup.itemId > 0 ? offerPrice(setup) : null,
-    } : null,
-    offers: Object.entries(completedOffers(player)).map(([slot, offer]) => ({
-      slot: Number(slot), type: offer.sell ? "sell" : "buy", itemId: offer.itemId, item: name(offer.itemId),
-      quantity: offer.quantity, price: offer.price, finished: offer.finished === true,
-      collectable: collection(offer).slots.map(({ itemId, quantity }) => ({ itemId, item: name(itemId), quantity })),
-    })),
-    usableSlots: usableSlots(),
-  };
-}
-
 const COLLECTION_BUTTONS = Array.from({ length: 10 }, (_, i) => collectUid(i + 3));
 // Child 34 is the offer setup panel; its quantity and price controls are dynamic children (slot 1-13).
 const EXCHANGE_BUTTONS = [SETUP_FEE_INFO, DETAILS_FEE_INFO, uid(3), uid(4), uid(6), uid(23), uid(24), uid(26), uid(30), uid(34), ...Array.from({ length: 8 }, (_, i) => uid(i + 7))];
@@ -1545,7 +1559,9 @@ module.exports = {
     },
   },
   _test: {
+    openGrandExchange,
     priceWarning,
+    start,
     confirm,
     setApi: (api) => { pluginApi = api; },
     setOffer: (player, offer) => offers.set(player, offer),
@@ -1557,6 +1573,7 @@ module.exports = {
     payout,
     tax,
     taxExempt,
+    taxRate,
     TAX_CAP,
     TAX_DIVISOR,
     MAX_TRADE,
@@ -1604,8 +1621,8 @@ module.exports = {
       completionTimers.delete(player);
     });
     api.registerContentEndpoint("item-prices", itemPricesResource);
-    api.registerCommand("ge", openGrandExchange, undefined, "Open the Grand Exchange");
-    api.registerCommand("gecollect", openCollectionBox, undefined, "Open the Grand Exchange collection box");
+    api.registerCommand("ge", openGrandExchange, api.core.PlayerRights.NONE, "Open the Grand Exchange");
+    api.registerCommand("gecollect", openCollectionBox, api.core.PlayerRights.NONE, "Open the Grand Exchange collection box");
 
     api.onNpcInteraction(CLERK, { "Exchange": openGrandExchange, "History": openHistory });
     api.onNpcDialogueCondition(clerkCondition);
@@ -1624,7 +1641,6 @@ module.exports = {
     api.onInterfaceActionButton(SIDE_ITEMS, (event) => event.action === 1 && handleInventoryItem(event));
     api.onInterfaceActionButton(EXCHANGE_BUTTONS, handleExchangeButton);
     api.onInterfaceActionButton(HISTORY_BUTTONS, handleHistoryButton);
-    api.onCustomEvent("grand-exchange:read-state", readState);
     api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
       if (interfaceId === GE_HISTORY) historyOpen.delete(player);
       if (interfaceId === GE) dropModify(player, false);

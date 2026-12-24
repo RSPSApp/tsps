@@ -287,3 +287,16 @@ test("only A Kingdom Divided's Judge of Yama is immune, not the Yama fight's", (
   events.get("combat:recoil-target")(yama);
   assert.equal(yama.allow, true, "the Yama fight");
 });
+
+// Wiki (Treus Dayth, Strategy): "Rings of recoil do not work against Treus Dayth." The Haunted Mine fight spawns
+// NpcIdentifiers.TREUS_DAYTH (3616); the other plain-named entry (6359) answers by name too.
+test("Treus Dayth takes no recoil", () => {
+  const { NpcDefinition } = require("../dist/game/definition/NpcDefinition");
+  for (const id of [3616, 6359]) {
+    const definition = NpcDefinition.forId(id);
+    assert.equal(definition.getName(), "Treus Dayth", `npc ${id}`);
+    const check = { target: { isNpc: () => true, getAsNpc: () => ({ getId: () => id, getCurrentDefinition: () => definition }) }, allow: true };
+    events.get("combat:recoil-target")(check);
+    assert.equal(check.allow, false, `npc ${id}`);
+  }
+});

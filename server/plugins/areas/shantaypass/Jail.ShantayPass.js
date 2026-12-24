@@ -20,6 +20,7 @@
  * isn't published; this server reaches the top after four failures.
  */
 const Common = require("./Common.ShantayPass");
+const { died } = require("../../world/Landing");
 
 const SHANTAY_CELL = { tile: [3296, 3124], minX: 3295, maxX: 3297, minY: 3122, maxY: 3126 };
 const PRISON_DOOR = 2692;
@@ -77,6 +78,7 @@ function lockUp(player) {
   player.getPacketSender().sendInterfaceRemoval();
   Common.later(player, ARREST_DELAY, () => {
     if (!jailed(player)) return;
+    if (died(player)) return release(player);
     player.moveTo(Common.tile(...SHANTAY_CELL.tile));
     Common.shantaySays(player, ARRESTED_VARIANT);
   });
@@ -99,6 +101,10 @@ function sendToPortSarim(player) {
   player.getPacketSender().sendInterfaceRemoval();
   fade(player, true);
   Common.later(player, 2, () => {
+    if (died(player)) {
+      player.setAttribute(PRISONER_ATTRIBUTE, false);
+      return player.getPacketSender().closeSubInterface(FADE_OVERLAY_UID);
+    }
     player.moveTo(Common.tile(...PORT_SARIM_CELL.tile));
     // Leagues' "Get sent to Port Sarim Jail".
     Common.getApi().emitCustomEvent("shantay-pass:port-sarim-jailed", { player });
@@ -213,7 +219,9 @@ function attemptPick(player, failures, from, attempt) {
   const at = player.getLocation();
   if (at.getX() !== from.getX() || at.getY() !== from.getY()) return;
   player.sendMessage("You attempt to pick the lock on the door.");
-  if (Math.random() < pickChance(player, failures)) {
+  const picked = { player, success: Math.random() < pickChance(player, failures) };
+  Common.getApi().emitCustomEvent("thieving:roll", picked);
+  if (picked.success) {
     pickedOpen(player);
     return;
   }

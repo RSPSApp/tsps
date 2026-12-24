@@ -637,6 +637,7 @@ test("t1561-1574, B9330-9342: a 'perfect' gold bar on the furnace opens crafting
       objectId: FURNACE, x: FURNACE_AT[0], y: FURNACE_AT[1] }]);
     for (let i = 0; i < 10 && f.player.getInterfaceId() !== 446; i++) h.tick(f);
     assert.equal(f.player.getInterfaceId(), 446, `crafting_gold (${open})`);
+    assert.equal(f.player.getPacketSender().getVarp(2224), 1, `crafting_gold (${open}) opens on 1 with perfect gold bars`);
     clear(f);
     h.PM.emitInterfaceActionClick({ player: f.player, buttonId: (446 << 16) | component, action: 1, handled: false });
     h.ticks(f, 4);

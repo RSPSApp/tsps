@@ -54,9 +54,9 @@ function sendProjectile(npc, target, projectile) {
 
 /**
  * A combat method that plays `choose(npc, target)`'s attack. `reach` is how far the NPC attacks
- * from (melee only: 1).
+ * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts.
  */
-function createMethod({ choose, reach = 1, onHit = null }) {
+function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
   const { CombatMethod, CombatType, CombatFactory, PendingHit, Animation } = Common.core;
   return class GodWarsCombatMethod extends CombatMethod {
     constructor() {
@@ -82,6 +82,7 @@ function createMethod({ choose, reach = 1, onHit = null }) {
       this.attack = attack;
       this.landing.clear();
       if (!attack) return;
+      onAttack?.(npc, attack);
       npc.performAnimation(new Animation(attack.anim));
       if (attack.npcGfx) npc.performGraphic(Common.graphic(attack.npcGfx[0], { height: attack.npcGfx[1] ?? 0 }));
       if (attack.sound) Common.areaSound(npc, attack.sound);
@@ -132,6 +133,13 @@ function single(attack, reach) {
 const NO_RETREAT_FLAG = "combat:no-retreat";
 
 /**
+ * A general's hitpoint and stat regen interval where it is measured, by faction (Wiki,
+ * User:Orion/Regen: General Graardor 10/10, Commander Zilyana 10/10); Kree'arra and K'ril are not
+ * listed there and keep the NPC default of 100 ticks.
+ */
+const GENERAL_STAT_RESTORE_TICKS = { bandos: 10, saradomin: 10 };
+
+/**
  * The general and bodyguards attack whoever is in their chamber on sight (Wiki); ordinary
  * aggression only reaches a few tiles from their spawns. `npcs` are the chamber's candidates.
  *
@@ -141,7 +149,8 @@ const NO_RETREAT_FLAG = "combat:no-retreat";
  * the private chamber's own area does. The chamber's existing rules still end the fight - it
  * resets the general and bodyguards when the room empties (`Dungeon.resetChamber`) and the
  * private instance owns its copies. Followers are deliberately not flagged: the dungeon's
- * `npcAggression` rule makes them attack on sight, but they keep their normal leash.
+ * `npcAggression` rule makes them attack on sight, but they keep their normal leash. A general with
+ * a measured regen interval gets it here too, every tick a player is in its chamber.
  */
 function engage(player, faction, npcs) {
   const { CombatFactory } = Common.core;
@@ -149,21 +158,33 @@ function engage(player, faction, npcs) {
     if (!npc || npc.getHitpoints() <= 0 || npc.getPrivateArea() !== player.getPrivateArea()) continue;
     if (npc.getId() !== faction.general && !faction.bodyguards.includes(npc.getId())) continue;
     if (!npc.hasFlag(NO_RETREAT_FLAG)) npc.setFlag(NO_RETREAT_FLAG);
+    const restoreTicks = npc.getId() === faction.general ? GENERAL_STAT_RESTORE_TICKS[faction.key] : undefined;
+    if (restoreTicks) npc.setStatRestoreTicks?.(restoreTicks);
     if (CombatFactory.inCombat(npc) || npc.getCombat().getTarget()) continue;
     npc.getCombat().attack(player);
   }
 }
 
-/** Armadyl's followers can only be hit in melee with a halberd or salamander (Wiki). */
+/** The weapons that reach a flying monster in melee: halberds and salamanders, of which the swamp lizard is one (Wiki). */
+const REACHES_FLYERS = /halberd|salamander|swamp lizard/;
+
+/**
+ * Kree'arra, his bodyguards and the aviansies fly (`flying` in the data): only a halberd or salamander reaches them in
+ * melee, also with a special that deals magic damage, as the Voidwaker's (Wiki, Kree'arra). Armadyl's spiritual warriors,
+ * rangers and mages don't fly, and "can now be hit with all melee attacks" (Wiki, each page's changes, 25 June 2025).
+ */
 function deniesMelee(attacker, target, method) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
-  const faction = Common.factionForNpc(target.getId());
-  if (faction?.key !== "armadyl" || method?.type?.() !== Common.core.CombatType.MELEE) return null;
+  const id = target.getId();
+  const faction = Common.factionForNpc(id);
+  if (!faction?.flying?.some(([lo, hi]) => id >= lo && id <= hi) || method?.type?.() !== Common.core.CombatType.MELEE) return null;
   const { Equipment, ItemDefinition } = Common.core;
   const weapon = attacker.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1;
   const name = weapon > 0 ? ItemDefinition.forId(weapon)?.getName?.()?.toLowerCase?.() ?? "" : "";
-  if (name.includes("halberd") || name.includes("salamander")) return null;
-  attacker.sendMessage(`${target.getCurrentDefinition().getName()} is flying too high for you to attack using melee.`);
+  if (REACHES_FLYERS.test(name)) return null;
+  // "The Aviansie is flying ..." (rsprox 227/910288). One with a name of its own has no "The", as Dawn (rsprox 1863 t11392).
+  const named = id === faction.general || faction.bodyguards.includes(id);
+  attacker.sendMessage(`${named ? "" : "The "}${target.getCurrentDefinition().getName()} is flying too high for you to attack using melee.`);
   return false;
 }
 

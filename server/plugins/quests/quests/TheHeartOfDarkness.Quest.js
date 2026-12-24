@@ -46,6 +46,7 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
   const STAGE_VARBIT = 11117;
   const RECRUIT_VARBITS = [11118, 11119, 11120, 11121];
   const ITZLA_VIS_VARBIT = 11123;
+  const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, -1 for none
   const SERVIUS_PALACE_VARBIT = 16668; // vmq4_servius_palace_vis: the Sunrise Palace Servius (multi-NPC 14054)
 
   const S = {
@@ -241,15 +242,22 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
     return 0;
   }
 
+  /** The Final Dawn has taken Servius upstairs, or on from there: its stage 3 on, where live clears the varbit. */
+  function serviusLeftThroneRoom(player) {
+    const request = { player, key: "the_final_dawn", stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= 3;
+  }
+
   function syncSideVarbits(player, override = null) {
     const sender = player.getPacketSender();
     if (stage(player) > 0 || isQuestComplete(player, TWILIGHTS_PROMISE_KEY)) sender.sendVarbit(ITZLA_VIS_VARBIT, override ?? itzlaVis(player));
     const bits = recruitBits(player);
     RECRUIT_VARBITS.forEach((varbit, index) => sender.sendVarbit(varbit, (bits >> index) & 1));
     // Servius stays visible at the palace after this quest so The Final Dawn can
-    // offer its start from the cache-transformed 13694/14377 npc. The old
+    // offer its start from the cache-transformed 13694 npc. The old
     // completion value 0 hid the only Talk-to variant (start-probe-4).
-    if (stage(player) >= S.BANISHED) sender.sendVarbit(SERVIUS_PALACE_VARBIT, 1);
+    if (stage(player) >= S.BANISHED) sender.sendVarbit(SERVIUS_PALACE_VARBIT, serviusLeftThroneRoom(player) ? 0 : 1);
     units.tower?.syncVarbits(player);
     units.ruins?.syncVarbits(player);
   }
@@ -316,13 +324,26 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
     npc.setFollowing(player);
     npc.setMobileInteraction(player);
     followers.set(player, npc);
+    showItzlaFollowing(player, npc);
     return npc;
   }
 
   function stopFollowing(player) {
     const npc = followers.get(player);
     followers.delete(player);
+    showItzlaFollowing(player, null);
     if (npc?.isRegistered?.()) api.removeNpc(npc);
+  }
+
+  /** follower_npc: live names vmq3_itzla_follower (14053) from stages 28, 46 and 54 (rsprox 237/01140, 226/01695) and
+   * -1 as he leaves. A pet keeps the slot it has; only an Itzla of ours is replaced or cleared. */
+  function showItzlaFollowing(player, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === NPC.ITZLA_FOLLOWER;
+    const value = npc ? (NPC.ITZLA_FOLLOWER << 16) | (npc.getIndex() & 0xffff) : -1;
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
   }
 
   /** Itzla follows from Janus's call until the trials, after them until the initiation, and below. */
@@ -344,6 +365,7 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
     if (want && !npc) startFollowing(player);
     else if (!want && npc) stopFollowing(player);
     else if (npc) {
+      showItzlaFollowing(player, npc);
       const here = player.getLocation(), there = npc.getLocation();
       if (here.getZ() !== there.getZ() || Math.max(Math.abs(here.getX() - there.getX()), Math.abs(here.getY() - there.getY())) > 12) {
         npc.moveTo(new Location(here.getX(), here.getY(), here.getZ()));

@@ -27,10 +27,12 @@ module.exports = function registerOneSmallFavourQuest(api) {
   const { NPC, ITEM, LOC } = createIds(api.core);
   const Scenes = createQuestScenes(api);
   let quest;
-  const state = State.createState(api, () => quest);
-
   const has = (player, id, count = 1) => player.getInventory().getAmount(id) >= count;
   const amount = (player, id) => player.getInventory().getAmount(id);
+  /** The quest's lamps (4447, given by no other content) the player still owns: carried or banked (not the search tab's copies). */
+  const lampsOwned = (player) => amount(player, ITEM.ANTIQUE_LAMP) + (player.getBanks?.() ?? []).reduce((sum, bank, tab) => (
+    tab === api.core.Bank?.BANK_SEARCH_TAB_INDEX ? sum : sum + (Number(bank?.getAmount?.(ITEM.ANTIQUE_LAMP)) || 0)), 0);
+  const state = State.createState(api, () => quest, { lampsOwned });
   /**
    * Every hand-out goes through here: what does not fit lands on the floor under the player (forceAdd, as the lamps
    * at the finish), so a full inventory never loses an item that was paid for or given. Ours: no capture or Wiki line
@@ -147,7 +149,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const osf = {
     NAME: PAGE, PAGE, STAGE: State.STAGE, BIT: State.BIT, LIGHTS: State.LIGHTS, NPC, ITEM, LOC,
-    state, has, add, take, amount, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
+    state, has, add, take, amount, lampsOwned, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
     later: (player, ticks, fn) => Scenes.later(player, ticks, fn),
     markCurrentSave: (player) => player.setAttribute(State.SAVE_VERSION_ATTRIBUTE, State.SAVE_VERSION),
     get quest() { return quest; },

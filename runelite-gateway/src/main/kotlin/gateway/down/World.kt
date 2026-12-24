@@ -135,13 +135,38 @@ class World(
     }
 
     /**
+     * Resets the zones whose template the coming REBUILD_REGION replaces, before it is sent and
+     * while the old template is still loaded. The official client keeps the loc changes still
+     * inside the scene and puts them back after it loads, so a loc tsps no longer sends would
+     * stay: a removed room's furniture or a moved POH chair stood until the player left the house
+     * (#4083). UPDATE_ZONE_FULL_FOLLOWS reverts a zone's loc changes to the original locs stored
+     * when each change was first sent (from the old template) and clears its objs (the ground
+     * items are sent again after the rebuild).
+     *
+     * A changed-template zone must be reset before the new scene loads: resetting it after the
+     * rebuild would restore the old template's originals over the new template, hiding the new
+     * room's hotspots (issue #8183, the outdoor menagerie) until another rebuild. Zones whose
+     * template is unchanged stay in [changedZones] and are reset after the rebuild by [rebuild].
+     */
+    fun resetChangedTemplates(changedTemplateAt: (x: Int, z: Int, level: Int) -> Boolean) {
+        val zones = changedZones.iterator()
+        while (zones.hasNext()) {
+            val (x, z, level) = zones.next()
+            if (changedTemplateAt(x shr 3, z shr 3, level)) {
+                if (inScene(x, z)) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
+                zones.remove()
+            }
+        }
+    }
+
+    /**
      * A new scene centred on zone [zoneX], [zoneZ]. With [replayed] (an instance's REBUILD_REGION),
      * tsps sends every loc change the new scene still has again, as the browser client forgets
      * them all. The official client keeps the ones still inside the scene and puts them back
-     * after it loads, so a loc tsps no longer sends would stay: a removed POH chair stood until
-     * the player left the house. UPDATE_ZONE_FULL_FOLLOWS reverts a zone's loc changes to the
-     * scene's own locs (and clears its objs: the ground items are sent again after this).
-     * A REBUILD_NORMAL resets nothing: the browser keeps its loc changes across one too.
+     * after it loads, so [rebuild] resets the remaining changed zones after the new scene loads:
+     * a zone whose template was replaced must already have been reset by [resetChangedTemplates]
+     * before the rebuild. A REBUILD_NORMAL resets nothing: the browser keeps its loc changes
+     * across one too.
      */
     fun rebuild(zoneX: Int, zoneZ: Int, replayed: Boolean = false) {
         // Updates for the old scene would land on the wrong zones of the new one.
@@ -219,7 +244,16 @@ class World(
                     send(SynthSound(id, loops, delay))
                 }
             }
-            TspsServerPacket.PLAY_JINGLE -> send(MidiJingle(reader.u16()))
+            TspsServerPacket.PLAY_JINGLE -> {
+                // The server's 24-bit length field is written high, low, middle (ClientProtocol's
+                // encodePlayJingle); dropping it left every jingle without live's length (the
+                // Colosseum's victory jingle is 4,671ms).
+                val id = reader.u16()
+                val high = reader.u8()
+                val low = reader.u8()
+                val middle = reader.u8()
+                send(MidiJingle(id, (high shl 16) or (middle shl 8) or low))
+            }
             TspsServerPacket.PLAY_SONG -> send(MidiSongV2(reader.u16(), reader.u16(), reader.u16(), reader.u16(), reader.u16()))
             TspsServerPacket.HINT_ARROW -> {
                 val type = reader.u8()

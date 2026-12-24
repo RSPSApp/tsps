@@ -1,7 +1,7 @@
 "use strict";
 /**
  * The Echo of the Grotesque Guardians (Wiki: Grotesque Guardians (Echo)), as Leagues VI plays it, with
- * the Wiki's thresholds and phase-2 damage
+ * the recorded thresholds and phase-2 damage
  * (data/grotesque-guardians.json `echo`; the facts and recordings in docs/echo-grotesque-guardians.md):
  * - Dusk (Echo) waits in the roof's middle and attacks every 6 ticks from 6 after the player
  *   arrives: beside one of his sides, a cone of flame in front of them (a fan out of the corner
@@ -9,17 +9,17 @@
  *   21 (12 with Protect from Missiles), the first at its maximum when it hits.
  * - Below 90% Dawn flies in from the east: three stone blasts every 12 ticks, one on the player's
  *   tile and two near it, up to 12 (1 with Protect from Missiles) and frozen for 4 ticks; a kick
- *   beside her. Below 60% Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
+ *   beside her. Below two thirds Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
  *   rock on one tile, 10-17 and knocked out for 12.
- * - On the hit that takes him below 30% Dusk jumps 3 tiles south and flings the player against
- *   the bell. From then on his cone hits three times (25-34 each) and every attack also sends
- *   echoing flames toward the player: a line of fire that stays 15 ticks, four hits of up to 20 for
- *   a player on it; Dawn and Definitely Not Dusk attack every 6 ticks.
+ * - On the hit that takes him below a third Dusk jumps 3 tiles south and flings the player against
+ *   the bell. From then on every attack also sends echoing flames toward the player: a line of
+ *   fire that stays 15 ticks, two hits of 15-20 for a player on it, beside the cone's one (up to 34); Dawn and Definitely Not Dusk attack every 6 ticks.
  * - Standing under Dusk tramples. Killing Dusk ends the encounter: the other two die a tick after
  *   him and, 7 ticks after his death, the kill is counted and the loot drops on his middle tile.
  * It runs on the roof's tick (Roof.GrotesqueGuardians.js), not the combat engine's attack turn:
  * their combat methods (Combat.GrotesqueGuardians.js) give the Echo gargoyles no attack of their own.
  */
+const Bell = require("./Bell.GrotesqueGuardians");
 const Common = require("./Common.GrotesqueGuardians");
 const { bind, knockOut } = require("./Fight.GrotesqueGuardians");
 
@@ -242,7 +242,6 @@ class EchoFight {
    * steps onto it a tile a tick, and can be attacked once they land.
    */
   bringIn(role) {
-    const { Animation } = Common.core;
     const { arena } = echo();
     const ids = Common.echoIds;
     const dawn = role === "dawn";
@@ -252,29 +251,10 @@ class EchoFight {
     npc.__ggFight = this;
     npc.__ggEcho = true;
     npc.__ggActive = false;
-    npc.setUntargetable?.(true);
-    npc.getMovementQueue?.().setBlockMovement?.(true);
-    // Added already turned toward their perch (live's spawn angle), then held at the recorded angle.
-    npc.setFace?.(Common.core.Direction[dawn ? arena.dawnSpawnFace : arena.dndSpawnFace]);
-    npc.setFaceAngle?.(dawn ? arena.dawnFaceAngle : arena.dndFaceAngle);
-    npc.performAnimation(new Animation(dawn ? ids.seqs.dawnSpawn : ids.seqs.dndSpawn));
+    Bell.perch(npc, dawn);
     const statue = dawn ? Common.ids.varbits.dawnStatueHidden : Common.ids.varbits.duskStatueHidden;
     this.roof.player.getPacketSender().sendVarbit(statue, 1);
-    const step = dawn ? -1 : 1;
-    const moveAt = dawn ? settings.flyAfterTicks : settings.jumpAfterTicks;
-    // Live moves them a tile a tick without the jump flag (to the tile beside the plinth they were
-    // added on) while the jump or flight plays. That sequence delays a walk until it ends, so
-    // clients that queue those moves as walks hold them on the plinth and the jump lands inside it.
-    // One exact move over the same ticks carries them off it as the sequence plays, at their angle.
-    this.at(moveAt, () => {
-      npc.performAnimation(new Animation(dawn ? ids.seqs.dawnFly : ids.seqs.dndJump));
-      const to = npc.getLocation().transform(step * arena.perchSteps, 0);
-      if (npc.exactMove) {
-        npc.exactMove(to, { endCycles: arena.perchSteps * CYCLES_PER_TICK, angle: dawn ? arena.dawnFaceAngle : arena.dndFaceAngle });
-      } else {
-        npc.moveTo(to);
-      }
-    });
+    this.at(dawn ? settings.flyAfterTicks : settings.jumpAfterTicks, () => Bell.land(npc, dawn));
     this.at(settings.activeTicks, () => {
       if (npc.getHitpoints() <= 0) return;
       npc.setNpcTransformationId(dawn ? ids.npcs.dawn : ids.npcs.dnd);
@@ -336,12 +316,10 @@ class EchoFight {
     const tiles = coneTiles(fp, tile.getX(), tile.getY()).filter((t) => this.onRoof(t.x, t.y));
     for (const t of tiles) this.tileGraphic(ids.spotanims.cone, t.x, t.y, t.delay);
     for (const [sound, delay] of cone.sounds) player.getPacketSender().sendSound(sound, 1, delay);
-    // From phase 2 it hits three times, each up to the phase-2 maximum (Wiki).
-    const hits = this.phase === 2 ? cone.phase2.hits : 1;
+    // One hit in both phases (recorded; the Wiki's three hits from phase 2 are not seen in Leagues VI), up
+    // to the Wiki's phase-2 maximum from phase 2.
     const max = this.phase === 2 ? cone.phase2.max : cone.max;
-    this.hitIfStill(player, tiles, () => {
-      for (let i = 0; i < hits; i++) Common.hurtPlayer(player, Common.randomInt(cone.min, max));
-    });
+    this.hitIfStill(player, tiles, () => Common.hurtPlayer(player, Common.randomInt(cone.min, max)));
   }
 
   /**

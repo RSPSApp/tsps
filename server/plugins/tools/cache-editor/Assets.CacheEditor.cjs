@@ -420,6 +420,7 @@ function checkAnimationLink(document, animation, core) {
     if (!Number.isInteger(animation) || animation < 0 || animation > 0xfffe) throw error(`animation must be an animation id from 0 to 65534, not ${JSON.stringify(animation)}`);
     const custom = (document.assets ?? []).some((row) => row.kind === "animation" && row.id === animation);
     if (!custom && !core.CacheDefinitions?.hasDefinition?.("seq", animation)) throw error(`No animation ${animation} in the cache or your animation assets`, 404);
+    if (!custom && core.CacheDefinitions?.hasSampledAnimation?.(animation)) throw error(`Animation ${animation} is a sampled animation, which plays only on its own model`);
 }
 
 function addGraphicParts(root, { name, library, all, spotanim, replace, animation, requested, previous }, core) {

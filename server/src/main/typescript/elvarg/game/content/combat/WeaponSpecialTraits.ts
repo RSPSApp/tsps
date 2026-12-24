@@ -149,6 +149,8 @@ export interface WeaponSpecialTraits {
      * granite maul "one-tick" behaviour.
      */
     readonly queuedAttack?: boolean;
+    /** How long after a swing the special bar can reacquire its target in melee reach. */
+    readonly homingTicks?: number;
 }
 
 /** Resolves a trait attack type (CombatType or lower-case name) to CombatType. */

@@ -13,7 +13,7 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { MAIN_PROFILE } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
-let core, mm1, mm2, tunnel, stronghold, serial=0;
+let core, mm1, mm2, tunnel, stronghold, crashSite, serial=0;
 const spawned = [], errors = [], tasks = new Set();
 const dialogueTraces = new WeakMap();
 let originalError, originalSubmit;
@@ -33,7 +33,7 @@ before(async () => {
   originalSubmit = core.TaskManager.submit;
   core.TaskManager.submit = function(task, ...args) { tasks.add(task); return originalSubmit.call(this,task,...args); };
   core.RegionManager.init();
-  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484]]) core.RegionManager.loadMapFiles(x,y);
+  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484],[2026,5610]]) core.RegionManager.loadMapFiles(x,y);
   PM.emitServerStartup({});
   config.mock.restore();
   const observation = PM.createApi('GreegreeNativeDialogueObservation');
@@ -64,7 +64,7 @@ before(async () => {
     if (existing) return existing;
     const n=PM.spawnNpc({id,x,y,z,wanderRadius:0}); assert.ok(n); spawned.push(n); return n;
   }
-  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1);
+  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1); crashSite=worldNpc(1458,2026,5610,0);
 });
 after(() => {
   try {
@@ -115,12 +115,20 @@ function options(f){return MultiChatboxPrompt.getPending(f.p)?.options ?? curren
 function text(f){return current(f)?.getText?.()?.replace(/\s+/g,' ') ?? '';}
 async function advance(f){
   assert.ok(!options(f).length,'explicit option selection required');
+  // The cutscene holds the conversation behind its curtain.
+  for(let i=0;i<20 && f.p.getPacketSender().getChatboxGroupId()<=0;i++)turn();
+  if(!f.p.getDialogueManager().isActive())return; // it ended behind the closed chatbox (a refusal after Zooknock's pause)
   const group=f.p.getPacketSender().getChatboxGroupId(); assert.ok(group>0,JSON.stringify({group,text:text(f),kruk:amount(f,19525),trace:dialogueTraces.get(f.p)??[]}));
   const component = {193:0,229:4,11:4,217:5,231:5}[group];
   assert.ok(Number.isInteger(component),`known native Continue component for group ${group}`);
   await input(f,{type:'dialogue_continue',widgetId:(group<<16)|component,childIndex:group===193?0:-1});
 }
-async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');assert.equal(options(f).length,0,'no unexpected remaining menu');}
+async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');for(let i=0;i<20 && f.p.getPrivateArea();i++)turn();assert.equal(f.p.getPrivateArea(),null,'back from the cutscene');assert.equal(options(f).length,0,'no unexpected remaining menu');}
+/** Plays on to the box that shows the item, and leaves it open. */
+async function toBox(f,id){
+  for(let i=0;i<60&&current(f)?.getItemId?.()!==id;i++){if(f.p.getPacketSender().getChatboxGroupId()>0)await advance(f);else turn();}
+  assert.equal(current(f)?.getItemId?.(),id,'the box shows it');
+}
 async function choose(f,label){const opts=options(f),n=opts.findIndex(o=>(typeof o==='string'?o:o.getText?.() ?? o.text)===label);assert.ok(n>=0,`ordinary option ${label}; current text=${text(f)} options=${JSON.stringify(opts)}`);await input(f,{type:'dialogue_continue',widgetId:(219<<16)|1,childIndex:n+1});}
 async function talk(f){
   const d=f.npc.getCurrentDefinition(f.p);assert.ok(d);assert.equal(d.getName(),'Zooknock');const op=d.getActions().indexOf('Talk-to')+1;assert.ok(op>0);
@@ -154,7 +162,8 @@ test('completed MM1 with demon-killed flag opens ordinary repeat menu rather tha
 });
 for(const [remains,product] of variants)for(const talismanFirst of [false,true])test(`repeat exact ${remains}->${product}, ${talismanFirst?'talisman':'remains'} first`,async t=>{
   const f=actor(t);assert.equal(tunnel.getContentId(f.p),7170);add(f,remains);add(f,4023);const start=position(f);
-  await request(f);await exchange(f,remains,talismanFirst);
+  await request(f);await use(f,talismanFirst?4023:remains);await drain(f);await use(f,talismanFirst?remains:4023);
+  await toBox(f,product);assert.equal(amount(f,product),0,'but it comes at the end of the talk');await drain(f);
   assert.equal(amount(f,remains),0);assert.equal(amount(f,4023),0);assert.equal(amount(f,product),1);assert.deepEqual(position(f),start);assert.equal(mm1.getStage(f.p),9);
 });
 test('permission is per pair; exact selected variant among different carried bones; repeated same output is paid',async t=>{
@@ -175,27 +184,34 @@ for(const first of [3179,4023])test(`partial ${first} handover survives close/sa
   const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,first);
   assert.ok(f.p.getDialogueManager().isActive());await input(f,{type:'interface_close'});
   assert.equal(f.p.getDialogueManager().isActive(),false);
-  assert.equal(amount(f,3179),1);assert.equal(amount(f,4023),1,'offered items retained before handback');
+  assert.equal(amount(f,first),0,'the first item leaves the pack as it is handed over');assert.equal(amount(f,first===3179?4023:3179),1);
   f.p.closeInterruptibleInterfaces();const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   const g=actor(t);saved.applyToPlayer(g.p);g.p.onLogin();PM.emitPlayerLogin({player:g.p,username:g.p.getUsername(),isNewAccount:false});settlePlacement(g.p);
   await use(g,first===3179?4023:3179);await drain(g);assert.equal(amount(g,4024),1);assert.equal(amount(g,3179),0);assert.equal(amount(g,4023),0);
   await input(g,{type:'dialogue_continue',widgetId:(193<<16)|0,childIndex:0});assert.equal(amount(g,4024),1);
 });
-test('a selected input removed during the second dialogue refuses at handback then can recover without charging twice',async t=>{
-  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);await use(f,4023);
-  f.p.getInventory().deleteNumber(3179,1);await drain(f);assert.equal(amount(f,4024),0);assert.equal(amount(f,4023),1);assert.ok(f.messages.some(s=>/offered monkey remains/.test(s)));
-  add(f,3179);await talk(f);await drain(f);assert.equal(amount(f,4024),1);assert.equal(amount(f,4023),0);
+test('items handed over are held by Zooknock: the spell completes once and charges nothing more',async t=>{
+  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);
+  assert.equal(amount(f,3179),0,'the remains leave with their box');assert.equal(amount(f,4023),1);
+  add(f,3179);await use(f,4023);assert.equal(current(f)?.getItemId?.(),4023,'the second item has its own hand-over box');assert.equal(amount(f,4023),0);
+  await drain(f);assert.equal(amount(f,4024),1);assert.equal(amount(f,4023),0);assert.equal(amount(f,3179),1,'a second set of remains is not taken');
 });
 for(const first of [3183,4023])test(`initial MM1 both-order/restarted scene ${first} retains inputs or earned output and progresses once`,async t=>{
-  const f=actor(t,7);add(f,3183);add(f,4023);await use(f,first);await drain(f);assert.equal(amount(f,3183),1);assert.equal(amount(f,4023),1);
+  const f=actor(t,7);add(f,3183);add(f,4023);await use(f,first);await drain(f);assert.equal(amount(f,first),0);assert.equal(amount(f,first===3183?4023:3183),1);
   await use(f,first===3183?4023:3183);assert.ok(f.p.getDialogueManager().isActive());
   await input(f,{type:'interface_close'});await talk(f);assert.ok(f.p.getDialogueManager().isActive());
-  // Continue until the real hand-back item statement, then interrupt the story.
-  for(let i=0;i<25 && amount(f,4031)===0;i++)await advance(f);
-  assert.equal(amount(f,4031),1);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
+  // Continue until the real hand-back item statement, then interrupt the story: the greegree is still owed.
+  await toBox(f,4031);assert.equal(amount(f,4031),0);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   const g=actor(t,7);saved.applyToPlayer(g.p);g.p.onLogin();PM.emitPlayerLogin({player:g.p,username:g.p.getUsername(),isNewAccount:false});settlePlacement(g.p);
   await talk(g);await drain(g);assert.equal(amount(g,4031),1);assert.equal(mm1.getStage(g.p),8);
+});
+test('a greegree still owed after Monkey Madness II is handed over at the Stronghold, once',async t=>{
+  const f=actor(t);add(f,4034);add(f,4023);await request(f);await use(f,4034);await drain(f);await use(f,4023);
+  await toBox(f,4028);await input(f,{type:'interface_close'});assert.equal(amount(f,4028),0);
+  mm2.setStage(f.p,195);f.npc=stronghold;const at=stronghold.getLocation();f.p.moveTo(new core.Location(at.getX()+1,at.getY(),at.getZ()));settlePlacement(f.p);
+  await talk(f);assert.equal(current(f)?.getItemId?.(),4028);await drain(f);assert.equal(amount(f,4028),1);
+  await talk(f);assert.match(text(f),/Good day/);assert.equal(amount(f,4028),1);f.p.closeInterruptibleInterfaces();
 });
 test('legacy consumed initial credits recover with a full bag refusal and no guessed refund or duplicate reward',async t=>{
   const f=actor(t,7);f.p.setAttribute('quest.monkey_madness_i.talisman-given',true);f.p.setAttribute('quest.monkey_madness_i.remains-given',true);
@@ -206,7 +222,7 @@ test('bystander and malformed/replayed item packets cannot consume another playe
   const f=actor(t),g=actor(t);add(f,3179);add(f,4023);add(g,3181);add(g,4023);await request(f);await use(f,3179);await drain(f);
   await use(g,3181);await drain(g);assert.equal(amount(g,3181),1);
   await input(g,{type:'item_on_npc',targetIndex:tunnel.getIndex(),itemId:3179,slot:0,widgetId:149<<16});
-  assert.equal(amount(f,3179),1);assert.equal(amount(f,4023),1);await use(f,4023);await drain(f);assert.equal(amount(f,4024),1);assert.equal(amount(g,4026),0);
+  assert.equal(amount(f,3179),0);assert.equal(amount(f,4023),1);assert.equal(amount(g,3181),1);await use(f,4023);await drain(f);assert.equal(amount(f,4024),1);assert.equal(amount(g,4026),0);
 });
 for(const store of ['carried','banked','equipped'])test(`MM2 stage70 existing ${store} Kruk yields paid repeat without granting replacement`,async t=>{
   const f=actor(t,9,70);if(store==='banked')f.p.getBank(0).add(new core.Item(19525),false);else if(store==='equipped')f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(19525));else add(f,19525);
@@ -221,7 +237,8 @@ test('MM2 missing Kruk replacement and postquest stronghold page retain ownershi
   assert.ok(trace.some(e=>e.type==='action' && e.id==='l9BRxu' && e.itemCount===1));
 });
 test('MM2 stage170 aftermath with existing Kruk retains Talk authority and does not accept paid materials',async t=>{
-  const f=actor(t,9,170);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
+  // The tunnel's Zooknock is gone by now: he stands at the crash site until the king is told.
+  const f=actor(t,9,170,crashSite);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
   assert.ok(f.p.getDialogueManager().isActive());assert.equal(options(f).includes('Can you make another monkey talisman?'),false);assert.equal(amount(f,4023),1);assert.equal(mm2.getStage(f.p),170);
   f.p.closeInterruptibleInterfaces();
 });
@@ -232,16 +249,16 @@ test('inventory slot replacement during ordinary item approach invalidates the o
   // the player's next turn, then let World perform admission and approach.
   await f.c.dispatch([{type:'item_on_npc',targetIndex:tunnel.getIndex(),itemId:3179,slot,widgetId:149<<16}]);
   f.p.getInventory().setItem(slot,new core.Item(3181));for(let i=0;i<6;i++)turn();
-  await use(f,4023);await drain(f);assert.equal(amount(f,4024),0);assert.equal(amount(f,4026),0);assert.equal(amount(f,3181),1);assert.equal(amount(f,4023),1);
+  await use(f,4023);await drain(f);assert.equal(amount(f,4024),0);assert.equal(amount(f,4026),0);assert.equal(amount(f,3181),1);assert.equal(amount(f,4023),0,'the talisman alone is handed over');
 });
 test('initial ninja refusal leaves both materials untouched and ordinary initial remains still work',async t=>{
   const f=actor(t,7);add(f,3179);add(f,3183);add(f,4023);await use(f,3179);await drain(f);assert.equal(amount(f,3179),1);assert.equal(amount(f,4023),1);assert.ok(f.messages.some(s=>/first greegree/.test(s)));
   await exchange(f,3183);assert.equal(amount(f,4031),1);assert.equal(amount(f,3179),1);assert.equal(mm1.getStage(f.p),8);
 });
-test('closing the second-material dialogue before handback preserves both inputs and Talk resumes the same offer',async t=>{
+test('closing the second-material dialogue before handback keeps the handed items and Talk resumes the same offer',async t=>{
   const f=actor(t);add(f,3180);add(f,4023);await request(f);await use(f,3180);await drain(f);await use(f,4023);
   assert.equal(amount(f,4025),0);await input(f,{type:'interface_close'});assert.equal(f.p.getDialogueManager().isActive(),false);
-  assert.equal(amount(f,3180),1);assert.equal(amount(f,4023),1);await talk(f);await drain(f);assert.equal(amount(f,4025),1);assert.equal(amount(f,3180),0);assert.equal(amount(f,4023),0);
+  assert.equal(amount(f,3180),0);assert.equal(amount(f,4023),0);await talk(f);await drain(f);assert.equal(amount(f,4025),1);assert.equal(amount(f,3180),0);assert.equal(amount(f,4023),0);
 });
 test('closing a permission confirmation before its reply is continued cannot grant an unconfirmed exchange',async t=>{
   const f=actor(t);add(f,3179);add(f,4023);await talk(f);await choose(f,'Can you make another monkey talisman?');
@@ -323,13 +340,17 @@ for (const greegree of [4029,4030]) test(`RFD hot-coal crack retains zombie ${gr
   const form=greegree===4029?'small-zombie-monkey':'large-zombie-monkey';
   assert.equal(f.p.getAttribute('greegrees:form'),form);
   await input(f,{type:'object_option',id:16061,x:2805,y:9199,clickType:1});
-  for(let n=0;n<10 && position(f)[0]!==3055;n++)turn();
-  assert.deepEqual(position(f),[3055,5484,0],'native crack entry reaches the actual RFD room');
+  for(let n=0;n<10 && position(f)[0]!==3068;n++)turn();
+  // RFD-KingAwowogei tick 4408: through the gap at the coals' east end.
+  assert.deepEqual(position(f),[3068,5485,0],'native crack entry reaches the actual RFD room');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),greegree,'area exit must not wrench off the greegree');
   assert.equal(f.p.getAttribute('greegrees:form'),form);assert.equal(f.p.getArea()?.constructor.name,'GreegreeArea');
   f.p.setRunning(true);turn();assert.equal(f.p.isRunningReturn(),false,'zombie stays walk-only');
+  t.mock.method(Math,'random',()=>0);
+  // Ticks 4408-4441: the zombie walks across the coals to the long hot rock; the snake comes back four ticks after the use.
   await input(f,{type:'item_on_object',widgetId:149<<16,objectId:26175,x:3056,y:5484,itemId:I.RAW_STUFFED_SNAKE,slot:f.p.getInventory().getSlotForItemId(I.RAW_STUFFED_SNAKE)});
-  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0);assert.equal(amount(f,I.STUFFED_SNAKE),1);
+  for(let n=0;n<40 && amount(f,I.STUFFED_SNAKE)===0;n++)turn();
+  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0,'used on the rock from across the coals: '+position(f));assert.equal(amount(f,I.STUFFED_SNAKE),1);
   assert.equal(f.p.getAttribute('recipe-for-disaster:awowogei-stage'),40);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   saved.applyToPlayer(f.p);f.p.onLogin();PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount:false});
@@ -349,4 +370,34 @@ for (const greegree of [4029,4030]) test(`RFD hot-coal crack retains zombie ${gr
   f.p.moveTo(new core.Location(3222,3218));settlePlacement(f.p);
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),-1,'off-island exit still wrenches weapon off');
   assert.equal(amount(f,greegree),1);assert.equal(f.p.getAttribute('greegrees:form'),null);
+});
+
+test('handed-over remains survive asking for another talisman and are spent by the spell',async t=>{
+  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);assert.equal(amount(f,3179),0);
+  await request(f);await use(f,4023);await drain(f);
+  assert.equal(amount(f,4024),1,'the credited remains still make the greegree');assert.equal(amount(f,4023),0);
+});
+test('answering No in a later talk keeps the handed-over remains',async t=>{
+  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);
+  await talk(f);const lost=options(f).find(o=>/lost the monkey amulet/.test(o));assert.ok(lost,JSON.stringify(options(f)));await choose(f,lost);
+  for(let i=0;i<8&&!options(f).length;i++)await advance(f);assert.ok(options(f).includes('No'),JSON.stringify(options(f)));await choose(f,'No');await drain(f);
+  assert.equal(amount(f,3179),0);
+  await use(f,4023);await drain(f);assert.equal(amount(f,4024),1);
+});
+
+// RFD-KingAwowogei ticks 3978, 3982: on Crash Island (2907,2717), off Ape Atoll, wielding the Karamjan greegree (4031)
+// and the small ninja greegree (4024) is refused with this message; the greegree stays in the bag and no form is taken.
+for (const greegree of [4031,4024]) test(`off Ape Atoll, holding greegree ${greegree} gives the recorded "nothing happens" message`,async t=>{
+  const f=actor(t);
+  f.p.moveTo(new core.Location(2907,2717));settlePlacement(f.p);f.c.sendPlayerBootstrap();
+  add(f,greegree);
+  const messages=[],send=f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p,'sendMessage',(text,...rest)=>{messages.push(text);return send(text,...rest);});
+  const slot=f.p.getInventory().getSlotForItemId(greegree),wear=core.CacheDefinitions.getItem(greegree).inventoryActions.indexOf('Hold');assert.ok(wear>=0);
+  await input(f,{type:'widget_action',widgetId:149<<16,groupId:149,childId:0,slot,itemId:greegree,buttonNum:[2,3,4,6,7][wear]});
+  assert.ok(messages.includes('You attempt to use the Monkey Greegree but nothing happens.'),JSON.stringify(messages));
+  assert.ok(!messages.some(text=>/wrenches/.test(text)),'not the old wrench message');
+  assert.equal(amount(f,greegree),1,'the greegree stays in the bag');
+  assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),-1);
+  assert.equal(f.p.getAttribute('greegrees:form')??null,null);
 });

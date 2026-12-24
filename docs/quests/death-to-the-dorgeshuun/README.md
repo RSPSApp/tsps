@@ -42,25 +42,48 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.
   Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`.
-- **open** Nine lines of the Wiki transcript are written in the quest's units, because `npc-dialogues.json` was dumped
-  from an older copy of the page. They go once osrsreboxed-db has read the page again and its output is imported here:
-  - Zanik after the trapdoor is found (`Hideout`, three lines): "What are we waiting for? We ought to go down that
-    trapdoor and find out where the HAM people are making their plans!", "How do you know they're down there?" and
-    "It's got to be somewhere. Down there is worth a try!"
-  - Johanhus (`Hideout`): "We've got to get them before they get us!"
-  - Captain Harlan (`Tour`, two lines): "Hello there, Zanik! You look like a strong fighter!" and "Well, you don't need
-    any help from me then. How about you, adventurer?" The dump still has the older Melee combat tutor's words.
-  - Zanik to the shop keeper again (`Tour`): "No thank you, I have all I need!"
-  - Zanik on her mark (`Tears`): "All right. But I don't really understand it myself."
-  - Arriving in the mill cellar (`Mill`): "It worked! Now we've just got to deal with Sigmund!"
+- **fixed (source and test level; played with a real player and native clicks in a probe)** The quest runs on the
+  re-imported transcript (osrsreboxed-db, Wiki revision 15399471): `npc-dialogues.json` and `npc-dialogue-index.json`
+  differ from the previous import only in this page's record and its 29 index entries. The nine lines the units once
+  wrote themselves are the page's own now: Zanik after the trapdoor is found
+  (`ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor`), Johanhus's "We've got to get them before they get
+  us!", Captain Harlan's lines (`a-tour-of-lumbridge-captain-harlan`), the shop keeper again
+  (`a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again`), Zanik on her mark
+  (condition `0-vhLZ` and its action `SVg6XS`, which start the story) and the arrival in the mill cellar
+  (`showdown-with-sigmund-arriving-in-the-water-mill-cellar`). New on the page and wired:
+  - Zanik in the base after talking to one of the guard and Johanhus
+    (`ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams`). Ours: either one counts as "some", as the
+    page does not say which.
+  - Going back down to the mill cellar after Sigmund is beaten and before the machine is smashed
+    (`showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine`).
+  - Father Aereck's "How did the godwars end?" (`8bBkLB`), in place of "What happened in the wars?" right after the
+    wars, and his menu again without the option just picked, as recording 930057 draws it.
+  - Mistag's two openings, before and after Zanik has been outside (`py1QOp`, `gheykV`; she has been once she has seen
+    the sun), and the border guard's two, by Prince Ali Rescue (`krNkz6`, `e_g1tj`).
+  - The H.A.M. guard or member after the capture: the page's "H.A.M. Guard/Member" speaks as the NPC talked to, and its
+    robes condition is now `BcYbI0`.
+  - Old saves: the quest saves only its stage and bits, never a conversation, so a save made at any stage talks on.
+  Test: `qh728-q018` (every variant, line and option the units name is on the page), `dorgeshuun-optional-tour`.
 - **fixed (source and test level, not played in game)** Optional Lumbridge tour stops. Fred the Farmer, the
   candle seller and the Al Kharid border guards (npcs 4287, 4288) now play their Wiki transcript pages once
   Zanik follows the player, like Millie, Father Urhney and Gee/Donie; they give no tour progress. Source: the
-  Wiki "Death to the Dorgeshuun" transcript (no rsprox capture of the tour was found; a text search for
-  "Zanik of the Dorgeshuun" hit only a Land of the Goblins capture). Test:
+  Wiki "Death to the Dorgeshuun" transcript. Recording 930057 (revision 243) has the tour, with the tutors, the Cook,
+  Hans, the Lumbridge Guide, Father Aereck, Bob, Gee and Donie and the shops, but not Fred, the candle seller, Millie,
+  Father Urhney or the border guards. Test:
   `server/tests/dorgeshuun-optional-tour.test.cjs`. The border guard stop is reached by Talk-to on the guard only: its page opens on the player's line ("Can we come through this gate?"), so the live trigger is probably the toll gate, whose click still plays the ordinary toll dialogue here (AlKharidGate.plugin.js); that trigger is inference.
-- **open** Of the Wiki's skill and combat tutor stops, the crafting tutor (Cadmus), the woodsman (Wilfred) and Captain
-  Harlan answer Zanik. The others (npc ids 3216-3227) have transcripts but no spawn in this world.
+- **fixed (source and test level; played with a real player and native clicks in a probe)** Lumbridge's tutors on the
+  tour. The page names today's tutors, and all six answer Zanik: Cadmus, Wilfred, Captain Harlan, Feoras, Monlum and
+  Finlay (`a-tour-of-lumbridge-<name>`, or `-woodsman-tutor` for Wilfred). The Cook and the Lumbridge Guide are taken the
+  same way. Zanik's part is the page's, up to the NPC's menu; then the NPC's own talk carries on from their menu, as in
+  recording 930057 (Captain Harlan's menu there is his own: "If you lead the Lumbridge Guard, where are the other
+  guards?", "Could you give me some combat advice?", and so on). The page gives most of these menus' options no answer,
+  and the NPC's own page has them.
+- **fixed** The NPCs' own pages were older than the recording. osrsreboxed-db now reads Transcript:Cadmus,
+  Transcript:Wilfred, Transcript:Captain Harlan, Transcript:Cook (Lumbridge) and Transcript:Lumbridge Guide, so after
+  Zanik's lines Cadmus, Wilfred, the Cook and the Guide go on with their live menus. Captain Harlan's menu comes from
+  Mudfoot's Big Adventure, which owns his talk (`captain-harlan:menu`), not from his transcript.
+- **open** Feoras's own page is still the Smithing apprentice's (no menu, plays whole), and Monlum's and Finlay's are
+  the Mining and Fishing tutors'. These go once osrsreboxed-db reads those pages again.
 - **fixed** The cellar trapdoor landed in the wall beside the ladder; it now lands on the walkable store-room tile (2568, 5185). A second Zanik stood in the cellar once the follower took over (NPC 4507 resolves through varbit 2264, now cleared after the start stage). Both wall cracks (15731 at 2569, 5190/5194) and the four lock-pick doors (15759, 23 Thieving; Open says "The door is locked.") cross to the far side of their wall edge. [Quick guide](https://oldschool.runescape.wiki/w/Death_to_the_Dorgeshuun/Quick_guide). Fixed in #3796.
 - **fixed (source and test level, not played in game in this pass)** The goblin tour stop now fires by walking into the
   goblin field east of Lumbridge, as the Quick guide says ("Walk near a goblin. Zanik will talk to one"); the
@@ -122,6 +145,44 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
 - **verified** Mistag's "Can you show me the way out of the mines?" already lands at the recorded tunnel tile
   3235,9610, with no object on it. The pre-guide-routing handler sent the same dialogue to the Lumbridge Castle
   surface at 3209,3214, the old wrong jump; the guide routing (`DorgeshuunGuides.plugin.js`) replaced it.
+
+- **fixed** The fifteen reports of issue [#8247](https://github.com/RSPSApp/tsps/issues/8247), checked against
+  recordings 1002637 and 1002638 (ticks below):
+  - **Robes:** one set worn and one carried are two sets; the carried one is handed over.
+  - **Following:** she is put beside the player when held behind something (`movement:follow-blocked`) or more than
+    eight tiles behind (live put her back from three to eight tiles behind, fourteen times in 1002637). The worn tab's
+    Call follower reaches her through `follower:call`, which Pets raises when no pet answers (1002637 ticks 3130, 3354:
+    "Your follower is already close enough.").
+  - **Chatheads:** Zanik's head is her follower form wherever she speaks: 4508 following, 4509 in her robes (also to
+    H.A.M. members), 4511 for the showdown (1002637 ticks 367-2992, 1002638 ticks 182-654). The revival shows 4324, the
+    meeting flashback her robed head and its own Sigmund (4328).
+  - **The sun (tick 597):** the follower herself, put on a walkable tile beside the player (live: south of them),
+    on the real map with nothing hidden; she raises her spear (6008) at "the giant light".
+  - **The mark (ticks 1221-1305):** the player is young Zanik (4322, then with the bowl 4323, then marked 4324), walks
+    up to Juna, past her tail to the tears and back, laughs (5991), drinks (5996, sound 1085) and is marked (spotanim
+    692, 4205, sound 1089). The lines from "I collected the tears" to "What -- what's happening?" are on the server's
+    clock with no continue, as live.
+  - **The storerooms:** Zanik gets to each shooting tile as she does live. For the third and fifth guards she walks and
+    shoots with her last step (ticks 2245-2246, 2339). For the first she walks her step and shoots the tick after
+    (2176-2177). For the second and fourth she is put there from a tile away and shoots the tick after (2094, 2204,
+    2297-2298); further off she walks all the way. "Uh!" and "Unk!" come three ticks after the shot, the next line seven
+    (ticks 2175-2346). Ours: the third guard's shot is a tick after live's, as a dialogue choice is handled after NPCs
+    move on its tick, so her walk starts a tick later. Test: `server/tests/ham-storeroom.test.cjs`. Listening (tick 2353): the
+    player steps to the right-hand door (2572,5203), Zanik is put at the left one, and both bend to listen (4195, 4201)
+    at "You listen at the door...". The meeting flashback bends the player too (tick 2869).
+  - **Out of the camp (tick 2472):** the camera and "Zanik?" wait six ticks after the climb, as live.
+  - **The mine tunnel south of Kazgar (ticks 2614-2629):** "The tunnel is blocked with rocks." until a pickaxe digs it
+    (the pickaxe's own swing, three ticks, varbit 538, an item box); then "You squeeze through the hole.", 746, and out
+    with 748 a tick later. The Agility shortcut entry checks varbit 538; The Lost Tribe's handler digs.
+  - **Juna (ticks 1251-1266):** the walk in and out goes by her tail, (3251,9516) to (3253,9516), not over her body.
+  - **Home (1002638 ticks 640-730):** the player walks two tiles in on arrival and two more at "And not all
+    surface-dwellers are bad"; Zanik is added at (3312,9613) and removed a tick later (ticks 641-642), as live; the player
+    (2127) and Ur-tag (6000) bow at the welcome.
+  - **Not changed:** hitting Sigmund through Protect from Melee. The Wiki says his protection prayer "does not
+    completely protect him" and, in its notes, that his prayers "do not work"; the recordings never hit him in melee
+    while he prayed melee.
+  Tests: `server/tests/qh728-q018.test.cjs`, `call-follower.test.cjs`, `tears-of-guthix.test.cjs`,
+  `dorgesh-kaan-mine-tunnel.test.cjs`.
 
 ## Runs
 

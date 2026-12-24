@@ -34,6 +34,7 @@ const TUTORIAL_COMPONENT = (GROUP << 16) | 21;
 const CLOSE_COMPONENT = (GROUP << 16) | 3;
 const CLOSE_SLOT = 11;
 const ORB_COMPONENT = (160 << 16) | 1;
+const FLAG_OP1 = 1 << 1;
 const FLAG_SCRIPT_TRIGGER = 1 << 23;
 const COMPLETE_COLOUR = "<col=035920>";
 /** The tutorial tile's task row (action_bingo_tutorial), and the first `bingo_tutorial` value without the tutorial. */
@@ -326,6 +327,8 @@ function gridTrigger(event) {
   }
   if (event.buttonId === CLOSE_COMPONENT && Common.isPlaying(event.player)) {
     event.handled = true;
+    // Only the X (slot 11), the one slot live enables (rsprox 3275).
+    if (Number(event.slot) !== CLOSE_SLOT) return;
     event.player.getPacketSender().closeInterface(GROUP);
     return;
   }
@@ -348,7 +351,10 @@ function gridTrigger(event) {
   if (args.length === 3 && args[0] === 0 && args[1] >= 0 && args[2] >= 0) askThenClaim(event.player, args[1], args[2]);
 }
 
-/** The grid's X is child 11 of component 3 (live sets its op in IfSetEventsV2); a close request (Esc) closes it too. */
+/**
+ * A close request (IF_CLOSE) closes the grid too. Esc itself does not send one while the grid is in
+ * the floater (script 2068): the frame's onKey (script 8184) clicks the X instead, as gridTrigger gets.
+ */
 function closeRequest(event) {
   const sender = event.player.getPacketSender();
   if (!Common.isPlaying(event.player) || !sender.isSubInterfaceOpen(GROUP)) return;
@@ -460,7 +466,8 @@ function open(player) {
   sync(player);
   const sender = player.getPacketSender();
   sender.sendSubInterface(FLOATER_UID, GROUP, 1);
-  sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, 1);
+  // OP1 on the X only, as live (rsprox 3275): the client sends a click, Esc's included, only where it is enabled.
+  sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, FLAG_OP1);
   sender.sendInterfaceFlagsRange(CLAIM_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
   sender.sendInterfaceFlagsRange(TUTORIAL_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
 }

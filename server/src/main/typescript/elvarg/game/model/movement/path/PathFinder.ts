@@ -272,6 +272,31 @@ export class PathFinder {
         });
     }
 
+    /**
+     * One tile from `target` with the corners in it: what an interaction acts from when the
+     * client lets a player work the diagonal tile beside an NPC (a jug pushed from the corner
+     * the player already stands on). The four sides are `reachedEntity`'s own; a corner counts
+     * only when the two tiles beside it can both be walked onto, which is what a diagonal step
+     * needs. The route is untouched, so a player further out still walks to a side tile.
+     */
+    public static reachedEntityWithinTile(entity: Mobile, target: Mobile): boolean {
+        if (PathFinder.reachedEntity(entity, target)) return true;
+        // Only a single-tile actor stands on a corner; a larger one is measured by its sides.
+        if (Math.max(entity.getSize(), 1) !== 1) return false;
+        const from = entity.getLocation();
+        const to = target.getLocation();
+        if (from.getZ() !== to.getZ()) return false;
+        const size = Math.max(target.getSize(), 1);
+        const toEast = from.getX() === to.getX() - 1;
+        const toWest = from.getX() === to.getX() + size;
+        const toNorth = from.getY() === to.getY() - 1;
+        const toSouth = from.getY() === to.getY() + size;
+        if (!(toEast || toWest) || !(toNorth || toSouth)) return false;
+        const area = PathFinder.clipAreaOf(entity);
+        return (toEast ? !RegionManager.blockedEast(from, area) : !RegionManager.blockedWest(from, area))
+            && (toNorth ? !RegionManager.blockedNorth(from, area) : !RegionManager.blockedSouth(from, area));
+    }
+
     public static reachedObject(
         entity: Mobile,
         destX: number,

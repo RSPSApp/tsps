@@ -1,5 +1,7 @@
 package gateway.down
 
+import gateway.tsps.CP1252
+
 /**
  * tsps's player and NPC update blocks (`writePlayerUpdateBlock` / `writeNpcUpdateBlock` in
  * ClientProtocol.ts), decoded field by field with their byte transforms undone.
@@ -27,6 +29,8 @@ class ActorBlock {
     var baseAnimations: List<Pair<Int, Int>>? = null
     var transparency: Transparency? = null
     var typeCustomisation: TypeCustomisation? = null
+    /** tsps's per-NPC enabled menu options (`enabledOps`): bit i set means option i+1. */
+    var enabledOps: Int? = null
 
     /** A held NPC facing (OSRS npc face angle): the angle, and whether to snap to it. */
     var faceAngle: Pair<Int, Boolean>? = null
@@ -48,8 +52,15 @@ class ActorBlock {
      * (an empty list clears the type's), name and combat level; null fields keep the type's, and
      * all four null resets it.
      */
-    class TypeCustomisation(val models: List<Int>?, val recolours: List<Pair<Int, Int>>?, val name: String?, val combatLevel: Int?) {
-        val isReset get() = models == null && recolours == null && name == null && combatLevel == null
+    class TypeCustomisation(
+        val models: List<Int>?,
+        val recolours: List<Pair<Int, Int>>?,
+        val name: String?,
+        val combatLevel: Int?,
+        /** Flag 0x10: the NPC shows no options at all (live's enabled ops 0), as Yama's fire surges. */
+        val noOps: Boolean = false,
+    ) {
+        val isReset get() = models == null && recolours == null && name == null && combatLevel == null && !noOps
     }
 }
 
@@ -73,6 +84,8 @@ class AppearanceBlock(
     val ammoQuantity: Int,
     val ammo: Int,
     val ring: Int,
+    /** Wearpos → retexture replacements (index to texture), from the appearance customisation block. */
+    val retextures: Map<Int, Map<Int, Int>> = emptyMap(),
 )
 
 object ActorBlocks {
@@ -89,6 +102,7 @@ object ActorBlocks {
     private const val TELEPORT_MOVE_SPEED = 127
     private const val PLAYER_SPOT_ANIM = 0x10000
 
+    private const val NPC_ENABLED_OPS = 0x02
     private const val NPC_FACE_ENTITY = 0x08
     private const val NPC_ANIMATION = 0x10
     private const val NPC_HIT = 0x20
@@ -109,6 +123,7 @@ object ActorBlocks {
     private const val TYPE_RECOLOURS = 0x2
     private const val TYPE_NAME = 0x4
     private const val TYPE_COMBAT_LEVEL = 0x8
+    private const val TYPE_NO_OPS = 0x10
 
     private const val HEADBAR_REMOVE = 32767
     private const val NO_ENTITY = 0xFFFFFF
@@ -156,6 +171,9 @@ object ActorBlocks {
     fun npc(reader: BlockReader): ActorBlock {
         val block = ActorBlock()
         val mask = reader.mask()
+        // Written straight after the mask (live's own `enabled_ops` reads there).
+        if (mask and NPC_ENABLED_OPS != 0) block.enabledOps = reader.u8a()
+
         if (mask and NPC_FACE_ENTITY != 0) {
             val low = reader.u16leA()
             val target = (reader.u8a() shl 16) or low
@@ -195,7 +213,7 @@ object ActorBlocks {
         val recolours = if (flags and TYPE_RECOLOURS != 0) List(reader.u8()) { reader.u16() to reader.u16() } else null
         val name = if (flags and TYPE_NAME != 0) reader.string() else null
         val combatLevel = if (flags and TYPE_COMBAT_LEVEL != 0) reader.u16() else null
-        return ActorBlock.TypeCustomisation(models, recolours, name, combatLevel)
+        return ActorBlock.TypeCustomisation(models, recolours, name, combatLevel, flags and TYPE_NO_OPS != 0)
     }
 
     private fun hits(reader: BlockReader, block: ActorBlock, npc: Boolean) {
@@ -257,13 +275,54 @@ object ActorBlocks {
         val combatLevel = reader.u8()
         val skillLevel = reader.u16()
         reader.u8() // hidden
-        reader.u16() // obj recolour/retexture overrides
+        val retextures = readAppearanceCustomisations(reader)
         repeat(3) { reader.string() } // name extras
         reader.u8()
         val ammoQuantity = if (reader.remaining >= 4) reader.i32() else 0
         val ammo = if (reader.remaining >= 4) reader.i32() else -1
         val ring = if (reader.remaining >= 4) reader.i32() else -1
-        return AppearanceBlock(gender, skull, prayer, npcId, objs, kits, colours, animations, name, combatLevel, skillLevel, ammoQuantity, ammo, ring)
+        return AppearanceBlock(gender, skull, prayer, npcId, objs, kits, colours, animations, name, combatLevel, skillLevel, ammoQuantity, ammo, ring, retextures)
+    }
+
+    /** Rev 241 appearance customisation: a flags short, then each marked wearpos. */
+    private fun readAppearanceCustomisations(reader: BlockReader): Map<Int, Map<Int, Int>> {
+        val flags = reader.u16()
+        if (flags == 0) return emptyMap()
+        val retextures = mutableMapOf<Int, Map<Int, Int>>()
+        for (wearpos in 0 until WORN_SLOTS) {
+            if (flags and (1 shl (12 - wearpos)) == 0) continue
+            val slotFlags = reader.u8()
+            if (slotFlags and 0x1 != 0) skipReplacements(reader)
+            if (slotFlags and 0x2 != 0) retextures[wearpos] = readReplacements(reader)
+            if (slotFlags and 0x10 != 0) {
+                reader.u8()
+                reader.u16()
+            }
+            if (slotFlags and 0x4 != 0) {
+                reader.i32()
+                reader.i32()
+            }
+            if (slotFlags and 0x8 != 0) {
+                reader.i32()
+                reader.i32()
+            }
+        }
+        return retextures
+    }
+
+    private fun skipReplacements(reader: BlockReader) {
+        repeat(reader.u8()) {
+            reader.u8()
+            reader.u16()
+        }
+    }
+
+    private fun readReplacements(reader: BlockReader): Map<Int, Int> {
+        val replacements = mutableMapOf<Int, Int>()
+        repeat(reader.u8()) {
+            replacements[reader.u8()] = reader.u16()
+        }
+        return replacements
     }
 
     private fun Int.noneAsMinusOne() = if (this == 0xFFFF) -1 else this
@@ -316,7 +375,7 @@ class BlockReader(private val data: ByteArray, var offset: Int = 0) {
     fun string(): String {
         val start = offset
         while (data[offset] != 0.toByte()) offset++
-        return String(data, start, offset++ - start, Charsets.ISO_8859_1)
+        return String(data, start, offset++ - start, CP1252)
     }
 
     fun bytes(length: Int): ByteArray = data.copyOfRange(offset, offset + length).also { offset += length }

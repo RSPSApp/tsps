@@ -245,7 +245,7 @@ export class AsyncNpcPoseCache {
             if (owner !== undefined) queued.owners.add(owner); return; }
         this.queued.set(key, { input: { context: this.context, key, appearance: pose.appearance,
             request: pose.request, textures: this.textures, removeVertexSnapping: this.loader.removeVertexSnapping,
-            preserveVanillaNormals: this.loader.preserveVanillaNormals }, priority, touched: now, created: now, order: ++this.requestOrder,
+            preserveVanillaNormals: this.loader.preserveVanillaNormals, collectSnowContact: this.loader.collectSnowContact }, priority, touched: now, created: now, order: ++this.requestOrder,
             owners: new Set(owner === undefined ? [] : [owner]) });
         if (this.queued.size > 24) {
             const newest = [...this.queued].reverse().sort((a, b) => b[1].priority - a[1].priority || b[1].created - a[1].created)[0];

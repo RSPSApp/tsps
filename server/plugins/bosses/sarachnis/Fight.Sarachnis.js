@@ -3,7 +3,7 @@
  * captures docs/sarachnis.md and the NR/ReasonPS reference implementations):
  * - melee (8147) next to her, ranged (4410, projectile 1686, sound 555) further out,
  *   every 4 ticks; the hit lands from the projectile's travel (30 cycles a tick);
- * - every four standard attacks she says "Hsss!" and shoots the web (1687, sound 543):
+ * - every four standard attacks she says "Hsss!" and shoots the web (1687, sound 541):
  *   it binds everyone in the room for 6 ticks under a web loc (Aranea boots avoid it
  *   with the captured message), then she sprints to another node at 2 tiles a tick
  *   (Wiki; the captures show the teleport hops) and keeps facing nobody;
@@ -208,11 +208,9 @@ function sprintToCorner(npc, state) {
         x += Math.sign(target.getX() - x);
         y += Math.sign(target.getY() - y);
       }
-      // Captured (3932): each hop is a teleport with the jump flag clear, never a del/add, so
+      // Captured (3932, rev 243): each hop is a teleport with the jump flag clear, never a del/add, so
       // clients walk her there in view; a plain moveTo hides her every hop.
       npc.teleportInView(new core.Location(x, y, at.getZ()));
-      // Captured: the 543 spider sound rides most of the hops (submission 3932).
-      castSound(npc, SOUND.web);
     }
   })());
 }
@@ -299,26 +297,27 @@ function modifyHit(event) {
   checkSpawns(npc, incoming);
 }
 
-/** Wiki: the spawns die with her; the death sounds play per corpse, as captured. */
+/** Wiki: the spawns die with her; 542 is her death synth, and 539/538 area sounds play per minion corpse. */
 function onBossDeath({ npc }) {
   if (!Common.isSarachnis(npc)) return;
   const state = states.get(npc);
-  const spots = [[npc.getLocation().getX(), npc.getLocation().getY(), 0]];
+  const minionSpots = [];
   if (state) {
     for (const minion of state.minions) {
       if (minion?.isRegistered?.()) {
-        spots.push([minion.getLocation().getX(), minion.getLocation().getY(), 0]);
+        minionSpots.push([minion.getLocation().getX(), minion.getLocation().getY(), 0]);
         if ((minion.getHitpoints?.() ?? 1) > 0) minion.setHitpoints(0);
       }
     }
     states.delete(npc);
   }
-  for (const spot of spots) areaSound(npc, SOUND.deathArea1, spot, 0, 10);
-  castSound(npc, SOUND.deathSynth[0]);
-  castSound(npc, SOUND.deathSynth[1]);
-  Common.later(1, () => {
-    for (const spot of spots) areaSound(npc, SOUND.deathArea2, spot, 0, 10);
-  });
+  for (const spot of minionSpots) areaSound(npc, SOUND.deathArea1, spot, 0, 10);
+  for (const soundId of SOUND.deathSynth) castSound(npc, soundId);
+  if (minionSpots.length > 0) {
+    Common.later(1, () => {
+      for (const spot of minionSpots) areaSound(npc, SOUND.deathArea2, spot, 0, 10);
+    });
+  }
 }
 
 function defineCombatMethod() {

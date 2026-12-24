@@ -6,7 +6,7 @@
  *  - Minimum Potential: a melee, ranged or magic hit that lands deals at least 5
  *  - Rune Saviour: spells need no runes; powered staves and tomes keep their charges
  *  - Spiky Aura: a share of the damage taken is reflected, besides any other recoil
- * Guardian (the guardian horn) is not built: the cache has no horn.
+ * Guardian (the Guardian horn, custom item 50001) is modes/leaguerelics/Guardian.LeagueRelics.js.
  */
 const Common = require("./Common.GridMaster");
 const Grid = require("./Grid.GridMaster");

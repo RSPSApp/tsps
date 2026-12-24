@@ -28,6 +28,9 @@
  *   "...here's a little something..." the quest completes, the tome takes the message's slot and
  *   ramble_npcs_visible 3412 = 1 (t7755).
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function attachLab(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, Location, Item, HitDamage, HitMask } = api.core;
@@ -98,8 +101,9 @@ module.exports = function attachLab(context) {
 
   /** Safalaan as the page's speakers (the hideout's 6160 shows as 3775). */
   const SAFALAAN_IDS = new Set([3775, 8216, 8217, 8218, 8219]);
+  const VELIAF_AT_REST = 15879; // myq6_veliaf_postquest_vis: in Myreque's Rest after The Blood Moon Rises
   /** Veliaf as this quest has him: the page's speakers and the Burgh hideout's 8277 (seen as 9489). */
-  const VELIAF_IDS = new Set([989, 5048, 15879, 15885, 9489, 9521, 9522, 9523, 9524, 9525, 9526, 9527, 9528, 9529, 9621]);
+  const VELIAF_IDS = new Set([989, 5048, VELIAF_AT_REST, 15885, 9489, 9521, 9522, 9523, 9524, 9525, 9526, 9527, 9528, 9529, 9621]);
 
   const RAMBLE_NPCS_VISIBLE = 3412; // ramble_npcs_visible (varp 983), 1 from the completion (t7755)
   const BUSY = 12393; // busy
@@ -464,7 +468,8 @@ module.exports = function attachLab(context) {
       event.end = true;
       return;
     }
-    // Live sends no varbit for the two shortcut doors here (2578 stays): they are not simulated.
+    // Live sends no varbit for the two shortcut doors here (2578 stays): the reward doors (18057) open on the quest's
+    // completion instead (Ghetto.DarknessOfHallowvale.js).
     state.advance(player, STAGE.SEALED_MESSAGE);
     event.handled = true;
     event.box = { items: [SEALED_MESSAGE] };
@@ -635,7 +640,7 @@ module.exports = function attachLab(context) {
     });
     common.later(player, 4, (p) => {
       p.getMovementQueue().setBlockMovement(false);
-      p.moveTo(tileOf(down ? LAB_LANDING : LAB_SURFACE));
+      if (!died(p)) p.moveTo(tileOf(down ? LAB_LANDING : LAB_SURFACE));
       if (down) busy(p, false);
     });
     // The fade in: a tick after the landing going down (t7436), two going up (t7472); closed 2 later.
@@ -769,8 +774,23 @@ module.exports = function attachLab(context) {
 
   // --- Veliaf (from the sealed message on)
 
+  /** The after-quest talk as far as the lost tome: the war it goes on about is over by then. */
+  const untilTome = (steps) => steps.slice(0, steps.findIndex((step) => step.id === STEP.tomeLost) + 1);
+
+  /**
+   * In Myreque's Rest he has a talk of his own (his page's), which the dialogue index plays. A lost tome still comes
+   * from him (Wiki, Tome of experience (Darkness of Hallowvale) 15355491), as the hideout chest that the Wiki also
+   * names is not implemented. Ours: it comes before that talk, as no source shows the order.
+   */
+  function talkVeliafAtRest(player, npc) {
+    if (!complete(player) || !tomeLost(player)) return false;
+    common.play(player, VELIAF_AT_REST, VARIANT.veliafAfter, untilTome, PAGE, npc);
+    return true;
+  }
+
   function talkVeliaf(event) {
     const { player, npcId, npc } = event;
+    if (npcId === VELIAF_AT_REST) return talkVeliafAtRest(player, npc);
     if (!VELIAF_IDS.has(npcId) || !atLeast(player, STAGE.SEALED_MESSAGE)) return false;
     if (context.requirements.tasteNeedsVeliafRod(player)) return false;
     let variant = VARIANT.veliafAfter;

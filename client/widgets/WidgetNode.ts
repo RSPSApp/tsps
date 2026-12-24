@@ -342,6 +342,11 @@ export interface WidgetNode {
     _absHeight?: number;
     // Screen rect of a text widget's drawn text (set during rendering)
     _textBounds?: { x: number; y: number; width: number; height: number };
+    /** Where a live player model was drawn, and the widget box it was drawn for (noteLiveModelBounds). */
+    _liveModelBounds?: {
+        x: number; y: number; width: number; height: number;
+        boxX: number; boxY: number; boxWidth: number; boxHeight: number;
+    };
 
     // PARITY: Layout validity flag for lazy evaluation pattern
     // True if x/y/width/height are current with raw values

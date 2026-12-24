@@ -463,6 +463,38 @@ test("the sarcophagus opens on Strength and gives Strength XP", () => {
   C.endRun(p);
 });
 
+test("the Desert Diary's sarcophagus is reported with its artefact, not as the lid moves (rsprox 227/1788 tick 6793)", (t) => {
+  const opened = [];
+  const api = C.getApi();
+  const emit = api.emitCustomEvent;
+  t.mock.method(api, "emitCustomEvent", function (name, payload) {
+    if (name === "pyramid-plunder:sarcophagus-opened") opened.push(payload.room);
+    return emit.call(this, name, payload);
+  });
+  const start = () => {
+    const p = player({ thieving: 99, strength: 99 });
+    T.Entrance.tryStart(p, () => 0);
+    T.Containers.openSarcophagus({ player: p, ...objectAt(1, ids().sarcophagus) }, () => 0.5);
+    for (let i = 0; i < 10 && !p.xp.STRENGTH; i++) flush(1);
+    assert.equal(p.xp.STRENGTH, 20, "the lid is moving");
+    return p;
+  };
+  const p = start();
+  assert.deepEqual(opened, [], "not yet");
+  for (let i = 0; i < 10 && artefactCount(p) === 0; i++) {
+    assert.deepEqual(opened, [], "not before the artefact");
+    flush(1);
+  }
+  assert.equal(artefactCount(p), 1);
+  assert.deepEqual(opened, [1]);
+  C.endRun(p);
+
+  const leaver = start();
+  C.endRun(leaver);
+  flush(10);
+  assert.deepEqual(opened, [1], "leaving first gives nothing");
+});
+
 test("a failed sarcophagus push still rolls the sceptre, which ends the run", () => {
   const p = player({ thieving: 99, strength: 1 });
   T.Entrance.tryStart(p, () => 0);

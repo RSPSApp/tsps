@@ -7,8 +7,11 @@
  * the client redraws the page from it (the interface's varp 1666 transmit runs script 3268, which
  * reads 10060). Logging in sends the tab the player last chose (tick 0 of 1001337, 1001364, 1001842,
  * 1001944), so it is kept with the save. Clicking the open tab sends nothing new (a varbit is sent
- * only when it changes).
+ * only when it changes). The tab stone's Account, Community and Useful links options pick a page too, and show the tab
+ * (rsprox 241/911413 ticks 157, 161 and 164).
  */
+
+const SideTabOptions = require("./SideTabOptions");
 
 const ACCOUNT_GROUP = 109;
 const uid = (child) => (ACCOUNT_GROUP << 16) | child;
@@ -16,6 +19,9 @@ const uid = (child) => (ACCOUNT_GROUP << 16) | child;
 const TAB_BUTTONS = [uid(2), uid(10), uid(18)];
 const ACCOUNT_CURRENT_TAB_VARBIT = 10060; // account_current_tab (varp 1666 bits 6-7)
 const TAB_ATTRIBUTE = "account-management:tab";
+const ACCOUNT_SIDE_TAB = 8;
+/** The stone's options 2 to 4 are the three pages, in tab order. */
+const FIRST_PAGE_OPTION = 2;
 
 function savedTab(player) {
   const tab = Number(player.getAttribute(TAB_ATTRIBUTE));
@@ -27,11 +33,23 @@ function sendTab({ player }) {
   if (tab !== 0) player.getPacketSender().sendVarbit(ACCOUNT_CURRENT_TAB_VARBIT, tab);
 }
 
+function showPage(player, tab) {
+  player.setAttribute(TAB_ATTRIBUTE, tab);
+  player.getPacketSender().sendVarbit(ACCOUNT_CURRENT_TAB_VARBIT, tab);
+}
+
 function tabClicked({ player, buttonId }) {
   const tab = TAB_BUTTONS.indexOf(buttonId);
   if (tab < 0) return false;
-  player.setAttribute(TAB_ATTRIBUTE, tab);
-  player.getPacketSender().sendVarbit(ACCOUNT_CURRENT_TAB_VARBIT, tab);
+  showPage(player, tab);
+  return true;
+}
+
+function stoneOption({ player, opId }) {
+  const tab = opId - FIRST_PAGE_OPTION;
+  if (!(tab >= 0 && tab < TAB_BUTTONS.length)) return false;
+  showPage(player, tab);
+  SideTabOptions.bringForward(player, ACCOUNT_SIDE_TAB);
   return true;
 }
 
@@ -42,6 +60,7 @@ module.exports = {
     api.persistAttribute(TAB_ATTRIBUTE, 0);
     api.onPlayerLogin(sendTab);
     api.onInterfaceActionButton(TAB_BUTTONS, tabClicked);
+    api.onInterfaceActionButton(SideTabOptions.stones(ACCOUNT_SIDE_TAB), stoneOption);
   },
   _test: { TAB_BUTTONS, ACCOUNT_CURRENT_TAB_VARBIT, TAB_ATTRIBUTE, tabClicked, sendTab },
 };

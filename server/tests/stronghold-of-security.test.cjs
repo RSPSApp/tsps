@@ -121,9 +121,13 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
 
 const runTicks = (n = 1) => { for (let i = 0; i < n; i++) for (const task of tasks.filter((t) => t.isRunning())) task.tick(); };
 const door = (x, y) => (MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? []).find((o) => o.getType() === 0);
-const openDoor = (player, object) => Doors.open({ player, object, definition: { getName: () => CacheDefinitions.getObject(object.getId()).name } });
+/** Opens a door as a player already standing at it (no arrive delay). */
+const openDoor = (player, object) => {
+  player.getMovementQueue().didMovePreviousCycle = () => false;
+  return Doors.open({ player, object, definition: { getName: () => CacheDefinitions.getObject(object.getId()).name } });
+};
 
-test("the data: every object and boot item as the cache names it, 33 questions with responses", () => {
+test("the data: every object and boot item as the cache names it, 35 questions with responses", () => {
   const name = (id) => CacheDefinitions.getObject(id).name;
   assert.equal(name(Data.DATA.entrance.object), "Entrance");
   for (const floor of Data.DATA.floors) {
@@ -133,7 +137,7 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     for (const id of floor.ropeUp ?? []) assert.ok(["Spikey chain", "Rope", "Goo covered vine"].includes(name(id)));
   }
   assert.deepEqual(Data.DATA.boots.map((boot) => CacheDefinitions.getItem(boot.item).name), Data.DATA.boots.map((boot) => boot.name));
-  assert.equal(Data.DATA.questions.length, 33);
+  assert.equal(Data.DATA.questions.length, 35);
   for (const question of Data.DATA.questions) {
     assert.ok(question.options.length >= 2, question.question);
     for (const option of question.options) assert.ok(option.text && option.response, question.question);
@@ -180,36 +184,66 @@ test("as captured: entering the gap is free - busy, drag, sound; the move a tick
   assert.deepEqual(player.log, ["varbit 12393=0", "anim 4283"]);
 });
 
-test("as captured: leaving the gap asks; any answer gives its response and opens the door; that door is then free", () => {
+test("as captured: leaving the gap asks; any answer gives its response and opens the door; that door may ask again", (t) => {
+  let roll = 0.5;
+  t.mock.method(Math, "random", () => roll);
   const player = createPlayer({ x: 2039, y: 5244 });
   tasks.length = 0;
   prompts.length = 0;
   openDoor(player, door(2039, 5244));
   assert.match(player.log[0], /^say Rickety Door\|To pass you must answer me this: /);
-  player.next();
+  while (!prompts.length) player.next();
   const { pairs } = prompts.at(-1);
   const wrong = pairs.findIndex((entry, index) => index % 2 === 0 && !/^Correct/.test(Data.DATA.questions.find((q) => q.options.some((o) => o.text === entry))?.options.find((o) => o.text === entry)?.response ?? ""));
   pairs[(wrong >= 0 ? wrong : 0) + 1]();
   assert.match(player.log.at(-1), /^say Rickety Door\|/);
   player.log.length = 0;
   player.next();
-  assert.deepEqual(player.log, ["close", "varbit 12393=1", "anim 4282", "move 2040,5244,0"], "even a wrong answer passes");
+  assert.deepEqual(player.log, ["close", "varbit 12393=1", "anim 4282"], "even a wrong answer passes");
+  player.log.length = 0;
+  runTicks();
+  assert.deepEqual(player.log, ["move 2040,5244,0"], "a tick later (rsprox 911377, ticks 2730-2731)");
   player.log.length = 0;
   runTicks();
   assert.deepEqual(player.log, ["varbit 12393=0", "anim 4283"]);
-  // Back in and out again through the door just answered: no question.
-  player.log.length = 0;
-  openDoor(player, door(2039, 5244));
-  runTicks(2);
-  openDoor(player, door(2039, 5244));
-  assert.ok(!player.log.some((line) => line.startsWith("say ")));
+  // Back in and out again through the door just answered: each way out rolls again.
+  const inAndOut = () => {
+    openDoor(player, door(2039, 5244));
+    runTicks(2);
+    player.log.length = 0;
+    openDoor(player, door(2039, 5244));
+    return player.log.some((line) => line.startsWith("say "));
+  };
+  assert.equal(inAndOut(), true, "asks, though it was just answered");
+  roll = 0.29;
+  player.moveTo(new Location(2040, 5244, 0));
+  assert.equal(inAndOut(), false, "a free pass");
 });
 
-test("the partner door asks again, and nothing asks once the Stronghold is complete (Wiki)", () => {
+test("three in ten ways out pass without a question; no way in asks (estimate from recordings)", (t) => {
+  let seed = 1;
+  t.mock.method(Math, "random", () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646);
+  const asks = (x) => {
+    const player = createPlayer({ x, y: 5244 });
+    openDoor(player, door(2039, 5244));
+    return player.log.some((line) => line.startsWith("say "));
+  };
+  let asked = 0;
+  for (let i = 0; i < 2000; i++) asked += asks(2039);
+  assert.ok(asked > 1330 && asked < 1470, `${asked} of 2000 asked`);
+  for (let i = 0; i < 100; i++) assert.equal(asks(2040), false, "the way in");
+  tasks.length = 0;
+});
+
+test("nothing asks once the Stronghold is complete (Wiki)", (t) => {
+  t.mock.method(Math, "random", () => 0.99);
   const player = createPlayer({ x: 2037, y: 5244 });
-  player.setAttribute(Doors.LAST_ANSWERED_ATTRIBUTE, "2039,5244,0");
   openDoor(player, door(2037, 5244));
   assert.match(player.log[0], /^say Rickety Door\|To pass/);
+  const most = createPlayer({ x: 2037, y: 5244 });
+  most.setAttribute(Data.CLAIMED_ATTRIBUTE, [0, 1, 2]);
+  openDoor(most, door(2037, 5244));
+  assert.ok(most.log.some((line) => line.startsWith("say ")), "three rewards are not enough");
   const done = createPlayer({ x: 2037, y: 5244 });
   done.setAttribute(Data.CLAIMED_ATTRIBUTE, [0, 1, 2, 3]);
   openDoor(done, door(2037, 5244));
@@ -444,8 +478,23 @@ test("Solztun offers the imbue with the boots worn, not only carried", () => {
   const definition = { getName: () => "Solztun" };
   const ask = (stepId) => Sceptre.solztunCondition({ player, definition, stepId });
   assert.equal(ask("KfXhQ0"), true, "the imbue option shows with worn boots");
-  assert.equal(ask("VxmOO-"), true);
+  assert.equal(ask("eL1jmV"), true);
   assert.equal(ask("DM2B8U"), true);
+});
+
+test("Solztun: banked fancy or fighting boots count, a boots placeholder in a real bank does not", () => {
+  const player = new Player(null);
+  const definition = { getName: () => "Solztun" };
+  const ask = (stepId) => Sceptre.solztunCondition({ player, definition, stepId });
+  const bank = player.getBank(0);
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 0));
+  assert.equal(bank.contains(Ids.FIGHTING_BOOTS), true, "the real bank keeps the amount-0 placeholder");
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [false, true], "a placeholder is no boots");
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 1));
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [true, false], "banked boots count");
+  // The transcript's own condition names Fancier boots too ("Fancy boots, Fighting boots, or Fancier boots").
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FANCIER_BOOTS, 1));
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [true, false], "banked fancier boots count");
 });
 
 test("transcript: Solztun's imbue needs the sceptre and boots, and imbues every sceptre the player has", () => {

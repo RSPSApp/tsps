@@ -23,7 +23,7 @@ let rolls = [];
 
 before(async () => {
   await CachePipeline.initialize();
-  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {} };
+  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {}, onCustomEvent() {}, persistAttribute() {} };
   Shared.bind(api);
   InfernalHarpoon.attach(api);
   CrystalHarpoon.attach(api); // #4850: a crystal harpoon catch now spends one of its charges
@@ -102,4 +102,17 @@ test("dragon and crystal harpoons never cook", () => {
     assert.equal(count(player, RAW) + count(player, CRYSTALLISED), 1);
     assert.equal(cookingXp(player), before);
   }
+});
+
+test("a league fragment or set may take each harpooned fish (league:minigame-gather)", (t) => {
+  const seen = [];
+  const quiet = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {}, persistAttribute() {} };
+  Shared.bind({ ...quiet, emitCustomEvent(name, event) {
+    if (name === "league:minigame-gather") { seen.push([event.itemId, event.amount]); event.stored = event.amount; }
+  } });
+  t.after(() => Shared.bind(quiet));
+  const { player, fight } = fisher(I.DRAGON_HARPOON);
+  withRolls([0.9, 0.9], () => catchFish(player, fight, harpoonOf(player), true));
+  assert.deepEqual(seen[0], [RAW, 1]);
+  assert.equal(count(player, RAW), 0, "taken fish are not added again");
 });

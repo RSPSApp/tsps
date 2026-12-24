@@ -238,7 +238,7 @@ function setup(options = {}) {
     getArea: () => area, setArea: (next) => { area = next; },
     isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer() { return player; },
     setPositionToFace() {}, setLocation: (next) => { location = next; },
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => sender,
     getInterfaceId: () => interfaceId,
     getDialogueManager: () => dialogueManager,

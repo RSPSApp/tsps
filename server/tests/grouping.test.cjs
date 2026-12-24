@@ -137,7 +137,7 @@ beforeEach(() => {
   performance.now = () => clock;
   hooks = { commands: new Map(), custom: new Map(), buttons: new Map(), objects: new Map(), interfaces: [], persisted: new Map(), emitted: [] };
   Grouping.register({
-    core: { World, Misc, DisplayNames, SecondsTimer, Task, TaskManager },
+    core: { World, Misc, DisplayNames, SecondsTimer, Task, TaskManager, PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights },
     persistAttribute: (key, value) => hooks.persisted.set(key, value),
     registerCustomInterface: (definition) => hooks.interfaces.push(definition),
     registerCommand: (name, handler) => hooks.commands.set(name, handler),

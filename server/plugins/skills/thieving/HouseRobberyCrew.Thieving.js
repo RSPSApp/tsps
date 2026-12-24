@@ -25,6 +25,10 @@ const FREE_INFO_ATTRIBUTE = "house-robbery:free-info-used";
 const LAST_CHECKED_ATTRIBUTE = "house-robbery:last-checked";
 /** Which vacancy that was told for: one from before (a relog, a restart) no longer counts as told. */
 const LAST_CHECKED_VACANCY_ATTRIBUTE = "house-robbery:last-checked-vacancy";
+/** "Yes, don't ask me again.": each later lookup is paid for without the question. */
+const DONT_ASK_ATTRIBUTE = "house-robbery:dont-ask";
+const YES = "Yes.";
+const YES_ALWAYS = "Yes, don't ask me again.";
 const { LIFETIME_ATTRIBUTE } = require("./HouseRobbery.Thieving");
 const WITHOUT_THIEVING = "standard-dialogue-without-50-thieving";
 const URCHIN_INITIAL = "standard-dialogue-initial-dialogue";
@@ -121,7 +125,7 @@ function answerCondition(event) {
   const keys = holding(player, "key");
   const valuables = holding(player, "valuable");
   const firstTime = player.getAttribute(FREE_INFO_ATTRIBUTE) !== true;
-  const free = firstTime || gladiator(player);
+  const free = firstTime || gladiator(player) || knows(player, houseState());
   if (text.startsWith("If the player has not spoken to the \"Dodgy Character\"")) return !met(player);
   if (text.startsWith("If the player has already spoken to Oriana")) return met(player);
   if (text.startsWith("If the player doesn't have any house keys")) return keys <= 0;
@@ -139,7 +143,9 @@ function answerCondition(event) {
   // taken at the first of them: naming the house can't make the next one true as well.
   if (text.startsWith("If the homeowner is about to leave")) {
     intel.set(player, toldFor(player, state));
-    return state.status === "leaving-soon";
+    if (state.status !== "leaving-soon") return false;
+    if (house) tellHouse(player, house);
+    return true;
   }
   const lastChecked = intel.get(player) ?? toldFor(player, state);
   if (text.startsWith("If this is the first time the player is receiving intel")) {
@@ -161,6 +167,15 @@ function answerCondition(event) {
 function toldFor(player, state) {
   if (Number(player.getAttribute(LAST_CHECKED_VACANCY_ATTRIBUTE)) !== state.vacancy) return 0;
   return Number(player.getAttribute(LAST_CHECKED_ATTRIBUTE)) || 0;
+}
+
+/**
+ * Whether the player has been told about the very house an urchin would name now. rsprox 1105 (ticks 10430-10451):
+ * asking again is free, with no question and no valuables in the pack, though the Wiki's transcript has "Already
+ * forgotten?" after the payment. That a house told before its owner has left is free to ask about too is Ours.
+ */
+function knows(player, state) {
+  return Boolean(state.house) && ["vacant", "leaving-soon"].includes(state.status) && toldFor(player, state) === state.house.lastChecked;
 }
 
 /** Captures (1105): last_checked is the house's number once the urchin names it. */
@@ -196,23 +211,40 @@ function fillLine(request) {
   const house = told.get(request.player) ?? houseState().house;
   if (house) {
     // rsprox 1105: the name is red in the line.
-    request.text = request.text.replaceAll("[Caius/Lavinia/Victor]", `<col=990000>${house.name}</col>`).replaceAll("[his/her]", house.pronoun);
+    request.text = request.text.replaceAll("[Caius/Lavinia/Victor]'s", `<col=990000>${house.name}'s</col>`)
+      .replaceAll("[Caius/Lavinia/Victor]", `<col=990000>${house.name}</col>`).replaceAll("[his/her]", house.pronoun);
   }
   if (request.text.includes("[rank]")) request.text = request.text.replaceAll("[rank]", DATA.trade.gladiatorRank);
+}
+
+/** "Pay 15 valuables for information?": answered "Yes." for a player who said not to ask, or who has nothing to pay for. */
+function answerForThem(menu) {
+  if (!urchinIds().has(menu.npcId) || !menu.options.some((option) => option.text === YES_ALWAYS)) return;
+  if (menu.player.getAttribute(DONT_ASK_ATTRIBUTE) !== true && !knows(menu.player, houseState())) return;
+  menu.select = menu.options.find((option) => option.text === YES);
 }
 
 function onChoice(choice) {
   const { player, npcId: id, option } = choice;
   if (!urchinIds().has(id)) return;
-  if (option === "Yes." || option === "Yes, don't ask me again.") {
-    if (!gladiator(player)) {
-      player.getInventory().delete(itemId("valuable"), Math.min(DATA.info.cost, holding(player, "valuable")));
-      // `house-robbery:informed` { player, npcId }: an urchin paid for the house (a league's "Pay an Urchin for
-      // Information"); a Gladiator's free word pays nothing, so it isn't sent.
-      pluginApi.emitCustomEvent("house-robbery:informed", { player, npcId: id });
-    }
+  if (option === YES || option === YES_ALWAYS) {
     const state = houseState();
-    if (state.house && state.status !== "vacant") tellHouse(player, state.house);
+    if (holding(player, "key") <= 0 || !state.house || !["vacant", "leaving-soon"].includes(state.status)) {
+      choice.end = true;
+      return;
+    }
+    if (knows(player, state)) return;
+    if (!gladiator(player)) {
+      if (holding(player, "valuable") < DATA.info.cost) {
+        choice.end = true;
+        return;
+      }
+      player.getInventory().delete(itemId("valuable"), DATA.info.cost);
+    }
+    if (option === YES_ALWAYS) player.setAttribute(DONT_ASK_ATTRIBUTE, true);
+    // This menu follows introductory free intel. Gladiator waives the price, but the
+    // confirmed lookup still counts (League VI player reports, r/2007scape/1t9k690).
+    pluginApi.emitCustomEvent("house-robbery:informed", { player, npcId: id });
     return;
   }
   if (option === "Yes please.") {
@@ -386,6 +418,7 @@ function register(api) {
   api.persistAttribute(OFFERED_ATTRIBUTE, false);
   api.persistAttribute(URCHIN_INTRO_ATTRIBUTE, false);
   api.persistAttribute(FREE_INFO_ATTRIBUTE, false);
+  api.persistAttribute(DONT_ASK_ATTRIBUTE, false);
   api.persistAttribute(LAST_CHECKED_ATTRIBUTE, 0);
   api.persistAttribute(LAST_CHECKED_VACANCY_ATTRIBUTE, 0);
   api.onCustomEvent("house-robbery:reopened", onReopened);
@@ -394,6 +427,7 @@ function register(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", fillLine);
   api.onCustomEvent("npc-dialogue:line", onLine);
+  api.onCustomEvent("npc-dialogue:menu", answerForThem);
   api.onCustomEvent("npc-dialogue:choice", onChoice);
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onNpcInteraction("Oriana", { "Trade-in": tradeIn });
@@ -406,5 +440,5 @@ function register(api) {
 module.exports = register;
 module.exports._test = {
   chooseVariant, answerCondition, fillLine, onChoice, onAction, onLine, tradeIn, check, stewOnOli, valuablesOnOriana, pendingTrade,
-  onReopened, onBrokeIn, onLogin, MET_ATTRIBUTE, FREE_INFO_ATTRIBUTE, LAST_CHECKED_ATTRIBUTE, LAST_CHECKED_VACANCY_ATTRIBUTE, URCHIN_INTRO_ATTRIBUTE, OFFERED_ATTRIBUTE,
+  onReopened, onBrokeIn, onLogin, MET_ATTRIBUTE, FREE_INFO_ATTRIBUTE, DONT_ASK_ATTRIBUTE, LAST_CHECKED_ATTRIBUTE, LAST_CHECKED_VACANCY_ATTRIBUTE, URCHIN_INTRO_ATTRIBUTE, OFFERED_ATTRIBUTE,
 };

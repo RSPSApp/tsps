@@ -9,8 +9,10 @@ Pickpocketing is built from the OSRS Wiki: the [Thieving](https://oldschool.rune
 | `server/plugins/skills/data/pickpocketing.json` | Every target: its NPCs, level, experience, success chart, stun damage, coin pouch, quest, pet rate and loot. |
 | `server/plugins/skills/Thieving.plugin.js` | Module registration. |
 | `server/plugins/skills/thieving/Stalls.Thieving.js` | Stall attempts, rewards, depletion and merchant memory. |
+| `server/plugins/skills/thieving/PortRobertsMarket.Thieving.js`, `PortRobertsJail.Thieving.js` | [Port Roberts' market](#port-roberts-market): the guards' round, the arrest, and the cell with its door and guard. |
 | `server/plugins/skills/thieving/Blackjacking.Thieving.js` | Pollnivnian bandit/thug lure, knockout and the shared pickpocket target event. |
 | `server/plugins/skills/thieving/Pickpocket.Thieving.js` | The pickpocket itself: checks, timing, success, loot, failure and the equipment effects. |
+| `server/plugins/skills/thieving/OgreCoffins.Thieving.js` | Jiggig's Ogre coffins: the key, the lock, the spore cloud, the guards and the loot. |
 | `server/plugins/skills/thieving/CoinPouch.Thieving.js` | Opening coin pouches ("Open-all" and "Open"). |
 | `server/plugins/skills/thieving/WealthyCitizens.Thieving.js` | Civitas illa Fortis's street urchin distractions of the Wealthy citizens, and the house key's dry streak. Lines, ticks and ids in `server/plugins/skills/data/wealthy-citizen-distractions.json`. |
 | `server/plugins/skills/thieving/HouseRobbery.Thieving.js`, `HouseRobberyCrew.Thieving.js` | Stealing valuables in Civitas illa Fortis: the owners, the locked doors, searching, the urchins' information and Oriana's trade-in ([stealing-valuables.md](stealing-valuables.md)). |
@@ -26,7 +28,7 @@ Pickpocketing is built from the OSRS Wiki: the [Thieving](https://oldschool.rune
 - [Silver ore](https://oldschool.runescape.wiki/w/Silver_ore#Item_sources), [silver bar](https://oldschool.runescape.wiki/w/Silver_bar#Item_sources), [tiara](https://oldschool.runescape.wiki/w/Tiara#Item_sources): ordinary silver-stall weights 16/3/1 out of 20. Level 50 and 205 XP; spice is level 65 and 92 XP.
 - [Thieving training](https://oldschool.runescape.wiki/w/Thieving_training#Levels_5%E2%80%9325:_Bakery_stalls): standing under the baker is a safe spot, so an owner sharing the thief's tile does not spot them.
 - [Prifddinas marketplace](https://oldschool.runescape.wiki/w/Prifddinas#Meilyr_district), [Keldagrim](https://oldschool.runescape.wiki/w/Keldagrim#Shops): named owners supplement the generic merchant names.
-- [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving): its stalls never deplete. Their automatic stealing and timed guard/jail activity is separate content and is not implemented here.
+- [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving): its stalls never deplete, one click goes on stealing, and three guards on a round jail whoever they catch ([Port Roberts' market](#port-roberts-market)).
 
 IDs and actions were checked in cache `osrs-241_2026-10-20` with `dump:loc`, `CacheDefinitions` and the cache's LOC gamevals. Ardougne silver/spice are 11734/11733. Draynor wine is 14011 (`Market stall`, `Steal-From`); its empty 14012 retains the same action, so it must not grant loot. Other empty models are 634 (ordinary), 6944 (Hosidius bakery), 6984 (Keldagrim), 36568 (Prifddinas) and 51932 (Fortis).
 
@@ -48,6 +50,10 @@ Successful theft now sets a saved, namespaced merchant-memory attribute and the 
 
 Named Talk-to/Trade hooks stop recent thieves reaching ordinary dialogue or a shop. Refusal speech is shown in [Transcript:Tea Seller](https://oldschool.runescape.wiki/w/Transcript:Tea_Seller), [Transcript:Baker](https://oldschool.runescape.wiki/w/Transcript:Baker), [Transcript:Silk merchant](https://oldschool.runescape.wiki/w/Transcript:Silk_merchant), [Transcript:Spice seller](https://oldschool.runescape.wiki/w/Transcript:Spice_seller), [Transcript:Olivia](https://oldschool.runescape.wiki/w/Transcript:Olivia) and [Transcript:Fortunato](https://oldschool.runescape.wiki/w/Transcript:Fortunato). They identify the thief and call guards; Fortunato uses a different first line. The Baker, Tea Seller, Spice seller, Olivia and Fortunato transcripts also give the owner's warning when catching an attempt. Recording **1554** also confirms both Talk-to and Trade refusal by the gem merchant and Trade refusal by the silver merchant: the guard call follows the initial overhead line by **two ticks**. A nearby idle guard responds to a remembered thief's interaction.
 
+In combat a theft is refused with "You can't steal from the market stall during combat!": the thief turns to the stall, with no attempt line, animation or shout. rsprox recordings [46207335](https://rsprox.com/recordings/46207335612e4541830a922cd657a7d8?from=15565&to=15600#t15593), [0672f69c](https://rsprox.com/recordings/0672f69c74914d948d2ab6f21ac3a0d4?from=4715&to=4730#t4726), [c9aaaec8](https://rsprox.com/recordings/c9aaaec82ae14a35bdc026da90473702?from=865&to=880#t875), [b5ba1796](https://rsprox.com/recordings/b5ba1796990f4e22b5060b900e569288?from=5950&to=5965#t5960) and [bf2e2b97](https://rsprox.com/recordings/bf2e2b972c004660a48d69b33f596e77?from=5100&to=5115#t5110) show it at the Ardougne baker's stall; others show it at Keldagrim's baker's (227/00075 tick 6778), gem (227/01851 tick 19726), crafting (227/910449 tick 8845) and crossbow (227/910316 tick 16923) stalls and Rellekka's fish stall (227/910220 tick 25336). In 46207335 the thief is caught at t15570 and still steals at t15579 and t15586 while the guard walks over; the refusal comes at t15593, with the guard's first hit. A hit for 0 counts too (227/01851), and a theft goes through on the tick after the attacker dies (227/910481 ticks 17475-17476). Live refuses for 9 ticks after the last hit: hit at tick 8841, refused at 8850, stolen at 8851 (227/910449). So does ours: the hold everything shares, which runs out before a click on the 8th tick, and two ticks more that only the stalls count (`Stalls.Thieving.js`). Ours: the same line at stalls outside a market (Mor Ul Rek's shop counters, Ape Atoll's stalls), where no recording shows it.
+
+The attempt line is per stall. Seed: "You attempt to steal some seeds from the seed merchant's stall." ([80acaac9 tick 9160](https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=9155&to=9170#t9160)). Wine: "You attempt to steal some wine from the wine merchant's stall." ([86a230fd tick 5050](https://rsprox.com/recordings/86a230fdbb2f4499abfb537cad8c2fa3/?from=5045&to=5060#t5050)). Spice: "You attempt to steal some spice from the spice stall." ([00e42ea4 tick 499](https://rsprox.com/recordings/00e42ea4d42e4150a5588fbb7e209377/?from=494&to=509#t499)). Keldagrim's baker: "You attempt to steal some bread from the baker's stall." ([f1c93c9e tick 22736](https://rsprox.com/recordings/f1c93c9e645e41b1966c927cb6dc36c0/?from=22731&to=22746#t22736)); Ardougne's baker says nothing before the steal line ([0ced99ab tick 3922](https://rsprox.com/recordings/0ced99abe6c245cab031e622b7e68db4/?from=3917&to=3932#t3922)). Below level 65 the spice stall still sends its attempt line and then refuses in a message box, "You need to be level 65 to steal from the spice stall." ([b7fa5bfe tick 4517](https://rsprox.com/recordings/b7fa5bfe48cd4263b692c9ec65f09a9e/?from=4512&to=4527#t4517)). The other stalls' low-level refusal isn't recorded and keeps the server's own line.
+
 ### Validation and limits
 
 Earlier validation of the previous stall implementation recorded an Ardougne knight catching silver theft without loot/XP; unseen Kourend silver gave 205 XP and restocked after 32 ticks; Fortis spice and Draynor wine dispatched their cache options and could be caught. Those are historical checks, separate from the current checks below.
@@ -61,7 +67,57 @@ Every attempt and steal line is a spam message (rsprox captures 1554 and 3220, a
 
 The Hosidius **Fruit Stall** (28823, empty 27537) follows its Wiki page: level 25, 28.5 XP, restocked after 4 ticks, cooking apple 40/100 down to papaya fruit 1/100, and the `marketthief_hosidius` varbit (capture 3275, Grid Master). Its guard dogs are among the stall guards; they attack a thief they see without the guards' "Hey! Get your hands off there!".
 
-Five tiles remains a provisional lookout radius. The available stall captures do not establish exact guard detection range or facing. Guard sight now follows the [Line of sight](https://oldschool.runescape.wiki/w/Line_of_sight) page's rule that another character blocks the view: a character sharing the thief's tile hides them from guards, which is what makes the documented bakery safe spot (standing under the baker) work even when a guard has an unobstructed path to the tile. The owner's check stays separate, so an owner sharing the thief's tile can still catch them outside the bakery spot (recording 1554). Merchant overhead-line timing is calibrated against the gem and silver refusals in 1554. Characters standing elsewhere along the ray are not yet treated as blockers. The existing scenery visibility ray and busy-guard exclusion are retained. Port Roberts' automatic stealing/jail activity belongs to a separate mechanic and remains unimplemented. No generated data changes are required.
+Five tiles remains a provisional lookout radius. The available stall captures do not establish exact guard detection range or facing. Guard sight now follows the [Line of sight](https://oldschool.runescape.wiki/w/Line_of_sight) page's rule that another character blocks the view: a character sharing the thief's tile hides them from guards, which is what makes the documented bakery safe spot (standing under the baker) work even when a guard has an unobstructed path to the tile. The owner's check stays separate, so an owner sharing the thief's tile can still catch them outside the bakery spot (recording 1554). Merchant overhead-line timing is calibrated against the gem and silver refusals in 1554. Characters standing elsewhere along the ray are not yet treated as blockers. The existing scenery visibility ray and busy-guard exclusion are retained. No generated data changes are required.
+
+## Port Roberts' market
+
+The nine stalls of [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving) are robbed one click at a time: the player goes on stealing every five ticks until they do something else or a guard catches them. A level's pop-up holds the stealing until Continue. Units: `PortRobertsMarket.Thieving.js` (the guards), `PortRobertsJail.Thieving.js` (the cell) and `Stalls.Thieving.js` (the thefts).
+
+### The guards' round
+
+Three [Market Guards](https://oldschool.runescape.wiki/w/Market_Guard_(Port_Roberts)) (14881 to 14883) walk round the stalls clockwise. They can't be attacked or talked to. Seven rsprox.net recordings show the round (907, 998, 1007, 1008, 1029, 3856 and 4290), and every leg is the same in all of them:
+
+| Stall | Steps from the stall before | Looks |
+| --- | --- | --- |
+| Fish | 1863,3291 · 1863,3292 | west |
+| Ore | 1863,3293 · 1863,3294 | west |
+| Veg | 1864,3295 · 1865,3295 | north |
+| Cannonball | 1866,3295 · 1867,3295 | north |
+| Silk | 1868,3295 · 1869,3295 | east |
+| Fur | 1869,3294 · 1869,3293 · 1869,3292 | east |
+| Gem | 1869,3291 · 1869,3290 | south |
+| Silver | 1868,3290 · 1867,3290 · 1866,3290 | south |
+| Spice | 1865,3290 · 1864,3290 | south |
+
+A guard sets off every ten ticks, a tile a tick, so the round takes 90. The three keep 30 ticks apart, 14882 first, then 14881, then 14883 (907, ticks 915 to 955).
+
+### Being caught
+
+- A guard catches whoever steals, or is at it between two thefts, at the stall he looks at or is on his way to: from the tick he sets off for it until the tick he sets off for the next. Nobody else in the market catches a thief: not the stalls' owners, nor the ordinary guards (Wiki).
+- A theft takes a tick. If the guard sets off for the stall on that tick, a thief who is still there is caught and gets nothing (Wiki: "in the middle of thieving").
+- A stall is free for 20 ticks after a guard has set off from it, which is the Wiki's four thefts.
+- The guard says "Hey! What do you think you're doing?! You're under arrest!" and the thief is put in the cell.
+
+### The cell
+
+A prisoner sees the door's "Picklock" and the [Jail Guard](https://oldschool.runescape.wiki/w/Jail_Guard_(Port_Roberts))'s "Bribe" where others see "Open" and "Talk-to" (the cache's two forms of each, varbit `port_roberts_in_jail`). The ways out:
+
+- **Picking the lock**, with or without a lockpick.
+- **Paying the guard** 500 coins. "Yes, and don't ask again." (varbit `port_roberts_jail_quick_escape`) pays the next bribes at the click.
+- **Teleporting.**
+
+### Ours
+
+We found no recording of an arrest or the cell on rsprox.net or rsprox.com. These are our own values:
+
+1. The arrest holds the thief for three ticks under the guard's line, with no fade, as Shantay's guards do.
+2. The guards walk through players and NPCs in their way.
+3. The lock is tried every seven ticks until it opens or the prisoner does something else. Another click on it repeats the line and leaves the seven ticks running (the H.A.M. trapdoor in rsprox 3199, ticks 13131 to 13138); anything else in between starts them again. There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first. The chance is the first try's at the H.A.M. jail door: 10 to 252 out of 256 bare-handed, 60 to 300 with a lockpick.
+4. Picking it gives no experience and drains nothing. Its lines, animation and sound are the other picked locks'.
+5. Where the thief lands: the middle of the cell, and the tile outside the door after a bribe.
+6. The leaf's swing, its two ticks open and its sound, and "The door is locked." to somebody outside.
+7. A click before the five ticks are up waits for them instead of doing nothing.
+8. A thief who walks off on the last tick before a guard sets off for the stall isn't arrested and still gets that theft, as at every other stall.
 
 ## Targets
 
@@ -102,7 +158,7 @@ Success is out of 256, at level 1 / level 99. A `*` marks a target whose page ha
 
 Lines below are spam messages unless an item says otherwise (rsprox captures 335, 338, 339, 691, 2601, 3059 and the Leagues and Grid Master recordings).
 
-1. **The click tick:** the checks run, the attempt message is sent ("You attempt to pick the man's pocket.") and the two-tick cooldown starts. The checks are the level, the requirement, the stun, combat, the coin pouch limit and inventory space.
+1. **The click tick:** the checks run, the attempt message is sent ("You attempt to pick the man's pocket.") and the two-tick cooldown starts. The checks are the level, the requirement, the stun, combat, the coin pouch limit and inventory space. In combat it is refused with "You can't pickpocket during combat.", a game message ([`3bff7d1d` t2202](https://rsprox.com/recordings/3bff7d1d321e45c3ad668aed1297a52e/?from=2199&to=2206#t2202)).
 2. **The outcome tick, either way:** the player stops tracking the NPC and faces the tile it stood on, so a walking NPC isn't followed round.
 3. **The next tick, on success:** the pickpocket animation (881), the loot, "You pick the man's pocket.", the loot's own lines, the pickpocket sound (2581) and the experience. The loot's lines, as captured:
    - the Master Farmer counts his seeds: "You steal 3 potato seeds.", "You steal 1 redberry bush seed.", "You steal 6 Krandorian hop seeds." (335, 338; bush and hop seeds are named as their gamevals, not their item names);
@@ -120,7 +176,7 @@ Lines below are spam messages unless an item says otherwise (rsprox captures 335
    - then one weighted `table` roll.
 
    Coins are given as the target's coin pouch.
-7. **Clue scrolls:** a clue is a scroll box once X Marks the Spot is complete. Rolling a tier the player already owns, carried or banked, gives nothing.
+7. **Clue scrolls:** a clue is a scroll box once X Marks the Spot is complete (or a league's passive makes every clue one). Rolling a tier the player can hold no more of, carried and banked together, gives nothing (the shared clue cap, `treasure-trails:can-receive`).
 8. **Master Farmer:** its herb seeds follow Farming level, as in the Wiki's calculator. Herb seeds are 48/1000 of its loot. Within that, ranarr, snapdragon and torstol share `(6 + min(85, Farming)) / 1000`, and guam gets 0.401 minus that.
 9. **Digsite workman:** "Steal-from" rather than "Pickpocket". After The Dig Site, coins are 4/11 and the animal skull no longer drops. His lines are game messages that trail off: "You attempt to pick the workman's pocket...", "You pick the workman's pocket...", then "You find a specimen brush." (3228), "You steal some rope." or "You steal a bucket." (90). His other loot has no captured line.
 10. **Desert Phoenix:** "Grab-feather" rather than "Pickpocket"; it always gives one phoenix feather and 26 XP (Wiki: Desert Phoenix), never doubled by the rogue outfit, and no loot tracker entry (no script 7192 in rsprox recordings 3168 and local 1001607). Its lines are game messages: "You attempt to grab the phoenix's tail-feather." on arrival, then a tick later "You grab a tail-feather." with animation 881 and sound 2581 (1001607 tick 16731, 3168 ticks 212/510/514/519). While a feather is carried or banked the grab is refused at once with "You already have a phoenix tail-feather." (3168 ticks 434-439, 1001607 tick 16733; a dropped feather allows another grab, 3168 ticks 513/514). A failure (3168 tick 524, at 99 Thieving) sends "You fail to grab the feather.", sound 832 and the phoenix's "Squawk!"; a tick later the phoenix strikes (seq 6811, firebird_update_attack) and the player blocks under the stun graphic, with "You've been stunned!", sound 2727 and 1 damage on that same tick, not one tick after as on a hero. Ours: the success chart (the page has none, so the Warrior's), the level refusal line, the Rocky rate (the Warrior's), and 1 as the fixed stun damage from the one captured failure. The feather completes the Desert Diary's medium task (Desert.AchievementDiaries.js), as in 1001607 tick 16732.
@@ -130,12 +186,13 @@ Lines below are spam messages unless an item says otherwise (rsprox captures 335
 14. **Movario:** in Dorgesh-Kaan, where he shows while wgs_movario_vis (varbit 10809) is 1 (after Temple of Ikov, until While Guthix Sleeps sends you to the Fight Arena), Movario always gives a pendant of Lucien and no XP (Wiki: Movario: level 42, 88/240). As rsprox 1843 (revision 227) shows: on arrival "You attempt to pick the dark wizard's pocket." (spam), a tick later "You pick the dark wizard's pocket.", animation 881, the pendant and sound 2581 (ticks 5110-5111). With a pendant carried, the attempt line is followed by "The dark wizard's pockets are empty." (a 2020 video of the elite Lumbridge & Draynor diary task, https://www.youtube.com/watch?v=xpN9W7UF-VY at 2:26: the two lines show 0.23 s apart, and the success's two lines, a tick apart in 1843, 0.33 s apart, so the refusal comes on the outcome tick: `owned.later`; the player crouches as in the success at 2:23.6, the pickpocket animation; a 2019 guide, https://www.youtube.com/watch?v=_j2RE0lnb04 at about 7:00, shows the same lines). A pendant in the bank or inventory (Wiki: Lumbridge & Draynor Diary, oldid 314213, 2015) or worn ("in your possession", Wiki: Movario, oldid 1365943) counts. The refusal replaces a success, and a failure still fails (Wiki: Movario, oldid 1365943: "you can still successfully check the contents of his pockets"). On a failure his bodyguard Darve strikes for 1 damage (Wiki: Darve; RS Wiki: Darve, oldid 396078, 2008, the sentence the OSRS page was copied from: "hits you for 1 damage"; `catcher`). Ours: the refusal is spam, as its attempt line is, with no sound, as the Digsite student's captured refusal has none; a full inventory still refuses, as nothing is added to the inventory; the rogue outfit never doubles the pendant, as a second one isn't meant to be had (Movario refuses while one is owned) and the Wiki notes that some items are unaffected (Rogue equipment, oldid 15361540); no loot tracker entry, as the closest captured case, the Digsite student's pickpocket (one quest item, no XP, refused when owned), sends none (rsprox 3228); nobody says anything on a failure (`catchLine` false), as no source gives Darve or Movario a line; Darve's strike animation is the server's default, 422, as the cache gives him none; and Darve catches the player as a stall guard catches a thief, as the Wiki says only that he hits the player: when he is within 5 tiles of the player and can see them (rsprox 1554 tick 1128 and 1098 tick 14190; line of sight, Wiki: Thieving, stalls, which Movario doesn't block, osrs-docs: Entity collision), he walks over a tile a tick from the tick after the failure, stepping as the engine's NPC pursuit does, and strikes on the tick he arrives; a blocked step waits, and a guard that never arrives never strikes (rsprox 1104 tick 10620, 1102 tick 17789); he gives up once the player is out of his reach or sight, the same reach and sight a catch starts from; he walks up to one thief at a time, and a new failure takes him over when every step towards the last is blocked, so a thief he can't reach doesn't shield the others; with no Darve in reach, nobody strikes, as no guard does when none sees the thief. No Rocky chance: Rocky's page doesn't list him.
 
 15. **H.A.M. storeroom guards:** the five guards below the H.A.M. Hideout (4522-4526, claimed by id from the generic Guard) after the player is caught there in Death to the Dorgeshuun. Wiki (Guard (H.A.M. Storerooms), H.A.M. Storerooms and its older revision 14830065): level 20, 22.2 XP, 1–3 damage on a failure, no ejection from the hideout on a failure and a table of each H.A.M. key 1/10, the rest the guard page's table of the H.A.M. member's items, with the member's coin pouch at 45/500 and an easy clue at 6/500 (rolled first as a `first` roll, the rest out of what it leaves: x/494). Three YouTube videos record the lines (2021 https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026 https://www.youtube.com/watch?v=DV69LjVXl60): they name "the HAM guard" (`messageName`: "You attempt to pick the HAM guard's pocket.", "You pick the HAM guard's pocket.", "You fail to pick the HAM guard's pocket.") and the keys have their own, ending in "!" and sent as game messages (`channel` on the loot entry; the 2023 video's chat with its Game filter on "Filtered" at 1:44): "You steal a bronze key!", "You steal an iron key!", "You steal a silver key!" and "You steal a steel key!"; the rest of the loot keeps its lines ("You steal a bronze pickaxe.", "You steal some thread." and "You steal some coal." at 10:21 in the 2021 video), as spam. A guard a player fails to pickpocket finishes its round to its spawn tile, stands there and attacks nobody, until it respawns or a Talk-to's dialogue ends (`thieving:failure` carries the NPC; `plugins/quests/deathtothedorgeshuun/Storeroom.DeathToTheDorgeshuun.js`). Ours: the H.A.M. member's chart, as the guard's page has none and its table holds the member's items, with keys added; and the Rocky rate (the member's). Not covered: "The HAM guard is busy being robbed at the moment." (2021 video at 4:37), as pickpocketing has no such refusal for a target someone else is robbing.
+16. **Attempts that repeat themselves** (the league relics, a Deadman Nimbleness charm, a distracted Wealthy citizen): one every two ticks, until another click. A second Pickpocket click on the same NPC doesn't end them: in rsprox 1104 (Larcenist) a click on the tick an attempt succeeds (13967, 34163) is followed by the next attempt a tick later. The click never adds an attempt or shortens the wait.
 
 ## Equipment and effects
 
 - **Gloves of silence:** ×1.05 success. They wear out after 62 failed pickpockets, which are counted on the player.
 - **Thieving cape** (or a max cape): ×1.1 success, multiplied with the gloves.
-- **Rogue equipment:** 15% double loot per piece; the full set of 5 always doubles. A doubled coin pouch gives one pouch plus that pouch's coins (the lowest of a range). Clue scrolls are never doubled.
+- **Rogue equipment:** 15% double loot per piece; the full set of 5 always doubles. Doubled loot sends "Your rogue clothing allows you to steal twice as much loot!" ([recorded](https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031)). A doubled coin pouch gives one pouch plus that pouch's coins (the lowest of a range). Clue scrolls are never doubled.
 - **Shadow Veil:** a 15% chance to avoid the stun, rolled first.
 - **Dodgy necklace:** a 25% chance to avoid the stun and damage. It has 10 charges, stored on the player; the last one crumbles it.
 - **Coin pouches:** Open-all says "You open all of the pouches and receive a total of N coins." as a spam message with synth 2115, even for a single pouch (2601, 3059 and others). Open (one pouch) isn't captured and keeps "You open the pouch and find N coins.". A stack of 28 of one kind blocks pickpocketing until the pouches are opened; the Ardougne Diary raises that to 56 (Medium), 84 (Hard) and 140 (Elite), see [diary-rewards.md](diary-rewards.md#ardougne-pickpocketing). With a full inventory, a coins-only target can still be pickpocketed while its pouch stack has room.
@@ -229,6 +286,20 @@ box "You are not a high enough level to pick this lock.", with no sound.
 Ours: the lockpick and full-inventory refusals (the rich chest's, a hair clip included), the level being the unboosted one, amounts in a range being
 uniform, and Open on an emptied chest not being answered.
 
+## Dorgesh-Kaan's wire machine
+
+`plugins/skills/thieving/WireMachine.Thieving.js`: Grab on the wire (loc `dorgesh_wire_machine_spool` 22730, 2716,5274).
+
+From the Wiki (Wire machine, revision 15410406): 44 Thieving, one cave goblin wire, or two with the elite Lumbridge & Draynor
+Diary, and 22 experience; the success chart 50 at level 1 and 250 at 99 (54% at 44, 98% at 99); the wire back after 8 ticks,
+"a total of 10 ticks per wire stolen", so a grab takes one tick; a failure costs 5 hitpoints and can kill. The stun is the 4
+seconds of Cave goblin wire, revision 15430162. The wire is gone for everybody while it is away (`dorgesh_wire_machine_spool_empty`
+22731).
+
+Ours, as I found no grab on rsprox.net or rsprox.com (searched by object number, item and words): animation 832, the stalls' line for the
+level, "You haven't got room to hold that.", "You catch your hand in the mechanism." with pickpocketing's stun sound and graphic,
+4 seconds as 7 ticks, and no line for a success. The machine's other parts don't move.
+
 ## Isle of Souls Dungeon chest
 
 `plugins/skills/thieving/SoulChest.Thieving.js`; tests in `server/tests/thieving-soul-chest.test.cjs`.
@@ -321,9 +392,53 @@ The Aldarin villas' six chests (54773, open 54774), the Sailing pirate chests an
 A carried lockpick adds 25/256 to every chart (each page's with-lockpick chart sits that far above) and is never used up.
 
 - **Capture:** rsprox recording 1105 (rev 237, Leagues) holds 108 Aldarin loots at 1350,2947, all successes. The timeline is the Isle of Souls chest's: tick 0 `human_lockedchest` (537), sound 1243, "You attempt to picklock the chest."; 2 `human_openchest` (536), sound 52, "You manage to unlock the chest."; 3 "You steal some loot from the chest.", the loot, 200 XP (2,400 at Leagues' 12x) and the open chest (54774); 4 sound 51; 5 the chest closed. Every chest here uses it. A further 24 XP (2 at 12x) a tick after the loot is unexplained.
-- **Loot** is the Wiki's (Drop Rate Project): Aldarin a medium clue 1 in 90 then 60 rolls (coins 100-200/250-500/600-1,200, silver and gold bars, gems, spinach roll, blessed bone shards, eclipse red, the seed table); the pirate chests a Medallion fragment on Dognose (1 in 4, unless owned) and a clue, then 60 rolls; the temple 300 rolls (bolt tips, seeds, coins 20-260, Xerician fabric, lizardman fang, gems, a medium clue, Xeric's talisman (inert)). The pirate pages' rows add to 59, not 60; the weights are used as given.
+- **Loot** is the Wiki's (Drop Rate Project): Aldarin a medium clue 1 in 90 then 60 rolls (coins 100-200/250-500/600-1,200, silver and gold bars, gems, spinach roll, blessed bone shards, eclipse red, the seed table); the pirate chests a Medallion fragment on Dognose (1 in 4, while the [medallion](medallion-of-the-deep.md) still needs it) and a clue, then 60 rolls; the temple 300 rolls (bolt tips, seeds, coins 20-260, Xerician fabric, lizardman fang, gems, a medium clue, Xeric's talisman (inert)). The pirate pages' rows add to 59, not 60; the weights are used as given.
 - **Failure:** "You fail to picklock the chest." with sound 2402 (the Isle of Souls chest's; Ours). The Aldarin chest teleports a share of failures (21.1% at 36 down to 7.03% at 99) to a tile beside the nearest of the villas' three wells (cache loc 46805); the Wiki shows the well on a map only, so the destination and the cast animation (the Isle of Souls trap's) are Ours. The pirate chests' and the temple's failure teleports are not implemented: the Wiki gives their share but no destination.
-- **Not done:** the Stranglewood stone chest (48766: no level, XP or loot on its page; a one-use trap teleport), the Ogre coffins (6848-6883: Zogre Flesh Eaters, with Thieving drain and disease) and Legends' Quest's Ancient Gate (3266/3268).
+- **Not done:** the Stranglewood stone chest (48766: no level, XP or loot on its page; a one-use trap teleport) and Legends' Quest's Ancient Gate (3266/3268).
+
+### Ogre coffins
+
+`server/plugins/skills/thieving/OgreCoffins.Thieving.js`; tests in `server/tests/thieving-ogre-coffins.test.cjs`. The closed
+[Ogre coffins](https://oldschool.runescape.wiki/w/Ogre_Coffin) outside Jiggig (six, three of them behind the barricade) and in its dungeon: 6848, 6850, 6853 and 6883. The
+quest's own coffin (6843) is [Zogre Flesh Eaters'](quests/zogre-flesh-eaters/README.md).
+
+- Both need Zogre Flesh Eaters begun. Before that an Ogre guard sends the player to Grish, and a key stays in the pack.
+- **Open** uses up an [Ogre coffin key](https://oldschool.runescape.wiki/w/Ogre_coffin_key) and gives no experience. Without one it shows the recorded locked-lid box.
+- **Pick-lock** needs 20 Thieving as it stands, a free slot and nobody attacking. The first time it shows the sign and asks. Opening it gives 27 XP; the charts are the page's, 0 to 127 out of 256 bare-handed and 0 to 191 with a lockpick.
+- **A failure** gives 0.5 XP, and drains 1 to 4 Thieving, which adds up, snaps the lockpick, or both. **Any try** may let out a spore cloud: disease from 10, less often with more Agility.
+- **The guards** (865) outside come after a thief who fails. One who reaches them drops them down a chute, onto one of the page's six tiles in the dungeon. The gap between the northern and the middle coffin (2448,3038) is safe, as the page says.
+- **Before the barricade is crushed** (the quest's stage 3) the dungeon's stairs lead to its inner side, which has no Climb-over yet, so a thief dropped down there needs a teleport. We found no source for what live does.
+- **Loot** is two separate rolls, the bones out of 128 and everything else out of 100. What doesn't fit is lost, with the transcript's line.
+- **Sources:** the page, its transcript and its clip (the lock's pose, the lid off, then the cloud). No recording of a coffin being opened, by key or by lock, was found on rsprox.net or rsprox.com.
+- **Ours:**
+  1. A try takes 7 ticks, as at the H.A.M. trapdoor, whose failure line this shares. That trapdoor goes on trying; here each click is one try. Another click repeats the line and leaves those 7 ticks running (that trapdoor in rsprox 3199, ticks 13131 to 13138); anything else in between, or another coffin, starts them again. There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first.
+  2. The spore cloud's chance: 64 in 256 at 1 Agility down to 16 in 256 at 99.
+  3. The lockpick snaps on 1 failure in 5, as Ali Morrisane's caskets have it here, and half of those leave the fingers alone. The transcript has "either or both", without odds.
+  4. The coffin stays open 3 ticks, and its sound is the quest coffin's.
+  5. A guard notices from 10 tiles, follows for 10 ticks, and strikes with `ogre_attack`. The fall, the fade and the waking are the H.A.M. Hideout's recorded ones.
+  6. The level's refusal, and the guard's words before the quest: the Wiki says only that he sends the player to Grish.
+  7. Zogre bones are the "standard" ones of the transcript's line and the other three "ancestral".
+  8. A key needs no level. Before the quest the guard's words are the lock's: the page says getting at the coffins "requires partial completion", but gives a refusal only for the lock.
+  9. The guards walk straight at the thief. From most tiles they wander to, the coffins stop them short of the gap; from three they would get there, so none strikes a thief standing in it.
+- **Not done:** the page's trick of opening an adjacent coffin at once by clicking it on the very tick the loot's box appears.
+
+### Trapped chests
+
+`plugins/skills/thieving/TrappedChests.Thieving.js`; tests in `server/tests/thieving-trapped-chests.test.cjs` and
+`server/tests/thieving-chaos-druid-tower-chests.test.cjs`. The cache's `trapchest1` to `trapchest4`, each with Open and Search for traps:
+
+| Chest | Loc | Thieving | XP | Loot | Locked again after | Placements |
+| --- | --- | --- | --- | --- | --- | --- |
+| [10 coins](https://oldschool.runescape.wiki/w/Chest_(10_coins)) | 11735 | 13 | 7.8 | 10 coins | 7 s | East Ardougne (2), the Rogues' Den, Rellekka, the magic axe hut (3), the Pirates' Hideout (2) |
+| [Nature rune](https://oldschool.runescape.wiki/w/Chest_(nature_rune)) | 11736 | 28 | 25 | a nature rune and 3 coins | 15 s | East Ardougne (2), Rellekka, the Pirates' Hideout |
+| [50 coins](https://oldschool.runescape.wiki/w/Chest_(50_coins)) | 11737 | 43 | 125 | 50 coins | 50 s | East Ardougne, the Mourner Tunnels, the Pirates' Hideout |
+| [Blood runes](https://oldschool.runescape.wiki/w/Chest_(blood_runes)) | 11738 | 59 | 250 | 2 blood runes and 500 coins | 135 s | the Chaos Druid Tower dungeon (2) |
+
+- **Search for traps** disarms the trap and gives the loot, with no failure and no lockpick. The blood rune chests' second trap then teleports the player to the house west of Elena in East Ardougne. **Open** sets the trap off and gives nothing.
+- **Damage** by current Hitpoints: the nature rune page's floor(Hitpoints x 12 / 100) + 3 and the blood rune page's (9 x Hitpoints + 225) / 50. The two coin chests' pages only call it "substantial"; they use the nature rune chest's (Ours).
+- **Times** are each chest's own page's. The Thieving page's list has shorter ones (3.5, 8, 45 and 120 seconds).
+- **Capture:** none clicks these chests. The lines, ticks, animations and sounds are the Rogues' Castle chest's (rsprox recording 462, rev 233), listed in the module.
+- **Ours:** the loot lines' wording, the looted chest shown as `emptytrapchest`, and the level, full-pack and empty-chest lines.
 
 ## Wealthy citizens and the street urchins
 
@@ -393,15 +508,14 @@ clue rolled at the cap keeps the clue, and the key waits for the next success.
 
 ## Not modelled
 
-- **Villagers after The Feud:** the quest retains its own tutorial lure and knockout; generic post-quest villagers are not implemented.
-- **The Ardougne diary:** no diary system exists yet. Its effects would be +10% success (medium: in Ardougne; hard: everywhere), the gloves of silence becoming ineffective, and coin pouch limits of 56, 84 and 140.
-- **Location- or quest-only loot:** the Pirate's medallion fragment (The Onyx Crest only), the Pirate's very rare medium clue (no rate given), and the H.A.M. robe table during Death to the Dorgeshuun.
+- **The Ardougne diary and the gloves of silence:** their bonuses add up here. On live they don't: once the diary's bonus applies (medium: in Ardougne) the gloves do nothing and don't wear ([Wiki](https://oldschool.runescape.wiki/w/Gloves_of_silence)). The diary's +10% success and pouch limits are in `server/plugins/items/diaryrewards/Pickpocketing.DiaryRewards.js`.
+- **Location- or quest-only loot:** the Pirate's very rare medium clue (no rate given), and the H.A.M. robe table during Death to the Dorgeshuun.
 - **The in-game loot tracker beyond the baker's stall:** the Ardougne silk, fur, spice, gem and silver stalls aren't tracked: no capture since the tracker was added shows whether they are.
 
 ## Cache NPCs with a Pickpocket option that this doesn't cover
 
 - **Quest plugins:** Twig and Berry (Troll Stronghold), Curator Haig Halen (The Golem), Dr Fenkenstrain (Creature of Fenkenstrain) and Sandy (The Hand in the Sand) handle their own.
-- **Villagers:** generic post-quest pickpocketing is not implemented; The Feud owns its tutorial interaction.
+- **Villagers:** The Feud owns them, during the quest and after it (`plugins/quests/thefeud/Villagers.TheFeud.js`; [Wiki](https://oldschool.runescape.wiki/w/Villager)): after it a pocket works only on a villager knocked out with a blackjack, 8 XP for the knock-out, 5 coins and no XP for the pocket, and Rocky at a base of 257,211. Tested in `server/tests/the-feud-villagers.test.cjs`.
 - **Others:** Head Guard, Priest, Zealot, Adala, Constantinius, Cozyac, Istoria, Patzi, Pavo, Xocotla and Emissary Ascended.
 
 ## Unverified details

@@ -63,7 +63,7 @@ function readArtwork(id) {
 
 function readLoginScreenSettings() {
   const data = readJson(path.resolve("data/client-artwork/login-screen.json"));
-  return { showFlames: data?.showFlames !== false, showLogo: data?.showLogo !== false };
+  return { showFlames: data?.showFlames !== false, showLogo: data?.showLogo !== false, hideWorldList: data?.hideWorldList === true };
 }
 
 function saveArtwork(id, data) {

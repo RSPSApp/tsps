@@ -15,17 +15,22 @@
  *   diagonals too. A clone leaves 5 ticks after rising.
  * - 54: the circle goes, the Moon comes back and the player is free.
  * Searing Rays (New Moon):
- * - 0: the Moon casts and its shield rises at (+5, -2); 2: the player is thrown behind it.
+ * - 0: the Moon casts and its shield rises at (+5, -2); 2: the player is thrown behind it, and the
+ *   pathing blocker (9x9, solid in the cache) closes the shield's ring to them.
  * - From 10 the shield walks the ring round the Moon, a leg of 7 tiles every 10 ticks (west,
  *   north, east, south), pausing at the corners.
  * - From 10, every 3 ticks: a ray. Behind the shield, it strikes the shield; otherwise the player,
  *   for minor damage and many blinding stacks (capture: about 9 and +9).
  * - 49: the shield sinks, and goes at 51.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Cycle = require("./Cycle.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
 const Pieces = require("./Pieces.MoonsOfPeril");
+
+/** The shield crosses the pathing blocker's tiles (BlueMoon's storms use the same flag). */
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
 const clonesSpec = () => Common.data.specials.clones;
 const raysSpec = () => Common.data.specials.rays;
@@ -229,6 +234,7 @@ function hitClone(npc, hit) {
   if (!npc?.__moonClone || !fight) return false;
   const attacker = hit.getAttacker?.()?.getAsPlayer?.();
   const { CombatType } = Common.core;
+  if (attacker === fight.player && !fight.killed && !fight.ended) CombatAchievements.attacked(fight, hit, { clone: true });
   const damage = attacker === fight.player && hit.getCombatType?.() === CombatType.MELEE
     ? Curses.onPlayerHit(fight, hit)
     : 0;
@@ -265,11 +271,12 @@ function catchUpShield(fight, offset) {
   }
 }
 
-/** The shield walks on the special's say, not the engine's. */
+/** The shield walks on the special's say, not the engine's, along the ring the blocker closes. */
 function walkable(npc) {
   if (!npc) return;
   npc.getMovementQueue().setBlockMovement(false);
   npc.setScriptedMovement?.(true);
+  npc.setFlag(IGNORE_CLIPPING_FLAG, true);
 }
 
 /** The shield's step on this tick of the special, or null while it waits at a corner. */
@@ -287,7 +294,9 @@ function raysTick(fight, offset) {
   const { player } = fight;
   if (offset === s.throwAt) {
     Pieces.knockBack(fight, s.throwTile);
-    Pieces.addLoc(fight, s.blocker, s.blockerTile);
+    // The pathing blocker covers the shield's whole ring (9x9 from (-2, -2)): the player walks round
+    // outside it and can't step through the shield or cut inside its path.
+    Pieces.addLoc(fight, s.blocker, s.blockerTile, { solid: true });
   }
   const step = shieldStep(offset);
   const shield = fight.state.shield;

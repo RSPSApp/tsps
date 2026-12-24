@@ -26,8 +26,17 @@
  * as live's rebuild_region lays it out (Daddy's Home's lecture rooms): every ground chunk a copy of `filler`, then each
  * `[x, y, plane, sourceChunkX, sourceChunkY, sourcePlane]` of `chunks` at its slot. A layout has no one source, so its tiles
  * are offsets from the copy's south-west corner, as the capture's raw coordinates are from the instance's. `swap` replaces a
- * scene's copy with a new one, as a second rebuild_region does, without ending the scene. A logout, a death or a server stop inside it all come back to `exit`: a
- * factory given `recoveryAttribute` saves the exit while the scene plays and restores it at login.
+ * scene's copy with a new one, as a second rebuild_region does, without ending the scene. `plane: 1` copies that plane
+ * alone onto the copy's ground (The Fremennik Isles' cave), and tiles keep naming it by its source plane; it takes a square
+ * `size` and no `fill` or `layout`. A logout or a server stop inside a scene comes back to `exit`: a factory given
+ * `recoveryAttribute` saves the exit while the scene plays and restores it at login. A death inside it leaves its grave at
+ * `exit`, and the player respawns as after any death.
+ *
+ * A cutscene (`controls(player, true, true)`) closes the side tabs, as nearly every recorded one does, so nothing is dropped
+ * or used in it: a scene that does not close them itself gets them back with its controls. What lands on the floor while a
+ * scene holds the player (a reward a full pack has no room for) could not be picked up, so it comes out with them. Anything
+ * they could have picked up goes with the scene, as with live's instances (OSRS Wiki, Dream Mentor), and so do the scene's
+ * own floor items, named with `prop`.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -49,6 +58,16 @@ const TOPLEVEL = 161;
 const COMBAT_TAB = [76, 593];
 const MAGIC_TAB = 82;
 const TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], [88, 216]];
+/** Those slots by name, for a caller that closes or reopens only some of them (Swimming.RecipeForDisaster.js). */
+const SIDE_TABS = { combat: COMBAT_TAB[0], stats: 77, journal: 78, inventory: 79, worn: 80, prayer: 81, magic: MAGIC_TAB, settings: 87, emotes: 88 };
+const ALL_SIDE_TABS = [COMBAT_TAB[0], MAGIC_TAB, ...TABS.map(([tab]) => tab)];
+
+/** `api.core`, kept by `init` and every factory so the module-level tab helpers (also used outside quests) can reach it. */
+let core = null;
+
+function init(coreApi) {
+  if (coreApi) core = coreApi; // a mock api without core must not clear it
+}
 
 /**
  * cutscene_status and the gravestone marker, with NPC and ground item menus hidden while it is on.
@@ -63,23 +82,33 @@ function cinematicState(player, on) {
   player.getPacketSender().sendHideObjOps(cinematic === 1);
 }
 
-/** The side tabs a captured cutscene closes as it starts: combat, stats, journal, inventory, worn, prayer, magic, settings, emotes. */
-function hideSideTabs(player) {
+/**
+ * The side tabs a captured cutscene closes as it starts: combat, stats, journal, inventory, worn, prayer, magic, settings,
+ * emotes; or only `slots` of them (`SIDE_TABS`).
+ */
+function hideSideTabs(player, slots = ALL_SIDE_TABS) {
   const sender = player.getPacketSender();
-  for (const slot of [COMBAT_TAB[0], MAGIC_TAB, ...TABS.map(([tab]) => tab)]) sender.closeSubInterface((TOPLEVEL << 16) | slot);
+  for (const slot of slots) sender.closeSubInterface((TOPLEVEL << 16) | slot);
 }
 
 /**
  * Every side tab goes back, as live reopens them all (Goblin Diplomacy capture ticks 216, 288), each with its login
  * setup: the client drops a closed tab's op events, so without it the inventory's item options did nothing until a relog
  * (see Scenes.ValeTotems). The login gameframe mounts them as raw packets, so the sender cannot say which were up.
+ * `slots` (`SIDE_TABS`) reopens only those, for a caller that closed only those.
  */
-function restoreSideTabs(player) {
+function restoreSideTabs(player, slots = ALL_SIDE_TABS) {
   const sender = player.getPacketSender();
-  const spellbook = player.getSpellbook().getInterfaceId();
-  sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
-  sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
-  for (const [slot, group] of TABS) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+  if (slots.includes(COMBAT_TAB[0])) {
+    sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
+    // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+    core?.WeaponInterfaceManager?.sendCategoryText(player);
+  }
+  if (slots.includes(MAGIC_TAB)) {
+    const spellbook = player.getSpellbook().getInterfaceId();
+    sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
+  }
+  for (const [slot, group] of TABS) if (slots.includes(slot)) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
 }
@@ -96,7 +125,82 @@ function setCutsceneInterface(player, on) {
   else restoreSideTabs(player);
 }
 
+/**
+ * Whether `player` still stands in `area`, for a scene's own way out: one who died in it is at their respawn when the
+ * scene ends, and stays there.
+ */
+function standsIn(area, player) {
+  const at = player.getLocation?.();
+  if (!at) return true; // a test's stub player
+  if (typeof area?.contains === "function") return area.contains(at);
+  // A test's stub area has no boundaries.
+  return area?.getBoundaries?.()?.some((boundary) => boundary.inside(at)) ?? true;
+}
+
+/** Players whose side tabs a scene has closed: true when `controls` closed them and gives them back itself. */
+const closedTabs = new WeakMap();
+
+/** For a quest with its own scene and controls: closes the side tabs, once however often it is called. */
+function closeSideTabs(player) {
+  if (closedTabs.has(player)) return;
+  hideSideTabs(player);
+  closedTabs.set(player, true);
+}
+
+/** Gives them back if a scene closed them, so every way out of a scene may call it. */
+function reopenSideTabs(player) {
+  if (closedTabs.delete(player)) restoreSideTabs(player);
+}
+
+/** The option Examine arrives as, which closes no chat. */
+const EXAMINE_OP = 10;
+/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer, spells, emotes and the quest list. */
+const CHAT_CLOSING_TABS = new Set([149, 387, 541, 218, 216, 399]);
+/** The minimap's quick-prayer orb, which closes one too. */
+const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_osm:prayerbutton"];
+/** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
+const RUN_VARP = 173;
+
+/**
+ * For a quest with its own scene, whose next step follows from the open line: while `inScene(player)`, Escape, a world
+ * click and the clicks above do nothing. Each closed the line, and the player stayed held in the scene until a relog. Ours:
+ * no recording tries them, but live marks the player busy.
+ *
+ * A quest that keeps its own record of who is in a scene must drop it on every way out, or the clicks stay held outside:
+ * `died(player)` runs when a player dies in it (some scenes have no copy yet, or none at all), and `scene.left` tells `onEnd`
+ * that the player was moved out rather than let out by the quest.
+ */
+function holdSceneClicks(api, inScene, died = null) {
+  init(api.core);
+  function hold(event) {
+    if (event?.player && inScene(event.player)) event.handled = true;
+  }
+  function holdTabs(event) {
+    const { type, groupId, widgetId, buttonNum } = event?.packet ?? {};
+    if (type !== "widget_action" || buttonNum === EXAMINE_OP) return;
+    if (CHAT_CLOSING_TABS.has(groupId)
+      || PRAYER_ORBS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId)) hold(event);
+  }
+  function holdRun(event) {
+    if (event?.varpId !== RUN_VARP || event.handled) return; // another scene has held it and answered already
+    hold(event);
+    // The orb goes back to what the player has.
+    if (event.handled) event.player.getPacketSender().sendRunStatus();
+  }
+  api.onCustomEvent("interface:close", hold);
+  api.onCustomEvent("player:world-input", hold);
+  api.onCustomEvent("player:widget-action", holdTabs);
+  api.onCustomEvent("player:varp-transmit", holdRun);
+  if (died) api.onCustomEvent("player:died", ({ player }) => { if (player && inScene(player)) died(player); });
+}
+
+/** When a scene's `controls` last held a player: { from, until }, `until` null while they do. */
+const heldTicks = new WeakMap();
+/** Floor items that are a scene's own. */
+const floorProps = new WeakSet();
+
 function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
+  init(api.core);
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
     PrivateArea, StatementDialogue, TaskManager, TemplatedInstanceArea,
@@ -134,6 +238,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
           // Cleared first so end() doesn't leave it again; `leftArea` still tells end() it was a copy.
           scene.area = null;
           scene.leftArea = this;
+          scene.left = true;
           end(mobile, logout);
         }
         super.postLeave(mobile, logout);
@@ -152,13 +257,15 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   let QuestInstanceScene = null;
   // Built on first use, so a factory whose core has no instances (a test's stub) still works.
   const instanceScene = () => QuestInstanceScene ??= class extends sceneRules(TemplatedInstanceArea) {
-    constructor(owner, bounds, { sourceChunk: [chunkX, chunkY] = [0, 0], size, fill = false, layout = null }) {
+    constructor(owner, bounds, { sourceChunk: [chunkX, chunkY] = [0, 0], size, plane = null, fill = false, layout = null }) {
       super(...(layout ? layout.size : Array.isArray(size) ? size : [size, size]));
       this.owner = owner;
       this.bounds = bounds;
       this.sourceX = chunkX * 8;
       this.sourceY = chunkY * 8;
+      this.sourcePlane = plane ?? 0;
       this.layout = layout;
+      if (plane !== null && (layout || fill || Array.isArray(size))) throw new Error("A scene's `plane` takes a square size, without fill or layout.");
       if (layout) {
         // `layout`: live's rebuild_region grid, every ground chunk a filler copy and the rooms at their slots.
         const [width, height] = layout.size;
@@ -179,6 +286,10 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
         }
         return;
       }
+      if (plane !== null) {
+        this.copySquare(size, chunkX, chunkY, plane, 0, 0, 0, 0);
+        return;
+      }
       if (Array.isArray(size)) {
         // A block that isn't square (a Temple Trekking event): chunk by chunk.
         const [width, height] = size;
@@ -190,9 +301,10 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       for (let z = 0; z < PLANES; z++) this.copySquare(size, chunkX, chunkY, z, 0, 0, z, 0);
     }
     getName() { return `${scenes.get(this.owner)?.name ?? "quest"} scene`; }
-    sourceTile(x, y, z = 0) { return this.tile(x - this.sourceX, y - this.sourceY, z); }
+    /** `face` and `camera` have no plane to name, so theirs can lie under a copied one. */
+    sourceTile(x, y, z = 0) { return this.tile(x - this.sourceX, y - this.sourceY, Math.max(0, z - this.sourcePlane)); }
     toSource(location) {
-      return new Location(location.getX() - this.getBaseX() + this.sourceX, location.getY() - this.getBaseY() + this.sourceY, location.getZ());
+      return new Location(location.getX() - this.getBaseX() + this.sourceX, location.getY() - this.getBaseY() + this.sourceY, location.getZ() + this.sourcePlane);
     }
     inBounds(location) {
       const at = this.toSource(location);
@@ -205,6 +317,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       const scene = scenes.get(this.owner);
       if (mobile !== this.owner || scene?.area !== this || scene.leaving || this.inBounds(mobile.getLocation())) return;
       scene.leaving = true;
+      scene.left = true;
       TaskManager.submit(new CountdownTask(scene, 1, () => { if (scenes.get(mobile) === scene) end(mobile, false); }));
     }
   };
@@ -293,14 +406,68 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
   function controls(player, active, cutscene = false) {
+    noteHeld(player, active);
+    if (active && cutscene) {
+      closeSideTabs(player);
+    } else if (!active && closedTabs.get(player) === true) {
+      restoreTabs(player);
+    }
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active && cutscene);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
     if (cutscene || !active) cinematicState(player, active && cutscene);
   }
 
-  const hideTabs = hideSideTabs;
-  const restoreTabs = restoreSideTabs;
+  /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */
+  function hideTabs(player) {
+    if (!closedTabs.has(player)) hideSideTabs(player);
+    closedTabs.set(player, false);
+  }
+
+  function restoreTabs(player) {
+    closedTabs.delete(player);
+    restoreSideTabs(player);
+  }
+
+  const cycle = () => api.core.World?.getProcessCycle?.() ?? 0;
+
+  function noteHeld(player, active) {
+    const held = heldTicks.get(player);
+    if (!active) {
+      if (held && held.until === null) held.until = cycle();
+    } else if (held && (held.until === null || cycle() - held.until <= 1)) {
+      held.until = null;
+    } else {
+      heldTicks.set(player, { from: cycle(), until: null });
+    }
+  }
+
+  /** A floor item that belongs to the scene (a thrown weapon, a victim's bones): it goes with the scene. */
+  function prop(groundItem) {
+    if (groundItem) floorProps.add(groundItem);
+    return groundItem;
+  }
+
+  /**
+   * The owner's items on the floor of `area`, which is about to go, that landed while the scene held them. They go to the
+   * scene's exit (the tile they lie on, for a scene on the real map's tiles), then to the player's feet once the scene
+   * has put them where it leaves them.
+   */
+  function keepHeldItems(scene, area) {
+    const player = scene.owner;
+    const manager = api.core.ItemOnGroundManager;
+    const held = heldTicks.get(player);
+    if (!area || !held || !manager?.ownedBy || (held.until !== null && cycle() - held.until > 1)) return;
+    // `createdTick` counts from the tick before for a stack this tick's floor pass has not aged yet.
+    let kept = manager.ownedBy(player.getUsername()).filter((item) => item.getPrivateArea() === area && !item.isStaticSpawn()
+      && item.getEnabledOps() !== 0 && !floorProps.has(item) && manager.getTiming(item).createdTick >= held.from - 1);
+    if (!kept.length) return;
+    kept = kept.map((item) => manager.relocate(item, scene.exit ? new Location(...scene.exit) : item.getPosition().clone(), null));
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (player.isRegistered?.() === false || player.getPrivateArea?.()) return;
+      for (const item of kept) if (!item.isPendingRemoval()) manager.relocate(item, player.getLocation().clone(), null);
+    }));
+  }
 
   /** An empty chatbox the player cannot continue: the capture's held moments. */
   function hold(player) {
@@ -342,7 +509,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   function newCopy(player, bounds, instance) {
     return new (instanceScene())(player, bounds, {
-      sourceChunk: instance.sourceChunk, size: instance.size ?? INSTANCE_CHUNKS, fill: instance.fill === true, layout: instance.layout ?? null,
+      sourceChunk: instance.sourceChunk, size: instance.size ?? INSTANCE_CHUNKS, plane: instance.plane ?? null, fill: instance.fill === true, layout: instance.layout ?? null,
     });
   }
 
@@ -358,6 +525,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     for (const npc of scene.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
     scene.locs.length = 0;
     const copy = newCopy(player, bounds ?? old.bounds, instance);
+    keepHeldItems(scene, old);
     // Set first, so leaving the old copy is not the scene's end (postLeave checks scene.area).
     scene.area = copy;
     if (player.getArea?.() === old) old.leave(player, false);
@@ -377,7 +545,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
    */
   function actor(scene, id, [x, y, z = 0], faceTile, { wanderRadius = 0, direction } = {}) {
     const at = tileFor(scene, [x, y, z]);
-    const npc = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z, owner: scene.owner, ownerOnly: true, wanderRadius, face: direction });
+    const npc = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), owner: scene.owner, ownerOnly: true, wanderRadius, face: direction });
     if (!npc) return null;
     npc.__skipDefaultRespawn = true;
     npc.__questSceneOwner = scene.owner;
@@ -411,12 +579,16 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     const scene = scenes.get(player);
     if (!scene) return;
     scene.rules?.beforeEnd?.(player, scene);
+    keepHeldItems(scene, scene.area ?? scene.leftArea);
     const copy = instanceOf(scene);
     // Out of a copy before it goes: a logout is saved at the exit, otherwise the player stands on
     // the real tile their copy's tile stands for (a caller's own move comes after this).
     // A layout's offsets stand for no real tile; its caller moves the player out.
-    const from = copy?.contains(player.getLocation()) && !copy.layout ? copy.toSource(player.getLocation()) : null;
-    if (copy && logout && scene.exit) player.setLocation(new Location(...scene.exit));
+    const inside = copy?.contains(player.getLocation()) === true;
+    const from = inside && !copy.layout ? copy.toSource(player.getLocation()) : null;
+    // One already out of it is saved where they are: a death that ends after the connection was lost has respawned
+    // them on the tick they leave the world.
+    if (inside && logout && scene.exit) player.setLocation(new Location(...scene.exit));
     if (copy && recoveryAttribute) player.setAttribute(recoveryAttribute, null);
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
@@ -430,6 +602,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       copy.destroy();
       if (!logout && from && copy.contains(player.getLocation())) player.moveTo(from);
     }
+    if (logout) closedTabs.delete(player);
     if (release || logout) {
       controls(player, false);
       player.getPacketSender().sendCameraReset();
@@ -459,15 +632,15 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   }
 
   if (recoveryAttribute) {
-    api.persistAttribute(recoveryAttribute, null);
+    api.persistAttribute(recoveryAttribute, null, { boundToPlace: true });
     api.onPlayerLogin(recover);
-    api.onCustomEvent("gravestones:grave-location", graveAtExit);
   }
+  api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
     CAMERA_RATES, later, cancel, fade, closeFade, controls, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
-    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs,
+    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
   };
 }
 
-module.exports = { createQuestScenes, CAMERA_RATES, setCutsceneInterface, hideSideTabs, restoreSideTabs };
+module.exports = { SIDE_TABS, init, createQuestScenes, standsIn, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs, closeSideTabs, reopenSideTabs, holdSceneClicks };

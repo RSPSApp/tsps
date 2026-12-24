@@ -13,12 +13,16 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
+  const calledOffDeath = require("../bmr/Death.TheBloodMoonRises");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
-  const Scenes = createQuestScenes(api);
+  // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
+  const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit", onEnd: handleSceneEnd });
+  const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -78,6 +82,10 @@ module.exports = function registerTheBloodMoonRises(api) {
   const BLOOD_HUNT_CRANK_HEADBAR_ID = 16228;
   const HIDEOUT_IVAN_VARBIT = 15467;
   const HIDEOUT_SHRINE_INSPECTED = "quest.the_blood_moon_rises.hideout-shrine-inspected";
+  // Back in the hideout to look for Ivan (rsprox 4288 tick 291: "Hmm... Looks like Ivan isn't here.", myq6 4 -> 6).
+  const HIDEOUT_SEARCHED = "quest.the_blood_moon_rises.hideout-searched";
+  // Ivan has packed for Darkmeyer ("Just give me a moment..."): live sets myq6 to 10 here, before "I'm ready." (rsprox 4288 tick 365).
+  const HIDEOUT_IVAN_PACKED = "quest.the_blood_moon_rises.hideout-ivan-packed";
   const HIDEOUT_DEFENSE_COMPLETE = "quest.the_blood_moon_rises.hideout-defense-complete";
   const SLEPE_STORY_ATTRIBUTE = "quest.the_blood_moon_rises.slepe-story";
   const SLEPE_NATIVE_STAGE_ATTRIBUTE = "the-blood-moon-rises:slepe-native-stage";
@@ -135,6 +143,20 @@ module.exports = function registerTheBloodMoonRises(api) {
   // 61698 Empty mount -> 61700 Mounted shield (Search) via varbit 15526.
   const CASTLE_SHIELD_MOUNT_VARBIT = 15526;
   const CASTLE_BOOKCASE_INTERFACE = 962;
+  // The dining room's clocks (rsprox 239/04288 ticks 3316-4206): castle_drakan_clock (963) draws the clock that
+  // castle_drakan_puzzle_current_clock names, and its four arrows turn the hands an hour at a time.
+  const CASTLE_CLOCK_INTERFACE = 963;
+  const CASTLE_MAP_INTERFACE = 964;
+  const CASTLE_CURRENT_CLOCK_VARBIT = 15520;
+  const CASTLE_CLOCKS = Object.freeze({
+    west: { index: 0, missing: "small", item: ItemIdentifiers.SMALL_CLOCK_HAND, installed: 15509, small: 15513, large: 15514 },
+    east: { index: 1, missing: "large", item: ItemIdentifiers.LARGE_CLOCK_HAND, installed: 15510, small: 15515, large: 15517 },
+  });
+  const CASTLE_CLOCK_ARROWS = Object.freeze({ 10: ["large", 1], 11: ["large", -1], 14: ["small", 1], 15: ["small", -1] });
+  // The eight books (962:5, slots 0-7) only have a Drag option: each can be dragged onto another
+  // (IF_SETEVENTS_V2 0x120000 with op 1, rsprox 4288, ticks 11252 and 11331).
+  const CASTLE_BOOKS_UID = (CASTLE_BOOKCASE_INTERFACE << 16) | 5;
+  const CASTLE_BOOKS_DRAG_FLAGS = (1 << 17) | (1 << 20);
   const CASTLE_BOOK_ITEMS = Object.freeze({ gilded: 33767, vampyre: 33768, fullMoonKey: ItemIdentifiers.FULL_MOON_KEY,
     mysteryJerky: ItemIdentifiers.MYSTERIOUS_JERKY,
     halfMoonKey: ItemIdentifiers.HALF_MOON_KEY, crescentMoonKey: ItemIdentifiers.CRESCENT_MOON_KEY,
@@ -181,6 +203,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     swordStatue: 61747,
     maceStatue: 61749,
     axeStatue: 61750,
+    armedStatues: [61747, 61748, 61749, 61750],
     studyFireplace: [61665, 61666, 61667],
   });
   const CASTLE_KEY_OBJECTS = Object.freeze({
@@ -205,6 +228,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     gildedBookcase: [2455, 7395], vampyreBookcase: [2458, 7388],
     westernBookcase: [2451, 7391], passage: [2455, 7386], secretKey: [2433, 7416] });
   const CASTLE_ACTORS = new Map();
+  const openClocks = new WeakMap(); // player -> the side whose clock window is open
   const CASTLE_ACTOR_OWNERS = new Map();
   // Cache gamevals from client/runelite/api/gameval/NpcID.ts. These Castle
   // variants have quest actions that are absent from the generic NPC IDs.
@@ -224,335 +248,36 @@ module.exports = function registerTheBloodMoonRises(api) {
     VENATOR_5: 16217,
     VENATOR_GIBBOUS: 16216,
   });
-  const CASTLE_ROOM = Object.freeze({
-    LOBBY: 1, DINING: 2, THRONE: 3, SOUTH_OF_THRONE: 4, EAST_STAIR_GROUND: 5, STORAGE: 6,
-    STUDY: 7, WEST_DINING: 8, THRONE_STORAGE: 9, LARDER: 10, KITCHEN: 11, GALLERY_HALL: 12,
-    GALLERY: 13, CHAPEL_LIBRARY: 14, WEST_CHAPEL: 15, BOTTLE_ROOM: 16, NORTH_CHAPEL: 17,
-    UPPER_SOUTH_HALL: 18, ABOVE_STUDY: 19, BEDROOM: 20, ORNATE_KNIFE: 21,
-    EAST_STAIR_FIRST: 22, VANESCULA_STUDY: 23, VANESCULA_CHAMBER: 24, EMBLEM_ROOM: 25,
-    RANIS_PARLOUR: 26, CRESCENT_ROOM: 27, EXPLOSIVE_ROOM: 28, IVAN_ROOM: 29,
-    SERVANTS_QUARTERS: 30, EXPLOSIVE_HALL: 31, SECRET_ROOM: 32, SMALL_HALL: 33,
-    NORTH_LOBBY_HALL: 34, VANESCULA_HALL: 35, RANIS_HALL: 36, VENATOR_ROOM: 37,
-    DISPLAY_ROOM: 38, VENATOR_PUZZLE: 39, SOLID_KEY_ROOM: 40, SOLID_DOOR_STORAGE: 41,
-    LABORATORY: 42, STOCKPILE_STORAGE: 43, VENATOR_LIBRARY: 44, SOLID_DOOR_HALL: 45,
-    GUEST_STORAGE: 46, BASEMENT_HALL: 48, BASEMENT_VENATOR: 49, BASEMENT_STORAGE: 50,
-    BASEMENT_PRISON: 51,
-  });
-  // Cache gameval loc ids from client/runelite/api/gameval/ObjectID.ts.
-  const CASTLE_DOOR_IDS = Object.freeze({ DOOR: 61572, DOOR_M: 61573, DOOR_ALT: 61576, DOOR_ALT_M: 61577,
-    NEW: 61584, NEW_M: 61585, HALF: 61586, HALF_M: 61587, GIBBOUS: 61588, GIBBOUS_M: 61589,
-    FULL: 61590, FULL_M: 61591, CRESCENT: 61592, CRESCENT_M: 61593,
-    SOLID: 61574, SOLID_M: 61575, GILDED: 61626, GILDED_M: 61627,
-    STAIRS_UP: 61599, STAIRS_UP_NORUG: 61600, STAIRS_DOWN: 61606, STAIRS_DOWN_INVISIBLE: 61608,
-    DISPLAY_STAIRS_DOWN: 61609,
-    SPIRAL_UP: 61602, SPIRAL_DOWN: 61604, GUEST_PORTAL_IN: 61771,
-    CHAPEL_PORTAL_IN: 61773, CHAPEL_PORTAL_OUT: 61772, PUZZLE_LIBRARY: 61625, IVAN_PASSAGE: 61615 });
+  // The castle's Venators 16213-16217 (combat 195, 160 hitpoints in the cache and on the Wiki's "Venator (The
+  // Blood Moon Rises)" page). That page leaves max hit and attack speed empty, so the imported definition has
+  // neither: rsprox_transcripts/239/04288.txt has their melee land every 5 ticks (4716, 4721, 4726, 4731 on
+  // 16215), and 21 is the standard NPC formula for strength 200 with no strength bonus (the highest hit
+  // recorded is 18).
+  const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
+  const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
+  const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
+  // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
+  const CASTLE_PRISON_TILE = Object.freeze({ x: 2570, y: 7395, z: 0 });
   const CASTLE_EMBLEM_IDS = Object.freeze([ItemIdentifiers.DRAKAN_EMBLEM, ItemIdentifiers.DRAKAN_EMBLEM_2,
     ItemIdentifiers.DRAKAN_EMBLEM_3]);
-  // The Castle's Enter doors link distinct room endpoints. Quest Helper's
-  // CastleDrakanRoomNetwork records the paired cache locs; the arrival tiles
-  // below are adjacent, collision-clear tiles on the destination side.
-  // shortcut: exact OSRS arrival tiles are not published, so use the verified
-  // paired door endpoints and cache-walkable adjacent tiles until captured.
-  const CASTLE_DOOR_TRANSITIONS = Object.freeze([
-    { id: 61577, x: 2327, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61576, x: 2328, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61573, x: 2342, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      facing: 0, landing: [2328, 7361] },
-    { id: 61572, x: 2341, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY, landing: [2327, 7362] },
-    { id: 61572, x: 2358, y: 7366, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE, landing: [2305, 7391] },
-    { id: 61572, x: 2304, y: 7391, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING, landing: [2357, 7366] },
-    { id: 61573, x: 2304, y: 7392, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      facing: 6, landing: [2357, 7366] },
-    // The half-moon door pair joins the dining room and the western dining hall.
-    // shortcut: QH records the paired door tiles, not the OSRS teleport landing; these
-    // adjacent destinations are collision-checked and can be refined from a live capture.
-    { id: CASTLE_DOOR_IDS.HALF, x: 2336, y: 7370, z: 0, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2338, 7395] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2339, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2337, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2323, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2347, 7383] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2348, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7395] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2339, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2437, 7386] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2435, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2341, 7384] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2439, y: 7384, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EMBLEM_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2455, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2455, y: 7381, z: 0, from: CASTLE_ROOM.EMBLEM_ROOM, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2444, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2468, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2467, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2443, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2474, y: 7398, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, landing: [2314, 7361, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2315, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2475, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2469, 7418, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2457, y: 7417, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2313, 7381, 1] },
-    // Cache placements pair the ground lobby stair at2315,7370 with its
-    // first-floor down variant at the same x/y on plane1.
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2315, y: 7370, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", facing: 6, landing: [2314, 7371, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_DOWN_INVISIBLE, x: 2315, y: 7370, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2314, 7369, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2466, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2452, y: 7403, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2466, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2468, y: 7407, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.VANESCULA_STUDY,
-      fromFloor: 2, toFloor: 2, requiresStory: "vanesculaEmblemPlaced", landing: [2474, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2474, y: 7372, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2468, 7408] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7409, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2482, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2481, y: 7403, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2476, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2488, y: 7401, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VENATOR_ROOM,
-      fromFloor: 2, toFloor: 2, facing: 4, requiresStory: "ranisParlourEmblemPlaced", landing: [2487, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2485, y: 7405, z: 0, from: CASTLE_ROOM.RANIS_HALL,
-      to: CASTLE_ROOM.RANIS_PARLOUR, fromFloor: 2, toFloor: 2,
-      requiresStory: "ranisParlourEmblemPlaced", landing: [2475, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2475, y: 7379, z: 0, from: CASTLE_ROOM.RANIS_PARLOUR,
-      to: CASTLE_ROOM.RANIS_HALL, fromFloor: 2, toFloor: 2, landing: [2485, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2483, y: 7368, z: 0, from: CASTLE_ROOM.VANESCULA_CHAMBER,
-      to: CASTLE_ROOM.VANESCULA_STUDY, fromFloor: 2, toFloor: 2, landing: [2476, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7366, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY,
-      to: CASTLE_ROOM.VANESCULA_CHAMBER, fromFloor: 2, toFloor: 2,
-      requiresStory: "vanesculaStudyEmblemPlaced", landing: [2483, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2491, y: 7402, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2386, 7405] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2385, y: 7403, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2490, 7401] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2372, y: 7409, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2371, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2371, y: 7396, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2373, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2369, y: 7384, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2387, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2388, y: 7366, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2370, 7384] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2370, y: 7370, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2342, 7416] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2343, y: 7416, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, landing: [2371, 7370] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2325, y: 7403, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2314, 7420] },
-    // Captured full-quest route after the kitchen chest: this reverse door
-    // carries the player from the kitchen into the Gallery Hall beside Veliaf.
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2314, y: 7403, z: 0, from: CASTLE_ROOM.KITCHEN,
-      to: CASTLE_ROOM.GALLERY_HALL, fromFloor: 1, toFloor: 1, landing: [2325, 7397] },
-    // The half-moon door on the Gallery Hall's south side returns to the
-    // ground-floor lobby, where the captured route descends to the basement.
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2330, y: 7398, z: 0, from: CASTLE_ROOM.GALLERY_HALL,
-      to: CASTLE_ROOM.LOBBY, fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey,
-      keyName: "half moon key", landing: [2314, 7361] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2314, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.LARDER,
-      // The recorded quest route lands at [2361,7394], from where both the
-      // larder cabinet and the plugged sink are reachable through the cache.
-      fromFloor: 1, toFloor: 1, landing: [2361, 7394] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2361, y: 7393, z: 0, from: CASTLE_ROOM.LARDER, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2309, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2330, y: 7407, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2331, 7407] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2310, y: 7386, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7390] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2327, y: 7391, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2310, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7397, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.STUDY,
-      fromFloor: 1, toFloor: 1, landing: [2358, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2358, y: 7380, z: 0, from: CASTLE_ROOM.STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, facing: 4, landing: [2310, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2327, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2342, 7372, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2342, y: 7373, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2328, 7360, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2358, y: 7366, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7392, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2304, y: 7392, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2357, 7366, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2306, y: 7386, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2434, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2434, y: 7365, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7386, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2436, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.BEDROOM,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7364] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2452, y: 7365, z: 0, from: CASTLE_ROOM.BEDROOM, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7361] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2446, y: 7364, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 2, toFloor: 2, landing: [2458, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2457, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2445, 7364] },
-    // The current cache places the matching descent at 2459,7371; the QH
-    // endpoint at 2359,7371 is an obsolete/incorrectly transcribed location.
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2459, y: 7371, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2363, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2363, y: 7369, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2358, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2363, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2348, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2349, y: 7399, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 1, toFloor: 1, landing: [2364, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2344, y: 7395, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2332, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2333, y: 7388, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2345, 7395] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2471, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.CRESCENT_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2491, 7377] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2492, y: 7377, z: 0, from: CASTLE_ROOM.CRESCENT_ROOM, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2471, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2507, y: 7409, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.SOLID_DOOR_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2554, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2553, y: 7364, z: 0, from: CASTLE_ROOM.SOLID_DOOR_STORAGE, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2585, y: 7370, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2588, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2588, y: 7380, z: 0, from: CASTLE_ROOM.BASEMENT_STORAGE, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2583, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2442, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.ORNATE_KNIFE,
-      fromFloor: 2, toFloor: 2, landing: [2451, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2452, y: 7373, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2441, 7361] },
-    { id: CASTLE_DOOR_IDS.GUEST_PORTAL_IN, x: 2450, y: 7372, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousGuestPortalOpened", landing: [2522, 7396] },
-    // The actual return is through the Gibbous door; the cache has no portal at 2515,7396.
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2522, y: 7397, z: 0, from: CASTLE_ROOM.GUEST_STORAGE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7364] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2506, y: 7363, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2520, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2336, y: 7370, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2482, 7395] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2483, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 2, landing: [2337, 7370, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2510, y: 7370, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2516, 7368] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2515, y: 7367, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7370] },
-    { id: CASTLE_DOOR_IDS.PUZZLE_LIBRARY, x: 2519, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.VENATOR_LIBRARY,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousSpearDoorUnlocked", landing: [2551, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2551, y: 7387, z: 0, from: CASTLE_ROOM.VENATOR_LIBRARY, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2519, 7364] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7369, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7369, 1] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7373, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2308, y: 7365, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Climb-up", landing: [2502, 7368] },
-    { id: CASTLE_DOOR_IDS.GILDED_M, x: 2452, y: 7420, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2444, 7418] },
-    { id: CASTLE_DOOR_IDS.GILDED, x: 2445, y: 7418, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2453, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7413, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7417, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.IVAN_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2459, 7390] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2460, y: 7390, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2442, 7417] },
-    { id: CASTLE_DOOR_IDS.IVAN_PASSAGE, x: 2455, y: 7386, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Enter", landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2438, y: 7419, z: 0, from: CASTLE_ROOM.SECRET_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, key: ItemIdentifiers.FULL_MOON_KEY, keyName: "full moon key", landing: [2442, 7413] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2373, y: 7392, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2380, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2379, y: 7392, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, landing: [2372, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2388, y: 7383, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, landing: [2393, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2392, y: 7363, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2387, 7383] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_IN, x: 2393, y: 7370, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      requiresStory: "chapelPortalOpened",
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2441, 7400] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_OUT, x: 2440, y: 7400, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2394, 7370] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2438, y: 7394, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2440, 7388] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2441, y: 7389, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7394] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2306, y: 7397, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.ABOVE_STUDY,
-      fromFloor: 2, toFloor: 2, landing: [2439, 7377] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2434, y: 7372, z: 0, from: CASTLE_ROOM.ABOVE_STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2306, 7396, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2525, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.SOLID_KEY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2540, 7373] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2541, y: 7374, z: 0, from: CASTLE_ROOM.SOLID_KEY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2526, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2510, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2499, 7400] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2499, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7379] },
-    { id: 61575, x: 2503, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, consumesKey: true,
-      keyName: "solid key", landing: [2513, 7382] },
-    { id: 61574, x: 2512, y: 7382, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, keyName: "solid key", landing: [2502, 7400] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2523, y: 7389, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.STOCKPILE_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2534, 7378] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2535, y: 7377, z: 0, from: CASTLE_ROOM.STOCKPILE_STORAGE, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, landing: [2524, 7388] },
-    { id: 61606, x: 2311, y: 7366, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2563, 7369] },
-    { id: 61600, x: 2564, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2310, 7366] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2570, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, landing: [2566, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2579, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.crescentMoonKey, keyName: "crescent moon key", landing: [2575, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2566, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2569, 7365] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2575, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2579, 7366] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2570, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_PRISON,
-      fromFloor: 1, toFloor: 1, landing: [2565, 7394] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2566, y: 7394, z: 0, from: CASTLE_ROOM.BASEMENT_PRISON, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2570, 7368] },
-  ]);
-  const CASTLE_DOOR_NAMES = Object.freeze(["Door", "Half moon door", "Crescent moon door",
-    "New moon door", "Gibbous moon door", "Full moon door", "Stairs", "Spiral staircase",
-    "Gilded door", "Solid door", "Teleporter"]);
-  const CASTLE_MOON_DOOR_KEYS = new Map([
-    [CASTLE_DOOR_IDS.NEW, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.NEW_M, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.HALF, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.HALF_M, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS_M, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.FULL, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.FULL_M, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT_M, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.GILDED, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.GILDED_M, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.SOLID, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-    [CASTLE_DOOR_IDS.SOLID_M, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-  ]);
   // Quest Helper locates the Castle Drakan shrine at (3168, 7707) and the
-  // Vampyrium entry portal at (3161, 7710). The medallion lands beside the
-  // clipped shrine object; the entry portal then moves the player beside the
-  // return portal in the Vampyrium castle.
-  // shortcut: the Wiki does not publish teleport landing tiles; both adjacent
-  // tiles are cache-verified and connected to their respective portal.
-  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3167, y: 7707, z: 0 });
+  // Vampyrium entry portal at (3161, 7710). The medallion's Castle Drakan option lands between them (rsprox 239/4269,
+  // ticks 52-55: IF_SUBOP 3, the fourth destination); the entry portal then moves the player beside the return portal
+  // in the Vampyrium castle.
+  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3166, y: 7711, z: 0 });
   const CASTLE_VAMPYRIUM_ENTRY = Object.freeze({ id: 61216, visibleId: 61214, x: 3161, y: 7710, z: 0 });
   const CASTLE_VAMPYRIUM_ARRIVAL = Object.freeze({ x: 2322, y: 7370, z: 0 });
   // Captured RSProx landing for returning from the public Castle shrine once
   // the siege hall has been earned. This is an explicit portal transition;
   // login/death recovery never moves a player here automatically.
   const CASTLE_SIEGE_HALL_ARRIVAL = Object.freeze({ x: 3168, y: 7857, z: 1 });
+  const SIEGE_HALL_CHECKPOINT = Object.freeze({ x: 3168, y: 7837, z: 1 });
   // Bridge's captured 62144 entrance landing; used as the safe current-chapter
   // return when a prepared player uses the Castle Drakan lobby portal again.
   const CASTLE_PALACE_ENTRANCE_ARRIVAL = Object.freeze({ x: 3168, y: 7859, z: 1 });
+  // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
+  const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
-  const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   const SLEPE_BOOKS = [
@@ -607,7 +332,14 @@ module.exports = function registerTheBloodMoonRises(api) {
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CLOSED_CHEST_37;
   const HIDEOUT_CHEST_TILE = { x: 3600, y: 9617, z: 0 };
   const VYRE_NOBLE_OUTFIT = [ItemIdentifiers.VYRE_NOBLE_TOP, ItemIdentifiers.VYRE_NOBLE_LEGS, ItemIdentifiers.VYRE_NOBLE_SHOES];
+  // The formula gives him 69 from the cache's strength; the highest of the 26 hits recorded in the chase is 26
+  // (rsprox 4288, ticks 18159-18347; hit by hit, as two often land in one tick).
+  const BLOOD_HUNT_PURSUER_COMBAT = Object.freeze({ maxHit: 26 });
   const HUNT_TRAPDOOR_ID = 61848;
+  const TRAPDOOR_UNLOCK_SOUND = 2419;
+  // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.
+  const HUNT_TRAPDOOR_CROSSING = Object.freeze({ to: [2581, 7844, 0], tick: 2, sound: 2453, soundDelay: 10, fade: true,
+    message: "You climb through the long, dark tunnel." });
   // Raw cache loc at the Sangvesti drawbridge; 61804 transforms to 61805/61806.
   const HUNT_DRAWBRIDGE_MECHANISM_ID = 61804;
   const HUNT_DRAWBRIDGE_MECHANISM_TILE = Object.freeze({ x: 2633, y: 7831, z: 0 });
@@ -668,6 +400,10 @@ module.exports = function registerTheBloodMoonRises(api) {
   const WYRD_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-area";
   const WYRD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-defeated";
   const WYRD_CUTSCENE_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-cutscene-active";
+  // Outside the old lab: a death in the fight wakes the player within two tiles of here (rsprox 239/4288, ticks 28016
+  // and 28895), and the way back in is beside it.
+  const OLD_LAB_OUTSIDE = Object.freeze({ x: 3541, y: 3257, z: 0 });
+  const OLD_LAB_ENTRY = Object.freeze({ id: 61254, x: 3543, y: 3257, z: 0 });
   // RSProx 4288 records the stage-150 return from the inspected fence to this
   // walkable Burgh tile (the player then walks south into the pub scene).
   const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
@@ -678,6 +414,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   const FIRST_BLOOD_SAFE_TILE_GRAPHIC = Object.freeze({ left: 3896, right: 3897 });
   const DRAKAN_ENCOUNTER_COMPLETE = "quest.the_blood_moon_rises.drakan-defeated";
   const DRAKAN_DEATH_CONFIRMED = "quest.the_blood_moon_rises.drakan-death-confirmed";
+  /** The player's hands were full when Lowerniel dropped the Sunspear: Efaritay has it for them after the quest. */
+  const SUNSPEAR_OWED = "quest.the_blood_moon_rises.sunspear-owed";
   const FINAL_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.final-native-stage";
   const DRAKAN_SUPPLY_ATTRIBUTE = "quest.the_blood_moon_rises.final-drakan-supplies";
   const FIRST_BLOOD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-defeated";
@@ -700,11 +438,21 @@ module.exports = function registerTheBloodMoonRises(api) {
   // RSProx P1: Ivan's escape teleports the party to (3599,9615,0) and spawns
   // the hideout Ivan at (3597,9614,0).
   const HIDEOUT_ESCAPE_LANDING = Object.freeze({ x: 3599, y: 9615, z: 0 });
+  const LOWERNIEL_SPEECH_ID = 15919; // myq6_lowerniel_cutscene, the speaker of the courtyard speech (4288 tick 544)
   const HIDEOUT_DEFENSE_COURTYARD = Object.freeze({ minX: 3561, maxX: 3589, minY: 3347, maxY: 3367, z: 0 });
   const BLOOD_MOON_DRAKAN_ID = NpcIdentifiers.LOWERNIEL_DRAKAN_18;
   const BLOOD_MOON_ALLIES = Object.freeze([NpcIdentifiers.IVAN_STROM_23,
     NpcIdentifiers.SUGADINTI_VITUR_6, NpcIdentifiers.ARANEI_92]);
   const BLOOD_MOON_FIGHT_ATTRIBUTE = "the-blood-moon-rises:gathering-fight";
+  // The party in Burgh de Rott's cellar before the gathering: Ivan and Sugadinti show at 150-152, Veliaf, too hurt to
+  // come along, at 150-156 (the cache's own transforms on varbit 15464). Their tiles are the ones of their earlier
+  // meeting there.
+  const GATHERING_PARTY = Object.freeze([[15850, 3492, 9626, 0], [15873, 3493, 9628, 0], [15955, 3494, 9627, 0]]);
+  // From 158 to 162 Veliaf waits on there for a player who left the castle. That is ours: 15873 shows nobody by then, so
+  // this is the Veliaf it showed until 156.
+  const GATHERING_VELIAF = Object.freeze([[NpcIdentifiers.VELIAF_HURTZ_17, 3493, 9628, 0]]);
+  // Our own wording: I found no line for this on the Wiki, rsprox.net or rsprox.com.
+  const GATHERING_WAKE = "Veliaf can take you back to the castle when you're ready.";
   const BLOOD_MOON_SCENE_ATTRIBUTE = "the-blood-moon-rises:gathering-scene-started";
   const BLOOD_MOON_DRAKAN_MAX_HP = 3000;
   // RSProx 4288: the scripted Safalaan intervention fires when the hp bar is 879.
@@ -720,12 +468,19 @@ module.exports = function registerTheBloodMoonRises(api) {
   // RSProx: the gathering threshold conversation ends at the castle landing with
   // Ivan 15852 (transform parent of 15855) waiting beside the player.
   const GATHERING_CASTLE_LANDING = Object.freeze({ x: 2846, y: 7391, z: 0 });
-  const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 });
+  const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, -1 for none
+const IVAN_FOLLOWER_NPC = 15854; // myq6_ivan_follower
+const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 });
   const GATHERING_CASTLE_SUGADINTI = Object.freeze({ id: 15957, x: 2846, y: 7389, z: 0 });
   // Cache loc 61764 becomes child 61765 (Take-supplies) during native stages 168–170.
   const FINAL_DRAKAN_SUPPLY_CHEST = Object.freeze({ id: 61764, x: 2503, y: 7386, z: 0 });
   // Cache DB row 16873: vampyrium_consumable_shop (omnishop_main 819 / side 806).
   const FINAL_SUPPLY_SHOP_ROW = 16873;
+  const VELIAF_GALLERY_TILE = Object.freeze([2379, 7367]);
+  // Where the quest means the player to restock before a big fight (Wiki: "before each major fight, there is an object
+  // (e.g. a tent or table, which can be looted for an unlimited number of the supplies)").
+  const SHELTER_REMAINS = 61941;
+  const SUPPLY_TABLE = 62068;
   const FINAL_DRAKAN_ROOF_DOOR = Object.freeze({ id: 61628, x: 2506, y: 7387, z: 0 });
   const FINAL_DRAKAN_WAVES = Object.freeze([
     "left", "right", "north", "left", "right", "left", "north", "pincer",
@@ -744,10 +499,68 @@ module.exports = function registerTheBloodMoonRises(api) {
   const THEATRE_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.theatre-native-stage";
   const PREP_COMPLETE = "quest.the_blood_moon_rises.preparations-complete";
   const wyrdEncounters = new Map();
+  const enteringOldLab = new WeakSet();
   const slepeIvans = new Map();
   const slepeRoys = new Map();
   const paterdomusIvans = new Map();
-  const slepeManors = new Map();
+  /** Players in the Crombwick Manor fight: { scene, foes, allies, trapdoor }. */
+  const manorFights = new Map();
+  // rsprox_transcripts/239/04288.txt ticks 1491-1654 (myq6 20 -> 26): the ladder's climb (828) and fade (948, alpha 200),
+  // a rebuild_region of 13 x 13 chunks, unturned, from (3672, 3304) and the player on (3725, 3356, 0), the foes and Ivan and
+  // Veliaf at the tiles below, the corpse and trapdoor locs, track 504; 22 with the copy, 24 and track 557 with the last
+  // Vyrewatch down, the allies' change to their talkable forms five ticks on, 26 as the "Ivan departs." box fades.
+  const MANOR_SCENE_NAME = "Crombwick Manor fight";
+  const MANOR_SOURCE_CHUNK = [459, 413];
+  const MANOR_BOUNDS = [[3705, 3745, 3345, 3375, 0], [3705, 3745, 3345, 3375, 1]];
+  const MANOR_ENTRY = [3725, 3356, 0];
+  /** The tunnel tile under the ladder and the trapdoor (loc-teleports.json: the trapdoor's landing). */
+  const MANOR_EXIT = [3727, 9756, 1];
+  const MANOR_LADDER = { id: 32642, x: 3726, y: 9756, z: 1 };
+  const MANOR_TRAPDOOR_ESCAPE = 61186; // "Escape" / "Quick-escape", there until the manor is clear
+  const MANOR_TRAPDOOR_OPEN = 32641; // "Climb-down", from the clear on
+  const MANOR_TRAPDOOR_TILE = [3726, 3356, 0];
+  const CLIMB_UP_ANIMATION = 828;
+  const CLIMB_DOWN_ANIMATION = 827;
+  const MANOR_LADDER_FADE_ALPHA = 200;
+  const MANOR_FADE_CYCLES = 50;
+  const MANOR_FIGHT_TRACK = 504;
+  const MANOR_CLEARED_TRACK = 557;
+  /** Ticks from the click's handling: the climb and fade out, the minimap off, the copy, the fade back in (tick 1495-1498). */
+  const MANOR_TRIP_TICKS = { climb: 1, minimap: 2, move: 3, fadeIn: 4 };
+  /** Veliaf's overhead comes two ticks after the copy (1499). */
+  const MANOR_ENTRY_LINE_TICKS = 2;
+  const MANOR_VYREWATCH = [
+    [NpcIdentifiers.VYREWATCH_84, 3727, 3354], [NpcIdentifiers.VYREWATCH_82, 3730, 3357], [NpcIdentifiers.VYREWATCH_83, 3733, 3359],
+    [NpcIdentifiers.VYREWATCH_86, 3734, 3356], [NpcIdentifiers.VYREWATCH_85, 3727, 3361],
+  ];
+  /** The one that goes for the player live: down past the corpse to here first (1498-1501), then along the gap Ivan has left. */
+  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357], attackTick: 5 };
+  /**
+   * The quest's Vyrewatch (16125-16129), here and in the refinery. The monster data has them as the level 87 ones; the cache
+   * gives these 90 hitpoints and 105/86/75, each took 90 damage in the recording and swung every 4 ticks. Ours: the max hit,
+   * the standard formula for Strength 86, as the Wiki has for the Vyrewatch with that Strength.
+   */
+  const VYREWATCH_COMBAT = Object.freeze({ hitpoints: 90, attackSpeed: 4, maxHit: 10 });
+  const VYREWATCH_LEVELS = [105, 86, 75, 105, 105];
+  /**
+   * Ivan and Veliaf: fighting form and tile, where they walk from the tick after the landing (1498-1500), the two teleports
+   * after the clear (1590, 1591), then the talkable form. Ivan's first tile is the only way to the player's landing tile.
+   */
+  const MANOR_ALLIES = [
+    { combat: NpcIdentifiers.IVAN_STROM_21, at: [3726, 3357], walk: [[3728, 3357]], steps: [[3730, 3357], [3730, 3358]], done: NpcIdentifiers.IVAN_STROM_22 },
+    { combat: NpcIdentifiers.VELIAF_HURTZ_21, at: [3731, 3359], walk: [[3731, 3358], [3733, 3356]], steps: [[3731, 3358], [3731, 3359]], done: NpcIdentifiers.VELIAF_HURTZ_22 },
+  ];
+  const MANOR_ALLIES_TRANSFORM_TICKS = 5;
+  /** Corpse locs of the copy: id, tile, rotation. */
+  const MANOR_CORPSES = [
+    [61235, 3725, 3358, 1], [61242, 3723, 3355, 0], [61246, 3721, 3358, 2], [61237, 3728, 3352, 1], [61245, 3730, 3355, 3],
+    [61230, 3729, 3362, 1], [61236, 3724, 3362, 0], [61232, 3716, 3356, 3], [61228, 3736, 3357, 0],
+  ];
+  /** The "Ivan departs." box (transcript step gzCVlH): fade out on it, 26 and Ivan gone three ticks on, back in a tick later (1637-1641). */
+  const IVAN_DEPARTS_STEP = "gzCVlH";
+  const IVAN_DEPARTS_TICKS = { minimap: 1, depart: 3, fadeIn: 4 };
+  const MINIMAP_STATE_VARBIT = 6719;
+  const MINIMAP_OFF = 2;
   const drakanEncounters = new Map();
   const finalEfaritays = new Map();
   const postQuestEfaritays = new Map();
@@ -797,9 +610,24 @@ module.exports = function registerTheBloodMoonRises(api) {
   function publishHelperVarbitsOnStageChange({ player } = {}) {
     publishHelperVarbits(player);
   }
-  const hideoutDefense = require("../bmr/HideoutDefense.TheBloodMoonRises")({ api, stage: player => stage(player),
+  const hideoutDefense = require("../bmr/HideoutDefense.TheBloodMoonRises")({ api, Scenes, stage: player => stage(player),
     hideoutStage: STAGE.HIDEOUT,
-    complete: (player, npcId) => startTranscript(api, player, npcId, PAGE, "starting-out-escaping-the-vampyres") });
+    speech: (player) => startTranscript(api, player, LOWERNIEL_SPEECH_ID, PAGE, "starting-out-lowerniel-s-speech"),
+    // The fade after the speech (4288 tick 758) is myq6 12.
+    speechOver: (player) => {
+      player.setAttribute(HIDEOUT_CUTSCENE_STARTED, true);
+      player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.HIDEOUT, player));
+    },
+    // The landing in the hideout (1068) is myq6 14.
+    done: (player) => {
+      player.setAttribute(HIDEOUT_DEFENSE_COMPLETE, true);
+      advance(player, STAGE.RETURNED);
+    },
+    // 1072: back in the hideout the player opens the talk with Ivan by themself ("Are you okay, Ivan?").
+    landed: (player) => {
+      if (stage(player) !== STAGE.RETURNED || player.getDialogueManager?.().getCurrent?.()) return;
+      startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-back-at-the-hideout");
+    } });
   const CHAPTERS = [
     [STAGE.STARTED, "starting-out"],
     [STAGE.HIDEOUT, "starting-out-in-the-myreque-hideout"],
@@ -845,6 +673,11 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
   }
 
+  /** In the fight, by tile too: NPCs act before a player who has just teleported is taken out of its area. */
+  function standsIn(player, area) {
+    return player.getArea?.() === area && area.getBoundaries().some(boundary => boundary.inside(player.getLocation()));
+  }
+
   class WyrdEncounterArea extends PrivateArea {
     constructor(owner) {
       super([new Boundary(2944, 3007, 7424, 7487, 0)]);
@@ -876,10 +709,10 @@ module.exports = function registerTheBloodMoonRises(api) {
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = encounter.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
       // The Wyrd breaks free several dialogue lines before the opening scene
       // ends. Keep the encounter dormant until the player's final line lands.
-      if (!encounter.introComplete) return;
+      if (!encounter.introComplete) { playWyrdOpening(player, mobile.getId()); return; }
 
       // Never start or consume a threshold while another conversation owns the
       // chatbox: actual QA shows a walk/attack click cancelling the mandatory
@@ -1050,28 +883,13 @@ module.exports = function registerTheBloodMoonRises(api) {
       : api.core.CombatFactory.MELEE_COMBAT;
     const hit = method.hits(encounter.boss, encounter.player)[0];
     if (!hit) return;
-    hit.setTotalDamage(Math.floor(Math.min(maxDamage, hit.getTotalDamage()) * multiplier));
+    hit.changeRolls((rolled) => Math.min(maxDamage, rolled) * multiplier);
     api.core.CombatFactory.addPendingHit(hit);
   }
 
-  function handleWyrdPlayerBeforeDeath(event) {
-    const player = event?.player;
-    const area = player?.getAttribute?.(WYRD_AREA_ATTRIBUTE);
-    const encounter = area && wyrdEncounters.get(area);
-    if (!encounter || encounter.player !== player || encounter.finished) return;
-    // Wiki: death in the Wyrd fight returns the player outside with all items intact.
-    event.preventDeath = true;
-    encounter.finished = true;
-    clearWyrdPools(encounter, false);
-    api.removeNpc(encounter.boss);
-    player.getCombat()?.getHitQueue?.().clear?.();
-    Scenes.controls(player, false);
-    area.leave(player, false);
-    wyrdEncounters.delete(area);
-    player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
-    player.moveTo(new Location(3506, 9838, 0));
-    player.sendMessage("The Wyrd knocks you unconscious. You wake outside the laboratory with your belongings intact.");
+  function inWyrdFight(player) {
+    const area = player.getAttribute(WYRD_AREA_ATTRIBUTE);
+    return area != null && player.getArea?.() === area;
   }
 
   function hasWyrdEarProtection(player) {
@@ -1166,45 +984,19 @@ module.exports = function registerTheBloodMoonRises(api) {
     else player.sendMessage("The Wyrd's slam wave tears through the opposite side of the room.");
   }
 
-  class SlepeManorArea extends PrivateArea {
-    constructor(player) {
-      // The map's Crombwick Manor floor is at z=1, with its cache staircase at
-      // (3725,3353,0). Each quest player gets their own Vyrewatch and kill state.
-      super([new Boundary(3713, 3735, 3352, 3372, 1)]);
-      this.player = player;
-      this.enemies = [];
-      this.storyActors = [];
-      this.finished = false;
-    }
-
-    isMulti() { return true; }
-
-    canAttack(attacker, target) {
-      const attackerHere = attacker?.getArea?.() === this;
-      const targetHere = target?.getArea?.() === this;
-      if (attackerHere || targetHere) return attackerHere && targetHere;
-      return null;
-    }
-
-    postLeave(mobile, logout) {
-      super.postLeave(mobile, logout);
-      if (mobile !== this.player) return;
-      for (const npc of [...this.enemies, ...this.storyActors]) if (npc) api.removeNpc(npc);
-      if (slepeManors.get(mobile) === this) slepeManors.delete(mobile);
-    }
-  }
-
   class DrakanEncounterArea extends PrivateArea {
-    constructor(owner, mode = "final") {
+    constructor(owner, mode = "final", player = null) {
       super([mode === "first-blood"
         ? new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
           FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)
         : new Boundary(2495, 2514, 7823, 7853, 3)]);
       this.owner = owner;
       this.mode = mode;
+      this.player = player;
     }
     isMulti() { return true; }
     canAttack(attacker, target) {
+      if (firstBloodEscapeDue(this.player)) return false; // Vanescula has him bound: nobody fights on
       const attackerHere = attacker?.getArea?.() === this;
       const targetHere = target?.getArea?.() === this;
       if (attackerHere || targetHere) return attackerHere && targetHere;
@@ -1227,7 +1019,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       if (fight.mode !== "first-blood") mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0 || fight.ending) return;
       if (fight.mode === "first-blood") {
         if (mobile.getHitpoints() <= fight.thresholdHp && !fight.thresholdStarted) {
           fight.thresholdStarted = true;
@@ -1235,8 +1027,10 @@ module.exports = function registerTheBloodMoonRises(api) {
           const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
           player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, firstBloodThresholdReached: true, nativeStage: 92 });
           player.getPacketSender()?.sendVarbit?.(15464, 92);
-          startTranscript(api, player, mobile.getId(), PAGE,
-            "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+          // A blow already on its way would close the talk.
+          player.getCombat?.()?.getHitQueue?.()?.clear?.();
+          player.getCombat?.()?.reset?.();
+          playFirstBloodEscape(player);
           return;
         }
         this.processFirstBloodLunges(fight, player, mobile, now);
@@ -1639,11 +1433,10 @@ module.exports = function registerTheBloodMoonRises(api) {
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
-      if (mobile.getHitpoints() <= fight.thresholdHp) {
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
+      if (fight.ending || mobile.getHitpoints() <= fight.thresholdHp) {
         fight.ending = true;
-        startTranscript(api, player, mobile.getId(), PAGE,
-          "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+        playSiegeDrakanEnding(player, mobile.getId());
         return;
       }
       if (fight.impactAt && now >= fight.impactAt) {
@@ -1752,6 +1545,47 @@ module.exports = function registerTheBloodMoonRises(api) {
     const request = { player, shop: FINAL_SUPPLY_SHOP_ROW, handled: false };
     api.emitCustomEvent("omnishop:open", request);
     return request.handled === true;
+  }
+
+  function openVampyriumSupplies(player) {
+    if (stage(player) === STAGE.FINAL) return openFinalSupplyShop(player);
+    const request = { player, shop: FINAL_SUPPLY_SHOP_ROW, handled: false };
+    api.emitCustomEvent("omnishop:open", request);
+    return request.handled === true;
+  }
+
+  /**
+   * The tent of the forest camp and of the first fight with Lowerniel (rsprox 4288): Search asks what to do (ticks
+   * 19131, 19547, 19576), Take-supplies opens the shop at once (ticks 18940, 19561). 4288 is the only
+   * recording of it I found, and Deposit isn't used in it: it opens the deposit box, as Search's second answer does.
+   */
+  function handleShelterRemains(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SHELTER_REMAINS) return false;
+    event.handled = true;
+    const option = String(event.option ?? "").toLowerCase();
+    if (option === "take-supplies") openVampyriumSupplies(player);
+    else if (option === "deposit") api.emitCustomEvent("bank:open-deposit-box", { player });
+    else startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon-searching-the-supply-chest");
+    return true;
+  }
+
+  /**
+   * The palace kitchen's table (rsprox 4288): "You should collect some supplies from the kitchen if needed" is
+   * Sugadinti's last line before the siege, and until then it only says so (ticks 21665, 21812, 22619, 22940). The shop
+   * opens after that talk (22983) and during the siege (24589, 24998 and 25457).
+   */
+  function handleSupplyTable(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SUPPLY_TABLE) return false;
+    event.handled = true;
+    const sent = stage(player) === STAGE.PREPARATIONS && player.getAttribute(PREP_ATTRIBUTE)?.sugadintiReady;
+    if (sent || stage(player) === STAGE.SIEGE) { openVampyriumSupplies(player); return true; }
+    const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,
+      ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.MYSTERIOUS_JERKY,
+      "There are various supplies on the table, but you leave them as you don't need them right now.")));
+    return true;
   }
 
   function handleFinalDrakanSupplyChest(event) {
@@ -1867,7 +1701,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.getAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE)) return false;
     const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     if (existing && existing.isDestroyed?.() !== true) return true;
-    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood");
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
     const boss = api.spawnNpc({ id: NpcIdentifiers.LOWERNIEL_DRAKAN_20,
       x: 2710, y: 7840, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
@@ -1903,6 +1737,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const area = player?.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     const fight = area && drakanEncounters.get(area);
     if (!fight || fight.mode !== "first-blood") {
+      if (area && player.getArea?.() === area) area.leave(player, false); // the talk alone, after a login
       if (player) player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
       return;
     }
@@ -1913,18 +1748,75 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
   }
 
+  /** Lowerniel is hurt enough and bound, and the group has not fled into the forest yet. */
+  function firstBloodEscapeDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached) && !hunt.firstBloodDefeated;
+  }
+
+  /** The player lives, isn't teleporting away and has no talk open: one that is the only way on may open again. */
+  function talkClosed(player) {
+    return player.getHitpoints() > 0 && !player.isTeleportingReturn?.() && !player.getDialogueManager?.()?.isActive?.();
+  }
+
+  /** "Now's our chance!": the only way on, so it opens again whenever it closes before its last line. */
+  function playFirstBloodEscape(player) {
+    if (!firstBloodEscapeDue(player) || player.getDialogueManager?.()?.isActive?.()) return;
+    startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+  }
+
+  /** Out of the forest, and the ambush there has not been played to its last step. */
+  function forestAmbushDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT || sotfaForest.state(player)) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached && hunt.firstBloodDefeated) && !hunt.firstBloodFleeDialogueComplete;
+  }
+
+  function playForestAmbush(player) {
+    return startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods");
+  }
+
+  /** The bridge has fallen: its doors stay shut, and this talk is what leads back into the hall. */
+  function resumeFallBack(player) {
+    if (stage(player) !== STAGE.SIEGE || hallDefenceState(player).phase !== "fall-back") return;
+    startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE, "drakan-s-siege-upon-reaching-0-defender-integrity");
+  }
+
+  /** The talks in Vampyrium that are the only way on: each opens again whenever something closes it before its last step. */
+  function processVampyriumTalks({ player }) {
+    if (!player || ![STAGE.BLOOD_HUNT, STAGE.PREPARATIONS, STAGE.SIEGE].includes(stage(player))) return;
+    if (!talkClosed(player) || !isInVampyriumRealm(player)) return;
+    if (firstBloodEscapeDue(player)) playFirstBloodEscape(player);
+    else if (forestAmbushDue(player)) playForestAmbush(player);
+    else if (stage(player) === STAGE.PREPARATIONS) resumePreparationIntro({ player });
+    else resumeFallBack(player);
+  }
+
+  /** After a login in the arena's woods the talk gets the arena back, out of the feral vyres' reach (live plays it as a cutscene). */
+  function enterFirstBloodEscape(player) {
+    const { x, y, z } = eventTile({ location: player.getLocation() }), arena = FIRST_BLOOD_ARENA;
+    const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
+    if (z !== arena.z || x < arena.minX || x > arena.maxX || y < arena.minY || y > arena.maxY ||
+      (existing && existing.isDestroyed?.() !== true)) return;
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
+    area.enter(player);
+    player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
+  }
+
   function recoverFirstBloodEncounter({ player }) {
     if (!player || stage(player) !== STAGE.BLOOD_HUNT) return;
     const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
     if (hunt.firstBloodThresholdReached) {
       if (!hunt.firstBloodDefeated) {
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
-      } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
+        enterFirstBloodEscape(player);
+        playFirstBloodEscape(player);
+      } else if (sotfaForest.resume(player)) {
+        return;
+      } else if (forestAmbushDue(player)) {
         // The threshold transcript ends in a second, separately-started scene.
-        // Resume it if logout happened after cleanup but before the scene opened.
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-fleeing-through-the-woods");
+        // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
+        playForestAmbush(player);
       }
       return;
     }
@@ -1936,14 +1828,16 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
   }
 
+  /** The mysterious woman's talk outside the hideout, or its second half once she has led the player into the palace. */
   function beginPreparationIntro(player) {
     if (!player || stage(player) !== STAGE.PREPARATIONS) return false;
     const prep = player.getAttribute(PREP_ATTRIBUTE) ?? {};
     if (prep.introComplete) return false;
     player.setAttribute(PREP_ATTRIBUTE, { ...prep, introStarted: true });
     player.getPacketSender()?.sendVarbit?.(15464, 98);
-    player.moveTo(new Location(2987, 7699, 0));
-    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman");
+    if (!prep.introInside) player.moveTo(new Location(2987, 7699, 0));
+    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman",
+      prep.introInside && (steps => steps.slice(steps.findIndex(step => step.id === "P8i6Tl"))));
   }
 
   function resumePreparationIntro({ player }) {
@@ -1971,13 +1865,28 @@ module.exports = function registerTheBloodMoonRises(api) {
   function setFinalNativeStage(player, value) {
     player.setAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    if (stage(player) === STAGE.FENCE_FOUND) syncTheatreActors(player);
   }
 
+  /** How far the gathering has come: 150 in the cellar, 152 on the way, 154 in the fight, 156 once Safalaan ends it, 158+ in the castle. */
+  function gatheringNativeStage(player) {
+    const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
+    return Number.isInteger(saved) && saved >= 150 && saved < 164 ? saved : 150;
+  }
+
+  /**
+   * Lowerniel is dead and the quest is not over: a login, or anything else that closed the closing talk, plays it again,
+   * from his death, from the graveyard once the player got there (174) or from Efaritay's leave (176). Nobody else can
+   * start that talk.
+   */
   function resumeFinalDrakanVictory({ player }) {
-    if (!player || quest.isComplete(player) || stage(player) !== STAGE.FINAL ||
-      !player.getAttribute(DRAKAN_DEATH_CONFIRMED) || player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE)) return;
-    setFinalNativeStage(player, Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0));
-    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan");
+    if (!player || stage(player) !== STAGE.FINAL || !player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
+      quest.isComplete(player) || player.getHitpoints() <= 0 || player.getDialogueManager?.()?.isActive?.()) return;
+    const native = Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0);
+    setFinalNativeStage(player, native);
+    const from = native >= 176 ? "I_SfUV" : player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) ? "HNA3XS" : null;
+    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan",
+      from && (steps => steps.slice(Math.max(0, steps.findIndex(step => step.id === from)))));
   }
 
   function cleanupFinalDrakanFight(player) {
@@ -2023,6 +1932,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.getSkillManager().setCurrentLevel(Skill.PRAYER,
       player.getSkillManager().getMaxLevel(Skill.PRAYER), true);
     fight.finished = true;
+    calledOffDeath(api, player);
     api.removeNpc(fight.boss);
     area.leave(player, false);
     drakanEncounters.delete(area);
@@ -2034,9 +1944,91 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function beginBloodMoonGathering(player) {
     if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
-    if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152) return false;
+    if (gatheringNativeStage(player) >= 152) return false;
     setFinalNativeStage(player, 152);
     return true;
+  }
+
+  function inCourtyard(player) {
+    const location = player.getLocation?.();
+    const [x, y, z] = [location?.getX?.() ?? location?.x, location?.getY?.() ?? location?.y, location?.getZ?.() ?? location?.z];
+    const { minX, maxX, minY, maxY, z: plane } = HIDEOUT_DEFENSE_COURTYARD;
+    return z === plane && x >= minX && x <= maxX && y >= minY && y <= maxY;
+  }
+
+  function inGatheringFight(player) {
+    return Boolean(player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE)) && stage(player) === STAGE.FENCE_FOUND && inCourtyard(player);
+  }
+
+  /** The fight stops when the player is gone: one who teleports out finds Veliaf, who takes them back to a new one. */
+  function leaveGatheringFight({ player }) {
+    if (player?.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE) && !inCourtyard(player)) cleanupGatheringDrakan(player);
+  }
+
+  /**
+   * The cellar's talks before the gathering, and the way back to it: "if you die during this fight, you will respawn by
+   * Veliaf. Players who die or teleport out can return to the fight by talking to him" (Wiki, The Blood Moon Rises
+   * 15436903). "I'll go now." is the answer Quest Helper marks for him at 154 and 156; I found the rest neither in the
+   * transcript nor on rsprox.net or rsprox.com, so the question and the refusal are ours. So is his offer from 158 on, to
+   * a player who left the castle before Ivan and Sugadinti were done: nothing else leads back to them.
+   */
+  function talkGatheringParty(event, npcName) {
+    const { player } = event;
+    const native = gatheringNativeStage(player);
+    // Others of the same names stand elsewhere in Morytania.
+    if (!theatreActors.get(player)?.includes(event.npc)) return false;
+    const variant = "fighting-wyrds-inspecting-the-broken-fence";
+    if (native >= 154) {
+      if (npcName !== "veliaf hurtz") return false;
+      api.sendMultiChatboxPrompt(player, "Return to Castle Drakan?",
+        "I'll go now.", () => returnToGathering(player),
+        "I need more time to prepare.", () => {});
+      return true;
+    }
+    if (npcName === "sugadinti vitur") {
+      return startTranscript(api, player, event.npcId, PAGE, variant, steps => {
+        const menu = steps.findIndex(step => step?.type === "choice");
+        return menu > 0 ? steps.slice(menu - 1) : null;
+      });
+    }
+    const talk = { "ivan strom": "fighting-wyrds-talking-to-ivan", "veliaf hurtz": "fighting-wyrds-talking-to-veliaf" }[npcName];
+    return talk ? startTranscript(api, player, event.npcId, PAGE, talk) : false;
+  }
+
+  function returnToGathering(player) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
+    const native = gatheringNativeStage(player);
+    if (native < 154) return false;
+    cleanupGatheringDrakan(player);
+    if (native >= 158) {
+      enterGatheringCastle(player);
+      return true;
+    }
+    player.moveTo(new Location(BLOOD_MOON_SCENE.x, BLOOD_MOON_SCENE.y, BLOOD_MOON_SCENE.z));
+    return native === 156 ? playGatheringEnd(player) : startGatheringDrakanFight(player);
+  }
+
+  /** The talk that ends the gathering: the only way on, so it opens again whenever it closes before its last line. */
+  function playGatheringEnd(player) {
+    if (player.getDialogueManager?.()?.isActive?.()) return false;
+    return startTranscript(api, player, BLOOD_MOON_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+  }
+
+  /**
+   * The gathering's first talk holds the player as a cutscene, and nothing else starts the fight: closed, it opens again
+   * too. A player taken out of the courtyard is let go, and Sugadinti can lead them there again.
+   */
+  function processGatheringTalks({ player }) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return;
+    const native = gatheringNativeStage(player);
+    if (native === 152 && player.getAttribute(BLOOD_MOON_SCENE_ATTRIBUTE)) {
+      if (!inCourtyard(player)) resetBloodMoonScene(player);
+      else if (talkClosed(player)) playGatheringOpening(player);
+    } else if (native === 156 && inCourtyard(player) && talkClosed(player)) playGatheringEnd(player);
+  }
+
+  function playGatheringOpening(player) {
+    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
   }
 
   function sceneReady(player) {
@@ -2061,14 +2053,8 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function recoverHideoutEscapeLanding({ player } = {}) {
     if (!player || stage(player) !== STAGE.RETURNED) return;
-    const location = player.getLocation?.();
-    const x = location?.getX?.() ?? location?.x;
-    const y = location?.getY?.() ?? location?.y;
-    const z = location?.getZ?.() ?? location?.z;
     // Only the stranded courtyard save is repaired; stage 25 elsewhere is left alone.
-    if (z !== HIDEOUT_DEFENSE_COURTYARD.z ||
-      x < HIDEOUT_DEFENSE_COURTYARD.minX || x > HIDEOUT_DEFENSE_COURTYARD.maxX ||
-      y < HIDEOUT_DEFENSE_COURTYARD.minY || y > HIDEOUT_DEFENSE_COURTYARD.maxY) return;
+    if (!inCourtyard(player)) return;
     resetBloodMoonScene(player);
     player.moveTo(new Location(HIDEOUT_ESCAPE_LANDING.x, HIDEOUT_ESCAPE_LANDING.y,
       HIDEOUT_ESCAPE_LANDING.z));
@@ -2080,7 +2066,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const fight = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (fight?.boss?.getHitpoints?.() > 0) return;
     // No live gathering fight survives a restart: clear the stale scene/fight
-    // markers so the fence -> Myreque prevail route can start the 152 scene again.
+    // markers, so the party in the cellar can take the player there again.
     cleanupGatheringDrakan(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
     if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152 &&
@@ -2088,7 +2074,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       // 158+ means the threshold conversation already moved the group to the
       // castle; keep that earned landing and let the login sync spawn Ivan.
       player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-      player.sendMessage("The gathering was interrupted. Inspect the broken fence again to continue.");
+      if (gatheringNativeStage(player) >= 154) player.sendMessage(GATHERING_WAKE);
     }
   }
 
@@ -2109,30 +2095,33 @@ module.exports = function registerTheBloodMoonRises(api) {
       });
       Scenes.later(player, 6, () => Scenes.camera(player, [3571, 3350, 360], [3566, 3355, 180]));
     }
-    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
+    return playGatheringOpening(player);
   }
 
   function failGatheringFight(player, message) {
     cleanupGatheringDrakan(player);
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
-    if (stage(player) === STAGE.FENCE_FOUND) {
-      player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-    }
+    wakeInBurghCellar(player);
     player.sendMessage(message);
     return false;
   }
 
+  function wakeInBurghCellar(player) {
+    if (stage(player) !== STAGE.FENCE_FOUND) return;
+    player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
+    syncTheatreActors(player);
+  }
+
   function startGatheringDrakanFight(player) {
-    if (!player || stage(player) !== STAGE.FENCE_FOUND ||
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) !== 152) return false;
+    if (!player || stage(player) !== STAGE.FENCE_FOUND || ![152, 154].includes(gatheringNativeStage(player))) return false;
     const existing = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (existing && existing.boss?.getHitpoints?.() > 0) return true;
     const boss = api.spawnNpc({ id: BLOOD_MOON_DRAKAN_ID, x: 3570, y: 3352, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       return failGatheringFight(player,
-        "Lowerniel could not be reached. Inspect the broken fence again to retry the gathering.");
+        "Lowerniel could not be reached. Speak to the Myreque to try again.");
     }
     boss.setMultiCombat?.(true);
     boss.setMaxHitpoints(BLOOD_MOON_DRAKAN_MAX_HP);
@@ -2155,7 +2144,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     // Keep Ivan and the aranei for the captured post-fight conversations.
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, { boss: null, allies: fight.allies ?? [], ending: true });
     setFinalNativeStage(player, 156);
-    startTranscript(api, player, npc.getId(), PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+    playGatheringEnd(player);
     return true;
   }
 
@@ -2252,6 +2241,10 @@ module.exports = function registerTheBloodMoonRises(api) {
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_SCENE_ATTRIBUTE, null);
     setFinalNativeStage(player, 158);
+    enterGatheringCastle(player);
+  }
+
+  function enterGatheringCastle(player) {
     player.moveTo(new Location(GATHERING_CASTLE_LANDING.x, GATHERING_CASTLE_LANDING.y,
       GATHERING_CASTLE_LANDING.z));
     syncGatheringCastleActors(player);
@@ -2308,6 +2301,7 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function spawnFinalCutsceneActors(player) {
     cleanupFinalEfaritay({ player });
+    cleanupFinalCutsceneActors({ player });
     const actors = [];
     for (const [id, tile] of [[FINAL_EFARITAY_CUTSCENE_ID, [3706, 3211, 0]],
       [FINAL_WYRD_ID, [3708, 3211, 0]]]) {
@@ -2465,6 +2459,12 @@ module.exports = function registerTheBloodMoonRises(api) {
     return true;
   }
 
+  /** Lowerniel at 58%: the only way out of the hall, so it opens again whenever it closes before its last step. */
+  function playSiegeDrakanEnding(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+  }
+
   function finishSiegeDrakanBattle(player) {
     const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
     const fight = area && siegeDrakanEncounters.get(area);
@@ -2495,6 +2495,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     barricade: ObjectIdentifiers.BARRICADE_61,
     hammer: ItemIdentifiers.HAMMER,
     healingPotion: ItemIdentifiers.HEALING_POTION,
+    healingPotions: 40,
     injuredAranei: [NpcIdentifiers.ARANEI_108, NpcIdentifiers.ARANEI_109, NpcIdentifiers.ARANEI_110,
       NpcIdentifiers.ARANEI_111, NpcIdentifiers.ARANEI_112, NpcIdentifiers.ARANEI_113],
     aranei: [
@@ -2627,10 +2628,23 @@ module.exports = function registerTheBloodMoonRises(api) {
     });
   }
 
+  /**
+   * The defence starts with a hammer and 40 healing potions in the pack (rsprox 4288, tick 23891), one used per heal,
+   * and the potions left over are taken as the hall falls (tick 24216). I found no failure on rsprox.net or rsprox.com,
+   * so the restart is ours: it tops them up again, and a pack with no room can still use the crates.
+   */
+  function stockHallDefender(player) {
+    const inventory = player.getInventory();
+    if (!inventory.contains(SIEGE_HALL.hammer)) inventory.adds(SIEGE_HALL.hammer, 1);
+    const missing = SIEGE_HALL.healingPotions - inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (missing > 0) inventory.adds(SIEGE_HALL.healingPotion, missing);
+  }
+
   function failHallDefence(player) {
     player.sendMessage("You failed to defend the hideout!");
     const state = freshHallState();
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
+    stockHallDefender(player);
     hall.refresh?.(player);
     syncSiegeAranei(player, state);
     publishHallIntegrity(player, state);
@@ -2639,6 +2653,9 @@ module.exports = function registerTheBloodMoonRises(api) {
   function breachHallDefence(player, state) {
     const updated = { ...state, phase: "breach", integrity: 0 };
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, updated);
+    const inventory = player.getInventory();
+    const unused = inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (unused > 0) inventory.deleteNumber(SIEGE_HALL.healingPotion, unused);
     closeHallIntegrity(player);
     quest.setStage(player, STAGE.SIEGE);
     startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_19, PAGE,
@@ -2694,10 +2711,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       // The logout removed the bridge session. Resume the captured fall-back
       // conversation instead of skipping to phase hall; stage stays 118 until
       // the player really finishes vqg4qO.
-      if (!player.getDialogueManager?.()?.getCurrent?.()) {
-        startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE,
-          "drakan-s-siege-upon-reaching-0-defender-integrity");
-      }
+      if (!player.getDialogueManager?.()?.getCurrent?.()) resumeFallBack(player);
       return;
     }
     hall.enter(player);
@@ -2706,6 +2720,63 @@ module.exports = function registerTheBloodMoonRises(api) {
       publishHallIntegrity(player, state);
     }
     spawnSiegeAranei(player);
+  }
+
+  /**
+   * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
+   * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
+   * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
+   * stages. The Wyrd fight's is outside the old lab, and the gathering's in Burgh de Rott beside Veliaf. The first fight's own checkpoint, the camp by the forest (18930),
+   * has no way back to the fight here. A talk the death closed starts again, as at a login, and a scene that opened while
+   * they were dying opens anew.
+   */
+  function wakeInVampyrium(player) {
+    const move = ({ x, y, z }) => player.moveTo(new Location(x, y, z));
+    const current = stage(player);
+    if (current === STAGE.WYRDS) {
+      cleanupWyrdEncounter({ player });
+      move(OLD_LAB_OUTSIDE);
+    } else if (current === STAGE.FENCE_FOUND && [154, 156].includes(gatheringNativeStage(player))) {
+      cleanupGatheringDrakan(player);
+      wakeInBurghCellar(player);
+      player.sendMessage(GATHERING_WAKE);
+    } else if (current === STAGE.CASTLE) {
+      move(CASTLE_VAMPYRIUM_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
+      syncCastleRoom(player);
+    } else if (current === STAGE.ESCAPE || current === STAGE.BLOOD_HUNT) {
+      cleanupFirstBloodEncounter({ player });
+      if (sotfaForest.sceneOf(player)) Scenes.end(player, false);
+      move(BLOOD_HUNT_PARTY_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+      syncBloodHuntActors(player);
+      recoverFirstBloodEncounter({ player });
+    } else if (current === STAGE.SIEGE) {
+      endSiegeDrakanBattle(player);
+      bridge.sessions.get(player)?.leave(player, false);
+      move(["hall", "breach"].includes(hallDefenceState(player).phase) ? SIEGE_HALL_CHECKPOINT : CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      handleSiegeLogin({ player });
+    } else if (current === STAGE.PREPARATIONS) {
+      move(CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      palace.sync(player);
+      resumePreparationIntro({ player });
+    } else {
+      move(FINAL_CASTLE_ARRIVAL);
+    }
+    publishHelperVarbits(player);
+  }
+
+  function endSiegeDrakanBattle(player) {
+    const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
+    const fight = area && siegeDrakanEncounters.get(area);
+    if (fight) {
+      fight.finished = true;
+      api.removeNpc(fight.boss);
+      area.leave(player, false);
+      siegeDrakanEncounters.delete(area);
+    }
+    player.setAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE, null);
   }
 
   function handleSiegeLogout({ player }) {
@@ -2726,18 +2797,18 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (objectId === SIEGE_HALL.hammerCrate || objectId === SIEGE_HALL.potionCrate) {
       event.handled = true;
       const item = objectId === SIEGE_HALL.hammerCrate ? SIEGE_HALL.hammer : SIEGE_HALL.healingPotion;
-      const label = item === SIEGE_HALL.hammer ? "hammer" : "healing potion";
+      const hammer = item === SIEGE_HALL.hammer;
       if (inventory.contains(item)) {
-        player.sendMessage(`You already have a ${label}.`);
+        player.sendMessage(`You already have ${hammer ? "a hammer" : "healing potions"}.`);
         return;
       }
       const before = inventory.getAmount(item);
-      inventory.adds(item, 1);
+      inventory.adds(item, hammer ? 1 : SIEGE_HALL.healingPotions);
       if (inventory.getAmount(item) === before) {
         player.sendMessage("You have no room in your inventory.");
         return;
       }
-      player.sendMessage(`You take a ${label} from the crate.`);
+      player.sendMessage(`You take ${hammer ? "a hammer" : "some healing potions"} from the crate.`);
       return;
     }
 
@@ -2765,7 +2836,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     delete damaged[repairKey];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, damaged });
     hall.refresh?.(player);
-    player.sendMessage(repair[0] === SIEGE_HALL.damagedPillar ? "You brace and repair the damaged pillar." : "You repair the damaged window.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM,
+      repair[0] === SIEGE_HALL.damagedPillar ? "You repair the pillar." : "You repair the window.");
   }
 
   function routeSiegeHallWindowRepair(event) {
@@ -2805,7 +2877,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const injured = { ...(state.injured ?? {}) };
     delete injured[index];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, injured });
-    player.sendMessage("You give the healing potion to the Aranei and help them back to their feet.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM, "You heal the aranei.");
   }
 
   function handleSiegeDrakanHit(event) {
@@ -2831,8 +2903,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     // The story exits at 58% health; never let the combat hit skip its cutscene.
     npc.setHitpoints(Math.max(1, fight.thresholdHp));
     fight.ending = true;
-    startTranscript(api, fight.player, npc.getId(), PAGE,
-      "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+    playSiegeDrakanEnding(fight.player, npc.getId());
     return true;
   }
 
@@ -2866,6 +2937,13 @@ module.exports = function registerTheBloodMoonRises(api) {
       meleeMode: null, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
       ending: false, thresholdsSeen: new Set() });
     return true;
+  }
+
+  /** The Wyrd breaking free, from there to its last line: it stays bound until then, so the talk opens again whenever it closes. */
+  function playWyrdOpening(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "fighting-wyrds-talking-to-veliaf-outside-the-ruins",
+      steps => steps.slice(steps.findIndex(step => step.id === "4G5OZg") + 1));
   }
 
   function activateWyrdEncounter(player) {
@@ -2948,13 +3026,37 @@ module.exports = function registerTheBloodMoonRises(api) {
     const z = location?.getZ?.() ?? location?.z;
     // The Wyrd's combat room is process-local. A restart can restore the saved
     // instance tile without its NPC/area, so return only that unfinished stage
-    // to Veliaf's real ruins entrance and let the normal transcript restart it.
+    // to the ruins' entrance, which starts it again.
     if (z !== 0 || x < 2944 || x > 3007 || y < 7424 || y > 7487) return;
     const area = player.getAttribute(WYRD_AREA_ATTRIBUTE);
     if (area && area.isDestroyed?.() !== true) return;
     player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
-    player.moveTo(new Location(3506, 9838, 0));
-    player.sendMessage("The Wyrd is no longer here. Veliaf waits outside the ruins so you can try again.");
+    player.moveTo(new Location(OLD_LAB_OUTSIDE.x, OLD_LAB_OUTSIDE.y, OLD_LAB_OUTSIDE.z));
+    player.sendMessage("The Wyrd is no longer here. Enter the ruins to try again.");
+  }
+
+  /**
+   * Back into the old lab once the fight has begun (rsprox 239/4288, ticks 28608-28614): the screen fades out, the player
+   * is inside two ticks later and it fades in, with no words: the Wyrd is loose already.
+   */
+  function enterOldLab(event) {
+    const { player, objectId, location } = event ?? {};
+    if (objectId !== OLD_LAB_ENTRY.id || location?.x !== OLD_LAB_ENTRY.x || location?.y !== OLD_LAB_ENTRY.y ||
+      !player || quest.isComplete(player) || stage(player) !== STAGE.WYRDS) return false;
+    event.handled = true;
+    if (enteringOldLab.has(player)) return true;
+    enteringOldLab.add(player);
+    Scenes.controls(player, true);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => {
+      if (player.getHitpoints() > 0 && startWyrdBattle(player)) activateWyrdEncounter(player);
+    });
+    Scenes.later(player, 4, () => {
+      enteringOldLab.delete(player);
+      Scenes.controls(player, false);
+      Scenes.fade(player, false);
+    });
+    return true;
   }
 
   function inspectWyrdFence(event) {
@@ -3010,17 +3112,15 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (value === STAGE.SLEPE) return slepeNativeStage(player);
     if (value === STAGE.WYRDS) return player?.getAttribute(WYRD_CUTSCENE_ATTRIBUTE) ? 146 : 144;
     if (value === STAGE.WYRD_DEFEATED) return 148;
-    if (value === STAGE.FENCE_FOUND) {
-      // 158/160/162 are the earned Castle Drakan handoff sub-stages inside the
-      // same quest stage. A login resync must not publish 150 and hide Ivan.
-      const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
-      return Number.isInteger(saved) && saved >= 158 && saved < 164 ? saved : 150;
-    }
+    // A login publishes the gathering's own steps: the people in the cellar and in the castle only show at theirs.
+    if (value === STAGE.FENCE_FOUND) return gatheringNativeStage(player);
     if (value === STAGE.COMPLETE) return 178;
     if (value === STAGE.STARTED) {
-      // Captured start: accepting Sarius sets 2, the closing line sets 4, the
-      // shrine objectbox sets 6, and its first line sets 8.
+      // Captured start: accepting Sarius sets 2, the closing line sets 4, coming down
+      // into the hideout sets 6, the shrine sets 8, and Ivan packing sets 10.
+      if (player?.getAttribute(HIDEOUT_IVAN_PACKED)) return 10;
       if (player?.getAttribute(HIDEOUT_SHRINE_INSPECTED)) return 8;
+      if (player?.getAttribute(HIDEOUT_SEARCHED)) return 6;
       return player?.getAttribute(START_DIALOGUE_COMPLETE) ? 4 : 2;
     }
     if (value === STAGE.RETURNED) return 14;
@@ -3085,13 +3185,16 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncTheatreActors(player) {
     if (!player) return;
-    if (stage(player) !== STAGE.THEATRE) {
+    // Ivan keeps watch outside the old lab while the Wyrd fight is on (rsprox 239/4288, tick 28016).
+    const watching = stage(player) === STAGE.WYRDS;
+    const gathering = stage(player) === STAGE.FENCE_FOUND;
+    if (stage(player) !== STAGE.THEATRE && !watching && !gathering) {
       cleanupTheatreActors(player);
       return;
     }
     let native = Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 124;
     const location = player.getLocation?.();
-    if (native === 130 && location?.getZ?.() === 0 &&
+    if (!gathering && native === 130 && location?.getZ?.() === 0 &&
       location.getX() >= 3640 && location.getX() <= 3690 &&
       location.getY() >= 3200 && location.getY() <= 3245) {
       // A saved stage-130 player who already travelled by the medallion is at
@@ -3101,7 +3204,8 @@ module.exports = function registerTheBloodMoonRises(api) {
       native = 132;
     }
     const actors = theatreActors.get(player) ?? [];
-    const desired = native < 128
+    const party = gatheringNativeStage(player) < 158 ? GATHERING_PARTY : GATHERING_VELIAF;
+    const desired = gathering ? party : watching ? [[15851, 3541, 3260, 0]] : native < 128
       ? [[NpcIdentifiers.IVAN_STROM_13, 3606, 3416, 0]]
       : native < 132
         ? [[15855, 3492, 9626, 0], [15872, 3493, 9628, 0], [15955, 3494, 9627, 0]]
@@ -3128,15 +3232,56 @@ module.exports = function registerTheBloodMoonRises(api) {
     const value = stage(player);
     // Cache NPC 5049 is invisible at 0, becomes the ordinary blisterwood Ivan
     // at 1, and the trade/disguise variant at 2.
+    // He is away from the start until he has packed for Darkmeyer (rsprox 4288 ticks 197, 365).
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
-    const variant = value === STAGE.STARTED ? 1 : value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
+  }
+
+  function inMyrequeHideout(player) {
+    const at = player.getLocation();
+    return at.getX() >> 6 === 56 && at.getY() >> 6 === 150;
+  }
+
+  /** Looking for Ivan: the trapdoor's fade clears, then the player finds the hideout empty (rsprox 4288 ticks 288-291). */
+  function lookForIvan({ player }) {
+    const looking = () => stage(player) === STAGE.STARTED && player.getAttribute(START_DIALOGUE_COMPLETE) &&
+      !player.getAttribute(HIDEOUT_SEARCHED) && !player.getAttribute(HIDEOUT_SHRINE_INSPECTED) && inMyrequeHideout(player);
+    if (!player || !looking()) return;
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+      if (!player.isRegistered() || !looking()) return;
+      player.setAttribute(HIDEOUT_SEARCHED, true);
+      player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-in-the-myreque-hideout");
+    }));
+  }
+
+  // follower_npc: live's follower is myq6_ivan_follower (15854), the multi of the Ivan we spawn. 239/04288 has it from "In that case,
+  // lead on." to the manor stairs, and again from Paterdomus's mausoleum to the fight with the monks.
+  function showIvanFollowing(player, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === IVAN_FOLLOWER_NPC;
+    const value = npc ? (IVAN_FOLLOWER_NPC << 16) | npc.getIndex() : -1;
+    // A pet keeps the slot it has.
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
+  }
+
+  function followPlayer(npc, player) {
+    const from = npc.getLocation(), to = player.getLocation();
+    if (from.getZ() !== to.getZ() || from.getDistance(to) > 12) {
+      npc.moveTo(new Location(to.getX() - 1, to.getY(), to.getZ()));
+    } else if (from.getDistance(to) > 1) {
+      api.core.PathFinder.calculateWalkRoute(npc, to.getX(), to.getY());
+    }
   }
 
   function removeSlepeIvan(player) {
     const npc = slepeIvans.get(player);
-    if (npc) api.removeNpc(npc);
+    if (npc) { showIvanFollowing(player, null); api.removeNpc(npc); }
     slepeIvans.delete(player);
   }
 
@@ -3152,7 +3297,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
 
   function cleanupSlepeStory(event) {
-    if (event?.player && stage(event.player) !== STAGE.SLEPE) cleanupSlepeManor(event);
+    if (event?.player && stage(event.player) !== STAGE.SLEPE && manorFightOf(event.player)) leaveManor(event.player);
   }
 
   function inSlepe(player) {
@@ -3165,7 +3310,9 @@ module.exports = function registerTheBloodMoonRises(api) {
   function syncSlepeIvan(event) {
     const player = event?.player;
     if (!player) return;
-    if (stage(player) !== STAGE.SLEPE || !inSlepe(player)) { removeSlepeIvan(player); return; }
+    const along = slepeStory(player).ivanFollowing && inSlepeTunnel(player);
+    // From the manor he goes on to Paterdomus by himself.
+    if (stage(player) !== STAGE.SLEPE || !(inSlepe(player) || along) || slepeStory(player).manorComplete) { removeSlepeIvan(player); return; }
     if (slepeIvans.get(player)) return;
     const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
     const location = player.getLocation();
@@ -3203,97 +3350,203 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!npc || stage(player) !== STAGE.SLEPE) return;
     const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
     if (!story.ivanFollowing) return;
-    const from = npc.getLocation(), to = player.getLocation();
-    if (from.getZ() !== to.getZ() || from.getDistance(to) > 12) {
-      npc.moveTo(new Location(to.getX() - 1, to.getY(), to.getZ()));
-    } else if (from.getDistance(to) > 1) {
-      api.core.PathFinder.calculateWalkRoute(npc, to.getX(), to.getY());
-    }
+    showIvanFollowing(player, npc);
+    followPlayer(npc, player);
   }
 
-  function inCrombwickManor(player) {
+  /** The tunnel from the church to the manor: a follower comes along (rsprox 239/04288 clears it only on the manor's stairs). */
+  function inSlepeTunnel(player) {
     const location = player?.getLocation?.();
-    if (!location) return false;
-    const x = location.getX(), y = location.getY();
-    return location.getZ() === 1 && x >= 3713 && x <= 3735 && y >= 3352 && y <= 3372;
+    return Boolean(location) && location.getX() >= 3700 && location.getX() <= 3775 && location.getY() >= 9680 && location.getY() <= 9775;
+  }
+  /** The ladder to Crombwick Manor opens the fight for a player on the pub clue, and its clear until Ivan has gone. */
+  function manorOpenFor(player) {
+    const story = slepeStory(player);
+    return stage(player) === STAGE.SLEPE && story.royClue === true && !story.manorComplete &&
+      (story.ivanFollowing === true || story.manorEnemiesDefeated === true);
   }
 
-  function startSlepeManor(player) {
-    if (slepeManors.has(player)) return slepeManors.get(player);
-    const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
-    if (!story.ivanFollowing || !story.royClue || !inCrombwickManor(player)) return null;
-    const area = new SlepeManorArea(player);
-    area.enter(player);
-    slepeManors.set(player, area);
-    if (story.manorEnemiesDefeated) {
-      // Private-area actors are recreated after login; a saved clear must resume
-      // at Veliaf rather than starting the manor wave again.
-      area.finished = true;
-      spawnSlepeManorStoryActors(player, area);
-      return area;
+  function manorFightOf(player) {
+    return Scenes.get(player)?.name === MANOR_SCENE_NAME ? manorFights.get(player) ?? null : null;
+  }
+
+  /** Ladder 32642 into the copy (it plays as the map's ladder for anyone else), and the trapdoor out of it. */
+  function handleManorObject(event) {
+    const { player, objectId, clickType } = event;
+    if (!player || event.handled) return;
+    if (manorFightOf(player)) {
+      const escape = objectId === MANOR_TRAPDOOR_ESCAPE && (clickType === 1 || clickType === 2);
+      if (!escape && !(objectId === MANOR_TRAPDOOR_OPEN && clickType === 1)) return;
+      event.handled = true;
+      // "Quick-escape" is the way out with no climb (a guess: the recording never uses either).
+      if (escape && clickType === 2) leaveManor(player);
+      else manorTrip(player, CLIMB_DOWN_ANIMATION, 255, () => leaveManor(player));
+      return;
     }
-    // shortcut: the current Wiki text requires every manor Vyrewatch but gives no roster;
-    // the three cache forms below are the quest-room wave used until an OSRS capture exists.
-    const enemies = [
-      [NpcIdentifiers.VYREWATCH_54, 3721, 3358],
-      [NpcIdentifiers.VYREWATCH_55, 3723, 3359],
-      [NpcIdentifiers.VYREWATCH_56, 3727, 3358],
-    ];
-    for (const [id, x, y] of enemies) {
-      const npc = api.spawnNpc({ id, x, y, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-      if (!npc) {
-        for (const spawned of area.enemies) api.removeNpc(spawned);
-        area.leave(player, false);
-        slepeManors.delete(player);
-        player.sendMessage("The Vyrewatch have not gathered in the manor yet. Enter again from the stairs.");
-        return null;
+    const at = event.object?.getLocation?.();
+    if (objectId !== MANOR_LADDER.id || clickType !== 1 || at?.getX() !== MANOR_LADDER.x || at?.getY() !== MANOR_LADDER.y ||
+      at?.getZ() !== MANOR_LADDER.z || !manorOpenFor(player) || Scenes.get(player)) return;
+    event.handled = true;
+    manorTrip(player, CLIMB_UP_ANIMATION, MANOR_LADDER_FADE_ALPHA, () => openManorScene(player));
+  }
+
+  /** The climb, fade out, minimap off, `arrive` and the fade back in, on the recorded ticks (239/04288 1495-1498). */
+  function manorTrip(player, animation, alpha, arrive) {
+    const start = player.getLocation().clone();
+    const movement = player.getMovementQueue();
+    let aborted = false;
+    // One who has been moved away or has died meanwhile is not brought along.
+    const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
+    movement.reset().setBlockMovement(true);
+    const settle = () => {
+      movement.setBlockMovement(false);
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    };
+    Scenes.later(player, MANOR_TRIP_TICKS.climb, () => {
+      if (gone()) {
+        aborted = true;
+        settle();
+        return;
       }
-      npc.setMultiCombat?.(true);
-      area.enter(npc);
-      area.enemies.push(npc);
-      npc.getCombat?.().attack?.(player);
+      player.performAnimation(new Animation(animation));
+      Scenes.fade(player, true, MANOR_FADE_CYCLES, alpha);
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.minimap, () => {
+      if (!aborted) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.move, () => {
+      if (aborted) return;
+      if (!gone()) { arrive(); return; }
+      aborted = true;
+      settle();
+      Scenes.closeFade(player);
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.fadeIn, () => {
+      if (aborted) return;
+      settle();
+      Scenes.fade(player, false, MANOR_FADE_CYCLES, alpha);
+    });
+  }
+
+  /** At startup, as the monster data is loaded after the plugins register. */
+  function setVyrewatchCombat() {
+    for (const [id] of MANOR_VYREWATCH) {
+      const definition = api.core.NpcDefinition.forId(id);
+      Object.assign(definition, VYREWATCH_COMBAT, { stats: [...VYREWATCH_LEVELS, ...definition.getStats().slice(VYREWATCH_LEVELS.length)] });
     }
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
-    startTranscript(api, player, NpcIdentifiers.VELIAF_HURTZ, PAGE, "the-truth-hurtz-upon-entering-crombwick-manor");
-    return area;
   }
 
-  function spawnSlepeManorStoryActors(player, area) {
-    if (area.storyActors.length) return;
-    const ivan = api.spawnNpc({ id: NpcIdentifiers.IVAN_STROM_4, x: 3722, y: 3358, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-    const veliaf = api.spawnNpc({ id: NpcIdentifiers.VELIAF_HURTZ_2, x: 3720, y: 3359, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-    for (const actor of [ivan, veliaf]) {
-      if (!actor) continue;
-      actor.setScriptedMovement?.(true);
-      area.storyActors.push(actor);
-      area.enter(actor);
+  /** Out of the copy to the tunnel under the trapdoor. */
+  function leaveManor(player) {
+    Scenes.end(player, false);
+    player.moveTo(new Location(...MANOR_EXIT));
+  }
+
+  function openManorScene(player) {
+    const story = slepeStory(player);
+    const cleared = story.manorEnemiesDefeated === true;
+    const scene = Scenes.open(player, MANOR_SCENE_NAME, MANOR_BOUNDS, {
+      multi: true,
+      canTeleport: () => null,
+      npcAggression: () => null,
+      musicTrack: cleared ? MANOR_CLEARED_TRACK : MANOR_FIGHT_TRACK,
+    }, { instance: { sourceChunk: MANOR_SOURCE_CHUNK, size: 13 }, at: MANOR_ENTRY, exit: MANOR_EXIT });
+    const fight = { scene, foes: new Set(), allies: [], trapdoor: null };
+    manorFights.set(player, fight);
+    removeSlepeIvan(player);
+    for (const [id, x, y, face] of MANOR_CORPSES) Scenes.loc(scene, { id, x, y, z: 0, face });
+    placeManorTrapdoor(fight, cleared ? MANOR_TRAPDOOR_OPEN : MANOR_TRAPDOOR_ESCAPE);
+    for (const ally of MANOR_ALLIES) {
+      const [x, y] = cleared ? ally.steps.at(-1) : ally.at;
+      fight.allies.push(Scenes.actor(scene, cleared ? ally.done : ally.combat, [x, y, 0], null));
     }
+    if (cleared) return;
+    for (const [id, x, y] of MANOR_VYREWATCH) {
+      const npc = Scenes.actor(scene, id, [x, y, 0], null);
+      if (!npc) continue;
+      fight.foes.add(npc);
+    }
+    // An attack on the tick the player lands is dropped, as they are still being placed.
+    Scenes.later(scene, 1, () => {
+      MANOR_ALLIES.forEach((ally, index) => {
+        for (const [x, y] of ally.walk) Scenes.walk(fight.allies[index], [x, y, 0]);
+      });
+      for (const npc of fight.foes) {
+        if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
+        else npc.getCombat?.().attack?.(player);
+      }
+    });
+    Scenes.later(scene, MANOR_HUNTER.attackTick, () => {
+      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) npc.getCombat?.().attack?.(player);
+    });
+    if (!story.manorEntered) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
+      syncSlepeNativeStage(player);
+    }
+    Scenes.later(scene, MANOR_ENTRY_LINE_TICKS, () =>
+      startTranscript(api, player, NpcIdentifiers.VELIAF_HURTZ, PAGE, "the-truth-hurtz-upon-entering-crombwick-manor"));
   }
 
-  function processSlepeManor({ player }) {
-    if (!player || stage(player) !== STAGE.SLEPE) return;
-    if (inCrombwickManor(player)) startSlepeManor(player);
+  /** The trapdoor on its tile: the escape one while Vyrewatch stand, the open one from the clear. */
+  function placeManorTrapdoor(fight, id) {
+    if (fight.trapdoor) {
+      api.core.ObjectManager.deregister(fight.trapdoor, true);
+      fight.scene.locs.splice(fight.scene.locs.indexOf(fight.trapdoor), 1);
+    }
+    const [x, y, z] = MANOR_TRAPDOOR_TILE;
+    fight.trapdoor = Scenes.loc(fight.scene, { id, x, y, z, face: 0 });
   }
 
-  function cleanupSlepeManor({ player }) {
-    const area = player && slepeManors.get(player);
-    if (!area) return;
-    for (const npc of [...area.enemies, ...area.storyActors]) if (npc) api.removeNpc(npc);
-    area.leave(player, true);
-    slepeManors.delete(player);
+  /** Last Vyrewatch down (1589): 24, the open trapdoor and track 557; the allies step to their places and change form. */
+  function finishManorFight(player, fight) {
+    const { scene } = fight;
+    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), manorEnemiesDefeated: true });
+    syncSlepeNativeStage(player);
+    scene.rules.musicTrack = MANOR_CLEARED_TRACK;
+    placeManorTrapdoor(fight, MANOR_TRAPDOOR_OPEN);
+    for (const step of [0, 1]) {
+      Scenes.later(scene, step + 1, () => MANOR_ALLIES.forEach((ally, index) => {
+        const [x, y] = ally.steps[step];
+        fight.allies[index]?.moveTo(Scenes.tileFor(scene, [x, y, 0]));
+      }));
+    }
+    Scenes.later(scene, MANOR_ALLIES_TRANSFORM_TICKS, () => MANOR_ALLIES.forEach((ally, index) => {
+      const [x, y] = ally.steps.at(-1);
+      if (fight.allies[index]) Scenes.removeActor(scene, fight.allies[index]);
+      fight.allies[index] = Scenes.actor(scene, ally.done, [x, y, 0], null);
+    }));
   }
 
-  function handleSlepeManorDeath(event) {
+  function handleManorDeath(event) {
     const npc = event?.npc;
-    const area = npc?.getArea?.();
-    const encounter = area instanceof SlepeManorArea ? area : null;
-    if (!encounter || encounter.finished || !encounter.enemies.includes(npc) || event?.killer !== encounter.player) return;
-    if (encounter.enemies.some(enemy => enemy !== npc && enemy.getHitpoints?.() > 0)) return;
-    const player = encounter.player;
-    encounter.finished = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), manorEnemiesDefeated: true });
-    spawnSlepeManorStoryActors(player, encounter);
-    player.sendMessage("The manor is clear. Speak to Veliaf.");
+    const owner = npc?.__questSceneOwner;
+    const fight = owner && manorFightOf(owner);
+    if (!fight || !fight.foes.delete(npc) || fight.foes.size > 0) return;
+    finishManorFight(owner, fight);
+  }
+
+  /** The "Ivan departs." box (1637-1641): the screen fades, 26 and Ivan gone on the third tick, the fade back in with the box's continue. */
+  function ivanDeparts(player, event) {
+    event.box = { statement: true, holdTicks: IVAN_DEPARTS_TICKS.fadeIn };
+    Scenes.fade(player, true, MANOR_FADE_CYCLES, MANOR_LADDER_FADE_ALPHA);
+    Scenes.later(player, IVAN_DEPARTS_TICKS.minimap, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+    Scenes.later(player, IVAN_DEPARTS_TICKS.depart, () => {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), manorComplete: true });
+      syncSlepeNativeStage(player);
+      const fight = manorFightOf(player);
+      if (fight?.allies[0]) Scenes.removeActor(fight.scene, fight.allies[0]);
+    });
+    Scenes.later(player, IVAN_DEPARTS_TICKS.fadeIn, () => {
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      Scenes.fade(player, false, MANOR_FADE_CYCLES, MANOR_LADDER_FADE_ALPHA);
+    });
+  }
+
+  /** A scene that ends (a teleport, a death, a logout): its fight state goes. */
+  function handleSceneEnd(player, scene) {
+    if (scene?.name !== MANOR_SCENE_NAME) return;
+    manorFights.delete(player);
+    Scenes.closeFade(player);
   }
 
   function handleSlepeJournalCondition({ player, stepId }) {
@@ -3324,6 +3577,11 @@ module.exports = function registerTheBloodMoonRises(api) {
     return z === 0 && x >= 3434 && x <= 3450 && y >= 9880 && y <= 9910;
   }
 
+  function nearPaterdomusTemple(player) {
+    const { x, y } = paterdomusLocation(player) ?? {};
+    return x >= 3396 && x <= 3432 && y >= 3470 && y <= 3510;
+  }
+
   function inPaterdomusTemple(player, plane) {
     const { x, y, z } = paterdomusLocation(player) ?? {};
     return z === plane && x >= 3408 && x <= 3419 && y >= 3483 && y <= 3494;
@@ -3346,20 +3604,25 @@ module.exports = function registerTheBloodMoonRises(api) {
   // Quest Helper's varbit map runs 16-44 through the Slepe and Paterdomus
   // chapters; the castle refinery owns 48-64 after "Lead the way". Mirror those
   // cache stages as the story flags change so NPC/object morphs see real progress.
+  // rsprox 239/04288: 18 as Ivan asks where to start, 20 after Roy, 22 entering the manor, 24 with it cleared, 26 as Ivan departs,
+  // 28 with the journal in hand, 30 once read, 32 when the monks are to be cleared out and 34 as that fight begins.
+  // 36 with the monks dead, 38 as the search for the writings starts, 40 with the six books placed, 42 with the writings in
+  // hand, 44 once read and 46 back in the mausoleum before choosing how to reach the tomb.
   function derivedSlepeNativeStage(story) {
-    if (story.tombRouteStarted) return 44;
-    if (story.writingsRead) return 42;
-    if (story.writingsGiven) return 40;
-    if (story.booksPlaced) return 38;
-    if (story.monksCleared) return 36;
+    if (story.returnedToMausoleum || story.tombRouteStarted) return 46;
+    if (story.writingsRead) return 44;
+    if (story.writingsGiven) return 42;
+    if (story.booksPlaced) return 40;
+    if (story.monksCleared) return story.upstairsTalked ? 38 : 36;
     if (story.monksRequested) return story.monksBattleStarted ? 34 : 32;
     if (story.upstairsTalked) return 30;
-    if (story.journalRead) return 28;
-    if (story.journalGiven) return 26;
-    if (story.manorComplete) return 24;
-    if (story.manorEnemiesDefeated) return 22;
-    if (story.manorEntered) return 20;
-    if (story.royClue) return 18;
+    if (story.journalRead) return 30;
+    if (story.journalGiven) return 28;
+    if (story.manorComplete) return 26;
+    if (story.manorEnemiesDefeated) return 24;
+    if (story.manorEntered) return 22;
+    if (story.royClue) return 20;
+    if (story.ivanMet || story.ivanFollowing) return 18;
     return 16;
   }
 
@@ -3469,8 +3732,16 @@ module.exports = function registerTheBloodMoonRises(api) {
       spawnPaterdomusIvan(player, { x: 3441, y: 9897, z: 0 });
       return;
     }
+    if (story.monksRequested && !story.monksBattleStarted && (inPaterdomusCellar(player) || nearPaterdomusTemple(player))) {
+      const following = paterdomusIvans.get(player);
+      const at = player.getLocation();
+      const npc = following?.npc && following.npc.isRegistered?.() !== false ? following.npc
+        : spawnPaterdomusIvan(player, { x: at.getX() - 1, y: at.getY(), z: at.getZ() });
+      if (npc) { showIvanFollowing(player, npc); followPlayer(npc, player); }
+      return;
+    }
     const current = paterdomusIvans.get(player);
-    if (current?.npc) api.removeNpc(current.npc);
+    if (current?.npc) { showIvanFollowing(player, null); api.removeNpc(current.npc); }
     paterdomusIvans.delete(player);
   }
 
@@ -3789,7 +4060,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     const inFinalEncounter = currentStage === STAGE.FINAL && drakanArea != null && player.getArea?.() === drakanArea;
     const inFinalStaging = currentStage === STAGE.FINAL && player.getAttribute(FINAL_PORTAL_USED_ATTRIBUTE) === true &&
       z === 0 && x >= 2500 && x <= 2516 && y >= 7378 && y <= 7390;
-    request.inside = Boolean(inCastle || inBloodHunt || inFinalStaging || inFinalEncounter);
+    // Other plugins may already have said the player is inside (the Maggot King's lair): never take that back.
+    request.inside = request.inside === true || Boolean(inCastle || inBloodHunt || inFinalStaging || inFinalEncounter);
   }
   function isAtSinsMedallionHideout(event) {
     const location = event?.location ?? event?.npc?.getLocation?.();
@@ -3910,7 +4182,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const name = String(event?.definition?.getName?.() ?? "").toLowerCase();
     const objectId = event?.definition?.id ?? event?.objectId;
     const atShrine = [[3168, 7707], [3168, 7713]].some(([sx, sy]) => x === sx && y === sy && z === 0);
-    if (!player || stage(player) !== STAGE.SLEPE || !slepeStory(player).refineryComplete ||
+    if (!player || stage(player) < STAGE.SLEPE || !slepeStory(player).refineryComplete ||
       !atShrine || (objectId !== 61225 && objectId !== 61226 && name !== "shrine") ||
       String(event?.option ?? "").toLowerCase() !== "pray-to") return false;
     event.handled = true;
@@ -3945,14 +4217,13 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (stage(player) < STAGE.CASTLE || stage(player) > STAGE.ESCAPE) return false;
     const x = location?.getX?.(), y = location?.getY?.(), z = location?.getZ?.();
     const transition = CASTLE_DOOR_TRANSITIONS.find((entry) =>
-      entry.id === request.objectId && entry.x === x && entry.y === y && (entry.z ?? 0) === z &&
-      (entry.action === "Climb-up" || entry.action === "Climb-down"));
+      entry.id === request.objectId && entry.x === x && entry.y === y && entry.z === z && entry.action !== "Enter");
     if (!transition || Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== transition.from) return false;
     const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
     // A prior generic climb can leave a saved ground-lobby player marked as
     // floor 2. The exact ground stair plus room and physical plane identify
     // this recoverable mismatch; the normal paired climb restores floor 2.
-    const recoveredGroundFloor = transition.id === CASTLE_DOOR_IDS.STAIRS_UP && z === 0 &&
+    const recoveredGroundFloor = transition.from === CASTLE_ROOM.LOBBY && transition.toFloor === 2 && z === 0 &&
       player.getLocation?.()?.getZ?.() === 0 && currentFloor === 2;
     if (currentFloor !== transition.fromFloor && !recoveredGroundFloor) return false;
     request.handled = true;
@@ -3961,11 +4232,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       syncCastleRoom(player);
     }
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
     syncCastleRoom(player, transition.facing);
     api.emitCustomEvent(transition.action === "Climb-up" ? "ladders:climbUp" : "ladders:climbDown", {
       player,
-      destination: new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0),
+      destination: new Location(...transition.landing),
     });
     syncCastleActors(player);
     return true;
@@ -4009,7 +4280,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       ? castleEmblemVarbitValue(story.vanesculaStudyEmblemId ?? ItemIdentifiers.DRAKAN_EMBLEM) : 0);
     if (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 72) {
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_RECEPTACLE_VARBIT,
-        story.thirdEmblemClaimed ? 0 : 3);
+        story.thirdEmblemClaimed && thirdEmblemKept(player, story) ? 0 : 3);
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_FOUND_VARBIT, story.thirdEmblemClaimed ? 1 : 0);
     }
     if (Number.isInteger(facing)) player.setAttribute(CASTLE_FACING_ATTRIBUTE, facing);
@@ -4018,6 +4289,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.getPacketSender().sendVarbit(CASTLE_LAST_FACING_VARBIT, lastFacing);
     }
     syncCastleExplosiveBarrel(player);
+    if (room === CASTLE_ROOM.KITCHEN) syncCastleSyringeBarrel(player);
     syncCastleLabNotes(player);
     syncCastlePoemScroll(player);
     syncCastleDiningJerky(player);
@@ -4029,7 +4301,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!player || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.DINING ||
       (Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR) !== CASTLE_GROUND_FLOOR ||
-      hasItem(player, CASTLE_POEM_SCROLL)) return;
+      hasItem(player, CASTLE_POEM_SCROLL) || clocksSolved(clockState(player))) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const { x, y, z } = CASTLE_POEM_SCROLL_TILE;
@@ -4070,7 +4342,7 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncCastleRoomOnLogin({ player }) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
-    repairLegacyCastleLanding(player);
+    repairCastleRoom(player);
     reconcileCastleLobbyFloor(player);
     syncCastleRoom(player);
     player.getPacketSender().sendVarbit(CASTLE_OUTER_LIBRARY_PORTAL_VARBIT,
@@ -4087,7 +4359,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     syncCastleActors(player);
     const bookPuzzle = bookPuzzleState(player);
     if (stage(player) === STAGE.CASTLE && Array.isArray(bookPuzzle.positions)) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false, selected: null });
+      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false });
       writeBookPuzzlePositions(player, bookPuzzle.positions);
     }
     if (stage(player) === STAGE.CASTLE) {
@@ -4095,6 +4367,7 @@ module.exports = function registerTheBloodMoonRises(api) {
         castleStory(player).bookPuzzleComplete || bookPuzzle.solved ? 2 : bookPuzzle.prepared ? 1 : 0);
     }
     syncCastleKeyVarbits(player);
+    syncCastleClocks(player);
     syncCastleBookKey(player);
     syncCastleGibbousKey(player);
     syncCastleSyringeBarrel(player);
@@ -4127,115 +4400,46 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== floor) syncCastleRoom(player);
   }
 
-  function repairLegacyCastleLanding(player) {
-    if (!player || stage(player) !== STAGE.CASTLE) return;
+  const CASTLE_DOOR_FRONTS = new Map(CASTLE_DOOR_TRANSITIONS.map((door) => [door.front.join(), door]));
+
+  /** The rooms a player can walk to a door of from where they stand, nearest first. */
+  function castleRoomsAround(location) {
+    const { RegionManager } = api.core;
+    const z = location.getZ(), tiles = [[location.getX(), location.getY()]], seen = new Set([tiles[0].join()]), rooms = [];
+    // No room of the castle has more tiles than this.
+    for (let next = 0; next < tiles.length && next < 1500; next++) {
+      const [x, y] = tiles[next];
+      // At login the map around the player may not be read yet, and an unread map lets nobody through.
+      RegionManager.loadMapFiles(x, y);
+      const door = CASTLE_DOOR_FRONTS.get(`${x},${y},${z}`);
+      if (door) rooms.push({ room: door.from, floor: door.fromFloor });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${x + dx},${y + dy}`;
+        if (seen.has(key) || !RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null)) continue;
+        seen.add(key);
+        tiles.push([x + dx, y + dy]);
+      }
+    }
+    return rooms;
+  }
+
+  /**
+   * Older builds left players inside a wall, or in a room under another room's name, where no door answers. Someone who
+   * can walk to a door is in that door's room; anyone else is put in front of a door of the room they were in.
+   */
+  function repairCastleRoom(player) {
     const location = player.getLocation?.();
-    const prisonStory = castleStory(player);
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LABORATORY &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 && location?.getZ?.() === 0 &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location.getX() >= 2488 && location.getX() <= 2510 &&
-      location.getY() >= 7363 && location.getY() <= 7387) {
-      // The first Solid-key landing placed players west of an uncrossable cache wall.
-      player.moveTo(new Location(2514, 7382, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() >= 2565 && location.getX() <= 2575 &&
-      location.getY() >= 7395 && location.getY() <= 7398 && location.getZ() === 0) {
-      // The freeing cutscene leaves the player physically inside the cell map chunk.
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.STOCKPILE_STORAGE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getX?.() === 2531 && location.getY() === 7385 && location.getZ() === 0) {
-      // Earlier builds left the stockpile click route in a disconnected corner of the room.
-      player.moveTo(new Location(2534, 7378, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.UPPER_SOUTH_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getZ?.() === 0 && location.getX() >= 2434 && location.getX() <= 2443 &&
-      location.getY() >= 7372 && location.getY() <= 7382) {
-      // The captured Throne door arrives in Above Study (room 19), not Upper South Hall (room 18).
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.ABOVE_STUDY);
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VENATOR_PUZZLE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 &&
-      location?.getX?.() === 2516 && [7363, 7367].includes(location.getY()) && location.getZ() === 0) {
-      // Earlier builds landed at the door or left saved players on the wrong clipped approach tile.
-      player.moveTo(new Location(2516, 7368, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() === 2567 && location.getY() === 7394 && location.getZ() === 0) {
-      // The old prison exit left saved players in the isolated cell map chunk.
-      player.moveTo(new Location(2570, 7368, 0));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_PRISON &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      !prisonStory.gibbousKeyClaimed && !hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey) &&
-      location?.getZ?.() === 0 && location.getY() === 7394 && location.getX() >= 2565 && location.getX() <= 2575) {
-      // The freeing cutscene leaves the player north of the cell wall, beside the bench key.
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.RANIS_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() >= 2487 && location.getX() <= 2488 && location.getY() === 7405 && location.getZ() === 0) {
-      // The earlier hallway landing put saved players behind a clipped wall.
-      player.moveTo(new Location(2482, 7403, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_CHAPEL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 1 &&
-      location?.getX?.() === 2384 && location.getY() === 7403 && location.getZ() === 0) {
-      // The earlier spiral-stair landing was outside the walkable route to the chapel doors.
-      player.moveTo(new Location(2386, 7405, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2451 && location.getY() === 7403 && location.getZ() === 0) {
-      // The captured upper-hall door lands on the east side of the room at2452,7404.
-      player.moveTo(new Location(2452, 7404, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2471 && location.getY() === 7371 && location.getZ() === 0) {
-      // The recorded emblem passage arrives beside the study crate at2474,7371.
-      player.moveTo(new Location(2474, 7371, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2314 && location.getY() === 7359 && location.getZ() === 1) {
-      // The recording places the upper-lobby arrival two tiles farther north.
-      player.moveTo(new Location(2314, 7361, 1));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.EXPLOSIVE_ROOM &&
-      location?.getX?.() === 2434 && location.getY() === 7386 && location.getZ() === 0) {
-      // RSProx's current OSRS recording shows the usable explosive-room arrival at 2437,7386.
-      player.moveTo(new Location(2437, 7386, 0));
-      return;
-    }
-    if (!location || location.getX() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.x ||
-      location.getY() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.y || location.getZ() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.z) return;
-    // Older builds used a nearby NPC/cutscene marker as the player's arrival.
-    // Move only that exact stuck save to the actual Vampyrium lobby; quest flags
-    // and inventory are left untouched.
-    player.moveTo(new Location(CASTLE_VAMPYRIUM_ARRIVAL.x, CASTLE_VAMPYRIUM_ARRIVAL.y,
-      CASTLE_VAMPYRIUM_ARRIVAL.z));
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+    if (!location || location.getX() < 2300 || location.getX() > 2600 || location.getY() < 7355 || location.getY() > 7430) return;
+    const room = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const floor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    const around = castleRoomsAround(location);
+    if (around.some((found) => found.room === room && found.floor === floor)) return;
+    const door = around[0] ? null : CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room && entry.fromFloor === floor) ??
+      CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room);
+    if (door) player.moveTo(new Location(...door.front));
+    else if (!around[0]) return;
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, around[0]?.room ?? door.from);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, around[0]?.floor ?? door.fromFloor);
   }
 
   function castleStory(player) {
@@ -4246,7 +4450,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
 
   function bookPuzzleState(player) {
-    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, selected: null, solved: false };
+    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, solved: false };
   }
 
   function writeBookPuzzlePositions(player, positions) {
@@ -4265,9 +4469,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       // below is only used when this server has no valid initial cache values.
       state.positions = validCacheOrder ? cached : [4, 1, 7, 2, 8, 3, 5, 6];
     }
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true, selected: null });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true });
     writeBookPuzzlePositions(player, state.positions);
     player.getPacketSender().sendInterface(CASTLE_BOOKCASE_INTERFACE);
+    player.getPacketSender().sendInterfaceFlagsRange(CASTLE_BOOKS_UID, 0, CASTLE_BOOK_VARBITS.length - 1,
+      CASTLE_BOOKS_DRAG_FLAGS, 1);
   }
 
   function startCastleBookPuzzlePrompt(player) {
@@ -4280,31 +4486,27 @@ module.exports = function registerTheBloodMoonRises(api) {
     const player = event?.player;
     const packet = event?.packet;
     const state = bookPuzzleState(player);
-    if (!player || !packet || packet.type !== "widget_action" || packet.groupId !== CASTLE_BOOKCASE_INTERFACE ||
+    if (!player || !packet || packet.type !== "widget_drag" || packet.sourceWidgetId !== CASTLE_BOOKS_UID ||
       stage(player) !== STAGE.CASTLE || !state.open || state.solved || !Array.isArray(state.positions)) return;
-    const slot = Number.isInteger(packet.slot) && packet.slot >= 0 && packet.slot < 8
-      ? packet.slot : packet.childId;
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 8) return;
     event.handled = true;
-    if (state.selected === null) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: slot });
-      return;
-    }
-    if (state.selected === slot) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: null });
-      return;
-    }
+    const { sourceSlot: from, targetSlot: to } = packet;
+    if (packet.targetWidgetId !== CASTLE_BOOKS_UID || from === to ||
+      ![from, to].every(slot => Number.isInteger(slot) && slot >= 0 && slot < state.positions.length)) return;
+    // A book dropped on another swaps places with it (rsprox 4288, ticks 11343-11386).
     const positions = [...state.positions];
-    [positions[state.selected], positions[slot]] = [positions[slot], positions[state.selected]];
+    [positions[from], positions[to]] = [positions[to], positions[from]];
     const solved = positions.every((value, index) => value === index + 1);
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { open: !solved, positions, selected: null, solved });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: !solved, positions, solved });
     writeBookPuzzlePositions(player, positions);
     if (solved) {
       const story = castleStory(player);
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, bookPuzzleComplete: true });
       player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 2);
       player.getPacketSender().sendInterfaceRemoval();
-      player.sendMessage("You arrange the Vampyric Houses alphabetically. A secret passage opens to the south.");
+      // rsprox 4288, tick 11386: the click, and the book of the houses is gone.
+      player.getPacketSender().sendSound(2419, 1, 0);
+      player.getInventory().deleteNumber(CASTLE_BOOK_ITEMS.vampyre, player.getInventory().getAmount(CASTLE_BOOK_ITEMS.vampyre));
+      player.sendMessage("You hear a click and a nearby bookcase moves to reveal a hidden passage.");
       syncCastleBookKey(player);
     }
   }
@@ -4336,7 +4538,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!story.prisonersFound || hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey)) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
-    const tile = new Location(2573, 7394, 0);
+    const tile = new Location(2573, 7395, 0); // the bench (rsprox 4288 tick 6581)
     if (!manager.getGroundItem?.(player.getUsername?.(), CASTLE_BOOK_ITEMS.gibbousMoonKey, tile,
       player.getPrivateArea?.() ?? null)) {
       manager.registerLocation(player, new Item(CASTLE_BOOK_ITEMS.gibbousMoonKey, 1), tile);
@@ -4381,8 +4583,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   function syncCastleSyringeBarrel(player) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
     const story = castleStory(player);
-    if (!story.defeated.includes("kitchen-sanguidae") || story.syringeBarrelClaimed ||
-      hasItem(player, CASTLE_KEY_ITEMS.barrel)) return;
+    if (!story.defeated.includes("kitchen-sanguidae") || castleKeyItemSpent(player, "barrel")) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const tile = new Location(2315, 7418, 0);
@@ -4442,7 +4643,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       return;
     }
     const gibbous = castleStory(player).gibbous;
-    if (!gibbous.lockboxOpened && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
+    if (!gibbous.firstGemPlaced && !ownsAny(player, ItemIdentifiers.FANCY_GEM) && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
       "The lockbox opens. Inside, you find a fancy gem.")) {
       player.getInventory().deleteNumber(ItemIdentifiers.LOCKBOX, 1);
       updateGibbousStory(player, { lockboxOpened: true });
@@ -4503,7 +4704,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     if (room === CASTLE_ROOM.ORNATE_KNIFE && isObject(61751) && x === 2454 && y === 7372 && option === "search") {
       event.handled = true;
-      if (gibbous.knifeClaimed || hasItem(player, ItemIdentifiers.ORNATE_KNIFE)) {
+      if (gibbous.caseItems?.includes("knife") || ownsAny(player, ItemIdentifiers.ORNATE_KNIFE)) {
         player.sendMessage("You search the crate, but find nothing of interest.");
         return;
       }
@@ -4526,7 +4727,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61734) && x === 2526 && y === 7371 && option === "search") {
       event.handled = true;
       if (!gibbous.fireplaceLit) { player.sendMessage("The chest is frozen shut. Light the fireplace first."); return; }
-      if (gibbous.lockboxClaimed || hasItem(player, ItemIdentifiers.LOCKBOX)) return;
+      if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.LOCKBOX, ItemIdentifiers.FANCY_GEM)) return;
       if (castleKeyGive(player, ItemIdentifiers.LOCKBOX, "You open the chest and find a small lockbox. You take it.")) {
         updateGibbousStory(player, { lockboxClaimed: true });
       }
@@ -4546,7 +4747,7 @@ module.exports = function registerTheBloodMoonRises(api) {
         player.sendMessage("You inspect the mounted venator head and find the number 426 engraved beneath it.");
         return;
       }
-      if (gibbous.hourglassClaimed || hasItem(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
+      if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
       if (castleKeyGive(player, ItemIdentifiers.ORNATE_HOURGLASS, "You search the mounted head and take an ornate hourglass.")) {
         updateGibbousStory(player, { hourglassClaimed: true });
       }
@@ -4607,7 +4808,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     if (id === ItemIdentifiers.MYSTERIOUS_BOOK && option === "open") {
       event.handled = true;
-      if (story.gibbous.bookRead || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
       if (castleKeyGive(player, ItemIdentifiers.FANCY_GEM_2, "You open the book and find a fancy gem hidden inside.")) {
         player.getInventory().deleteNumber(ItemIdentifiers.MYSTERIOUS_BOOK, 1);
         updateGibbousStory(player, { bookRead: true });
@@ -4697,6 +4898,33 @@ module.exports = function registerTheBloodMoonRises(api) {
     });
   }
 
+  /**
+   * The kitchen's puzzle items can be found again while they are still needed: each one's destroy text says "You might be
+   * able to find another within Castle Drakan." (Wiki). What an item was made into counts as having it.
+   */
+  function castleKeyItemSpent(player, name) {
+    const key = castleStory(player).newMoon ?? {};
+    const made = (...names) => ownsAny(player, ...names.map(entry => CASTLE_KEY_ITEMS[entry]));
+    const syringe = () => Boolean(key.kitchenChestUnlocked) || made("emptySyringe", "fullSyringe");
+    switch (name) {
+      case "plug": return Boolean(key.larderSinkPlugged) || made("plug");
+      case "pipe": return Boolean(key.corpseOpened) || made("pipe", "knife");
+      case "knife": return Boolean(key.corpseOpened) || made("knife");
+      case "tongs": return syringe() || made("tongs", "needle");
+      case "needle": case "barrel": case "plunger": return syringe() || made(name);
+      case "stomach": return Boolean(key.kitchenChestUnlocked) || made("stomach", "fullSyringe");
+      case "leftCrest": case "rightCrest": return Boolean(key.fullCrestInFireplace) || made(name, "fullCrest");
+      default: return true;
+    }
+  }
+
+  /** The third emblem is in the player's hands or bank, or in one of the castle's receptacles. */
+  function thirdEmblemKept(player, story = castleStory(player)) {
+    return ownsAny(player, ItemIdentifiers.DRAKAN_EMBLEM_3) || ["vanesculaEmblem", "ranisParlourEmblem", "ranisHallwayEmblem",
+      "northChapelHallwayEmblem", "galleryHallwayEmblem", "vanesculaStudyEmblem"].some(place =>
+      story[`${place}Placed`] && story[`${place}Id`] === ItemIdentifiers.DRAKAN_EMBLEM_3);
+  }
+
   function updateCastleKeyStory(player, changes) {
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, newMoon: { ...(story.newMoon ?? {}), ...changes } });
@@ -4737,6 +4965,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.sendMessage("The other Sanguidae are still defending the syringe barrel.");
       return;
     }
+    if (event.casting) return;
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, syringeBarrelClaimed: true });
     player.sendMessage("You take the syringe barrel left by the kitchen aranei.");
   }
@@ -4828,11 +5057,11 @@ module.exports = function registerTheBloodMoonRises(api) {
 
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2315 && y === 7408 && option === "search") {
       event.handled = true;
-      if (!story.syringeBarrelClaimed || !hasItem(player, CASTLE_KEY_ITEMS.barrel)) {
+      if (!story.syringeBarrelClaimed) {
         player.sendMessage("The kitchen insects are still guarding the tools; take the syringe barrel first.");
         return;
       }
-      if (key.stomachClaimed) { player.sendMessage("The venator stomach crate is empty."); return; }
+      if (key.stomachClaimed && castleKeyItemSpent(player, "stomach")) { player.sendMessage("The venator stomach crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.stomach, "You search the south-eastern crate and take the venator stomach.")) {
         updateCastleKeyStory(player, { stomachClaimed: true });
       }
@@ -4840,9 +5069,9 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && option === "inspect") {
       event.handled = true;
-      if (key.sinkPlugClaimed) { player.sendMessage("You have already removed the sink plug."); return; }
+      if (key.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) { player.sendMessage("You have already removed the sink plug."); return; }
       confirmCastleKeyAction(player, "Remove the plug from the sink?", () => {
-        if (castleStory(player).newMoon?.sinkPlugClaimed) return;
+        if (castleStory(player).newMoon?.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.plug, "You remove the plug from the kitchen sink.")) {
           updateCastleKeyStory(player, { sinkPlugClaimed: true });
         }
@@ -4852,9 +5081,9 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (CASTLE_KEY_OBJECTS.larderSink.has(id) && x === 2356 && y === 7400 && option === "inspect") {
       event.handled = true;
       if (key.larderSinkCollapsed) {
-        if (key.pipeClaimed) { player.sendMessage("You already took the broken pipe."); return; }
+        if (key.pipeClaimed && castleKeyItemSpent(player, "pipe")) { player.sendMessage("You already took the broken pipe."); return; }
         confirmCastleKeyAction(player, "Take the pipe?", () => {
-          if (castleStory(player).newMoon?.pipeClaimed) return;
+          if (castleStory(player).newMoon?.pipeClaimed && castleKeyItemSpent(player, "pipe")) return;
           if (castleKeyGive(player, CASTLE_KEY_ITEMS.pipe,
             "You take a long broken pipe from behind the damaged sink.")) {
             updateCastleKeyStory(player, { pipeClaimed: true });
@@ -4889,7 +5118,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2358 && y === 7397 && option === "search") {
       event.handled = true;
       if (!key.larderSinkCollapsed) { player.sendMessage("The crate is wedged behind the intact sink."); return; }
-      if (key.plungerClaimed) { player.sendMessage("The crate is empty."); return; }
+      if (key.plungerClaimed && castleKeyItemSpent(player, "plunger")) { player.sendMessage("The crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.plunger, "You search the larder crate and take a syringe plunger.")) {
         updateCastleKeyStory(player, { plungerClaimed: true });
       }
@@ -4899,7 +5128,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       ["inspect", "search"].includes(option)) {
       event.handled = true;
       if (!key.corpseOpened) { player.sendMessage("The venator corpse is still closed."); return; }
-      if (key.tongsClaimed) { player.sendMessage("You have already taken the tongs."); return; }
+      if (key.tongsClaimed && castleKeyItemSpent(player, "tongs")) { player.sendMessage("You have already taken the tongs."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.")) {
         updateCastleKeyStory(player, { tongsClaimed: true });
       }
@@ -4908,9 +5137,9 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (CASTLE_KEY_OBJECTS.kitchenChest.has(id) && x === 2308 && y === 7415 && option === "search") {
       event.handled = true;
       if (!key.kitchenChestUnlocked) { player.sendMessage("The kitchen chest is locked."); return; }
-      if (key.leftCrestClaimed) { player.sendMessage("The chest is empty."); return; }
+      if (key.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) { player.sendMessage("The chest is empty."); return; }
       confirmCastleKeyAction(player, "Search the unlocked chest?", () => {
-        if (castleStory(player).newMoon?.leftCrestClaimed) return;
+        if (castleStory(player).newMoon?.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.leftCrest, "You open the chest and take the left crest half.")) {
           updateCastleKeyStory(player, { leftCrestClaimed: true });
         }
@@ -4924,7 +5153,7 @@ module.exports = function registerTheBloodMoonRises(api) {
         player.sendMessage("The chest remains locked until the statues mirror their weapons.");
         return;
       }
-      if (key.rightCrestClaimed || hasItem(player, CASTLE_KEY_ITEMS.rightCrest)) { player.sendMessage("You already have the right crest half."); return; }
+      if (castleKeyItemSpent(player, "rightCrest")) { player.sendMessage("You already have the right crest half."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.rightCrest, "You search the armoury chest and find the right crest half.")) {
         updateCastleKeyStory(player, { rightCrestClaimed: true });
       }
@@ -4997,7 +5226,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       if (!key.larderSinkCollapsed || !key.pipeClaimed || !inv.contains(CASTLE_KEY_ITEMS.pipe)) {
         player.sendMessage("You need the broken pipe from the collapsed larder sink."); return;
       }
-      if (key.knifeClaimed) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
+      if (key.knifeClaimed && castleKeyItemSpent(player, "knife")) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.knife, "You use the broken pipe to reach behind the cabinet and take a sharp knife.")) {
         inv.deleteNumber(CASTLE_KEY_ITEMS.pipe, 1);
         updateCastleKeyStory(player, { knifeClaimed: true });
@@ -5015,7 +5244,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && item === CASTLE_KEY_ITEMS.tongs) {
       event.handled = true;
       if (!key.corpseOpened || !key.tongsClaimed) { player.sendMessage("Open the venator corpse and take its tongs first."); return; }
-      if (key.needleClaimed) { player.sendMessage("You have already taken the syringe needle."); return; }
+      if (key.needleClaimed && castleKeyItemSpent(player, "needle")) { player.sendMessage("You have already taken the syringe needle."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.needle, "You use the tongs to retrieve a syringe needle from the sink.")) {
         updateCastleKeyStory(player, { needleClaimed: true });
       }
@@ -5050,17 +5279,33 @@ module.exports = function registerTheBloodMoonRises(api) {
       { id: CASTLE_KEY_LOC_IDS.statue4, x: 2569, y: 7380, item: CASTLE_KEY_ITEMS.mace, slot: 3, name: "mace" },
       { id: CASTLE_KEY_LOC_IDS.statue1, x: 2565, y: 7386, item: CASTLE_KEY_ITEMS.sword, slot: 0, name: "sword" },
     ];
-    const placement = statuePlacements.find(target => id === target.id && x === target.x && y === target.y && item === target.item);
+    // `definition` is the shape the player sees (an unarmed or an armed statue), so a statue is told by its own id.
+    const rackWeapons = [CASTLE_KEY_ITEMS.sword, CASTLE_KEY_ITEMS.spear, CASTLE_KEY_ITEMS.mace, CASTLE_KEY_ITEMS.axe];
+    if (CASTLE_KEY_LOC_IDS.armedStatues.includes(event?.definition?.id) && rackWeapons.includes(item)) {
+      event.handled = true;
+      player.sendMessage("That statue already has a weapon."); // rsprox 4288, tick 6094
+      return;
+    }
+    const placement = statuePlacements.find(target => castleEventHasObjectId(event, target.id) &&
+      x === target.x && y === target.y && item === target.item);
     if (!placement) return;
     event.handled = true;
     const puzzle = [...(key.weaponPuzzle ?? [false, false, false, false])];
-    if (puzzle[placement.slot]) { player.sendMessage("That statue already holds its weapon."); return; }
+    if (puzzle[placement.slot]) { player.sendMessage("That statue already has a weapon."); return; }
     if (!inv.contains(item)) return;
     inv.deleteNumber(item, 1);
     puzzle[placement.slot] = true;
     updateCastleKeyStory(player, { weaponPuzzle: puzzle });
-    player.sendMessage(`You place the ${placement.name} on the statue.`);
-    if (puzzle.every(Boolean)) player.sendMessage("The armoury statues align and the chest unlocks.");
+    // rsprox 4288, ticks 6104-6150. The last one also takes the weapons left over: a spear there.
+    const armed = puzzle.every(Boolean);
+    player.getPacketSender().sendSound(31, 1, 0);
+    if (armed) {
+      player.getPacketSender().sendSound(2419, 1, 10);
+      for (const id of rackWeapons) inv.deleteNumber(id, inv.getAmount(id));
+    }
+    player.sendMessage(armed
+      ? `You give the statue a ${placement.name} and hear a click come from the nearby chest as you do so.`
+      : `You give the statue a ${placement.name}.`);
   }
 
   function handleVanesculaEmblemReceptacle(event) {
@@ -5327,7 +5572,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.sendMessage("The Venator still guards the emblem.");
       return;
     }
-    if (story.thirdEmblemClaimed || hasItem(player, ItemIdentifiers.DRAKAN_EMBLEM_3)) {
+    if (thirdEmblemKept(player, story)) {
       player.sendMessage("You have already taken this emblem.");
       return;
     }
@@ -5364,10 +5609,10 @@ module.exports = function registerTheBloodMoonRises(api) {
       return;
     }
     event.handled = true;
-    player.moveTo(new Location(2487, 7421, 0));
+    player.moveTo(new Location(2483, 7412, 0)); // rsprox 4288 tick 4813
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.VENATOR_ROOM);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, 2);
-    syncCastleRoom(player, 4);
+    syncCastleRoom(player, 2);
     syncCastleActors(player);
   }
 
@@ -5466,7 +5711,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, prisonersFound: true });
       setCastleNativeStage(player, 76);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
+      player.moveTo(new Location(CASTLE_PRISON_TILE.x, CASTLE_PRISON_TILE.y, CASTLE_PRISON_TILE.z));
       syncCastleActors(player);
       syncCastleGibbousKey(player);
     }
@@ -5482,7 +5727,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const id = event?.definition?.id ?? event?.objectId;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) !== 74 ||
-      ![61584, 61585].includes(id) || x !== 2570 || y !== 7369 || z !== 0 ||
+      ![61584, 61585].includes(id) || ![2570, 2579].includes(x) || y !== 7369 || z !== 0 ||
       String(event?.option ?? "").toLowerCase() !== "enter") return;
     event.handled = true;
     if (!hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) {
@@ -5569,6 +5814,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (existing && existing.getHitpoints?.() > 0 &&
       (existing.getId?.() ?? existing.id) === id) return existing;
     if (existing) removeCastleActor(player, key);
+    if (CASTLE_VENATOR_IDS.includes(id)) Object.assign(api.core.NpcDefinition.forId(id), CASTLE_VENATOR_COMBAT);
     const npc = api.spawnNpc({ id, x: tile[0], y: tile[1], z: tile[2] ?? 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return null;
@@ -5607,11 +5853,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       // The captured quest uses the follower variant after the first
       // conversation. Keep him available through the prison stage so a relog
       // or an interrupted conversation cannot remove the supplies dialogue.
-      // He remains at the Gallery Hall anchor while the player explores the
-      // cellar; the paired Castle route lets them return and speak to him.
+      // He waits in the emblem gallery, by the chest that needs solving first
+      // (Quest Helper's CastleDrakan step, 2379,7367; the Wiki's quick guide).
       spawnCastleActor(player, "veliaf-gallery",
         story.talkedToVeliaf ? CASTLE_NPC.VELIAF_FOLLOWER : CASTLE_NPC.VELIAF_GALLERY,
-        [2326, 7397]);
+        VELIAF_GALLERY_TILE);
     } else {
       removeCastleActor(player, "veliaf-gallery");
     }
@@ -5778,13 +6024,17 @@ module.exports = function registerTheBloodMoonRises(api) {
     const y = tile?.y ?? tile?.getY?.();
     const z = tile?.z ?? tile?.getZ?.();
     const currentStage = player && stage(player);
-    if (!player || quest.isComplete(player) || currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ||
-      !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
+    if (!player || !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
       y !== CASTLE_VAMPYRIUM_ENTRY.y || z !== CASTLE_VAMPYRIUM_ENTRY.z ||
       String(event.option ?? "").toLowerCase() !== "enter") return false;
-    const siegeDefence = currentStage === STAGE.SIEGE ? hallDefenceState(player) : null;
-    if (siegeDefence && !["hall", "breach"].includes(siegeDefence.phase)) return false;
+    if (quest.isComplete(player)) {
+      event.handled = true;
+      enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
+      return true;
+    }
+    // The shrine only unlocks the medallion's teleport: a player who never prayed there walks back to this portal
+    // through the tomb (the Wiki: "If you didn't already unlock the Castle Drakan teleport, you must return the same way").
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE || !slepeStory(player).refineryComplete) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -5802,6 +6052,20 @@ module.exports = function registerTheBloodMoonRises(api) {
         CASTLE_VAMPYRIUM_ARRIVAL.z));
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
       syncCastleRoom(player);
+    } else if (currentStage === STAGE.ESCAPE || currentStage === STAGE.BLOOD_HUNT) {
+      // The Wiki lets a player teleport out of the hunt and come back, not where they land: this is the group's own
+      // tile, out of Lowerniel's reach. From the first fight on, the story goes on as it does after a logout.
+      enterPortal(player, BLOOD_HUNT_PARTY_ARRIVAL, () => {
+        player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+        syncBloodHuntActors(player);
+        recoverFirstBloodEncounter({ player });
+        publishHelperVarbits(player);
+      });
+    } else if (currentStage === STAGE.SIEGE && !["hall", "breach"].includes(hallDefenceState(player).phase)) {
+      // The bridge is not held yet: back inside its doors, where a logout from the bridge leads too.
+      player.moveTo(new Location(CASTLE_PALACE_ENTRANCE_ARRIVAL.x,
+        CASTLE_PALACE_ENTRANCE_ARRIVAL.y, CASTLE_PALACE_ENTRANCE_ARRIVAL.z));
+      handleSiegeLogin({ player });
     } else if (currentStage === STAGE.PREPARATIONS) {
       // QH returnToVampyrium* proves the lobby portal is the bank/resupply
       // return. The exact resume tile is uncaptured; reuse the recorded normal
@@ -5855,7 +6119,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const player = event?.player;
     if (!player) return;
     if (quest.isComplete(player)) {
-      if (event.stepId === "8qI8YD") {
+      if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.
         // The shared completion add cannot place it in a full inventory, so
         // this is the normal route to reclaim it without duplicating a held,
@@ -5874,6 +6138,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       }
       return;
     }
+    if (event.kind === "message" && event.stepId === IVAN_DEPARTS_STEP && stage(player) === STAGE.SLEPE) ivanDeparts(player, event);
     if (event.stepId === "O3RVAV") {
       // Refinery runs first and owns the actual grant; publish from its state.
       publishHelperVarbits(player);
@@ -5971,17 +6236,15 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE, true);
       player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}),
         firstBloodDefeated: true, nativeStage: 94 });
-      // RSProx records this post-fight teleport at the ruined camp.
-      player.moveTo(new Location(2730, 7852, 0));
-      startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE,
-        "blood-hunt-fleeing-through-the-woods");
-      event.handled = true;
-      event.end = true;
+      // rsprox 4288 (ticks 19501-19510): the player's "Ivan?" and "Veliaf?" play on, then the flight through the
+      // Sotfa Forest starts at the ruined camp (the "Veliaf?" line hook below); its last door starts Lowerniel's ambush.
+      sotfaForest.prepare(player);
       return;
     }
     if (event.stepId === "iPqujl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 96);
-      player.moveTo(new Location(2730, 7852, 0));
+      // rsprox 4288 (tick 21153): the ambush plays at the forest's far end, not at the camp.
+      player.moveTo(new Location(2991, 7828, 0));
     }
     if (event.stepId === "kfvYPl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 98);
@@ -5990,6 +6253,8 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}),
         firstBloodFleeDialogueComplete: true, nativeStage: 98 });
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), introStarted: true });
+      // in_sotfa_forest_instance goes back to 0 as the hideout loads (rsprox 4288, tick 21573).
+      player.getPacketSender()?.sendVarbit?.(sotfaForest.IN_FOREST_VARBIT, 0);
       advance(player, STAGE.PREPARATIONS);
       beginPreparationIntro(player);
       event.handled = true;
@@ -5997,6 +6262,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       return;
     }
     if (event.stepId === "P8i6Tl" && stage(player) === STAGE.PREPARATIONS) {
+      player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), introInside: true });
       player.moveTo(new Location(3168, 7830, 1));
     }
     if (event.stepId === "ikSyAR" && stage(player) === STAGE.CASTLE) {
@@ -6019,13 +6285,16 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, stockpileDestroyed: true });
       setCastleNativeStage(player, 80);
     }
-    if (event.stepId === "huhOGU" && stage(player) === STAGE.FINAL) {
+    // The question closes first (rsprox 4288, tick 19578): a conversation that ends by itself would shut what it opened.
+    if (event.stepId === "huhOGU") {
       event.handled = true;
-      openFinalSupplyShop(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      openVampyriumSupplies(player);
       return;
     }
-    if (event.stepId === "5E6Et6" && stage(player) === STAGE.FINAL) {
+    if (event.stepId === "5E6Et6") {
       event.handled = true;
+      player.getPacketSender().sendInterfaceRemoval();
       api.emitCustomEvent("bank:open-deposit-box", { player });
       return;
     }
@@ -6119,8 +6388,17 @@ module.exports = function registerTheBloodMoonRises(api) {
         { ...player.getAttribute(SLEPE_STORY_ATTRIBUTE), writingsGiven: true });
       return;
     }
+    if (event.kind === "message" && event.stepId === "iMhd0L" && stage(player) === STAGE.SLEPE) {
+      const story = slepeStory(player);
+      if (story.writingsRead && !story.returnedToMausoleum) {
+        player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, returnedToMausoleum: true });
+        syncSlepeNativeStage(player);
+      }
+      return;
+    }
     if (event.stepId === "y37Yph" && stage(player) === STAGE.SLEPE &&
       player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.tombRouteStarted) {
+      if (!talkMaySetOff(event)) return;
       // The Wiki gives no exact landing tile; this walkable tile is beside the cache blockage.
       player.moveTo(new Location(3507, 9860, 0));
       return;
@@ -6141,11 +6419,12 @@ module.exports = function registerTheBloodMoonRises(api) {
       const state = freshHallState();
       player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
       quest.setStage(player, STAGE.SIEGE);
+      stockHallDefender(player);
       hall.enter(player);
       publishHallIntegrity(player, state);
       spawnSiegeAranei(player);
     }
-    if (event.stepId === "Sut83Q") {
+    if (event.stepId === "4RPoGA") {
       if (!preparationReady(player)) {
         player.sendMessage("Before the siege, finish your preparations with Ivan, Veliaf, Vanescula and Sugadinti, and bring the Hallowed flail and blisterwood stakes.");
         return;
@@ -6191,14 +6470,13 @@ module.exports = function registerTheBloodMoonRises(api) {
       (player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) || player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
         finalDrakanFight?.deathConfirmed)) {
       const inventory = player.getInventory();
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR) && !hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) {
-        event.handled = true;
-        player.sendMessage("Make room in your inventory to take the Sunspear from Lowerniel's body.");
-        event.end = true;
-        return;
-      }
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
       event.handled = true;
+      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) {
+        // The ending goes on without room for it (the Wiki's changes, 8 July 2026: "Players who completed the quest with a full
+        // inventory can now claim a free sunspear from Efaritay Hallow").
+        if (!hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) { player.setAttribute(SUNSPEAR_OWED, true); return; }
+        inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
+      }
       event.box = { items: [ItemIdentifiers.SUNSPEAR] };
     }
     if (event.stepId === "HNA3XS" &&
@@ -6330,7 +6608,8 @@ module.exports = function registerTheBloodMoonRises(api) {
         return;
       }
     }
-    if (event.option === "Lead the way." && stage(player) === STAGE.SLEPE &&
+    // Either answer opens the tomb; only "Lead the way." goes on to the step (y37Yph) that takes the player there.
+    if (["Lead the way.", "I'll make my own way there."].includes(event.option) && stage(player) === STAGE.SLEPE &&
       player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.writingsRead) {
       const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, tombRouteStarted: true });
@@ -6432,12 +6711,15 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!actors || !actors[0] || actors[0].isDestroyed?.() === true) {
       actors = [];
       const fromBlacksmith = hunt.pursuitSpawn === "blacksmith";
+      Object.assign(api.core.NpcDefinition.forId(BLOOD_HUNT_PURSUER_ID) ?? {}, BLOOD_HUNT_PURSUER_COMBAT);
       const pursuer = api.spawnNpc({ id: BLOOD_HUNT_PURSUER_ID,
         x: fromBlacksmith ? 2594 : 2599, y: fromBlacksmith ? 7808 : 7853, z: 0,
         wanderRadius: 0, owner: player, ownerOnly: true });
       if (pursuer) {
         pursuer.setMovementSteps?.(fromBlacksmith ? 2 : 1);
         pursuer.setScriptedMovement?.(true);
+        // He hunts the player all over Sangvesti: the distance at which an NPC gives up and walks home isn't his.
+        pursuer.setFlag?.("combat:no-retreat");
         BLOOD_HUNT_PURSUER_OWNERS.set(pursuer, player);
         bloodHuntPursuitArea?.enter(pursuer);
         actors.push(pursuer);
@@ -6555,17 +6837,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.sendMessage("Wear the vyre noble outfit before leaving for Castle Drakan.");
       return false;
     }
-    if (!hideoutDefense.prepare(player)) return false;
-    // RSProx P1 t255-257: fade out under the hideout camera as the party leaves.
-    if (sceneReady(player)) {
-      Scenes.fade(player, true);
-      Scenes.controls(player, true, true);
-      Scenes.camera(player, [3597, 9617, 370], [3602, 9610, 369]);
-      Scenes.later(player, 2, () => Scenes.fade(player, false));
-    }
-    player.setAttribute(HIDEOUT_CUTSCENE_STARTED, true);
+    // The courtyard speech and fight, as rsprox 4288 plays them (bmr/HideoutDefense). A retry starts at 10 again.
+    if (!hideoutDefense.depart(player)) return false;
+    player.setAttribute(HIDEOUT_CUTSCENE_STARTED, false);
     player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.HIDEOUT, player));
-    return startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-lowerniel-s-speech");
+    return true;
   }
 
   // Line steps have no stable id in the transcript export, so scope them to
@@ -6588,7 +6864,21 @@ module.exports = function registerTheBloodMoonRises(api) {
       } else if (player.getAttribute(HIDEOUT_SHRINE_INSPECTED) &&
         isQuestLine(request, "starting-out-inspecting-the-shrine", "[player name].", "Ivan Strom")) {
         player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      } else if (player.getAttribute(HIDEOUT_SHRINE_INSPECTED) &&
+        isQuestLine(request, "starting-out-inspecting-the-shrine", "Alright... Just give me a moment to get a few things together...", "Ivan Strom")) {
+        // Continued (4288 tick 365, the line shown at 364).
+        request.after = () => {
+          player.setAttribute(HIDEOUT_IVAN_PACKED, true);
+          player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+          syncHideoutIvan({ player });
+        };
       }
+    }
+    if (stage(player) === STAGE.BLOOD_HUNT && sotfaForest.state(player)?.pending &&
+      isQuestLine(request, "blood-hunt-after-dealing-enough-damage-to-lowerniel", "Veliaf?")) {
+      // Continued at 4288 tick 19505-19506; the camp loads at 19508-19510.
+      request.after = () => sotfaForest.begin(player);
+      return;
     }
     if (stage(player) === STAGE.RETURNED &&
       isQuestLine(request, "starting-out-back-at-the-hideout", "What is it?")) {
@@ -6656,6 +6946,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       request.after = () => {
         if (stage(player) !== STAGE.THEATRE ||
           (Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 0) < 126) return;
+        if (!maySetOff(player, placeOf(request))) return;
         player.moveTo(new Location(3491, 9628, 0));
         setTheatreNativeStage(player, 128);
       };
@@ -6806,14 +7097,12 @@ module.exports = function registerTheBloodMoonRises(api) {
       request.after = () => startHideoutDeparture(player);
       return;
     }
+    if (!request.pages?.some((page) => page.page === PAGE && page.variants?.includes("starting-out-lowerniel-s-speech"))) return;
+    hideoutDefense.speechLine(player, request.step?.speaker, request.text);
     if (request.step?.speaker === "Lowerniel Drakan" &&
       request.text === "As a starting point, you may wish to deal with the two humans that stand among you, unless of course you've all become so weak that you can't even do that anymore...") {
-      // Captured departure ends its held cutscene when the courtyard fight begins:
-      // release movement/cutscene controls but keep the scene camera until escape.
-      request.after = () => {
-        Scenes.controls(player, false);
-        hideoutDefense.start(player);
-      };
+      // Continued (4288 tick 755): the crowd turns, the screen fades and the fight begins.
+      request.after = () => hideoutDefense.speechEnded(player);
     }
   }
 
@@ -6832,15 +7121,25 @@ module.exports = function registerTheBloodMoonRises(api) {
         { ...slepeStory(player), monksRequested: true });
       return;
     }
+    if (request.step?.speaker === "Ivan Strom" && request.text === "And you. So where do we start?") {
+      request.after = () => player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), ivanMet: true });
+      return;
+    }
     if (request.step?.speaker === "Ivan Strom" && request.text === "Sounds good.") {
       request.after = () => player.setAttribute(SLEPE_STORY_ATTRIBUTE,
         { ...slepeStory(player), upstairsTalked: true });
       return;
     }
     if (request.step?.speaker === "Ivan Strom" &&
-      ["I'm right behind you.", "The truth is that I don't think I'll know until we do, so we may as well get to it."].includes(request.text)) {
+      ["In that case, lead on.", "I'm right behind you.", "The truth is that I don't think I'll know until we do, so we may as well get to it."].includes(request.text)) {
       request.after = () => {
         player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), ivanFollowing: true });
+        syncSlepeIvan({ player });
+      };
+    } else if (request.step?.speaker === "Ivan Strom" && request.text.startsWith("Alright, I'll meet you back outside the church.")) {
+      request.after = () => {
+        player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), ivanFollowing: false });
+        removeSlepeIvan(player);
         syncSlepeIvan({ player });
       };
     } else if (request.step?.speaker === "Roy" &&
@@ -6849,11 +7148,7 @@ module.exports = function registerTheBloodMoonRises(api) {
         { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), royClue: true });
     } else if (request.text?.includes("Now, I'd better get to Paterdomus.") &&
       (request.step?.player || request.step?.speaker === "Veliaf Hurtz")) {
-      request.after = () => {
-        player.setAttribute(SLEPE_STORY_ATTRIBUTE,
-          { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), manorComplete: true });
-        cleanupSlepeManor({ player });
-      };
+      return;
     }
   }
 
@@ -6867,6 +7162,37 @@ module.exports = function registerTheBloodMoonRises(api) {
     const request = { player, handled: false };
     api.emitCustomEvent("night-at-the-theatre:claim-lamps", request);
     if (!request.handled) player.sendMessage("There are no unused Hallowed lamps to reclaim.");
+  }
+
+  /**
+   * Talking to Ivan again after the shrine: live greets ("[player name]." / "Hey, Ivan.") and reopens the shrine
+   * talk's menu, its first option now asked as "Are you ready to go to Darkmeyer?" (rsprox 4288 ticks 471-474).
+   */
+  function ivanAfterShrine(steps) {
+    const menu = steps.find((step) => step?.type === "choice");
+    const greeting = steps.find((step) => step?.type === "line" && step.text === "[player name].");
+    if (!menu || !greeting) return null;
+    const options = menu.options.map((option, index) => index === 0
+      ? { ...option, text: "Are you ready to go to Darkmeyer?" } : option);
+    return [greeting, { player: "Hey, Ivan." }, { ...menu, options }];
+  }
+
+  /**
+   * The Sunspear a full inventory left behind. I found no words for it on the Wiki, rsprox.net or rsprox.com: these are
+   * the tome of experience's, ours for the spear.
+   */
+  function claimSunspear(event) {
+    const { player } = event;
+    if (!player.getAttribute(SUNSPEAR_OWED)) return false;
+    if (!hasRoom(player.getInventory(), ItemIdentifiers.SUNSPEAR)) {
+      player.sendMessage("You need an empty inventory slot to take the Sunspear from Efaritay.");
+      return false;
+    }
+    player.setAttribute(SUNSPEAR_OWED, null);
+    player.getInventory().adds(ItemIdentifiers.SUNSPEAR, 1);
+    event.handled = true;
+    return startTranscript(api, player, event.npcId, TOME_RECLAIM_PAGE, TOME_RECLAIM_VARIANT, () => [
+      { npc: "I have the Sunspear here for you, [player name]. Use it well." }, { player: "Thank you." }]);
   }
 
   function talkQuestNpc(event) {
@@ -6887,10 +7213,14 @@ module.exports = function registerTheBloodMoonRises(api) {
       event.handled = true;
       return true;
     }
-    if (quest.isComplete(player)) return false;
+    if (quest.isComplete(player)) return npcName === "efaritay hallow" && claimSunspear(event);
     if (stage(player) === STAGE.RETURNED && npcName === "ivan strom") {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "starting-out-back-at-the-hideout");
+    }
+    if (stage(player) === STAGE.STARTED && npcName === "ivan strom" && player.getAttribute(HIDEOUT_SHRINE_INSPECTED)) {
+      event.handled = true;
+      return startTranscript(api, player, event.npcId, PAGE, "starting-out-inspecting-the-shrine", ivanAfterShrine);
     }
     if (stage(player) === STAGE.HIDEOUT && npcName === "ivan strom") {
       event.handled = true;
@@ -6906,8 +7236,12 @@ module.exports = function registerTheBloodMoonRises(api) {
         : "night-of-the-blood-moon-talking-to-efaritay";
       return startTranscript(api, player, event.npcId, PAGE, variant);
     }
+    if (stage(player) === STAGE.FENCE_FOUND && talkGatheringParty(event, npcName)) {
+      event.handled = true;
+      return true;
+    }
     if (stage(player) === STAGE.FENCE_FOUND &&
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 156 && npcName === "ivan strom") {
+      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 158 && npcName === "ivan strom") {
       event.handled = true;
       setFinalNativeStage(player, 158);
       return startTranscript(api, player, event.npcId, PAGE, "night-of-the-blood-moon-talking-to-ivan");
@@ -6916,6 +7250,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 160 && npcName === "sugadinti vitur") {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "night-of-the-blood-moon-talking-to-ivan");
+    }
+    if (stage(player) === STAGE.WYRDS && npcName === "ivan strom") {
+      event.handled = true;
+      return startTranscript(api, player, event.npcId, PAGE,
+        "fighting-wyrds-talking-to-veliaf-outside-the-ruins-talking-to-ivan-strom-outside-after-entering-the-ruins");
     }
     if (stage(player) === STAGE.THEATRE) {
       const native = Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 124;
@@ -7024,6 +7363,8 @@ module.exports = function registerTheBloodMoonRises(api) {
             : story.journalGiven
               ? "the-truth-hurtz-talking-to-ivan-or-drezel-again-before-reading-the-journal"
               : "the-truth-hurtz-talking-to-ivan-and-drezel-in-the-mausoleum";
+        } else if (story.manorEnemiesDefeated) {
+          variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
         } else if (story.royClue) {
           variant = "the-truth-hurtz-talking-to-ivan-again";
         } else {
@@ -7041,8 +7382,8 @@ module.exports = function registerTheBloodMoonRises(api) {
           ? "the-truth-hurtz-talking-to-roy-talking-to-roy-again"
           : "the-truth-hurtz-talking-to-roy";
       } else if (npcName === "veliaf hurtz") {
-        if (story.manorEnemiesDefeated) variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
-        else if (story.manorComplete) variant = "the-truth-hurtz-talking-to-veliaf-again";
+        if (story.manorComplete) variant = "the-truth-hurtz-talking-to-veliaf-again";
+        else if (story.manorEnemiesDefeated) variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
         else {
           player.sendMessage("The Vyrewatch are still fighting in the manor.");
           event.handled = true;
@@ -7058,8 +7399,13 @@ module.exports = function registerTheBloodMoonRises(api) {
       }
       if (variant) {
         event.handled = true;
-        const started = startTranscript(api, player, event.npcId, PAGE, variant);
-        return started;
+        // "Ivan in the Paterdomus Mausoleum should be able to give it back." (the journal's destroy text, Wiki)
+        const lostJournal = npcName === "ivan strom" && story.manorComplete && story.journalGiven && !story.journalRead &&
+          !story.monksCleared && !ownsAny(player, ItemIdentifiers.SQUIRES_JOURNAL);
+        return lostJournal
+          ? startTranscript(api, player, event.npcId, PAGE, "the-truth-hurtz-talking-to-ivan-and-drezel-in-the-mausoleum",
+            steps => steps.slice(Math.max(0, steps.findLastIndex(step => step?.speaker === "Ivan Strom"))))
+          : startTranscript(api, player, event.npcId, PAGE, variant);
       }
     }
     if ([STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) && npcName === "vanescula drakan") {
@@ -7136,6 +7482,11 @@ module.exports = function registerTheBloodMoonRises(api) {
     return true;
   }
 
+  /** Carried, worn or banked: a lost quest item is given again, one that is only put away is not. */
+  function ownsAny(player, ...itemIds) {
+    return itemIds.some(itemId => hasItem(player, itemId) || (player.getBanks?.() && api.core.Bank.owns(player, itemId)));
+  }
+
   function hasItem(player, itemId) {
     return player.getInventory().contains(itemId) || player.getEquipment?.().contains?.(itemId) === true;
   }
@@ -7145,9 +7496,9 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
 
   // The tome is unbankable in OSRS, but a stale/manual bank copy still counts as
-  // owned so the reclaim can never duplicate it.
+  // owned so the reclaim can never duplicate it. A bank placeholder is not a copy.
   function hasTome(player) {
-    return hasItem(player, TOME_ID) || hasBankedItem(player, TOME_ID);
+    return api.core.Bank.owns(player, TOME_ID);
   }
 
   function giveInventoryItem(player, itemId, fullMessage = "Make room in your inventory before taking that item.") {
@@ -7159,13 +7510,6 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     inventory.adds(itemId, 1);
     return true;
-  }
-
-  function hasBankedItem(player, itemId) {
-    for (let tab = 0; tab < 11; tab++) {
-      if (player.getBank?.(tab)?.contains?.(itemId)) return true;
-    }
-    return false;
   }
 
   function replaceItems(player, required, removed, added) {
@@ -7252,126 +7596,60 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.moveTo(new Location(...CASTLE_OUTER_LIBRARY_PORTAL.destination));
   }
 
+  /** The way through the castle that a clicked loc is, by its placed or its visible id. */
+  function castleDoorAt(ids, x, y, z, option) {
+    return CASTLE_DOOR_TRANSITIONS.find((door) => door.x === x && door.y === y && door.z === z && ids.includes(door.id) &&
+      door.action.toLowerCase() === String(option ?? "").toLowerCase());
+  }
+
   function handleCastleDoorEnter(event) {
     const player = event?.player;
     const { x, y, z } = event?.location ?? {};
     const currentStage = player && stage(player);
-    const name = event?.definition?.getName?.();
-    const visibleId = event?.definition?.id ?? event?.objectId;
-    const objectIds = [visibleId, event?.objectId];
-    const option = String(event?.option ?? "").toLowerCase();
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      !["enter", "climb-up", "climb-down"].includes(option) ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === x && door.y === y && (door.z ?? 0) === z)) ||
-      x < 2300 || x > 2600 || y < 7300 || y > 7440) return false;
-    const transition = CASTLE_DOOR_TRANSITIONS.find(door => objectIds.includes(door.id) && door.x === x && door.y === y &&
-      (door.z ?? 0) === z && String(door.action ?? "Enter").toLowerCase() === option);
-    // The active transformed definition can reuse an unrelated canonical door
-    // ID. An exact placed-route match is more specific than that child ID.
-    const moonDoorKey = CASTLE_MOON_DOOR_KEYS.get(transition?.id) ??
-      (transition ? null : CASTLE_MOON_DOOR_KEYS.get(visibleId) ?? CASTLE_MOON_DOOR_KEYS.get(event?.objectId));
-    const passageKey = transition && `${transition.id}:${transition.x},${transition.y},${transition.z ?? 0}:${transition.from}->${transition.to}`;
-    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
-    const passageAlreadyUnlocked = passageKey && unlockedPassages.includes(passageKey);
-    if (moonDoorKey && !hasItem(player, moonDoorKey[0]) && !passageAlreadyUnlocked) {
-      event.handled = true;
-      player.sendMessage(`The door is locked. You need the ${moonDoorKey[1]}.`);
-      return;
-    }
-    if (transition) {
-      const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
-      const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
-      if (transition.key && !hasItem(player, transition.key) && !passageAlreadyUnlocked) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
-        return;
-      }
-      if (transition.anyKey && !transition.anyKey.some(itemId => hasItem(player, itemId))) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need ${transition.keyName}.`);
-        return;
-      }
-      if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
-        event.handled = true;
-        if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
-          const gibbous = castleStory(player).gibbous;
-          if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
-            player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
-          } else {
-            chooseGibbousDoorLetter(player);
-          }
-        } else if (transition.requiresStory === "chapelPortalOpened") {
-          player.sendMessage("The chapel lever must be pulled before the portal appears.");
-        } else {
-          player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
-        }
-        return;
-      }
-      if (currentRoom !== transition.from || currentFloor !== (transition.fromFloor ?? CASTLE_GROUND_FLOOR)) {
-        player.sendMessage("That doorway does not lead onward from this part of the castle.");
-        event.handled = true;
-        return;
-      }
-      event.handled = true;
-      // Remember only this exact placed passage, after its normal key check and
-      // room-side validation. A solved puzzle or a key claimed long ago does
-      // not unlock every door that shares the same visible cache definition.
-      const keyId = moonDoorKey?.[0] ?? transition.key;
-      const hasUnlockItem = keyId && hasItem(player, keyId);
-      const unlockReturn = transition.consumesKey && transition.key && hasUnlockItem
-        ? CASTLE_DOOR_TRANSITIONS.find(door => door.from === transition.to && door.to === transition.from && door.key === transition.key)
-        : null;
-      const returnPassageKey = unlockReturn &&
-        `${unlockReturn.id}:${unlockReturn.x},${unlockReturn.y},${unlockReturn.z ?? 0}:${unlockReturn.from}->${unlockReturn.to}`;
-      const unlocked = new Set(unlockedPassages);
-      if (passageKey && (moonDoorKey || transition.key) && !passageAlreadyUnlocked && hasUnlockItem) {
-        unlocked.add(passageKey);
-      }
-      // The solid key breaks in this lock. Remember both sides of that one
-      // paired doorway so the consumed key does not strand the player inside.
-      if (transition.consumesKey && returnPassageKey && hasUnlockItem) {
-        player.getInventory().deleteNumber(transition.key, 1);
-        unlocked.add(passageKey);
-        unlocked.add(returnPassageKey);
-      }
-      if (unlocked.size !== unlockedPassages.length) {
-        player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE, [...unlocked]);
-      }
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
-      syncCastleRoom(player, transition.facing);
-      player.moveTo(new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0));
-      syncCastleActors(player);
-      if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
-      return;
-    }
-    if (name !== "Door") return false;
-    const door = event.object;
-    const face = door?.getFace?.();
-    if (!Number.isInteger(face)) return false;
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const source = event.sourceLocation ?? {
-      x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ(),
-    };
-    const side = Math.sign(source[axis] - event.location[axis]) || (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    let destination = null;
-    // Castle doors sit in thick walls; the first tile beyond the clickable loc
-    // can still be clipped by the wall. Walk the same line until clear floor.
-    for (let distance = 1; distance <= 8; distance++) {
-      const across = event.location[axis] - side * distance;
-      const candidate = axis === "x"
-        ? new Location(across, source.y, z)
-        : new Location(source.x, across, z);
-      if (!api.core.RegionManager.blocked(candidate, privateArea)) {
-        destination = candidate;
-        break;
-      }
-    }
-    if (!destination) return false;
+    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return false;
+    const transition = castleDoorAt([event.definition?.id, event.objectId], x, y, z, event.option);
+    if (!transition) return false;
     event.handled = true;
-    player.moveTo(destination);
+    // A door stays open from both sides and by both halves once its key has turned (rsprox 4288: ticks 3327-3502).
+    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
+    const unlocked = unlockedPassages.some((saved) => transition.passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))));
+    if (transition.key && !unlocked && !hasItem(player, transition.key)) {
+      player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
+      return;
+    }
+    if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
+      if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
+        const gibbous = castleStory(player).gibbous;
+        if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
+          player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
+        } else {
+          chooseGibbousDoorLetter(player);
+        }
+      } else if (transition.requiresStory === "chapelPortalOpened") {
+        player.sendMessage("The chapel lever must be pulled before the portal appears.");
+      } else {
+        player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
+      }
+      return;
+    }
+    const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    if (currentRoom !== transition.from || currentFloor !== transition.fromFloor) {
+      player.sendMessage("That doorway does not lead onward from this part of the castle.");
+      return;
+    }
+    // Remember only this one door: a solved puzzle or a key claimed long ago does not open every door with that moon.
+    if (transition.key && !unlocked) {
+      if (transition.consumesKey) player.getInventory().deleteNumber(transition.key, 1);
+      player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
+        [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
+    }
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+    syncCastleRoom(player, transition.facing);
+    player.moveTo(new Location(...transition.landing));
+    syncCastleActors(player);
+    if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
   }
 
   function handleCastleBookObjects(event) {
@@ -7394,7 +7672,8 @@ module.exports = function registerTheBloodMoonRises(api) {
       if (!story.gibbous.spearDoorUnlocked && !story.gibbousSpearDoorUnlocked) {
         player.sendMessage("The library door is still locked."); return;
       }
-      if (story.gibbous.mysteriousBookClaimed || hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced ||
+        ownsAny(player, ItemIdentifiers.MYSTERIOUS_BOOK, ItemIdentifiers.FANCY_GEM_2)) return;
       if (castleKeyGive(player, ItemIdentifiers.MYSTERIOUS_BOOK,
         "You search the bookcase and find an oddly weighted book. You take it.")) {
         updateGibbousStory(player, { mysteriousBookClaimed: true });
@@ -7524,122 +7803,22 @@ module.exports = function registerTheBloodMoonRises(api) {
     inventory.deleteNumber(CASTLE_BOOK_ITEMS.gilded, 1);
     player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, prepared: true });
     player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 1);
+    player.getPacketSender().sendSound(1413, 1, 0); // rsprox 4288, tick 11248
+    player.sendMessage("You place the gilded book on the bookshelf alongside seven other similar ones.");
     startCastleBookPuzzlePrompt(player);
   }
 
+  /** A castle door or stair is used from the tile in front of it, as live players do on every one of them. */
   function routeCastleDoorEnter(event) {
     const player = event?.player;
     const tile = event?.object?.getLocation?.();
     const currentStage = player && stage(player);
-    const name = event.definition?.getName?.();
-    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
-    const visibleId = event.definition?.id ?? event.objectId;
-    const objectIds = [visibleId, event.objectId];
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === tile?.getX?.() && door.y === tile?.getY?.() && (door.z ?? 0) === tile?.getZ?.())) ||
-      !["Enter", "Climb-up", "Climb-down"].includes(option) ||
-      !tile || tile.getX() < 2300 || tile.getX() > 2600 ||
-      tile.getY() < 7300 || tile.getY() > 7440) return;
-    const source = event.sourceLocation;
-    const sourceX = source?.x ?? source?.getX?.();
-    const sourceY = source?.y ?? source?.getY?.();
-    const sourceZ = source?.z ?? source?.getZ?.();
-    // The hidden passage is a scenery loc embedded in a blocked wall tile.
-    // Generic object pathing cannot execute its Enter action from the adjacent
-    // floor tile, so replay the click from that same reachable tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.IVAN_PASSAGE) && tile.getX() === 2455 &&
-      tile.getY() === 7386 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.IVAN_ROOM &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The ground-lobby staircase fills a 3x4 cache footprint against a wall.
-    // Its only reachable interaction edge is the west side, even though the
-    // cache rotation directs generic pathing toward the blocked south edge.
-    // Replaying the click from the player's current west-edge tile lets the
-    // normal interaction handler perform the paired climb transition.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP) && tile.getX() === 2315 &&
-      tile.getY() === 7370 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2314 && sourceY >= 7369 && sourceY <= 7374) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The basement stair is also embedded in the lobby's clipped west wall.
-    // The cache footprint has a clear approach on its west edge; replaying
-    // from that edge lets the normal Climb-down action reach the paired hall.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_DOWN) && tile.getX() === 2311 &&
-      tile.getY() === 7366 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2310 && sourceY >= 7366 && sourceY <= 7374) {
-      event.destination = { x: 2310, y: 7366, z: 0 };
-      return;
-    }
-    // The paired basement stair is clickable from the west, but its footprint
-    // never reaches the interaction threshold used by generic object pathing.
-    // Replay the valid climb from the same cache-clear hall-side tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP_NORUG) && tile.getX() === 2564 &&
-      tile.getY() === 7369 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2563 && sourceY >= 7367 && sourceY <= 7372) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // This basement crescent door faces a clipped row on its southern edge.
-    // Its hall-side approach is west; the normal face-based route picks the
-    // blocked south tile, so replay Enter from the cache-clear west approach.
-    if (objectIds.includes(CASTLE_DOOR_IDS.CRESCENT_M) && tile.getX() === 2570 &&
-      tile.getY() === 7365 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX >= 2563 && sourceX <= 2569 && sourceY >= 7365 && sourceY <= 7369) {
-      event.destination = { x: 2568, y: 7365, z: 0 };
-      return;
-    }
-    if (sourceZ === tile.getZ() &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) return;
-    // The north-lobby door is placed in a clipped wall segment disconnected
-    // from the player's landing room component. Route to the known connected
-    // room arrival point, then let the same Enter packet use the paired door.
-    if (objectIds.includes(61576) && tile.getX() === 2466 && tile.getY() === 7422 &&
-      tile.getZ() === 0 && Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_LOBBY_HALL) {
-      event.destination = { x: 2456, y: 7417, z: 0 };
-      return;
-    }
-    // The shield crate sits in a clipped pocket on the far side of the return door.
-    // Replay Enter from a reachable tile in that pocket instead of pathing through
-    // the wall to the door footprint.
-    if (objectIds.includes(CASTLE_DOOR_IDS.FULL_M) && tile.getX() === 2434 &&
-      tile.getY() === 7372 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.ABOVE_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      [[2438, 7377], [2439, 7377], [2440, 7377], [2440, 7378]].some(([x, y]) => sourceX === x && sourceY === y)) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    const face = event.object.getFace();
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const side = Math.sign(source?.[axis] - (axis === "x" ? tile.getX() : tile.getY())) ||
-      (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    // Castle doors can sit in a multi-tile clipped wall. Route to the first
-    // clear tile on the player's current side instead of falling through to a
-    // clear tile on the far side, which leaves pathfinding trying to cross the
-    // wall without executing the Enter action.
-    for (let distance = 1; distance <= 8; distance++) {
-      const candidate = axis === "x"
-        ? new Location(tile.getX() + side * distance, tile.getY(), tile.getZ())
-        : new Location(tile.getX(), tile.getY() + side * distance, tile.getZ());
-      if (api.core.RegionManager.blocked(candidate, privateArea)) continue;
-      event.destination = { x: candidate.getX(), y: candidate.getY(), z: candidate.getZ() };
-      return;
-    }
+    if (!tile || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return;
+    const door = castleDoorAt([event.definition?.id, event.objectId], tile.getX(), tile.getY(), tile.getZ(),
+      event.definition?.getInteractions?.()?.[event.clickType - 1]);
+    if (!door) return;
+    const [x, y, z] = door.front;
+    event.destination = { x, y, z };
   }
 
   function handleCastleThronePuzzle(event) {
@@ -7845,13 +8024,6 @@ module.exports = function registerTheBloodMoonRises(api) {
       "No.", () => {});
   }
 
-  function setClockValue(player, side, hand, value) {
-    const state = player.getAttribute(CLOCK_ATTRIBUTE) ?? { west: {}, east: {}, emblem: false };
-    const clock = { ...(state[side] ?? {}), [hand]: value };
-    player.setAttribute(CLOCK_ATTRIBUTE, { ...state, [side]: clock });
-    player.sendMessage(`You set the ${hand === "large" ? "large" : "small"} clock hand to ${value}.`);
-  }
-
   function syncCastleExplosiveBarrel(player) {
     if (!player || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.EXPLOSIVE_ROOM ||
@@ -7880,17 +8052,75 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.sendMessage("The explosive barrel needs a tinderbox before you can take it.");
   }
 
-  function promptClockValue(player, side, hand, page = 0) {
-    const choices = [];
-    const first = [0, 4, 7, 10][page];
-    const count = [4, 3, 3, 2][page];
-    for (let value = first; value < first + count; value++) choices.push(String(value),
-      () => setClockValue(player, side, hand, value));
-    if (page > 0) choices.push("Previous", () => promptClockValue(player, side, hand, page - 1));
-    if (page < 3) choices.push("More...", () => promptClockValue(player, side, hand, page + 1));
-    api.sendMultiChatboxPrompt(player, `Set the ${side} ${hand} clock hand`, ...choices);
+  const { ActionDialogue, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue } = api.core;
+
+  function clockState(player) {
+    return player.getAttribute(CLOCK_ATTRIBUTE) ?? { west: {}, east: {}, emblem: false };
   }
 
+  function clocksSolved(state) {
+    return Boolean(state.solved) || (state.west?.installed && state.east?.installed && state.west.large === 11 &&
+      state.west.small === 9 && (state.east.large ?? 0) === 0 && state.east.small === 4);
+  }
+
+  /** The client draws the fitted hands and their times from these. */
+  function syncCastleClocks(player) {
+    const state = clockState(player);
+    for (const [side, clock] of Object.entries(CASTLE_CLOCKS)) {
+      player.getPacketSender().sendVarbit(clock.installed, state[side]?.installed ? 1 : 0);
+      for (const hand of ["small", "large"]) player.getPacketSender().sendVarbit(clock[hand], state[side]?.[hand] ?? 0);
+    }
+  }
+
+  function promptClock(player, side) {
+    api.sendMultiChatboxPrompt(player, "Change the time on the clock?",
+      "Yes.", () => {
+        openClocks.set(player, side);
+        syncCastleClocks(player);
+        player.getPacketSender().sendVarbit(CASTLE_CURRENT_CLOCK_VARBIT, CASTLE_CLOCKS[side].index);
+        player.getPacketSender().sendInterface(CASTLE_CLOCK_INTERFACE);
+      },
+      "No.", () => {});
+  }
+
+  function turnClockHand(event) {
+    const { player } = event;
+    const uid = Number(event.buttonId ?? 0);
+    if (!player || (event.groupId ?? (uid >>> 16)) !== CASTLE_CLOCK_INTERFACE) return;
+    const arrow = CASTLE_CLOCK_ARROWS[event.childId ?? (uid & 0xffff)];
+    const side = openClocks.get(player);
+    if (!arrow || !side || stage(player) !== STAGE.CASTLE || player.getInterfaceId() !== CASTLE_CLOCK_INTERFACE) return;
+    event.handled = true;
+    const [hand, step] = arrow;
+    const before = clockState(player);
+    const value = ((before[side]?.[hand] ?? 0) + step + 12) % 12;
+    const state = { ...before, [side]: { ...before[side], [hand]: value } };
+    const solvedNow = !clocksSolved(before) && clocksSolved(state);
+    player.setAttribute(CLOCK_ATTRIBUTE, solvedNow ? { ...state, solved: true } : state);
+    player.getPacketSender().sendVarbit(CASTLE_CLOCKS[side][hand], value);
+    if (!solvedNow) return;
+    // Tick 4173: the window closes, the poem scroll is used up and the fireplace clicks.
+    openClocks.delete(player);
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getInventory().deleteNumber(CASTLE_POEM_SCROLL, player.getInventory().getAmount(CASTLE_POEM_SCROLL));
+    player.getPacketSender().sendSound(2193, 1, 0);
+    player.getPacketSender().sendSound(2419, 1, 40);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new StatementDialogue(0, "You hear a click come from the nearby fireplace.")));
+  }
+
+  function searchDiningFireplace(player) {
+    const state = clockState(player);
+    if (!clocksSolved(state)) {
+      player.sendMessage("You search the fireplace but find nothing of interest."); // ours: no recording searches it early
+      return;
+    }
+    if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
+    player.setAttribute(CLOCK_ATTRIBUTE, { ...state, solved: true, emblem: true });
+    player.getPacketSender().sendSound(2582, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
+      ItemIdentifiers.DRAKAN_EMBLEM_2, "You search the fireplace and find an emblem of House Drakan. You take it.")));
+  }
   function handleCastleClocks(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
@@ -7941,30 +8171,18 @@ module.exports = function registerTheBloodMoonRises(api) {
       event.objectId === 61657 && x === 2350 && y === 7372 ? "east" : null;
     if (side) {
       event.handled = true;
-      const clock = state[side] ?? {};
-      if (!clock.installed) {
-        player.sendMessage("The clock is missing its hand. Fit the small hand to the western clock and the large hand to the eastern clock.");
-        return;
-      }
-      api.sendMultiChatboxPrompt(player, `Adjust the ${side} grandfather clock`,
-        "Set the large hand", () => promptClockValue(player, side, "large"),
-        "Set the small hand", () => promptClockValue(player, side, "small"));
+      if (state[side]?.installed) promptClock(player, side);
+      else player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,
+        `It's a very old and ornate grandfather clock, but the ${CASTLE_CLOCKS[side].missing} hand is missing.`)));
       return;
     }
     if (event.objectId === 61662 && x === 2346 && y === 7372) {
       event.handled = true;
-      const west = state.west ?? {};
-      const east = state.east ?? {};
-      if (west.large !== 11 || west.small !== 9 || east.large !== 0 || east.small !== 4) {
-        player.sendMessage("The fireplace mechanism remains locked. The western clock must show 11:45 and the eastern clock 12:20.");
-        return;
-      }
-      if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
-      player.setAttribute(CLOCK_ATTRIBUTE, { ...state, emblem: true });
-      player.sendMessage("You search the fireplace and take a second Drakan emblem.");
+      api.sendMultiChatboxPrompt(player, "A large map hangs above the fireplace.",
+        "Inspect the map.", () => player.getPacketSender().sendInterface(CASTLE_MAP_INTERFACE),
+        "Search the fireplace.", () => searchDiningFireplace(player));
     }
   }
-
   function handleClockHandOnClock(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE || event.location?.z !== 0) return;
@@ -7984,7 +8202,11 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     inventory.deleteNumber(itemId, 1);
     player.setAttribute(CLOCK_ATTRIBUTE, { ...state, [side]: { ...(state[side] ?? {}), installed: true } });
-    player.sendMessage(`You fit the ${side === "west" ? "small" : "large"} clock hand to the ${side} clock.`);
+    syncCastleClocks(player);
+    player.getPacketSender().sendSound(50, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, itemId, "You replace the missing clock hand."))
+      .add(new ActionDialogue(1, { execute: () => promptClock(player, side) })));
   }
 
   function promptGalleryChest(player) {
@@ -8037,6 +8259,18 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.sendMessage("You search the chest and take the crescent moon key.");
   }
 
+  /**
+   * The old cog stays behind when the player teleports out before the drawbridge is repaired (Wiki, The Blood Moon Rises);
+   * it lies where it was found again (rsprox 239/4288, tick 18490), and the doors on the way there stay unlocked.
+   */
+  function leaveCogBehind({ player }) {
+    if (!player || ![STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) || isInVampyriumRealm(player)) return;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    if (hunt.drawbridgeRepaired || !hunt.chapelPuzzleSolved || !hunt.jovkaiDoorUnlocked) return;
+    const inventory = player.getInventory();
+    inventory.deleteNumber(HUNT_ITEMS.oldCog, inventory.getAmount(HUNT_ITEMS.oldCog));
+  }
+
   function syncHuntGroundItems(event) {
     const player = event?.player ?? event;
     if (!player ||
@@ -8046,7 +8280,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
     const drops = [
-      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.crankStarted },
+      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.bankCrank || ownsAny(player, HUNT_ITEMS.crank) },
       { id: HUNT_ITEMS.toothHalf, tile: new Location(2600, 7845, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.loopHalf, tile: new Location(2588, 7816, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.bucket, tile: new Location(2596, 7833, 0), claimed: hasItem(player, HUNT_ITEMS.bucket) || hasItem(player, HUNT_ITEMS.bucketWater) },
@@ -8093,8 +8327,14 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (door.consume && door.item !== undefined) inventory.deleteNumber(door.item, 1);
     player.setAttribute(HUNT_ATTRIBUTE, { ...state, [door.flag]: true });
     player.getPacketSender().sendVarbit(door.varbit, 1);
-    if (door.success) player.sendMessage(door.success);
-    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : door.flag === "jovkaiDoorUnlocked" ? "Jovkai" : "trapdoor"} key.`);
+    if (door.flag === "trapdoorUnlocked") {
+      // rsprox 4288, tick 15614: this click only unlocks it. The next one climbs through (tick 15616).
+      event.handled = true;
+      player.sendMessage("You unlock the trapdoor using the trapdoor key.");
+      player.sendMessage("Seeing no further use for the trapdoor key, you discard it.");
+      player.getPacketSender().sendSound?.(TRAPDOOR_UNLOCK_SOUND, 1, 0);
+    } else if (door.success) player.sendMessage(door.success);
+    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : "Jovkai"} key.`);
   }
 
   function syncBloodHuntDoorOnLogin(event) {
@@ -8219,10 +8459,10 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (x === 2579 && y === 7830) {
       if (!isTrapdoor || String(event.option ?? "").toLowerCase() !== "climb-through") return;
       if (!state.bankCrank || !state.trapdoorUnlocked) return locked("The trapdoor is locked. Find its key and finish operating the bank crank.");
-      player.setAttribute(HUNT_ATTRIBUTE, { ...state, enteredTrapdoor: true });
       event.handled = true;
-      player.sendMessage("You climb through the long, dark tunnel.");
-      player.moveTo(new Location(2581, 7844, 0));
+      const crossing = { player, entry: HUNT_TRAPDOOR_CROSSING, handled: false };
+      api.emitCustomEvent("loc-teleports:travel", crossing);
+      if (!crossing.handled) player.moveTo(new Location(...HUNT_TRAPDOOR_CROSSING.to));
       return;
     }
     if (x === 2588 && y === 7855) {
@@ -8288,7 +8528,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     if (x === 2576 && y === 7846) {
       event.handled = true;
-      if (!state.enteredTrapdoor || !state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
+      if (!state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
       if (!state.chestOpen) promptHuntCode(player, "chest");
       else if (!inventory.contains(HUNT_ITEMS.jovkaiKey)) inventory.adds(HUNT_ITEMS.jovkaiKey, 1);
       return;
@@ -8752,7 +8992,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     "D5qF0g": STAGE.BLOOD_HUNT,
     "sw9z49": STAGE.BLOOD_HUNT,
     "lKvIyH": STAGE.BLOOD_HUNT,
-    "Sut83Q": STAGE.SIEGE,
+    "4RPoGA": STAGE.SIEGE,
     "vqg4qO": STAGE.SIEGE,
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,
@@ -8777,6 +9017,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.persistAttribute(START_DIALOGUE_COMPLETE, false);
   api.persistAttribute(HIDEOUT_CUTSCENE_STARTED, false);
   api.persistAttribute(HIDEOUT_SHRINE_INSPECTED);
+  api.persistAttribute(HIDEOUT_SEARCHED);
+  api.persistAttribute(HIDEOUT_IVAN_PACKED);
   api.persistAttribute(SLEPE_STORY_ATTRIBUTE);
   api.persistAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, 16);
   api.persistAttribute(CASTLE_SHRINE_ATTRIBUTE);
@@ -8815,6 +9057,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   function cleanupPalaceActors({ player }) {
     if (player) palace.cleanup(player);
   }
+  const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage, Scenes,
+    startAmbush: playForestAmbush });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,
@@ -8842,6 +9086,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onObjectInteraction(handleFinalPortal);
   api.onObjectInteraction(handleFinalCastleReturnPortal);
   api.onObjectInteraction(handleFinalDrakanSupplyChest);
+  api.onObjectInteraction(handleShelterRemains);
+  api.onObjectInteraction(handleSupplyTable);
   api.onObjectInteraction(handleFinalDrakanRoofDoor);
   api.onCustomEvent("drakan-medallion:destinations", addCastleMedallionDestination);
   api.onCustomEvent("drakan-medallion:catalogue", describeCastleMedallionDestination);
@@ -8876,6 +9122,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onObjectInteraction(handleSiegeHallObject);
   api.onObjectRoute(routeSiegeHallWindowRepair);
   api.onObjectInteraction(inspectWyrdFence);
+  api.onObjectInteraction(enterOldLab);
   api.onObjectInteraction(handleCastleThronePuzzle);
   api.onObjectInteraction(handleCastleCellDoor);
   api.onObjectInteraction(handleCastleOuterLibraryLever);
@@ -8917,14 +9164,15 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onCustomEvent("player:widget-action", handleCastleBookWidgetAction);
   api.onGroundItemPickup(handleCastleBookPickup);
   api.onItemAction(handleCastleGibbousItemAction);
-  api.onGroundItemPickup(handleCastleKeyPickup);
-  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup);
+  api.onGroundItemPickup(handleCastleKeyPickup, { atCast: true });
+  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup, { atCast: true });
   api.onObjectRoute(routeCastleDoorEnter);
   api.onObjectInteraction(handleCastleBasinPuzzle);
   api.onObjectInteraction(handleBasinAltar);
   api.onObjectInteraction(handleCastleChapelLever);
   api.onObjectInteraction(handleSolidKeyObjects);
   api.onObjectInteraction(handleCastleClocks);
+  api.onInterfaceActionClick(turnClockHand);
   api.onObjectInteraction(handleGalleryChest);
   bloodHuntPursuitArea = new BloodHuntPursuitArea();
   api.registerArea(bloodHuntPursuitArea);
@@ -8952,17 +9200,23 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onItemAction("Ivandis' writings", { Read: readIvandisWritings });
   api.onNpcInteraction("Aranei", { Heal: healSiegeAranei });
   api.onPlayerProcess(syncHuntGroundItems);
+  api.onCustomEvent("teleport:landed", leaveCogBehind);
+  api.onCustomEvent("teleport:landed", leaveGatheringFight);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
-  api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
+  api.onPlayerProcess(processVampyriumTalks);
+  api.onPlayerProcess(processGatheringTalks);
+  api.onPlayerProcess(resumeFinalDrakanVictory);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
+  api.onPlayerMapSquareChange(lookForIvan);
   api.onPlayerLogin(handleSiegeLogin);
   api.onPlayerLogin(recoverWyrdEncounterOnLogin);
   api.onPlayerLogin(syncPalaceActorsOnLogin);
   api.onPlayerLogin(recoverWyrdBurghLandingOnLogin);
   api.onPlayerLogin(syncHideoutIvan);
+  api.onPlayerLogin(lookForIvan);
   api.onPlayerLogin(syncSlepeIvan);
   api.onPlayerLogin(syncSlepeRoy);
   api.onPlayerLogin(syncPaterdomusBookPuzzle);
@@ -8987,6 +9241,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onPlayerLogin(resumeFinalDrakanVictory);
   api.onPlayerLogout(cleanupCastleActors);
   api.onPlayerLogout(cleanupPalaceActors);
+  api.onPlayerLogout(({ player }) => cleanupTheatreActors(player));
   api.onPlayerLogout(cleanupBloodHuntActors);
   api.onPlayerLogout(cleanupFirstBloodEncounter);
   api.onPlayerLogout(cleanupGatheringDrakanOnLogout);
@@ -8999,22 +9254,24 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onPlayerLogout(handleFinalDrakanLogout);
   api.onPlayerLogout(handleSiegeLogout);
   api.onPlayerLogout(cleanupWyrdEncounter);
-  api.onPlayerLogout(hideoutDefense.onPlayerLogout);
   api.onPlayerLogout(cleanupSlepeIvan);
-  api.onPlayerLogout(cleanupSlepeManor);
   api.onNpcDeath(handleWyrdDeath);
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
-  api.onPlayerBeforeDeath(handleWyrdPlayerBeforeDeath);
-  module.exports._test = { hasWyrdEarProtection };
+  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
-  api.onNpcDeath(handleSlepeManorDeath);
+  api.onNpcDeath(handleManorDeath);
+  api.onServerStartup(setVyrewatchCombat);
+  api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);
   api.onNpcDeath(handleBloodHuntPursuerDeath);
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
+  require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium, finished: (player) => quest.isComplete(player),
+    inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE &&
+      (isInVampyriumRealm(player) || inWyrdFight(player) || inGatheringFight(player)) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);
   api.onNpcHitModify(handleSiegeDrakanHit);
   api.onNpcHitModify(handleGatheringDrakanHit);
@@ -9024,6 +9281,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.persistAttribute(WYRD_CUTSCENE_ATTRIBUTE);
   api.persistAttribute(DRAKAN_ENCOUNTER_COMPLETE);
   api.persistAttribute(DRAKAN_DEATH_CONFIRMED);
+  api.persistAttribute(SUNSPEAR_OWED);
   api.persistAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_OPEN_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_USED_ATTRIBUTE);

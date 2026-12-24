@@ -6,8 +6,8 @@
  * Teach and the enemy pirates, the prose-condition answers, the ship fixture
  * interactions (lockers, powder barrels, hull holes, plunder containers, plunder
  * storage), the cannon repair/load/fire state machine, the rope swing between the
- * Adventurous and the enemy ship, the sail/arrival teleports, the end cutscene and
- * the post-quest 10,000-coin claim.
+ * Adventurous and the enemy ship, the encounter cutscene at sea, the sail-back teleports,
+ * the end cutscene and the post-quest 10,000-coin claim.
  *
  * Stages (varp 655 "fever_quest"; the cache has no varbit on it): 1 started,
  * 2 sailed (cutscene), 3 taking out the enemy cannon, 4 repairing the hull,
@@ -72,6 +72,8 @@ module.exports = function registerCabinFeverQuest(api) {
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BOOK = require("../data/cabin-fever-book");
   const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard, died } = require("../../world/Landing");
   // The end cutscene in The Other Inn (cabinfever/Scenes.CabinFever.js).
   const EndScene = require("../cabinfever/Scenes.CabinFever")(api, { onBook: handOverBook, onFinished: finishQuest });
 
@@ -386,7 +388,6 @@ module.exports = function registerCabinFeverQuest(api) {
   // pirates with the canisters, talk to Bill" and its transcript plays one "You hit them!".
   const CREW_HITS_REQUIRED = 1;
 
-  const ARRIVE_ACTION_ID = "cabin-fever:arrive";
   const PIRATE_AGILITY = 42;
   // Ours: live drops 2 of the capture's 6 swings at Agility 73, and the Wiki says only "If you
   // fail the jump, your run energy will drop to 0"; no rate is published.
@@ -437,7 +438,7 @@ module.exports = function registerCabinFeverQuest(api) {
     },
   };
 
-  const BATTLE_DECK = new Location(1815, 4833, 1); // where live's sail lands (capture ticks 609, 1081)
+  const BATTLE_DECK = new Location(1815, 4833, 1); // where live's sail back lands (capture tick 1081)
   const PORT_SHIP_DECK = new Location(3714, 3497, 1); // where "You return to port." lands (tick 1066)
   const MOS_SHIP_DECK = new Location(3683, 2948, 1); // where Travel lands (rsprox 378, tick 6713)
   const MOS_LE_HARMLESS = new Location(3665, 2980, 0); // The Other Inn, after the end scene (tick 2302)
@@ -1004,7 +1005,7 @@ module.exports = function registerCabinFeverQuest(api) {
     if (battleStage(player)) {
       // Back at port after running home (capture tick 1072).
       return startTranscript(
-        api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-talking-to-bill-teach-on-the-adventurous-after-running-away"
+        api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-talking-to-bill-teach-on-the-adventurous-after-running-away", undefined, event.npc
       );
     }
     if (stage !== STAGE_STARTED && stage !== STAGE_SAILING) return false;
@@ -1029,7 +1030,9 @@ module.exports = function registerCabinFeverQuest(api) {
     if (option === "Let's go Cap'n!") {
       const stage = quest.getStage(player);
       if (stage === STAGE_STARTED || stage === STAGE_SAILING) sail(player);
-      else whenIdle(player, () => sailBack(player));
+      else whenIdle(player, () => {
+        if (maySetOff(player, placeOf(event))) sailBack(player);
+      });
     }
   }
 
@@ -1048,24 +1051,26 @@ module.exports = function registerCabinFeverQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
+  /**
+   * "Let's go Cap'n!": once the chat is clear, the encounter at sea plays and leaves the player in
+   * the Adventurous' hold (cabinfever/Scenes.CabinFever.js, recording 930052 ticks 602-765).
+   */
   function sail(player) {
     quest.setStage(player, STAGE_SAILING);
     whenIdle(player, () => {
-      startTranscript(api, player, BILL_SHIP, PAGE, "cutscene-on-the-ship", (steps) => [
-        ...steps,
-        { type: "action", action: "cabin-fever:arrive", id: ARRIVE_ACTION_ID },
-      ]);
+      if (!arriveOnBattleShip(player)) return;
+      EndScene.playEncounter(player);
     });
   }
 
   function arriveOnBattleShip(player) {
-    if (quest.getStage(player) !== STAGE_SAILING) return;
-    // The cutscene destroys the cannon: transform 1 is the broken (exploded) form. Live sets
-    // nothing else on arrival (capture ticks 601-604).
+    if (quest.getStage(player) !== STAGE_SAILING) return false;
+    // The encounter's first shot takes out the cannon: transform 1 is the broken (exploded) form.
+    // Live sets 30 on the continue and the cannon with the fade out, nothing else (ticks 602-604).
     setVarbitValue(player, VARBIT_CANNON, CANNON_EXPLODED);
     setFlag(player, FLAG_CLEAN_IS_DIRTY);
     quest.setStage(player, STAGE_CANNON);
-    player.moveTo(BATTLE_DECK);
+    return true;
   }
 
   /** The variant Bill greets a player with who sailed back after running home (Wiki transcript). */
@@ -1102,7 +1107,7 @@ module.exports = function registerCabinFeverQuest(api) {
     clearOwnedLocs(player, true);
     Scenes.fade(player, true);
     sequence(player, [
-      [3, () => player.moveTo(PORT_SHIP_DECK)],
+      [3, () => died(player) || player.moveTo(PORT_SHIP_DECK)],
       [6, () => Scenes.fade(player, false)],
     ]);
     return true;
@@ -1112,12 +1117,17 @@ module.exports = function registerCabinFeverQuest(api) {
   function sailBack(player) {
     if (!battleStage(player) || inBattle(player)) return false;
     Scenes.fade(player, true);
+    let landed = false;
     sequence(player, [
-      [3, () => player.moveTo(BATTLE_DECK)],
+      [3, () => {
+        if (died(player)) return;
+        landed = true;
+        player.moveTo(BATTLE_DECK);
+      }],
       [6, () => Scenes.fade(player, false)],
       [9, () => {
         const variant = RETURNING_VARIANTS.get(quest.getStage(player));
-        if (variant) startTranscript(api, player, BILL_SHIP, PAGE, variant);
+        if (landed && variant) startTranscript(api, player, BILL_SHIP, PAGE, variant);
       }],
     ]);
     return true;
@@ -1135,7 +1145,7 @@ module.exports = function registerCabinFeverQuest(api) {
     event.handled = true;
     if (travelling.has(player)) return true;
     travelling.add(player);
-    const from = player.getLocation().clone();
+    const stillAboard = aboard(player);
     const to = isAtPortPhasmatys(player) ? MOS_SHIP_DECK : PORT_SHIP_DECK;
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
@@ -1143,7 +1153,7 @@ module.exports = function registerCabinFeverQuest(api) {
       [3, () => {
         travelling.delete(player);
         player.getMovementQueue().setBlockMovement(false);
-        if (player.getLocation().equals(from)) player.moveTo(to);
+        if (stillAboard()) player.moveTo(to);
       }],
       [4, () => Scenes.fade(player, false)],
     ]);
@@ -1154,7 +1164,7 @@ module.exports = function registerCabinFeverQuest(api) {
   function billReturnHome(event) {
     const { player, npcId } = event;
     if (!player || npcId !== BILL_SHIP || !battleStage(player) || !inBattle(player)) return false;
-    if (!startTranscript(api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-choosing-the-return-home-option")) {
+    if (!startTranscript(api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-choosing-the-return-home-option", undefined, event.npc)) {
       return false;
     }
     event.handled = true;
@@ -1219,10 +1229,6 @@ module.exports = function registerCabinFeverQuest(api) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
     switch (stepId) {
-      case ARRIVE_ACTION_ID:
-        event.handled = true;
-        arriveOnBattleShip(player);
-        return;
       case "jL6Wr9": // the barrel blows up: lightFuse plays the burn and the blast itself
         event.handled = true;
         return;
@@ -1247,6 +1253,7 @@ module.exports = function registerCabinFeverQuest(api) {
         whenIdle(player, () => EndScene.playEnd(player));
         return;
       case "8EJUBr": // the screen fades to black; the player returns to Port Phasmatys
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         returnToPort(player);
         return;
@@ -1264,12 +1271,12 @@ module.exports = function registerCabinFeverQuest(api) {
         giveBookOfPiracy(player);
         return;
       case "ovllfq": // lift to Mos Le'Harmless
-        if (!quest.isComplete(player)) return;
+        if (!quest.isComplete(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         player.moveTo(MOS_LE_HARMLESS);
         return;
       case "fvjsNS": // lift to Port Phasmatys
-        if (!quest.isComplete(player)) return;
+        if (!quest.isComplete(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         player.moveTo(PORT_PHASMATYS);
         return;
@@ -2134,6 +2141,8 @@ module.exports = function registerCabinFeverQuest(api) {
     return true;
   }
 
+  const copyTakers = new WeakSet();
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId, location } = event;
     if (!player || !location) return;
@@ -2146,9 +2155,28 @@ module.exports = function registerCabinFeverQuest(api) {
     if (itemId === null) return;
 
     event.handled = true;
+    // A second Take in the two ticks of the pickup does nothing, as with every other display copy.
+    if (copyTakers.has(player)) return;
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1 || inventory.adds(itemId, 1) === false) {
       player.sendMessage("You do not have enough free inventory space to take that.");
+      return;
+    }
+    copyTakers.add(player);
+    later(player, 2, () => copyTakers.delete(player));
+  }
+
+  /** The two copies are display items that a take swaps for the real one and leaves lying; Telekinetic Grab is refused. */
+  function refuseCopyTelegrab(request) {
+    const { groundItem } = request;
+    const at = groundItem?.getPosition?.();
+    if (!at || groundItem.isStaticSpawn?.() !== true) return;
+    const id = groundItem.getItem().getId();
+    const onTile = (tile) => at.getX() === tile.x && at.getY() === tile.y && at.getZ() === tile.z;
+    if (id === CF_ROPE && onTile(ENEMY_ROPE_TILE)) request.allow = false;
+    else if (id === CF_TINDERBOX && onTile(HOLD_TINDERBOX_TILE)) {
+      request.allow = false;
+      request.player?.sendMessage?.("You can't cast this spell on that object."); // Wiki, Tinderbox (Cabin Fever)
     }
   }
 
@@ -2287,6 +2315,7 @@ module.exports = function registerCabinFeverQuest(api) {
       const yardarm = (player.getLocation()?.getX?.() ?? 0) < 1819 ? WEST_YARDARM : EAST_YARDARM;
       animate(player, ANIM.CLIMB_NET);
       later(player, 2, () => {
+        if (died(player)) return;
         player.sendMessage("You climb up the net.");
         player.moveTo(yardarm);
       });
@@ -2544,6 +2573,7 @@ module.exports = function registerCabinFeverQuest(api) {
   api.onItemOnObject("Plunder", "Plunder Storage", delegateItemOnObject, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseCopyTelegrab);
   api.onObjectInteraction("Gangplank", { Cross: crossGangplank });
   api.onObjectInteraction("Repair Locker", {
     Open: delegateObjectInteraction,

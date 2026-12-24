@@ -101,6 +101,11 @@ function thievingLevel(player) {
   return player.getSkillManager().getCurrentLevel(getCore().Skill.THIEVING);
 }
 
+/** The level needed for a task and for the drawers: the player's own, as a boost doesn't count (Wiki: "cannot be boosted"). */
+function meetsLevel(player) {
+  return player.getSkillManager().getMaxLevel(getCore().Skill.THIEVING) >= THIEVING_LEVEL;
+}
+
 function taskOf(player) {
   const task = player.getAttribute(TASK_ATTRIBUTE);
   return task && typeof task === "object" && typeof task.house === "string" ? task : null;
@@ -252,6 +257,7 @@ module.exports = {
   isGuard,
   isKhaled,
   thievingLevel,
+  meetsLevel,
   taskOf,
   failedOf,
   houseByName,

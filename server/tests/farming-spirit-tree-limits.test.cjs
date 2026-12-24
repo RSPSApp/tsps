@@ -49,7 +49,7 @@ test('2026 spirit tree thresholds allow a second at88, third at93 and fourth at9
         f.plant();
         assert.equal(f.state.crop, 'SPIRIT_TREE', `${level}/${existing}`);
         assert.equal(f.saplings(), 0);
-        assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 1);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 1);
     }
 });
 test('levels immediately below each threshold refuse an extra tree without consuming the sapling', t => {
@@ -58,7 +58,7 @@ test('levels immediately below each threshold refuse an extra tree without consu
         f.plant();
         assert.equal(f.state.crop, undefined, `${level}/${existing}`);
         assert.equal(f.saplings(), 1);
-        assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 0);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 0);
     }
 });
 test('temporary boosts can meet every spirit tree planting threshold', t => {

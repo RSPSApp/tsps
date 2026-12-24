@@ -14,6 +14,7 @@ import type { CacheSystem } from "../../rs/cache/CacheSystem";
 import { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Overlay";
+import { TEXEL_AA_GLSL } from "./texelAa";
 
 interface TutorialHintContext {
     getCacheSystem: () => CacheSystem | undefined;
@@ -33,7 +34,8 @@ layout(location=1) in vec2 a_texCoord;
 uniform vec2 u_resolution;
 out vec2 v_uv;
 void main(){
-    vec2 zeroToOne = a_position / u_resolution;
+    // Corners on whole pixels, as TEXEL_AA_GLSL needs.
+    vec2 zeroToOne = floor(a_position + 0.5) / u_resolution;
     vec2 zeroToTwo = zeroToOne * 2.0;
     vec2 clip = zeroToTwo - 1.0;
     gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -41,11 +43,12 @@ void main(){
 }`;
 const SCREEN_FRAG_SRC = `#version 300 es
 precision mediump float;
-in vec2 v_uv;
+in highp vec2 v_uv;
 uniform sampler2D u_sprite;
 out vec4 fragColor;
+${TEXEL_AA_GLSL}
 void main(){
-    fragColor = texture(u_sprite, v_uv);
+    fragColor = texelAa(u_sprite, v_uv);
 }`;
 
 /**

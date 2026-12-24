@@ -13,7 +13,7 @@ const CELL = [3185, 9609, 0], CELL_DOOR = { x: 3183, y: 9611 }, OUTSIDE_DOOR = [
 const ZANIK_AT_DOOR = [3182, 9612, 0];
 const REAL_STORE_ROOM = [2568, 5185, 0];
 const VARBIT = { TRAPDOOR_STATE: 2270, SIGMUND_PRESENT: 2273 };
-const ANIM = { POINT: 5992, OPEN_CELL: 5997 };
+const ANIM = { POINT: 5992, OPEN_CELL: 5997, GET_UP: 4191 };
 const SOUND = { LOCKED: 2402, IRON_DOOR: 71, BODY: 1092 };
 const MESSAGE = {
   LOCKED: "You try to open the trap door.<br>This trapdoor seems totally locked.",
@@ -23,6 +23,9 @@ const MESSAGE = {
 const THIEVING_LEVEL = 23;
 const PICK_SEQ = "human_openchest";
 const GOBLIN_QUESTION = "Are you planning to do anything about the cave goblins?";
+
+/** Ticks from the climb up out of the camp to Zanik being missed. */
+const CLIMBED_OUT_DELAY = 6;
 
 function createHideout(api, ctx) {
   const { Animation, CacheDefinitions, CountdownTask, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, TaskManager } = api.core;
@@ -49,46 +52,39 @@ function createHideout(api, ctx) {
     let name;
     if (!ctx.wearingHam(player)) name = "ham-infiltrators-talking-to-zanik-without-the-ham-disguise";
     else if (!inBase(player)) name = "ham-infiltrators-talking-to-zanik-while-in-disguise";
-    else if (ctx.stage(player) === STAGE.TRAPDOOR) return S.play(player, npcId, trapdoorFound(), npc);
-    else if (!ctx.hasBit(player, BIT.TALKED_GUARD) || !ctx.hasBit(player, BIT.TALKED_JOHANHUS)) {
-      name = "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams";
-    } else name = "ham-infiltrators-after-talking-to-hams";
+    else if (ctx.stage(player) === STAGE.TRAPDOOR) name = "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor";
+    else {
+      // The page's three: before talking to any of them, after some, and after both. Ours: either one counts as
+      // "some", since the page does not say which.
+      const talked = [BIT.TALKED_GUARD, BIT.TALKED_JOHANHUS].filter((bit) => ctx.hasBit(player, bit)).length;
+      name = talked === 0 ? "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams"
+        : talked === 1 ? "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams"
+          : "ham-infiltrators-after-talking-to-hams";
+    }
     return S.talk(player, npcId, name, undefined, npc);
   }
 
-  /** The Wiki's "Talking to Zanik after finding the trapdoor", which npc-dialogues.json lacks. */
-  function trapdoorFound() {
-    const how = "How do you know they're down there?";
-    return [
-      S.say("Zanik", "What are we waiting for? We ought to go down that trapdoor and find out where the HAM people are making their plans!"),
-      S.menu(
-        S.option("out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise", "I need to do something else for a bit."),
-        { text: how, steps: [S.say("Player", how), S.say("Zanik", "It's got to be somewhere. Down there is worth a try!")] },
-      ),
-    ];
-  }
-
-  /** A guard or an ordinary member; the page has the guard's words for both. */
+  /** A guard or an ordinary member; the page writes the one talked to as "H.A.M. Guard" or "H.A.M. Guard/Member". */
+  const SPOKEN_AS = new Set(["H.A.M. Guard", "H.A.M. Guard/Member"]);
   function talkMember({ player, npcId, npc, definition }) {
     if (!inBase(player)) return false;
     const stage = ctx.stage(player);
     const asked = (steps) => steps.map((step) => ({
       ...step,
-      ...(step.speaker === "H.A.M. Guard" ? { speaker: definition.getName() } : {}),
+      ...(SPOKEN_AS.has(step.speaker) ? { speaker: definition.getName() } : {}),
       ...(Array.isArray(step.steps) ? { steps: asked(step.steps) } : {}),
     }));
     if (stage === STAGE.INFILTRATING && follower.isFollowing(player) && !ctx.hasBit(player, BIT.TALKED_GUARD)) {
       return S.talk(player, npcId, "ham-infiltrators-talking-to-ham-guard-near-the-door", asked, npc);
     }
-    if (stage === STAGE.JAILED) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard", asked, npc);
+    if (stage === STAGE.JAILED) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard-or-member", asked, npc);
     return false;
   }
 
   function talkJohanhus({ player, npcId, npc }) {
     const stage = ctx.stage(player);
     if ((stage === STAGE.INFILTRATING || stage === STAGE.TRAPDOOR) && follower.isFollowing(player)) {
-      return S.talk(player, npcId, "ham-infiltrators-talking-to-johanhus-ulsbrecht", (steps) => S.withLine(steps,
-        "And I've heard that there's a whole city", S.say("Johanhus Ulsbrecht", "We've got to get them before they get us!")), npc);
+      return S.talk(player, npcId, "ham-infiltrators-talking-to-johanhus-ulsbrecht", undefined, npc);
     }
     if (stage >= STAGE.JAILED && stage < STAGE.REVIVED) {
       return S.talk(player, npcId, "the-power-of-the-tears-talking-to-johanhus-ulsbrecht", undefined, npc);
@@ -96,10 +92,10 @@ function createHideout(api, ctx) {
     return false;
   }
 
-  /** Captured: he is not asked about the cave goblins until Zanik has heard the deacon. */
+  /** The cave goblins are asked about in the first menu of a talk, not in those after an answer (rsprox 923654 and another recording). */
   function menu(notice) {
     const { player } = notice;
-    if (ctx.stage(player) !== STAGE.INFILTRATING || ctx.hasBit(player, BIT.HEARD_DEACON)) return;
+    if (ctx.stage(player) !== STAGE.INFILTRATING || typeof notice.chosen !== "string") return;
     const options = notice.options ?? notice.step?.options;
     if (!options?.some((option) => option.text === GOBLIN_QUESTION)) return;
     notice.options = options.filter((option) => option.text !== GOBLIN_QUESTION);
@@ -174,7 +170,8 @@ function createHideout(api, ctx) {
       ctx.tour.once(player, "deacon", near(player, DEACON, SPEAKER_RANGE), () => hearDeacon(player));
       return;
     }
-    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS) || !ctx.hasBit(player, BIT.TALKED_GUARD)) return;
+    // Neither player in the recordings (rsprox 923654 and another recording) spoke to a guard first.
+    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS)) return;
     ctx.tour.once(player, "rubble", near(player, TRAPDOOR_TILE, RUBBLE_RANGE), () => spotTrapdoor(player));
   }
 
@@ -251,6 +248,7 @@ function createHideout(api, ctx) {
     if (taken) ctx.advance(player, STAGE.CAUGHT);
     stagehand.at(player, state, 4, () => {
       stagehand.leave(player, state, CELL);
+      stagehand.anim(player, -1); // no longer listening (rsprox.com a3ea7b13567246248821e3962dc67445, tick 1381)
       const cell = stagehand.begin(player, "cell", { onEnd: () => cellOver(player, taken) });
       stagehand.open(player, cell, { name: "dttd-cell", bounds: [[BASE.minX, BASE.maxX, BASE.minY, BASE.maxY, 0]] });
       stagehand.Scenes.controls(player, true, true);
@@ -270,6 +268,8 @@ function createHideout(api, ctx) {
   function wakeAlone(player, cell) {
     ctx.advance(player, STAGE.JAILED);
     stagehand.Scenes.fade(player, false);
+    // Off the floor with "Oww... my head..." (the same recording, tick 1386, and two more).
+    stagehand.anim(player, ANIM.GET_UP);
     stagehand.speak(player, cell, N.ZANIK_8, S.variant("the-power-of-the-tears-a-rude-awakening"), () => {
       cellOver(player, true);
       stagehand.free(player, cell);
@@ -326,7 +326,9 @@ function createHideout(api, ctx) {
     if (stagehand.isPlaying(player)) return;
     const name = "the-power-of-the-tears-climbing-out-the-ladder";
     const state = stagehand.begin(player, "surface");
-    stagehand.at(player, state, 1, () => {
+    // Six ticks after the climb (1002637 ticks 2472-2478), once the client has drawn the surface: an earlier camera
+    // move swept through the ground the client still showed (issue #8247).
+    stagehand.at(player, state, CLIMBED_OUT_DELAY, () => {
       stagehand.Scenes.camera(player, [3162, 3246, 350], [3165, 3251, 100]);
       player.getPacketSender().sendCameraMoveTo(3159, 3243, 500, { rate: 1, rate2: 1 });
       stagehand.speak(player, state, N.ZANIK_8, S.variant(name), () => {
@@ -340,11 +342,10 @@ function createHideout(api, ctx) {
 
   const BODY = ItemIdentifiers.ZANIK;
   const hasBody = (player) => player.getInventory().getAmount(BODY) > 0;
-  const bankedBody = (player) => (player.getBanks?.() ?? []).some((tab) => tab?.contains?.(BODY));
-  /** It lies outside the base until it is picked up, and again if a death has cost the player it. */
+  /** It lies outside the base until it is picked up, and again if a death has cost the player it (a bank placeholder is not her). */
   const bodyLies = (player) => {
     const stage = ctx.stage(player);
-    return stage === STAGE.JAILED || (stage === STAGE.BODY && !hasBody(player) && !bankedBody(player));
+    return stage === STAGE.JAILED || (stage === STAGE.BODY && !api.core.Bank.owns(player, BODY));
   };
 
   function inspectBody(event) {
@@ -374,7 +375,7 @@ function createHideout(api, ctx) {
 
   function answer({ player, stepId }) {
     if (stepId === "S5VUdE") return !hasBody(player);
-    if (stepId === "IsXND5") return ctx.wearingHam(player);
+    if (stepId === "BcYbI0") return ctx.wearingHam(player);
     return null;
   }
 

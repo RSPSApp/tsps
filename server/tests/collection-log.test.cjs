@@ -711,6 +711,12 @@ test("a newly earned item is told as collection-log:new-item, by any route, and 
   Progress.obtain(player, CARPENTERS_BOOTS, 1);
   Progress.obtain(player, CARPENTERS_BOOTS, 1);
   assert.deepEqual(heard, [CARPENTERS_BOOTS], "once, when it's new");
+  // A pet announcing itself (Pets.plugin.js: ensure, not silent) is told; its login re-sync (ensure, silent) is not.
+  Progress.obtain(player, ZULRAH_SCALES, 1, { ensure: true });
+  assert.deepEqual(heard, [CARPENTERS_BOOTS], "already logged: nothing new");
+  Progress.obtain(player, 13178, 1, { ensure: true, silent: true });
+  Progress.obtain(player, 12921, 1, { ensure: true });
+  assert.deepEqual(heard, [CARPENTERS_BOOTS, 12921], "a new ensure that is not silent is told");
   customEvents.set("collection-log:new-item", listeners);
 });
 

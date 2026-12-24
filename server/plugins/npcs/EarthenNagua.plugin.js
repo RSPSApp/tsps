@@ -9,8 +9,10 @@
  *   npc_djinn_earth01_reinforce01 and the line below in the filterable chat.
  * - It spawns, and respawns, as earth_nagua (14420).
  *
- * Wiki: the hit that leaves it below 60% hitpoints reinforces it. The captures switch earlier (3234
- * at 109 of 160, with the lowest hit that did not switch at 114); the Wiki is followed.
+ * The hit that leaves it at or below 70% hitpoints reinforces it. Normal-world captures: 3234 switched
+ * at 109 of 160 (68%) three times over (108 on the second nagua, 101 on the third) and did not at
+ * 114 (71%) or 122 (76%), so the line lies between 109 and 114; the Wiki's 60% is later than any of
+ * them. 70% is the round number between; whether exactly 112 of 160 switches is not recorded.
  *
  * Wiki, in no capture: a special attack on a Reinforced one with a crush style (not the dual
  * macuahuitl or Blue Moon spear) shatters the armour; only regular hits reinforce it, never poison
@@ -21,7 +23,7 @@
  * deal damage; each form lasts until the nagua dies. Not built: the Prayer points the shatter
  * restores (the Wiki gives no amount and no capture shows one).
  */
-const REINFORCE_BELOW_PERCENT = 60;
+const REINFORCE_AT_OR_BELOW_PERCENT = 70;
 const REINFORCED_MESSAGE = "The nagua reinforces its outer body to protect itself.";
 const NO_SHATTER_WEAPONS = /^(dual macuahuitl|blue moon spear)/i;
 /** Stab, slash and crush, in NPC.getDefenceBonus order; magic and ranged keep the definition's. */
@@ -90,7 +92,7 @@ function damaged({ target, hit }) {
   if (target.getHitpoints() <= 0) return;
   const form = forms.get(target);
   if (form === REINFORCED && source.shatters) weaken(target);
-  else if (!form && target.getHitpoints() * 100 < target.getMaxHitpoints() * REINFORCE_BELOW_PERCENT) reinforce(target, source.player);
+  else if (!form && target.getHitpoints() * 100 <= target.getMaxHitpoints() * REINFORCE_AT_OR_BELOW_PERCENT) reinforce(target, source.player);
 }
 
 function died({ npc }) {

@@ -99,6 +99,44 @@ assert.equal(pickSol(0, -1), 1, "a size-1 NPC is clicked anywhere in its model's
 assert.equal(pickSol(-2.1, -1), 0, "outside the box plus 8 units");
 console.log("Scene raycaster large NPC bounds regression passed");
 
+// Snowy knight (5554) flies: its posed model sits above its origin. The client's pick box starts
+// all six extents at 0 (Model.calculateExtremeInternal), so the clickbox reaches the ground.
+{
+    const wing = [[3089.9, -1.5, 3494], [3090.1, -1.5, 3494], [3090, -1.0, 3494]] as const;
+    raycaster.npcPickTrianglesProvider = undefined;
+    raycaster.npcTrianglesProvider = () => [...wing];
+    assert.equal(pickSol(0, -1.2), 1, "a butterfly is clicked on its wings");
+    assert.equal(pickSol(0, -0.4), 1, "a butterfly is clicked below its model, down to its origin");
+    assert.equal(pickSol(0, -1.8), 0, "but not above its model");
+    assert.equal(pickSol(0.6, -0.4), 0, "nor beside its box");
+    // The posed model's own origin wins over the sampled ground (an origin 0.5 tiles up).
+    raycaster.npcPickTrianglesProvider = () => ({
+        points: new Float32Array(wing.flat()), count: 3, originY: -0.5,
+    });
+    assert.equal(pickSol(0, -0.6), 1, "clickable down to the posed origin");
+    assert.equal(pickSol(0, -0.3), 0, "not below the posed origin");
+    // A frame drawn to one side of the tile centre: the box reaches back to the origin column.
+    const side = [[3090.5, -1.5, 3494], [3090.7, -1.5, 3494], [3090.6, -1.0, 3494]] as const;
+    raycaster.npcPickTrianglesProvider = undefined;
+    raycaster.npcTrianglesProvider = () => [...side];
+    assert.equal(pickSol(0.6, -1.2), 1, "a sideways frame is clicked on its wings");
+    assert.equal(pickSol(0, -1.2), 1, "and beside them, back to its origin column");
+    assert.equal(pickSol(0, -0.4), 1, "and below, down to the ground at its origin");
+    assert.equal(pickSol(-0.4, -1.2), 0, "but not past its origin on the other side");
+    // The posed origin's X wins over the NPC's tile position too.
+    raycaster.npcPickTrianglesProvider = () => ({
+        points: new Float32Array(side.flat()), count: 3, originX: 3090.6, originY: 0, originZ: 3494,
+    });
+    assert.equal(pickSol(0, -1.2), 0, "a posed origin under the wings keeps the box there");
+    raycaster.npcPickTrianglesProvider = undefined;
+    // A large NPC still needs a face under the mouse; only its box reaches the ground.
+    raycaster.osrsClient.npcEcs.getSize = () => 3;
+    raycaster.npcTrianglesProvider = () => [...wing];
+    assert.equal(pickSol(0, -0.4), 0, "a large NPC below its faces is not hit");
+    raycaster.osrsClient.npcEcs.getSize = () => 1;
+    console.log("Scene raycaster flying NPC bounds regression passed");
+}
+
 // A house is a single 104-tile scene with an origin that need not align to 64 tiles.
 const { MapManager } = require("../game/MapManager");
 const { WebGLMapSquare } = require("../render/WebGLMapSquare");

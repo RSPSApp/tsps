@@ -4,6 +4,7 @@
  */
 const { ItemIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
+const { isCasting } = require("../../combat/HomeTeleportSequence");
 
 /** The mine's map square (one region); its upper level is a bridge on the same plane. */
 const MINE = { minX: 3712, maxX: 3775, minY: 5632, maxY: 5695, z: 0 };
@@ -27,13 +28,15 @@ const SACK_TRANSMIT_MAX = 255;
 /**
  * What each pay-dirt washes into, rolled top-down until one succeeds (coal when none do). The
  * levels and bonus XP are the Wiki's; the success rates are OpenRune's (ISC), which give the
- * Wiki's 1/32 nugget rate at every level.
+ * Wiki's 1/32 nugget rate at every level. `elite` is what the elite Falador Diary adds to the chance (Mod Ash, 27 January
+ * 2022, on the Wiki: "About 1% more likely to get runite, 2% more likely to get adamant and 1% more likely to get mithril,
+ * roughly", "added to the existing percentage chance"); no lower tier adds any.
  */
 const ORES = [
   { key: "nugget", item: GOLDEN_NUGGET, level: PAY_DIRT_LEVEL, xp: 0, low: 7, high: 7 },
-  { key: "runite", item: ItemIds.RUNITE_ORE, level: 85, xp: 75, low: -20, high: 5 },
-  { key: "adamantite", item: ItemIds.ADAMANTITE_ORE, level: 70, xp: 45, low: -90, high: 50 },
-  { key: "mithril", item: ItemIds.MITHRIL_ORE, level: 55, xp: 30, low: -19, high: 90 },
+  { key: "runite", item: ItemIds.RUNITE_ORE, level: 85, xp: 75, low: -20, high: 5, elite: 0.01 },
+  { key: "adamantite", item: ItemIds.ADAMANTITE_ORE, level: 70, xp: 45, low: -90, high: 50, elite: 0.02 },
+  { key: "mithril", item: ItemIds.MITHRIL_ORE, level: 55, xp: 30, low: -19, high: 90, elite: 0.01 },
   { key: "gold", item: ItemIds.GOLD_ORE, level: 40, xp: 15, low: -40, high: 126 },
   { key: "coal", item: ItemIds.COAL, level: PAY_DIRT_LEVEL, xp: 15 },
 ];
@@ -62,6 +65,26 @@ function isUpperLevel(x, y, z = 0) {
   return z === 0 && (UPPER_ROWS.get(y) ?? []).some(([from, to]) => x >= from && x <= to);
 }
 
+/**
+ * Lower-level inner-ring veins (175-tick respawn, 5474 = 176): the 33 central-chamber veins
+ * reachable from the hopper without clearing rockfalls, (3764,5660) (rev 242 912181 ticks 14091/14621/15496,
+ * 175t respawn at 14266), plus the two recorded SE alcove veins (3770,5646-5647) in rev 242 50e638d4.
+ * Lower outer-ring veins across west, north, east, and south-east strictly use the 100-tick respawn (5474 = 101).
+ */
+const LOWER_INNER_VEINS = new Set([
+  "3729,5666", "3729,5667", "3729,5668", "3729,5669",
+  "3730,5654", "3730,5659", "3730,5660", "3730,5661", "3730,5662",
+  "3731,5654", "3732,5651", "3732,5665", "3733,5651", "3733,5663", "3733,5667", "3734,5650",
+  "3737,5647", "3737,5658", "3738,5647", "3739,5647",
+  "3741,5646", "3742,5646", "3743,5646", "3747,5646", "3748,5646", "3749,5646",
+  "3751,5647", "3752,5647", "3752,5652", "3754,5654", "3755,5649", "3756,5649", "3758,5651",
+  "3764,5660", "3770,5646", "3770,5647",
+]);
+
+function isLowerInnerVein(x, y, z = 0) {
+  return z === 0 && !isUpperLevel(x, y, z) && LOWER_INNER_VEINS.has(`${x},${y}`);
+}
+
 /** The chance (0-1) of a roll between `low` at level 1 and `high` at 99, as OSRS's skilling rolls. */
 function successChance(low, high, level) {
   const clamped = Math.min(99, Math.max(1, level));
@@ -69,11 +92,12 @@ function successChance(low, high, level) {
   return Math.min(1, Math.max(0, chance));
 }
 
-/** `nuggets` multiplies the golden nugget's chance (a league fragment's). */
-function rollOre(level, random = Math.random, nuggets = 1) {
+/** `nuggets` multiplies the golden nugget's chance (a league fragment's); `elite` is the elite Falador Diary's. */
+function rollOre(level, random = Math.random, nuggets = 1, elite = false) {
   for (const ore of ORES) {
     if (ore.low === undefined) return ore;
-    const chance = successChance(ore.low, ore.high, level) * (ore.item === GOLDEN_NUGGET ? Math.max(1, nuggets) : 1);
+    const chance = successChance(ore.low, ore.high, level) * (ore.item === GOLDEN_NUGGET ? Math.max(1, nuggets) : 1)
+      + (elite ? ore.elite ?? 0 : 0);
     if (level >= ore.level && random() < chance) return ore;
   }
   return ORES[ORES.length - 1];
@@ -114,11 +138,18 @@ function space(state) {
  * The ores of `count` deposited pay-dirt: those rolled as it was mined, then a roll now for any
  * pay-dirt that came from elsewhere. Once none is carried, nothing is left held.
  */
-function takeHeld(player, state, count) {
+function takeHeld(player, state, count, elite = false) {
   const ores = state.held.splice(0, count);
-  while (ores.length < count) ores.push(rollOre(miningLevel(player)).key);
+  while (ores.length < count) ores.push(rollOre(miningLevel(player), Math.random, 1, elite).key);
   if (player.getInventory().getAmount(PAY_DIRT) === 0) state.held = [];
   return ores;
+}
+
+/** The elite Falador Diary, which adds to the better ores' chances. */
+function hasEliteDiary(api, player) {
+  const diary = { player, diary: "falador", tier: "elite", complete: false };
+  api?.emitCustomEvent?.("diary:is-complete", diary);
+  return diary.complete === true;
 }
 
 function miningLevel(player) {
@@ -139,9 +170,23 @@ function syncVarbits(player) {
     .sendVarbit(VARBIT_UPPER_LEVEL, isUpperLevel(location.getX(), location.getY(), location.getZ()) ? 1 : 0);
 }
 
+/** Kept with a player's work here (a vein, a rockfall, a strut), for `takenAway`. */
+function workStart(player) {
+  return { teleports: player.getTeleportSerial?.() };
+}
+
+/**
+ * Whether a death or a teleport, however short, ended the work. Neither is a step, and each has an animation of its own.
+ * On the way out the Ectophial's pour only holds movement, and the home teleport's cast not even that.
+ */
+function takenAway(player, work) {
+  return player.getHitpoints?.() <= 0 || player.isTeleportingReturn?.() || isCasting(player)
+    || player.getMovementQueue().isMovementBlocked?.() || player.getTeleportSerial?.() !== work.teleports;
+}
+
 module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
-  isUpperLevel, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
-  miningLevel, baseMiningLevel, syncVarbits,
+  isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
+  miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits, workStart, takenAway,
 };

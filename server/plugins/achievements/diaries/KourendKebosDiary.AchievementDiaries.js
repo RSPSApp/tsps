@@ -19,11 +19,19 @@ const RIVER_MOLCH = { minX: 1180, maxX: 1300, minY: 3660, maxY: 3780, z: 0 };
 const KOUREND_WOODLAND = { minX: 1450, maxX: 1520, minY: 3480, maxY: 3530, z: 0 };
 const MAHOGANY_NORTH_OF_FARMING_GUILD = { minX: 1225, maxX: 1250, minY: 3758, maxY: 3785, z: 0 };
 const LOVAKENGJ_PUB = { x: 1570, y: 3760, z: 0, radius: 8 };
-const SHAYZIEN_CRYPTS = { minX: 1460, maxX: 1605, minY: 9890, maxY: 10000, z: 0 };
+/**
+ * The crypts' three floors are levels 1-3 of map square 23,155: all 48 of its zombies (8067-8069, from live
+ * captures) stand at 1481-1526, 9927-9979 on levels 1, 2 and 3. Level 0 below them is another dungeon (ents, fire
+ * giants), so the old level-0 box held no crypt zombie and the task could not be done. The Wiki's coordinates
+ * for these zombies are on its own flattened map (mapID 32), not the game's.
+ */
+const SHAYZIEN_CRYPTS = { minX: 1472, maxX: 1535, minY: 9920, maxY: 9983, levels: [1, 2, 3] };
 const LIZARDMAN_TEMPLE = { minX: 1280, maxX: 1345, minY: 10080, maxY: 10110, z: 0 };
 const KARUULM_SLAYER_DUNGEON = { minX: 1230, maxX: 1350, minY: 10120, maxY: 10290, z: 0 };
 const QUIDAMORTEM_TROLLS = { minX: 1200, maxX: 1260, minY: 3470, maxY: 3530, z: 0 };
-const GREAT_KOUREND = { minX: 1100, maxX: 1900, minY: 3300, maxY: 4200, z: 0 };
+// Great Kourend and the Kebos Lowlands begin at map-square row 53 (league-areas.json, area 20); the rows south of
+// it are Varlamore (area 21, with Auburnvale). Kebos is left in: no source settles whether it counts.
+const GREAT_KOUREND = { minX: 1100, maxX: 1900, minY: 3392, maxY: 4200, z: 0 };
 const HOSIDIUS_HOUSE_PORTAL = 8;
 const BLOOD_ALTAR = 27978;
 /** lovaquest_tower_furnace: the multiloc Smelt is clicked on once The Forsaken Tower lit it (its lit form is 33504). */
@@ -38,7 +46,7 @@ function within(location, area) {
   const y = location.getY?.() ?? location.y;
   const z = location.getZ?.() ?? location.z;
   return x >= area.minX && x <= area.maxX && y >= area.minY && y <= area.maxY
-    && (area.z === undefined || z === area.z);
+    && (area.z === undefined || z === area.z) && (area.levels === undefined || area.levels.includes(z));
 }
 
 function near(location, area) {
@@ -97,7 +105,7 @@ function fished({ player, itemId }) {
   }
   if (itemId === api.core.ItemIdentifiers.RAW_ANGLERFISH && player.getAttribute(ANGLER_CAUGHT_ATTRIBUTE) !== true) {
     player.setAttribute(ANGLER_CAUGHT_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "catch-an-anglerfish-and-cook-it-whilst-in-great");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "catch-an-anglerfish-and-cook-it-whilst-in-great", 1);
   }
 }
 
@@ -157,7 +165,8 @@ function killed({ killer, npc }) {
     && npc?.getPrivateArea?.() === player?.getPrivateArea?.();
   if (!eligible(player, ownBoss)) return;
   const location = npc.getLocation?.();
-  if (name === "Lizardman") complete(player, "kill-a-lizardman");
+  // A shaman is a lizardman too: one kill in the temple gave both tasks (rsprox 234/3276 tick 6816).
+  if (name === "Lizardman" || name === "Lizardman shaman") complete(player, "kill-a-lizardman");
   if (name === "Lizardman shaman" && within(location, LIZARDMAN_TEMPLE)) {
     complete(player, "kill-a-lizardman-shaman-in-the-lizardman-temple");
   }

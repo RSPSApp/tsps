@@ -100,6 +100,7 @@ before(async () => {
   }, { get: (target, key) => (key in target ? target[key] : on(String(key))) });
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
+  require("../plugins/modes/Tasks.LeagueMode").register(api);
   for (const quest of ELF_I_QUESTS) require(`../plugins/quests/quests/${quest}.Quest`)(api);
   // The real SkillManager asks PluginManager's own hooks before XP lands; give it the league's.
   PluginManager.canGainExperienceHooks.push({ pluginName: "LeagueMode", profileName: "test", handlerName: "onCanGainExperience",
@@ -111,7 +112,7 @@ function at(player, [x, y, z]) {
 }
 
 /** A real league character whose packets are recorded, logged in on a world running `league`. */
-function character(name, { league = 3, restore = null } = {}) {
+function character(name, { league = 3, restore = null, kit = false } = {}) {
   const player = new Player(null);
   player.setUsername(name);
   player.setProfile("league");
@@ -142,6 +143,7 @@ function character(name, { league = 3, restore = null } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: !restore, profile: "league" });
+  if (!kit) player.getInventory().resetItems(), player.getBank(0).deleteNumber(core.ItemIdentifiers.COINS, 25); // most cases start empty-handed
   worldLeague = previous;
   return Object.assign(player, { sent });
 }
@@ -170,6 +172,9 @@ function settled(name) {
   player.setInterfaceId(CLASS);
   click(player, CLASS, 6);
   click(player, CLASS, 26);
+  // The class choice pays the tutorial task's renown; these tests count from none.
+  emit("league:spend-renown", { player, amount: 1 });
+  player.sent.messages.length = 0;
   return player;
 }
 
@@ -177,6 +182,7 @@ test("the journal mounts Shattered Relics' own side panel; other leagues keep 65
   const shattered = settled("journal-3");
   click(shattered, 629, 34);
   assert.deepEqual(shattered.sent.subs.at(-1), [uid(629, 43), SIDE_PANEL]);
+  assert.equal(emit("league:complete-task", { player: shattered, id: "open-the-leagues-menu" }).completed, false, "paid by the click");
   const echoes = character("journal-5", { league: 5 });
   worldLeague = 5;
   try {
@@ -226,6 +232,76 @@ test("Sage's Renown is awarded, spent all or nothing, and sent as varp 3276", ()
   assert.match(player.sent.messages.at(-1), /Granted 5 Sage's Renown/);
   const echoes = character("renown-5", { league: 5 });
   assert.equal(emit("league:award-renown", { player: echoes, amount: 5 }).awarded, false, "only Shattered Relics has renown");
+});
+
+test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, and the side panel's Tasks opens the list", () => {
+  const catalog = require("../plugins/modes/data/league-tasks.json").leagues["3"];
+  assert.equal(catalog.tasks.length, 1260);
+  const byTier = (tier) => catalog.tasks.find((task) => task.tier === tier);
+  const player = settled("tasks");
+  const points = () => { const query = { player, points: 0, tasks: 0 }; emit("league:points", query); return query.points; };
+  const renown = () => emit("league:renown", { player }).renown;
+  let expectedPoints = points(), expectedRenown = renown();
+  for (const [tier, awarded, paid] of [[1, 5, 1], [2, 25, 2], [3, 50, 3], [4, 125, 4], [5, 250, 5]]) {
+    const task = byTier(tier);
+    assert.equal(task.points, awarded, `${task.id}: tier ${tier} points`);
+    const result = emit("league:complete-task", { player, id: task.id });
+    assert.equal(result.found, true, `${task.id} is a task of the character's league`);
+    expectedPoints += awarded;
+    expectedRenown += paid;
+    assert.equal(points(), expectedPoints, `tier ${tier}: points`);
+    assert.equal(renown(), expectedRenown, `tier ${tier}: renown ${paid}`);
+  }
+  // The side panel's Tasks button (736:?) asks for the list; it opens the task list overlay.
+  const before = player.sent.subs.length;
+  emit("league:open-tasks", { player });
+  assert.ok(player.sent.subs.length > before, "the list is sent");
+  assert.equal(player.sent.subs.at(-1)[1], 657, "the task list interface");
+});
+
+test("the fragment slots open the league's passives: XP 8x / 12x / 16x, run energy, scroll boxes, boosted drops (Wiki, Tiers)", () => {
+  const Common = require("../plugins/modes/league/Common.LeagueMode");
+  const Passives = require("../plugins/modes/league/Passives.LeagueMode");
+  const BoostedDrops = require("../plugins/modes/league/BoostedDrops.LeagueMode");
+  const player = settled("slot-passives");
+  const state = () => {
+    const boxes = emit("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: 1 });
+    return [Common.xpMultiplier(player), Boolean(Passives.passive(player, "runEnergy")), boxes.unlocked,
+      BoostedDrops.rule(player, "Zulrah")?.multiplier ?? 1];
+  };
+  let earned = 0;
+  for (const [total, expected] of [
+    [0, [5, false, false, 1]], [10, [5, true, true, 1]], [300, [8, true, true, 1]], [1500, [8, true, true, 2]],
+    [3000, [12, true, true, 2]], [7500, [12, true, true, 3]], [15000, [16, true, true, 3]],
+  ]) {
+    if (total > earned) points(player, total - earned);
+    earned = total;
+    assert.deepEqual(state(), expected, `${total} points`);
+  }
+  assert.equal(BoostedDrops.rule(player, "Sarachnis"), null, "a later league's row is not this league's");
+  for (const item of ["Dragon axe", "Burnt page"]) assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test(item), true, item);
+  assert.equal(BoostedDrops.rule(player, "Tempoross").pattern.test("Big harpoonfish"), true, "Big harpoonfish");
+});
+
+test("each newly opened slot brings its free fragment once (Wiki, Tiers)", (t) => {
+  t.mock.method(Math, "random", () => 0); // the first candidate every time
+  const Fragments = require("../plugins/modes/league/Fragments.LeagueMode");
+  const player = settled("slot-fragments");
+  const owned = () => Object.keys(Fragments._test.owned(player)).map((id) => Fragments.definition(Number(id)));
+  const count = (test) => owned().filter(test).length;
+  assert.equal(owned().length, 1, "the class's own");
+  points(player, 10);
+  assert.equal(count((row) => row.name === "Smooth Criminal"), 1);
+  points(player, 14990);
+  assert.ok(count((row) => row.tier === 2) >= 1 && count((row) => row.tier === 3) >= 1, "tier 2 and 3 combat fragments");
+  const xp = () => Object.values(Fragments._test.owned(player)).reduce((sum, value) => sum + value, 0);
+  // Six rewards after the class's fragment (id 1): four new ones (1 XP) and two duplicates (500 XP), the class's
+  // own at slot 3 and the first skilling one again at slot 6.
+  assert.deepEqual(Fragments._test.owned(player), { 1: 501, 2: 1, 8: 1, 10: 501, 23: 1 });
+  const before = xp();
+  points(player, 5);
+  emit("league:login", { player });
+  assert.equal(xp(), before, "no second reward");
 });
 
 test("a new character chooses a class: select, decline, accept", () => {
@@ -412,7 +488,24 @@ test("the other classes' items, skills and fragments", () => {
     ["Oak longbow", "Iron arrow", "Staff", "Air rune", "Mind rune"]);
 });
 
-test("fragments: equip owned ones into open slots, unequip, unequip all, and keep them over a relog", () => {
+test("fragment tasks: the first and tenth fragment at the last level complete their tasks", () => {
+  const player = settled("fragment-tasks");
+  const { fragmentXp } = require("../plugins/modes/data/league-shattered.json");
+  const max = fragmentXp.levels.at(-1);
+  // Asking to complete says whether it was still open: false once the fragments have paid it.
+  const open = (id) => emit("league:complete-task", { player, id }).completed;
+  emit("league:grant-fragment", { player, id: 4, xp: max - 1 });
+  emit("league:grant-fragment", { player, id: 4, xp: max });
+  assert.equal(open("max-out-1-fragment"), false);
+  for (const id of [1, 2, 3, 5, 6, 7, 8, 9]) emit("league:grant-fragment", { player, id, xp: max });
+  assert.equal(open("max-out-10-fragments"), true, "nine are not ten");
+  const other = settled("fragment-tasks-10");
+  for (let id = 1; id <= 10; id++) emit("league:grant-fragment", { player: other, id, xp: max });
+  assert.equal(emit("league:complete-task", { player: other, id: "max-out-10-fragments" }).completed, false);
+});
+
+test("fragments: equip owned ones into open slots, unequip, unequip all, and keep them over a relog", (t) => {
+  t.mock.method(Math, "random", () => 0); // pins the free slot fragments, none of which is 4 or 6
   const player = settled("fragments");
   emit("league:grant-fragment", { player, id: 4 });
   emit("league:grant-fragment", { player, id: 6 });
@@ -445,7 +538,8 @@ test("fragments: equip owned ones into open slots, unequip, unequip all, and kee
   assert.equal(player.sent.varbits.get(SLOT_VARBITS[0]), 0, "nothing with the screen closed");
 });
 
-test("fragments: a listed fragment dragged onto a slot goes in there, replacing what was in it (cache drag scripts)", () => {
+test("fragments: a listed fragment dragged onto a slot goes in there, replacing what was in it (cache drag scripts)", (t) => {
+  t.mock.method(Math, "random", () => 0); // pins the free slot fragments
   const player = settled("dragger");
   emit("league:grant-fragment", { player, id: 4 });
   emit("league:grant-fragment", { player, id: 6 });
@@ -637,6 +731,8 @@ test("a world running Shattered Relics spawns the Sage at Catherby", () => {
   spawned.length = 0;
   hooks.onServerStartup({});
   assert.deepEqual(spawned.filter((definition) => definition.id === 11232), [{ id: 11232, x: 2774, y: 3433, z: 0, wanderRadius: 0 }]);
+  assert.ok(spawned.some((definition) => definition.id === 11233 && definition.x === 2801 && definition.y === 3444), "the League Tutor north of the candle shop");
+  assert.deepEqual(Object.keys(hooks["npc:League Tutor"]).sort(), ["Claim-trophies", "Rewards", "Trade"]);
   spawned.length = 0;
   worldLeague = 5;
   try {
@@ -680,6 +776,58 @@ test("unlocks: tabs, entries, and Accept paid in renown", () => {
   assert.equal(player.sent.varbits.get(13367), 1, "Obor (NPC 7416, script 5831)");
   assert.equal(emit("league:renown", { player }).renown, 2);
   assert.deepEqual(emit("league:unlocks", { player }).bosses, [7416]);
+  assert.equal(player.getInventory().getAmount(20754), 5, "Obor comes with 5 giant keys (Wiki /Guide)");
+  const skotizo = bosses.findIndex((params) => params.get(1437) === "Skotizo");
+  emit("league:award-renown", { player, amount: 100 });
+  click(player, UNLOCKS, 18, { slot: 4 * skotizo });
+  click(player, UNLOCKS, 47);
+  assert.equal(player.getInventory().getAmount(19685), 5, "the dark totem the altar takes");
+});
+
+test("Catherby: a new character starts beside the Sage, and home teleports go there", () => {
+  const player = character("homer");
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2772, 3433]);
+  const request = emit("magic:home-teleport-destination", { player, destination: new core.Location(3222, 3218, 0) });
+  assert.deepEqual([request.destination.getX(), request.destination.getY()], [2772, 3433]);
+  core.RegionManager.loadMapFiles(2772, 3433);
+  assert.equal(core.RegionManager.getClipping(2772, 3433, 0, null) & 0x1280100, 0, "the tile is free");
+  const other = character("trailblazer", { league: 2 });
+  const elsewhere = emit("magic:home-teleport-destination", { player: other, destination: new core.Location(3222, 3218, 0) });
+  assert.equal(elsewhere.destination.getX(), 3222);
+});
+
+test("a new character gets Tutorial Island's items, in the pack and bank", () => {
+  const player = character("kitted", { kit: true });
+  const I = core.ItemIdentifiers;
+  assert.equal(player.getInventory().getAmount(I.BRONZE_AXE), 1);
+  assert.equal(player.getInventory().getAmount(I.BRONZE_ARROW), 25);
+  assert.equal(player.getInventory().getAmount(I.BODY_RUNE), 2);
+  assert.equal(player.getInventory().getValidItems().length, 18);
+  assert.equal(player.getBank(0).getAmount(I.COINS), 25);
+});
+
+test("Catherby: Death's portal and an instance death's grave follow the same landing", () => {
+  const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const player = character("shatteredportal");
+  const spawn = GameConstants.DEFAULT_LOCATION;
+  assert.equal(emit("deaths-office:exit", { player, destination: spawn.clone() }).destination.getX(), 2772);
+  const lumbridgeChurch = spawn.clone().add(20, -20);
+  assert.equal(emit("deaths-office:exit", { player, destination: lumbridgeChurch }).destination.getX(), lumbridgeChurch.getX());
+  player.getPrivateArea = () => ({});
+  require("../plugins/world/gravestones/Common.Gravestones").bind({ emitCustomEvent: emit, core });
+  assert.equal(Grave.graveSpot(player, spawn).tile.x, 2772);
+});
+
+test("Catherby: a death with no chosen respawn point lands beside the Sage", () => {
+  const player = character("fallen");
+  player.setLocation(new core.Location(3000, 3000, 0));
+  const death = emit("player:respawn", { player, handled: false });
+  assert.equal(death.handled, true);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2772, 3433]);
+  assert.equal(emit("league:respawn-tile", { player, tile: null }).tile.getX(), 2772);
+  const other = character("mainlander", { league: 2 });
+  assert.equal(emit("player:respawn", { player: other, handled: false }).handled, false);
 });
 
 test("every tab's entries are clickable where scripts 5813 / 5815 / 5817 put Select (12, 4 and 5 children apart)", () => {
@@ -884,4 +1032,89 @@ test("a task's award pays its tier's renown, read from its points", () => {
   } finally {
     worldLeague = 3;
   }
+});
+
+test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)", () => {
+  const player = settled("slayer-choice");
+  const offer = () => emit("slayer:task-offer", { player, choices: 0, amount: null, boss: false });
+  points(player, 3000);
+  assert.equal(offer().choices, 0, "five slots");
+  points(player, 4500);
+  assert.ok(offer().choices > 100, "every task");
+  assert.equal(offer().amount, "master");
+});
+
+test("a locked Wintertodt, Tempoross, Gauntlet or Zulrah refuses the way in", (t) => {
+  // Past the priestess's own quest gate, which comes first.
+  const Access = require("../plugins/bosses/zulrah/Access.Zulrah");
+  const gate = Access.refuseBoarding;
+  Access.refuseBoarding = () => false;
+  t.after(() => { Access.refuseBoarding = gate; });
+  const actions = {};
+  const api = new Proxy({
+    core,
+    emitCustomEvent: emit,
+    // Each plugin's first Enter / Board is its way in (the Gauntlet's portal has its own Enter later).
+    onObjectInteraction: (name, handlers) => {
+      for (const [option, handler] of Object.entries(handlers ?? {})) actions.found[option] ??= handler;
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const enter = (module, option, event) => {
+    actions.found = {};
+    const attach = require(module);
+    (attach.attachLobby ?? attach)(api);
+    const player = settled(`locked-${option}-${module.length}`);
+    for (const skill of [core.Skill.FIREMAKING, core.Skill.FISHING]) {
+      player.getSkillManager().setMaxLevel(skill, 50);
+      player.getSkillManager().setCurrentLevels(skill, 50);
+    }
+    player.sent.messages.length = 0;
+    actions.found[option]({ player, ...event });
+    return player.sent.messages;
+  };
+  require("../plugins/minigames/tempoross/Shared.Tempoross").bind(api); // The plugin's index binds it.
+  const refusal = (name) => [`You need to unlock ${name} with Sage's Renown before you can fight it.`];
+  assert.deepEqual(enter("../plugins/minigames/wintertodt/Doors.Wintertodt", "Enter", {}), refusal("Wintertodt"));
+  assert.deepEqual(enter("../plugins/minigames/tempoross/Lobby.Tempoross", "Solo-start", { objectId: 41305 }), refusal("Tempoross"));
+  assert.deepEqual(enter("../plugins/minigames/gauntlet/Lobby.Gauntlet", "Enter", {}), refusal("The Gauntlet"));
+  assert.deepEqual(enter("../plugins/bosses/zulrah/Shrine.Zulrah", "Board", {}), refusal("Zulrah"));
+});
+
+test("Camelot II and Troll III ask for what they give beyond quests (Wiki /Unlocks)", () => {
+  const heard = [];
+  for (const name of ["knight-waves:auto-complete", "fire-pits:light-all"]) (custom[name] ??= []).push(() => heard.push(name));
+  const player = settled("extras");
+  const packs = [...CacheDefinitions.getEnumValues(4131).entries()].sort(([a], [b]) => a - b)
+    .map(([, struct]) => CacheDefinitions.getStructParams(Number(struct)));
+  emit("league:award-renown", { player, amount: 500 });
+  at(player, CATHERBY_BANK);
+  click(player, SIDE_PANEL, 35);
+  click(player, UNLOCKS, 9, { slot: 18 });
+  for (const name of ["Camelot II", "Troll III"]) {
+    click(player, UNLOCKS, 18, { slot: 5 * packs.findIndex((params) => params.get(1437) === name) });
+    click(player, UNLOCKS, 47);
+  }
+  assert.deepEqual(heard, ["knight-waves:auto-complete", "fire-pits:light-all"]);
+});
+
+test("choosing a class completes the Leagues Tutorial task", () => {
+  const player = settled("tutored");
+  assert.equal(emit("league:complete-task", { player, id: "complete-the-leagues-tutorial" }).completed, false, "paid by the class choice");
+});
+
+test("a character with a class already chosen gets the tutorial task at login", () => {
+  const player = settled("older");
+  const sent = [];
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const real = api.emitCustomEvent.bind(api);
+  api.emitCustomEvent = (name, payload) => { sent.push([name, payload.id]); return real(name, payload); };
+  try { emit("league:login", { player }); } finally { api.emitCustomEvent = real; }
+  assert.ok(sent.some(([name, id]) => name === "league:complete-task" && id === "complete-the-leagues-tutorial"));
+});
+
+test("the League Tutor's Claim-trophies answers on a league world", () => {
+  require("../plugins/modes/league/Records.LeagueMode");
+  const player = settled("claimer");
+  assert.equal(hooks["npc:League Tutor"]["Claim-trophies"]({ player, npcId: 11233 }), true);
+  assert.equal(player.getDialogueManager().getCurrent().getText(), "League trophies are claimed in the main game.");
 });

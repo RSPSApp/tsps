@@ -22,12 +22,19 @@ the kick and both cutscenes now play as the capture does
 
 - **Stages** are varp 159 `seaslugquest`, 0-12. With the swamp paste already in the pack the hand-in
   goes 1 -> 3 (tick 38) on "You give Holgart the swamp paste."; Kennith's talks move 3 -> 4 (143),
-  7 -> 8 (327) and 9 -> 10 (354), the platform Holgart's 4 -> 5 (172), Kent's 5 -> 6 (196), the
+  7 -> 8 (327) and 9 -> 10 (354), each once its last line is continued, as the start (0 -> 1, with "You've started a
+  new quest") comes once "Ok, I'll go and see if they're ok." is (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t297,
+  t472, t757, t795; six more recordings agree), the platform Holgart's 4 -> 5 (172), Kent's 5 -> 6 (196), the
   torch 6 -> 7 (297), the kick 8 -> 9 (340), the crane 10 -> 11 (399), Caroline 11 -> 12 (448).
 - **Holgart's Travel** exists from the boat repair on: Witchaven's Holgart 5071 is 7324 (no Travel)
   for varp 159 0-2 and 7789 (Talk-to, Travel) from 3, and the capture uses it at stage 3 (tick 78).
   The island boat 5069 (220) and the platform Holgart (the world's 6241, which shows 5070 while
   `slug2_npc_track1` 2614 is 0; tick 420) travel too.
+- **Heads and chat animations** (rsprox.com, the quest's talks, such as Caroline's first,
+  82ae8a2e56814a0a9da1d437506f487b t258-297, in five recordings; all their ticks are in `seaslug/data/lines.json`): every NPC line carries the id of the NPC as spawned (Holgart 5071 at Witchaven,
+  6241 on the platform, 5069 at the island; Kennith 5065), and each recorded line its own chat animation. Three lines
+  ("I'm keeping away from there.", "Fair enough m'hearty.", "Oh my, I must get back to shore.") rest on the maintainers'
+  reading of a revision 242 recording that is not public.
 - **Every crossing** fades out on the click (or on the last line), two ticks later shows
   `seaslug_boat_travel` 461 over `toplevel_mainmodal_open` [3750175, 42] with song 147 and jingle 172
   and the route's layer (10 Witchaven -> platform, 11 platform -> Witchaven, 12 platform -> island,
@@ -43,7 +50,9 @@ the kick and both cutscenes now play as the capture does
   `slug2_village_poordoor` 18168 goes and `fai_barbarian_poordooropen` 11617 stands one tile west,
   rotation 1, with sound 62 (ticks 122, 240). Kennith is talked to from 2765,3286 inside; from
   outside the cabin it is "I can't reach that!" (131). Kennith never moves off 2766,3288.
-- **Kent** (ticks 190-210, the player held all through): the talk closes on "Please go back and get
+- **Kent** (ticks 190-210; the player is held but for the "wait!" line: walking off while it is up closes it and the
+  grab never plays, rsprox.com 82ae8a2e56814a0a9da1d437506f487b t596-602 and 961aabd82f464a089db149b78f3ab163
+  t2004-2010): the talk closes on "Please go back and get
   my boy..."; three ticks later "[player] wait!"; the tick after its continue Kent plays spotanim 790
   and seq 4807 with sound 3025 (delay 10); "\*slooop\*" two ticks later, "He pulls a sea slug from
   under your top." two after that, then the sea slug 1466 on the player's tile (theirs only) and
@@ -56,8 +65,15 @@ the kick and both cutscenes now play as the capture does
 - **The ladder** up with the lit torch (303): "The fishermen seem afraid of your torch." on arrival.
 - **The kick** (334-340): "You kick the loose panel." with seq 4804 and sound 3024, "The wood is
   rotten and crumbles away..." three ticks later, "leaving an opening..." three after that.
+  Walked up to, the kick comes two ticks after the last step (rsprox.com 86c02ac8957541919d5ae5831030ae45 t1089-1091,
+  342140e743014fd5a3a74fe34409a832 t5202-5204 and three more), also when the click comes only once the player is there
+  (82ae8a2e56814a0a9da1d437506f487b: last step t762, click and facing t763, kick t764). After a tick of standing still
+  the facing and the kick share a tick (961aabd82f464a089db149b78f3ab163 t2186-2187).
 - **Kennith** after the wall: each line once (348-353); at stage 10 Talk-to is the game message
   "He doesn't seem interested in talking." (357).
+- **The crane's first ticks**: from its controls' own tile, 2772,3291, the screen fades the tick after the click
+  (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t805-806, dc66ff420374457db30ec0894ac9cf87 t14244-14245); from beside it
+  the player steps there first, and it fades the tick after (ae23b865e17a4b718e37223966290dda t1101-1103).
 - **The crane** works from its controls on the north side: from 2769,3287 (west of it) it is "I need
   to get closer to use that." (365); from 2771,3291 (375) the player steps to 2772,3291, the screen
   fades (378), and at +3 a held box "Kennith scrambles through the broken wall..." over a copy of the
@@ -65,8 +81,10 @@ the kick and both cutscenes now play as the capture does
   crane (seq 4795, loc anim 4796 on 18327, sound 3021) at +8; Kennith rides it as 5062 from 2770,3289
   (+13); seq 4797, the crane is 18326 and sound 3020 at +14; fade out at +21, the real platform at
   +24 and "Down below, you see Holgart collect the boy from the crane and lead him away to safety."
-- **The reward** (448-450): varp 159 12, 1 quest point, oyster pearls 413; jingle 154; the scroll
-  shows the sea slug 1466 with "1 Quest Point", "7,175 Fishing XP", "Fishing Platform Access" and
+- **The reward** (448-450): varp 159 12, 1 quest point, oyster pearls 413 and the Fishing XP as the player says
+  "Thanks!" (rsprox.com dc66ff420374457db30ec0894ac9cf87 t14370; six more recordings agree). Once Caroline's last line
+  is continued (t14375): the message, jingle 154 and the scroll, which
+  shows the sea slug 1466 (zoom 400, at 78,128) with "1 Quest Point", "7,175 Fishing XP", "Fishing Platform Access" and
   "Some Oyster Pearls".
 
 ## Findings
@@ -88,6 +106,9 @@ the kick and both cutscenes now play as the capture does
   now follow the transcript's sections by place: Witchaven "after fixing the boat", the platform
   "at the Fishing Platform" (stage 4 the island leg, 11 the trip home), the island "Where are we?"
   then the return ([#6879](https://github.com/RSPSApp/tsps/issues/6879)).
+- **open** Ours: a player who leaves between "Thanks!" and Caroline's last line, or teleports on the tick they continue
+  it, keeps the reward and gets the message, jingle and scroll once the talk, window or teleport in the way is over; the
+  Fishing level follows the scroll. A death or a logout first drops the three. No public recording shows any of it.
 - **open** Ours: Witchaven's Holgart at stages 4-11 and the platform Holgart at stage 5 (and his
   Travel there) have no transcript or capture line; they use the after-repair talk and the island
   leg.

@@ -14,7 +14,7 @@ const Shared = require("./Shared.FracturedArchive");
 
 /** The rights the details screen's scripts take (10053 and 10060). */
 const RIGHTS = { CAN_APPLY: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, CANNOT_APPLY: 4 };
-/** Mode as enum 6051 lists it: Normal, or Practice (not out on live yet). */
+/** Mode as enum 6051 lists it: Normal, or Practice (not built here). */
 const MODE = { NORMAL: 0, PRACTICE: 1 };
 /** The applicant rows the details screen has (subs 34-40 accept, 41-47 reject). */
 const APPLICANT_ROWS = 7;

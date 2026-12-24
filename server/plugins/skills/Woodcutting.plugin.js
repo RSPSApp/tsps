@@ -9,6 +9,7 @@ const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { ItemIds, ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const Guild = require("./woodcutting/Guild.Woodcutting");
+const Storage = require("../items/storage/Common.StorageItems");
 const ClueNests = require("./woodcutting/ClueNests.Woodcutting");
 const InfernalAxe = require("./woodcutting/InfernalAxe.Woodcutting");
 const CrystalAxe = require("./woodcutting/CrystalAxe.Woodcutting");
@@ -17,13 +18,16 @@ const ThickVines = require("./woodcutting/ThickVines.Woodcutting");
 const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
+const Bloodwood = require("./woodcutting/Bloodwood.Woodcutting");
+const EngorgedBloodwood = require("./woodcutting/EngorgedBloodwood.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
 const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
 const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
 const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
+const EntSeeds = require("./woodcutting/EntSeeds.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, scaledTicks, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
@@ -62,6 +66,7 @@ const stumpIdByTreeId = new Map();
 const WOODCUTTING_ACTION_INTERVAL_TICKS = 4;
 const CHOP_ANIMATION_INTERVAL_TICKS = 4;
 const FIRST_ROLL_DELAY_TICKS = 2;
+const BUSY_VARBIT = 12393;
 const SWING_MESSAGE = "You swing your axe at the tree.";
 const NO_AXE_MESSAGE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
 /** The chop lines name the sulliuscep as such (rsprox recording 711); every other row is a "tree". */
@@ -98,11 +103,14 @@ function inventoryBlocks(player, tree) {
 }
 
 /** Storage takes the logs first; retain an unstored yield until the pet opportunity resolves. */
-function prepareLog(player, logId, xp = 0, amount = 1, storage = true) {
-  if (!storage) return new Item(logId, amount);
-  const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp };
+function prepareLog(player, logId, xp = 0, amount = 1, storage = true, after = undefined) {
+  if (!storage) return { pendingLog: new Item(logId, amount), bonusAmount: 0 };
+  const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp, after };
   pluginApi.emitCustomEvent("storage:gather", request);
-  return request.stored < amount ? new Item(logId, amount - request.stored) : null;
+  return {
+    pendingLog: request.stored < amount ? new Item(logId, amount - request.stored) : null,
+    bonusAmount: request.bonusAmount ?? 0,
+  };
 }
 
 function deliverLog(player, log) {
@@ -263,6 +271,8 @@ const AXES = [
   axe(ItemIds.DRAGON_FELLING_AXE, 61, 7, 10071, { felling: true }),
   axe(ItemIds._3RD_AGE_AXE, 61, 7, 7264),
   axe(ItemIds.DRAGON_AXE, 61, 7, 2846, { standard: true }),
+  axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
+  axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
@@ -458,6 +468,11 @@ const TREES = [
     logMessage: "You cut a branch from the Dramen tree.",
     // RSProx 105426/106212/106217: no swing line, the branch line is a game message (type 0)
     // and each click cuts one branch, then the player stops.
+    // rsprox.com: every one of 19 clicks (nine recordings) gives a branch two ticks after the swing, however soon after
+    // the last branch it comes (577cff7c3c554709a8a85bb1017992dc t2599-2613). The busy varbit is up on the tick between
+    // (f4478f73c7bc4581a3e045833ec148e6 t930-932).
+    surelyCuts: true,
+    birdNests: false,
     swingLine: false,
     logLineGame: true,
     singleYield: true,
@@ -778,6 +793,12 @@ function canUseAxe(player, axe) {
     skills.getCurrentLevel(Skill.AGILITY) >= (axe.requiredAgility ?? 1) &&
     skills.getCurrentLevel(Skill.FIREMAKING) >= (axe.requiredFiremaking ?? 1)
   );
+}
+
+/** Every axe the player holds or wields and can use, in the order of AXES_BEST_FIRST. */
+function usableAxes(player, eligible = choppingAxeEligible) {
+  const worn = getEquippedWeaponId(player);
+  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe));
 }
 
 // The default skips members axes on free worlds, as every chop does (Forestry's roots, Wintertodt and the Ent
@@ -1247,21 +1268,58 @@ function searchBirdNest(player, nestId) {
   return true;
 }
 
+/** The busy varbit while a sure cut is on its way (`surelyCuts`), sent only when it changes. */
+function sendBusy(player, state, busy) {
+  if ((state.busy ?? false) === busy) return;
+  state.busy = busy;
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, busy ? 1 : 0);
+}
+
 function stopWoodcutting(activeSessions, player, resetAnimation = true) {
   if (!activeSessions.has(player)) {
     return;
   }
+  sendBusy(player, activeSessions.get(player), false);
   activeSessions.delete(player);
   if (resetAnimation) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   }
 }
 
+function sameMapObject(a, b) {
+  return a.getId() === b.getId() && a.getType() === b.getType() && a.getFace() === b.getFace()
+    && !a.getPrivateArea() && a.getLocation().equals(b.getLocation());
+}
+
+/** The respawns of felled trees that the shared map itself has. */
+const mapTreeRespawns = new Set();
+
 class TreeRespawnTask extends Task {
   constructor(delayTicks, originalTreeObject, stumpObject) {
     super(Math.max(1, delayTicks));
     this.originalTreeObject = originalTreeObject;
     this.stumpObject = stumpObject;
+    if (originalTreeObject.isBaseMap?.() && !originalTreeObject.getPrivateArea()) mapTreeRespawns.add(this);
+  }
+
+  stop() {
+    mapTreeRespawns.delete(this);
+    super.stop();
+  }
+
+  /**
+   * A region loaded again from another map (an event's, or the native one after it) may have a different tree on this
+   * tile, or none: the stump goes and that map stands as it is.
+   */
+  forget() {
+    const removed = pluginApi.core.World.getRemovedObjects(), location = this.stumpObject.getLocation();
+    for (let at = removed.length - 1; at >= 0; at--) if (sameMapObject(removed[at], this.originalTreeObject)) removed.splice(at, 1);
+    ObjectManager.deregister(this.stumpObject, true);
+    const tile = MapObjects.getHash(location.getX(), location.getY(), location.getZ());
+    const current = MapObjects.mapObjects.get(tile)?.find((object) => object.isMapOriginal() && object.getType() === this.stumpObject.getType());
+    // Put back over the stump, as a respawn is: the stump's removal cleared the tile's clipping and its picture.
+    if (current) ObjectManager.register(current, true);
+    this.stop();
   }
 
   execute() {
@@ -1285,6 +1343,15 @@ class TreeRespawnTask extends Task {
     ObjectManager.register(this.originalTreeObject, true);
 
     this.stop();
+  }
+}
+
+function forgetReplacedTrees({ regionId }) {
+  const { RegionManager } = pluginApi.core;
+  for (const task of [...mapTreeRespawns]) {
+    const tree = task.originalTreeObject, at = tree.getLocation();
+    if (RegionManager.regionIdForTile(at.getX(), at.getY()) !== regionId) continue;
+    if (!RegionManager.wasRemovedOnLoad(tree.getId(), tree.getType(), tree.getFace(), at.getX(), at.getY(), at.getZ())) task.forget();
   }
 }
 
@@ -1333,9 +1400,12 @@ function rollRespawnTicks(tree) {
  */
 function depleteTree(player, treeObject, tree) {
   const respawnTicks = rollRespawnTicks(tree);
-  const event = { player, object: treeObject, respawnTicks, handled: false, felled: false };
+  // `respawnTicks` is a wild tree's wait, which content may change; `patchTicks` is a farming patch's, which stays the main game's.
+  const event = { player, object: treeObject, tree, respawnTicks, patchTicks: respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
   if (event.handled) return event.felled === true;
+  // Content may shorten the wait ("woodcutting:deplete-tree" `respawnTicks`): the stump's timer and its return follow.
+  const wait = Number.isFinite(event.respawnTicks) ? Math.max(1, event.respawnTicks) : respawnTicks;
   const stump = new GameObject(
     resolveStumpId(treeObject.getId(), tree),
     treeObject.getLocation().clone(),
@@ -1345,8 +1415,8 @@ function depleteTree(player, treeObject, tree) {
   );
   ObjectManager.deregister(treeObject, true);
   ObjectManager.register(stump, true);
-  if (tree.respawnTimer !== false) sendRespawnTimer(player, stump, respawnTicks);
-  TaskManager.submit(new TreeRespawnTask(respawnTicks, treeObject, stump));
+  if (tree.respawnTimer !== false) sendRespawnTimer(player, stump, wait);
+  TaskManager.submit(new TreeRespawnTask(wait, treeObject, stump));
   return true;
 }
 
@@ -1414,6 +1484,11 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
     return false;
   }
 
+  // A second click while a sure cut is on its way doesn't start it over.
+  const current = tree.surelyCuts ? activeSessions.get(player) : null;
+  if (current?.objectId === treeObject.getId() && current.location.equals(location)
+    && current.privateArea === treeObject.getPrivateArea()) return true;
+
   player.getSkillManager()?.stopSkillable?.();
   stopWoodcutting(activeSessions, player, false);
   // reset() clears the face the object click set, so face the tree again - forced,
@@ -1452,15 +1527,16 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
  * felled tree leaves no timer (clearSkillingTimer): in 363 main-game captures the next tree rolled 2 after its swing.
  */
 function firstRollTick(player, tree) {
-  const ready = SkillingTimer.readyAt(player, woodcuttingTick);
+  const ready = tree.surelyCuts ? undefined : SkillingTimer.readyAt(player, woodcuttingTick);
   if (ready !== undefined && ready >= woodcuttingTick) return ready;
-  return woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
+  return woodcuttingTick + scaledTicks(pluginApi, "Woodcutting", tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
 }
 
 /** `only`: a single player's session, rolled outside the task on the tick its timer runs out (startWoodcutting). */
 function processWoodcuttingTick(activeSessions, currentTick, only = null) {
   for (const [player, state] of only ? [[only, activeSessions.get(only)]] : activeSessions) {
     if (!player || !player.isRegistered() || player.getHitpoints() <= 0) {
+      if (player?.isRegistered()) sendBusy(player, state, false);
       activeSessions.delete(player);
       continue;
     }
@@ -1551,22 +1627,27 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     }
 
     if (currentTick < state.nextActionTick) {
+      if (state.tree.surelyCuts) sendBusy(player, state, true);
       continue;
     }
     // Content may chop faster ("skills:action-interval", a league relic's 2-tick pace).
     state.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.WOODCUTTING, "chop", state.tree.actionTicks ?? WOODCUTTING_ACTION_INTERVAL_TICKS);
     SkillingTimer.roll(player, state.nextActionTick, currentTick);
     // Content may turn a miss into a hit ("woodcutting:attempt", a league relic's second chance).
-    const attempt = { player, object: activeTree, logId: state.tree.logId, success: rollLog(player, state.tree, state.axe, state) };
+    const attempt = { player, object: activeTree, logId: state.tree.logId, success: state.tree.surelyCuts === true || rollLog(player, state.tree, state.axe, state) };
     pluginApi.emitCustomEvent("woodcutting:attempt", attempt);
     if (!attempt.success) {
       continue;
     }
 
     // A nest falls instead of that roll's log: no log, line or XP (rsprox capture 293, five nests).
-    // Trees without bird nests (birdNests: false) still roll clue nests below.
-    if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))) {
+    // Trees without bird nests (birdNests: false) still roll clue nests below. So does a Varlamore
+    // tree's ent seed, which also takes the log's place (rsprox 1108 tick 12064).
+    if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))
+      && !EntSeeds.maybeGiveEntSeed(player, state.tree, state.location)) {
+      // A sure cut never skips its log, though a felling axe still uses its ration.
       const felling = fellingChop(player, state.axe);
+      if (state.tree.surelyCuts) felling.skipLog = false;
       rollForesterRationEnergy(player, state.axe, felling.bonus);
       const baseXp = treeBaseXp(player, state.tree, state.location) * lumberjackXpMultiplier(player);
       const xp = felling.bonus ? baseXp + baseXp / 10 : baseXp;
@@ -1578,11 +1659,13 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
       const logAmount = rolled?.amount ?? KandarinHeadgear.logsPerChop(player, logId);
       let pendingLog = null;
+      let bonusAmount = 0;
+      const after = [];
       let burnt = false;
       if (!felling.skipLog) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
-          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false);
+          ({ pendingLog, bonusAmount } = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after));
           if (isLog && state.tree.countsLogs !== false) countLog(player);
         }
       }
@@ -1621,9 +1704,11 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
         // A burnt log still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount,
+        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount + bonusAmount,
         axeId: state.axe?.id ?? null,
       });
+      // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
+      Storage.sendAfter(after);
       ClueNests.rollClueNests(player, state.tree);
       if (regularLog && !felling.skipLog && !burnt && giveBonusItem(pluginApi, player, "WOODCUTTING", logId)) {
         sendSpam(player, "You cut an extra log.");
@@ -1734,9 +1819,36 @@ function endWoodcuttingSession({ player }) {
   clearSkillingTimer(player);
 }
 
+function sendSwing(player) {
+  sendSpam(player, SWING_MESSAGE);
+}
+
+function useCrystalCharge(player, axeId) {
+  return CrystalAxe.tryUseCharge(player, Math.random, axeId);
+}
+
+/** What Vampyrium's bloodwood trees share with the trees here. */
+const BLOODWOOD_HELPERS = {
+  findBestUsableAxe,
+  usableAxes,
+  calculateCutChance,
+  lumberjackXpMultiplier,
+  useFellingRation,
+  rollForesterRationEnergy,
+  levelMessage,
+  noAxeMessage: NO_AXE_MESSAGE,
+  sendSwing,
+  useCrystalCharge,
+};
+
 module.exports = {
   name: "Woodcutting",
-  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
+  config: {
+    "Woodcutting:tickRateMultiplier": require("./SkillActions").tickRateConfig("chopping attempts and splitting logs"),
+  },
+  AXES_BEST_FIRST,
+  TREES,
+  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
@@ -1749,6 +1861,7 @@ module.exports = {
     activeSessionsRef = activeSessions;
 
     TaskManager.submit(new WoodcuttingTask(activeSessions));
+    api.onRegionLoaded(forgetReplacedTrees);
     Guild.attach(api);
     ClueNests.attach(api);
     InfernalAxe.attach(api);
@@ -1760,6 +1873,7 @@ module.exports = {
     SecateursAttachment.attach(api);
     NatureOfferings.attach(api);
     TwitchersGloves.attach(api);
+    EntSeeds.attach(api);
     Shrine.attach(api);
     SplitLogs.attach(api, { findBestUsableAxe, lumberjackXpMultiplier });
     Sulliuscep.attach(api, {
@@ -1767,6 +1881,8 @@ module.exports = {
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
+    Bloodwood.attach(api, BLOODWOOD_HELPERS);
+    EngorgedBloodwood.attach(api, BLOODWOOD_HELPERS);
 
     api.onPlayerDisconnect(endWoodcuttingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
@@ -1814,5 +1930,5 @@ module.exports = {
   calculateCutChance,
   /** Stops the player's chopping (a Forestry event spawning beside them). */
   stopWoodcutting: (player) => activeSessionsRef && stopWoodcutting(activeSessionsRef, player),
-  _test: { addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
+  _test: { depleteTree, TREES, addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
 };

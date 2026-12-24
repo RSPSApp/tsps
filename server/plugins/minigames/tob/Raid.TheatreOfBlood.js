@@ -108,6 +108,14 @@ function keepItemsOnDeath(event) {
   if (raidIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (Theatre of Blood, Death mechanics): a dangerous death for Hardcore Ironmen "regardless of whether the team
+ * successfully completes the challenges or not"; its Entry Mode page has them lose their status there too.
+ */
+function dangerousInTheatre(death) {
+  if (raidIn(death.player)) death.dangerous = true;
+}
+
 function dieInTheatre(event) {
   const raid = raidIn(event.player);
   if (!raid) return;
@@ -124,6 +132,15 @@ function trackDamage(event) {
   if (!room || room.destroyed || room.raid !== Raid.raidOf(player)) return;
   const dealt = Math.min(hit?.getTotalDamage?.() ?? 0, Math.max(0, target.getHitpoints()));
   room.recordDamage(player, dealt);
+}
+
+/** A room can refuse an attack on one of its NPCs, with a line for the attacker (Verzik while immune). */
+function roomRefusesAttack(event) {
+  if (!event.attacker?.isPlayer?.()) return;
+  const message = event.target?.__tobRoom?.refusesAttack?.(event.target);
+  if (!message) return;
+  event.allow = false;
+  event.message = message;
 }
 
 /** A room can change hits on its NPCs as they land (Bloat halves them while it walks). */
@@ -164,22 +181,43 @@ function leaveTheatreItems(player) {
 }
 
 /**
+ * Wiki (Theatre of Blood, Death mechanics): a disconnection or logout during a fight "will likewise result in Hardcore
+ * Ironman players losing their Hardcore status", back with the party or not. `left`: its ATTR_LOGOUT, whose `id`
+ * settles it once.
+ */
+function diedAway(player, left) {
+  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true, id: left.id });
+}
+
+/**
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
  * mid-fight was a death, and the items go to the retrieval chest; anyone still standing in
  * the theatre (a save made mid-raid, a Blood Moon Rises encounter) is put outside. Whoever
- * doesn't go back in leaves the Theatre's own items behind.
+ * doesn't go back in leaves the Theatre's own items behind. One who logs in somewhere else is placed
+ * where they logged in, and the Theatre's own items are taken back.
  */
 function returnAfterLogout({ player }) {
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (away) {
+    Raid.byId(away.raid)?.forget(player);
+    if (away.death && !away.crystal) diedAway(player, away);
+    leaveTheatreItems(player);
+  }
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
   if (left) {
     const raid = Raid.byId(left.raid);
-    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside.
-    if (EscapeCrystal.usedOnLogin(player)) {
+    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside. It works for the
+    // living, as inside (EscapeCrystal's `escape`); the dead go back to the jail, or their items to the chest.
+    if (!left.dead && EscapeCrystal.usedOnLogin(player)) {
       raid?.forget(player);
       leaveTheatreItems(player);
       player.setAttribute(Raid.ATTR_LOGOUT, null);
       player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
+    }
+    if (left.death) {
+      player.setAttribute(Raid.ATTR_LOGOUT, { ...left, death: false });
+      diedAway(player, left);
     }
     if (raid?.rejoin(player)) return;
     player.setAttribute(Raid.ATTR_LOGOUT, null);
@@ -197,6 +235,11 @@ function returnAfterLogout({ player }) {
   }
 }
 
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  raidIn(player)?.showAfterLogin(player);
+}
+
 /**
  * The treasure-room door (3x4) is used from two tiles south of it, as captured (the row
  * between is the throne's step): walk there rather than to the door.
@@ -210,15 +253,19 @@ function routeToTreasureRoom(event) {
 
 module.exports = function registerTheatreRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   Shared.onObject(api, OBJECT.BARRIER, passBarrier);
   Shared.onObject(api, [OBJECT.PASSAGE, OBJECT.XARPUS_DOOR, OBJECT.TREASURE_ROOM], usePassage);
   api.onObjectRoute(routeToTreasureRoom);
   Shared.onObject(api, [OBJECT.ORATOR, OBJECT.ORATOR_SEATED], talkToOrator);
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onPlayerDealtDamage(trackDamage);
+  api.onCanAttack(roomRefusesAttack);
   api.onNpcHitModify(roomModifiesHit);
   api.onCombatHitDamage(roomResistsRolledHit);
   api.onNpcBeforeDeath(roomHoldsOn);

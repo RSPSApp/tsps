@@ -68,9 +68,9 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
         npc.removed = false;npc.isRegistered = () => !npc.removed;
         npcs.push(npc);return npc;
       }
-      const npc = { ...definition, removed: false, getId: () => definition.id, getIndex: () => npc.index,
+      const npc = { ...definition, removed: false, getOwner: () => definition.owner, getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
-        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop,
+        isRegistered: () => !npc.removed, performAnimation: noop, performGraphic: noop, forceChat: noop,
         setArea: noop, isPlayer: () => false, isNpc: () => true, setPositionToFace: noop, getAsNpc: () => npc,
         getArea: () => null, getMovementQueue: () => ({ addCheckpoint: tile => { npc.walkTo = tile; } }) };
       npcs.push(npc); return npc;
@@ -203,11 +203,13 @@ function player() {
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; } }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false, isMovementBlocked: () => p.blocked === true,
+      addSteps(tile) { p.loc = tile; return this; } }),
+    getHitpoints: () => 99, isDyingReturn: () => false, performAnimation: noop, getPrivateArea: () => null,
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
     // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
     area: null, getArea: () => p.area, setArea: area => { p.area = area; }, setLocation: loc => { p.loc = loc; },
-    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
   inv.refreshItems = noop;
   const equipment = p.getEquipment;
@@ -241,7 +243,7 @@ function startQuest(h, p) {
   h.finish(p);
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.varps.get(223), 2);
-  h.object(p, O.CAVE_ENTRANCE_14, 'Enter');
+  h.object(p, O.CAVE_ENTRANCE_14, 'Enter'); h.tick(1);
   assert.equal(p.loc.getX(), 2570);
   h.talk(p, N.CLIVET);
 }
@@ -300,7 +302,7 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
 
   h.object(p, O.RAFT, 'Board');
   h.tick(3);
-  assert.equal(p.loc.getX(), 2568);
+  assert.equal(p.loc.getX(), 2567);
 
   p.freeSlots = 0;
   h.object(p, O.CRATE_21, 'Search');
@@ -309,6 +311,7 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
   h.object(p, O.CRATE_21, 'Search');
   assert.equal(p.items.get(I.CHEST_KEY_3), 1);
 
+  p.loc = new core.Location(2572, 3270, 1);
   h.object(p, 46902, 'Knock-at');
   h.toPrompt(p, 'Yes.');
   h.finish(p);
@@ -322,15 +325,15 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
   assert.equal(p.loc.getZ(), 2);
 
   p.freeSlots = 0;
-  h.itemOnObject(p, 46903, I.CHEST_KEY_3);
+  h.itemOnObject(p, 46903, I.CHEST_KEY_3); h.tick(1);
   assert.equal(p.items.get(I.HAZEEL_SCROLL) ?? 0, 0, 'a full bag leaves the scroll in the chest');
   assert.equal(h.quest.getStage(p), 6);
   p.freeSlots = 1;
-  h.itemOnObject(p, 46903, I.CHEST_KEY_3);
+  h.itemOnObject(p, 46903, I.CHEST_KEY_3); h.tick(1);
   assert.equal(p.items.get(I.HAZEEL_SCROLL), 1);
   assert.equal(h.quest.getStage(p), 7);
 
-  h.talk(p, N.ALOMONE); h.finish(p);
+  seeHazeelReturn(h, p);
   assert.equal(h.quest.getStage(p), 9);
   assert.equal(p.varps.get(223), 9, 'completion sends the canonical varp 223 value 9');
   assert.equal(p.items.get(I.HAZEEL_SCROLL) ?? 0, 0, 'the scroll is handed to Alomone');
@@ -413,14 +416,23 @@ test('Hazeel valves prompt both directions, keep state on Do nothing, and drive 
   p.messages = [];
   h.object(p, O.RAFT, 'Board', { x: 2606, y: 9693, z: 0 });
   h.tick(4);
-  assert.deepEqual([p.loc.getX(), p.loc.getY()], [2568, 9681]);
+  assert.deepEqual([p.loc.getX(), p.loc.getY()], [2567, 9680]);
   assert.equal(box(p), 'The raft flows back to the cave entrance.');
   assert.deepEqual(p.messages, [], 'the raft lines are boxes, not chat');
 
-  for (const [x, y] of [[2578, 9687], [2593, 9694], [2616, 9725], [2600, 9711], [2606, 9692], [2568, 9681]]) {
+  for (const [x, y] of [[2578, 9687], [2593, 9694], [2616, 9725], [2600, 9711], [2606, 9692], [2567, 9680]]) {
     assert.equal(RegionManager.blocked(new core.Location(x, y, 0), null), false, `raft landing ${x},${y} is walkable`);
   }
 });
+
+/** Alomone's rite holds the chat while its scene moves on (hazeel-cult-return.test.cjs plays it on a real client). */
+function seeHazeelReturn(h, p) {
+  h.talk(p, N.ALOMONE);
+  for (let guard = 0; guard < 400 && h.quest.getStage(p) < 9; guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+}
 
 test('Hazeel side: full-bag poison handout is recoverable from Clivet', () => {
   const h = harness();
@@ -443,8 +455,9 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   const h = harness();
   const p = player();
   startQuest(h, p);
-  assert.equal(h.quest.getStage(p), 3);
+  assert.equal(h.quest.getStage(p), 2, 'the stage waits for the offer');
   h.toPrompt(p, "Alright, I've made my decision.");
+  assert.equal(h.quest.getStage(p), 3);
   h.toPrompt(p, "I won't help you.");
   h.continueUntil(p, () => p.manager.getCurrent()?.constructor?.name === 'ActionDialogue');
   assert.equal(h.quest.getStage(p), 3, 'capture 106134: varp 223 stays 3 while the raft box fades out');
@@ -457,7 +470,10 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.ok(!h.npcs.some(npc => npc.getId() === N.CLIVET && npc.owner === p && !npc.removed), 'and does not come back');
 
   const npc = { transformed: null, setNpcTransformationId(id) { this.transformed = id; } };
-  h.emit('npc-dialogue:line', { player: p, npc, npcId: N.ALOMONE, text: 'Well you won\'t live long enough to tell anyone! Die!' });
+  const threat = { player: p, npc, npcId: N.ALOMONE, text: 'Well you won\'t live long enough to tell anyone! Die!' };
+  h.emit('npc-dialogue:line', threat);
+  assert.equal(npc.transformed, null, 'not before the line is shown');
+  threat.before();
   assert.equal(npc.transformed, N.ALOMONE_2);
   assert.equal(p.varbits.get(14770), 1, 'threat line exposes the attackable Alomone');
   p.varbits.clear();
@@ -476,11 +492,10 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   const other = player(); h.login(other);
   const foreignAlomone = h.npcs.find(npc => npc.getId() === N.ALOMONE && npc.owner === other);
   for (const npc of [undefined, foreignAlomone]) {
-    for (const fn of h.hooks.onNpcDeath ?? []) fn({ killer: p, npcId: N.ALOMONE_2, npc });
+    h.emit('npc:respawn-ticks', { npc });
     assert.equal(h.quest.getStage(p), 4, 'missing/foreign same-ID deaths cannot advance the quest');
   }
-  const death = { player: p, killer: p, npcId: N.ALOMONE_2, npc: trackedAlomone };
-  for (const fn of h.hooks.onNpcDeath ?? []) fn(death);
+  h.emit('npc:respawn-ticks', { npc: trackedAlomone });
   assert.equal(h.quest.getStage(p), 6);
 
   p.freeSlots = 0;
@@ -488,7 +503,7 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0, 'a full bag leaves the armour in the chest');
   p.freeSlots = 1;
   h.object(p, O.CHEST_178, 'Search');
-  h.tick(4); // [17853-17857]: the armour and its item box four ticks after the click
+  h.tick(1); // [17856-17857]: the armour and its item box a tick after the reach
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR), 1);
   h.finish(p);
 
@@ -497,7 +512,7 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0);
   assert.equal(p.items.get(I.COINS), 5);
   h.tick(3);
-  assert.ok(p.log.some(([kind, group]) => kind === 'sendInterface' && group === 153), 'the fake reward scroll opens');
+  assert.ok(p.log.some(([kind]) => kind === 'afterInterfaceRemoval'), 'the mock scroll waits for the chat to close (hazeel-cult-hand-in shows it opening)');
 
   h.object(p, O.CUPBOARD_23, 'Search');
   // The arrest scene pauses the conversation twice (ticks 18104-18120 and 18158-18168).
@@ -589,10 +604,9 @@ test('the hideout chest re-checks the bag when it gives the armour', () => {
   p.freeSlots = 1;
   h.object(p, O.CHEST_178, 'Search');
   p.freeSlots = 0;
-  h.tick(4);
+  h.tick(1);
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0);
-  assert.ok(p.messages.at(-1).includes("don't have enough room"));
-  assert.ok(!p.manager.getCurrent(), 'no "You find some armour" box');
+  assert.ok(box(p).includes("don't have enough room"), 'the box says so');
 });
 
 test('hidden ladders only act on the verified Hazeel tile and Hazeel-side quest state', () => {
@@ -675,19 +689,20 @@ test('post-quest Hazeel side: Clivet reclaims a lost mark through the NPC transc
 
 test('earned Hazeel auxiliary state replays native poison checkpoint and preserves varp siblings', () => {
   const h = harness(), p = player();
-  const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770,
+  const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770, HAZEELCULT_ALOMONE_MET: 14771,
     HAZEELCULT_GIVEN_ARMOUR: 14772, HAZEELCULT_JONES_CUTSCENE: 14773,
-    HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780 };
+    HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780,
+    HAZEELCULT_JONES_LOCATION: 14774, HAZEELCULT_SEWER_CHAT: 14777, HAZEELCULT_FOUND_ARMOUR: 14778, CARNILLEAN_DOG_VIS: 14779, HAZEELCULT_GIVEN_POISON: 14782 };
   for (const [name, id] of Object.entries(ids)) assert.equal(CacheDefinitions.getVarbitId(name.toLowerCase()), id);
   p.attrs.set('quest.hazeel_cult.stage', 4);
   p.attrs.set('quest.hazeel_cult.side', 1);
   h.login(p);
-  assert.equal(p.varbits.get(14775), 0);
+  assert.equal(p.varbits.get(14779), 0);
   p.items.set(I.POISON, 1);
   h.itemOnObject(p, O.RANGE, I.POISON);
-  assert.equal(p.varbits.get(14775), 1);
+  assert.equal(p.varbits.get(14779), 1);
   p.varbits.clear(); p.varps.clear();
-  const def = CacheDefinitions.getVarbit(14775);
+  const def = CacheDefinitions.getVarbit(14779);
   let ownedMask = 0;
   for (const id of Object.values(ids)) {
     const d = CacheDefinitions.getVarbit(id);
@@ -696,14 +711,14 @@ test('earned Hazeel auxiliary state replays native poison checkpoint and preserv
   const siblings = 0x5a5a5a5a & ~ownedMask;
   p.varps.set(def.baseVar, siblings);
   h.login(p);
-  assert.equal(p.varbits.get(14775), 1, 'existing stage-five save reconstructs earned poison');
+  assert.equal(p.varbits.get(14779), 1, 'existing stage-five save reconstructs earned poison');
   assert.equal(p.varps.get(def.baseVar) & ~ownedMask, siblings);
   assert.equal(p.varbits.get(14780), 0, 'no invented scroll hand-in');
   p.varps.set(def.baseVar, siblings);
   p.varbits.clear();
   const stage = h.quest.getStage(p), xp = [...p.xp], coins = p.items.get(I.COINS);
   h.emit('player:bootstrap-complete', { player: p });
-  assert.equal(p.varbits.get(14775), 1, 'bootstrap restores earned poison after its backing varp reset');
+  assert.equal(p.varbits.get(14779), 1, 'bootstrap restores earned poison after its backing varp reset');
   assert.equal(p.varbits.get(14769), 0, 'bootstrap preserves the Hazeel branch');
   assert.equal(p.varps.get(def.baseVar) & ~ownedMask, siblings);
   assert.equal(h.quest.getStage(p), stage);
@@ -746,7 +761,7 @@ test('cave and sewer stairs pair real cache footprints with reachable standable 
   }
   p.loc = new core.Location(2587, 3237, 0);
   verifyReach(O.CAVE_ENTRANCE_14, 2585, 3233, 2587, 3237);
-  h.object(p, O.CAVE_ENTRANCE_14, 'Enter', { x: 2585, y: 3233, z: 0 });
+  h.object(p, O.CAVE_ENTRANCE_14, 'Enter', { x: 2585, y: 3233, z: 0 }); h.tick(1);
   assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2570, 9682, 0]);
   assert.equal(RegionManager.getClipping(2570, 9682, 0, null), 0);
   verifyReach(O.STAIRS_14, 2570, 9683, 2570, 9682);
@@ -773,11 +788,10 @@ test('canonical outside wall approaches offer Yes while the north room tile exit
   for(const x of [2571,2572]) {
     const p=player();p.attrs.set('quest.hazeel_cult.stage',6);p.attrs.set('quest.hazeel_cult.side',1);
     p.moveTo(new core.Location(x,3270,1));h.object(p,46902,'Knock-at',{x:2572,y:3270,z:1});
-    assert.ok(p.prompt?.options.includes('Yes.'),'corridor tile is outside, not the hidden-room exit');
-    h.choose(p,'Yes.');h.finish(p);
+    h.toPrompt(p,'Yes.');h.finish(p);
     assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2572,3271,1]);
     h.object(p,46902,'Knock-at',{x:2572,y:3270,z:1});
-    assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2571,3270,1]);
+    assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2572,3270,1]);
   }
 });
 
@@ -786,7 +800,7 @@ test('Hazeel completion retains real Alomone and Jones for canonical repeat dial
   const h = harness({ realNpcs: true }), p = player();
   p.attrs.set('quest.hazeel_cult.stage', 7); p.attrs.set('quest.hazeel_cult.side', 1);
   p.items.set(I.HAZEEL_SCROLL, 1);
-  h.login(p); h.talk(p, N.ALOMONE); h.finish(p);
+  h.login(p); seeHazeelReturn(h, p);
   assert.equal(h.quest.getStage(p), 9);
   assert.ok(p.log.some(row => row[0] === 'text' && String(row[2]).includes('Rest assured')), 'Hazeel speaks');
   assert.ok(!p.log.some(row => row[0] === 'text' && String(row[2]).includes('Nope, sorry')),

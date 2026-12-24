@@ -21,6 +21,8 @@ being given out. Type ::rares to claim yours." to each player with something lef
 Claims are refused on a league character ("Seasonal rares can only be claimed on your main
 character.") and while the player is in an area (minigames such as LMS and the Gauntlet replace the
 inventory on exit), busy or in combat ("You can't claim a seasonal rare right now.").
+Other content can refuse a claim through `seasonal-rares:can-claim` `{ player, allow, message }`;
+`interface/RemoteSupplies.js` answers it for places that hold or limit what the player carries.
 
 ## Shops no longer sell the event rares
 
@@ -36,7 +38,7 @@ One row per rare:
 ```json
 {
   "key": "christmas-santa-hat",
-  "event": "christmas-2025",
+  "event": "christmas-2026",
   "item": "santa_hat",
   "id": 1050,
   "enabled": true,
@@ -60,8 +62,8 @@ There is no price or drop rate: rares are claimed, not bought, and quantities ar
 The shipped quantities (`perAccount: 1`, `stock: null`) are this server's policy, not historical
 figures; the Wiki states no distribution numbers.
 
-Shipped rows: the six partyhats, Christmas cracker and Santa hat on `christmas-2025`; the green, blue and
-red halloween masks and the pumpkin on `halloween-2025`; the Easter egg on `easter-2026`; the half full
+Shipped rows: the six partyhats, Christmas cracker and Santa hat on `christmas-2026`; the green, blue and
+red halloween masks and the pumpkin on `halloween-2026`; the Easter egg on `easter-2026`; the half full
 wine jug on `anniversary-2026` (a birthday reward since 2020). Not shipped: the disk of returning (a
 Midsummer reward, and there is no Midsummer window) and the untradeable black h'ween mask and
 black/rainbow partyhats.

@@ -392,7 +392,7 @@ function rollDamage(hit, target, style, maxHit) {
   const { PrayerHandler } = core;
   const prayer = style === "MELEE" ? PrayerHandler.PROTECT_FROM_MELEE : PrayerHandler.PROTECT_FROM_MAGIC;
   if (target.isPlayer?.() && PrayerHandler.isActivated(target, prayer)) {
-    hit.setTotalDamage(Math.floor(hit.getTotalDamage() * PROTECTED_DAMAGE_FACTOR));
+    hit.multiplyRolls(PROTECTED_DAMAGE_FACTOR);
   }
 }
 
@@ -475,7 +475,7 @@ function energyBall(npc, target, state) {
     if (distance >= ENERGY_BALL_RANGE) return;
     const cap = Math.round(ENERGY_BALL_MAX * (ENERGY_BALL_RANGE - distance) / (ENERGY_BALL_RANGE - 1));
     const damage = core.Misc.randomInclusive(Math.floor(cap / 2), cap);
-    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
   });
 }
 
@@ -664,6 +664,11 @@ function loseOnDeath(event) {
   if (isRemains(event.item)) event.keep = false;
 }
 
+/** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+function answerNeverKept(query) {
+  if (isRemains(query.item)) query.neverKept = true;
+}
+
 /** Wiki: remains are "always lost on death": destroyed, not left on the floor or in a grave. */
 function destroyOnDeath(event) {
   if (event.shouldDropItems === false) return;
@@ -692,6 +697,7 @@ module.exports = function registerFollowers(pluginApi) {
   api.onCanBankItem(refuseBank);
   api.onShouldKeepItemOnDeath(loseOnDeath);
   api.onPlayerDeathItemDrop(destroyOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onCustomEvent("destroy-item:prompt", remainsDestroyPrompt);
 };
 

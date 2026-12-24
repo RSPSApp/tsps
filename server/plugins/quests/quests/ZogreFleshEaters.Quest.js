@@ -69,6 +69,9 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   const SITHIKS_CUPBOARD_ID = ObjectIdentifiers.CUPBOARD_30;
   const SITHIKS_WARDROBE_ID = ObjectIdentifiers.WARDROBE_7;
   const SITHIK_TEA_TILE = { x: 2593, y: 3103, z: 1 };
+  const TAKE_TEA_VARIANT = "standard-dialogue-attempting-to-take-his-cup-of-tea";
+  /** chatang2: Sithik's head when the player reaches for his tea (capture 930040 tick 1134). */
+  const TEA_REFUSAL_EXPRESSION = 615;
   const CUP_OF_TEA_OBJECT_ID = 4838; // zogre_cup_of_tea_sithix: no ObjectIdentifiers entry, ground object fallback
   /** Sithik's ladder down (laddertop2 at 2597,3107,1): going down it after the tea transforms him (tick 1558). */
   const SITHIK_LADDER = { id: ObjectIdentifiers.LADDER_193, x: 2597, y: 3107, z: 1 };
@@ -746,12 +749,13 @@ module.exports = function registerZogreFleshEatersQuest(api) {
           setFlag(player, ATTRIBUTES.PRISM_SOLD);
         }
         return;
+      // The backpack goes as its things come, a box after Open (as recorded): a blow that closes the first box loses nothing.
       case "6ce-Aa":
       case "j2cFmu":
-        if (!has(player, DRAGON_INN_TANKARD)) give(player, DRAGON_INN_TANKARD);
-        return;
       case "f6No5O":
       case "DdQesI":
+        if (has(player, RUINED_BACKPACK)) take(player, RUINED_BACKPACK);
+        if (!has(player, DRAGON_INN_TANKARD)) give(player, DRAGON_INN_TANKARD);
         if (!has(player, KNIFE)) give(player, KNIFE);
         if (!has(player, ROTTEN_FOOD)) give(player, ROTTEN_FOOD);
         return;
@@ -829,7 +833,6 @@ module.exports = function registerZogreFleshEatersQuest(api) {
       else if (itemId === DRAGON_INN_TANKARD) variant = "entering-jiggig-look-at-dragon-inn-tankard";
       else if (itemId === SIGNED_PORTRAIT) variant = "investigating-b-vahn-look-at-signed-portrait";
     } else if (option === "open" && itemId === RUINED_BACKPACK) {
-      take(player, RUINED_BACKPACK);
       startTranscript(api, player, GRISH_NPC_ID, PAGE, "entering-jiggig-open-ruined-backpack");
       event.handled = true;
       return;
@@ -936,7 +939,15 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   function protectTeaPickup(event) {
     if (event.handled || !isSithiksTea(event.groundItem)) return;
     event.handled = true;
-    startTranscript(api, event.player, sithikSpeakerId(event.player), "Sithik Ints", "standard-dialogue-attempting-to-take-his-cup-of-tea");
+    // Live turns to the tea's tile on the tick the refusal shows (capture 930040 tick 1134).
+    const at = event.groundItem.getPosition();
+    const here = event.player.getLocation();
+    if (here.getX() !== at.getX() || here.getY() !== at.getY()) event.player.setPositionToFace(at);
+    startTranscript(api, event.player, sithikSpeakerId(event.player), "Sithik Ints", TAKE_TEA_VARIANT);
+  }
+
+  function teaRefusalExpression(event) {
+    if (event.playing?.page === "Sithik Ints" && event.playing.variant === TAKE_TEA_VARIANT) event.expression = TEA_REFUSAL_EXPRESSION;
   }
 
   function protectTeaTelegrab(request) {
@@ -1294,6 +1305,7 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnGroundItem(handleItemOnGroundItem);
   api.onGroundItemPickup(protectTeaPickup);
+  api.onCustomEvent("npc-dialogue:line", teaRefusalExpression);
   api.onCustomEvent("magic:can-telekinetic-grab", protectTeaTelegrab);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(tomb.handleNpcDeath);

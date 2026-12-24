@@ -1,8 +1,13 @@
 /**
  * Overgrown (https://oldschool.runescape.wiki/w/Overgrown), Raging Echoes' tier 7 relic: the
- * Leprechaun's vault opens the seed vault anywhere, crops never die (a diseased one waits for a
- * cure), and planting has a 75% chance to keep the seed, with live's message. The relic's other
- * perks need only the relic, not the vault carried (Wiki).
+ * Leprechaun's vault opens the seed vault anywhere, crops never die and never catch disease, and
+ * planting has a 75% chance to keep the seed, with live's message. The relic's other perks need only
+ * the relic, not the vault carried (Wiki).
+ * Disease: the Wiki says only "Crops will never die". A player during the league said it prevents
+ * disease, hand-planted crops included (OSRS Leagues Discord, 2024-12-12, "does having overgrown prevent
+ * disease even if I manually plant something?" / "ya",
+ * https://discord.com/channels/636001942279159830/636001942773956609/1316642665592393739), as Nature's
+ * Accord's crops in Demonic Pacts (NaturesAccord.LeagueRelics.js).
  * Farming owns the automatic harvest cycle and its leprechaun off switch; this unit answers whether
  * the relic is active.
  */
@@ -18,6 +23,7 @@ function active(player) {
 
 function planting(rules) {
   if (!active(rules.player)) return;
+  rules.diseaseFree = true;
   rules.undying = true;
   if (!rules.keepSeed && Math.random() < effect.seedSaveChance) {
     rules.keepSeed = true;

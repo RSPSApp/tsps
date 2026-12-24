@@ -7,6 +7,7 @@ const { restricted, PRESET_TEXT } = require("./PoweredStaff");
 
 const CRAFTING_LEVEL = 59;
 let core;
+let api;
 
 function attach({ player, usedItem, usedWithItem }) {
   const I = core.ItemIdentifiers;
@@ -36,13 +37,15 @@ function attach({ player, usedItem, usedWithItem }) {
   weapon.setId(product);
   inventory.refreshItems();
   player.sendMessage("You attach the magic fang to the weapon.");
+  api.emitCustomEvent("items:made", { player, itemId: product, amount: 1 });
 }
 
 module.exports = {
   name: "MagicFang",
   description: "Attaches a magic fang to a staff of the dead or an uncharged trident with 59 Crafting and a chisel.",
   members: true,
-  register(api) {
+  register(pluginApi) {
+    api = pluginApi;
     core = api.core;
     api.onItemOnItem("Magic fang", "Staff of the Dead", attach, { noted: false });
     api.onItemOnItem("Magic fang", "Uncharged trident", attach, { noted: false });

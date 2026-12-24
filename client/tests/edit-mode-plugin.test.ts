@@ -1260,6 +1260,19 @@ async function searchTests(): Promise<void> {
     worldPlugin.markWorldDefinitionSaved();
     assert.equal(worldPlugin.getWorldDefinitionForSave(), undefined);
 
+    const f2pPlugin = new EditModePlugin();
+    f2pPlugin.attach({
+        loadWorldDefinition: async () => ({
+            ...parsedWorld, membersWorld: false, zones: [{ tags: ["f2p"] }],
+        }),
+        getPointerTile: () => undefined,
+    } as any);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    f2pPlugin.deleteWorldZone(0);
+    assert.match(f2pPlugin.worldDefinitionSaveError() ?? "", /Free-to-play/);
+    f2pPlugin.addWorldZone({ minX: 3088, maxX: 3090, minY: 3523, maxY: 3525 }, "f2p");
+    assert.equal(f2pPlugin.worldDefinitionSaveError(), undefined);
+
     let resolveWorld: (world: typeof parsedWorld) => void = () => undefined;
     let previewStarts = 0;
     let previewSpawn: { tileX: number; tileY: number; plane: number } | undefined;

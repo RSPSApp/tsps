@@ -18,17 +18,18 @@
  *   "group-storage:limit" { player, groupId, remaining } is shown as %if1 (coins' worth, null for
  *   none), "group-storage:can-withdraw" { player, groupId, items, allowed, reason } is asked at Save
  *   with what the Save takes out, and "group-storage:withdrawn" { player, groupId, items } follows it.
+ *   "group-storage:can-deposit" (the same fields) is asked with what it puts in (a group not formed yet).
  * - Content may count what a player's group keeps there: "group-storage:amount" { player, itemId, amount }.
  * - Content may give a group more spaces: "group-storage:capacity" { player, groupId, capacity }
  *   is asked at each opening (Group Ironman's storage unlocks), from Store.CAPACITY up to
  *   Store.MAX_CAPACITY.
  *
- * Player saves are written in the background, so a crash between the storage file's write and the
- * player's next save could leave a deposit in both. The window is one save; server/docs/group-storage.md
- * says so.
+ * Player saves are written in the background, after the storage file. The file keeps what each Save
+ * moved until the player's save is stored, and a login settles what it doesn't hold (Journal).
  */
 
 const Store = require("./Store.GroupStorage");
+const Journal = require("./Journal.GroupStorage");
 const Session = require("./Session.GroupStorage");
 const View = require("./View.GroupStorage");
 
@@ -40,6 +41,8 @@ const MESSAGE = Object.freeze({
   IN_USE: (name) => `${name} is using the group storage.`,
   NOT_EMPTY: "Empty the group storage first.",
   CHANGED: "Your inventory or the group storage changed while it was open, so nothing was saved.",
+  NOT_SAVED: "Your changes couldn't be saved, so nothing was moved.", // Ours
+  UNAVAILABLE: "The group storage can't be used right now. Please try again.", // Ours
   DEPOSIT_ONLY: "You can't take items out of the group storage while you're leaving the group.",
   NO_ACCESS: "You no longer have access to the group storage.",
   NOT_MEMBER: "You need to be in a group to use group storage.",
@@ -112,6 +115,10 @@ function open(request) {
     player.getPacketSender().sendMessage(MESSAGE.IN_USE(holder.name));
     return;
   }
+  if (!Journal.recover(player)) {
+    player.getPacketSender().sendMessage(MESSAGE.UNAVAILABLE);
+    return;
+  }
   const access = member?.leaving ? ACCESS.DEPOSIT_ONLY : ACCESS.FULL;
   const capacity = capacityOf(player, group.id);
   const session = Session.begin(player, group.id, member?.name ?? player.getUsername(), access, request.fromBank, capacity);
@@ -174,11 +181,19 @@ function limitOf(player, groupId) {
   return Number.isFinite(request.remaining) ? request.remaining : null;
 }
 
+const totals = (slots) => slots.reduce((sum, item) => (item ? sum.set(item.id, (sum.get(item.id) ?? 0) + item.amount) : sum), new Map());
+
 /** What the session takes out of storage, as [{ id, amount }] by item (moving slots isn't taking). */
 function takenOut(session) {
-  const totals = (slots) => slots.reduce((sum, item) => (item ? sum.set(item.id, (sum.get(item.id) ?? 0) + item.amount) : sum), new Map());
-  const before = totals(Store.slotsOf(session.groupId));
-  const after = totals(session.storage);
+  return missing(totals(Store.slotsOf(session.groupId)), totals(session.storage));
+}
+
+/** What it puts in, the same way. */
+function putIn(session) {
+  return missing(totals(session.storage), totals(Store.slotsOf(session.groupId)));
+}
+
+function missing(before, after) {
   return [...before].filter(([id, amount]) => (after.get(id) ?? 0) < amount)
     .map(([id, amount]) => ({ id, amount: amount - (after.get(id) ?? 0) }));
 }
@@ -203,18 +218,28 @@ function save(player, closeAfter = false) {
     }
     const check = { player, groupId: session.groupId, items: taken, allowed: true, reason: null };
     if (taken.length) api.emitCustomEvent("group-storage:can-withdraw", check);
+    const added = putIn(session);
+    if (check.allowed !== false && added.length) api.emitCustomEvent("group-storage:can-deposit", Object.assign(check, { items: added }));
     if (check.allowed === false) {
       if (check.reason) player.getPacketSender().sendMessage(check.reason);
       View.refresh(player, Session.refill(session));
       return false;
     }
-    Store.commit(session.groupId, session.storage);
+    // The storage and the player are stored apart: one who can't be saved changes neither.
+    const saving = { players: [player], allowed: true };
+    api.emitCustomEvent("persistence:can-save", saving);
+    if (!saving.allowed || !Journal.commit(player, session.groupId, session.storage)) {
+      player.getPacketSender().sendMessage(MESSAGE.NOT_SAVED);
+      View.refresh(player, Session.refill(session));
+      return false;
+    }
     const items = session.inventory.map((item) => item ?? new api.core.Item(-1, 0));
     const inventory = player.getInventory();
     inventory.getItems().splice(0, items.length, ...items);
     inventory.refreshItems();
     if (taken.length) api.emitCustomEvent("group-storage:withdrawn", { player, groupId: session.groupId, items: taken });
     api.emitCustomEvent("persistence:save", { player, reason: "group-storage" });
+    Journal.forgetOnceStored(player);
     Session.refill(session);
     session.limit = limitOf(player, session.groupId);
     View.sendLimit(player, session);
@@ -252,11 +277,16 @@ function interfaceClosed({ player, interfaceId }) {
   if (interfaceId === View.MAIN()) Session.end(player);
 }
 
+/** "player:bootstrap-complete": what their save doesn't hold is settled. */
+function login({ player }) {
+  Journal.recover(player);
+}
+
 function logout({ player }) {
   Session.end(player);
 }
 
 module.exports = {
   MESSAGE, init, isGroupIronman, membersWorld, accessOf, open, openFromBank, backToBank, live, discard, save, popupClosed, canEnd, groupChanged,
-  interfaceClosed, logout, answerAmount,
+  interfaceClosed, login, logout, answerAmount,
 };

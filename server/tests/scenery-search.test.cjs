@@ -10,8 +10,8 @@ const ANCIENT_ARMOUR = 24688;
 const HUMAN_DIG = 830;
 const HUMAN_PICKUPTABLE = 832;
 const PICK_UP_ITEM = 2582;
-const LOCS = { potato_crate: 15030, cabbage_crate: 15031, fai_falador_boxes: 24087, fai_varrock_small_crates: 5110, fai_wiztower_crate2: 12547 };
-const OBJS = { potato: 1942, cabbage: 1965 };
+const LOCS = { potato_crate: 15030, cabbage_crate: 15031, fai_falador_boxes: 24087, fai_varrock_small_crates: 5110, fai_wiztower_crate2: 12547, grim_basement_crate_many: 24692 };
+const OBJS = { potato: 1942, cabbage: 1965, needle: NEEDLE, thread: 1734, leather_gloves: 1059, leather_boots: 1061 };
 const SEQS = { human_dig: HUMAN_DIG, human_pickuptable: HUMAN_PICKUPTABLE };
 const tasks = [];
 const prompts = [];
@@ -60,7 +60,7 @@ ScenerySearch.register({
 });
 
 const player = {
-    getInventory: () => ({ getFreeSlots: () => freeSlots, adds: (id, n) => added.push([id, n]), contains: (id) => held.includes(id) }),
+    getInventory: () => ({ getFreeSlots: () => freeSlots, adds: (id, n) => added.push([id, n]), contains: (id) => held.includes(id), fullBoolean: (id) => freeSlots <= 0 && !held.includes(id) }),
     performAnimation: (animation) => animations.push(animation.id),
     getPacketSender: () => ({ sendSound: (id, loops, delay) => sounds.push([id, loops, delay]) }),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(...chain.entries.map((entry) => entry.box)) }),
@@ -145,6 +145,37 @@ test('every crate-search entry names a cache name or a real loc gameval', () => 
         assert.match(loc, /^[a-z0-9_]+$/, loc);
         assert.equal(typeof entry.text, 'string', loc);
     }
+});
+
+test("Grim Tales' basement boxes find nothing 27 times in 43 and an item 16 times, weighted as recorded (rsprox 233/03246 ticks 1702-2209)", () => {
+    const FIND = (item) => `You find ${item} in the bottom of one of the boxes!`;
+    search('Boxes', 26.99 / 43, LOCS.grim_basement_crate_many);
+    assert.deepEqual(messages, ['You search the boxes but find nothing.']);
+    assert.deepEqual(added, []);
+    const rolls = [
+        [27.01, OBJS.cabbage, 'an old cabbage'], [31.99, OBJS.cabbage, 'an old cabbage'],
+        [32.01, NEEDLE, 'a sewing needle'], [36.01, OBJS.thread, 'some sewing thread'],
+        [39.01, OBJS.leather_gloves, 'a pair of leather gloves'], [42.99, OBJS.leather_boots, 'a pair of leather boots'],
+    ];
+    for (const [weight, id, item] of rolls) {
+        search('Boxes', weight / 43, LOCS.grim_basement_crate_many);
+        assert.deepEqual(messages, [FIND(item)], item);
+        assert.deepEqual(added, [[id, 1]], item);
+        assert.deepEqual(animations, [], item);
+        assert.deepEqual(sounds, [], item);
+    }
+});
+
+test('a basement-box find with no room gives the empty line; a needle still stacks onto a held one', (t) => {
+    t.after(() => { held = []; freeSlots = 1; });
+    freeSlots = 0;
+    search('Boxes', 28 / 43, LOCS.grim_basement_crate_many);
+    assert.deepEqual(messages, ['You search the boxes but find nothing.']);
+    assert.deepEqual(added, []);
+    held = [NEEDLE];
+    search('Boxes', 33 / 43, LOCS.grim_basement_crate_many);
+    assert.deepEqual(messages, ['You find a sewing needle in the bottom of one of the boxes!']);
+    assert.deepEqual(added, [[NEEDLE, 1]]);
 });
 
 test('a single Box keeps the generic line (no capture)', () => {

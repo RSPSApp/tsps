@@ -4,8 +4,7 @@
  * Brother Omad (4244) and Brother Cedric (4245) are both indexed on the
  * "Monk's Friend" transcript page, so every talk and hand-over is driven by the
  * dump; this plugin answers its two prose conditions, selects the variant by
- * stage, runs the start hook and turns the shared hand-in actions/messages into
- * stage changes.
+ * stage and changes the stage at the line where live does (LINE_EFFECTS).
  *
  * Stages (varp 30): 10 started, 20 blanket returned, 30 looking for Cedric,
  * 40 finding water, 50 given water, 60 fixing cart, 70 cart fixed, 80 complete.
@@ -13,7 +12,7 @@
  * The stone circle's ladder is canonical object 16680 (LADDER_192), the
  * "Ladder" Quest Helper uses for the circle. The cache does not place it on the
  * map, so the circle is an Area that spawns it on entry ("A ladder
- * mysteriously appears.") and removes it once the last player leaves. Because
+ * mysteriously appears.") and removes it later, once nobody is in it. Because
  * 16680 is used by many dungeon entrances, the click handler is scoped to the
  * circle tile.
  *
@@ -21,7 +20,7 @@
  * hand-overs and the ending: every hand-over is an item box (objbox 193 with
  * the item), never a game message; the "8 Law Runes" box is only a box, the
  * runes arrive with varp 30 = 80 at completion; and the party is not a cutscene
- * but twelve overheads three ticks apart with the dance (seq 818), Omad, the
+ * but up to twelve overheads three ticks apart with the dance (seq 818), Omad, the
  * player and a monk in turn, with party balloons over the monastery yard.
  */
 module.exports = function registerMonksFriendQuest(api) {
@@ -54,8 +53,14 @@ module.exports = function registerMonksFriendQuest(api) {
   const CAVE_LADDER_LOC_ID = ObjectIdentifiers.LADDER_216;
   const CAVE_LADDER_TILE = { x: 2561, y: 9622, z: 0 };
 
-  // The stone circle the wiki marks with {{Map|2561,3221|r=4|mtype=square}}.
-  const STONE_CIRCLE_BOUNDS = new Boundary(2557, 2565, 3217, 3225, 0);
+  // Two tiles around the ladder. In 27 crossings (25 public recordings) it comes up from 2563,3222, 2563,3220 and
+  // 2560,3224, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
+  const STONE_CIRCLE_BOUNDS = new Boundary(2559, 2563, 3220, 3224, 0);
+  /**
+   * Ours, not live's number: no public recording we found shows the removal. rsprox.net 1694 only places it after
+   * 169 ticks and by 348.
+   */
+  const HIDDEN_LADDER_TICKS = 200;
   // rsprox 226/01694.txt:118600: ladder_outside_to_underground (16680) added at (2561, 3222, 0), shape 10, rotation 1.
   const HIDDEN_LADDER_LOCATION = new Location(2561, 3222, 0);
   const HIDDEN_LADDER_TYPE = 10;
@@ -68,16 +73,27 @@ module.exports = function registerMonksFriendQuest(api) {
   /**
    * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
    * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
-   * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
-   * player keeps control throughout (105422 pops a balloon at 1011).
+   * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. Omad and the
+   * monk say theirs ("Party!" apart) only if the player sees them; a line left out takes no time, except those
+   * marked `true`.
+   * So it lasts 36 ticks with every line (29dea326, 35a6a565, 2ffabf3c), 30 without "Yeah!" and "GO!" (0dba39ab,
+   * 2eb3dce4), 21 with a pillar in front of Omad (64d3e30e t721-742): docs/quests/monks-friend/README.md. The
+   * player is busy throughout (varbit 12393), until the scroll closes. Public rsprox.com recordings show live ignore
+   * a balloon (29dea326 t1011), Read journal (29dea326 t989) and Talk-to Omad (35a6a565 t880-904, 64d3e30e t730-740),
+   * while a side tab still answers (29dea326 t988). Nobody walks, uses an item or casts: those are inferred.
    */
   const PARTY_LINES = [
-    ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],
+    ["omad", "Party!", true], ["player", "Woop!"], ["monk", "Yeah!"],
     ["omad", "Let's boogie!"], ["player", "Oh baby!"], ["monk", "GO!"],
-    ["omad", "Get down!"], ["player", "Feel the rhythm!"], ["monk", "Dance!"],
-    ["omad", "Oh my!"], ["player", "Watch me go!"], ["monk", "You go!"],
+    ["omad", "Get down!"], ["player", "Feel the rhythm!"], ["monk", "Dance!", true],
+    ["omad", "Oh my!"], ["player", "Watch me go!"], ["monk", "You go!", true],
   ];
   const PARTY_LINE_TICKS = 3;
+  /** The furthest monk to speak is 7 tiles away (2eb3dce4 t2255); one in plain sight at 9 does not (t2249). 8 fits too. */
+  const PARTY_SIGHT_TILES = 7;
+  /** Omad stands still from the second line to his last, the monk of "Yeah!" from there to "You go!". */
+  const FIRST_MONK_LINE = 2;
+  const LAST_OMAD_LINE = 9;
   const DANCE_ANIM = 818;
   /** Party balloons (115-122 whole, +8 burst) over the monastery yard, RSProx 105422/105626/105691. */
   const FIRST_BALLOON = 115;
@@ -98,13 +114,14 @@ module.exports = function registerMonksFriendQuest(api) {
     [2608, 3210], [2608, 3211], [2609, 3209], [2609, 3210], [2610, 3210], [2610, 3211],
   ];
 
-  const START_HOOK = "quest:monk-s-friend:start";
   const COMPLETE_ACTION_ID = "QwqMu_";
   const BLANKET_MESSAGE_ID = "bT1LEg";
   const WATER_MESSAGE_ID = "w4kh6u";
   const LOGS_MESSAGE_ID = "nd6lda";
   const PLANK_MESSAGE_ID = "Gil6fA";
   const RUNE_BOX_MESSAGE_ID = "iTAzwR";
+  const GULP_LINE = "Gulp... gulp!";
+  const DRINK_SOUND = 2401; // liquid
 
   const PARTY_UNTIL_ATTRIBUTE = "monks-friend:party-until";
   const PARTY_DURATION_MS = 20 * 60 * 1000;
@@ -113,24 +130,38 @@ module.exports = function registerMonksFriendQuest(api) {
   // Set by the older plugin when it paid the runes at the item box, so that save is not paid twice.
   const RUNE_REWARD_PAID_ATTRIBUTE = "monks-friend:rune-reward-paid";
   const BALLOON_KEY = {};
+  const CIRCLE_KEY = {};
+  const BUSY_VARBIT = 12393;
+  const COMPLETION_SCROLL = 153;
+  const QUEST_LIST = (399 << 16) | 7;
+  const READ_JOURNAL = 2; // the option's op on a quest list row
 
   let quest;
-  // The hidden ladder exists only while the stone circle has a player in it.
   let hiddenLadder = null;
+  let hiddenLadderDue = false;
+  let hiddenLadderSince = 0;
   /** Party balloons on the ground, by "x,y". */
   const balloons = new Map();
   /** Players whose party overheads are playing. */
   const partying = new Set();
+  /** Players busy with their party: the tile they stand on and the world cycle it ends on. */
+  const partyHolds = new WeakMap();
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const hasWood = (player) => hasItem(player, LOGS_ITEM_ID) || hasItem(player, PLANK_ITEM_ID);
 
-  /** The canonical circle ladder 16680 is not on the map; it appears for whoever stands in the ring. */
+  /** The canonical circle ladder 16680 is not on the map; it appears the tick after somebody steps into the ring. */
   function createStoneCircleArea() {
     class StoneCircleArea extends api.core.Area {
       postEnter(mobile) {
-        if (!mobile.isPlayer()) return;
-        if (!hiddenLadder) {
+        if (!mobile.isPlayer() || hiddenLadder || hiddenLadderDue) return;
+        const player = mobile.getAsPlayer();
+        hiddenLadderDue = true;
+        later(CIRCLE_KEY, 1, () => {
+          hiddenLadderDue = false;
+          // Whoever stepped in may have logged out since; anybody else still in the ring brings it up instead.
+          const witness = isRegistered(player) ? player : this.getPlayers().find(isRegistered);
+          if (!witness) return;
           hiddenLadder = new GameObject(
             HIDDEN_LADDER_LOC_ID,
             HIDDEN_LADDER_LOCATION.clone(),
@@ -138,13 +169,21 @@ module.exports = function registerMonksFriendQuest(api) {
             HIDDEN_LADDER_FACE,
             null
           );
+          hiddenLadderSince = api.core.World.getProcessCycle();
           api.getObjectManager().register(hiddenLadder, true);
-        }
-        mobile.getAsPlayer().sendMessage(LADDER_APPEARS_MESSAGE);
+          witness.sendMessage(LADDER_APPEARS_MESSAGE);
+          later(CIRCLE_KEY, HIDDEN_LADDER_TICKS, () => this.removeLadder());
+        });
       }
 
       postLeave(mobile) {
-        if (!mobile.isPlayer() || !hiddenLadder || this.getPlayers().length > 0) return;
+        if (mobile.isPlayer()) this.removeLadder();
+      }
+
+      /** Once it has stood its time and the ring is empty. */
+      removeLadder() {
+        if (!hiddenLadder || this.getPlayers().length > 0
+          || api.core.World.getProcessCycle() - hiddenLadderSince < HIDDEN_LADDER_TICKS) return;
         api.getObjectManager().deregister(hiddenLadder, true);
         hiddenLadder = null;
       }
@@ -152,49 +191,73 @@ module.exports = function registerMonksFriendQuest(api) {
     return new StoneCircleArea([STONE_CIRCLE_BOUNDS]);
   }
 
+  const BLANKET_RETURNED = [
+    "<str>Brother Omad asked me to recover a child's blanket. I found",
+    "<str>the secret cave and gave back the blanket.",
+    "",
+  ];
+
+  /** Each stage as rsprox.com 29dea3267cbf4eecba1aada91edf2acd opens it: ticks 552, 744, 773, 898, 917, 929, 940, 1038. */
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    const blanket = "<str>I recovered the child's blanket for Brother Omad.</str>";
-    if (stage >= STAGE_COMPLETE) {
+    if (stage >= STAGE_FIXED_CART) {
+      const helped = [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne. I",
+        "<str>sobered him up and I helped him fix his cart.",
+      ];
+      if (stage < STAGE_COMPLETE) {
+        return [
+          ...helped,
+          "<col=800000>Brother Cedric <col=000080>said that I should tell <col=800000>Brother Omad<col=000080> that he is",
+          "<col=000080>on the way.",
+        ];
+      }
       return [
-        blanket,
-        "<str>I helped Brother Cedric repair his cart.</str>",
-        "<str>I returned to the monastery for the party.</str>",
+        ...helped,
         "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
+        "<str>I had a party with the Monks. There were party balloons and we",
+        "<str>danced the night away!",
+        "",
+        "<col=ff0000>QUEST COMPLETE!",
       ];
     }
-    if (stage >= STAGE_FIXED_CART) {
-      return [blanket, "<str>I repaired Brother Cedric's cart.</str>", "I should return to <col=800000>Brother Omad</col>."];
-    }
-    if (stage >= STAGE_FIXING_CART) {
-      return [blanket, "Brother Cedric needs some ordinary <col=800000>logs</col>", "to repair his broken cart."];
-    }
     if (stage >= STAGE_GIVEN_WATER) {
-      return [blanket, "<str>I sobered Brother Cedric up with water.</str>", "I should ask whether he needs more help."];
+      return [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne. I",
+        "<str>sobered him up.",
+        ...(stage >= STAGE_FIXING_CART ? ["<col=000080>He needs some <col=800000>wood<col=000080> for his cart"] : []),
+      ];
     }
     if (stage >= STAGE_FINDING_WATER) {
-      return [blanket, "Brother Cedric is drunk. I need to bring him", "a <col=800000>jug of water</col>."];
+      return [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne.",
+        "<col=000080>I need to take him a <col=800000>jug of water",
+      ];
     }
     if (stage >= STAGE_LOOKING_FOR_CEDRIC) {
-      return [blanket, "I should find <col=800000>Brother Cedric</col> on the road", "south of the Ardougne zoo."];
+      return [
+        ...BLANKET_RETURNED,
+        "<col=000080>I agreed to find <col=800000>Brother Cedric<col=000080>. He is somewhere in the <col=800000>forest<col=000080>",
+        "<col=000080>south of <col=800000>Ardougne",
+      ];
     }
-    if (stage >= STAGE_RETURNED_BLANKET) {
-      return [blanket, "I should ask <col=800000>Brother Omad</col> about the party."];
-    }
+    if (stage >= STAGE_RETURNED_BLANKET) return BLANKET_RETURNED;
     if (stage >= STAGE_STARTED) {
       return [
-        "Brother Omad asked me to recover a child's blanket.",
-        "The thieves' cave is hidden beneath a <col=800000>ring of stones</col>",
-        "south-west of the Clock Tower.",
+        "<col=800000>Brother Omad<col=000080> asked me to recover a <col=800000>child's blanket<col=000080>. I need to",
+        "<col=000080>find a <col=800000>secret cave<col=000080> that is hidden under a <col=800000>ring of stones<col=000080> in the",
+        "<col=000080><col=800000>forest<col=000080> south of <col=800000>Ardougne",
       ];
     }
     return [
-      "I can start this quest by speaking to",
-      "<col=800000>Brother Omad</col> at the monastery south of",
-      "<col=800000>Ardougne</col>.",
+      "<col=000080>I can start this quest by speaking to",
+      "<col=000080><col=800000>Brother Omad<col=000080> at the monastery south of",
+      "<col=000080><col=800000>Ardougne<col=000080>.",
       "",
-      "There aren't any requirements for this quest.",
+      "<col=000080>There aren't any requirements for this quest.",
     ];
   }
 
@@ -266,38 +329,125 @@ module.exports = function registerMonksFriendQuest(api) {
     return true;
   }
 
+  /** The nearest monk the player sees. */
   function nearbyMonk(player) {
     const list = player.getLocalNpcs?.();
     const npcs = Array.isArray(list) ? list : list ? [...list.values()] : [];
     const here = player.getLocation();
     return npcs
-      .filter((npc) => isRegistered(npc) && npc.getId?.() === ARDOUGNE_MONK_NPC_ID)
+      .filter((npc) => npc.getId?.() === ARDOUGNE_MONK_NPC_ID && partySees(player, npc))
       .sort((a, b) => here.getDistance(a.getLocation()) - here.getDistance(b.getLocation()))[0];
+  }
+
+  /** Whether the player sees this NPC. The line runs from the player: in 35a6a565 t876 it is blocked the other way. */
+  function partySees(player, npc) {
+    if (!isRegistered(npc)) return false;
+    const from = player.getLocation();
+    const to = npc.getLocation();
+    const distance = Math.max(Math.abs(from.getX() - to.getX()), Math.abs(from.getY() - to.getY()));
+    return from.getZ() === to.getZ() && distance <= PARTY_SIGHT_TILES
+      && api.core.RegionManager.canProjectileAttackReturn(from, to, 1, player.getPrivateArea());
+  }
+
+  /**
+   * Keeps a dancer in place until the next line, facing the player's tile and no longer the player, as live
+   * (0dba39ab t3703-3704). It ends by itself, so a party cut short leaves nobody stuck.
+   */
+  function standAtParty(player, npc) {
+    if (!isRegistered(npc)) return;
+    if (npc.getInteractingMobile() === player) npc.setMobileInteraction(null);
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().holdStepsFor(PARTY_LINE_TICKS + 1);
+    npc.setPositionToFace(player.getLocation().clone());
   }
 
   /** "OK, let's party!": the overheads, the balloons, and completion three ticks after the last line. */
   function startParty(player, omad) {
     if (partying.has(player)) return;
     partying.add(player);
+    holdAtParty(player);
     releaseBalloons();
-    PARTY_LINES.forEach(([who, text], index) => {
-      const say = () => {
-        if (!isRegistered(player)) return;
-        const actor = who === "player" ? player
-          : who === "omad" ? (isRegistered(omad) ? omad : null)
-            : nearbyMonk(player);
-        if (!actor) return;
+    playParty({ player, omad, monk: null }, 0);
+  }
+
+  /** Plays the party's next line from `index` on: see PARTY_LINES for the ones left out. */
+  function playParty(party, index) {
+    const { player, omad } = party;
+    while (index < PARTY_LINES.length) {
+      if (!isRegistered(player)) break;
+      const [who, text, pauses] = PARTY_LINES[index];
+      const actor = who === "player" ? player
+        : who === "monk" ? nearbyMonk(player)
+          : isRegistered(omad) && (index === 0 || partySees(player, omad)) ? omad : null;
+      if (actor) {
         actor.forceChat(text);
         actor.performAnimation?.(new Animation(DANCE_ANIM));
-      };
-      if (index === 0) say();
-      else later(player, index * PARTY_LINE_TICKS, say);
-    });
-    later(player, PARTY_LINES.length * PARTY_LINE_TICKS, () => {
-      partying.delete(player);
-      if (!isRegistered(player)) return;
-      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
-    });
+      }
+      if (index === FIRST_MONK_LINE) party.monk = actor;
+      if (index > 0 && index < LAST_OMAD_LINE) standAtParty(player, omad);
+      if (party.monk && index < PARTY_LINES.length - 1) standAtParty(player, party.monk);
+      index++;
+      if (actor || pauses) {
+        later(player, PARTY_LINE_TICKS, () => playParty(party, index));
+        return;
+      }
+    }
+    endParty(player);
+  }
+
+  function endParty(player) {
+    partying.delete(player);
+    if (!isRegistered(player)) return;
+    const atParty = heldAtParty(player);
+    if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
+    if (!atParty) return;
+    if (player.getInterfaceId() !== COMPLETION_SCROLL) {
+      releaseFromParty(player);
+      return;
+    }
+    // Clicks work again; the busy varbit goes off as the scroll closes, as live (29dea326 t1023).
+    partyHolds.delete(player);
+    player.getPacketSender().setBusyModal(true);
+  }
+
+  function holdAtParty(player) {
+    const ends = api.core.World.getProcessCycle() + PARTY_LINES.length * PARTY_LINE_TICKS;
+    const hold = { ends, tile: player.getLocation().clone() };
+    partyHolds.set(player, hold);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    const watch = () => { if (heldAtParty(player)) later(hold, 1, watch); };
+    later(hold, 1, watch);
+  }
+
+  function releaseFromParty(player) {
+    partyHolds.delete(player);
+    if (isRegistered(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  }
+
+  /** Whether the party still holds the player. A held player cannot walk, so one on another tile has left it. */
+  function heldAtParty(player) {
+    const hold = partyHolds.get(player);
+    if (!hold) return false;
+    const there = isRegistered(player) && player.getHitpoints() > 0 && player.getLocation().equals(hold.tile);
+    if (there && api.core.World.getProcessCycle() <= hold.ends) return true;
+    releaseFromParty(player);
+    return false;
+  }
+
+  function holdPartyInput(input) {
+    if (heldAtParty(input.player)) input.handled = true;
+  }
+
+  /** Keyboard movement is no world input. Plugins register in path order, so this runs before FreeMovement (plugins/world). */
+  function holdPartyKeyboard({ player, packet }) {
+    if (heldAtParty(player)) packet.active = false;
+  }
+
+  /** The quest list's Read journal is no world click. */
+  function holdPartyJournal(event) {
+    const { player, packet } = event;
+    if (packet?.widgetId !== QUEST_LIST || (packet.opId ?? packet.buttonNum) !== READ_JOURNAL) return;
+    if (heldAtParty(player)) event.handled = true;
   }
 
   function omadVariant(stage, player) {
@@ -336,12 +486,7 @@ module.exports = function registerMonksFriendQuest(api) {
         ? "brother-cedric-talking-to-brother-cedric-with-water"
         : "brother-cedric-talking-to-brother-cedric-before-getting-water";
     }
-    if (stage >= STAGE_LOOKING_FOR_CEDRIC) {
-      // The dump has no action for this transition; the reference advances when
-      // Cedric asks for water, so do it as the conversation begins.
-      quest.setStage(player, STAGE_FINDING_WATER);
-      return "brother-cedric-talking-to-brother-cedric";
-    }
+    if (stage >= STAGE_LOOKING_FOR_CEDRIC) return "brother-cedric-talking-to-brother-cedric";
     return "brother-cedric-talking-to-brother-cedric-before-agreeing-to-find-him";
   }
 
@@ -391,24 +536,57 @@ module.exports = function registerMonksFriendQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== BROTHER_OMAD_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Takes the item, if the player still has it, and moves the quest on. */
+  function handOver(player, itemId, stage) {
+    if (!hasItem(player, itemId)) return false;
+    player.getInventory().deleteNumber(itemId, 1);
+    quest.setStage(player, stage);
+    return true;
   }
 
-  function handleChoice({ player, npcId, option }) {
-    const value = String(option ?? "").toLowerCase();
-    const stage = quest.getStage(player);
-    if (npcId === BROTHER_OMAD_NPC_ID && stage >= STAGE_RETURNED_BLANKET && stage < STAGE_LOOKING_FOR_CEDRIC) {
-      if (value.includes("where should i look")) quest.setStage(player, STAGE_LOOKING_FOR_CEDRIC);
+  /**
+   * Where live moves the quest on: `before` as the line shows, `after` once it is continued. Six public rsprox.com
+   * recordings agree on each, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 542, 742, 771, 895, 926 and 937.
+   */
+  const LINE_EFFECTS = new Map([
+    ["They hide in a secret cave in the forest. It's hidden under a ring of stones. Please, bring back the blanket!",
+      { from: 0, before: (player) => quest.setStage(player, STAGE_STARTED) }],
+    ["*yawn*..I'm off to bed! Farewell brave traveller!",
+      { from: STAGE_STARTED, after: (player) => handOver(player, CHILDS_BLANKET_ITEM_ID, STAGE_RETURNED_BLANKET) }],
+    ["Ok, I'll go and find him.",
+      { from: STAGE_RETURNED_BLANKET, after: (player) => quest.setStage(player, STAGE_LOOKING_FOR_CEDRIC) }],
+    ["Pleashhh, find me a jug of water. Once I'm sober I'll 'elp you take the wine back.",
+      { from: STAGE_LOOKING_FOR_CEDRIC, before: (player) => quest.setStage(player, STAGE_FINDING_WATER) }],
+    ["Excellent, I just need some wood. Some plain logs, or maybe a basic plank.",
+      { from: STAGE_GIVEN_WATER, before: (player) => quest.setStage(player, STAGE_FIXING_CART) }],
+    ["Well done! Now I'll fix this cart. You head back to Brother Omad and tell him I'll be there soon.",
+      { from: STAGE_FIXING_CART,
+        before: (player) => handOver(player, hasItem(player, LOGS_ITEM_ID) ? LOGS_ITEM_ID : PLANK_ITEM_ID, STAGE_FIXED_CART) }],
+  ]);
+
+  function handleLine(request) {
+    const { player, npcId, text } = request;
+    if (npcId !== BROTHER_OMAD_NPC_ID && npcId !== BROTHER_CEDRIC_NPC_ID) return;
+    if (npcId === BROTHER_CEDRIC_NPC_ID && text === GULP_LINE) {
+      request.skip = true; // said as the water is handed over (drinkWater)
       return;
     }
-    if (npcId === BROTHER_CEDRIC_NPC_ID && stage >= STAGE_GIVEN_WATER && stage < STAGE_FIXING_CART) {
-      if (value.includes("yes") && value.includes("happy to")) quest.setStage(player, STAGE_FIXING_CART);
+    const effect = LINE_EFFECTS.get(text);
+    if (!effect) return;
+    // Lines are queued ahead, so the stage is judged when the line's turn comes.
+    for (const when of ["before", "after"]) {
+      if (effect[when]) request[when] = () => { if (quest.getStage(player) === effect.from) effect[when](player); };
     }
   }
 
-  /** The transcript's hand-over messages show their item box, consume the item and advance the stage. */
+  /** The water box continued: the jug goes and Cedric gulps, over his next line (29dea326 tick 915, and the other five). */
+  function drinkWater(player, cedric) {
+    if (quest.getStage(player) !== STAGE_FINDING_WATER || !handOver(player, JUG_OF_WATER_ITEM_ID, STAGE_GIVEN_WATER)) return;
+    if (isRegistered(cedric)) cedric.forceChat(GULP_LINE);
+    player.getPacketSender().sendSoundEffect(DRINK_SOUND, 1, 0);
+  }
+
+  /** The transcript's hand-over messages show their item box; the item goes and the stage changes later (LINE_EFFECTS). */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     const stage = quest.getStage(player);
@@ -431,14 +609,11 @@ module.exports = function registerMonksFriendQuest(api) {
     }
     if (npcId === BROTHER_OMAD_NPC_ID && stepId === BLANKET_MESSAGE_ID && hasItem(player, CHILDS_BLANKET_ITEM_ID)) {
       event.box = { items: [CHILDS_BLANKET_ITEM_ID] };
-      player.getInventory().deleteNumber(CHILDS_BLANKET_ITEM_ID, 1);
-      if (stage < STAGE_RETURNED_BLANKET) quest.setStage(player, STAGE_RETURNED_BLANKET);
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && stepId === WATER_MESSAGE_ID && hasItem(player, JUG_OF_WATER_ITEM_ID)) {
       event.box = { items: [JUG_OF_WATER_ITEM_ID] };
-      player.getInventory().deleteNumber(JUG_OF_WATER_ITEM_ID, 1);
-      if (stage < STAGE_GIVEN_WATER) quest.setStage(player, STAGE_GIVEN_WATER);
+      event.after = () => drinkWater(player, event.npc);
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && (stepId === LOGS_MESSAGE_ID || stepId === PLANK_MESSAGE_ID)) {
@@ -449,9 +624,23 @@ module.exports = function registerMonksFriendQuest(api) {
         return;
       }
       event.box = { items: [itemId] };
-      player.getInventory().deleteNumber(itemId, 1);
-      if (stage < STAGE_FIXED_CART) quest.setStage(player, STAGE_FIXED_CART);
     }
+  }
+
+  /**
+   * The player's heads for lines other conversations share, which so stay out of chathead-animations.json: six public
+   * rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 536, 749, 909 and 935.
+   */
+  const SHARED_LINE_HEADS = new Map([
+    ["Can I help at all?", 554],
+    ["Hello, how are you?", 588],
+    ["Are you okay?", 554],
+    ["Here you go!", 567],
+  ]);
+
+  function setSharedLineHead(request) {
+    if (request.npcId !== BROTHER_OMAD_NPC_ID && request.npcId !== BROTHER_CEDRIC_NPC_ID) return;
+    if (typeof request.step?.player === "string") request.expression ??= SHARED_LINE_HEADS.get(request.step.player);
   }
 
   function isCaveLadder(location) {
@@ -464,22 +653,27 @@ module.exports = function registerMonksFriendQuest(api) {
       && location?.z === HIDDEN_LADDER_LOCATION.getZ();
   }
 
-  /** The ladders into and out of the thieves' cave. */
-  function handleLadderInteraction(event) {
+  /**
+   * The ladders into and out of the thieves' cave, claimed from Ladders, which climbs them. Both ways play its
+   * climb-up animation (828): rsprox.com 29dea3267cbf4eecba1aada91edf2acd ticks 579-582 down, 618-621 up.
+   */
+  function claimLadder(request) {
+    const { player, object, objectId } = request;
+    const location = object?.getLocation?.();
+    if (request.handled || !location) return;
+    // 16680 is a common dungeon-entrance ladder; only our spawned circle one counts.
+    const destination = objectId === HIDDEN_LADDER_LOC_ID && isHiddenLadder(location) ? CAVE_LADDER_DESTINATION
+      : objectId === CAVE_LADDER_LOC_ID && isCaveLadder(location) ? CAVE_LADDER_RETURN
+        : null;
+    if (!destination) return;
+    api.emitCustomEvent("ladders:climbUp", { player, destination });
+    request.handled = true;
+  }
+
+  function handleBalloonInteraction(event) {
     const { objectId, player } = event;
     if (objectId >= FIRST_BALLOON && objectId < FIRST_BALLOON + BALLOON_COLOURS && event.clickType === 1
-      && burstBalloon(player, event.location)) {
-      event.handled = true;
-      return;
-    }
-    // 16680 is a common dungeon-entrance ladder; only our spawned circle one counts.
-    if (objectId === HIDDEN_LADDER_LOC_ID && isHiddenLadder(event.location)) {
-      player.moveTo(CAVE_LADDER_DESTINATION.clone());
-      event.handled = true;
-    } else if (objectId === CAVE_LADDER_LOC_ID && isCaveLadder(event.location)) {
-      player.moveTo(CAVE_LADDER_RETURN.clone());
-      event.handled = true;
-    }
+      && burstBalloon(player, event.location)) event.handled = true;
   }
 
   // No fixed starting value (a wall-clock deadline), but it must survive relog.
@@ -494,17 +688,25 @@ module.exports = function registerMonksFriendQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
-    scrollItemId: LAW_RUNE_ITEM_ID,
-    rewardItemLabel: "8 Law runes",
+    // Six public rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd tick 1020: the blanket, and these lines.
+    scrollItemId: CHILDS_BLANKET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardItemLabel: "8 Law Runes",
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 
+  api.onCustomEvent("player:world-input", holdPartyInput);
+  api.onCustomEvent("player:movement-input", holdPartyKeyboard);
+  api.onCustomEvent("player:widget-action", holdPartyJournal);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onObjectInteraction(handleLadderInteraction);
+  api.onObjectInteraction(handleBalloonInteraction);
+  api.onCustomEvent("ladders:climb", claimLadder);
   api.registerArea(createStoneCircleArea());
+  api.onCustomEvent("npc-dialogue:line", setSharedLineHead);
 };

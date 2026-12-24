@@ -105,9 +105,12 @@ function rub(player, subOption = null) {
     "Nowhere.", () => player.getPacketSender().sendInterfaceRemoval());
 }
 
+/** Unlimited: the worn Check's line (rsprox 231/03021.txt tick 5719). With charges left the line is ours. */
 function checkCharges(player) {
-  if (!hasCharges(player)) player.sendMessage(CHECK_EMPTY_MESSAGE);
-  return !hasCharges(player);
+  if (unlimited(player)) return player.sendMessage("The Camulet has unlimited charges.");
+  const left = charges(player);
+  if (left <= 0) return player.sendMessage(CHECK_EMPTY_MESSAGE);
+  player.sendMessage(`Your Camulet has ${left} ${left === 1 ? "charge" : "charges"} left.`);
 }
 
 /** Wiki: a bucket of ugthanki dung fully recharges the Camulet, and none is wasted on a full one. */
@@ -128,7 +131,8 @@ function onItemAction(event) {
     ? (event.option ?? wornOptionName(event.itemId, event.clickType))
     : event.option);
   if (option === "check-charge" || (equipped && option === "check")) {
-    event.handled = checkCharges(event.player);
+    event.handled = true;
+    checkCharges(event.player);
     return;
   }
   if (option !== "rub" && option !== "teleport") return;

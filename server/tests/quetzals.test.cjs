@@ -1,5 +1,6 @@
 // Run after `yarn build`: node --test tests/quetzals.test.cjs
 const assert = require("node:assert/strict");
+const freeToAct = require("./free-to-act.cjs");
 const { test, before } = require("node:test");
 const path = require("node:path");
 
@@ -78,6 +79,7 @@ const api = {
   onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
   onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
   onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
+  onNpcDialogueVariant() {},
   emitCustomEvent: (name, request) => {
     quetzalEvents.push([name, request]);
     if (name === "quest:is-complete") request.complete = completeQuests.has(request.key);
@@ -192,7 +194,7 @@ function createPlayer({ at = new Location(1584, 3053, 0), items = [], varbits = 
     items.forEach(([id, amount = 1]) => real.add(new Item(id, amount), false));
     player.getInventory = () => real;
   }
-  return player;
+  return freeToAct(player);
 }
 
 const site = (name) => Common.landingSites().find((entry) => entry.name === name);

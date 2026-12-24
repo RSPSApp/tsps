@@ -15,6 +15,8 @@ const Common = require("./Common.Cerberus");
 const Fight = require("./Fight.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
 
+/** Hitpoint and stat regen interval, measured (Wiki, User:Orion/Regen: Cerberus 20/20). */
+const STAT_RESTORE_TICKS = 20;
 /** Every arena, in the data's order. */
 const arenas = [];
 
@@ -94,7 +96,7 @@ function createArea(arena) {
     postEnter(mobile) {
       if (mobile.isNpc?.() && Common.isCerberus(mobile)) {
         arena.cerberus = mobile;
-        mobile.setFlag?.("combat:no-regen");
+        mobile.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
       }
     }
 
@@ -153,9 +155,9 @@ function turnWinch({ player, location }) {
   return true;
 }
 
-/** Whether the arena lets this player in now: Cerberus there and the player on task, else the refusal. */
+/** Whether the arena lets this player in now: on task, whether Cerberus is there or yet to respawn; else the refusal. */
 function mayEnter(player, arena) {
-  if (arena.cerberus && Common.onTask(player, arena.cerberus)) return true;
+  if (Common.onTaskAt(player, Common.toLocation(arena.def.entry))) return true;
   player.sendMessage(Common.message("noTask"));
   return false;
 }
@@ -189,8 +191,7 @@ const KEY_MASTER_CONDITIONS = { "DoOeSZ": false, "CspKCd": true };
 
 function keyMasterCondition(event) {
   if (!(event.stepId in KEY_MASTER_CONDITIONS)) return null;
-  const arena = arenas.find((entry) => entry.cerberus);
-  const onTask = Boolean(arena && Common.onTask(event.player, arena.cerberus));
+  const onTask = Common.onTaskAt(event.player, Common.toLocation(arenas[0].def.entry));
   return onTask === KEY_MASTER_CONDITIONS[event.stepId];
 }
 

@@ -89,8 +89,7 @@ function rollMagic(npc, player, method, max, delay) {
   method.stance = stance;
   CombatFactory.applyStyleDamage(hit, max, { bypassProtectionPrayer: true });
   if (PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MAGIC)) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * PROTECT_MAGIC_KEEPS));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(PROTECT_MAGIC_KEEPS);
   }
   return hit;
 }

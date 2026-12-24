@@ -91,9 +91,10 @@ sends, on the same tick, the game message "Breive wants you to stick to your Sla
 assignments." and Breive's chat head (`smoke_devil_guardian`, 7654, `chatcon1`) with
 `<col=0000ff>*cough*</col> that isn't your assignment <col=0000ff>*wheeze*</col>`. The
 same refusal is used for the dungeon's smoke devils (Wiki Transcript:Breive: the line
-is his answer to attacking "monsters" without a task; uncaptured for them). As with
-Weve in the Wyvern Cave, only the player's own pending attack hears it: auto-retaliation
-and permission probes are refused silently.
+is his answer to attacking "monsters" without a task). A swing back at a smoke devil that
+hit the player gets it too (rsprox 4099, rev 237, t4794, a Leagues world: the tick after a
+hit, with no click). Then he keeps quiet for 100 ticks, as the other Slayer guards do
+(`world/GuardRefusals.js`). Permission probes are refused silently.
 
 ## The fight
 
@@ -134,8 +135,11 @@ every tick by `Area.process`, so fresh and respawned bosses never stick.
 - "Spec'd Out" (Elite): only special attacks damage it (failed live in 1158 when a
 non-special hit landed).
 - "Hazard Prevention" (Elite): it hits nobody (NR tracks an untouched-room flag).
-- Kill counting for the Veteran task rides the existing slayer/boss-kill plumbing; the
-Spec'd Out and Hazard Prevention rules are follow-ups, not implemented here.
+  A shot that lands on a player who has left the room doesn't count, and the player has to be in
+  the room for the last hit (Wiki).
+- Kill counting for the Veteran task rides the existing slayer/boss-kill plumbing. Hazard
+Prevention is `combatachievements/tasks/ThermonuclearSmokeDevil.CombatAchievements.js`, and
+Spec'd Out is read from its description (`DerivedRules.CombatAchievements.js`).
 
 ## Not built
 
@@ -167,9 +171,10 @@ walked); the normal boss's attack turn does nothing for it.
 
 **Entering** (29 recorded entries, ticks from the orb's Yes): the screen fades and "You enter the
 Smokey Cave." is sent at once, the minimap goes a tick later, the player is moved in at 2 (29 of 29),
-the screen fades back in at 3 and the Echo appears at 4. It appeared at 4 in 16 entries, at 5 in 12
-and 6 in 1, with no cause found; the commonest is used. Live also shows that line in a message box
-for a tick; only the chat line is sent here.
+the screen fades back in at 3, when the line is sent again (32 of 32 entries), and the Echo appears at
+4. It appeared at 4 in 16 entries, at 5 in 12 and 6 in 1, with no cause found; the commonest is used.
+Live also shows that line in a message box for a tick (and opens and closes it again within the tick
+of the second line); only the chat lines are sent here.
 
 **Respawning**: with the player still in the room, the next Echo appears 25 ticks after the last one
 dies (6 of 6 recorded). Each is its own Echo encounter: a new claim (the orb still carried, its own

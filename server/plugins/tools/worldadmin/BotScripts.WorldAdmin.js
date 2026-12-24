@@ -43,7 +43,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
-const { templateTile } = require("../../player-sdk/Sdk.PlayerSdk");
+const { templateTile } = require("../../player-sdk/runtime/Sdk.PlayerSdk");
+const { BOT_FLAGS } = require("../../player-sdk/plan/Plans.PlayerSdk");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
 const DEFAULT_LOCATION = Object.freeze({ x: 3222, y: 3218, z: 0 });
@@ -212,9 +213,22 @@ function deploy(api, body) {
 
 // ---- plans -----------------------------------------------------------------------------------
 
+/** What a plan says beside what the editor shows: its actions after a death, a kill or its last food, its on/off options and its retries. */
+const PLAN_OPTIONS = ["onDeath", "onKill", "onOutOfFood", ...BOT_FLAGS, "retry"];
+const optionsOf = (plan) => Object.fromEntries(PLAN_OPTIONS.filter((key) => plan?.[key] !== undefined).map((key) => [key, plan[key]]));
+const savedPlan = (api, id) => control(api, "plans").find((entry) => entry.id === String(id ?? "").trim().toLowerCase());
+
 // A plan's script rows, its groups (rows inside rows, with their own settings) opened.
 const flatRows = (rows) => rows.flatMap((row) => (Array.isArray(row.rows) ? flatRows(row.rows) : [row]));
 const planRows = (plan) => flatRows(plan.rows).map((row) => ({ ...row, routine: row.script }));
+
+/** The opened rows (`planRows`) back in the plan's groups, when there are as many as it has. */
+function regroup(rows, saved) {
+  if (!saved?.some((row) => Array.isArray(row.rows)) || flatRows(saved).length !== rows.length) return rows;
+  const left = [...rows];
+  const fill = (list) => list.map((row) => (Array.isArray(row.rows) ? { ...row, rows: fill(row.rows) } : left.shift()));
+  return fill(saved);
+}
 
 function plans(api) {
   const list = control(api, "plans");
@@ -229,12 +243,14 @@ function plans(api) {
 
 function savePlan(api, body) {
   if (body?.remove === true) {
-    const result = control(api, "plan-delete", { id: body.id });
+    const result = control(api, "plan-delete", { id: body.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
     return { removed: result.removed };
   }
   const rows = (body?.rows ?? []).map(({ routine, script, team, ...row }) => ({ ...row, script: routine ?? script }));
-  const trigger = control(api, "plans").find((entry) => entry.id === body?.id)?.trigger;
-  control(api, "plan-save", { plan: { id: body?.id, name: body?.name, description: body?.description, rows, ...(trigger ? { trigger } : {}) } });
+  // This form shows a plan's name and rows; the rest stays as the plan has it.
+  const saved = savedPlan(api, body?.id);
+  const kept = Object.fromEntries(["category", "variables", "trigger"].filter((key) => saved?.[key]).map((key) => [key, saved[key]]));
+  control(api, "plan-save", { plan: { ...kept, ...optionsOf(saved), id: body?.id, name: body?.name, description: body?.description ?? saved?.description, rows: regroup(rows, saved?.rows) } });
   return plans(api);
 }
 
@@ -359,7 +375,7 @@ function catalogOf({ scripts, plans, triggers, categories }) {
     scripts: scripts.map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), description: script.description ?? "", params: script.params ?? {} })),
     plans: plans.map((plan) => ({
       id: plan.id, name: plan.name, description: plan.description ?? "", category: plan.category ?? null, solo: plan.solo === true, source: plan.source, variables: plan.variables ?? {},
-      rows: plan.rows, deployed: plan.deployed ?? null, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
+      rows: plan.rows, deployed: plan.deployed ?? null, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true, ...optionsOf(plan),
     })),
     triggers, categories, defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
   };
@@ -401,27 +417,39 @@ function botAction(api, body) {
   }
 }
 
+/**
+ * The trigger the form sends (its id, or an object), with what it left out as the saved plan has it on the same trigger:
+ * its args, whether it asks and the question. sdk.plan checks it.
+ */
+function triggerSent(sent, saved) {
+  if (typeof sent === "string" && sent.startsWith("$")) return sent;
+  const trigger = typeof sent === "string" ? { id: sent } : sent;
+  return trigger?.id ? { ...(saved?.id === trigger.id ? saved : {}), ...trigger } : undefined;
+}
+
 /** A plan saved from the panel's editor (rows: script, count or players, parameters, a place). */
 function planSave(api, body) {
   const rows = (Array.isArray(body?.rows) ? body.rows : []).map((row) => {
-    const out = { script: row.script, params: row.params ?? {} };
-    if (Array.isArray(row.players) && row.players.length) out.players = row.players;
+    // What the editor does not show (a row's setup, options, id, group) is saved as it came.
+    if (Array.isArray(row.rows)) return row;
+    const { count: _count, players: _players, location: _location, minutes, ...rest } = row;
+    const out = { ...rest, params: row.params ?? {} };
+    if (Array.isArray(row.players) && row.players.length) Object.assign(out, { players: row.players, ...(minutes ? { minutes } : {}) });
     else out.count = row.count;
     if (row.location) out.location = where({ location: row.location });
-    // What the editor does not show is kept as the plan had it: a row's account setup, kept count, prefix.
-    for (const key of ["setup", "keep", "near", "perRegion", "prefix"]) if (row[key] !== undefined) out[key] = row[key];
     return out;
   });
-  const plan = { id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
+  const saved = savedPlan(api, body?.id);
+  const plan = { ...optionsOf(saved), ...optionsOf(body), id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
   if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
-  if (typeof body?.trigger === "string" && body.trigger.startsWith("$")) plan.trigger = body.trigger;
-  else if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
+  const trigger = triggerSent(body?.trigger, saved?.trigger);
+  if (trigger) plan.trigger = trigger;
   control(api, "plan-save", { plan });
   return overview(api);
 }
 
 function planDelete(api, body) {
-  control(api, "plan-delete", { id: body?.id });
+  control(api, "plan-delete", { id: body?.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
   return overview(api);
 }
 
@@ -493,11 +521,12 @@ const SERVER_ROOT = path.resolve(__dirname, "../../..");
 let envFilesOverride = null; // tests point the .env at a temporary folder
 const envFiles = () => envFilesOverride ?? [path.join(SERVER_ROOT, ".env"), path.join(REPO_ROOT, ".env")];
 const KEY = "BOT_PLANS_RUN";
+const startup = () => require("../../bots/Startup.Bots"); // read when asked, as the Bots plugin may be off
+const deletedPlans = new Set(); // plans deleted here: a startup list the panel read before the delete still names them
 
 /** { run: [{ id, now }], set: whether the .env sets it (else the built-in default runs), file } */
 function startupGet(api) {
-  const { startupPlans } = require("../../bots/Startup.Bots");
-  const { run } = startupPlans(process.env);
+  const { run } = startup().startupPlans(process.env);
   const file = envFiles().find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8")));
   return { run, set: process.env[KEY] !== undefined, file: file ?? null, plans: control(api, "plans").filter((plan) => !plan.auto).map((plan) => plan.id), note: "Changes take effect the next time the server starts." };
 }
@@ -507,13 +536,41 @@ function startupSet(api, body) {
   const entries = Array.isArray(body?.run) ? body.run : null;
   if (!entries) throw new HttpError(400, "Send { run: [{ id, now? }] } (an empty list runs nothing).");
   const known = new Set(control(api, "plans").map((plan) => plan.id));
-  const parts = entries.map((entry) => {
+  // A deleted plan the list still names (the .env's or the built-in default's, or the panel's copy read before
+  // the delete) is dropped, not refused: the panel sends the whole list back, so one stale id would block every change.
+  const stale = new Set([...startup().startupPlans(process.env).run.map((entry) => entry.id), ...deletedPlans]);
+  const parts = entries.flatMap((entry) => {
     const id = String(entry?.id ?? "").toLowerCase();
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(id)) throw new HttpError(400, `'${entry?.id}' is not a plan id.`);
-    if (!known.has(id)) throw new HttpError(404, `No plan '${id}'.`);
-    return entry.now === true ? `${id}:now` : id;
+    if (!known.has(id)) {
+      if (stale.has(id)) return [];
+      throw new HttpError(404, `No plan '${id}'.`);
+    }
+    return [entry.now === true ? `${id}:now` : id];
   });
-  const value = parts.join(",");
+  writeStartup(parts.join(","));
+  return startupGet(api);
+}
+
+/**
+ * "bots:plan-removed" (sdk.plan's remove, whichever surface deleted it): the plan leaves BOT_PLANS_RUN when the .env sets
+ * it (the built-in default is left alone).
+ */
+function forgetStartupPlan({ id } = {}) {
+  if (!id) return;
+  deletedPlans.add(id);
+  const value = process.env[KEY];
+  if (value === undefined) return;
+  const run = startup().entriesOf(value);
+  if (!run.some((entry) => entry.id === id)) return;
+  try {
+    writeStartup(run.filter((entry) => entry.id !== id).map((entry) => (entry.now ? `${entry.id}:now` : entry.id)).join(","));
+  } catch (error) {
+    console.warn(`[WorldAdmin] could not take ${id} out of ${KEY}: ${error.message}`); // the plan is gone either way; a later save drops it
+  }
+}
+
+function writeStartup(value) {
   const [serverEnv, rootEnv] = envFiles();
   const file = [serverEnv, rootEnv].find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8"))) ?? rootEnv;
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
@@ -523,7 +580,6 @@ function startupSet(api, body) {
   fs.writeFileSync(temporary, next);
   fs.renameSync(temporary, file);
   process.env[KEY] = value;
-  return startupGet(api);
 }
 
 // ---- the world: every player, where they are, where they have been; one player's details ----------------
@@ -645,4 +701,9 @@ async function scriptBotRoutes(request, response, url, api) {
   throw new HttpError(405, "Method not allowed");
 }
 
-module.exports = { scriptBotRoutes, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };
+/** WorldAdmin's register: a plan deleted anywhere leaves BOT_PLANS_RUN. */
+function registerBotScripts(api) {
+  api.onCustomEvent("bots:plan-removed", forgetStartupPlan);
+}
+
+module.exports = { scriptBotRoutes, registerBotScripts, forgetStartupPlan, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };

@@ -49,11 +49,15 @@ before(async () => {
   // All Settings' search view lists every row, categories and rows in key order (Settings.plugin.js catalog()).
   for (const [, structId] of [...CacheDefinitions.getEnumValues(422)].sort(([a], [b]) => a - b)) {
     const category = CacheDefinitions.getStructParams(Number(structId));
-    for (const [, s] of [...CacheDefinitions.getEnumValues(Number(category.get(745)))].sort(([a], [b]) => a - b)) {
+    const enumId = Number(category.get(745));
+    for (const [, s] of [...CacheDefinitions.getEnumValues(enumId)].sort(([a], [b]) => a - b)) {
       const params = CacheDefinitions.getStructParams(Number(s));
       settingRows.push(Number(params.get(1077)));
       settingStructs.set(Number(params.get(1077)), params);
     }
+    // The browser's Chat category also lists the dialogue-display row (setting 303, struct 4452) when the cache lacks it
+    // (Settings.plugin.js settingsEnumEntries); it comes after the category's own rows and shifts every later slot.
+    if (enumId === 1561 && !settingRows.includes(303)) settingRows.push(303);
   }
 });
 

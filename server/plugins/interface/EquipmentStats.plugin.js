@@ -237,7 +237,8 @@ function update(player) {
 
 /**
  * Mid-teleport, mid-obstacle, held by a loc's delay (a ladder climb), mid forced move (a ditch
- * jump) or dying: live drops the click (rsprox 228/02229 t236-238, 227/1000370 t25076).
+ * jump) or dying: live drops the click. Recorded only in Leagues V (rsprox 228/02229 t236-238,
+ * 227/1000370 t25076; corroboration only).
  */
 function inDelayedAction(player) {
   const movement = player.getMovementQueue();
@@ -247,8 +248,9 @@ function inDelayedAction(player) {
 
 /**
  * An object or NPC clicked from in reach this tick, so it runs this cycle: live runs it and the
- * screen does not open (rsprox 228/02229 t236, a passageway clicked on the same tick). A route
- * with steps left is cancelled instead (227/1000561 t12352).
+ * screen does not open. A route with steps left is cancelled instead. Both are recorded only in
+ * Leagues V (rsprox 228/02229 t236, a passageway clicked on the same tick; 227/1000561 t12352;
+ * corroboration only). docs/interface-interruption.md.
  */
 function interactionDueNow(player) {
   const movement = player.getMovementQueue();
@@ -261,8 +263,9 @@ function openFromWornItems({ player }) {
   // Ours: "being hit" lasts the combat attacker window (8 ticks after an NPC's hit); live's window
   // after walking out of reach is unrecorded.
   if (pluginApi.getCombatFactory().inLiveCombat(player)) {
-    // Refused with nothing interrupted: the attack keeps its timing (rsprox 227/1000539 t1780-1781,
-    // 227/1000194 t4761, 227/00080 t243-244).
+    // Refused with nothing interrupted: the attack keeps its timing. Normal-world refusals: rsprox 238/01227 t480-482 and
+    // 233/00476 t1240, t1242. The 227 captures (227/1000539 t1780 refused, t1781 swing; 227/1000194 t4761; 227/00080
+    // t243-244) are Leagues V worlds, so they only corroborate.
     player.getPacketSender().sendMessage("You cannot open the equip screen while in combat!");
     return true;
   }

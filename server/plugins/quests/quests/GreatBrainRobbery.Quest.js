@@ -33,32 +33,53 @@
  * Source: OSRS Wiki (https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery
  * and the Transcript page).
  *
+ * The tunnel is the map's own (cache): the statue at 3795,2844 (multiloc 22355, varbit 3401), the stairs
+ * down into the water at 3788,9254, the stairs at the tunnel's far end at 3829,9254,1 (multiloc 22370,
+ * varbit 3385), and the ladder at 3831,9254 up to the library (22164 at 3819,2843). The recorded crossings
+ * of the stairs are loc-teleports.json's.
+ *
  * Gaps:
- * - the cache map has no placements for the quest statue (22352-22354), peephole
- *   (22097), broken/fixed stairs (22368/22369) or the crate hotspot (22457), nor
- *   for the tinderbox crate (29319); the plugin registers the first four at their
- *   wiki tiles on login (bring your own tinderbox, as the crate is not placed),
- *   the crate hotspot only from Rufus's crate parts on (crateObjectIdFor); the
- *   cache's own brain_fenk_crate multiloc there (22489) is hidden at brain_crate 0;
+ * - the statue goes straight from Pull to Climb-down: 22352, the state between, is never shown.
+ *   The library ladder's two ends are inferred from the map, not checked against a recording;
+ * - the plugin registers the peephole (22097) on the map's own (multiloc 22102) on login;
  * - crate building consumes fixed materials (6 parts + 20 nails; false bottom
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
- * - the Barrelchest fight is a normal owner-only spawn in the monastery's nave, not
- *   the Wiki's instance, and the anchor drops where it dies (its attacks are
- *   Barrelchest.GreatBrainRobbery.js); the nave's Sorebones spawns are still there
- *   at stage 18, where the Wiki has only Mi-Gor;
- * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
- *   while varp 980 is 70-130, which this stage map does not use, so a visible
- *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
- * - the cache spawns 1953/1954/1964 (Brother Tranquility at Mos Le'Harmless,
- *   Harmony Island and the mill basement) resolve to null definitions at quest
- *   stages, so a visible 550 is spawned per player beside each;
+ * - the anchor drops where the Barrelchest dies (his attacks are Barrelchest.GreatBrainRobbery.js, the player's own
+ *   copy of the monastery is Monastery.GreatBrainRobbery.js);
  * - the holy symbol (1718) stands in for the wiki's "blessed symbol of Saradomin".
+ *
+ * What the client and the Quest Helper guide read beside varp 980 is StoryVarbits.GreatBrainRobbery.js's, but for the
+ * monastery's door and its fuses (showDoor).
+ *
+ * After the quest Brother Tranquility carries the player between Mos Le'Harmless and
+ * Harmony Island, by Transport or at the end of his talk:
+ * - Transport at Mos Le'Harmless casts the tick after the player arrives, with no talk
+ *   (rsprox 3032 ticks 91-97, revision 231, normal world);
+ * - his talk offers Harmony at Mos Le'Harmless and the way back on Harmony (rsprox 3030
+ *   ticks 5055-5144 and 5199-5297, revision 231, normal world); the cast is a tick after
+ *   the chat closes;
+ * - both cast 714 (delay 10), spotanim 111 and area sound 200, and land five ticks later on
+ *   3785,2826 or 3678,2963. Varbit busy is 1 meanwhile (rsprox 1134 ticks 10307-10312,
+ *   revision 237, a Leagues world; the older recordings have no such varbit);
+ * - with no anchor in the inventory or bank he first hands over a broken one (Transcript:Brother Tranquility
+ *   15255919, rsprox 3030 tick 4859). Ours: a worn one counts, and a full inventory puts it on the floor.
+ * Smith repairs the broken anchor for 230,000 coins (Wiki: Barrelchest anchor 15419327).
+ * - The hand-over line differs from the Wiki in punctuation only: the recording (rsprox 3030 tick 4859, revision 231,
+ *   world 367) has "This washed up on the beach earlier, I thought you could get it fixed by Smithing Smith in
+ *   Mos Le'Harmless." with a comma where the Wiki transcript (and so the generated dialogue data) has a period after
+ *   "earlier". Recorded wording wins (sources.md); the data is generated, so the period stays until it is regenerated.
+ * - Ours: no recording shows Transport on Harmony or before the quest is complete. It skips
+ *   the talk on Harmony too, as at Mos Le'Harmless, and is Talk-to before completion, as he
+ *   then has only the quest's own trips to offer.
  */
 const attachBarrelchestCombat = require("./Barrelchest.GreatBrainRobbery");
+const { defineMonastery, INSTANCES_FROM_X } = require("./Monastery.GreatBrainRobbery");
+const StoryVarbits = require("./StoryVarbits.GreatBrainRobbery");
 
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
+    CountdownTask,
     Equipment,
     GameObject,
     Item,
@@ -66,12 +87,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    ObjectDefinition,
     ObjectManager,
     RegionManager,
     Skill,
+    TaskManager,
+    TeleportHandler,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { talkMaySetOff } = require("../../world/LastClick");
   ObstacleRunner.init(api);
   const doorWalks = new WeakMap();
 
@@ -89,17 +114,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   // identifier exists; confirmed against data/definitions/npc-spawns.json.
   const TRANQUILITY_MOS_NPC_ID = 1953; // Mos Le'Harmless dock
   const TRANQUILITY_HARMONY_NPC_ID = 1954; // Harmony Island windmill
-  const TRANQUILITY_BASEMENT_NPC_ID = 1964; // Harmony Island mill basement
   const FENKENSTRAIN_HARMONY_NPC_ID = 1955; // Harmony Island mill basement
 
   const TRANQUILITY_NPC_IDS = new Set([
     NpcIdentifiers.BROTHER_TRANQUILITY,
     NpcIdentifiers.BROTHER_TRANQUILITY_2,
-    NpcIdentifiers.BROTHER_TRANQUILITY_3,
     TRANQUILITY_MOS_NPC_ID,
     TRANQUILITY_HARMONY_NPC_ID,
-    TRANQUILITY_BASEMENT_NPC_ID,
   ]);
+  /** 552, his own body without a brain in the mill basement, which the cache (1964) shows until the operation. */
+  const TRANQUILITY_BODY_NPC_ID = NpcIdentifiers.BROTHER_TRANQUILITY_3;
   const RUFUS_NPC_IDS = new Set([NpcIdentifiers.RUFUS, RUFUS_CHAT_ID]);
   const FENKENSTRAIN_NPC_IDS = new Set([FENKENSTRAIN_CHAT_ID, FENKENSTRAIN_HARMONY_NPC_ID]);
   const MIGOR_NPC_IDS = new Set([MIGOR_CHAT_ID]);
@@ -144,7 +168,11 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const STAGE_COMPLETE = 20;
 
   const FUSE_ITEM_ID = ItemIdentifiers.FUSE_2; // 10884
+  // The ship's deck shows one keg (brain_deck_gun_powder_barrel); taking it gives another (brain_inv_gun_powder_barrel).
   const KEG_ITEM_ID = ItemIdentifiers.KEG; // 10885
+  const PACK_KEG_ITEM_ID = ItemIdentifiers.KEG_2; // 10898
+  /** A deck keg in the pack works as well: the quest gave that one before, and it can be taken outside the quest. */
+  const KEG_ITEM_IDS = [PACK_KEG_ITEM_ID, KEG_ITEM_ID];
   const PRAYER_BOOK_ITEM_ID = ItemIdentifiers.PRAYER_BOOK_2; // 10890 (Read/Recite-prayer)
   const WOODEN_CAT_ITEM_ID = ItemIdentifiers.WOODEN_CAT; // 10891
   const WOODEN_CAT_NOTED_ITEM_ID = ItemIdentifiers.WOODEN_CAT_2; // 10892
@@ -156,10 +184,24 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const CRATE_PART_ITEM_ID = ItemIdentifiers.CRATE_PART; // 10899
   const SKULL_STAPLE_ITEM_ID = ItemIdentifiers.SKULL_STAPLE; // 10904
   const BARRELCHEST_ANCHOR_ITEM_ID = ItemIdentifiers.BARRELCHEST_ANCHOR; // 10887
+  const BROKEN_ANCHOR_ITEM_ID = ItemIdentifiers.BARRELCHEST_ANCHOR_2; // 10888 brain_broken_anchor
+  const ANY_ANCHOR_ITEM_IDS = [BARRELCHEST_ANCHOR_ITEM_ID, BROKEN_ANCHOR_ITEM_ID,
+    ItemIdentifiers.BARRELCHEST_ANCHOR_BH_, ItemIdentifiers.BARRELCHEST_ANCHOR_BH__2];
+  const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const ANCHOR_REPAIR_COST = 230000;
+  const SMITH_NPC_ID = NpcIdentifiers.SMITH; // 4018
+  /** The "does not have a barrelchest anchor" hand-over on page "Brother Tranquility". */
+  const ANCHOR_HANDOVER_CONDITION_ID = "bu9ECc";
+  const ANCHOR_RECEIVE_ID = "md-l9X";
+  /** Smith's "I have this anchor, can you fix it?" option. */
+  const ANCHOR_REPAIR_CONDITION_ID = "vSjF_-";
+  const ANCHOR_TOO_POOR_CONDITION_ID = "NRjQzR";
+  const ANCHOR_CAN_PAY_CONDITION_ID = "49cfrS";
   const BLESSED_LAMP_ITEM_ID = ItemIdentifiers.BLESSED_LAMP; // 10889
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
-  const TINDERBOX_ITEM_ID = ItemIdentifiers.TINDERBOX; // 590
+  const TINDERBOX_ITEM_IDS = [ItemIdentifiers.TINDERBOX, ItemIdentifiers.TINDERBOX_3]; // 590, and 7156 (fever_tinderbox) from the ship's deck
+  const SHIP_TINDERBOX = { x: 3806, y: 2873, z: 1, respawnTicks: 20 }; // on the crashed ship's deck (rsprox 231/03032); the 20 ticks are ours
   const FISHBOWL_HELMET_ITEM_ID = ItemIdentifiers.FISHBOWL_HELMET; // 7534
   const DIVING_APPARATUS_ITEM_ID = ItemIdentifiers.DIVING_APPARATUS; // 7535
   const MEDALLION_OF_THE_DEEP_ITEM_ID = ItemIdentifiers.MEDALLION_OF_THE_DEEP;
@@ -181,10 +223,13 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const STATUE_OBJECT_ID = ObjectIdentifiers.STATUE_76; // 22353, Pull
   const STATUE_PULLED_OBJECT_ID = ObjectIdentifiers.STATUE_77; // 22354, Climb-down
   const PEEPHOLE_OBJECT_ID = ObjectIdentifiers.PEEPHOLE; // 22097
+  const TUNNEL_LADDER_OBJECT_ID = 22372; // 3831,9254, Climb
+  const LIBRARY_LADDER_OBJECT_ID = 22164; // 3819,2843, Climb-down
   const LOCKER_OBJECT_ID = ObjectIdentifiers.LOCKER_5; // 22298, Open
   const LOCKER_SEARCHED_OBJECT_ID = ObjectIdentifiers.LOCKER_6; // 22299, Search
+  const WEST_STAIRS_OBJECT_ID = 22367; // 3785,9254,1, Climb
   const BROKEN_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_101; // 22368, Repair/Climb
-  const FIXED_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_102; // 22369, Climb
+  const CRATE_MULTILOC_ID = 22489; // brain_fenk_crate, the map's own at 3550,3554,2 (varbit 3390)
   const CRATE_HOTSPOT_OBJECT_ID = ObjectIdentifiers.CRATE_202; // 22457, Build
   const CRATE_BOTTOMLESS_OBJECT_ID = ObjectIdentifiers.CRATE_198; // 22453, Add-bottom
   const CRATE_EMPTY_OBJECT_ID = ObjectIdentifiers.CRATE_199; // 22454, Fill
@@ -194,8 +239,17 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const MONASTERY_ENTRANCE_OBJECT_ID = 22119; // Open; cache transforms on varbit 3393
   const VARBIT_MONASTERY_ENTRANCE = 3393;
   const MONASTERY_ENTRANCE_TILE = new Location(3805, 2844, 0);
+  // brain_barrel_setup: 0 the door, 2 with the keg against it, 3 with the fuse on the keg, 4 crumbling, 5 the hole.
+  const DOOR_WITH_KEG = 2, DOOR_WITH_FUSE = 3, DOOR_CRUMBLING = 4, DOOR_BLOWN = 5;
+  // The fuse in front of the door, two map multilocs: 0 nothing, 1 unlit, 2 burning.
+  const FUSE_OBJECT_IDS = new Set([22491, 22492]); // 3804,2844 and 3803,2844
+  const VARBIT_FUSE_NEAR = 3394, VARBIT_FUSE_FAR = 3395;
+  const FUSE_LIGHT_SOUND = 3471, EXPLOSION_SOUND = 3469; // brain_fuse_light, brain_explosion
+  /** How long each half of the fuse burns. Ours: no recording shows it. */
+  const FUSE_BURN_TICKS = 2;
 
   const CRATE_OBJECT_IDS = new Set([
+    CRATE_MULTILOC_ID,
     CRATE_HOTSPOT_OBJECT_ID,
     CRATE_BOTTOMLESS_OBJECT_ID,
     CRATE_EMPTY_OBJECT_ID,
@@ -203,37 +257,29 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     CRATE_CLOSED_OBJECT_ID,
   ]);
 
-  const STATUE_TILE = new Location(3796, 2845, 0);
   const PEEPHOLE_TILE = new Location(3817, 2844, 0);
-  const BROKEN_STAIRS_TILE = new Location(3785, 9254, 0);
-  const CRATE_TILE = new Location(3550, 3554, 2);
   const BOOKCASE_TILE = new Location(3049, 3483, 0);
   const TUNNEL_TILE = new Location(3786, 9254, 0);
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
+  const TUNNEL_LADDER_TILE = new Location(3830, 9254, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
   const MOS_TILE = new Location(3681, 2963, 0);
+  // Where Brother Tranquility's trips land after the quest (rsprox 3030 and 3032, see the header).
+  const HARMONY_LANDING_TILE = new Location(3785, 2826, 0);
+  const MOS_LANDING_TILE = new Location(3678, 2963, 0);
+  const TRANSPORT_LAND_TICK = 5;
+  // On the real map; the fight is at the same spots of the player's own copy (Monastery.GreatBrainRobbery.js).
   // Mi-Gor waits in the nave, in the aisle between the pews, and the Barrelchest rises behind him
   // ("When you enter the monastery, only Mi-Gor will be there"). The 3x3 boss needs open floor:
   // east of the nave wall it stood on the study's bookcases (3820, 2843-2845) and never moved.
   const MIGOR_TILE = new Location(3813, 2844, 0);
   const BARRELCHEST_TILE = new Location(3814, 2843, 0);
 
-  // From outside the west door, so Mi-Gor stands in the nave before the player steps in.
-  const MONASTERY_ZONE = { minX: 3800, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
-  const HARMONY_BASEMENT_ZONE = { minX: 3776, maxX: 3794, minY: 9218, maxY: 9232, levels: [0] };
+  const MONASTERY_OUTSIDE_TILE = new Location(3804, 2844, 0); // before the west door
 
-  // The cache hides spawn 1955 (Harmony Dr Fenkenstrain) unless varp 980 is 70-130,
-  // which our own stage map does not use, so a visible 1269 is spawned per player.
-  const HARMONY_DOCTOR_TILE = new Location(3785, 9225, 0);
-  // Cache spawns 1953/1954/1964 ("null" definitions with no options at quest stages)
-  // are replaced by a visible 550 per player beside each, like the 1269 doctor.
-  const TRANQUILITY_TILES = {
-    tranquilityMos: new Location(3680, 2963, 0),
-    tranquilityHarmony: new Location(3786, 2824, 0),
-    tranquilityBasement: new Location(3787, 9224, 0),
-  };
-  // brain_multi_monk (varbit 3407): turns the mill zombie monks into cured monks.
-  const BRAIN_MULTI_MONK_VARBIT = 3407;
+  // The world's Dr Fenkenstrain (1955), whom the cache shows while varp 980 is 70-130: from stage 14 on.
+  const HARMONY_DOCTOR_TILE = new Location(3784, 9225, 0);
+  const GRANARY_TILE = new Location(3786, 2824, 0);
 
   const ATTRIBUTE_PREFIX = "quest.great_brain_robbery";
   const PEEPHOLE_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.peephole`;
@@ -243,6 +289,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const DOCTOR_TOLD_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.doctor-told`;
   const DOCTOR_LIST_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.doctor-list`;
   const CATS_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.cats`;
+  /** What stands at the monastery door: DOOR_WITH_KEG or DOOR_WITH_FUSE. */
+  const DOOR_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.door`;
+  const GIVEN_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.implements-given`;
+  const IN_MONASTERY_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.in-monastery`;
   const PENDING_LAMP_REWARD_ATTRIBUTE = "great-brain-robbery:pending-lamp-reward";
 
   const CAT_TARGET = 10;
@@ -254,21 +304,38 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const STAIRS_NAILS = 10;
   const STAPLES_REQUIRED = 30;
 
-  const SOREBONES_DROPS = [
-    { id: CRANIAL_CLAMP_ITEM_ID, amount: 1 },
-    { id: BRAIN_TONGS_ITEM_ID, amount: 1 },
-    { id: BELL_JAR_ITEM_ID, amount: 3 },
-    { id: SKULL_STAPLE_ITEM_ID, amount: STAPLES_REQUIRED },
+  /**
+   * What Dr Fenkenstrain asks for, in the order the transcript has him take it. GIVEN_ATTRIBUTE keeps how many of
+   * each he has, `bits` wide from `shift`; `page` ends the name of the talk that hands it over.
+   */
+  const IMPLEMENTS = [
+    { name: "hammer", id: HAMMER_ITEM_ID, amount: 1, shift: 0, bits: 1, page: "hammer" },
+    { name: "staples", id: SKULL_STAPLE_ITEM_ID, amount: STAPLES_REQUIRED, shift: 1, bits: 5, page: "skull-staples" },
+    { name: "clamp", id: CRANIAL_CLAMP_ITEM_ID, amount: 1, shift: 6, bits: 1, page: "cranial-clamp" },
+    { name: "tongs", id: BRAIN_TONGS_ITEM_ID, amount: 1, shift: 7, bits: 1, page: "brain-tongs" },
+    { name: "jars", id: BELL_JAR_ITEM_ID, amount: 3, shift: 8, bits: 2, page: "bell-jar" },
   ];
+  const HAND_IN_PAGE = "retrieving-the-items-for-dr-fenkenstrain-retrieving-the-items-for-dr-fenkenstrain";
+  /** The Sorebones' order. */
+  const SOREBONES_DROPS = ["clamp", "tongs", "jars", "staples"].map((name) => IMPLEMENTS.find((entry) => entry.name === name));
+
+  function given(player, { shift, bits }) {
+    return ((Number(player.getAttribute(GIVEN_ATTRIBUTE)) || 0) >> shift) & ((1 << bits) - 1);
+  }
+
+  /** How many of an implement the doctor still needs. */
+  function wanted(player, implement) {
+    return implement.amount - given(player, implement);
+  }
 
   function nextSorebonesDrop(player) {
-    return SOREBONES_DROPS.find((drop) => player.getInventory().getAmount(drop.id) < drop.amount) ?? null;
+    const missing = SOREBONES_DROPS.find((entry) => player.getInventory().getAmount(entry.id) < wanted(player, entry));
+    return missing ? { id: missing.id, amount: wanted(player, missing) } : null;
   }
 
   const QUEST_CHATHEADS = new Set([
     TRANQUILITY_CHAT_ID,
     NpcIdentifiers.BROTHER_TRANQUILITY_2,
-    NpcIdentifiers.BROTHER_TRANQUILITY_3,
     FENKENSTRAIN_CHAT_ID,
     RUFUS_CHAT_ID,
     MIGOR_CHAT_ID,
@@ -277,10 +344,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   const bookAction = new WeakMap();
   const stairsAction = new WeakMap();
-  const fuseNearDoor = new WeakMap();
+  const lightingFuse = new WeakSet();
+  const burningFuse = new WeakSet();
+  const respawning = new WeakSet();
   const lampPending = new WeakMap();
   const XP_REWARD_INTERFACE_ID = 240;
+  /** Each player's { migor, barrelchest, area } while they fight. */
   const npcsByPlayer = new Map();
+  /** Who pulled the statue since they logged in: until the peephole it closes again at login. */
+  const statuePulled = new WeakSet();
+  const Monastery = defineMonastery(api.core);
 
   let quest;
 
@@ -294,6 +367,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function held(player, itemId, amount = 1) {
     return player.getInventory().getAmount(itemId) >= amount;
+  }
+
+  function heldKeg(player) {
+    return KEG_ITEM_IDS.find((itemId) => held(player, itemId));
   }
 
   function equipped(player, slot, itemId) {
@@ -454,32 +531,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     return new Location(location.getX(), location.getY(), location.getZ());
   }
 
-  function swapObjectAt(player, tile, expectedIds, newId, fallbackFace = 0) {
-    const object = questObjectAt(player, tile, expectedIds);
-    if (!object) return;
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(newId, cloneLocation(object.getLocation()), object.getType?.() ?? 10, object.getFace?.() ?? fallbackFace, null).setOwner(player),
-      true
-    );
-  }
-
-  function removeObjectAt(player, tile, expectedIds) {
-    const object = questObjectAt(player, tile, expectedIds);
-    if (object) ObjectManager.deregister(object, true);
-  }
-
-  function swapObjectInstance(event, newId) {
-    const object = event.object;
-    if (!object) return;
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(newId, cloneLocation(object.getLocation()), object.getType?.() ?? 10, object.getFace?.() ?? 0, null)
-        .setOwner(object.getOwner?.() ?? event.player),
-      true
-    );
-  }
-
   function catCount(player) {
     return Number(player.getAttribute(CATS_ATTRIBUTE)) || 0;
   }
@@ -497,21 +548,27 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   }
 
   function hasAllImplements(player) {
-    return (
-      held(player, CRANIAL_CLAMP_ITEM_ID) &&
-      held(player, BRAIN_TONGS_ITEM_ID) &&
-      held(player, BELL_JAR_ITEM_ID, 3) &&
-      held(player, SKULL_STAPLE_ITEM_ID, STAPLES_REQUIRED) &&
-      held(player, HAMMER_ITEM_ID)
-    );
+    return IMPLEMENTS.every((entry) => wanted(player, entry) <= 0);
   }
 
-  function consumeImplements(player) {
-    player.getInventory().deleteNumber(CRANIAL_CLAMP_ITEM_ID, 1);
-    player.getInventory().deleteNumber(BRAIN_TONGS_ITEM_ID, 1);
-    player.getInventory().deleteNumber(BELL_JAR_ITEM_ID, 3);
-    player.getInventory().deleteNumber(SKULL_STAPLE_ITEM_ID, STAPLES_REQUIRED);
-    player.getInventory().deleteNumber(HAMMER_ITEM_ID, 1);
+  /**
+   * Hands over what the player carries of what the doctor still needs, and returns the lines he takes it with
+   * (Transcript: a talk for each implement, and for "several or all" of the staples and jars).
+   */
+  function handOverImplements(player) {
+    const lines = [];
+    for (const entry of IMPLEMENTS) {
+      const amount = Math.min(player.getInventory().getAmount(entry.id), wanted(player, entry));
+      if (amount <= 0) continue;
+      player.getInventory().deleteNumber(entry.id, amount);
+      player.setAttribute(GIVEN_ATTRIBUTE, (Number(player.getAttribute(GIVEN_ATTRIBUTE)) || 0) + (amount << entry.shift));
+      const talks = loadTranscripts(api)?.[PAGE]?.variants?.[`${HAND_IN_PAGE}-${entry.page}`] ?? [];
+      // The bell jars have two talks: one jar, or more of them.
+      const talk = amount > 1 ? talks.at(-1) : talks[0];
+      lines.push(...(talk?.steps ?? []).filter((step) => step.type !== "jump"));
+    }
+    if (lines.length > 0) sendStory(player);
+    return lines;
   }
 
   function selectCondition(steps, conditionId) {
@@ -519,139 +576,121 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     return step ? [step] : steps;
   }
 
-  /**
-   * The crate transform the saved stage implies; null before Rufus hands over the crate parts and
-   * once the shipment has left. The Wiki has the hotspot built on returning from Rufus ("Return to
-   * Dr Fenkenstrain and build the crate on the crate hotspot"); Ours: no capture shows when the
-   * cache's brain_crate varbit (3390) first makes it visible, so it shows from that step on.
-   */
-  function crateObjectIdFor(player) {
-    const stage = quest?.getStage(player) ?? 0;
-    if (stage < STAGE_RUFUS || stage >= STAGE_DOCTOR_SENT) return null;
-    if (stage >= STAGE_ORDER) return CRATE_CLOSED_OBJECT_ID;
-    if (stage >= STAGE_CATS_FILLED) return CRATE_FILLED_OBJECT_ID;
-    if (stage >= STAGE_BOTTOM_BUILT) return CRATE_EMPTY_OBJECT_ID;
-    if (stage >= STAGE_CRATE_BUILT) return CRATE_BOTTOMLESS_OBJECT_ID;
-    return CRATE_HOTSPOT_OBJECT_ID;
+  /** The crate at the top of the castle's tower, from Rufus's crate parts until it is shipped. */
+  function crateState(stage) {
+    if (stage < STAGE_RUFUS || stage >= STAGE_DOCTOR_SENT) return 0;
+    return stage - STAGE_RUFUS + 1;
   }
 
-  function replaceCrateObject(player, newId) {
-    for (const object of ObjectManager.objectsAt(CRATE_TILE) ?? []) {
-      if (object.getOwner?.() === player && CRATE_OBJECT_IDS.has(object.getId?.())) {
-        ObjectManager.deregister(object, true);
-      }
-    }
-    if (newId !== null) {
-      ObjectManager.register(new GameObject(newId, CRATE_TILE, 10, 0, null).setOwner(player), true);
-    }
+  /** How far the doctor's way out is. Ours: 5, the finished accounts' value, from the shipment on; 1 and 4 are never sent. */
+  function fenkState(stage) {
+    if (stage >= STAGE_DOCTOR_SENT) return 5;
+    if (stage >= STAGE_RUFUS) return 3;
+    return stage >= STAGE_DOCTOR_TOLD ? 2 : 0;
   }
 
-  /**
-   * Restore the quest-only map objects. The crate/bottom/closed transforms are
-   * session objects, so a relog at stage 10-13 must rebuild the right one from the
-   * saved stage or the build/fill/order clicks land on the wrong transform.
-   */
+  /** Sends the side varbits the player's saved progress comes to (StoryVarbits.GreatBrainRobbery.js). */
+  function sendStory(player) {
+    const stage = quest.getStage(player);
+    const state = {
+      steps: stairsFixed(player),
+      // The prayer cannot be recited unread.
+      prayers: flag(player, BOOK_READ_ATTRIBUTE) || stage >= STAGE_WARDED,
+      fenk: fenkState(stage),
+      doorMessage: stage >= STAGE_COMPLETE, // ours: when it is set on the way is unknown
+      crate: crateState(stage),
+      harmlessCrate: stage >= STAGE_DOCTOR_SENT, // ours: from the moment it "vanishes"
+      cats: 0,
+      statue: stage >= STAGE_SPIED || statuePulled.has(player) ? 2 : 0,
+      monks: stage >= STAGE_OPERATION,
+      wallbreaker: Boolean(npcsByPlayer.get(player)?.barrelchest),
+    };
+    if (stage === STAGE_BOTTOM_BUILT) state.cats = Math.min(CAT_TARGET, catCount(player));
+    else if (stage > STAGE_BOTTOM_BUILT && stage < STAGE_DOCTOR_SENT) state.cats = CAT_TARGET;
+    // Finished accounts have none of these: ours, they go with the operation.
+    for (const entry of IMPLEMENTS) state[entry.name] = stage >= STAGE_OPERATION ? 0 : given(player, entry);
+    StoryVarbits.send(player, state);
+  }
+
+  /** The quest-only map object: the peephole. */
   function ensureQuestObjects(player) {
-    const stage = player && quest ? quest.getStage(player) : 0;
-    const pulled = stage >= STAGE_SPIED;
-    const statueIds = new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID]);
-    const statue = questObjectAt(player, STATUE_TILE, statueIds);
-    const wantedStatue = pulled ? STATUE_PULLED_OBJECT_ID : STATUE_OBJECT_ID;
-    if (statue && statue.getId() !== wantedStatue) {
-      swapObjectAt(player, STATUE_TILE, new Set([statue.getId()]), wantedStatue);
-    } else if (!statue) {
-      ObjectManager.register(new GameObject(wantedStatue, STATUE_TILE, 10, 0, null).setOwner(player), true);
-    }
     if (!questObjectAt(player, PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID]))) {
       ObjectManager.register(new GameObject(PEEPHOLE_OBJECT_ID, PEEPHOLE_TILE, 10, 0, null).setOwner(player), true);
     }
-    const fixed = player ? flag(player, STAIRS_FIXED_ATTRIBUTE) : false;
-    const stairsIds = new Set([BROKEN_STAIRS_OBJECT_ID, FIXED_STAIRS_OBJECT_ID]);
-    const stairs = questObjectAt(player, BROKEN_STAIRS_TILE, stairsIds);
-    const wantedStairs = fixed ? FIXED_STAIRS_OBJECT_ID : BROKEN_STAIRS_OBJECT_ID;
-    if (stairs && stairs.getId() !== wantedStairs) {
-      swapObjectAt(player, BROKEN_STAIRS_TILE, new Set([stairs.getId()]), wantedStairs);
-    } else if (!stairs) {
-      ObjectManager.register(new GameObject(wantedStairs, BROKEN_STAIRS_TILE, 10, 0, null).setOwner(player), true);
-    }
-    ensureCrate(player);
   }
 
-  /** The player's crate at the top of the castle's tower, as their stage has it (crateObjectIdFor). */
-  function ensureCrate(player) {
-    if (!player || !quest) return;
-    const wanted = crateObjectIdFor(player);
-    const crate = questObjectAt(player, CRATE_TILE, CRATE_OBJECT_IDS);
-    if ((crate?.getId() ?? null) !== wanted) replaceCrateObject(player, wanted);
+  function stairsFixed(player) {
+    return flag(player, STAIRS_FIXED_ATTRIBUTE) || quest.isComplete(player);
   }
 
-  function ensureMiGor(player) {
-    if (!quest || quest.getStage(player) !== STAGE_BOSS) return;
-    const entry = npcsByPlayer.get(player) ?? {};
-    if (!entry.migor && !entry.barrelchest) {
-      entry.migor = api.spawnNpc({
-        id: MIGOR_CHAT_ID,
-        x: MIGOR_TILE.getX(),
-        y: MIGOR_TILE.getY(),
-        z: MIGOR_TILE.getZ(),
+  function monasteryOf(player) {
+    const area = player.getPrivateArea?.();
+    return area instanceof Monastery ? area : null;
+  }
+
+  /** Where a tile of the player's scene is on the real map: the monastery's copy is far away from it. */
+  function mapTile(player, location) {
+    const area = monasteryOf(player);
+    return area ? area.toMap(location) : location;
+  }
+
+  /** Mi-Gor or the Barrelchest for the player, at a tile of the real map or its spot in the player's copy. */
+  function spawnFoe(player, id, mapLocation) {
+    const area = monasteryOf(player);
+    const tile = area ? area.fromMap(mapLocation) : mapLocation;
+    const npc = api.spawnNpc({ id, x: tile.getX(), y: tile.getY(), z: tile.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
+    if (area && npc) area.enter(npc);
+    return npc;
+  }
+
+  /** Through the blown door at stage 18: the player's own monastery, with only Mi-Gor in it or the fight they left. */
+  function enterMonastery(player) {
+    const at = player.getLocation();
+    let entry = npcsByPlayer.get(player);
+    if (!entry?.area) {
+      entry = {};
+      npcsByPlayer.set(player, entry);
+      entry.area = new Monastery({
         owner: player,
-        ownerOnly: true,
-        wanderRadius: 0,
+        fighting: () => Boolean(entry.barrelchest),
+        left: () => player.setAttribute(IN_MONASTERY_ATTRIBUTE, false),
+        closed: () => {
+          if (npcsByPlayer.get(player) === entry) npcsByPlayer.delete(player);
+        },
       });
     }
-    npcsByPlayer.set(player, entry);
+    player.setAttribute(IN_MONASTERY_ATTRIBUTE, true);
+    player.moveTo(entry.area.fromMap(at));
+    entry.area.enter(player);
+    if (!entry.migor && !entry.barrelchest) entry.migor = spawnFoe(player, MIGOR_CHAT_ID, MIGOR_TILE);
   }
 
-  function ensureHarmonyDoctor(player) {
-    if (!quest || quest.getStage(player) < STAGE_LIST) return;
-    const entry = npcsByPlayer.get(player) ?? {};
-    if (!entry.doctor) {
-      entry.doctor = api.spawnNpc({
-        id: FENKENSTRAIN_CHAT_ID,
-        x: HARMONY_DOCTOR_TILE.getX(),
-        y: HARMONY_DOCTOR_TILE.getY(),
-        z: HARMONY_DOCTOR_TILE.getZ(),
-        owner: player,
-        ownerOnly: true,
-        wanderRadius: 0,
-      });
-    }
-    npcsByPlayer.set(player, entry);
+  /** Out of the copy, to `location` on the real map. */
+  function leaveMonastery(player, location, logout = false) {
+    const area = monasteryOf(player);
+    if (!area) return;
+    area.leave(player, logout);
+    player.moveTo(cloneLocation(location));
   }
 
-  /** Visible 550 copies beside the null cache spawns 1953/1954/1964, per player. */
-  function ensureTranquility(player) {
-    if (!quest) return;
-    const entry = npcsByPlayer.get(player) ?? {};
-    for (const [key, tile] of Object.entries(TRANQUILITY_TILES)) {
-      if (entry[key]) continue;
-      entry[key] = api.spawnNpc({
-        id: TRANQUILITY_CHAT_ID,
-        x: tile.getX(),
-        y: tile.getY(),
-        z: tile.getZ(),
-        owner: player,
-        ownerOnly: true,
-        wanderRadius: 0,
-      });
-    }
-    npcsByPlayer.set(player, entry);
+  /** Ours, as other instances have it: what a death in the copy leaves is before its door. */
+  function graveOutsideMonastery(event) {
+    if (!event.player || !monasteryOf(event.player)) return;
+    event.tile = { x: MONASTERY_OUTSIDE_TILE.getX(), y: MONASTERY_OUTSIDE_TILE.getY(), z: 0 };
+  }
+
+  /** A save made in the copy (the world went down) comes back before its door. */
+  function restoreFromMonastery(player) {
+    if (player.getAttribute(IN_MONASTERY_ATTRIBUTE) !== true) return;
+    player.setAttribute(IN_MONASTERY_ATTRIBUTE, false);
+    if (player.getLocation().getX() >= INSTANCES_FROM_X) player.moveTo(cloneLocation(MONASTERY_OUTSIDE_TILE));
   }
 
   function spawnBarrelchest(player) {
     const entry = npcsByPlayer.get(player) ?? {};
-    if (!entry.barrelchest) {
-      entry.barrelchest = api.spawnNpc({
-        id: BARRELCHEST_NPC_ID,
-        x: BARRELCHEST_TILE.getX(),
-        y: BARRELCHEST_TILE.getY(),
-        z: BARRELCHEST_TILE.getZ(),
-        owner: player,
-        ownerOnly: true,
-        wanderRadius: 0,
-      });
-    }
+    if (!entry.barrelchest) entry.barrelchest = spawnFoe(player, BARRELCHEST_NPC_ID, BARRELCHEST_TILE);
     npcsByPlayer.set(player, entry);
+    sendStory(player);
   }
 
   function removeMiGor(player) {
@@ -665,34 +704,74 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function clearNpcs(player) {
     const entry = npcsByPlayer.get(player);
     if (!entry) return;
-    for (const npc of Object.values(entry)) api.removeNpc(npc);
     npcsByPlayer.delete(player);
+    for (const npc of [entry.migor, entry.barrelchest]) if (npc) api.removeNpc(npc);
+    entry.area?.destroy();
   }
 
   // ==========================================================================
   // NPCs
   // ==========================================================================
 
+  function atMosLeHarmless(player) {
+    return nearLocation(player.getLocation(), MOS_TILE, 10);
+  }
+
   /**
    * The post-quest "Yes, please." is a wiki {{tact|above}} jump, which a direct
    * startTranscript cannot resolve; surface it as the action the handler runs.
+   * The Wiki has this talk on Harmony only; at Mos Le'Harmless the last question and the
+   * refusing option are the recorded ones (rsprox 3030 ticks 5055-5144).
    */
-  function resolvePostQuestTransport(steps) {
+  function resolvePostQuestTransport(steps, atMos) {
     return steps.map((step) => {
+      if (atMos && step.text === "Do you want me to take you back to Mos Le'Harmless?") {
+        return { ...step, text: "Would you like me to take you to Harmony?" };
+      }
       if (step.type !== "choice" || !step.options) return step;
       return {
         ...step,
         options: step.options.map((option) => {
           const transport = (option.steps ?? []).find((entry) => entry.id === "F6MVz8");
-          return transport
-            ? { ...option, steps: [{ type: "action", action: "teleport", id: transport.id, text: "The player is teleported back to Mos Le'Harmless." }] }
-            : option;
+          if (!transport) return atMos ? { ...option, text: "Not at the moment, thanks." } : option;
+          return { ...option, steps: [{ type: "action", action: "teleport", id: transport.id, text: "The player is teleported to the other island." }] };
         }),
       };
     });
   }
 
-  function talkToTranquility(player) {
+  let transportTeleport = null;
+
+  function transportType() {
+    if (transportTeleport) return transportTeleport;
+    const { Animation, Graphic, Priority, TeleportType } = api.core;
+    const animation = new Animation(714, 10); // human_castteleport
+    animation.priority = Priority.HIGH;
+    transportTeleport = new TeleportType(TRANSPORT_LAND_TICK, animation, null, Animation.DEFAULT_RESET_ANIMATION,
+      new Graphic(111, 0, 92), null, null, { busy: true, areaSoundRange: 10 });
+    return transportTeleport;
+  }
+
+  /** A tick after the answer the player may have died, logged out or started another teleport. */
+  function canBeCarried(player) {
+    return player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn() && !player.isTeleportingReturn();
+  }
+
+  /** Brother Tranquility's trip to the other island, after the quest. */
+  function carryAcross(player) {
+    const to = atMosLeHarmless(player) ? HARMONY_LANDING_TILE : MOS_LANDING_TILE;
+    TeleportHandler.teleport(player, cloneLocation(to), transportType(), false);
+  }
+
+  /**
+   * His talk for a player at port at stage 1, who went back there with him: on Harmony he only offers the way to port.
+   * Ours: the Wiki has this talk for before the first trip, and no source shows him at this point. Its "Yes." leads to
+   * Harmony, where the quest goes on.
+   */
+  const BACK_AT_PORT = "starting-off-talking-to-brother-tranquility-again-before-being-teleported-to-harmony-island";
+
+  /** `npcId` is the form the player clicked, whose head the chat shows: the healed monk's from the operation on. */
+  function talkToTranquility(player, npcId) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE && flag(player, PENDING_LAMP_REWARD_ATTRIBUTE)) {
       const inventory = player.getInventory();
@@ -710,25 +789,90 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (stage === STAGE_OPERATION) quest.setStage(player, STAGE_BOSS);
       variant = "giving-brother-tranquility-the-good-news";
     } else if (stage >= STAGE_LIST) {
-      variant = "talking-to-brother-tranquility-at-harmony-island";
+      variant = atMosLeHarmless(player)
+        ? "talking-to-brother-tranquility-at-mos-le-harmless"
+        : "talking-to-brother-tranquility-at-harmony-island";
     } else if (stage >= STAGE_DOCTOR_SENT) {
       variant = "talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_DOCTOR_TASK) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer-talking-to-brother-tranquility-again";
     } else if (stage === STAGE_WARDED) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer";
-    } else if (stage === STAGE_GAS) {
+    } else if (stage === STAGE_GAS && !atMosLeHarmless(player)) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility";
     } else if (stage >= STAGE_REPORTED) {
+      // Ours: at stage 5 too, for a player who left Harmony before the prayer. It belongs in the granary, and no source
+      // shows him at port then.
       variant = "reporting-back-to-brother-tranquility-talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_SPIED) {
       variant = "reporting-back-to-brother-tranquility";
     } else if (stage >= STAGE_STARTED) {
-      variant = "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
+      variant = atMosLeHarmless(player)
+        ? BACK_AT_PORT
+        : "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
     } else {
       variant = "starting-off";
     }
-    startTranscript(api, player, TRANQUILITY_CHAT_ID, PAGE, variant, stage >= STAGE_COMPLETE ? resolvePostQuestTransport : undefined);
+    startTranscript(api, player, npcId, PAGE, variant,
+      stage >= STAGE_COMPLETE
+        ? (steps) => handOverAnchor(player, resolvePostQuestTransport(steps, atMosLeHarmless(player)))
+        : undefined);
+  }
+
+  function ownsAnchor(player) {
+    const containers = [player.getInventory(), player.getEquipment(), ...(player.getBanks?.() ?? [])];
+    return ANY_ANCHOR_ITEM_IDS.some((id) => containers.some((c) => (c?.getAmount?.(id) ?? 0) > 0));
+  }
+
+  /**
+   * With no anchor, the Wiki's hand-over takes the place of "Not really..." and his answer to it. The receive step
+   * goes before his line, so the anchor arrives on the tick the line shows (rsprox 3030 tick 4859).
+   */
+  function handOverAnchor(player, steps) {
+    if (ownsAnchor(player)) return steps;
+    const page = loadTranscripts(api)?.["Brother Tranquility"]?.variants?.["standard-dialogue-after-completing-the-great-brain-robbery"];
+    const handover = page?.find((step) => step.id === ANCHOR_HANDOVER_CONDITION_ID)?.steps;
+    if (!handover) return steps;
+    const [line, receive, thanks] = handover;
+    return [...steps.slice(0, 2), receive, line, thanks, ...steps.slice(4)];
+  }
+
+  function handleAnchorReceive(event) {
+    if (event.stepId !== ANCHOR_RECEIVE_ID || !TRANQUILITY_NPC_IDS.has(event.npcId)) return;
+    event.handled = true;
+    if (!ownsAnchor(event.player)) giveReward(event.player, BROKEN_ANCHOR_ITEM_ID);
+  }
+
+  function answerRepairCondition(event) {
+    if (event.npcId !== SMITH_NPC_ID) return null;
+    const { player, stepId } = event;
+    if (stepId === ANCHOR_REPAIR_CONDITION_ID) return held(player, BROKEN_ANCHOR_ITEM_ID);
+    if (stepId === ANCHOR_TOO_POOR_CONDITION_ID) return !held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    if (stepId === ANCHOR_CAN_PAY_CONDITION_ID) return held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    return null;
+  }
+
+  /** Smith's "Yes please." to the 230,000 coins; the anchor's slot takes the repaired one. */
+  function repairAnchor({ player, npcId, option }) {
+    if (npcId !== SMITH_NPC_ID || option !== "Yes please.") return;
+    if (!held(player, BROKEN_ANCHOR_ITEM_ID) || !held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST)) return;
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(BROKEN_ANCHOR_ITEM_ID);
+    inventory.deleteNumber(COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    inventory.setItem(slot, new Item(BARRELCHEST_ANCHOR_ITEM_ID, 1));
+    inventory.refreshItems();
+  }
+
+  /**
+   * His brainless body only babbles, and never moves the quest. The Wiki has one talk for it and the monks beside it
+   * and calls the speaker "Monk" there; ours: the babble comes from the body that was clicked.
+   */
+  function talkToTranquilityBody(player) {
+    const asBody = (step) => (step.type === "line" ? { ...step, speaker: "Brother Tranquility" } : step);
+    startTranscript(api, player, TRANQUILITY_BODY_NPC_ID, PAGE,
+      "starting-off-talking-to-the-monks-inside-the-mill-talking-to-the-monks-or-brother-tranquility-below-the-mill",
+      (steps) => steps.map((step) => (step.type !== "random" ? step
+        : { ...step, options: step.options.map((option) => ({ ...option, steps: option.steps.map(asBody) })) })));
   }
 
   function talkToRufus(player) {
@@ -753,13 +897,17 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "retrieving-the-items-for-dr-fenkenstrain-talking-to-dr-fenkenstrain-again");
       return;
     }
-    if (hasAllImplements(player)) {
-      startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "retrieving-the-items-for-dr-fenkenstrain-retrieving-the-items-for-dr-fenkenstrain-checking-the-requirements");
-      return;
-    }
     if (!flag(player, DOCTOR_LIST_ATTRIBUTE)) {
       setFlag(player, DOCTOR_LIST_ATTRIBUTE);
+      // His list moves the varp on, not our stage (wireValue).
+      player.getPacketSender().sendConfig(VARP_GREAT_BRAIN_ROBBERY, wireValue(stage, player));
       startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "talking-to-dr-fenkenstrain-at-harmony-island");
+      return;
+    }
+    const lines = handOverImplements(player);
+    if (lines.length > 0 || hasAllImplements(player)) {
+      startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, `${HAND_IN_PAGE}-checking-the-requirements`,
+        (steps) => [...lines, ...steps]);
       return;
     }
     startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "talking-to-dr-fenkenstrain-at-harmony-island-talking-to-dr-fenkenstrain-again");
@@ -814,10 +962,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       startTranscript(api, player, MIGOR_CHAT_ID, PAGE, "confronting-mi-gor");
       return;
     }
-    if (action !== "Talk-to") return;
-    if (TRANQUILITY_NPC_IDS.has(npcId)) {
+    if (TRANQUILITY_NPC_IDS.has(npcId) && (action === "Talk-to" || action === "Transport")) {
       event.handled = true;
-      talkToTranquility(player);
+      if (action === "Transport" && quest.isComplete(player)) carryAcross(player);
+      else talkToTranquility(player, npcId);
+      return;
+    }
+    if (action !== "Talk-to") return;
+    if (npcId === TRANQUILITY_BODY_NPC_ID) {
+      event.handled = true;
+      talkToTranquilityBody(player);
       return;
     }
     if (RUFUS_NPC_IDS.has(npcId)) {
@@ -849,6 +1003,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       const entry = player ? npcsByPlayer.get(player) : null;
       if (entry?.barrelchest) delete entry.barrelchest;
       if (!player) return;
+      sendStory(player);
       if (quest.getStage(player) === STAGE_BOSS) {
         quest.setStage(player, STAGE_BOSS_KILLED);
         player.sendMessage("The Barrelchest has dropped its anchor! If you could get it fixed, then it would make a formidable weapon...");
@@ -856,7 +1011,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (event.location) {
         api
           .getItemOnGroundManager()
-          .registerLocation(player, new Item(BARRELCHEST_ANCHOR_ITEM_ID, 1), locationOf(event.location));
+          .registerLocation(player, new Item(BROKEN_ANCHOR_ITEM_ID, 1), locationOf(event.location));
       }
       return;
     }
@@ -879,7 +1034,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     event.handled = true;
     const player = event.player;
     if (!quest.isStarted(player) || quest.isComplete(player)) return;
-    swapObjectAt(player, STATUE_TILE, new Set([STATUE_OBJECT_ID]), STATUE_PULLED_OBJECT_ID);
+    statuePulled.add(player);
+    sendStory(player);
     startTranscript(
       api,
       player,
@@ -938,38 +1094,52 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
-  function climbFixedStairs(event) {
-    event.handled = true;
-    const player = event.player;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return;
-    teleport(player, SECRET_ROOM_TILE);
+  /** The Wiki's item spawns, which ground-items.json is imported from, do not list it. */
+  function placeShipTinderbox() {
+    const { GroundItemState, Item, ItemOnGround, ItemOnGroundManager, Location } = api.core;
+    ItemOnGroundManager.register(new ItemOnGround(GroundItemState.SEEN_BY_EVERYONE, undefined, new Location(SHIP_TINDERBOX.x, SHIP_TINDERBOX.y, SHIP_TINDERBOX.z),
+      new Item(ItemIdentifiers.TINDERBOX_3), false, SHIP_TINDERBOX.respawnTicks, null, true));
   }
 
   /**
-   * The cache names 22368/22369 "Stairs", so Ladders' named hook claims the click
-   * before the generic object hook. Claim the quest flow through ladders:climb
-   * (the request carries the object, not its definition).
+   * The map's multiloc reaches Ladders' named hook or the recorded stairs (LocTeleports) with its own
+   * id, so broken stairs are claimed through ladders:climb as well. Fixed stairs go on to the recorded
+   * crossing.
    */
   function claimStairsClimb(request) {
-    if (request.objectId === BROKEN_STAIRS_OBJECT_ID) {
-      handleBrokenStairs(request, objectAction(request));
+    const { object, player } = request;
+    if (climbLibraryLadder(request)) return;
+    const definition = object && ObjectDefinition.forPlayer(object.getId(), player);
+    // The water is the plane above the dry tunnel, so "up" from it is plane 0, on the same tile. The east stairs
+    // do that in rsprox 3032 (tick 7152); these, the west ones, have no recording.
+    if (definition?.id === WEST_STAIRS_OBJECT_ID && player.getLocation().getZ() === 1) {
+      request.handled = true;
+      api.emitCustomEvent("ladders:climbUp", { player, object, destination: cloneLocation(TUNNEL_TILE) });
       return;
     }
-    if (request.objectId === FIXED_STAIRS_OBJECT_ID && objectAction(request) === "Climb") {
-      climbFixedStairs(request);
-    }
+    if (definition?.id !== BROKEN_STAIRS_OBJECT_ID) return;
+    handleBrokenStairs(request, objectAction({ definition, clickType: request.clickType }));
   }
 
-  function openLocker(event) {
+  /** The ladder between the tunnel's dry end and the library. */
+  function climbLibraryLadder(event) {
+    const up = event.objectId === TUNNEL_LADDER_OBJECT_ID;
+    if (!up && event.objectId !== LIBRARY_LADDER_OBJECT_ID) return false;
     event.handled = true;
-    swapObjectInstance(event, LOCKER_SEARCHED_OBJECT_ID);
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: event.player,
+      object: event.object,
+      destination: cloneLocation(up ? SECRET_ROOM_TILE : TUNNEL_LADDER_TILE),
+      // The library is in the monastery, so this way in leads to the fight as the west door does.
+      onArrival: () => { if (up && quest.getStage(event.player) === STAGE_BOSS) enterMonastery(event.player); },
+    });
+    return true;
   }
 
-  function closeLocker(event) {
-    event.handled = true;
-    swapObjectInstance(event, LOCKER_OBJECT_ID);
-  }
-
+  /**
+   * The ship's locker is one object for every player: Open and Close are loc-swaps.json rows (rsprox
+   * 3032 ticks 6082-6386), so it shuts by itself for the next player. Only its Search is the quest's.
+   */
   function searchLocker(event) {
     event.handled = true;
     const player = event.player;
@@ -1034,7 +1204,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       player.getInventory().deleteNumber(CRATE_PART_ITEM_ID, CRATE_PART_COUNT);
       deleteNails(player, CRATE_NAILS);
       player.setAttribute(CATS_ATTRIBUTE, 0);
-      swapObjectAt(player, CRATE_TILE, new Set([CRATE_HOTSPOT_OBJECT_ID]), CRATE_BOTTOMLESS_OBJECT_ID);
       if (quest.getStage(player) < STAGE_CRATE_BUILT) quest.setStage(player, STAGE_CRATE_BUILT);
     }
     startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "building-the-crate", (steps) => {
@@ -1052,8 +1221,32 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "building-the-crate-building-the-false-bottom");
   }
 
+  /**
+   * Cats into the crate: every one held of `itemIds`, up to the ten it takes ("You add a few fake cats to the crate",
+   * and the guide notes varbit 3392 going 0 to 10).
+   */
+  function storeCats(player, itemIds) {
+    const missing = CAT_TARGET - catCount(player);
+    let stored = 0;
+    for (const id of itemIds) {
+      const amount = Math.min(player.getInventory().getAmount(id), missing - stored);
+      if (amount <= 0) continue;
+      player.getInventory().deleteNumber(id, amount);
+      stored += amount;
+    }
+    if (stored === 0 && missing > 0) {
+      player.sendMessage("Nothing interesting happens.");
+      return;
+    }
+    player.setAttribute(CATS_ATTRIBUTE, catCount(player) + stored);
+    sendStory(player);
+    startTranscript(api, player, FENKENSTRAIN_CHAT_ID, PAGE, "building-the-crate-storing-the-mechanical-cats");
+  }
+
   function handleObjectInteraction(event) {
-    const { objectId } = event;
+    // A map multiloc is clicked by its own id and shows the child its varbit picks.
+    const objectId = event.definition?.id ?? event.objectId;
+    if (climbLibraryLadder(event)) return;
     if (objectId === STATUE_OBJECT_ID) {
       if (objectAction(event) === "Pull") pullStatue(event);
       return;
@@ -1070,18 +1263,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       handleBrokenStairs(event, objectAction(event));
       return;
     }
-    if (objectId === FIXED_STAIRS_OBJECT_ID) {
-      if (objectAction(event) === "Climb") climbFixedStairs(event);
-      return;
-    }
-    if (objectId === LOCKER_OBJECT_ID) {
-      if (objectAction(event) === "Open") openLocker(event);
-      return;
-    }
     if (objectId === LOCKER_SEARCHED_OBJECT_ID) {
-      const action = objectAction(event);
-      if (action === "Search") searchLocker(event);
-      else if (action === "Close") closeLocker(event);
+      if (objectAction(event) === "Search") searchLocker(event);
       return;
     }
     if (objectId === EDGEVILLE_BOOKCASE_OBJECT_ID) {
@@ -1094,11 +1277,20 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     }
     if (objectId === CRATE_BOTTOMLESS_OBJECT_ID) {
       if (objectAction(event) === "Add-bottom") buildFalseBottom(event);
+      return;
+    }
+    if (objectId === CRATE_EMPTY_OBJECT_ID) {
+      if (objectAction(event) !== "Fill" || quest.getStage(event.player) !== STAGE_BOTTOM_BUILT) return;
+      event.handled = true;
+      storeCats(event.player, [WOODEN_CAT_ITEM_ID, WOODEN_CAT_NOTED_ITEM_ID]);
     }
   }
 
   function handleItemOnObject(event) {
-    const { player, itemId, objectId } = event;
+    const { player, itemId } = event;
+    // The door and the fuses are known by the map's own id, the crate by the child it shows.
+    const door = event.objectId === MONASTERY_ENTRANCE_OBJECT_ID || FUSE_OBJECT_IDS.has(event.objectId);
+    const objectId = door ? event.objectId : event.definition?.id ?? event.objectId;
     if (
       itemId === SHIPPING_ORDER_ITEM_ID &&
       (objectId === CRATE_FILLED_OBJECT_ID || objectId === CRATE_CLOSED_OBJECT_ID)
@@ -1120,15 +1312,29 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     ) {
       event.handled = true;
       if (quest.getStage(player) !== STAGE_BOTTOM_BUILT) return;
-      player.getInventory().deleteNumber(itemId, 1);
-      player.setAttribute(CATS_ATTRIBUTE, catCount(player) + 1);
-      startTranscript(
-        api,
-        player,
-        FENKENSTRAIN_CHAT_ID,
-        PAGE,
-        "building-the-crate-storing-the-mechanical-cats"
-      );
+      storeCats(player, [itemId]);
+      return;
+    }
+    if (objectId === MONASTERY_ENTRANCE_OBJECT_ID && quest.getStage(player) === STAGE_LIST) {
+      if (KEG_ITEM_IDS.includes(itemId) && doorSetup(player) === 0) {
+        event.handled = true;
+        player.getInventory().deleteNumber(itemId, 1);
+        setDoor(player, DOOR_WITH_KEG);
+      } else if (itemId === FUSE_ITEM_ID && doorSetup(player) !== DOOR_WITH_FUSE) {
+        event.handled = true;
+        if (doorSetup(player) === 0) {
+          useFuse(player);
+          return;
+        }
+        player.getInventory().deleteNumber(FUSE_ITEM_ID, 1);
+        setDoor(player, DOOR_WITH_FUSE);
+      }
+      return;
+    }
+    if (FUSE_OBJECT_IDS.has(objectId) && TINDERBOX_ITEM_IDS.includes(itemId)) {
+      if (quest.getStage(player) !== STAGE_LIST || doorSetup(player) !== DOOR_WITH_FUSE) return;
+      event.handled = true;
+      if (!burningFuse.has(player)) useFuse(player, true);
       return;
     }
     if (CRATE_OBJECT_IDS.has(objectId)) {
@@ -1138,13 +1344,93 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     }
   }
 
+  function doorSetup(player) {
+    return Number(player.getAttribute(DOOR_ATTRIBUTE)) || 0;
+  }
+
+  function setDoor(player, setup) {
+    player.setAttribute(DOOR_ATTRIBUTE, setup);
+    showDoor(player);
+  }
+
+  /** The door and the fuse before it, as the player left them. */
+  function showDoor(player) {
+    const blown = quest.getStage(player) >= STAGE_DOOR_BLOWN;
+    const setup = blown ? DOOR_BLOWN : quest.getStage(player) === STAGE_LIST ? doorSetup(player) : 0;
+    const fuse = setup === DOOR_WITH_FUSE ? 1 : 0;
+    player.getPacketSender().sendVarbit(VARBIT_MONASTERY_ENTRANCE, setup)
+      .sendVarbit(VARBIT_FUSE_NEAR, fuse).sendVarbit(VARBIT_FUSE_FAR, fuse);
+  }
+
+  /** The far half of the fuse burns, then the near one, then the door goes. A player who leaves the game first can light it again. */
+  function burnFuse(player) {
+    if (burningFuse.has(player) || quest.getStage(player) !== STAGE_LIST || doorSetup(player) !== DOOR_WITH_FUSE) return;
+    burningFuse.add(player);
+    const sender = player.getPacketSender();
+    const steps = [
+      [FUSE_BURN_TICKS, () => sender.sendVarbit(VARBIT_FUSE_FAR, 0).sendVarbit(VARBIT_FUSE_NEAR, 2)],
+      [FUSE_BURN_TICKS, () => sender.sendVarbit(VARBIT_FUSE_NEAR, 0).sendVarbit(VARBIT_MONASTERY_ENTRANCE, DOOR_CRUMBLING)
+        .sendSound(EXPLOSION_SOUND, 0, 0)],
+      [1, () => {
+        burningFuse.delete(player);
+        player.setAttribute(DOOR_ATTRIBUTE, 0);
+        if (quest.getStage(player) === STAGE_LIST) quest.setStage(player, STAGE_DOOR_BLOWN);
+        showDoor(player);
+        player.sendMessage("The temple door explodes, leaving a sizeable hole.");
+      }],
+    ];
+    const next = () => {
+      const [ticks, action] = steps.shift();
+      // Its own key: a move or a new action must not stop the fuse.
+      TaskManager.submit(new CountdownTask({}, ticks, () => {
+        if (player.isRegistered?.() === false) return;
+        action();
+        if (steps.length) next();
+      }));
+    };
+    sender.sendVarbit(VARBIT_FUSE_FAR, 2).sendSound(FUSE_LIGHT_SOUND, 0, 0);
+    next();
+  }
+
+  /** Harmony Island with its ship, and the cellars and tunnel under it; the player's own monastery is there too. */
+  function onHarmony(player, tile) {
+    const area = npcsByPlayer.get(player)?.area;
+    const location = area?.holds(tile) ? area.toMap(tile) : tile;
+    const x = location.getX(), y = location.getY();
+    return x >= 3771 && x <= 3840 && ((y >= 2813 && y <= 2881) || (y >= 9213 && y <= 9281));
+  }
+
+  /**
+   * Wiki transcript, "Teleporting away": the gunpowder and the fuse stay on the island. Ours: a death there takes both
+   * as well, without the line, as its respawn is no teleport.
+   */
+  function leaveExplosives(player, target) {
+    if (!player.isPlayer?.() || player.getHitpoints() <= 0 || !onHarmony(player, player.getLocation()) || onHarmony(player, target)) return;
+    const keg = held(player, PACK_KEG_ITEM_ID);
+    if (!keg && !held(player, FUSE_ITEM_ID)) return;
+    removeExplosives(player);
+    if (respawning.has(player)) return;
+    player.sendMessage(`For the sake of safety, you have to leave the ${keg ? "gunpowder" : "fuse"} behind when you teleport.`);
+  }
+
+  function removeExplosives(player) {
+    for (const itemId of [PACK_KEG_ITEM_ID, FUSE_ITEM_ID]) {
+      const amount = player.getInventory().getAmount(itemId);
+      if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
+    }
+  }
+
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
-    if (!ids.includes(FUSE_ITEM_ID) || !ids.includes(KEG_ITEM_ID)) return;
+    if (!ids.includes(FUSE_ITEM_ID) || !KEG_ITEM_IDS.some((itemId) => ids.includes(itemId))) return;
     event.handled = true;
-    const player = event.player;
-    if (quest.getStage(player) < STAGE_LIST || quest.getStage(player) > STAGE_DOOR_BLOWN) return;
-    fuseNearDoor.set(player, nearLocation(player.getLocation(), MONASTERY_ENTRANCE_TILE, 1));
+    if (quest.getStage(event.player) === STAGE_LIST) useFuse(event.player);
+  }
+
+  /** The Wiki's lines for the fuse: with the keg not at the door yet, or lighting it. */
+  function useFuse(player, lighting = false) {
+    if (lighting) lightingFuse.add(player);
+    else lightingFuse.delete(player);
     startTranscript(
       api,
       player,
@@ -1154,12 +1440,20 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
+  /** The kegs on the crashed ship are endless stock for the quest (Wiki, Keg (dummy item)): the spell gets this line. */
+  function refuseKegTelegrab(request) {
+    const { player, groundItem } = request;
+    if (request.allow === false || groundItem?.isStaticSpawn?.() !== true || groundItem.getItem().getId() !== KEG_ITEM_ID) return;
+    request.allow = false;
+    player.sendMessage("The barrel is too unstable to telegrab.");
+  }
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== KEG_ITEM_ID) return;
     if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) return;
     event.handled = true;
-    if (held(player, KEG_ITEM_ID)) {
+    if (heldKeg(player)) {
       player.sendMessage("You already have a barrel of gunpowder. You do not need another.");
       return;
     }
@@ -1199,6 +1493,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     api.emitCustomEvent("prayer-book:read", { player, nearLectern: nearLectern(player) });
     bookAction.set(player, "read");
     setFlag(player, BOOK_READ_ATTRIBUTE);
+    sendStory(player);
     startTranscript(
       api,
       player,
@@ -1297,24 +1592,32 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleDoorToggle(request) {
     if (request.objectId !== MONASTERY_ENTRANCE_OBJECT_ID) return;
-    if (!nearLocation(request.location, MONASTERY_ENTRANCE_TILE, 1)) return;
     const player = request.player;
-    if (!player || !quest.isStarted(player)) return;
+    if (!player || !nearLocation(mapTile(player, locationOf(request.location)), MONASTERY_ENTRANCE_TILE, 1)) return;
+    if (!quest.isStarted(player)) return;
     request.handled = true;
     if (quest.getStage(player) < STAGE_DOOR_BLOWN) {
       player.sendMessage("You cannot go in there now; it would probably give away the monks' plan.");
       return;
     }
-    const at = player.getLocation();
+    const at = mapTile(player, player.getLocation());
     if (at.getY() !== MONASTERY_ENTRANCE_TILE.getY() || at.getZ() !== 0
       || ![3804, 3806].includes(at.getX()) || doorWalks.has(player)
       || ObstacleRunner.isBusy(player) || !player.getMovementQueue().getMobility().canMove()) return;
     // rsprox 3032: a pause facing the unchanged blown door, then two walked tiles, silently.
     const toX = at.getX() === 3804 ? 3806 : 3804;
+    const [dx, dy] = [player.getLocation().getX() - at.getX(), player.getLocation().getY() - at.getY()];
+    const door = [3805 + dx, 2844 + dy];
     const task = ObstacleRunner.run({ player }, [
-      { face: [3805, 2844] }, { wait: 2 },
-      { walk: [[3805, 2844], [toX, 2844]], arrive: true },
-    ], { onFinish: () => doorWalks.delete(player) });
+      { face: door }, { wait: 2 },
+      { walk: [door, [toX + dx, 2844 + dy]], arrive: true },
+    ], { onFinish: (completed) => {
+      doorWalks.delete(player);
+      if (!completed) return;
+      if (monasteryOf(player)) {
+        if (toX === MONASTERY_OUTSIDE_TILE.getX()) leaveMonastery(player, MONASTERY_OUTSIDE_TILE);
+      } else if (toX !== MONASTERY_OUTSIDE_TILE.getX() && quest.getStage(player) === STAGE_BOSS) enterMonastery(player);
+    } });
     doorWalks.set(player, task);
   }
 
@@ -1397,22 +1700,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     ["oqr6vd", (player) => player.getInventory().getFreeSlots() < 1],
     ["zfNp3_", (player) => player.getInventory().getFreeSlots() >= 1],
     ["7Ork37", () => true],
-    ["jaDawz", (player) => held(player, KEG_ITEM_ID)],
+    ["jaDawz", (player) => heldKeg(player) !== undefined],
     ["Ic7we3", (player) => player.getInventory().getFreeSlots() < 1],
     ["NlnahY", (player) => player.getInventory().getFreeSlots() >= 1],
     ["-sgLFX", () => false],
     ["Tuzetx", () => false],
-    ["tX9fK6", (player) => !fuseNearDoor.get(player)],
-    ["CnQmqi", (player) => !held(player, TINDERBOX_ITEM_ID)],
-    ["QgHr_7", (player) => held(player, TINDERBOX_ITEM_ID)],
+    ["tX9fK6", (player) => !lightingFuse.has(player)],
+    ["CnQmqi", (player) => !TINDERBOX_ITEM_IDS.some((id) => held(player, id))],
+    ["QgHr_7", (player) => TINDERBOX_ITEM_IDS.some((id) => held(player, id))],
     ["-6aApd", () => false],
     ["6j_tbb", () => true],
-    ["kKgbe0", (player) => held(player, HAMMER_ITEM_ID)],
-    ["SQWmiM", (player) => held(player, SKULL_STAPLE_ITEM_ID, STAPLES_REQUIRED)],
-    ["qPsu7i", (player) => held(player, CRANIAL_CLAMP_ITEM_ID)],
-    ["9v7JyY", (player) => held(player, BRAIN_TONGS_ITEM_ID)],
-    ["sSVXIU", (player) => held(player, BELL_JAR_ITEM_ID, 1) && !held(player, BELL_JAR_ITEM_ID, 2)],
-    ["DLBFty", (player) => held(player, BELL_JAR_ITEM_ID, 2)],
     ["oVNz0H", (player) => !hasAllImplements(player)],
     ["5XpYrd", (player) => hasAllImplements(player)],
     ["xsj1t-", (player) => quest.getStage(player) >= STAGE_BOSS_KILLED],
@@ -1431,8 +1728,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       (player) => {
         deleteNails(player, STAIRS_NAILS);
         player.getInventory().deleteNumber(PLANK_ITEM_ID, STAIRS_PLANKS);
-        swapObjectAt(player, BROKEN_STAIRS_TILE, new Set([BROKEN_STAIRS_OBJECT_ID]), FIXED_STAIRS_OBJECT_ID);
         setFlag(player, STAIRS_FIXED_ATTRIBUTE);
+        sendStory(player);
       },
     ],
     [
@@ -1458,32 +1755,19 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       (player) => {
         player.getInventory().deleteNumber(PLANK_ITEM_ID, BOTTOM_PLANKS);
         deleteNails(player, BOTTOM_NAILS);
-        swapObjectAt(player, CRATE_TILE, new Set([CRATE_BOTTOMLESS_OBJECT_ID]), CRATE_EMPTY_OBJECT_ID);
         if (quest.getStage(player) < STAGE_BOTTOM_BUILT) quest.setStage(player, STAGE_BOTTOM_BUILT);
       },
     ],
     [
       "1WI7yE",
       (player) => {
-        swapObjectAt(player, CRATE_TILE, new Set([CRATE_EMPTY_OBJECT_ID]), CRATE_FILLED_OBJECT_ID);
         if (quest.getStage(player) < STAGE_CATS_FILLED) quest.setStage(player, STAGE_CATS_FILLED);
-      },
-    ],
-    [
-      "QgHr_7",
-      (player) => {
-        player.getInventory().deleteNumber(FUSE_ITEM_ID, 1);
-        player.getInventory().deleteNumber(KEG_ITEM_ID, 1);
-        player.getPacketSender().sendVarbit(VARBIT_MONASTERY_ENTRANCE, 5);
-        if (quest.getStage(player) < STAGE_DOOR_BLOWN) quest.setStage(player, STAGE_DOOR_BLOWN);
       },
     ],
     [
       "5XpYrd",
       (player) => {
-        consumeImplements(player);
         if (quest.getStage(player) < STAGE_OPERATION) quest.setStage(player, STAGE_OPERATION);
-        player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
       },
     ],
   ]);
@@ -1505,42 +1789,58 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (quest.getStage(event.player) === 0) quest.setStage(event.player, STAGE_STARTED);
   }
 
+  /** Moves the quest on, never back: his later talks end in the trips of the earlier ones. */
+  function advance(player, stage) {
+    if (quest.getStage(player) < stage) quest.setStage(player, stage);
+  }
+
   function handleDialogueAction(event) {
     if (!QUEST_CHATHEADS.has(event.npcId)) return;
     const player = event.player;
     switch (event.stepId) {
       case "rsYDSe":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        quest.setStage(player, STAGE_STARTED);
+        advance(player, STAGE_STARTED);
         teleport(player, HARMONY_TILE);
+        // Ours: the first meeting with the zombie monks follows, which this player has had.
+        event.end = event.playing?.variant === BACK_AT_PORT;
         return;
       case "tfWNLf":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         teleport(player, MOS_TILE);
         return;
       case "F6MVz8":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        teleport(player, MOS_TILE);
+        TaskManager.submit(new CountdownTask(player, 1, () => {
+          if (canBeCarried(player)) carryAcross(player);
+        }));
         return;
       case "HRJL7U":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        if (quest.getStage(player) < STAGE_REPORTED) quest.setStage(player, STAGE_REPORTED);
+        advance(player, STAGE_REPORTED);
         teleport(player, MOS_TILE);
         return;
       case "RzcjDw":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        quest.setStage(player, STAGE_GAS);
+        advance(player, STAGE_GAS);
         teleport(player, HARMONY_TILE);
         return;
       case "UoQUsd":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        quest.setStage(player, STAGE_DOCTOR_TASK);
-        teleport(player, MOS_TILE);
+        advance(player, STAGE_DOCTOR_TASK);
+        // His later talks end in this trip too, except at stage 14. With the doctor on Harmony, a player at Mos Le'Harmless needs the way back.
+        teleport(player, quest.getStage(player) >= STAGE_LIST && atMosLeHarmless(player) ? HARMONY_TILE : MOS_TILE);
         return;
       case "JfLzr7":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        quest.setStage(player, STAGE_LIST);
-        ensureHarmonyDoctor(player);
+        advance(player, STAGE_LIST);
         teleport(player, HARMONY_TILE);
         return;
       case "DjDfxn":
@@ -1553,7 +1853,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "I3miMQ":
         event.handled = true;
-        giveItem(player, KEG_ITEM_ID, 1);
+        giveItem(player, PACK_KEG_ITEM_ID, 1);
         return;
       case "7ypfDH":
         event.handled = true;
@@ -1572,12 +1872,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
           giveItem(player, WOLF_WHISTLE_ITEM_ID, 1);
           return;
         }
-        swapObjectAt(player, CRATE_TILE, new Set([CRATE_FILLED_OBJECT_ID]), CRATE_CLOSED_OBJECT_ID);
         if (quest.getStage(player) < STAGE_ORDER) quest.setStage(player, STAGE_ORDER);
         return;
       case "A61QHe":
         player.getInventory().deleteNumber(SHIPPING_ORDER_ITEM_ID, 1);
-        removeObjectAt(player, CRATE_TILE, new Set([CRATE_CLOSED_OBJECT_ID, CRATE_FILLED_OBJECT_ID]));
         if (quest.getStage(player) < STAGE_DOCTOR_SENT) quest.setStage(player, STAGE_DOCTOR_SENT);
         return;
       case "9qzrXT":
@@ -1585,8 +1883,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "LvauA0":
         event.handled = true;
-        player.sendMessage("The temple door explodes, leaving a sizeable hole.");
-        if (quest.getStage(player) < STAGE_DOOR_BLOWN) quest.setStage(player, STAGE_DOOR_BLOWN);
+        burnFuse(player);
         return;
       case "95z_Qu":
         event.handled = true;
@@ -1601,6 +1898,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         event.handled = true;
         player.sendMessage("Mi-Gor teleports away and Barrelchest strikes the player with its anchor.");
         removeMiGor(player);
+        removeExplosives(player); // Wiki, Keg (The Great Brain Robbery): the fight takes both
         spawnBarrelchest(player);
         return;
       case "0ayRsR":
@@ -1633,7 +1931,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "l0AWhd":
         event.handled = true;
-        teleport(player, TRANQUILITY_TILES.tranquilityHarmony);
+        teleport(player, GRANARY_TILE);
         player.sendMessage("The player collapses, and is sent back to the granary.");
         return;
       case "rCFhoj":
@@ -1663,45 +1961,22 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleStageChanged(event) {
     if (event?.key !== "great_brain_robbery" || !event.player) return;
-    ensureCrate(event.player);
-    ensureHarmonyDoctor(event.player);
-    ensureMiGor(event.player);
-    ensureTranquility(event.player);
+    sendStory(event.player);
   }
 
   function handleLogin({ player }) {
+    restoreFromMonastery(player);
     ensureQuestObjects(player);
-    ensureMiGor(player);
-    ensureHarmonyDoctor(player);
-    ensureTranquility(player);
-    if (quest.getStage(player) >= STAGE_OPERATION) {
-      player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
-    }
-    player.getPacketSender().sendVarbit(
-      VARBIT_MONASTERY_ENTRANCE,
-      quest.getStage(player) >= STAGE_DOOR_BLOWN ? 5 : 0
-    );
+    sendStory(player);
+    showDoor(player);
     refreshQuestList(player);
-  }
-
-  function handleZoneEnter(event) {
-    ensureMiGor(event.player);
-    ensureHarmonyDoctor(event.player);
-    ensureTranquility(event.player);
   }
 
   function handleLogout({ player }) {
     stopDoorWalk({ player });
-    const ownedQuestObjects = [
-      [STATUE_TILE, new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID])],
-      [PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID])],
-      [BROKEN_STAIRS_TILE, new Set([BROKEN_STAIRS_OBJECT_ID, FIXED_STAIRS_OBJECT_ID])],
-      [CRATE_TILE, CRATE_OBJECT_IDS],
-    ];
-    for (const [tile, ids] of ownedQuestObjects) {
-      for (const object of ObjectManager.objectsAt(tile) ?? []) {
-        if (object.getOwner?.() === player && ids.has(object.getId?.())) ObjectManager.deregister(object, true);
-      }
+    leaveMonastery(player, MONASTERY_OUTSIDE_TILE, true);
+    for (const object of ObjectManager.objectsAt(PEEPHOLE_TILE) ?? []) {
+      if (object.getOwner?.() === player && object.getId?.() === PEEPHOLE_OBJECT_ID) ObjectManager.deregister(object, true);
     }
     clearNpcs(player);
   }
@@ -1728,7 +2003,12 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     0, 10, 20, 30, 40, 40, 50, 60, 60, 60, 60, 60, 60, 60, 70, 80, 90, 100, 110, 120, 130,
   ];
 
-  function wireValue(stage) {
+  /**
+   * The guide has the doctor talked to on Harmony at 70 and his list handed over by 80: our stage 15 starts with
+   * the trip there, so it is still 70 until he has given it.
+   */
+  function wireValue(stage, player) {
+    if (stage === STAGE_LIST && !flag(player, DOCTOR_LIST_ATTRIBUTE)) return VARP_VALUES[STAGE_DOCTOR_SENT];
     const index = Math.max(0, Math.min(STAGE_COMPLETE, stage | 0));
     return VARP_VALUES[index];
   }
@@ -1831,6 +2111,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.persistAttribute(DOCTOR_TOLD_ATTRIBUTE);
   api.persistAttribute(DOCTOR_LIST_ATTRIBUTE);
   api.persistAttribute(CATS_ATTRIBUTE);
+  api.persistAttribute(DOOR_ATTRIBUTE);
+  api.persistAttribute(GIVEN_ATTRIBUTE, 0);
+  api.persistAttribute(IN_MONASTERY_ATTRIBUTE, false);
   api.persistAttribute(PENDING_LAMP_REWARD_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
@@ -1866,17 +2149,25 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onItemAction("Blessed lamp", { "Pray-over": prayOverLamp });
   api.onCustomEvent("interface:closed", cancelLampChoice);
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseKegTelegrab);
   api.onNpcDialogueCondition(handleDialogueConditionAnswer);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:condition", handleDialogueCondition);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", handleAnchorReceive);
+  api.onNpcDialogueCondition(answerRepairCondition);
+  api.onCustomEvent("npc-dialogue:choice", repairAnchor);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onServerStartup(placeShipTinderbox);
   api.onCustomEvent("ladders:climb", claimStairsClimb);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
-  api.onZoneEnter(MONASTERY_ZONE, handleZoneEnter);
-  api.onZoneEnter(HARMONY_BASEMENT_ZONE, handleZoneEnter);
+  api.onCustomEvent("gravestones:grave-location", graveOutsideMonastery);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(stopDoorWalk);
   api.core.Mobile.onBeforeTeleport(interruptDoorWalk);
+  api.core.Mobile.onBeforeTeleport(leaveExplosives);
+  // A death's respawn, on both its ways out, lies between these two.
+  api.onCustomEvent("player:death-announce", ({ player }) => respawning.add(player));
+  api.onCustomEvent("window-items:return", ({ player }) => respawning.delete(player));
 };

@@ -1,0 +1,41 @@
+{
+  "$comment": "Scenery that hands out one item per click, by cache loc name (docs/free-item-scenery.md). 'empty': one take in how many empties it, the loc it is then for everybody, and the ticks until it is back. 'unless': no item for a player who has one already ('carried': this item in the inventory; 'pickaxe': any pickaxe, worn or in the inventory), who gets 'again'. 'tile': the only placement that holds anything. 'box': its lines come in a dialogue box, not in the chat.",
+  "scenery": [
+    {
+      "loc": "lunar_pirate_apple_barrel_apples", "name": "Barrel", "option": "Take-from", "item": "cooking_apple",
+      "empty": { "loc": "lunar_pirate_apple_barrel_empty", "oneIn": 3, "ticks": 39, "line": "The barrel became empty." },
+      "source": "rsprox.net 3024 (rev 231, world 367) ticks 4435-4477; chance: Mod Ash, Wiki Barrel (cooking apples), oldid=15435266"
+    },
+    {
+      "loc": "lunar_pirate_apple_barrel_brownstuff", "name": "Barrel", "option": "Take-from", "item": "rottenapples",
+      "empty": { "loc": "lunar_pirate_apple_barrel_empty", "oneIn": 3, "ticks": 39, "line": "The barrel became empty." },
+      "source": "the same recording, ticks 4660-4702, and the same Wiki page"
+    },
+    {
+      "loc": "lunar_pirate_small_tar_barrel", "name": "Tar barrel", "option": "Take-from", "item": "swamp_tar",
+      "empty": { "loc": "lunar_pirate_small_tar_barrel_empty", "oneIn": 3, "ticks": 39, "line": "The barrel became empty." },
+      "source": "the same recording, ticks 4134-4175; chance: Mod Ash, Wiki Tar barrel, oldid=15435272"
+    },
+    {
+      "loc": "swan_seaweed_net_full", "name": "Net", "option": "Take-from", "item": "seaweed",
+      "empty": { "loc": "swan_seaweed_net", "oneIn": 1, "ticks": 3 },
+      "source": "Wiki Net, oldid=15323389: seaweed can be collected every 4 ticks"
+    },
+    {
+      "loc": "varlamore_mining_pickaxe_barrel", "name": "Barrel", "option": "Take-pickaxe", "item": "bronze_pickaxe",
+      "unless": "pickaxe", "box": true, "animation": "human_pickuptable",
+      "taken": "You take a pickaxe from the barrel.",
+      "again": "You already have a pickaxe. Best leave these ones here in case someone else needs one.",
+      "full": "You need one free inventory space to take a pickaxe.",
+      "source": "Wiki Barrel (Cam Torum), oldid=15319238; the lines are Camdozaal's barrels', Transcript:Barrel (Ruins of Camdozaal), oldid=14365397"
+    },
+    {
+      "loc": "wild_sack", "name": "Sack", "option": "Search", "item": "knife", "tile": [3093, 3956],
+      "unless": "carried",
+      "taken": "You search the sack and find a knife.",
+      "again": "You search the sack but find nothing.",
+      "full": "You search the sack and find a knife but you don't have room to take it.",
+      "source": "Wiki Sack (Wilderness), oldid=15209290; the lines are ours, after the coops' and the crates' recorded ones"
+    }
+  ]
+}

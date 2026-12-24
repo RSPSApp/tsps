@@ -20,6 +20,8 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { died } = require("../../world/Landing");
+const { buffDamage } = require("../RaidDifficulty");
 
 const ANIM = { CLIMB_DOWN: 827, CLIMB_UP: 828 };
 const TAB = { REFRESH: 2, START: 14 };
@@ -67,8 +69,19 @@ function mayStart(raid, player, confirms) {
   return false;
 }
 
+/** The questions' answers count for the party's leader of the moment, still in that raid. */
+function leads(raid, player) {
+  return Raid.raidOf(player) === raid && raid.party.isLeader(player);
+}
+
+/** The raid begins with everyone in: whoever it is being built for is let in first (a few ticks), and the leader asks again. */
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
+  if (raid.firstIn) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(raid.firstIn)} is still on their way in.`);
+    return;
+  }
+  if (!mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });
@@ -100,7 +113,7 @@ function reloadRaid(event) {
     return true;
   }
   Shared.options(player, "Reload the raid to generate a new layout?",
-    "Yes, reload the raid.", () => raid.reload(player),
+    "Yes, reload the raid.", () => leads(raid, player) && inside(player) === raid && raid.reload(player),
     "No, keep the existing layout.", () => {});
   return true;
 }
@@ -130,10 +143,15 @@ function enterPassage(event) {
 
 const PASSAGE_TICKS = 2;
 
+/** A raider who leaves the raid or dies during the climb goes where that puts them, not to the raid's next floor. */
 function climb(player, animation, destination) {
+  const raid = Raid.raidOf(player);
+  if (!raid) return;
   const { Animation } = Shared.core();
   player.performAnimation(new Animation(animation));
-  Shared.fadeMove(player, () => player.moveTo(destination));
+  Shared.fadeMove(player, () => {
+    if (Raid.raidOf(player) === raid && !died(player)) player.moveTo(destination);
+  });
 }
 
 /** Down the hole at a floor's end: to the next floor's start, or the Olm's chamber. */
@@ -159,15 +177,44 @@ function climbRope(event) {
 
 // ---------------------------------------------------------------- deaths, damage, rules
 
+/**
+ * Deaths in the raid are safe (Wiki), however the raider leaves: so is one begun or under way between the
+ * raid letting them go and their move out (RaidState's raidDeaths), which gets up outside with everything.
+ */
+function markRaidDeath({ player }) {
+  if (inside(player) || Raid.leaving.has(player)) Raid.raidDeaths.add(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (inside(event.player)) event.shouldDrop = false;
+  const { player } = event;
+  if (inside(player) || Raid.leaving.has(player) || Raid.raidDeaths.has(player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {
-  const raid = inside(event.player);
-  if (!raid) return;
-  event.handled = true;
-  raid.onDeath(event.player);
+  if (takeRespawn(event.player)) event.handled = true;
+}
+
+function takeRespawn(player) {
+  const raid = inside(player);
+  const marked = Raid.raidDeaths.delete(player);
+  if (raid) {
+    raid.onDeath(player);
+    return true;
+  }
+  if (!marked) return false;
+  removeRaidItems(player);
+  player.moveTo(Shared.loc(Shared.OUTSIDE));
+  return true;
+}
+
+/** A death that stopped on an error is still the raid's: the same respawn, and the mark goes with it. */
+function deathFailed(event) {
+  // After the death hooks ran, the raid has had its death: only the mark goes.
+  if (event.hooksRan) {
+    Raid.raidDeaths.delete(event.player);
+    return;
+  }
+  if (takeRespawn(event.player)) event.handled = true;
 }
 
 /** Points: 5 per hitpoint dealt to the raid's NPCs, within what the room has to give. */
@@ -187,18 +234,27 @@ function noTeleporting(event) {
   event.allow = false;
 }
 
+function inLobby(player) {
+  return inside(player)?.stage === Raid.STAGE.WAITING;
+}
+
 function tidyUntilStarted(event) {
-  const raid = inside(event.player);
-  if (!raid || raid.stage !== Raid.STAGE.WAITING) return;
+  if (!inLobby(event.player)) return;
   event.player.sendMessage("You should keep your raiding dungeon tidy until your raid has begun.");
   event.handled = true;
+}
+
+/** "avas-device:drop": nothing may be dropped in the lobby (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (inLobby(request.player)) request.refused = true;
 }
 
 // ---------------------------------------------------------------- logging in
 
 /**
- * Raid-only items can't leave the raid; a logout drops them inside. A save made mid-raid (shutdown, saveall, a
- * requested save) still holds them, so they go here when the party can't be re-found.
+ * Raid-only items can't leave the raid; a logout drops them inside, except in the Olm's chamber. A raider who logged out
+ * there, or a save made mid-raid (shutdown, saveall, a requested save), still holds them, so they go here when the
+ * party can't be re-found.
  */
 function removeRaidItems(player) {
   const { Item } = Shared.core();
@@ -211,19 +267,25 @@ function removeRaidItems(player) {
     });
     if (removed) container.refreshItems();
   }
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: Shared.isRaidItem });
 }
 
 /** Back into the raid if it is still on and they were in it from the start; else outside. */
 function returnOnLogin({ player }) {
+  Raid.raidDeaths.delete(player);
   const raid = Raid.takeRejoin(player.getUsername());
-  if (raid) {
+  // Somewhere else than they left the raid: only what it lent them goes.
+  const away = Shared.api().displacedAttribute(player, Shared.ATTR.INSIDE);
+  if (raid && !away) {
     raid.admit(player);
     return;
   }
-  if (!player.getAttribute(Shared.ATTR.INSIDE)) return;
+  raid?.forget(player.getUsername());
+  if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
   Shared.restoreStats(player);
+  if (away) return;
   player.moveTo(Shared.loc(Shared.OUTSIDE));
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
@@ -262,9 +324,62 @@ function roomNpcRolledHit({ target, hit, damage }) {
   hit.rolledResistance = true;
 }
 
+/** The bosses' forms, from the vanguards (7525) to the guardians' remains (7572). */
+const BOSS_FORMS = Array.from({ length: 7572 - 7525 + 1 }, (_, index) => 7525 + index);
+
+/** A hit rolled at a raid boss its room holds immune (Room.immune). */
+function roomNpcImmune(event) {
+  const room = event.npc.__coxRoom;
+  if (room && !room.raid.destroyed && room.immune(event.npc, event.hit)) event.immune = true;
+}
+
+/** Whether an NPC of a raid takes nothing from a rebound just now (Room.blocksRebounds). */
+function blocksRebounds(npc) {
+  const room = npc?.isNpc?.() ? npc.__coxRoom : null;
+  return Boolean(room) && !room.raid.destroyed && room.blocksRebounds(npc);
+}
+
+/** "combat:damage-apply": a rebound skips the hooks of a rolled hit, so it is made a 0 as it lands. */
+function roomNpcRebound({ target, hit }) {
+  if (hit?.isReflected?.() && hit.getDamage() > 0 && blocksRebounds(target)) hit.setDamage(0);
+}
+
+/** "combat:takes-nothing": a reflection that does nothing pays no XP either (Demonic Pacts' Thorns). */
+function roomNpcTakesNothing(request) {
+  if (blocksRebounds(request.npc)) request.takesNothing = true;
+}
+
+/** Skeletal thralls attack with Ranged, ghostly ones with Magic and zombified ones with melee (Wiki, Thrall). */
+const THRALL_STYLES = new Map([
+  ...[10878, 10879, 10880].map((id) => [id, "MAGIC"]),
+  ...[10881, 10882, 10883].map((id) => [id, "RANGED"]),
+  ...[10884, 10885, 10886].map((id) => [id, "MELEE"]),
+]);
+
+/**
+ * "magic:thrall-attack": a thrall's hit skips the roll too, so it is asked for as the player's hits are (Room.immune).
+ * On an NPC that takes no damage at all (NPC.setTakesNoDamage) it already lands as a 0.
+ */
+function roomNpcThrall(event) {
+  const room = event.target?.__coxRoom;
+  if (!room || room.raid.destroyed || event.target.isTakingNoDamage()) return;
+  const style = Shared.core().CombatType[THRALL_STYLES.get(event.thrall.getId())];
+  const hit = { getAttacker: () => event.player, getCombatType: () => style, isStatusDamage: () => false };
+  if (room.immune(event.target, hit)) event.cancelled = true;
+}
+
+/**
+ * "gameframe:ready": a raider back from a logout pressed Play on the welcome screen, which sends the game window again,
+ * without the points overlay (SideChannels puts the party tab back). Before Play they may be in the raid already.
+ */
+function showPointsAfterPlay({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Shared.ATTR.INSIDE);
+  api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);
   api.onInterfaceActionButton(uid(TAB.START), startRaid);
   api.onObjectInteraction("Steps", { Climb: climbSteps, Reload: reloadRaid });
@@ -273,14 +388,31 @@ module.exports = function registerCoxRaid(api) {
   api.onObjectInteraction("Rope", { "Climb-up": climbRope });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
+  api.onCustomEvent("player:dying", markRaidDeath);
+  api.onCustomEvent("combat:damage-apply", buffRaiderDamage);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    const raid = Raid.raidOf(player);
+    if (raid && !Raid.keepsItemsAtLogout(raid, player)) raid.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+  });
+  // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
+  api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));
+  api.onCustomEvent("player:death-failed", deathFailed);
+  // A mark outlives no session: a logout waits for the death it belongs to.
+  api.onPlayerLogout(({ player }) => Raid.raidDeaths.delete(player));
   api.onPlayerDealtDamage(damagePoints);
   Raid.onRaidArea("canTeleport", noTeleporting);
   api.onItemDropPolicy(tidyUntilStarted);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);
+  api.onCustomEvent("gameframe:ready", showPointsAfterPlay);
   api.onNpcDeath(roomNpcDied);
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);
   api.onCombatHitDamage(roomNpcRolledHit);
+  api.onNpcImmune(BOSS_FORMS, roomNpcImmune);
+  api.onCustomEvent("combat:damage-apply", roomNpcRebound);
+  api.onCustomEvent("combat:takes-nothing", roomNpcTakesNothing);
+  api.onCustomEvent("magic:thrall-attack", roomNpcThrall);
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 
@@ -288,6 +420,13 @@ module.exports.enterPassage = enterPassage;
 module.exports.enterHole = enterHole;
 module.exports.climbRope = climbRope;
 module.exports.startRaid = startRaid;
+module.exports.reloadRaid = reloadRaid;
 module.exports.damagePoints = damagePoints;
 module.exports.returnOnLogin = returnOnLogin;
+/** A league's raids hit harder ("combat:damage-apply" { target, hit }). */
+function buffRaiderDamage({ target, hit }) {
+  const raid = target?.isPlayer?.() ? Raid.raidOf(target.getAsPlayer?.() ?? target) : null;
+  if (raid) buffDamage(hit, raid.difficulty);
+}
+
 module.exports.roomNpcRolledHit = roomNpcRolledHit;

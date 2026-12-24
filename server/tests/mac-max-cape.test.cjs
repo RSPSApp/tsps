@@ -353,6 +353,7 @@ test("Commune and the Ring of life toggle can be answered, and No changes nothin
   await continueToPrompt(commune);
   await answer(commune, YES);
   assert.equal(commune.p.getAttribute(Capes.JUNK_OFF_ATTRIBUTE), true, "Yes stops the gathering");
+  assert.ok(commune.p.getDialogueManager().isActive(), "and the chicken's answer follows (rsprox 3139, tick 9848)");
 });
 
 /** Talk-to through the real transcript up to the question about selling, and no further. */

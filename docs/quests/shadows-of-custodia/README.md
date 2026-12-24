@@ -24,10 +24,11 @@ Newest first.
 - **open** The generated dialogue still has the Wiki's typos, a hand-in ending missing for a wall
   not yet reinforced, and two jumps that resolve to nothing. The dumper has the fix; the plugin
   answers both the old and the fixed dump until it is imported.
-- **open** The strange creatures' bleed (a custodian stalker mechanic, Wiki and capture 4190) is
-  not played.
 - **open** With the wall not reinforced and the longbows asked for, the parents only ask how it is
   going: the Wiki has no line for that case.
+- **fixed** The strange creatures' (`soc_quest_juvenile`, 14706) spore stomp and bleed are now
+  played by `server/plugins/npcs/CustodianStalkers.plugin.js` (live rev-242 recording
+  `55eb951085de40f1bdfe8a34ded7649e@7854-7856`, capture 4190, and Wiki).
 - **fixed** A player already carrying four willow longbows skipped Captain Ariadna's first
   conversation and opened on "I have those bows you asked for!". Her first conversation now plays,
   and its hand-in carries on past the dump's unresolved "below" jump.

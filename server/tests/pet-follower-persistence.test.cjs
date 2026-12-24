@@ -89,3 +89,41 @@ test("actual shutdown hooks followed by the player snapshot preserve a world-reg
   const f = actor(t); f.p.setRegistered(false); assert.equal(core.World.getPlayers().add(f.p), true); f.p.needsPlacement = false; pet(f);
   PM.emitServerShutdown({ timestamp: Date.now() }); const g = restored(t, PlayerSave.fromPlayer(f.p)); assertFollower(g);
 });
+test("pets:summon answers what the player has, also when the drop fails before or after that", t => {
+  const id = core.ItemIdentifiers.PET_CAT_2, other = core.ItemIdentifiers.OLMLET, ground = core.ItemOnGroundManager;
+  const onGround = f => core.World.getItems().filter(entry => entry.getItem().getId() === id && entry.getOwner() === f.p.getUsername()).length;
+  const summon = f => { const request = { player: f.p, itemId: id, summoned: false, following: false, pet: null }; PM.emitCustomEvent("pets:summon", request); return request; };
+  const fault = () => { throw new Error("test fault"); };
+  const logged = t.mock.method(console, "error", () => {});
+  // [where it goes, what fails, after the work or before it, the expected answer]
+  const cases = [
+    ["follower", null, false, true], ["inventory", null, false, true], ["ground", null, false, true],
+    ["follower", () => [core.World.getNpcs(), "add"], false, false],
+    ["follower", f => [f.p, "setAttribute", name => name === "pets:last"], false, true],
+    ["inventory", f => [f.p.getInventory(), "adds"], false, false], ["inventory", f => [f.p.getInventory(), "adds"], true, true],
+    ["ground", () => [ground, "registerNonGlobal"], false, false], ["ground", () => [ground, "registerNonGlobal"], true, true],
+  ];
+  for (const [place, target, late, taken] of cases) {
+    const label = `${place}, ${target ? `a failure ${late ? "after" : "before"}` : "no failure"}`;
+    const f = actor(t);
+    if (place !== "follower") pet(f, other);
+    if (place === "ground") while (f.p.getInventory().getFreeSlots()) f.p.getInventory().add(new core.Item(core.ItemIdentifiers.RAKE), false);
+    const errors = logged.mock.callCount();
+    let mock = null;
+    if (target) {
+      const [object, method, only] = target(f), original = object[method].bind(object);
+      mock = t.mock.method(object, method, (...args) => {
+        if (only && !only(...args)) return original(...args);
+        if (late) original(...args);
+        return fault();
+      });
+    }
+    const request = summon(f);
+    mock?.mock.restore();
+    assert.equal(logged.mock.callCount() - errors, target ? 1 : 0, `${label}: the fault was reached`);
+    const follows = f.p.getAttribute("pets:current")?.getId() === core.CacheDefinitions.getNpcId("growncat_light");
+    assert.equal(request.summoned, taken, label);
+    assert.equal(request.following, follows, label);
+    assert.equal(Number(follows) + f.p.getInventory().getAmount(id) + onGround(f), Number(taken), `${label}: the player has it when the answer says so`);
+  }
+});

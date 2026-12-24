@@ -108,8 +108,7 @@ class SotetsegRoom extends Raid.Room {
       const hitpoints = typeof table === "object"
         ? table[Math.max(1, Math.min(5, this.raid.size))]
         : Math.floor(table * Shared.MODES[this.raid.mode].hitpoints(this.raid.size));
-      this.sotetseg.setMaxHitpoints?.(hitpoints);
-      this.sotetseg.setHitpoints(hitpoints);
+      this.raid.toughen(this.sotetseg, hitpoints);
       this.sotetseg.getMovementQueue().setBlockMovement(true);
     }
     this.maze = null;
@@ -142,7 +141,7 @@ class SotetsegRoom extends Raid.Room {
       this.complete();
       return;
     }
-    if (this.deathCount > 0 && !this.deathNoted) {
+    if (this.anyDeath && !this.deathNoted) {
       this.deathNoted = true;
       this.raid.failTask("A Timely Snack", "Someone died.");
       this.raid.failTask("Harder Mode I", "Someone died.");
@@ -161,9 +160,9 @@ class SotetsegRoom extends Raid.Room {
 
   onComplete() {
     if (this.maze) this.endMaze();
-    if (this.deathCount === 0 && this.snacks >= SNACKS_NEEDED && this.raid.taskLive("A Timely Snack")) this.raid.completeTask("A Timely Snack");
+    if (!this.anyDeath && this.snacks >= SNACKS_NEEDED && this.raid.taskLive("A Timely Snack")) this.raid.completeTask("A Timely Snack");
     if (this.raid.taskLive("Perfect Sotetseg")) this.raid.completeTask("Perfect Sotetseg");
-    if (this.raid.taskLive("Harder Mode I")) this.raid.completeTask("Harder Mode I");
+    if (!this.anyDeath && this.raid.taskLive("Harder Mode I")) this.raid.completeTask("Harder Mode I");
     if (this.sharedWithAll) this.raid.completeTask("Just To Be Safe");
   }
 

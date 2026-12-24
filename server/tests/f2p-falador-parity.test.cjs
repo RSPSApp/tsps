@@ -55,6 +55,7 @@ function setup(module) {
     getAppearance: () => ({ isMale: () => true }), sendMessage(text) { messages.push(text); }, performAnimation(value) { animations.push(value.id); }, performGraphic(value) { graphics.push(value.id); },
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current) }),
   };
+  require("./side-tabs-stand-in.cjs")(player);
   const emit = (name, event) => { api.emitCustomEvent(name, { player, ...event }); };
   const action = (npcId, stepId) => { const e = { player, npcId, stepId }; api.emitCustomEvent('npc-dialogue:action', e); return e; };
   const line = (npcId, text, speaker) => { const e = { player, npcId, text, step: { speaker } }; api.emitCustomEvent('npc-dialogue:line', e); return e; };
@@ -132,8 +133,8 @@ test('Doric starts with the request line and completes only after the native cop
   const box = h.action(N.DORIC, 'n6fQmN'); assert.deepEqual(box.box, { items: [I.COPPER_ORE] }); assert.equal(h.animations.at(-1), 3071);
   assert.equal(h.inventory.get(I.CLAY), 7); assert.equal(h.quest.getStage(h.player), 10);
   h.action(N.DORIC, 'M4gVPX'); assert.equal(h.quest.getStage(h.player), 100); assert.equal(h.inventory.get(I.CLAY), 1);
-  assert.equal(h.inventory.get(I.COINS), 180); assert.deepEqual(h.xp, [[h.core.Skill.MINING, 1300]]); assert.equal(h.quest.completionJingleId, 154);
-  h.action(N.DORIC, 'M4gVPX'); assert.equal(h.inventory.get(I.CLAY), 1); assert.equal(h.inventory.get(I.COINS), 180);
+  assert.equal(h.inventory.get(I.COINS), 400); assert.deepEqual(h.xp, [[h.core.Skill.MINING, 1300]]); assert.equal(h.quest.completionJingleId, 154);
+  h.action(N.DORIC, 'M4gVPX'); assert.equal(h.inventory.get(I.CLAY), 1); assert.equal(h.inventory.get(I.COINS), 400);
 });
 
 test('Doric starts on a full pack and drops the pickaxe owner-only for 200 ticks (rsprox 105413 tick 631)', () => {
@@ -172,7 +173,7 @@ test('Doric scroll is the live one (rsprox 105413 tick 959)', () => {
   const h = setup('DoricsQuest');
   assert.equal(h.quest.scrollItemId, I.STEEL_PICKAXE);
   assert.deepEqual(h.quest.scrollItemPosition, [78, 128]);
-  assert.deepEqual(runtime.rewardLines(h.quest), ['You are awarded:', '1 Quest Point', '1,300 Mining XP', '180 Coins', "Use of Doric's Anvils"]);
+  assert.deepEqual(runtime.rewardLines(h.quest), ['You are awarded:', '1 Quest Point', '1,300 Mining XP', '400 Coins', "Use of Doric's Anvils"]);
 });
 
 test("Smith on Doric's anvil opens the refusal before the quest and his in-progress chat after the start", () => {

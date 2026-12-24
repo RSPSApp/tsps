@@ -585,6 +585,30 @@ test("a viewer is sent a boat in range, its moves, and its removal once out of r
   }
 });
 
+test("a late viewer of a fixed ship is sent its changed locs, each as it is now", () => {
+  const loc = (id, x, y = 4) => ({ id, x, y, level: 1, shape: 10, rotation: 0 });
+  // The template draws 100 and 101; 200 is the ship's own addition, sent to every viewer.
+  const ship = { ...RAFT, locs: [loc(100, 1), loc(101, 2), loc(200, 3)], syncLocs: [loc(200, 3)] };
+  const boat = BoatManager.spawnStatic(-1, ship, AT_SEA);
+  const sentTo = (watcher) => WorldEntitySync.flush(watcher).slice(2)
+    .map((packet) => (packet[0] === 134 ? packet.readUInt16BE(2) : `removed ${packet.readUInt16BE(2) - boat.deckBaseX}`));
+  try {
+    const early = viewer(boat.tileX + 10, boat.tileY);
+    assert.deepEqual(sentTo(early), [200], "the template's own locs are not sent");
+    BoatManager.setDeckLoc(boat, loc(110, 1));
+    BoatManager.setDeckLoc(boat, loc(111, 1));
+    // A floor decoration beside it on the tile.
+    BoatManager.setDeckLoc(boat, { ...loc(112, 1), shape: 22 });
+    BoatManager.removeDeckLoc(boat, loc(101, 2));
+    BoatManager.setDeckLoc(boat, loc(201, 3));
+    // Swapped without being queued for those who see the ship, as a sail cloth's options are.
+    BoatManager.updateDeckLoc(boat, loc(202, 3));
+    assert.deepEqual(sentTo(viewer(boat.tileX + 10, boat.tileY)), [202, 111, 112, "removed 2"]);
+  } finally {
+    BoatManager.dispose(boat);
+  }
+});
+
 test("an owner-only boat, and anyone aboard it, is shown only to its owner", () => {
   const boat = BoatManager.spawn(1, RAFT, AT_SEA);
   try {
@@ -728,6 +752,7 @@ ItemDefinition.forId = (id) => ({
   getName: () => ITEM_NAMES[id] ?? "Coins",
   isStackable: () => STACKABLE.has(id),
   isNoted: () => false,
+  unNote: () => id,
   getExamine: () => `It's a ${ITEM_NAMES[id]}.`,
 });
 
@@ -745,6 +770,7 @@ function sailor(sailing = emptySailingState()) {
   let location = new Location(3069, 2987, 0);
   Object.assign(player, {
     messages,
+    getHitpoints: () => 10,
     getIndex: () => index,
     isPlayer: () => true,
     isNpc: () => false,
@@ -1450,8 +1476,8 @@ test("every port with a shipwright offers Buy-boat, Customise-boat and Recover-b
 
 test("the sailing plugins register their hooks and load the boat and dock data", () => {
   const gangplank = registerPlugin("Gangplank.Sailing").objects;
-  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-friend", "Disembark"]);
-  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-friend", "Disembark"],
+  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-previous", "Board-friend", "Disembark"]);
+  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-previous", "Board-friend", "Disembark"],
     "island mooring points share the gangplank handlers");
   assert.equal(typeof gangplank["Mooring point"].Board, "function");
   assert.equal(gangplank["Mooring point"].Board.name, gangplank.Gangplank.Board.name, "both use the registered board handler");
@@ -1570,6 +1596,38 @@ test("Board refuses on the click with a message box, before any fade", () => {
   assert.equal(player.boxes[0].getDialogues().get(0).getText(), text);
   assert.equal(TaskManager.pendingTasks.shift() ?? null, null, "no fade queued");
   assert.equal(BoatManager.getBoatAboard(player), undefined);
+  clearTasks();
+});
+
+test("Board-previous boards the last boat used without asking, and never another one", () => {
+  clearTasks();
+  const plugin = registerPlugin("Gangplank.Sailing");
+  const pandemonium = content().docks.find((dock) => dock.id === "the_pandemonium");
+  const previous = (player) => plugin.objects.Gangplank["Board-previous"]({ player, location: pandemonium.gangplank });
+  const boxText = (player) => player.boxes.at(-1)?.getDialogues().get(0).getText();
+  const player = sailor();
+  Sailing.giveBoat(player, "raft", pandemonium.id);
+  const skiff = Sailing.giveBoat(player, "skiff", pandemonium.id);
+  player.getSailing().activeBoatSlot = skiff.slot;
+  previous(player);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.equal(Sailing.activeBoat(player), skiff);
+  assert.ok(Sailing.instanceAboard(player), "aboard, with no boat selection in between");
+  assert.equal(player.messages.at(-1), "spam: You board your boat.");
+  Sailing.disembark(player, pandemonium.id);
+  skiff.location = { kind: "docked", dock: "catherby" };
+  previous(player);
+  assert.equal(boxText(player), "You cannot board your boat as it is currently docked at Catherby.");
+  skiff.location = { kind: "sunk" };
+  previous(player);
+  assert.equal(boxText(player), Sailing.LOST_AT_SEA);
+  assert.equal(Sailing.instanceAboard(player), undefined, "the raft moored here isn't boarded instead");
+  const first = sailor();
+  Sailing.giveBoat(first, "raft", pandemonium.id);
+  first.getSailing().activeBoatSlot = null;
+  previous(first);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.ok(Sailing.instanceAboard(first), "with no last boat it boards as Board does");
   clearTasks();
 });
 
@@ -2571,7 +2629,28 @@ test("a stack takes one slot, and a full hold says so", () => {
     h.click(944, 1, 1, h.slotOf(31964), 31964);
     assert.equal(cargo.countIn(h.boat(), 31964), 19, "the raft's 20 slots, one used by the cannonballs");
     assert.equal(h.player.getInventory().getAmount(31964), 7);
-    assert.deepEqual(h.player.messages.slice(-1), ["Your cargo hold is full."]);
+    assert.deepEqual(h.player.messages.slice(-1), ["The cargo hold is full. It has a max capacity of 20."]);
+  } finally {
+    h.done();
+  }
+});
+
+test("withdrawing onto a stack takes only what fits under 2,147,483,647; the rest stays in the hold (#773)", () => {
+  const h = holdHarness();
+  try {
+    const MAX = 2147483647;
+    h.give(2, 1000);
+    h.open();
+    h.click(943, 24, 1); // All
+    h.click(944, 1, 1, h.slotOf(2), 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 1000);
+    h.give(2, MAX - 600);
+    h.click(943, 10, 6, 0, 2); // Withdraw-All
+    assert.equal(h.player.getInventory().getAmount(2), MAX, "the stack fills to the cap");
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "and the 400 that don't fit stay in the hold");
+    h.click(943, 10, 6, 0, 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "a full stack takes none");
+    assert.deepEqual(h.player.messages.slice(-1), ["You don't have enough inventory space."]);
   } finally {
     h.done();
   }
@@ -3313,6 +3392,18 @@ function buildWithMaterials(h, part, row, sailing, construction) {
   return materials;
 }
 
+/** An inventory that only counts items: this harness has no item definitions, so nothing stacks in the real one. */
+function countingInventory(h) {
+  const held = new Map();
+  const inventory = {
+    add: (item) => held.set(item.getId(), (held.get(item.getId()) ?? 0) + item.getAmount()),
+    getAmount: (id) => held.get(id) ?? 0,
+    delete: (id, count) => held.set(id, (held.get(id) ?? 0) - count),
+  };
+  h.player.getInventory = () => inventory;
+  return held;
+}
+
 function shownShipyardBoat(h) {
   return [...Array(1000).keys()].map((i) => BoatManager.getBoat(3000 + i)).find((boat) => boat?.ownerPlayerId === h.player.getIndex());
 }
@@ -3359,6 +3450,106 @@ test("a trim is painted with the cache's paint, and No trim takes it off again",
   assert.deepEqual(h.xp, [], "taking the paint off gives no XP");
 });
 
+test("a sail pattern is dyed at the schematics: ten dye for the coloured cloth, and Plain sail takes it off", () => {
+  const h = shipyardHarness();
+  const [SKIFF_PLAIN, SKIFF_BLACK, SKIFF_YELLOW] = [16289, 16292, 16293]; // the first three on the skiff's list
+  const [BLACK_DYE, YELLOW_DYE] = [4622, 1765];
+  const varbit = () => h.varbits.get(13313); // sailing_boat_1_sail_pattern, which script 9067 reads as the list position
+  const cloth = () => BoatManager.getSpec(shownShipyardBoat(h)).locs.filter((loc) => loc.sailCloth).map((loc) => loc.id);
+  countingInventory(h); // the mast's nails stack in game
+  assert.equal(varbit(), 0);
+  assert.deepEqual(cloth(), [29516], "a new skiff's linen sail");
+
+  h.openSchematics();
+  h.buildRow(SKIFF_BLACK);
+  assert.match(h.player.messages.at(-1), /Sailing level of 41 and a Construction level of 27/);
+  h.levels.set(h.Skill.SAILING, 41);
+  h.levels.set(h.Skill.CONSTRUCTION, 27);
+  h.player.getInventory().add(new Item(BLACK_DYE, 9), false);
+  h.buildRow(SKIFF_BLACK);
+  assert.equal(h.player.messages.at(-1), "You don't have the materials needed to build that.");
+  assert.equal(h.player.getInventory().getAmount(BLACK_DYE), 9, "a refused build uses nothing up");
+  h.player.getInventory().delete(BLACK_DYE, 9);
+
+  assert.deepEqual(buildWithMaterials(h, "sailPattern", SKIFF_BLACK, 41, 27), [[BLACK_DYE, 10]]);
+  assert.equal(h.player.getInventory().getAmount(BLACK_DYE), 0, "the dye is used up (Wiki: Sail patterns)");
+  assert.equal(h.boat().parts.sailPattern, 1);
+  assert.equal(varbit(), 1);
+  assert.deepEqual(cloth(), [29519], "the black cloth, in the plain one's place");
+  assert.deepEqual(h.xp, [["Construction", 10]]);
+  h.openSchematics();
+  h.buildRow(SKIFF_BLACK);
+  assert.equal(h.player.messages.at(-1), "Your boat already has that.");
+
+  // It stays through a sail swap, whatever the new sails are made of, and one pattern replaces another.
+  buildWithMaterials(h, "sails", 8308, 99, 99); // teak mast and canvas sails
+  assert.equal(h.boat().parts.sails, 2, "the sails were swapped");
+  assert.deepEqual([varbit(), cloth()], [1, [29519]]);
+  buildWithMaterials(h, "sailPattern", SKIFF_YELLOW, 41, 27);
+  assert.equal(h.player.getInventory().getAmount(YELLOW_DYE), 0);
+  assert.deepEqual([varbit(), cloth()], [2, [29520]]);
+
+  // Plain sail is free, and gives back the built sails' own cloth.
+  assert.deepEqual(buildWithMaterials(h, "sailPattern", SKIFF_PLAIN, 1, 1), []);
+  assert.deepEqual([varbit(), cloth()], [0, [29517]], "canvas, as the teak mast's sails are");
+  assert.deepEqual(h.xp, [["Construction", 1]], "1 XP (Wiki: Sail patterns)");
+  h.openSchematics();
+  h.buildRow(SKIFF_PLAIN);
+  assert.equal(h.player.messages.at(-1), "Your boat already has that.");
+});
+
+test("every sail pattern on every boat type is built from its own cache row", () => {
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const parts = require("../plugins/skills/sailing/BoatParts.Sailing");
+  // The Wiki's Sail patterns table: each pattern's material and how many.
+  const MATERIALS = {
+    "Plain sail": [], "Black sail": [[4622, 10]], "Yellow sail": [[1765, 10]], "Purple sail": [[1773, 10]], "Green sail": [[1771, 10]],
+    "Blue sail": [[1767, 10]], "Pink sail": [[6955, 10]], "Red sail": [[1763, 10]],
+    "Fremennik sail": [[35029, 1]], "Ghostly sail": [[35031, 1]],
+  };
+  const cloths = new Set();
+  for (const type of ["raft", "skiff", "sloop"]) {
+    const rows = parts.cosmeticOptions(type, "sailPattern");
+    assert.deepEqual(rows.map((row) => CacheDefinitions.getDbRow(row).string(0)), Object.keys(MATERIALS), type);
+    rows.forEach((row, position) => {
+      const boat = { type, parts: { hull: 0, keel: 0, sails: 6, helm: 0 } };
+      const option = parts.optionFor(boat, row);
+      assert.deepEqual(option, { part: "sailPattern", tier: position });
+      const { name, sailing, construction, materials } = parts.requirementsOf("sailPattern", row);
+      assert.deepEqual(materials, MATERIALS[name], `${type}: ${name}`);
+      assert.deepEqual([sailing, construction], position === 0 ? [1, 1] : [41, 27], `${type}: ${name}`);
+      assert.equal(parts.constructionXp(type, "sailPattern", position), position === 0 ? 1 : 10);
+      const built = { ...boat, parts: parts.withOption(boat, option) };
+      const base = boatType(type);
+      const [cloth] = parts.specFor(built, base).locs.filter((loc) => loc.sailCloth);
+      if (position === 0) assert.equal(cloth.id, base.sailCloths.cotton, `${type}: rosewood's plain cotton`);
+      else {
+        // [id, coord, rotation, shape, seq]: the plain cloth's own tile, so only the loc id changes.
+        const [id, coord, rotation, shape] = CacheDefinitions.getDbRow(row).column(12);
+        const plain = base.locs.find((loc) => loc.sailCloth);
+        assert.deepEqual(cloth, { ...plain, id }, `${type}: ${name}`);
+        assert.deepEqual([((coord >> 14) & 0x3fff) - base.templateChunkX * 8, (coord & 0x3fff) - base.templateChunkY * 8, coord >>> 28, rotation, shape],
+          [plain.x, plain.y, plain.level, plain.rotation, plain.shape], `${type}: ${name}`);
+      }
+      // The cloth's clicks are matched by name and option (Helm.Sailing.js).
+      const { name: locName, actions } = CacheDefinitions.getObject(cloth.id);
+      assert.deepEqual([locName, actions.filter(Boolean)], ["Sails", ["Trim", "Set", "Un-set"]], `${type}: ${name}`);
+      cloths.add(cloth.id);
+    });
+  }
+  assert.equal(cloths.size, 30, "a cloth of its own for each pattern and size");
+});
+
+test("each boat slot sends its own sail pattern", () => {
+  const { slotVarbits } = require("../plugins/skills/sailing/BoatVarbits.Sailing");
+  const boat = (slot, sailPattern) => ({ slot, type: "sloop", name: [0, 0, 0], damage: 0, facilities: [], location: { kind: "sunk" },
+    parts: { hull: 0, keel: 0, sails: 0, helm: 0, sailPattern } });
+  assert.deepEqual([0, 1, 2, 3, 4].map((slot) => slotVarbits(slot, boat(slot, slot + 5)).get(13313 + slot)), [5, 6, 7, 8, 9]);
+  assert.equal(slotVarbits(2, boat(2, undefined)).get(13315), 0, "a plain sail");
+  assert.equal(slotVarbits(3, undefined).get(13316), 0, "an empty slot");
+});
+
 test("a flag is flown for its logs and rope, keeping the fabric roll", () => {
   const h = shipyardHarness();
   const SKIFF_SWAMP_CRUISERS_FLAG = 8350;
@@ -3376,13 +3567,7 @@ test("a flag is flown for its logs and rope, keeping the fabric roll", () => {
 test("the eternal brazier is built from the cache's materials and makes the boat icy-seas resistant", () => {
   const h = shipyardHarness();
   const SKIFF_BRAZIER = 8524; // Sailing 78, Construction 72
-  // Its rune nails and salts stack in game; this harness has no item definitions, so count them.
-  const held = new Map();
-  h.player.getInventory = () => ({
-    add: (item) => held.set(item.getId(), (held.get(item.getId()) ?? 0) + item.getAmount()),
-    getAmount: (id) => held.get(id) ?? 0,
-    delete: (id, count) => held.set(id, (held.get(id) ?? 0) - count),
-  });
+  const held = countingInventory(h); // its rune nails and salts stack in game
   const materials = buildWithMaterials(h, "brazier", SKIFF_BRAZIER, 78, 72);
   assert.equal(materials.length, 7, "ironwood planks, rune nails, runite and cupronickel bars, three salts");
   assert.equal(h.boat().parts.brazier, 1);
@@ -3417,9 +3602,9 @@ test("every facility in the cache has its Construction XP", () => {
 });
 
 test("the cosmetic parts are saved with the boat", () => {
-  const state = normalizeSailingState({ boats: [{ slot: 0, type: "sloop", parts: { hull: 3, trim: 10, flag: 2, brazier: 1 } },
-    { slot: 1, type: "skiff", parts: { hull: 1, trim: 3, flag: "x", brazier: 2 } }] });
-  assert.deepEqual(state.boats[0].parts, { hull: 3, keel: 0, sails: 0, helm: 0, trim: 10, flag: 2, brazier: 1 });
+  const state = normalizeSailingState({ boats: [{ slot: 0, type: "sloop", parts: { hull: 3, trim: 10, sailPattern: 9, flag: 2, brazier: 1 } },
+    { slot: 1, type: "skiff", parts: { hull: 1, trim: 3, sailPattern: 0, flag: "x", brazier: 2 } }] });
+  assert.deepEqual(state.boats[0].parts, { hull: 3, keel: 0, sails: 0, helm: 0, trim: 10, sailPattern: 9, flag: 2, brazier: 1 });
   assert.deepEqual(state.boats[1].parts, { hull: 1, keel: 0, sails: 0, helm: 0 });
 });
 
@@ -3435,6 +3620,25 @@ test("the yard's crates hand out a saw and a hammer", () => {
   TaskManager.process();
   assert.equal(h.player.getInventory().getAmount(2347), 1);
   assert.equal(h.statements.length, 2, "an item box each time");
+  clearTasks();
+});
+
+test("the yard's crates give nothing to a player who carries that tool already", () => {
+  const h = shipyardHarness();
+  const inventory = h.player.getInventory();
+  const take = (name) => {
+    h.shipyard.objects[name]["Take-from"]({ player: h.player, location: { x: 2082, y: 2721, z: 0 }, definition: { getName: () => name } });
+    TaskManager.process();
+    return h.statements.at(-1)?.getDialogues().get(0).getText();
+  };
+  // Wiki: Transcript:Crate of saws, Transcript:Crate of hammers.
+  assert.equal(take("Crate of saws"), "You take a saw from the crate.");
+  assert.equal(take("Crate of saws"), "The crate is full of saws, but you leave them as you already have one.");
+  assert.equal(inventory.getAmount(8794), 1);
+  assert.equal(take("Crate of hammers"), "You take a hammer from the crate.", "a saw is no hammer");
+  assert.equal(take("Crate of hammers"), "The crate is full of hammers, but you leave them as you already have one.");
+  assert.equal(inventory.getAmount(2347), 1);
+  assert.deepEqual(h.sounds, [2582, 2582], "only for the two taken");
   clearTasks();
 });
 
@@ -3567,6 +3771,28 @@ test("a boat's facility hotspots, what they allow and their deck locs come from 
   assert.equal(facing("skiff", 2, 8507), 3);
   assert.equal(facing("skiff", 3, 8506), 1);
   assert.equal(facing("skiff", 3, 8498), 1, "a chum station");
+  // Fathom stones and pearls face out although they work on the deck (rsprox: every placement, 34 on
+  // sloops, at the side's own rotation). They can only be used from the side that is then the deck's.
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  const REACHED_FROM_INBOARD = { 1: 1, 3: -1 };
+  for (const name of ["Fathom stone", "Fathom pearl"]) {
+    for (const type of ["skiff", "sloop"]) {
+      const taking = facilities.hotspotsOf(type).filter(({ allowed }) => allowed.includes(facilities.facilityNamed(name)));
+      assert.ok(taking.length > 0);
+      for (const { id, side } of taking) {
+        const boat = { type, facilities: [] };
+        facilities.setFacility(boat, id, facilities.facilityNamed(name));
+        const loc = facilities.hotspotLocs(boat).find(({ hotspot }) => hotspot === id);
+        assert.equal(loc.rotation, side, `${name} on ${type} hotspot ${id}`);
+        const { clipMask } = CacheDefinitions.getObject(loc.id);
+        const reached = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => PathFinder.reachedObject(
+          { getLocation: () => new Location(3222 + dx, 3218 + dy, 0), getSize: () => 1, getPrivateArea: () => null },
+          3222, 3218, 1, 1, loc.rotation, 10, clipMask));
+        assert.deepEqual(reached, [[REACHED_FROM_INBOARD[side], 0]], `${name} on ${type} hotspot ${id}`);
+      }
+    }
+  }
 
   assert.equal(facilities.facilityNamed("Mithril salvaging hook"), 8437);
   assert.deepEqual(facilities.facilityRequirements(8512), {
@@ -3942,14 +4168,13 @@ test("salvaging stops the tick after the inventory fills, and the hook winds in 
     tick();
     assert.equal(h.locAnims.at(-1), 13575, "the hook winds in 2 ticks later");
 
-    // Walking away: the hook winds in 2 ticks later too.
+    // Walking away: 2 ticks after the step, which the salvage sees on the next.
     h.player.getInventory().delete(32847, 1);
     deploy();
     tick(2);
     h.steps.pending = 1;
     tick();
     assert.equal(h.animation(), 65535);
-    tick();
     assert.equal(h.locAnims.at(-1), 13573, "not yet");
     tick();
     assert.equal(h.locAnims.at(-1), 13575);
@@ -4086,7 +4311,7 @@ test("Sailing login leaves schematic unlocks to their earned-state owner", () =>
 test("every port comes from the cache, with its buoy, gangplank, landing and mooring", () => {
   const docks = content().docks;
   const byId = (id) => docks.find((dock) => dock.id === id);
-  assert.equal(docks.length, 61, "every row in table 194");
+  assert.equal(docks.length, 62, "every row in table 194");
   // Port Sarim as captured: buoy (3048, 3186), gangplank (3051, 3193), landing one west of it.
   const sarim = byId("port_sarim");
   assert.deepEqual([sarim.portId, sarim.level, sarim.buoy, sarim.gangplank, sarim.landing],
@@ -4112,6 +4337,14 @@ test("every port comes from the cache, with its buoy, gangplank, landing and moo
   assert.deepEqual(dockAtGangplank(lastLight.gangplank), lastLight);
   // Wyrmscraig's two docks: wide gangplanks with the walkway east and the water west.
   assert.deepEqual(["wyrmscraig", "wyrmscraig_cave"].map((id) => [byId(id).portId, byId(id).landing.x - byId(id).gangplank.x]), [[59, 1], [60, 1]]);
+  // The Graveyard (revision 243, row 17362: dock 61, Sailing 65): buoy loc 63924 and mooring loc
+  // 63925 from the map. No capture: the landing is where the Wiki's map of the paths to the
+  // Prison of Ræun starts (2757,3973); the tile the mooring loc's rotation faces is under it.
+  const graveyard = byId("the_graveyard");
+  assert.deepEqual([graveyard.portId, graveyard.selectionDbrow, graveyard.level, graveyard.mooringPoint,
+    graveyard.buoy, graveyard.gangplank, graveyard.landing],
+    [61, 17362, 65, true, { x: 2748, y: 3969, z: 0 }, { x: 2754, y: 3968, z: 0 }, { x: 2757, y: 3973, z: 0 }]);
+  assert.deepEqual(dockAtGangplank(graveyard.gangplank), graveyard);
 });
 
 test("Dock on a port's buoy docks the boat there; Disembark at any port docks it if it wasn't", () => {

@@ -140,13 +140,28 @@ is not a whole-quest playthrough or a repair of the issue's other five visual re
   4520/4521, ranging (arrow) 142:6 4518/4519, melee (sword) 142:7 4516/4517.
 - **Jossik (3):** the capture adds the injured Jossik (4424) with spawnangle north, facing the water
   (ticks 732, 919, 1500). The cache's spawn direction is south, toward the wall; his spawn now says north.
-- **The dagannoth's arrival (4):** not reproduced. The server sends what the capture shows (jr1-jr4 every 2
-  ticks, a look-at-only camera, the landing as a teleport at tick 930, as live does). The RuneLite gateway's
-  re-add of each form carries the new id. Still open for a RuneLite re-test.
-- **The mother's arrival (6):** she climbs out of the water in front of the camera in her emerge forms
-  `horror_dagganoth_aira`/`airb`/`airc` (980-982, `horror_dagannoth_emerge_a-c`), as the dagannoth does,
-  then lands at 2517,4653 as 983 eight ticks in. Before, she was hidden until she landed, a tick before
-  the camera came back. The capture never saw this part: its player stood at 2528,4649, out of NPC view
-  of the water, though the hint arrow targeted her from tick 1584. Ours: her spawn tile 2506,4642 (where
-  her scene's chittering sounds from) and the 2-tick form steps, taken from the dagannoth's (ticks
-  922-928). The reporter's reference video (5:14-5:18) shows her rising there.
+- **The dagannoth's arrival (4):** it walks ashore. Three more recordings (rsprox captures, rev 243) show
+  that the first one, where it stays on 2509,4637, is only one of its arrivals:
+
+  | Recording | Rises on | Steps east at ticks | Lands (tick 8) |
+  | --- | --- | --- | --- |
+  | local 1002632, ticks 922 and 1403 | 2509,4637 | none (a stray wander step in the second) | 2518,4636 and 2513,4634 |
+  | local 1003149, tick 1514 | 2509,4637 | none | 2514,4638 |
+  | local 1002955, tick 14631 | 2506,4643 | 3, 4, 6 | 2519,4636 |
+  | local 1003193, tick 4063 | 2507,4646 | 3, 4, 6 | 2520,4636 |
+
+  The player stood on 2517,4633 every time. The camera looks at the tile it rises on, then one tile further
+  east every 2 ticks, so a fixed start tile also fixed the camera's angle. The last move, to the player, is a
+  teleport on live too. Its steps ignore collision, as the map blocks the cave's water. Ours: the tile is an
+  even pick of the three; five scenes don't show what decides it.
+- **The mother's arrival (6):** she rises on 2506,4642 as `horror_dagganoth_aira` (980) in front of the
+  camera and walks one tile east with each new form: `airb` (981) at 2 ticks, `airc` (982) at 4, white (983)
+  at 6 (local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647). Local 1003193 (ticks 4200-4208) shows the
+  same forms on a less regular path. She leaves the water 8 ticks in; ours lands her on 2517,4653, as local
+  1002632 tick 1592. Still different:
+  - Live moves the camera a tick before she appears and the camera turns to her; here all three happen on the
+    same tick.
+  - Her landing probably depends on where the player stands. In local 1002632 the player was on 2528,4649. In
+    1002955, 1003149 and 1003193, with the player on 2517,4633, she comes back into view on 2519,4648 and
+    2518,4648 at tick 11 and 2517,4648 at tick 12; from 2517,4653 she couldn't be there by tick 11. Those
+    landings were out of the player's view, so the tile isn't recorded.

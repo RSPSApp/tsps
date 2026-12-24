@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: Brother Kojo gives a watch only to a player who owns none (Wiki, Brother Kojo: \"only if unowned\"), wherever it is: pack, bank, ground, grave or Death's Office; before, banking or dropping the first got another. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

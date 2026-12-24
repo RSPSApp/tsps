@@ -132,13 +132,14 @@ test('native item-on-item applies poison and whip mixes without losing item prov
  await t.test('every authored poison family matches native usable items and existing combat tiers',async()=>{
   const rows=require('../plugins/items/data/weapon-poison.json').families;
   const {CacheDefinitions}=require('../dist/game/cache/CacheDefinitions');
-  assert.equal(rows.length,67);
+  assert.equal(rows.length,69);
   for(const row of rows){
    const names=row.items.map(id=>{
     const d=CacheDefinitions.getItem(id);assert.equal(d.noteTemplate,-1);assert.equal(d.placeholderTemplate,-1);assert.ok([3,13].includes(d.wearPos));
     return d.name.replace(/\s+\(/g,'(');
    });
-   assert.deepEqual(names,[row.name,...['(p)','(p+)','(p++)'].map(s=>row.name+s)]);
+   const [,plain,suffix]=/^(.*?)(?: (\(cr\)))?$/.exec(row.name);
+   assert.deepEqual(names,['','(p)','(p+)','(p++)'].map(s=>plain+s+(suffix??'')));
    for(let tier=1;tier<4;tier++){
     const f=fixture();f.inv.setItem(0,new Item(row.items[0]));f.inv.setItem(1,new Item([187,5937,5940][tier-1]));await f.use(0,1);
     assert.equal(f.inv.getItems()[0].getId(),row.items[tier],row.name);assert.notEqual(CombatPoisonData.getPoisonType(f.inv.getItems()[0]),undefined,row.name);
@@ -230,5 +231,19 @@ test('native item-on-item applies poison and whip mixes without losing item prov
    f.inv.setItem(1,new Item(3188));await f.use(0,1);
    assert.equal(f.inv.getItems()[0].getId(),4151);assert.deepEqual(f.inv.getItems()[0].getMeta(),meta);assert.equal(f.inv.getAmount(mix),0);assert.equal(f.inv.getAmount(3188),1);
   });
+ }
+});
+
+test('the venom damage tick carries the venom splat type, the poison tick the plain green mask',t=>{
+ for(const venom of [false,true]){
+  const p=player(t,venom),effect=new CombatPoisonEffect(p);TaskManager.submit(effect);
+  const hits=[];t.mock.method(p.getCombat().getHitQueue(),'addPendingDamage',values=>hits.push(...values));
+  for(let i=0;i<35;i++)effect.tick();
+  assert.equal(hits.length,1);
+  assert.equal(hits[0].getDamage(),venom?10:6);
+  // The venom tick must not draw the poison splat the green mask maps to (65):
+  // live shows the dark green venom splat - RuneLite HitsplatID.VENOM is 5.
+  assert.equal(hits[0].getSplatType(true),venom?5:null);
+  assert.equal(hits[0].getSplatType(false),venom?5:null);
  }
 });

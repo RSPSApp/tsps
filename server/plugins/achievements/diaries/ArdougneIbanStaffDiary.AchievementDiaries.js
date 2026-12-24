@@ -1,17 +1,33 @@
+const { loadTranscripts } = require("../../quests/QuestRuntime");
+
 const DIARY = "ardougne";
 const TASK = "equip-iban-s-upgraded-staff-or-upgrade-an-iban-s";
 const UPGRADE_ACTION_ID = "ALBm9G";
-const BROKEN_STAFF_UPGRADE_ACTION_ID = "XcNnsJ";
+// The broken staff's 400,000-coin upgrade: the transcript's "Player loses 400,000 coins." step. Its
+// "receive Iban's staff (u)" step that follows is left alone, so the staff is handed over once, here.
+const BROKEN_STAFF_UPGRADE_ACTION_ID = "9Xhdxe";
+// The repair: "You give the mage 200,000 coins and the staff..." starts it, "Player loses 200,000 coins." is the
+// exchange. Its "receive Iban's staff" step is left alone, as above.
+const REPAIR_START_MESSAGE_ID = "OFrnZb";
+const REPAIR_ACTION_ID = "xEl_o_";
+const REPAIR_COST = 200000;
 const UPGRADE_COST = 200000;
 const BROKEN_STAFF_UPGRADE_COST = 400000;
 const QUEST_KEY = "underground_pass";
 const DARK_MAGE_PAGE = "Dark Mage";
 const POST_QUEST_VARIANT = "standard-dialogue-post-quest-dialogue";
+const STAVES_VARIANT = "staves-dialogue";
+// The same question in his talk and in his "Staves" option.
 const NO_STAVES_CONDITION_ID = "Se9Rip";
+const NO_STAVES_CONDITION_IDS = [NO_STAVES_CONDITION_ID, "J-bj3o"];
 const RECHARGE_STAFF_CONDITION_ID = "XQwCyF";
+const RECHARGE_STAFF_CONDITION_IDS = [RECHARGE_STAFF_CONDITION_ID, "Dh1LPx"];
 const UPGRADE_STAFF_CONDITION_ID = "cu2yI4";
+const UPGRADE_STAFF_CONDITION_IDS = [UPGRADE_STAFF_CONDITION_ID, "ZAs-lR"];
 const UPGRADE_COST_CONDITION_ID = "sndc6v";
 const BROKEN_STAFF_CONDITION_ID = "MEuVEB";
+const BROKEN_STAFF_CONDITION_IDS = [BROKEN_STAFF_CONDITION_ID, "IpRH10"];
+const REPAIR_COST_CONDITION_ID = "kK63og";
 const BROKEN_STAFF_UPGRADE_COST_CONDITION_ID = "e094cD";
 
 function isDarkMage(npcId, core) {
@@ -52,14 +68,15 @@ function conditionAnswer({ player, npcId, pages, stepId }, registry) {
     || !hasCompletedUndergroundPass(player, registry)) return null;
 
   const inventory = player.getInventory();
-  if (stepId === NO_STAVES_CONDITION_ID) return !hasIbanStaff(inventory);
-  if (stepId === RECHARGE_STAFF_CONDITION_ID) return hasRechargeableIbanStaff(inventory, registry.core);
-  if (stepId === UPGRADE_STAFF_CONDITION_ID) return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF);
+  if (NO_STAVES_CONDITION_IDS.includes(stepId)) return !hasIbanStaff(inventory);
+  if (RECHARGE_STAFF_CONDITION_IDS.includes(stepId)) return hasRechargeableIbanStaff(inventory, registry.core);
+  if (UPGRADE_STAFF_CONDITION_IDS.includes(stepId)) return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF);
   if (stepId === UPGRADE_COST_CONDITION_ID) {
     return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF)
       && coinPaymentPlan(inventory, registry.core.ItemIdentifiers.COINS, UPGRADE_COST) !== null;
   }
-  if (stepId === BROKEN_STAFF_CONDITION_ID) return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF_2);
+  if (BROKEN_STAFF_CONDITION_IDS.includes(stepId)) return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF_2);
+  if (stepId === REPAIR_COST_CONDITION_ID) return canRepair(inventory, registry.core.ItemIdentifiers);
   if (stepId === BROKEN_STAFF_UPGRADE_COST_CONDITION_ID) {
     return inventory.contains(registry.core.ItemIdentifiers.IBANS_STAFF_2)
       && coinPaymentPlan(inventory, registry.core.ItemIdentifiers.COINS, BROKEN_STAFF_UPGRADE_COST) !== null;
@@ -79,6 +96,63 @@ function coinPaymentPlan(inventory, coinsId, amount) {
     remaining -= consumed;
   }
   return remaining === 0 ? plan : null;
+}
+
+function canRepair(inventory, ids) {
+  return inventory.contains(ids.IBANS_STAFF_2) && coinPaymentPlan(inventory, ids.COINS, REPAIR_COST) !== null;
+}
+
+/**
+ * The broken staff and the coins for a whole one. His other menu offers it without the price's condition, so ask first;
+ * the refusal's words are ours.
+ */
+function repairStaff(event, registry) {
+  const { player, npcId, stepId } = event;
+  if (event.handled || !isDarkMage(npcId, registry.core) || !isActivePlayer(player)) return;
+  const ids = registry.core.ItemIdentifiers;
+  const inventory = player.getInventory();
+  if (!canRepair(inventory, ids)) {
+    event.handled = event.end = true;
+    player.sendMessage(`You need a broken Iban's staff and ${REPAIR_COST.toLocaleString("en-US")} coins for the repair.`);
+    return;
+  }
+  if (stepId !== REPAIR_ACTION_ID) return;
+  event.handled = true;
+  inventory.deleted(ids.IBANS_STAFF_2, 1, false);
+  inventory.deleteNumber(ids.COINS, REPAIR_COST);
+  inventory.add(new registry.core.Item(ids.IBANS_STAFF), false);
+  inventory.refreshItems();
+}
+
+const words = (step) => step.player ?? step.npc ?? step.text;
+
+/** The "Staves" page writes "same as above" for what his talk goes on to say: here that part is put back in. */
+function continuedByTalk(steps, services) {
+  const jump = steps.findIndex((step) => step.type === "jump" && step.reference === "above");
+  if (jump < 1) return steps;
+  for (const { steps: talk = [] } of services) {
+    const at = talk.findLastIndex((step) => words(step) === words(steps[jump - 1]));
+    if (at >= 0) return [...steps.slice(0, jump), ...talk.slice(at + 1)];
+  }
+  return steps;
+}
+
+function stavesMenu(registry, steps) {
+  const talk = loadTranscripts(registry)[DARK_MAGE_PAGE].variants[POST_QUEST_VARIANT];
+  const services = talk.find((step) => step.type === "choice").options;
+  return steps.map((step) => step.type !== "choice" ? step : {
+    ...step, options: step.options.map((option) => ({ ...option, steps: continuedByTalk(option.steps, services) })),
+  });
+}
+
+/** His "Staves" option, which he shows once the quest is done (varp 161): his talk's services without the greeting. */
+function openStaves(registry, { player, npc, npcId }) {
+  if (!isDarkMage(npcId, registry.core) || !hasCompletedUndergroundPass(player, registry)) return false;
+  const request = {
+    player, npc, npcId, variant: { page: DARK_MAGE_PAGE, variant: STAVES_VARIANT }, exact: true, select: stavesMenu.bind(null, registry),
+  };
+  registry.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
 }
 
 function performUpgrade(event, registry, { actionId, staffId, cost }) {
@@ -126,6 +200,8 @@ function upgradeStaff(event, registry) {
       staffId: registry.core.ItemIdentifiers.IBANS_STAFF_2,
       cost: BROKEN_STAFF_UPGRADE_COST,
     });
+  } else if (event?.stepId === REPAIR_START_MESSAGE_ID || event?.stepId === REPAIR_ACTION_ID) {
+    repairStaff(event, registry);
   }
 }
 
@@ -155,6 +231,7 @@ function onEquipmentChanged(registry, event) {
 module.exports = {
   dependsOn: ["Quests"],
   register(registry) {
+    registry.onNpcInteraction("Dark Mage", { Staves: openStaves.bind(null, registry) });
     registry.onNpcDialogueVariant(onNpcDialogueVariant.bind(null, registry));
     registry.onNpcDialogueCondition(onNpcDialogueCondition.bind(null, registry));
     registry.onCustomEvent("npc-dialogue:action", onDialogueAction.bind(null, registry));

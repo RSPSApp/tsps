@@ -542,6 +542,19 @@ test("King's barrage: with the ice-as-water pact the ice bolt takes the water we
   assert.equal(pacts.getSkillManager().getCurrentLevel(Skill.HITPOINTS), 50 + Math.floor(ice.getTotalDamage() * 0.6), "the water heal");
 });
 
+// Wiki (Demonic Pacts): only stat boosts, attack speed and melee range apply against players.
+test("King's barrage against a player: the ice-as-water pact's water heal does not apply", () => {
+  const pacts = withPacts("barrage-water-pvp", ["talent_ice_counts_as_water", "talent_water_spell_bouce_heal"]);
+  const victim = character("barrage-water-victim");
+  maxRolls();
+  wield(pacts, core.ItemIdentifiers.KINGS_BARRAGE, "CROSSBOW", "CROSSBOW_RAPID", DRAGON_BOLTS);
+  const [, ice] = methodFor(pacts).hits(pacts, victim);
+  assert.ok(ice.getTotalDamage() > 0, "the ice bolt lands");
+  pacts.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 50, false);
+  methodFor(pacts).handleAfterHitEffects(ice);
+  assert.equal(pacts.getSkillManager().getCurrentLevel(Skill.HITPOINTS), 50, "no water heal against a player");
+});
+
 test("the Corporeal Beast takes King's barrage's hits in full, any other ranged weapon's halved", () => {
   const Beast = require("../plugins/bosses/corporealbeast/Beast.CorporealBeast");
   require("../plugins/bosses/corporealbeast/Shared.CorporealBeast").bind({ core, emitCustomEvent: (name, payload) => PluginManager.emitCustomEvent(name, payload) });

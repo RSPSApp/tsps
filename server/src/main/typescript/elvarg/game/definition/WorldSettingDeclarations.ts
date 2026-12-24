@@ -185,6 +185,10 @@ export const WORLD_SETTING_DECLARATIONS: Record<string, ConfigOptionDeclaration>
         type: "json", label: "Spawn point", defaultText: "Required: set in world.json",
         help: "Where new and stranded players appear, as { \"x\": 3222, \"y\": 3218, \"z\": 0 }.",
     },
+    clientProfile: {
+        type: "json", label: "Required client plugins", default: { required: [] },
+        help: "Plugin Hub IDs enabled while players visit this world.",
+    },
     gameframe: {
         type: "enum", label: "Game frame", defaultText: "Client default",
         values: WORLD_GAMEFRAMES.map((value) => ({ value, label: value })),

@@ -3,7 +3,8 @@ export function createGL(canvas: HTMLCanvasElement): WebGL2RenderingContext | nu
         (canvas.getContext("webgl2", {
             alpha: true,
             antialias: false,
-            premultipliedAlpha: false,
+            // GLRenderer already multiplies source RGB by alpha when blending into this canvas.
+            premultipliedAlpha: true,
             preserveDrawingBuffer: false,
         }) as WebGL2RenderingContext) || null;
     return gl;

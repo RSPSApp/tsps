@@ -76,7 +76,7 @@ async function apply(api, actor, player, body) {
   const { core } = api;
   const command = body.testing === "special" || body.testing === "restore" ? "spec"
     : body.testing?.startsWith("prayer:") ? "unlockprayers"
-    : body.testing?.startsWith("book:") ? BOOK_COMMANDS[body.testing.slice(5)] : null;
+    : body.testing?.startsWith("book:") && Object.hasOwn(BOOK_COMMANDS, body.testing.slice(5)) ? BOOK_COMMANDS[body.testing.slice(5)] : null;
   requireNativeAccess(core, actor, player, command ? [command] : []);
   if (core.Server.isShuttingDown()) fail("Wait until the server has finished restarting.");
   if (!player?.isRegistered() || core.World.getPlayerByName(player.getUsername()) !== player) fail("The player is offline.");
@@ -126,7 +126,7 @@ async function apply(api, actor, player, body) {
   if (!["bank", "spawn-npcs", "remove-npcs"].includes(key) && !key.startsWith("mode:")) {
     try {
       persistence.save(player, `admin-testing-${key}`);
-      await persistence.flush();
+      await persistence.flush(player);
     } catch (error) {
       console.error("[admin-panel] Testing change could not be saved", error);
       throw new PlayerToolError(500, "The live change happened, but saving failed. Check the server log before repeating it.");

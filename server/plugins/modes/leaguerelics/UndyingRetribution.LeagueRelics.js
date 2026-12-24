@@ -1,6 +1,6 @@
 /**
  * Undying Retribution (https://oldschool.runescape.wiki/w/Undying_Retribution), Trailblazer
- * Reloaded's tier 8 relic: a death instead restores hitpoints and prayer, cures poison and venom
+ * Reloaded's tier 8 relic: a death instead restores hitpoints and prayer, cures poison, venom and disease
  * (and the immunity, as Mod Ash read the code), and strikes every enemy within three tiles for
  * up to twice the player's Prayer level (half of it for players), skipping NPCs immune to
  * recoil except Nex, the Hespori, Vorkath and the Wilderness bosses; NPCs that are attack-immune
@@ -76,6 +76,7 @@ function beforeDeath(event) {
   player.setVenomed(false);
   player.setPoisonDamage(0);
   player.getCombat().getPoisonImmunityTimer().stop();
+  api.emitCustomEvent("disease:cure", { player });
   player.performGraphic(new Graphic(effect.graphic));
   const prayer = skills.getMaxLevel(Skill.PRAYER);
   for (const victim of enemiesAround(player)) strike(player, victim, prayer);

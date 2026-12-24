@@ -57,10 +57,12 @@
  *   summary: only the notebook's first spread is captured.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -159,6 +161,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
 
   const CORMAC_NPC_ID = NpcIdentifiers.CORMAC; // 16318
   const MURIEL_NPC_ID = NpcIdentifiers.MURIEL; // 16319
+  const FFION_NPC_ID = 16327; // wyrmscraig_villager_1
   const MORTIMER_NPC_IDS = new Set([
     NpcIdentifiers.MORTIMER, // 16175
     NpcIdentifiers.MORTIMER_2, // 16294
@@ -251,13 +254,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const CHEST_OPEN_ANIMATION = 536;
   const CHEST_OPEN_SOUND = 2419;
   const CORE_BREAK_SOUNDS = [2381, 2119];
-  // Mining the monolith (P1 ticks 168-181) and chiselling the sunstone (tick 186).
-  const MONOLITH_SWING_MESSAGE = "You swing your pick at the monolith.";
-  const MONOLITH_MINED_MESSAGE = "You manage to mine some sunstone.";
-  const MONOLITH_FULL_MESSAGE = "Your inventory is too full to hold any more sunstone.";
-  const MONOLITH_MINE_TICKS = 11; // the one captured swing to sunstone; Ours: no success roll
-  const MONOLITH_MINED_SOUND = 3600;
-  const MONOLITH_FULL_SOUND = 2277;
+  // Chiselling the sunstone (P1 tick 186).
   const CHISEL_ANIMATION = 7202;
   const CHISEL_SOUND = 1553;
   // The hat (P1 ticks 247-274): a think emote and a camera pan from the hat to the cathedral,
@@ -545,6 +542,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const { player } = event;
     if (!player) return;
     const stage = quest.getStage(player);
+    // Ffion lets the player onto the island as this line opens, before the quest (as recorded).
+    if (event.npcId === FFION_NPC_ID && String(event.text ?? "").startsWith("Well... I can't stop you, I suppose.")) {
+      beforeLine(event, () => setFlag(player, FLAG_WYRMS_ENTRY));
+      return;
+    }
     if (stage === STAGE_STARTED && lineIs(event, CORMAC_NPC_ID, "I'll head over there right away.")) {
       beforeLine(event, () => quest.getStage(player) === STAGE_STARTED && quest.setStage(player, STAGE_MURIEL));
     } else if (stage >= STAGE_STARTED && stage <= STAGE_MURIEL && lineIs(event, MURIEL_NPC_ID, "Thank you...")) {
@@ -644,6 +646,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
+      !questClosed(api, player, "fallen_from_grace") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_REQUIREMENT &&
       skills.getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT &&
       skills.getMaxLevel(Skill.RUNECRAFTING) >= RUNECRAFT_REQUIREMENT &&
@@ -688,7 +691,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const STATEMENT_BOX_IDS = new Set([
     HAT_MESSAGE_ID, ROCKS_CLEARED_MESSAGE_ID, GOLEM_INSPECT_MESSAGE_ID, GOLEM_POWERED_MESSAGE_ID, // captured
     "QRj9vV", "8N1rQd", "cHwvUs", "IJq4d1", "UwU9Hg", "dEeYXC", "bmYCrG", "zdm8vH", "cdH5sl",
-    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "EhmqRf", "kZQcaM", "OrQnCO",
+    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "uSoT6-", "kZQcaM", "OrQnCO",
   ]);
 
   function boxFor(event) {
@@ -721,10 +724,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const out = player.getPacketSender();
     const key = {};
     const here = () => player.isRegistered?.() !== false;
+    const onWay = onTheWay(player);
     out.sendVarbit(BUSY_VARBIT, 1);
     fade(player, true);
     later(key, 1, () => here() && out.sendVarbit(MINIMAP_STATE_VARBIT, 2));
-    later(key, moveTicks, () => here() && move());
+    later(key, moveTicks, () => here() && onWay() && move());
     later(key, inTicks, () => {
       if (!here()) return;
       out.sendVarbit(MINIMAP_STATE_VARBIT, 0);
@@ -859,60 +863,14 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const option = String(definition?.getInteractions?.()?.[clickType - 1] ?? "");
     if (option !== "Mine" && option !== "Search") return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_MURIEL || stage >= STAGE_GOLEM_POWERED) return false;
+    // Wiki Sunstone monolith: before the quest, from the notebook on, after it is powered, and
+    // once the quest is done, Mining owns the monolith (a repeatable 53 Mining source). While the
+    // quest is active before the notebook the monolith only gives the notebook (or no-ops).
+    if (!questActive(player) || stage >= STAGE_NOTEBOOK) return false;
     event.handled = true;
-    if (stage < STAGE_NOTEBOOK) {
-      speak(player, CORMAC_NPC_ID, "following-the-trail-inspecting-the-sunstone-monolith");
-      return true;
-    }
-    if (held(player, SUNSTONE_ITEM_ID) || held(player, SUNSTONE_CORE_ITEM_ID)) {
-      player.sendMessage("You already have some sunstone.");
-      return true;
-    }
-    const pickaxe = mining.findBestPickaxe(player);
-    if (!pickaxe) {
-      player.sendMessage("You need a pickaxe to mine the monolith.");
-      return true;
-    }
-    if (player.getInventory().isFull()) {
-      monolithFull(player);
-      return true;
-    }
-    mineMonolith(player, pickaxe);
+    if (stage < STAGE_MURIEL) return true;
+    speak(player, CORMAC_NPC_ID, "following-the-trail-inspecting-the-sunstone-monolith");
     return true;
-  }
-
-  const miningKeys = new WeakMap();
-
-  function monolithFull(player) {
-    sound(player, MONOLITH_FULL_SOUND);
-    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
-      .add(new api.core.StatementDialogue(0, MONOLITH_FULL_MESSAGE)));
-  }
-
-  /**
-   * As captured (P1 ticks 168-181): "You swing your pick at the monolith.", the pickaxe swung at
-   * +0, +2, +5 and +8, and the sunstone 11 ticks in with sound 3600. A full pack then shows the
-   * captured "too full" box. Moving away stops it.
-   */
-  function mineMonolith(player, pickaxe) {
-    const key = {};
-    miningKeys.set(player, key);
-    const from = player.getLocation();
-    const still = () => miningKeys.get(player) === key && player.isRegistered?.() !== false
-      && player.getLocation().equals?.(from) !== false;
-    player.sendMessage(MONOLITH_SWING_MESSAGE);
-    player.performAnimation(pickaxe.animation);
-    for (const tick of [2, 5, 8]) later(key, tick, () => still() && player.performAnimation(pickaxe.animation));
-    later(key, MONOLITH_MINE_TICKS, () => {
-      if (!still()) return;
-      miningKeys.delete(player);
-      player.performAnimation(pickaxe.animation);
-      if (!give(player, SUNSTONE_ITEM_ID)) return;
-      player.sendMessage(MONOLITH_MINED_MESSAGE);
-      sound(player, MONOLITH_MINED_SOUND);
-      if (player.getInventory().isFull()) later(key, 1, () => player.isRegistered?.() !== false && monolithFull(player));
-    });
   }
 
   function handleTent(event) {
@@ -1259,7 +1217,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     }
     if (action === "inspect" && itemId === ANCIENT_SUNSTONE_CORE_ITEM_ID) {
       event.handled = true;
-      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inpsecting-the-ancient-sunstone-core");
+      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inspecting-the-ancient-sunstone-core");
       return true;
     }
     if (

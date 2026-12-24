@@ -133,15 +133,19 @@ function xpList({ player, slot }) {
 function buyXp({ player, slot }) {
   const row = Math.floor(slot / 4);
   if (row < 0 || row >= rewards().xpRows.length) return true;
-  const cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
+  let cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
   if (!(cost > 0)) return true;
+  // "soul-wars:spend-cap" { player, max }: the most tokens content lets one purchase of experience use.
+  const spend = { player, max: Infinity };
+  Common.api.emitCustomEvent("soul-wars:spend-cap", spend);
+  cost = Math.min(cost, spend.max);
   const per = xpPerToken(player, row);
   if (per <= 0 || tokens(player) < cost) return clientRefused();
   // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
   const claim = { player, minigame: "soul-wars", allow: true };
   Common.api.emitCustomEvent("minigame:xp-reward", claim);
   if (!claim.allow) {
-    player.sendMessage("You can't claim experience rewards on this character.");
+    player.sendMessage(claim.message ?? "You can't claim experience rewards on this character.");
     return true;
   }
   const [skill] = rewards().xpRows[row];
@@ -203,10 +207,10 @@ function imbue({ player, slot }) {
 }
 
 /**
- * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and lost to a PvP death gets its
- * Zeal Tokens back (Wiki, Black mask (i): the player is reimbursed the "Zeal Tokens"), the price the shop shows now
- * (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null when the
- * shop doesn't imbue that item.
+ * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and uncharged, or lost to a PvP
+ * death, gets its Zeal Tokens back (Wiki, Black mask (i): "will refund 100% of the points/zeal"), the price the shop
+ * shows now (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null
+ * when the shop doesn't imbue that item.
  */
 function refundImbue(request) {
   const slot = enumOf("imbueIndex").get(Number(request?.imbuedItemId));

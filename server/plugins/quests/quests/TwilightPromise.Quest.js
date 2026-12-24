@@ -64,6 +64,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const PUB_VARBIT = 9831;
   const COLOSSEUM_VARBIT = 9832;
   const CREST_VARBIT = 9833;
+  const FOLLOWER_VARP = 447; // follower_npc
   const AZALI_VARBIT = 9834;
   const ITZLA_VIS_VARBIT = 11123; // vmq3_itzla_vis
 
@@ -105,6 +106,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const MEZAN_NPC_ID = NpcIdentifiers.KNIGHT_OF_VARLAMORE_21; // 12914
   const CITIZEN_NPC_ID = NpcIdentifiers.CITIZEN_27; // 12929
   const REGULUS_NPC_ID = NpcIdentifiers.REGULUS_CENTO_3; // 12885
+  const TEOMAT_QUESTION = "I was told to ask you about getting to the Teomat.";
   // The resolved knight content ids are absent from npc-dialogue-index.json, so the
   // generic name lookup would play the unrelated "Knight of Varlamore" page.
   const KNIGHT_CONTENT_IDS = [ARRUN_NPC_ID, CLAUDIA_NPC_ID, NEL_NPC_ID, VELAM_NPC_ID,
@@ -634,6 +636,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (npcId === MEZAN_NPC_ID && option === "I'm ready. Let's do this.") player.__tpMezanReady = true;
   }
 
+  /** Regulus's question about the Teomat is the quest's: once it is over his menu is without it (rsprox 243/923508 tick 409). */
+  function trimRegulusMenu(notice) {
+    if (notice.npcId !== REGULUS_NPC_ID || stage(notice.player) < STAGE_COMPLETE) return;
+    notice.options = notice.options.filter((option) => option.text !== TEOMAT_QUESTION);
+  }
+
   /** Line events fire as a run of lines is queued, so a change made as a line shows goes in `before`. */
   function handleLine(event) {
     const { player, npcId } = event;
@@ -933,7 +941,15 @@ module.exports = function registerTwilightPromiseQuest(api) {
     entry.restIn = restTicks();
     entry.npc.setFollowing(player);
     entry.npc.setMobileInteraction(player);
+    sendFollower(player, entry.npc);
     syncSideVarbits(player);
+  }
+
+  /** follower_npc: id << 16 | index, -1 for none. Cleared only while it still names Azali, never another follower. */
+  function sendFollower(player, npc) {
+    const sender = player.getPacketSender();
+    if (npc) sender.sendConfig(FOLLOWER_VARP, (AZALI_FOLLOWER_ROOT_ID << 16) | (npc.getIndex() & 0xffff));
+    else if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === AZALI_FOLLOWER_ROOT_ID) sender.sendConfig(FOLLOWER_VARP, -1);
   }
 
   function restTicks() {
@@ -945,6 +961,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (!entry) return;
     followers.delete(player);
     if (entry.npc?.isRegistered?.()) api.removeNpc(entry.npc);
+    sendFollower(player, null);
     if (toPub) syncSideVarbits(player);
   }
 
@@ -954,7 +971,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const npc = entry.npc;
     const distance = npc.getLocation().getDistance?.(player.getLocation())
       ?? Math.max(Math.abs(npc.getLocation().getX() - player.getLocation().getX()), Math.abs(npc.getLocation().getY() - player.getLocation().getY()));
-    // As captured: the call, the follower gone three ticks later and Azali back at the pub three after that.
+    // As captured: the call, the follower gone three ticks later and Azali back at the pub three after that, the client
+    // told of no follower on that last tick (rsprox 242/900261 t1711).
     if (distance > FOLLOW_STRAY_DISTANCE || npc.getLocation().getZ() !== player.getLocation().getZ()) {
       entry.leaving = true;
       npc.setFollowing(null);
@@ -1680,6 +1698,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", trimRegulusMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFedBox);

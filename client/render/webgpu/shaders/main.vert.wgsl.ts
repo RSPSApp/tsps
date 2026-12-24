@@ -1,3 +1,4 @@
+import { WEATHER_WIND_WGSL } from "./weatherWind.wgsl";
 /**
  * WGSL port of client/render/shaders/main.vert.glsl and the includes it pulls in:
  * multi-draw, scene-uniforms, branchless-logic, hsl-to-rgb, unpack-float, fog, material,
@@ -76,9 +77,14 @@ fn vs_main_depth(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
+    var windOffset = vec3<f32>(0.0);
+    if (mapU.u_isWorldEntity == 0u) {
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 ${ext?.world.deformPosition ?? ""}
+    localPos += clamp(windOffset, vec3<f32>(-2.0), vec3<f32>(2.0));
 
     var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -103,6 +109,8 @@ export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = 
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
 ${SCENE_UNIFORMS_WGSL}
+
+${WEATHER_WIND_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -570,10 +578,15 @@ fn vs_main(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
+    var windOffset = vec3<f32>(0.0);
+    if (mapU.u_isWorldEntity == 0u) {
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
     localPos /= 128.0;
 
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 ${ext?.world.deformPosition ?? ""}
+    localPos += clamp(windOffset, vec3<f32>(-2.0), vec3<f32>(2.0));
     out.v_worldPos = localPos;
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));

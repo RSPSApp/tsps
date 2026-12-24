@@ -23,6 +23,13 @@ function title(name) {
   return name.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/** A spell's other landings the Wiki's table lists (Globetrotter): [spell, label, x, y]. */
+const ALTERNATES = [
+  ["camelot teleport", "Seers' Village", 2725, 3485],
+  ["varrock teleport", "Grand Exchange", 3165, 3479],
+  ["watchtower teleport", "Yanille", 2584, 3097],
+];
+
 /** The teleport spells by book: [book, [{ label, location }]]. */
 function spellBooks(player) {
   const books = new Map();
@@ -33,6 +40,9 @@ function spellBooks(player) {
       const label = fallback ?? (spell.spellbook === Common.core.MagicSpellbook?.ANCIENT ? "Ancient" : "Standard");
       if (!books.has(label)) books.set(label, []);
       books.get(label).push({ label: title(spell.name), location: spell.destination });
+      for (const [name, other, x, y] of ALTERNATES) {
+        if (spell.name === name) books.get(label).push({ label: other, location: new Common.core.Location(x, y, 0) });
+      }
     }
   }
   const owns = { player, owns: false };
@@ -73,3 +83,5 @@ module.exports = function attach(api) {
     "Last-destination": only((player) => Teleports.goLast(player, KEY)),
   });
 };
+
+module.exports.spellBooks = spellBooks;

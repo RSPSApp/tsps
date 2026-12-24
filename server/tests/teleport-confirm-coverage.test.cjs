@@ -17,7 +17,8 @@ const ASKS = /TeleportHandler\.confirm\(|"spell:teleport-confirm"/;
 /** Files that start a teleport without asking, and why that's right. */
 const NOT_ASKED = new Map([
   ["plugins/combat/HomeTeleportSequence.js", "the home-teleport cast itself; its callers ask"],
-  ["plugins/player-sdk/Server.PlayerSdk.js", "server bots' own teleports (sdk.admin, bot-only: a PvP bot's retreat)"],
+  ["plugins/accounts/setup/Actions.AccountSetup.js", "account setup's teleport action: the test-account tool places the player, it is not a player's own cast"],
+  ["plugins/areas/strongholdofsecurity/CountCheck.StrongholdOfSecurity.js", "Count Check's one trip, an NPC's teleport"],
   ["plugins/bosses/abyssalsire/Nexus.AbyssalSire.js", "the Abyssal Nexus's own exits"],
   ["plugins/commands/PlayerCommands.plugin.js", "::home, a server command"],
   ["plugins/interface/TeleportInterface.plugin.js", "::teleports, the server's own teleport list"],
@@ -25,10 +26,12 @@ const NOT_ASKED = new Map([
   ["plugins/items/RingOfLife.plugin.js", "the ring's save fires on a hit, not on a click"],
   ["plugins/minigames/castlewars/Cloaks.CastleWars.js", "Surrender, inside the game"],
   ["plugins/objects/Levers.plugin.js", "levers"],
+  ["plugins/quests/quests/GreatBrainRobbery.Quest.js", "Brother Tranquility's trips, an NPC's teleport"],
   ["plugins/quests/quests/LandOfTheGoblins.Quest.js", "Oldak's trips, an NPC's teleport"],
   ["plugins/quests/quests/LostCity.Quest.js", "the shed into Zanaris"],
   ["plugins/quests/quests/MyArmsBigAdventure.Quest.js", "the quest's boat trip"],
   ["plugins/quests/quests/Pandemonium.Quest.js", "the quest's own moves"],
+  ["plugins/quests/quests/TaleOfTheRighteous.Quest.js", "Archeio's and Pagida's trips, NPCs' teleports"],
   ["plugins/skills/construction/JewelleryBox.Construction.js", "house furniture"],
   ["plugins/skills/construction/Mounted.Construction.js", "house furniture"],
   ["plugins/skills/construction/Portals.Construction.js", "house portals"],

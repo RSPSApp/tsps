@@ -6,6 +6,7 @@
  * 76 surges in 10 captures). Her next attack comes 5 ticks after the surge (83 of 83).
  */
 const Common = require("./Common.Nightmare");
+const CombatAchievements = require("./CombatAchievements.Nightmare");
 
 const SIZE = 5;
 
@@ -19,7 +20,13 @@ function start(fight) {
   for (const player of fight.players()) Common.sounds(player, flowers.leaveSounds);
   fight.at(surge.jumpTicks, () => {
     if (!fight.surging) return;
-    boss.moveTo(fight.dream.tile([...from, Common.data.arena.plane]));
+    const at = fight.dream.tile([...from, Common.data.arena.plane]);
+    // Live telejumps there (the client sees her snap in place, not leave and come back) facing
+    // along the lane, ten tiles the way she will surge: 81 of 94 captured surges carry that face
+    // coord and all 81 match the surge direction (01757 4663 faces (3870, 9951), surges north to
+    // (3870, 9957) at 4667). A plain moveTo re-adds her with whatever way she was facing.
+    if (typeof boss.telejump === "function") boss.telejump(at);
+    else boss.moveTo(at);
     boss.performAnimation(Common.animation(flowers.returnAnim));
     boss.faceTile?.(fight.dream.tile([...to, Common.data.arena.plane]));
     for (const player of fight.players()) Common.sounds(player, [flowers.returnSound]);
@@ -42,6 +49,7 @@ function start(fight) {
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
       player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, surge.message);
       Common.damage(player, Common.randomInt(Math.ceil(max / 2), max), fight);
+      CombatAchievements.imperfect(fight, player, "got hit by the Nightmare's surge.");
     }
   });
   return surge.surgeTicks + Common.data.specials.after.surge;

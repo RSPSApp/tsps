@@ -22,6 +22,8 @@
  * - "omnishop:bought" { player, shop, itemId, amount }: after a unit is paid for and given.
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
+ * - "omnishop:ordered" { player, shop, stock, units, total }: after one click's order, with how many
+ *   went through, and how many of that stock have been bought this session.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
  *   unit an order; its owner sets `single` false where live buys the clicked amount (the
  *   Agility Arena Store's Agility XP, rsprox 75, 1863, 4308).
@@ -238,6 +240,12 @@ function component(name) {
   return cache().getComponentId(name);
 }
 
+/**
+ * Per player: units of each stock bought this session. Closing the shop doesn't clear it, as the trade's own XP
+ * closes it with the level-up pop-up (ours).
+ */
+const bought = new WeakMap();
+
 function openShop(player, name) {
   const rowId = typeof name === "number" ? name : cache().getDbRowId(name);
   const shop = rowId === null ? null : shopOf(rowId);
@@ -346,8 +354,18 @@ function singleUnit(player, shop, entry) {
 function buy(player, shop, entry, quantity) {
   const units = entry.single && singleUnit(player, shop, entry) ? 1
     : entry.maxPurchase > 0 ? Math.min(quantity, entry.maxPurchase) : quantity;
-  for (let unit = 0; unit < units; unit++) if (!buyOne(player, shop, entry)) break;
+  let bought = 0;
+  while (bought < units && buyOne(player, shop, entry)) bought++;
+  if (bought) ordered(player, shop, cache().getDbRowName(entry.row), bought);
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "omnishop" });
+}
+
+/** "omnishop:ordered": one click's whole order, once it is through (the largest button is 50). */
+function ordered(player, shop, stock, units) {
+  const counts = bought.get(player) ?? {};
+  counts[stock] = (counts[stock] ?? 0) + units;
+  bought.set(player, counts);
+  pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock, units, total: counts[stock] });
 }
 
 function select(player, entry) {
@@ -412,25 +430,40 @@ function stockFor(shop, itemId) {
     ?? shop.stock.find((entry) => entry.itemId === itemId) ?? null;
 }
 
-function canSell(player, shop, entry) {
-  if (!entry?.sellable) return false;
+/**
+ * Whether the shop takes this stock row back. The cache's flag decides unless the owner answers `omnishop:can-sell`: it may set
+ * `sellable` (a row the cache does not sell back, the Deadman Skull Store's sigils) and `refund` (the price paid per unit,
+ * instead of the shop's rate), or `cancel`. Returns the request, or null.
+ */
+function sellRequest(player, shop, entry) {
+  if (!entry) return null;
   const request = {
     player, shop: shop.name, stock: cache().getDbRowName(entry.row), itemId: entry.itemId, cancel: false,
+    sellable: entry.sellable, refund: null,
   };
   pluginApi.emitCustomEvent("omnishop:can-sell", request);
-  return !request.cancel;
+  return request.sellable === true && !request.cancel ? request : null;
+}
+
+function canSell(player, shop, entry) {
+  return sellRequest(player, shop, entry) !== null;
 }
 
 function sell(player, shop, slot, quantity) {
   const inventory = player.getInventory();
   const item = inventory.getItems()[slot];
   const entry = item ? stockFor(shop, item.getId()) : null;
-  if (!canSell(player, shop, entry)) {
+  const request = sellRequest(player, shop, entry);
+  if (!request) {
     player.sendMessage(MESSAGE.NOT_SELLABLE);
     return;
   }
   for (let unit = 0; unit < quantity && inventory.getItems()[slot]?.getId?.() === entry.itemId; unit++) {
-    const payments = entry.costs.filter((cost) => cost.refund > 0)
+    // Each unit asks again: the owner's answer can change as the stack shrinks (a sigil is a duplicate only while another is held).
+    const asked = unit === 0 ? request : sellRequest(player, shop, entry);
+    if (!asked) break;
+    const payments = entry.costs.map((cost) => (Number.isInteger(asked.refund) ? { ...cost, refund: asked.refund } : cost))
+      .filter((cost) => cost.refund > 0)
       .map((cost) => ({ cost, wallet: wallet(player, shop, cost.currency) }));
     const preview = new core.Inventory(player).setItems(inventory.getCopiedItems());
     preview.deleteAtSlot(slot, 1, false);

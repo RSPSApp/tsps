@@ -6,7 +6,7 @@
  * lit crystals shatter the dark crystal blocking the way on.
  *
  * Wiki (Jewelled Crab; Chambers of Xeric/Strategies, Crab puzzle; Gaining points):
- * - The crabs can't be hurt; striking one turns it red (melee), blue (magic) or green (ranged),
+ * - The crabs can't be hurt (NPC.setTakesNoDamage: recoil, Vengeance and thralls included); striking one turns it red (melee), blue (magic) or green (ranged),
  *   and a player's attack doesn't repeat after changing its colour. "Smash" with a hammer or a
  *   blunt weapon turns it red and stuns it: 50-60 ticks solo, 30-40 for 2-3 raiders, 20-30
  *   for 4-5, 10-20 for 6+.
@@ -27,6 +27,8 @@
  *   last, with sound 2425, range 10). With four lit: the crabs go 4 ticks later and the dark
  *   crystal shatters at 5 (gfx 1326 on three tiles, 5 cycles apart; sounds 1021 and, 5 cycles
  *   later, 3821, range 10).
+ * - Every hitsplat on a crab is a 0, and none pays damage XP (also 236/911325, 239/930011 and 239/930012:
+ *   148 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
  * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755; on
  *   the crab gfx 245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put
  *   for the Wiki's stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
@@ -44,6 +46,12 @@ const Raid = require("./RaidState.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
 const CRAB = { WHITE: 7576, RED: 7577, GREEN: 7578, BLUE: 7579 };
+/** Lesser, superior and greater thralls: ghostly, skeletal, zombified. */
+const THRALL_COLOUR = new Map([
+  [10878, CRAB.BLUE], [10879, CRAB.BLUE], [10880, CRAB.BLUE],
+  [10881, CRAB.GREEN], [10882, CRAB.GREEN], [10883, CRAB.GREEN],
+  [10884, CRAB.RED], [10885, CRAB.RED], [10886, CRAB.RED],
+]);
 const FOCUS = { WHITE: 7580, RED: 7581, GREEN: 7582, BLUE: 7583 };
 const OBJECT = { DARK: 29753, LIT: 29762 };
 const HAMMER = 2347;
@@ -109,7 +117,9 @@ class CrabsRoom extends Raid.Room {
     const variant = this.record.variant;
     for (const spot of CRAB_TILES[variant]) {
       const crab = this.spawnNpc(CRAB.WHITE, this.tile(spot.x, spot.y), { scale: false, wanderRadius: 3 });
-      if (crab) this.crabs.push(crab);
+      if (!crab) continue;
+      crab.setTakesNoDamage(true);
+      this.crabs.push(crab);
     }
     this.crystalTiles = SMALL_CRYSTAL_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
     const dark = DARK_CRYSTAL_TILES[variant];
@@ -294,17 +304,10 @@ class CrabsRoom extends Raid.Room {
     });
   }
 
-  /** The crabs take no damage; a hit changes their colour by the attack's style. */
+  /** Player attacks already set the colour on their swing. */
   modifyHit(npc, hit) {
     if (!this.crabs.includes(npc)) return;
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage();
-    const { CombatType } = Shared.core();
-    const type = hit.getCombatType?.();
-    const colour = type === CombatType.MAGIC ? CRAB.BLUE : type === CombatType.RANGED ? CRAB.GREEN : CRAB.RED;
-    this.colour(npc, colour);
-    const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.()) attacker.getCombat().reset();
+    if (!hit.getAttacker?.()?.isPlayer?.()) this.colour(npc, attackColour(hit.getCombatType?.()));
   }
 
   colour(crab, id, ticks = COLOUR_TICKS) {
@@ -342,6 +345,47 @@ function smashCrab(event) {
   return true;
 }
 
+function attackColour(type) {
+  const { CombatType } = Shared.core();
+  return type === CombatType.MAGIC ? CRAB.BLUE : type === CombatType.RANGED ? CRAB.GREEN : CRAB.RED;
+}
+
+function activeCrabRoom(target) {
+  const room = target?.__coxRoom;
+  return room instanceof CrabsRoom && !room.completed && !room.raid.destroyed && room.crabs.includes(target) ? room : null;
+}
+
+/** Recordings 239/930011 and 239/930012 show the colour change in the swing's update. */
+function playerSwingQueued({ player, target, hit }) {
+  const room = activeCrabRoom(target);
+  if (!room) return;
+  const colour = attackColour(hit.getCombatType());
+  const current = target.getNpcTransformationId();
+  const changed = (current > 0 ? current : target.getId()) !== colour;
+  room.colour(target, colour);
+  const combat = player.getCombat();
+  if (changed && combat.getTarget() === target) combat.clearInteraction(false);
+}
+
+/**
+ * "magic:thrall-attack": Wiki, 16 September 2026: thralls change a crab's colour as player attacks do, zombified to
+ * red, skeletal to green and ghostly to blue. No recording has one since.
+ */
+function thrallAttack({ thrall, target }) {
+  const colour = THRALL_COLOUR.get(thrall.getId());
+  if (colour) activeCrabRoom(target)?.colour(target, colour);
+}
+
+/** The 2023 Chambers update lets a player swing again on the next tick after attacking a crab. */
+function attackFinished({ attacker, target, method }) {
+  if (!attacker?.isPlayer?.() || !activeCrabRoom(target)) return;
+  const { CombatType, Equipment, ItemIdentifiers } = Shared.core();
+  const weapon = attacker.getAsPlayer().getEquipment().get(Equipment.WEAPON_SLOT);
+  // The Christmas 2023 follow-up kept the normal delay for spells cast with this staff.
+  if (method.type() === CombatType.MAGIC && weapon?.getId() === ItemIdentifiers.HARMONISED_NIGHTMARE_STAFF) return;
+  attacker.getCombat().setAttackDelay(1);
+}
+
 /** Crabs nip at whoever's near for up to 10 every 4 ticks. */
 function crabCombat(api) {
   const { CombatMethod, CombatType, Animation } = api.core;
@@ -373,6 +417,9 @@ module.exports = function registerCoxCrabs(api) {
     api.onNpcInteraction(name, { Smash: smashCrab });
   }
   api.registerNpcCombatMethodProvider(Object.values(CRAB), crabCombat(api));
+  api.onCustomEvent("combat:hit-queued", playerSwingQueued);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
+  api.onCustomEvent("combat:attack-finished", attackFinished);
 };
 
 Object.assign(module.exports, { CrabsRoom, stunTicks, NEEDS });

@@ -48,7 +48,8 @@ function player() {
     ? (id, value) => { varbits.set(id, value); return sender; }
     : () => sender });
   result.getPacketSender = () => sender;
-  result.sendMessage = () => {};
+  result.messages = [];
+  result.sendMessage = (message) => result.messages.push(String(message));
   result.setRegistered(true);
   result.setHitpoints(10);
   result.setLocation(new core.Location(2670, 3170, 0));
@@ -120,6 +121,9 @@ test("one real Player can burn and retry a trawler manta, then complete the task
   const reward = awardTrawler(owner, [0, 0, 0.3, 0.99], 2);
   assert.equal(reward.find(({ itemId }) => itemId === mantaId)?.amount, 2);
   assert.deepEqual(query(owner), { stage: "caught" });
+  assert.deepEqual(owner.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+    "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+  ]);
 
   collectTrawlerManta(owner, 2);
   cookManta(owner, { burn: true, addRaw: false });
@@ -130,6 +134,8 @@ test("one real Player can burn and retry a trawler manta, then complete the task
   assert.equal(query(owner), null);
   assert.equal(owner.varbits.get(ardougne.startedVarbit), 1);
   assert.equal(owner.varbits.get(ardougne.tiers.elite.countVarbit), 1);
+  assert.equal(owner.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1,
+    "cooking completes the task without another stage line");
 });
 
 test("a burn, unrelated cook, or wrong-area cook leaves the manta catch available", () => {

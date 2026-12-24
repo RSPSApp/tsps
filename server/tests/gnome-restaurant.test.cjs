@@ -117,6 +117,8 @@ function player({ cooking = 99, items = {} } = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     getLocation: () => new core.Location(3222, 3218, 0),
     getDisplayName: () => "Cook",
     getUsername: () => "cook",
@@ -798,7 +800,7 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   tokenHolder.getInventory().adds(BOX, 1);
   const beforeControl = messages.get(tokenHolder).length;
   action(tokenHolder, BOX, "Check");
-  assert.ok(messages.get(tokenHolder).slice(beforeControl).includes("You have no delivery to check."));
+  assert.ok(messages.get(tokenHolder).slice(beforeControl).includes("You are not currently playing the game, so you don't need this box!"));
   tokenHolder.setAttribute("gnome-restaurant:credits", 25);
   tokenHolder.getInventory().adds(TOKEN, 1);
   action(tokenHolder, TOKEN, "Check");
@@ -914,9 +916,9 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   }
   async function cut(p, fruit, choice, output) {
     use(p, "knife", fruit);
-    if (fruit === "pineapple") {
-      // RSProx 227/01858: pineapple uses skillmulti; the other fruit still
-      // use the two-option prompt. Select one fruit through the real packet.
+    if (fruit === "pineapple" || fruit === "orange") {
+      // RSProx 227/01858: pineapple uses skillmulti, and so does the orange (RFD-GoblinGenerals tick 1129);
+      // the other fruit still use the two-option prompt. Select one fruit through the real packet.
       const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
       const menu = p.getCreationMenu();
       assert.ok(menu, "pineapple opens its native creation menu");

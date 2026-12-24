@@ -17,6 +17,7 @@ const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition")
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const Ferries = require("../plugins/world/Ferries.plugin");
 const BarnabyFerry = require("../plugins/world/BarnabyFerry.plugin");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Common, Voyages, Routes } = Ferries._test;
 const npcId = (name) => CacheDefinitions.getNpcId(name);
@@ -84,6 +85,7 @@ const api = {
     DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
     TeleportHandler: { checkReqs: () => true, destinationAllowed: () => true, teleport: () => assert.fail("a ferry must not cast a teleport") },
     TeleportType: { NORMAL: "NORMAL" },
+    WeaponInterfaceManager: { sendCategoryText: (player) => player.sent.tabs.push(["category", 0, 593]) },
   },
   // Named hooks (Andras's Travel) are tested in andras-boat.test.cjs.
   sendMultiChatboxPrompt: (player, title, ...pairs) => prompts.push({ player, title, pairs }),
@@ -175,7 +177,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
     refreshItems: () => {},
   });
   const movement = { reset: () => movement, setBlockMovement: (value) => { blocked = value; return movement; } };
-  return {
+  return freeToAct({
     sent,
     area: null,
     get blocked() { return blocked; },
@@ -192,7 +194,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
     setRegistered: (value) => { registered = value; },
     sendMessage: (text) => sent.messages.push(text),
     setPositionToFace: (target) => { sent.faced = [target.getX(), target.getY(), target.getZ()]; },
-  };
+  });
 }
 
 function npc(name, x = 0, y = 0) {
@@ -286,6 +288,9 @@ test("landing re-mounts each side tab on its slot, re-sends its setup and announ
   }
   assert.deepEqual(mounted, [320, 629, 149, 387, 182, 116, 216, 239],
     "one tab-mounted event per re-mounted content tab");
+  const combatAt = player.sent.tabs.findIndex(([kind, tab, group]) => kind === "mount" && tab === 0 && group === 593);
+  assert.deepEqual(player.sent.tabs[combatAt + 1], ["category", 0, 593],
+    "the combat tab's category text follows its re-mount (rsprox 239/04283 t113)");
 });
 
 test("a back-to-back trip keeps its own fade when the previous trip's delayed close fires", () => {
@@ -388,7 +393,7 @@ test("with no Entrana item rule answering, the monks refuse everyone, as the bal
 test("the transcript's travel steps sail; Jarvald's paid trip takes 1,000 coins first", () => {
   const player = createPlayer({ at: new Location(3041, 3202, 0) });
   const step = (stepId, extra = {}) => {
-    const event = { player, stepId, handled: false, npcId: -1, ...extra };
+    const event = { player, startedOn: player.getLocation(), stepId, handled: false, npcId: -1, ...extra };
     for (const handler of hooks.events.get("npc-dialogue:action")) handler(event);
     return event;
   };
@@ -400,7 +405,7 @@ test("the transcript's travel steps sail; Jarvald's paid trip takes 1,000 coins 
   assert.deepEqual(at(player), [2663, 2676, 1]);
 
   const paying = createPlayer({ at: new Location(2621, 3683, 0), coins: 1500 });
-  const paid = { player: paying, stepId: "uqNLqh", handled: false };
+  const paid = { player: paying, startedOn: paying.getLocation(), stepId: "uqNLqh", handled: false };
   for (const handler of hooks.events.get("npc-dialogue:action")) handler(paid);
   assert.equal(paying.getInventory().getAmount(ItemIdentifiers.COINS), 500);
   tick(7);
@@ -641,12 +646,22 @@ test("Veos's ship fades with the sea's song and says where it sails as the playe
   const talker = createPlayer({ at: new Location(3054, 3245, 0) });
   const definition = { getName: () => "Veos" };
   for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: talker, definition, option: "I'd like to travel to Land's End, please." });
-  const line = { player: talker, definition, text: "As you wish, I hope you don't get seasick, it is a long voyage." };
+  const line = { player: talker, startedOn: talker.getLocation(), definition, text: "As you wish, I hope you don't get seasick, it is a long voyage." };
   for (const handler of hooks.events.get("npc-dialogue:line")) handler(line);
   line.after();
   tick(3);
   assert.deepEqual(at(talker), [1504, 3395, 1]);
   assert.deepEqual(arrivals.map((event) => event.route), ["kourend-sarim", "kourend-landsend"]);
+  // Asked for beside him: from further away the line's trip doesn't go.
+  const veos = { getLocation: () => new Location(3054, 3246, 0), isRegistered: () => true, getSize: () => 1 };
+  const away = Object.assign(createPlayer({ at: new Location(3054, 3252, 0) }), { busy: () => false });
+  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: away, definition, option: "I'd like to travel to Land's End, please." });
+  const asked = { player: away, npc: veos, definition, text: line.text };
+  for (const handler of hooks.events.get("npc-dialogue:line")) handler(asked);
+  asked.after();
+  tick(3);
+  assert.deepEqual(at(away), [3054, 3252, 0]);
+  assert.deepEqual(away.sent.messages, ["I can't reach that!"]);
   const owned = { player: talker, definition, text: line.text, after: () => {} };
   const previous = owned.after;
   for (const handler of hooks.events.get("npc-dialogue:line")) handler(owned);
@@ -670,7 +685,7 @@ test("Holgart's Sea Slug legs row under their own layers, play the silence song 
   // Capture 20261110T112750 (rev 242): the platform -> Witchaven leg fades at 427, lands at 429 with
   // song 147 and jingle 172 under layer 11, and shows its message box at 438 (eleven ticks on).
   const player = createPlayer({ at: new Location(2782, 3274, 0) });
-  const request = { player, route: "sea-slug-witchaven", handled: false };
+  const request = { player, from: player.getLocation(), route: "sea-slug-witchaven", handled: false };
   for (const handler of hooks.events.get("ferries:travel")) handler(request);
   assert.equal(request.handled, true);
   tick(2);
@@ -691,7 +706,7 @@ test("Holgart's Sea Slug legs row under their own layers, play the silence song 
     ["sea-slug-platform", "seaslug_witchhaven_to_fishingpier_layer", [2782, 3273, 0]],
   ]) {
     const rower = createPlayer({ at: new Location(2782, 3274, 0) });
-    for (const handler of hooks.events.get("ferries:travel")) handler({ player: rower, route });
+    for (const handler of hooks.events.get("ferries:travel")) handler({ player: rower, from: rower.getLocation(), route });
     tick(2);
     assert.deepEqual(at(rower), to, route);
     assert.deepEqual(rower.sent.shown, [CacheDefinitions.getComponentId(`seaslug_boat_travel:${layer}`)], route);
@@ -716,11 +731,14 @@ test("a logout at sea lands the player at the destination; a shutdown lands ever
 
 test("quest plugins hand crossings over with ferries:travel", () => {
   const player = createPlayer({ at: new Location(2620, 3693, 0) });
-  const request = { player, route: "pirates-cove", handled: false };
+  const request = { player, from: player.getLocation(), route: "pirates-cove", handled: false };
   api.emitCustomEvent("ferries:travel", request);
   assert.equal(request.handled, true);
   tick(3);
   assert.deepEqual(at(player), [2213, 3794, 0]);
+  const nowhere = { player: createPlayer(), route: "pirates-cove" };
+  api.emitCustomEvent("ferries:travel", nowhere);
+  assert.equal(nowhere.handled, false, "it needs an NPC or a tile");
   const unknown = { player: createPlayer(), route: "atlantis", handled: false };
   api.emitCustomEvent("ferries:travel", unknown);
   assert.equal(unknown.handled, false, "the quest falls back to its own move");
@@ -807,7 +825,7 @@ test("every Achilka offers the other two stops; her transcript rides and hides t
     }
   }
   const player = createPlayer();
-  const step = { player, stepId: "WjyUrt", handled: false };
+  const step = { player, startedOn: player.getLocation(), stepId: "WjyUrt", handled: false };
   for (const handler of hooks.events.get("npc-dialogue:action")) handler(step);
   assert.equal(step.handled, true);
   tick(7);
@@ -883,7 +901,7 @@ test("Antonia's Talk-to: her dock's variant, the coin and ring of charos(a) cond
   assert.equal(ask(createPlayer({ worn: [ItemIdentifiers.RING_OF_CHAROS_A_] }), "If the Ring of Charos(a) is equipped:"), true);
 
   const step = (player, stepId) => {
-    const event = { player, stepId, handled: false, npcId: -1 };
+    const event = { player, startedOn: player.getLocation(), stepId, handled: false, npcId: -1 };
     for (const handler of hooks.events.get("npc-dialogue:action")) handler(event);
     return event;
   };
@@ -945,7 +963,8 @@ test('Veos native travel menus work without quests and throughout Client of Kour
     const p = new Player(new PlayerSession(channel), new Location(...tile));
     p.setIndex(index++); p.setRegistered(true); p.setUsername('veosnative' + index);
     const connection = new ClientConnection(channel); connection.player = p;
-    const npc = core.NPC.create(npcId, new Location(...tile));
+    const npc = core.NPC.create(npcId, new Location(tile[0], tile[1] + 1, tile[2]));
+    npc.setRegistered(true);
     t.after(() => { Voyages.landNow({ player: p }); p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
     const send = async packet => { await connection.dispatch([packet]); connection.processTurnPackets(); };
     const next = () => send({ type: 'dialogue_continue', widgetId: (p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
@@ -1158,7 +1177,7 @@ test("Jardric's Talk-to offers the crossing after Dragon Slayer II, and Yes plea
   // The transcript's boarding message is the trip: the ferry sends it as spam and ends the talk,
   // so the line isn't said twice (231/711 shows it once, as spam).
   const player = createPlayer({ at: new Location(3661, 3849, 0) });
-  const step = { player, npcId: npcId("jardric_boat"), stepId: "OoijAs", kind: "message", handled: false };
+  const step = { player, startedOn: player.getLocation(), npcId: npcId("jardric_boat"), stepId: "OoijAs", kind: "message", handled: false };
   for (const handler of hooks.events.get("npc-dialogue:action")) handler(step);
   assert.equal(step.handled, true);
   assert.equal(step.end, true);
@@ -1166,7 +1185,7 @@ test("Jardric's Talk-to offers the crossing after Dragon Slayer II, and Yes plea
   tick(3);
   assert.deepEqual(at(player), [3583, 3973, 0]);
   const back = createPlayer({ at: new Location(3583, 3974, 0) });
-  const home = { player: back, npcId: npcId("jardric_lithkren"), stepId: "0P4s9G", kind: "message", handled: false };
+  const home = { player: back, startedOn: back.getLocation(), npcId: npcId("jardric_lithkren"), stepId: "0P4s9G", kind: "message", handled: false };
   for (const handler of hooks.events.get("npc-dialogue:action")) handler(home);
   assert.deepEqual(back.sent.spam, ["You board the boat and travel to Fossil Island."]);
 });
@@ -1214,4 +1233,70 @@ test("the Sailor mid-Trials and Mord and Maria between the Trials and the Isles 
   quests.started.delete("fremennik_trials");
   click(ferry, "Mord Gunnars", "Jatizso");
   assert.equal(starts.at(-1).variant, "before-the-fremennik-trials");
+});
+
+// rsprox 227/910597, by ticks from the click at 21746: +1 the box, +2 the ship, +11 the pier, +12 the box again with the
+// fade back in, and no sound at any of them.
+test("Larry's recorded Weiss return boards at +2, lands in Rellekka at +11 and shows its box again at +12", () => {
+  const player = createPlayer({ at: new Location(2843, 3967, 0) });
+  const line = "You navigate Larry's boat back to Rellekka...";
+  const journey = CacheDefinitions.getVarpId("journey_number");
+  assert.equal(Voyages.travel(player, "larry-rellekka"), true);
+  assert.equal(player.blocked, true);
+  assert.deepEqual(player.sent.boxes, []);
+  tick(1);
+  assert.deepEqual(player.sent.boxes, [line]);
+  assert.deepEqual(player.sent.songs, [203]);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2843, 3967, 0]);
+  tick(1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [3064, 3208, 1]);
+  assert.equal(player.sent.subs.at(-1).id, CacheDefinitions.getInterfaceId("my2arm_boatride"));
+  assert.equal(player.sent.configs.get(journey), -2);
+  assert.equal(player.blocked, true);
+  tick(8);
+  assert.equal(Common.travelling(player), true, "still aboard on tick +10");
+  assert.equal(player.sent.boxes.length, 1);
+  tick(1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2706, 3735, 0]);
+  assert.deepEqual(player.sent.boxes, [line], "the message is not repeated on the landing tick");
+  assert.deepEqual(player.sent.subs.at(-1).id, CacheDefinitions.getInterfaceId("my2arm_boatride"), "nor is the fade back in");
+  assert.equal(player.sent.configs.get(journey), 0);
+  assert.equal(player.blocked, false);
+  assert.equal(Common.travelling(player), false);
+  tick(1);
+  assert.deepEqual(player.sent.boxes, [line, line], "it comes a tick later");
+  assert.deepEqual(player.sent.subs.at(-1).options.postScripts[0].args, [0, 0, 0, 255, 50], "with the fade back in");
+  assert.deepEqual(player.sent.sounds, [], "the way back sends no departure sounds");
+});
+
+for (const beforeBoarding of [true, false]) {
+  test(`Larry's return logs out safely ${beforeBoarding ? 'before' : 'after'} boarding`, () => {
+    const player = createPlayer({ at: new Location(2843, 3967, 0) });
+    assert.equal(Voyages.travel(player, "larry-rellekka"), true);
+    if (!beforeBoarding) tick(2);
+    Voyages.landNow({ player });
+    tick(15);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2706, 3735, 0]);
+    assert.equal(player.blocked, false);
+    assert.equal(Common.travelling(player), false);
+    if (!beforeBoarding) assert.equal(player.sent.configs.get(CacheDefinitions.getVarpId("journey_number")), 0);
+  });
+}
+
+test("every talk step in ferries.json is a step of the dialogue data, and leads to a known route", () => {
+  const { pages, ...rest } = require("../data/definitions/npc-dialogues.json");
+  const ids = new Set();
+  const collect = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (typeof node.id === "string") ids.add(node.id);
+    for (const child of Object.values(node)) collect(child);
+  };
+  collect(pages ?? rest);
+  const { steps, routes, talk } = Common.data;
+  assert.deepEqual(Object.keys(steps).filter((id) => !ids.has(id)), [], "steps a dialogue update renamed or dropped");
+  const named = Object.values(steps).flatMap((step) => (typeof step === "string" ? [step] : step.byNpc ? Object.values(step.byNpc) : [step.route]));
+  assert.deepEqual(named.filter((route) => !routes[route]), []);
+  // The variants chosen by dock, too.
+  const variants = new Set(Object.values(pages ?? rest).flatMap((page) => Object.keys(page?.variants ?? {})));
+  assert.deepEqual(Object.values(talk).flat().map((entry) => entry.variant).filter((variant) => !variants.has(variant)), []);
 });

@@ -42,8 +42,8 @@ const MESSAGE = {
   TAKEN: "You take the preform from the handy storage area. It will start to get cold now.",
   KEPT_WARM: "You notice your current commission is being kept warm in the preform storage.",
   FREE_HANDS: "You must free your hands so you can hold the preform.",
-  NOTHING_STORED: "There is no preform in the storage.",
-  NOTHING_TO_STORE: "You have no preform to store.",
+  // Said by Store-preform on the empty storage with none held (rsprox 97b98755 t202: varbit 13947 is 0).
+  NOTHING_STORED: "There is nothing in the storage area to take.",
   GLOVES_COOL: (gloves) => `Your ${gloves} cool the preform as you reach for it.`,
   WATER_THROWN: "You throw the water over the preform.",
   TOO_HOT: "The preform is still molten! You need to cool it down.",
@@ -116,7 +116,7 @@ function store(player) {
 
 function storePreform({ player }) {
   if (!Shared.wornPreform(player)) {
-    player.sendMessage(MESSAGE.NOTHING_TO_STORE);
+    player.sendMessage(MESSAGE.NOTHING_STORED);
     return;
   }
   Shared.stopWork(player);
@@ -242,6 +242,27 @@ function storeOnLeave(player) {
   if (Shared.wornPreform(player)) store(player);
 }
 
+/** So does dying: this comes just before the death takes what is worn, which would put it in the gravestone. */
+function storeOnDeath({ player }) {
+  storeOnLeave(player);
+}
+
+/**
+ * A preform under way that is neither worn nor stored (an old save: swapped for another weapon then lost, or left in a
+ * gravestone) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the
+ * item, so any item left is deleted: there is only ever one.
+ */
+function recoverPreform(player) {
+  if (Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) <= 0 || Shared.wornPreform(player)
+    || Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) return;
+  for (const container of [player.getInventory(), ...player.getBanks()]) {
+    const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
+    if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
+  }
+  Shared.api().emitCustomEvent("gravestones:discard", { player, itemIds: [Shared.ITEM.PREFORM] });
+  Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
+}
+
 function noticeStoredPreform(player) {
   if (Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) player.sendMessage(MESSAGE.KEPT_WARM);
 }
@@ -255,8 +276,9 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage. */
+/** A preform worn outside the cave (an old save) goes back into storage, and so does a lost one. */
 function checkLogin({ player }) {
+  recoverPreform(player);
   if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
   else if (Shared.wornPreform(player)) {
     holdStance(player);
@@ -271,9 +293,10 @@ module.exports = function attachPreform(api) {
   api.onItemOnObject(coolMould, { noted: false });
   api.onCanUnequip(keepPreformWorn);
   api.onPlayerLogin(checkLogin);
+  api.onCustomEvent("player:death-announce", storeOnDeath);
 };
 
 Object.assign(module.exports, {
-  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, noticeStoredPreform, openHud, closeHud, MESSAGE,
+  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, recoverPreform, noticeStoredPreform, openHud, closeHud, MESSAGE,
   coolMould, isMouldJig,
 });

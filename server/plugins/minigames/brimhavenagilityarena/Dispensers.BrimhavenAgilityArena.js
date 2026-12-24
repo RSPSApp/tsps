@@ -11,6 +11,7 @@ const Shared = require("./Shared.BrimhavenAgilityArena");
 const Area = require("./Area.BrimhavenAgilityArena");
 const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 
 /**
  * Paying and the ladders, as rsprox captures show them (rev 227-237). Paying Cap'n Izzy
@@ -22,9 +23,6 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * the fee is paid again for the next visit.
  */
 const PARROT = 3853;
-/** The Parrot's chathead animation (lore_bird_chathead_quizical). */
-const PARROT_HEAD_ANIMATION = 9;
-const CHATHEAD_UID = (231 << 16) | 2;
 const CANENTER_VARBIT = 5964;
 const HINT_ARROW_VARBIT = 14192;
 const HINT_ARROW_ARENA = 6;
@@ -129,13 +127,7 @@ function answerCondition({ definition, text, player }) {
 
 function parrotLine(index, text) {
   const { NpcDialogue } = Shared.core();
-  const line = new NpcDialogue(index, PARROT, text);
-  const send = line.send.bind(line);
-  line.send = (player) => {
-    send(player);
-    player.getPacketSender().sendInterfaceAnimation(CHATHEAD_UID, PARROT_HEAD_ANIMATION);
-  };
-  return line;
+  return new NpcDialogue(index, PARROT, text);
 }
 
 function afterTick(action) {
@@ -164,6 +156,7 @@ function enterArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_DOWN));
   afterTick(() => {
+    if (died(player)) return;
     player.moveTo(entryTile());
     Shared.stateOf(player);
     player.getPacketSender().sendVarbit(HINT_ARROW_VARBIT, HINT_ARROW_ARENA);
@@ -176,6 +169,7 @@ function leaveArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_UP));
   afterTick(() => {
+    if (died(player)) return;
     player.moveTo(new core.Location(Shared.HUT.x, Shared.HUT.y, Shared.HUT.z));
     resetOnLeaving(player);
   });

@@ -89,19 +89,25 @@ function makePlayer(username = 'tourist-test') {
     setFailAdds(value) { failAdds = value; },
     equip(id, slot) { equipped.set(slot, { getId: () => id }); },
     setSkillLevel(skill, level) { skillLevels.set(skill, level); },
-    setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
+    setLocation(x, y, z = 0) { location = typeof x === 'number' ? new core.Location(x, y, z) : x; },
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: slot => equipped.get(slot) ?? null }),
+    getEquipment: () => ({ get: slot => equipped.get(slot) ?? null, getAmount: id => [...equipped.values()].filter(item => item.getId() === id).length }),
     getSkillManager: () => skills,
     getUsername: () => username,
     getPrivateArea: () => null,
+    getBanks: () => [],
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
+    getMovementQueue: () => ({ reset: noop, setBlockMovement: noop, handleRegionChange: noop }),
+    getForceMovement: () => null,
+    setForceMovement: noop,
+    setWalkingDirection: noop,
+    getSkillAnimation: () => -1,
     sendMessage: text => messages.push(text),
     getHitpoints: () => 10,
     // False once a test is over, so the guards drop a scene it started.
@@ -119,6 +125,8 @@ function harness() {
   const api = new Proxy({
     core: testCore,
     persistAttribute: (key, value) => persistedDefaults.set(key, value),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
+    getTaskManager: () => core.TaskManager,
     onNpcDialogueVariant: handler => variants.push(handler),
     onNpcDialogueCondition: handler => conditions.push(handler),
     onItemOnNpc: handler => itemOnNpc.push(handler),
@@ -151,6 +159,9 @@ function harness() {
   return { events, variants, conditions, itemOnNpc, itemOnObject, itemOnItem, deaths, objectActions, npcActions, logins, persistedDefaults, transcripts, quest };
 }
 
+/** Game ticks for a door, a ride or the winch to play out (the winch takes the longest, twelve). */
+const ticks = (count = 14) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
+
 function object(h, npcName, option, event) {
   const handler = h.objectActions.get(npcName)?.[option];
   assert.ok(handler, `${npcName} ${option} is registered`);
@@ -172,6 +183,53 @@ function action(h, event) {
 
 function hook(h, event) {
   h.events['npc-dialogue:hook'].forEach(handler => handler(event));
+  return event;
+}
+
+const CAVE_GUARD = { isNpc: () => true, getId: () => 4667, getSpawnPosition: () => new core.Location(3279, 9416, 0) };
+
+/** The message of one of Ana's talks: the step that rides, sends her up or hauls her out. */
+const anaTalk = (h, player, stepId) => action(h, { player, kind: 'message', stepId, playing: { page: 'The Tourist Trap' }, handled: false });
+const RIDE_EAST = '0j3nkW', RIDE_WEST = 'ZbFD8D', HAULED_UP = 'Hg6ayn';
+/** Continues a line of the talk last started, which is when Ana's barrel changes hands. */
+const continueLine = (h, player, text) => line(h, { player, text, playing: h.transcripts.at(-1) }).after();
+const LOADED = "Oh, there's no one operating the lift up top, hope this barrel isn't urgent? You'd better get back to work!";
+const CAUGHT = "Hey, what do you think you're doing?";
+/** Takes her from the barrel beside the winch. */
+const pickUpWinchAna = (h, player) => action(h, { player, npcId: core.NpcIdentifiers.ANA, kind: 'message', stepId: 'P2hTsY', handled: false });
+
+/** Searches the mine cart from the side the player is on, and rides it. */
+function rideCart(h, player) {
+  const east = player.getLocation().getX() > 3310;
+  object(h, 'Mine Cart', 'Search', { player, objectId: 2684, handled: false });
+  assert.equal(h.transcripts.at(-1).variant, east ? 'the-deeper-mine-searching-mine-cart-in-the-eastern-room' : 'the-deeper-mine-searching-the-mine-cart');
+  anaTalk(h, player, east ? RIDE_WEST : RIDE_EAST);
+  ticks();
+  assert.deepEqual(player.moves.at(-1), east ? [3302, 9417, 0] : [3319, 9431, 0]);
+}
+/** The guard puts the barrel on the lift, and the winch raises it. */
+function liftAna(h, player) {
+  object(h, 'Winch bucket', 'Use', { player, objectId: 18951, handled: false });
+  assert.equal(h.transcripts.at(-1).variant, 'the-deeper-mine-using-ana-in-a-barrel-on-the-winch');
+  continueLine(h, player, LOADED);
+  assert.equal(player.items.get(core.ItemIdentifiers.ANA_IN_A_BARREL), 0);
+  assert.equal(stage(h, player), 23);
+  object(h, 'Winch', 'Operate', { player, objectId: 18888, handled: false });
+  ticks();
+  assert.equal(h.transcripts.at(-1).variant, 'returning-to-the-surface-operate-winch-with-ana-in-it');
+  anaTalk(h, player, HAULED_UP);
+}
+
+function confirmedForge(h,p) {
+  const before=h.transcripts.length;
+  const event={player:p,objectId:2672,itemId:core.ItemIdentifiers.BRONZE_BAR,handled:false};
+  h.itemOnObject.forEach(handler=>handler(event));
+  if(h.transcripts.length!==before){
+    const playing=h.transcripts.at(-1);
+    const msg={player:p,kind:'message',playing};
+    action(h,{...msg,stepId:'4C6v3n'});
+    action(h,{...msg,stepId:'Zb3uu7'});
+  }
   return event;
 }
 
@@ -338,10 +396,13 @@ test('the gate wants the key, and the mine door the slave clothes', () => {
   assert.equal(carriedOnly.handled, true);
   assert.equal(p.moves.length, moveCountBeforeMine, 'carrying the slave clothes does not satisfy the mine disguise check');
   p.online = false;
+  ticks();
+  p.online = true;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
   const mine = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
+  ticks();
   assert.equal(mine.handled, true);
   assert.ok(p.moves.length > 0, 'the mine door moves the player underground');
 });
@@ -358,9 +419,10 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
       p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
       const event = object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
       assert.equal(event.handled, true);
+      ticks();
       assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
       assert.notDeepEqual(p.moves.at(-1), [3279, 3029, 0], 'exit is not the camp-gate landing');
-      assert.equal(stage(h, p), initialStage >= 8 && initialStage < 12 ? Math.max(initialStage, 9) : initialStage);
+      assert.equal(stage(h, p), initialStage);
     }
   }
   for (const objectId of [2675, 2676]) {
@@ -372,12 +434,16 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
     assert.equal(stage(h, p), 2);
     assert.ok(p.messages.includes("Guard: Hey, they're interesting clothes!"), 'the guards notice');
     p.online = false;
+    ticks();
+    p.online = true;
     p.equip(core.ItemIdentifiers.SLAVE_SHIRT, E.BODY_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_ROBE, E.LEG_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
     object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
-    assert.deepEqual(p.moves.at(-1), [3279, 9427, 0]);
-    assert.equal(stage(h, p), 4);
+    ticks();
+    assert.deepEqual(p.moves.at(-1), [3278, 9426, 0]);
+    assert.equal(p.getLocation().getY(), 9427, 'and on through the inner doors');
+    assert.equal(stage(h, p), 7, 'clothes traded for early count from here');
   }
 });
 
@@ -397,14 +463,13 @@ test('the Desert Clothes trade requires the carried set, and the camp gate wants
   assert.equal(gateOpens(h, p), true);
 });
 
-test('a failed inventory insert does not consume the prototype dart or advance the pineapple leg', () => {
+test('the pineapple message alone neither consumes the prototype dart nor advances the pineapple leg', () => {
   const h = harness();
   const p = makePlayer();
-  seedStage(h, p, 16);
+  seedStage(h, p, 15);
   p.items.set(core.ItemIdentifiers.PROTOTYPE_DART, 1);
-  p.setFailAdds(true);
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
-  assert.equal(stage(h, p), 16);
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
+  assert.equal(stage(h, p), 15);
   assert.equal(p.items.get(core.ItemIdentifiers.PROTOTYPE_DART), 1);
   assert.equal(p.items.get(core.ItemIdentifiers.TENTI_PINEAPPLE) ?? 0, 0);
 });
@@ -440,7 +505,7 @@ test('Talk-to offers the carried pineapple and commits the canonical message onc
   seedStage(h, p, 16);
   p.items.set(K.TENTI_PINEAPPLE, 2);
   p.setFull(true);
-  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667 }), PINEAPPLE_HANDOVER_VARIANT);
+  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667, npc: CAVE_GUARD }), PINEAPPLE_HANDOVER_VARIANT);
   const message = dialogueData['The Tourist Trap'].variants[PINEAPPLE_HANDOVER_VARIANT]
     .find(step => step.id === 'A30Q5M');
   assert.equal(message.text, 'You show the Tenti pineapple to the guard.');
@@ -452,7 +517,7 @@ test('Talk-to offers the carried pineapple and commits the canonical message onc
   assert.equal(stage(h, p), 17);
   action(h, event);
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1, 'repeated message cannot consume a second fruit');
-  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667 }),
+  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667, npc: CAVE_GUARD }),
     'the-quest-for-tenti-s-talking-to-the-guard-in-the-cave-after-giving-him-the-tenti-pineapple');
 });
 
@@ -460,7 +525,7 @@ test('pineapple Use starts the same handover and a second Use selects the refusa
   const h = harness(), p = makePlayer(), K = core.ItemIdentifiers;
   seedStage(h, p, 16);
   p.items.set(K.TENTI_PINEAPPLE, 2);
-  const event = { player: p, npcId: 4667, itemId: K.TENTI_PINEAPPLE, handled: false };
+  const event = { player: p, npcId: 4667, npc: CAVE_GUARD, itemId: K.TENTI_PINEAPPLE, handled: false };
   h.itemOnNpc.forEach(handler => handler(event));
   assert.equal(event.handled, true);
   assert.equal(h.transcripts.at(-1).variant, PINEAPPLE_HANDOVER_VARIANT);
@@ -487,7 +552,7 @@ test('pineapple handover rejects wrong actors, steps, stages and missing carried
   }
   for (const [stageValue, amount, npcId] of [[15, 1, 4667], [16, 0, 4667], [16, 1, 4656]]) {
     const p = makePlayer(); seedStage(h, p, stageValue); p.items.set(K.TENTI_PINEAPPLE, amount);
-    const event = { player: p, npcId, itemId: K.TENTI_PINEAPPLE, handled: false };
+    const event = { player: p, npcId, npc: { ...CAVE_GUARD, getId: () => npcId }, itemId: K.TENTI_PINEAPPLE, handled: false };
     h.itemOnNpc.forEach(handler => handler(event));
     assert.equal(event.handled, false);
     assert.equal(stage(h, p), stageValue);
@@ -495,7 +560,7 @@ test('pineapple handover rejects wrong actors, steps, stages and missing carried
   }
   assert.equal(h.transcripts.length, 0);
   const p = makePlayer(); seedStage(h, p, 16);
-  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667 }),
+  assert.equal(h.variants.at(-1)({ player: p, npcId: 4667, npc: CAVE_GUARD }),
     'getting-a-tenti-pineapple-talking-to-the-guard-by-the-cave-opening',
     'missing or bank-only pineapple is not a completed handover');
 });
@@ -512,10 +577,13 @@ test('the mine guard conversation advances the route and the camp can be left fo
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
 
-  action(h, { player: p, npcId: 4667, stepId: 'jZJCvV' });
+  action(h, { player: p, npcId: 4667, stepId: 'UW10f3' });
   assert.equal(stage(h, p), 8);
+  action(h, { player: p, npcId: 4667, stepId: 'CxRIlB' });
+  assert.equal(stage(h, p), 9, 'the pineapple request, not the mine exit, advances this milestone');
 
   object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2690, handled: false });
+  ticks();
   assert.equal(stage(h, p), 9);
   assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
 
@@ -553,7 +621,8 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 2);
   p.items.set(K.FEATHER, 10);
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  authorizeAnvil(h, p);
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'one bronze bar is spent (Wiki)');
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
@@ -567,7 +636,9 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   assert.equal(p.items.get(K.PROTOTYPE_DART), 1);
   assert.equal(stage(h, p), 15);
 
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: '2qLjHp' });
+  assert.equal(p.items.get(K.BRONZE_DART), 6);
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
   assert.equal(p.items.get(K.PROTOTYPE_DART), 0, 'the prototype dart is handed over');
   assert.equal(p.items.get(K.TECHNICAL_PLANS), 1, 'the technical plans stay with the player');
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1);
@@ -627,14 +698,14 @@ test('cart retrieval full bag and failed add remain retryable without consumptio
 
 test('retrieval rejects wrong barrels, stages, actors and already-carried Ana', () => {
   const K = core.ItemIdentifiers;
-  for (const [stageValue, id, x, y] of [[22,2681,3303,9418],[24,2681,3303,9418],
+  for (const [stageValue, id, x, y] of [[21,2681,3303,9418],[24,2681,3303,9418],
     [23,2680,3303,9418],[23,2681,3303,9415]]) {
     const h = harness(), p = makePlayer(); seedStage(h,p,stageValue);
     searchCartBarrel(h,p,id,x,y);
     assert.equal(h.transcripts.length,0);
     assert.equal(p.items.get(K.ANA_IN_A_BARREL) ?? 0,0);
   }
-  for (const [stageValue, npcId] of [[22,core.NpcIdentifiers.ANA],[24,core.NpcIdentifiers.ANA],[23,4667]]) {
+  for (const [stageValue, npcId] of [[21,core.NpcIdentifiers.ANA],[24,core.NpcIdentifiers.ANA],[23,4667]]) {
     const h=harness(),p=makePlayer();seedStage(h,p,stageValue);pickUpCartAna(h,p,npcId);
     assert.equal(p.items.get(K.ANA_IN_A_BARREL) ?? 0,0);
   }
@@ -647,10 +718,13 @@ test('actual bucket consumption seals credit and only consuming Ana on a genuine
   const h=harness(),p=makePlayer(),K=core.ItemIdentifiers;seedStage(h,p,23);
   p.items.set(K.ANA_IN_A_BARREL,1);
   object(h,'Winch bucket','Use',{player:p,objectId:18951,handled:false});
+  assert.equal(p.items.get(K.ANA_IN_A_BARREL),1,'the guard has not taken the barrel yet');
+  continueLine(h,p,LOADED);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),0);
   assert.equal(p.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE),true);
   searchCartBarrel(h,p);pickUpCartAna(h,p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),0);
+  anaTalk(h,p,HAULED_UP);
   seedStage(h,p,21);
   const placement={player:p,objectId:2684,itemId:K.ANA_IN_A_BARREL,handled:false};
   h.itemOnObject.forEach(handler=>handler(placement));
@@ -666,7 +740,7 @@ test('actual bucket consumption seals credit and only consuming Ana on a genuine
   h.itemOnObject.forEach(handler=>handler(placement));
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),0);assert.equal(stage(h,p),22);
   assert.equal(p.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE),false);
-  object(h,'Mine Cart','Search',{player:p,objectId:2684,handled:false});
+  p.setLocation(3318,9431);rideCart(h,p);
   searchCartBarrel(h,p);pickUpCartAna(h,p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),1);assert.equal(stage(h,p),23);
   h.itemOnObject.forEach(handler=>handler(placement));
@@ -681,7 +755,7 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   seedStage(h, p, 16);
   p.items.set(K.TENTI_PINEAPPLE, 1);
 
-  const distraction = { player: p, npcId: 4667, itemId: K.TENTI_PINEAPPLE, handled: false };
+  const distraction = { player: p, npcId: 4667, npc: CAVE_GUARD, itemId: K.TENTI_PINEAPPLE, handled: false };
   h.itemOnNpc.forEach(handler => handler(distraction));
   assert.equal(distraction.handled, true);
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1);
@@ -690,19 +764,23 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 0);
   assert.equal(stage(h, p), 17);
 
+  p.setLocation(3280, 9414);
   object(h, 'Mine cave', 'Walk through', { player: p, objectId: 2698, handled: false });
+  ticks();
   assert.equal(stage(h, p), 18);
 
   object(h, 'Barrel', 'Search', { player: p, objectId: 2680, handled: false });
   assert.equal(p.items.get(K.BARREL), 1);
   assert.equal(stage(h, p), 19);
 
-  object(h, 'Mine Cart', 'Search', { player: p, objectId: 2684, handled: false });
+  p.setLocation(3302, 9418);
+  rideCart(h, p);
   assert.equal(stage(h, p), 20);
 
   const ana = { player: p, npcId: core.NpcIdentifiers.ANA, itemId: K.BARREL, handled: false };
   h.itemOnNpc.forEach(handler => handler(ana));
   assert.equal(ana.handled, true);
+  continueLine(h, p, CAUGHT);
   assert.equal(p.items.get(K.BARREL), 0);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   assert.equal(stage(h, p), 21);
@@ -713,16 +791,17 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 0, 'Ana is put on the mine cart');
   assert.equal(stage(h, p), 22);
 
-  object(h, 'Mine Cart', 'Search', { player: p, objectId: 2684, handled: false });
+  p.setLocation(3318, 9431);
+  rideCart(h, p);
   assert.equal(stage(h, p), 23);
   searchCartBarrel(h, p);
   pickUpCartAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
-  object(h, 'Winch bucket', 'Use', { player: p, objectId: 18951, handled: false });
-  assert.equal(stage(h, p), 23);
-  object(h, 'Winch', 'Operate', { player: p, objectId: 18888, handled: false });
+  liftAna(h, p);
   assert.equal(stage(h, p), 24);
   object(h, 'Barrel', 'Search', { player: p, objectId: 18962, handled: false });
+  assert.equal(h.transcripts.at(-1).variant, 'returning-to-the-surface-search-barrel-containing-ana');
+  pickUpWinchAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   object(h, 'Wooden cart', 'Search', { player: p, objectId: 18958, handled: false });
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 0);
@@ -783,7 +862,7 @@ test('login migrates the old plugin stages without renumbering completed saves a
   assert.equal(stage(h, p), 10, 'old stage 20 becomes the Al Shabim task stage');
   assert.equal(p.getAttribute(STAGE_VERSION_ATTRIBUTE), 1);
   runtime.sendQuestVarps({ player: p });
-  assert.ok(p.log.some(entry => entry[0] === 'sendConfig' && entry[1] === 197 && entry[2] === 10));
+  assert.ok(p.log.some(entry => entry[0] === 'sendConfig' && entry[1] === 197 && entry[2] === 11), 'live sends 11 once Al Shabim has given his task (rsprox 923978)');
 
   const disguised = makePlayer('tourist-disguised');
   disguised.setAttribute('quest.the_tourist_trap.stage', 10);
@@ -792,6 +871,7 @@ test('login migrates the old plugin stages without renumbering completed saves a
 
   const carrying = makePlayer('tourist-carrying');
   carrying.setAttribute('quest.the_tourist_trap.stage', 25);
+  carrying.items.set(core.ItemIdentifiers.ANA_IN_A_BARREL, 1);
   h.logins.forEach(handler => handler({ player: carrying }));
   assert.equal(stage(h, carrying), 21, 'old stage 25 becomes Ana in a barrel');
 
@@ -842,6 +922,8 @@ test('barrelling Ana hides the underground cache form at the normal item/stage t
   const event = { player: p, npcId: 6230, itemId: K.BARREL, handled: false };
   h.itemOnNpc.forEach(handler => handler(event));
   assert.equal(event.handled, true);
+  assert.equal(visibleAna()?.id, 4629, 'she is still arguing');
+  continueLine(h, p, CAUGHT);
   assert.equal(p.items.get(K.BARREL), 0);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   assert.equal(stage(h, p), 21);
@@ -922,19 +1004,19 @@ test('the placed winch barrel and camp cart carry Ana out of the camp', () => {
   h.itemOnObject.forEach(handler => handler(anaOnMineCart));
   assert.equal(stage(h, p), 22);
 
-  object(h, 'Mine Cart', 'Search', { player: p, objectId: 2684, handled: false });
+  p.setLocation(3318, 9431);
+  rideCart(h, p);
   assert.equal(stage(h, p), 23);
   searchCartBarrel(h, p);
   pickUpCartAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
-  object(h, 'Winch bucket', 'Use', { player: p, objectId: 18951, handled: false });
-  assert.equal(stage(h, p), 23);
-  object(h, 'Winch', 'Operate', { player: p, objectId: 18888, handled: false });
+  liftAna(h, p);
   assert.equal(stage(h, p), 24);
   assert.equal(varbit(p, 2808), 1, 'the barrel with Ana appears west of the winch');
 
   // The map places the transform parent 18963; the cache turns it into 18962.
   object(h, 'Barrel', 'Search', { player: p, objectId: 18963, handled: false });
+  pickUpWinchAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1, 'Ana is found in the barrel');
   assert.equal(varbit(p, 2808), 0);
 
@@ -972,14 +1054,16 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 1);
+  p.items.set(K.FEATHER, 20);
+  authorizeAnvil(h, p);
   let roll = 0.999;
   t.mock.method(Math, 'random', () => roll);
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP) ?? 0, 0, 'a failed smith makes no tip');
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'and keeps the bar');
   assert.equal(stage(h, p), 12);
   roll = 0;
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 0);
 
@@ -996,7 +1080,8 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   assert.deepEqual(p.xp.filter(([skill]) => skill === core.Skill.FLETCHING), [[core.Skill.FLETCHING, 10]]);
 });
 
-test('the prototype dart hand-in keeps the technical plans the anvil needs', () => {
+test('the prototype dart hand-in keeps the technical plans the anvil needs', (t) => {
+  t.mock.method(Math, 'random', () => 0); // the forging roll succeeds
   const h = harness();
   const p = makePlayer();
   const K = core.ItemIdentifiers;
@@ -1010,16 +1095,18 @@ test('the prototype dart hand-in keeps the technical plans the anvil needs', () 
   assert.equal(selector({ player: p, npcId: core.NpcIdentifiers.AL_SHABIM }),
     'the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-prototype-dart');
 
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: '2qLjHp' });
+  assert.equal(p.items.get(K.BRONZE_DART), 6);
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
   assert.equal(p.items.get(K.PROTOTYPE_DART), 0, 'the prototype dart is handed over');
   assert.equal(p.items.get(K.TECHNICAL_PLANS), 1, 'the technical plans stay with the player');
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1);
   assert.equal(stage(h, p), 16);
   assert.equal(selector({ player: p, npcId: core.NpcIdentifiers.AL_SHABIM }),
-    'the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-technical-plans',
-    'the plans are still held, so the canonical plans dialogue stays reachable');
+    'the-quest-for-tenti-s-talking-to-al-shabim-with-the-pineapple-in-bank-or-inventory',
+    'the plans are still held, and do not hide the pineapple talk');
 
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1, 'the dart tip can be forged again');
 });
@@ -1033,13 +1120,15 @@ test('dart crafting enforces the actual Smithing and Fletching requirements with
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 3);
+  p.items.set(K.FEATHER, 10);
+  authorizeAnvil(h, p);
   p.setSkillLevel(core.Skill.SMITHING, 19);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.BRONZE_BAR), 3, 'low Smithing leaves the bars intact');
   assert.equal(stage(h, p), 12);
 
   p.setSkillLevel(core.Skill.SMITHING, 20);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 2, 'one bar is used (Wiki)');
   p.items.set(K.FEATHER, 10);
@@ -1090,6 +1179,8 @@ test('a lost slave outfit is recovered the canonical way', () => {
   p.setLocation(3301, 3036, 0);
 
   choice(h, { player: p, npcId: core.NpcIdentifiers.MALE_SLAVE, option: "Yes, I'll trade." });
+  assert.equal(p.items.get(K.DESERT_SHIRT), 1, 'the slave has yet to look at them');
+  action(h, { player: p, npcId: core.NpcIdentifiers.MALE_SLAVE, stepId: 'Q30ZW_' });
   assert.equal(p.items.get(K.DESERT_SHIRT), 0);
   assert.equal(p.items.get(K.DESERT_ROBE), 0);
   assert.equal(p.items.get(K.DESERT_BOOTS), 0);
@@ -1102,12 +1193,15 @@ test('a lost slave outfit is recovered the canonical way', () => {
   assert.equal(mine.handled, true);
   assert.equal(p.moves.length, 0, 'the carried outfit alone does not enter the mine');
   p.online = false;
+  ticks();
+  p.online = true;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
   const wornMine = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
   assert.equal(wornMine.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3279, 9427, 0]);
+  ticks();
+  assert.deepEqual(p.moves.at(-1), [3278, 9426, 0]);
 });
 
 test('the escaping slave owns his own transcript and turns back into a male slave', () => {
@@ -1148,6 +1242,7 @@ test('Tourist Trap registered before Tribal Totem releases the real mansion ches
     const tribal = runtime.getRegisteredQuests().findLast(entry => entry.key === 'tribal_totem');
     const player = makePlayer('shared-chest-owner');
     player.setLocation(2639, 3324, 1);
+    player.getMovementQueue = () => ({ didMovePreviousCycle: () => false }); // already beside the chest
     tribal.setStage(player, 4);
     const dispatch = (object, option) => {
       const definition = object.getDefinition();
@@ -1268,3 +1363,11 @@ test('captain key auto-collection ignores other actors and an unstarted quest', 
     assert.equal(context.handledItemIds.has(core.ItemIdentifiers.METAL_KEY),false);
   }
 });
+
+function authorizeAnvil(h, p) {
+  const event = line(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM,
+    text: "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished." });
+  assert.equal(typeof event.after, 'function');
+  event.after();
+  assert.equal(p.getAttribute('the-tourist-trap:tent-permission'), true);
+}

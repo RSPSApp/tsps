@@ -5,7 +5,7 @@
 //
 // Production state reproduced: the standard NPC attacks the player (a real hit lands through the real hit queue,
 // setting the player's attacker), and the own superior is spawned owned by the player and attacks the player
-// (Superiors.Slayer.js spawnForTask: owner set, then superior.getCombat().attack(player)). The player then clicks
+// (as one that attacks first does, Superiors.Slayer.js). The player then clicks
 // the superior: player.getCombat().attack(superior), and the REAL combat cycle runs for several ticks
 // (Combat.preMovementProcess / postMovementProcess via World.processCycle).
 //

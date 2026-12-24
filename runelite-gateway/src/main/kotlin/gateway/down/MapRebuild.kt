@@ -48,6 +48,10 @@ sealed class MapRebuild(val zoneX: Int, val zoneZ: Int) {
 
         private fun inScene(x: Int, z: Int) = x - zoneX + 6 in 0 until SCENE_ZONES && z - zoneZ + 6 in 0 until SCENE_ZONES
 
+        /** Whether this scene and [other] copy the same template zone at absolute zone coordinates [x], [z] on [level]. */
+        fun sameTemplateAt(other: Region, level: Int, x: Int, z: Int): Boolean =
+            zoneAt(level, x, z) == other.zoneAt(level, x, z)
+
         /** The same instance: every zone both scenes have is the same copy, and no reload was asked. */
         override fun sameMapAs(current: MapRebuild): Boolean {
             if (reload || current !is Region) return false

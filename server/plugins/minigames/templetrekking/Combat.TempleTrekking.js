@@ -143,7 +143,7 @@ function ghastSwing(trek, npc, target) {
   }
   const damage = Common.randomInt(0, GHAST_MAX_HITS[tierIndex(trek)]);
   npc.performAnimation(new Animation(npc.getDefinition().getAttackAnim()));
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 /** Whether `npc` (of any size) stands next to `target`. */
@@ -171,10 +171,17 @@ function tickHiddenGhast(trek, npc) {
   ghastSwing(trek, npc, target);
 }
 
+/** A juvinate the Retainer special attack holds stands still and attacks nobody (VampyreJuveniles). */
+function held(npc) {
+  const request = { npc, held: false };
+  Common.api.emitCustomEvent("vampyres:held", request);
+  return request.held;
+}
+
 function tickCombat(trek, room) {
   for (const npc of room.monsters) {
     if (!npc.isRegistered?.() || npc.getHitpoints() <= 0 || npc.isDyingFunction?.()) continue;
-    if (trek.tickCount < npc.__trekReadyAt) continue;
+    if (trek.tickCount < npc.__trekReadyAt || held(npc)) continue;
     if (hiddenGhast(trek, npc)) {
       tickHiddenGhast(trek, npc);
       continue;
@@ -293,6 +300,22 @@ function pouchOnGhast(event) {
   target.getCombat().attack(player);
 }
 
+/**
+ * Guthix balance on a held juvinate ("vampyres:guthix-balance" from VampyreJuveniles): one that dies
+ * or turns human leaves the room as a kill does (worth the route's kill points), and the human
+ * stands in its place in the trek's instance. A feral one is fought and dies as any monster.
+ */
+function guthixBalance(event) {
+  const { npc } = event;
+  const trek = npc?.__templeTrek;
+  if (!trek || trek.ended || !trek.room?.monsters?.has(npc)) return;
+  event.handled = true;
+  const tile = trek.area.templateOf(npc.getLocation());
+  monsterDied(trek, npc);
+  trek.despawn(npc);
+  if (event.outcome === "human") event.human = trek.spawn(event.humanId, tile, { wanderRadius: event.wanderRadius, face: event.face });
+}
+
 /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
@@ -325,6 +348,17 @@ function nailBeastDrops({ killer, npc }) {
   if (Math.random() < 1 / NAIL_BEAST_DROPS.curvedBone[1]) drop(NAIL_BEAST_DROPS.curvedBone[0], 1);
 }
 
+/** Adds what fits in the inventory and leaves the rest on the floor under the player. */
+function giveOrDrop(player, itemId, amount) {
+  const inventory = player.getInventory();
+  const fits = Math.min(amount, inventory.getFreeSlots());
+  if (fits > 0) inventory.adds(itemId, fits);
+  const ground = Common.api.getItemOnGroundManager();
+  for (let i = fits; i < amount; i++) {
+    ground.registerLocation(player, new Common.core.Item(itemId, 1), player.getLocation().clone(), undefined, lootOptions(player, itemId));
+  }
+}
+
 function skinSnake(event) {
   const { player, npc } = event;
   const trek = Trek.trekOf(player);
@@ -335,7 +369,7 @@ function skinSnake(event) {
   }
   player.performAnimation(new Common.core.Animation(SKIN_ANIMATION));
   trek.despawn(npc);
-  player.getInventory().adds(Common.data.items.templetrek_swamp_snake_hide, Common.randomInt(...SNAKE_HIDES));
+  giveOrDrop(player, Common.data.items.templetrek_swamp_snake_hide, Common.randomInt(...SNAKE_HIDES));
   return true;
 }
 
@@ -352,9 +386,10 @@ function attachCombat(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onCombatHitResolved(hitResolved);
   api.onItemOnNpc(pouchOnGhast);
+  api.onCustomEvent("vampyres:guthix-balance", guthixBalance);
   api.onCustomEvent("npc-drops:generated", snakeRemains);
   api.onNpcDeath(nailBeastDrops);
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat };

@@ -26,7 +26,7 @@ module.exports = {
     api.persistAttribute(attributes.pbs);
     api.persistAttribute(attributes.chests, 0);
     api.persistAttribute(attributes.grandChests, 0);
-    api.persistAttribute(attributes.return);
+    api.persistAttribute(attributes.return, undefined, { boundToPlace: true });
     require("./hallowedsepulchre/Run.HallowedSepulchre").attachRun(api);
     require("./hallowedsepulchre/Lobby.HallowedSepulchre").attachLobby(api);
     require("./hallowedsepulchre/Obstacles.HallowedSepulchre").attachObstacles(api);

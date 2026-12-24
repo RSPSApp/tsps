@@ -70,6 +70,8 @@ function container(size) {
     getAmount: id => items.filter(item => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     getFreeSlots: () => items.filter(item => item.getId() < 0).length,
     adds(id, amount) { const i = items.findIndex(item => item.getId() < 0); assert.ok(i >= 0, 'inventory full'); items[i] = new core.Item(id, amount); },
+    // As strict as adds: nothing in these legs may need the floor.
+    forceAdd(_player, item) { this.adds(item.getId(), item.getAmount()); },
     deleteNumber(id, amount) { const i = items.findIndex(item => item.getId() === id); assert.ok(i >= 0, `missing item ${id}`); items[i] = new core.Item(-1, 0); },
   };
 }

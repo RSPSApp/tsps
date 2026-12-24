@@ -35,6 +35,7 @@ const api = {
   persistAttribute() {},
   onPlayerLogin() {},
   onNpcsInteraction() {},
+  onNpcDialogueCondition() {},
   onCustomEvent() {},
   emitCustomEvent() {},
   getTaskManager: () => ({ submit(task) { task.setRunning(true); pendingTasks.push(task); } }),

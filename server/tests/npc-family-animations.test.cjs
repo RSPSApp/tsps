@@ -133,3 +133,34 @@ test("creatures whose names match no animation family fight with their own rig's
     }
   }
 });
+
+// The POH dungeon's guard dog, hellhound and steel dragon, and the Arceuus reanimated hellhound, are fought
+// in normal play. They are not on the human frame map, so they play their own death, not -1 or the human one.
+test("the POH dungeon guards and the reanimated hellhound die with their own animation", () => {
+  for (const [id, death] of [
+    [131, 6564], // dog_update_medium_dog_death
+    [135, 6576], // the hellhound death live sends for 105 and 7256
+    [139, 92], // dragon_death, as for steel dragon 274
+    [11463, 6576],
+  ]) {
+    assert.equal(roles(id).death, death, `${id} ${CacheDefinitions.getNpc(id).name}`);
+    const stand = CacheDefinitions.getSeqFrameMapId(CacheDefinitions.getNpc(id).idleSeqId);
+    assert.equal(CacheDefinitions.getSeqFrameMapId(death), stand, `${id}: ${death}`);
+  }
+});
+
+// Removal delay and sounds: 131 and 135 from rsprox_transcripts/230/02877.txt (guard dog removed 5 ticks after the
+// death animation, hellhound 4), 139 from steel dragon 274 (5 ticks, 410/409), 11463 from hellhound 105 (3719/3718).
+test("the POH dungeon guards and the reanimated hellhound keep their death ticks and sounds", () => {
+  for (const [id, ticks, hit, death] of [
+    [131, 5, 3719, 3718],
+    [135, 4, 3719, 3718],
+    [139, 5, 410, 409],
+    [11463, 4, 3719, 3718],
+  ]) {
+    const definition = NpcDefinition.forId(id);
+    assert.equal(definition.getDeathTicks(), ticks, `${id} death ticks`);
+    assert.equal(definition.getHitSound(), hit, `${id} hit sound`);
+    assert.equal(definition.getDeathSound(), death, `${id} death sound`);
+  }
+});

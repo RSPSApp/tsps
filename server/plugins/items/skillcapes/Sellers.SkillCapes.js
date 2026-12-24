@@ -114,12 +114,14 @@ const CONDITIONS = [
   [/(?:does not|doesn't) have 99 \w+/i, ({ player, cape }) => !mastered(player, cape) && !carriesUnblessed({ player, cape })],
   [/has 99 \w+/i, ({ player, cape }) => mastered(player, cape)],
   [/(?:does not|doesn't) have an? (?:skillcape|\w+ cape)|does not have a skillcape of/i, ({ player, cape }) => !ownsCape(player, cape)],
-  [/has an? (?:skillcape|\w+ cape)|has a skillcape of|already bought a skillcape before/i, ({ player, cape }) => ownsCape(player, cape)],
+  [/has an? (?:skillcape|\w+ cape)|has a skillcape of|already bought a skillcape before|has bought the \w+ cape/i, ({ player, cape }) => ownsCape(player, cape)],
 ];
 
 function sellerCondition(event) {
   const master = masterFor(event);
   if (!master || typeof event.text !== "string") return null;
+  // Tafani also heals: whether healing is closed (Deadman) is the Emir's Arena hospital's question to answer.
+  if (/deadman world/i.test(event.text) && event.definition?.getName?.() === "Surgeon General Tafani") return null;
   for (const [pattern, answer] of CONDITIONS) {
     if (pattern.test(event.text)) return answer({ player: event.player, cape: master.cape });
   }
@@ -140,16 +142,20 @@ function sell(player, cape) {
   return true;
 }
 
-/** Some transcripts both list the hood hand-out and narrate it; one hood per request. */
+/** The Head chef's page lists the hood hand-out just before the message that narrates it; the message gives it. */
+const HOOD_BEFORE_MESSAGE_STEP_ID = "1UrJpE";
+/** Martin's lists it just after, once his box has given it; one hood per request. */
 const HOOD_REPEAT_TICKS = 5;
 const lastHood = new WeakMap();
 
-function giveHood(player, cape) {
-  const now = Capes.core.World.getProcessCycle();
+function justHanded(player) {
   const last = lastHood.get(player);
-  if (last !== undefined && now - last < HOOD_REPEAT_TICKS) return;
-  if (player.getInventory().getFreeSlots() === 0) return;
-  lastHood.set(player, now);
+  return last !== undefined && Capes.core.World.getProcessCycle() - last < HOOD_REPEAT_TICKS;
+}
+
+function giveHood(player, cape) {
+  if (justHanded(player) || player.getInventory().getFreeSlots() === 0) return;
+  lastHood.set(player, Capes.core.World.getProcessCycle());
   player.getInventory().adds(cape.hood, 1);
 }
 
@@ -176,8 +182,17 @@ function sellerAction(event) {
     }
     event.handled = handled;
   } else if (/hands you another hood|\bhood\.?$/i.test(text) && !/cape/i.test(text.replace(/skillcape/i, ""))) {
-    giveHood(event.player, master.cape);
     event.handled = handled;
+    if (event.stepId === HOOD_BEFORE_MESSAGE_STEP_ID || !ownsCape(event.player, master.cape)) event.handled = true;
+    else if (event.kind !== "message") giveHood(event.player, master.cape);
+    else if (event.player.getInventory().getFreeSlots() === 0) {
+      event.player.sendMessage("You don't have enough inventory space.");
+      event.handled = true;
+    } else {
+      // An item box, and the hood once it is continued (rsprox 232/03129 ticks 298-299, 232/03131 ticks 6618-6622).
+      event.box = { items: [master.cape.hood] };
+      event.after = () => giveHood(event.player, master.cape);
+    }
   } else if (/^99,000 coins$/i.test(text.trim())) {
     // Ignatius Vulcan's transcript lists the payment on its own; the hand-out takes it.
     event.handled = true;

@@ -205,6 +205,8 @@ function shroudHanded(event) {
   }
   const id = shroudIds()[tier - 1];
   inventory.add(new Item(id, 1), true);
+  // Logged with the cape, once however often it is claimed (rsprox 231/410 t877).
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: id, ensure: true });
   // The transcript's box shows the cape (tbox pic).
   event.box = { items: [id] };
 }

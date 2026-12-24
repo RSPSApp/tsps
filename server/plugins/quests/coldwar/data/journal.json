@@ -1,0 +1,1261 @@
+{
+ "_source": "Quest journal as the revision 243.1 capture sends it (ColdWar.bin), one snapshot per stage it was opened at (the latest when opened twice); the key is varbit 3293 peng_quest and tick the recording tick.",
+ "stageTicks": {
+  "5": 212,
+  "10": 387,
+  "15": 433,
+  "20": 506,
+  "25": 555,
+  "30": 1124,
+  "35": 1166,
+  "40": 1473,
+  "45": 1490,
+  "50": 1715,
+  "55": 1885,
+  "60": 1992,
+  "65": 2074,
+  "70": 2237,
+  "75": 2462,
+  "80": 2493,
+  "85": 2519,
+  "90": 2541,
+  "95": 2662,
+  "100": 2675,
+  "105": 3046,
+  "110": 3105,
+  "115": 3199,
+  "120": 3365,
+  "125": 3479,
+  "130": 3532,
+  "135": 3630
+ },
+ "recorded": {
+  "5": {
+   "tick": 283,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "@qj_normal@To build the bird hide I need:",
+    "<str>10 Oak planks",
+    "<str>10 Steel nails",
+    "<str>1 Hammer",
+    "<str>1 Spade",
+    "@qj_normal@I need to speak to Larry at the iceberg. I can get there by",
+    "@qj_normal@speaking to Larry at the @qj_highlight@Ardougne Zoo@qj_normal@ or at the coast of",
+    "@qj_normal@@qj_highlight@@qj_highlight@Rellekka.",
+    "@qj_normal@There is a road from @qj_highlight@Catherby@qj_normal@ going north. I should follow it",
+    "@qj_highlight@@qj_normal@until I reach the @qj_highlight@Sinclair Mansion. @qj_normal@I take a left at the Mansion,",
+    "@qj_highlight@@qj_normal@cross two bridges and follow the road until I reach @qj_highlight@Rellekka@qj_normal@.",
+    "@qj_highlight@@qj_normal@Then I head east, around Rellekka, to the coast near the",
+    "@qj_normal@@qj_highlight@@qj_highlight@entrance of Keldagrim."
+   ]
+  },
+  "15": {
+   "tick": 481,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "@qj_normal@I think Larry wants to talk about what we saw."
+   ]
+  },
+  "20": {
+   "tick": 513,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "@qj_normal@I need to meet Larry away from the iceberg. I should take the",
+    "@qj_normal@boat back to the @qj_highlight@coast of Rellekka@qj_normal@ so he can tell me his plan",
+    "@qj_highlight@@qj_normal@to infiltrate the penguins."
+   ]
+  },
+  "25": {
+   "tick": 1118,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "@qj_normal@I need to take the suit to Larry and show him I've completed it."
+   ]
+  },
+  "35": {
+   "tick": 1372,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "@qj_normal@I need to meet Larry at the @qj_highlight@Ardougne Zoo. @qj_normal@We'll try out the",
+    "@qj_highlight@@qj_normal@suit on the penguins there."
+   ]
+  },
+  "45": {
+   "tick": 1566,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "@qj_normal@I need to go find the penguin operatives in Lumbridge. His",
+    "@qj_normal@instructions were a bit woolly. Larry will meet me there."
+   ]
+  },
+  "50": {
+   "tick": 1761,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "@qj_normal@I need to get the secret phrase from the Zoo penguin so I can",
+    "@qj_normal@talk to the penguins in Lumbridge."
+   ]
+  },
+  "55": {
+   "tick": 1896,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "@qj_normal@I need to tell the secret phrase to the penguins in Lumbridge."
+   ]
+  },
+  "60": {
+   "tick": 2032,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "@qj_normal@The Lumbridge penguins want me to investigate Farmer Fred,",
+    "@qj_normal@the owner of the sheep field."
+   ]
+  },
+  "65": {
+   "tick": 2110,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "@qj_normal@I need to tell the penguins what I found out about Farmer Fred."
+   ]
+  },
+  "70": {
+   "tick": 2284,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "@qj_normal@I know where the outpost is and I know the password. Once I",
+    "@qj_normal@tell Larry, we'll return to the iceberg."
+   ]
+  },
+  "80": {
+   "tick": 2497,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "<str>Larry and I returned to the iceberg. I gave the correct",
+    "<str>greeting to the guard at the door.",
+    "<str>Then I gave him the password. I thought I was on my way in but",
+    "<str>the guard told me I couldn't get in without ID. Why penguins",
+    "<str>need ID eludes me.",
+    "<str>Larry suggested finding a shifty penguin who could get me a",
+    "<str>fake ID. I spoke to a penguin named Noodle.",
+    "@qj_normal@Noodle wants swamp tar and 5 chicken feathers, then he'll",
+    "@qj_normal@give me an ID and a mission report."
+   ]
+  },
+  "100": {
+   "tick": 2839,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "<str>Larry and I returned to the iceberg. I gave the correct",
+    "<str>greeting to the guard at the door.",
+    "<str>Then I gave him the password. I thought I was on my way in but",
+    "<str>the guard told me I couldn't get in without ID. Why penguins",
+    "<str>need ID eludes me.",
+    "<str>Larry suggested finding a shifty penguin who could get me a",
+    "<str>fake ID. I spoke to a penguin named Noodle.",
+    "<str>Noodle wanted swamp tar and chicken feathers in exchange",
+    "<str>for an ID and a mission report.",
+    "<str>I used the ID on the guard and he let me into the iceberg. I",
+    "<str>needed to be debriefed before I could go any further.",
+    "<str>I met a KGP agent in the debriefing room. I gave him all the",
+    "<str>mission reports.",
+    "@qj_normal@Apparently, I need to complete a physical. There's an agility",
+    "@qj_normal@course on the other side of the iceberg, through the door in",
+    "@qj_normal@the interrogation room."
+   ]
+  },
+  "105": {
+   "tick": 3091,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "<str>Larry and I returned to the iceberg. I gave the correct",
+    "<str>greeting to the guard at the door.",
+    "<str>Then I gave him the password. I thought I was on my way in but",
+    "<str>the guard told me I couldn't get in without ID. Why penguins",
+    "<str>need ID eludes me.",
+    "<str>Larry suggested finding a shifty penguin who could get me a",
+    "<str>fake ID. I spoke to a penguin named Noodle.",
+    "<str>Noodle wanted swamp tar and chicken feathers in exchange",
+    "<str>for an ID and a mission report.",
+    "<str>I used the ID on the guard and he let me into the iceberg. I",
+    "<str>needed to be debriefed before I could go any further.",
+    "<str>I met a KGP agent in the debriefing room. I gave him all the",
+    "<str>mission reports.",
+    "<str>But, even after all that, I still had to complete a physical! It",
+    "<str>was an agility course, but I had to do it in my penguin suit. I",
+    "<str>saw a regiment doing drills. They look quite dangerous.",
+    "@qj_normal@I need to warn Larry about the army I saw!"
+   ]
+  },
+  "110": {
+   "tick": 3158,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "<str>Larry and I returned to the iceberg. I gave the correct",
+    "<str>greeting to the guard at the door.",
+    "<str>Then I gave him the password. I thought I was on my way in but",
+    "<str>the guard told me I couldn't get in without ID. Why penguins",
+    "<str>need ID eludes me.",
+    "<str>Larry suggested finding a shifty penguin who could get me a",
+    "<str>fake ID. I spoke to a penguin named Noodle.",
+    "<str>Noodle wanted swamp tar and chicken feathers in exchange",
+    "<str>for an ID and a mission report.",
+    "<str>I used the ID on the guard and he let me into the iceberg. I",
+    "<str>needed to be debriefed before I could go any further.",
+    "<str>I met a KGP agent in the debriefing room. I gave him all the",
+    "<str>mission reports.",
+    "<str>But, even after all that, I still had to complete a physical! It",
+    "<str>was an agility course, but I had to do it in my penguin suit. I",
+    "<str>saw a regiment doing drills. They look quite dangerous.",
+    "<str>I rushed to tell Larry about the army. He said it sounded like",
+    "<str>they were preparing for war... with us.",
+    "@qj_normal@Larry wants me to find a secret room in the iceberg where",
+    "@qj_normal@they are making their war plans."
+   ]
+  },
+  "115": {
+   "tick": 3274,
+   "lines": [
+    "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+    "<str>the north.",
+    "<str>I should take the road from Catherby going north. I follow it",
+    "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+    "<str>cross two bridges and follow the road until I reach Rellekka.",
+    "<str>Then I head east, around Rellekka, to the coast near the",
+    "<str>entrance of Keldagrim.",
+    "<str>I built the bird hide structure. It wasn't easy to do in all this",
+    "<str>snow.",
+    "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+    "<str>as exciting as I expected, but Larry seemed to think",
+    "<str>otherwise.",
+    "<str>Larry had this crackpot idea about making a penguin suit and",
+    "<str>infiltrating their ranks. Apparently, he used to work at the",
+    "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+    "<str>him fired.",
+    "<str>I made a penguin suit using my crafting table at my house. I",
+    "<str>used a wood plank, a piece of silk and a clockwork mechanism.",
+    "<str>We tried out the suit at the Zoo. Being shrunk down and",
+    "<str>walking around as a penguin was easier than I expected. The",
+    "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+    "<str>The greeting was what we observed the penguins on the",
+    "<str>iceberg doing. I had to cheer, then bow and shiver.",
+    "<str>He asked if I'd learned how to fly. How very strange! I decided",
+    "<str>to improvise.",
+    "<str>I told him about getting shot out of a cannon. I hope I never",
+    "<str>have to do that again.",
+    "<str>I explained how I'd flown in a hot air balloon. That will sure",
+    "<str>confuse them.",
+    "<str>I said that I flapped really hard and jumped. He seemed to buy",
+    "<str>it.",
+    "<str>He noted it down in his mission report and then gave it to me.",
+    "<str>He told me to go and see the penguins in Lumbridge. Larry",
+    "<str>said he'd meet me there.",
+    "<str>I went to Lumbridge and found the penguin operatives",
+    "<str>disguised as sheep in Farmer Fred's field! I performed the",
+    "<str>greeting correctly for these new penguins. They didn't seem",
+    "<str>impressed.",
+    "<str>These Lumbridge penguins wouldn't talk to me with out a",
+    "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+    "<str>knows the phrase?",
+    "<str>I managed to 'convince' the penguin to tell me the secret",
+    "<str>phrase. It was: Do not trust the walrus.",
+    "<str>I went back to Lumbridge to tell the penguins the secret",
+    "<str>phrase. They talked to me, but reluctantly.",
+    "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+    "<str>to Fred, but he wasn't too impressed when I explained that",
+    "<str>there were penguins in his field.",
+    "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+    "<str>up a little.",
+    "<str>I said that Farmer Fred was the King of Lumbridge. They",
+    "<str>thought I was being serious!",
+    "<str>Then they gave me their mission report.",
+    "<str>I managed to get the Lumbridge penguins to tell me where this",
+    "<str>'outpost' is. It's the iceberg we visited originally! They said",
+    "<str>the password to get in was 'cabbage'.",
+    "<str>Larry and I returned to the iceberg. I gave the correct",
+    "<str>greeting to the guard at the door.",
+    "<str>Then I gave him the password. I thought I was on my way in but",
+    "<str>the guard told me I couldn't get in without ID. Why penguins",
+    "<str>need ID eludes me.",
+    "<str>Larry suggested finding a shifty penguin who could get me a",
+    "<str>fake ID. I spoke to a penguin named Noodle.",
+    "<str>Noodle wanted swamp tar and chicken feathers in exchange",
+    "<str>for an ID and a mission report.",
+    "<str>I used the ID on the guard and he let me into the iceberg. I",
+    "<str>needed to be debriefed before I could go any further.",
+    "<str>I met a KGP agent in the debriefing room. I gave him all the",
+    "<str>mission reports.",
+    "<str>But, even after all that, I still had to complete a physical! It",
+    "<str>was an agility course, but I had to do it in my penguin suit. I",
+    "<str>saw a regiment doing drills. They look quite dangerous.",
+    "<str>I rushed to tell Larry about the army. He said it sounded like",
+    "<str>they were preparing for war... with us.",
+    "<str>Larry said we needed to find out what the penguins were",
+    "<str>planning. I found some doors that are well guarded. I think",
+    "<str>what I need is through there.",
+    "<str>I spoke to Ping and Pong - the 'berg bards - about the doors,",
+    "<str>but they didn't know much. They just wanted to sing me a",
+    "<str>song.",
+    "@qj_normal@I need to get a cowbell and a set of bongos for Ping and Pong."
+   ]
+  }
+ },
+ "sections": {
+  "_note": "History lines (struck once passed) and the current-task lines, keyed by the stage that adds them. Every line is the capture's (the snapshots in recorded) except the ones under ours, written where no capture opened the journal: the stages 10, 30, 40, 75, 85, 90 and 120-130, the items not carried at 5, and the other answers' lines (the greeting's other moves, no flights, Fred harmless).",
+  "intro": [
+   "<str>I have agreed to help Larry build a bird hide on an iceberg to",
+   "<str>the north."
+  ],
+  "materials": {
+   "header": "@qj_normal@To build the bird hide I need:",
+   "items": [
+    [
+     "10 Oak planks",
+     "OAK_PLANK",
+     10
+    ],
+    [
+     "10 Steel nails",
+     "STEEL_NAILS",
+     10
+    ],
+    [
+     "1 Hammer",
+     "HAMMER",
+     1
+    ],
+    [
+     "1 Spade",
+     "SPADE",
+     1
+    ]
+   ],
+   "missingPrefix": "@qj_highlight@",
+   "missingPrefixOurs": true
+  },
+  "road5": [
+   "@qj_normal@I need to speak to Larry at the iceberg. I can get there by",
+   "@qj_normal@speaking to Larry at the @qj_highlight@Ardougne Zoo@qj_normal@ or at the coast of",
+   "@qj_normal@@qj_highlight@@qj_highlight@Rellekka.",
+   "@qj_normal@There is a road from @qj_highlight@Catherby@qj_normal@ going north. I should follow it",
+   "@qj_highlight@@qj_normal@until I reach the @qj_highlight@Sinclair Mansion. @qj_normal@I take a left at the Mansion,",
+   "@qj_highlight@@qj_normal@cross two bridges and follow the road until I reach @qj_highlight@Rellekka@qj_normal@.",
+   "@qj_highlight@@qj_normal@Then I head east, around Rellekka, to the coast near the",
+   "@qj_normal@@qj_highlight@@qj_highlight@entrance of Keldagrim."
+  ],
+  "history": [
+   {
+    "from": 10,
+    "lines": [
+     "<str>I should take the road from Catherby going north. I follow it",
+     "<str>until I reach the <str>Sinclair Mansion. I take a left at the Mansion,",
+     "<str>cross two bridges and follow the road until I reach Rellekka.",
+     "<str>Then I head east, around Rellekka, to the coast near the",
+     "<str>entrance of Keldagrim.",
+     "<str>I built the bird hide structure. It wasn't easy to do in all this",
+     "<str>snow."
+    ]
+   },
+   {
+    "from": 15,
+    "lines": [
+     "<str>Larry and I spied on the penguins from the bird hide. It wasn't",
+     "<str>as exciting as I expected, but Larry seemed to think",
+     "<str>otherwise."
+    ]
+   },
+   {
+    "from": 25,
+    "lines": [
+     "<str>Larry had this crackpot idea about making a penguin suit and",
+     "<str>infiltrating their ranks. Apparently, he used to work at the",
+     "<str>Ardougne Zoo. For some reason he thinks the penguins got",
+     "<str>him fired."
+    ]
+   },
+   {
+    "from": 30,
+    "lines": [
+     "<str>I made a penguin suit using my crafting table at my house. I",
+     "<str>used a wood plank, a piece of silk and a clockwork mechanism."
+    ]
+   },
+   {
+    "from": 45,
+    "lines": [
+     "<str>We tried out the suit at the Zoo. Being shrunk down and",
+     "<str>walking around as a penguin was easier than I expected. The",
+     "<str>penguins at the Zoo wouldn't talk to me without a greeting.",
+     "<str>The greeting was what we observed the penguins on the",
+     "<str>iceberg doing. I had to {greeting}.",
+     "<str>He asked if I'd learned how to fly. How very strange! I decided",
+     "<str>to improvise."
+    ]
+   },
+   {
+    "from": 45,
+    "flight": 1,
+    "lines": [
+     "<str>I told him about getting shot out of a cannon. I hope I never",
+     "<str>have to do that again."
+    ]
+   },
+   {
+    "from": 45,
+    "flight": 2,
+    "lines": [
+     "<str>I explained how I'd flown in a hot air balloon. That will sure",
+     "<str>confuse them."
+    ]
+   },
+   {
+    "from": 45,
+    "lines": [
+     "<str>I said that I flapped really hard and jumped. He seemed to buy",
+     "<str>it.",
+     "<str>He noted it down in his mission report and then gave it to me.",
+     "<str>He told me to go and see the penguins in Lumbridge. Larry",
+     "<str>said he'd meet me there."
+    ]
+   },
+   {
+    "from": 50,
+    "lines": [
+     "<str>I went to Lumbridge and found the penguin operatives",
+     "<str>disguised as sheep in Farmer Fred's field! I performed the",
+     "<str>greeting correctly for these new penguins. They didn't seem",
+     "<str>impressed.",
+     "<str>These Lumbridge penguins wouldn't talk to me with out a",
+     "<str>secret phrase. I wonder if the penguin at the Ardougne Zoo",
+     "<str>knows the phrase?"
+    ]
+   },
+   {
+    "from": 55,
+    "lines": [
+     "<str>I managed to 'convince' the penguin to tell me the secret",
+     "<str>phrase. It was: Do not trust the walrus."
+    ]
+   },
+   {
+    "from": 60,
+    "lines": [
+     "<str>I went back to Lumbridge to tell the penguins the secret",
+     "<str>phrase. They talked to me, but reluctantly."
+    ]
+   },
+   {
+    "from": 65,
+    "lines": [
+     "<str>The penguins wanted me to investigate Farmer Fred. I talked",
+     "<str>to Fred, but he wasn't too impressed when I explained that",
+     "<str>there were penguins in his field."
+    ]
+   },
+   {
+    "from": 70,
+    "lines": [
+     "<str>I told the penguins about Farmer Fred, but I wanted to spice it",
+     "<str>up a little."
+    ]
+   },
+   {
+    "from": 70,
+    "farmer": 2,
+    "lines": [
+     "<str>I said that Farmer Fred was the King of Lumbridge. They",
+     "<str>thought I was being serious!"
+    ]
+   },
+   {
+    "from": 70,
+    "farmer": 1,
+    "ours": true,
+    "lines": [
+     "<str>I said that the sheep were the ones to watch. They",
+     "<str>thought I was being serious!"
+    ]
+   },
+   {
+    "from": 70,
+    "lines": [
+     "<str>Then they gave me their mission report.",
+     "<str>I managed to get the Lumbridge penguins to tell me where this",
+     "<str>'outpost' is. It's the iceberg we visited originally! They said",
+     "<str>the password to get in was 'cabbage'."
+    ]
+   },
+   {
+    "from": 75,
+    "lines": [
+     "<str>Larry and I returned to the iceberg. I gave the correct",
+     "<str>greeting to the guard at the door.",
+     "<str>Then I gave him the password. I thought I was on my way in but",
+     "<str>the guard told me I couldn't get in without ID. Why penguins",
+     "<str>need ID eludes me."
+    ]
+   },
+   {
+    "from": 80,
+    "lines": [
+     "<str>Larry suggested finding a shifty penguin who could get me a",
+     "<str>fake ID. I spoke to a penguin named Noodle."
+    ]
+   },
+   {
+    "from": 85,
+    "lines": [
+     "<str>Noodle wanted swamp tar and chicken feathers in exchange",
+     "<str>for an ID and a mission report."
+    ]
+   },
+   {
+    "from": 90,
+    "lines": [
+     "<str>I used the ID on the guard and he let me into the iceberg. I",
+     "<str>needed to be debriefed before I could go any further."
+    ]
+   },
+   {
+    "from": 95,
+    "lines": [
+     "<str>I met a KGP agent in the debriefing room. I gave him all the",
+     "<str>mission reports."
+    ]
+   },
+   {
+    "from": 105,
+    "lines": [
+     "<str>But, even after all that, I still had to complete a physical! It",
+     "<str>was an agility course, but I had to do it in my penguin suit. I",
+     "<str>saw a regiment doing drills. They look quite dangerous."
+    ]
+   },
+   {
+    "from": 110,
+    "lines": [
+     "<str>I rushed to tell Larry about the army. He said it sounded like",
+     "<str>they were preparing for war... with us."
+    ]
+   },
+   {
+    "from": 115,
+    "lines": [
+     "<str>Larry said we needed to find out what the penguins were",
+     "<str>planning. I found some doors that are well guarded. I think",
+     "<str>what I need is through there.",
+     "<str>I spoke to Ping and Pong - the 'berg bards - about the doors,",
+     "<str>but they didn't know much. They just wanted to sing me a",
+     "<str>song."
+    ]
+   },
+   {
+    "from": 120,
+    "ours": true,
+    "lines": [
+     "<str>I brought Ping and Pong a cowbell and a set of bongos. Their",
+     "<str>song was so loud that the guard left his booth to stop it."
+    ]
+   },
+   {
+    "from": 125,
+    "ours": true,
+    "lines": [
+     "<str>I got into the war room, but Pescaling Pax caught me. He took",
+     "<str>the suit and had me thrown to the Ice Lords."
+    ]
+   },
+   {
+    "from": 130,
+    "ours": true,
+    "lines": [
+     "<str>I fought my way out of the Ice Lords' pen."
+    ]
+   }
+  ],
+  "current": {
+   "10": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I should ask Larry if we can start observing the penguins."
+    ]
+   },
+   "15": {
+    "lines": [
+     "@qj_normal@I think Larry wants to talk about what we saw."
+    ]
+   },
+   "20": {
+    "lines": [
+     "@qj_normal@I need to meet Larry away from the iceberg. I should take the",
+     "@qj_normal@boat back to the @qj_highlight@coast of Rellekka@qj_normal@ so he can tell me his plan",
+     "@qj_highlight@@qj_normal@to infiltrate the penguins."
+    ]
+   },
+   "25": {
+    "lines": [
+     "@qj_normal@I need to take the suit to Larry and show him I've completed it."
+    ]
+   },
+   "30": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I should speak to @qj_highlight@Larry@qj_normal@ on the iceberg."
+    ]
+   },
+   "35": {
+    "lines": [
+     "@qj_normal@I need to meet Larry at the @qj_highlight@Ardougne Zoo. @qj_normal@We'll try out the",
+     "@qj_highlight@@qj_normal@suit on the penguins there."
+    ]
+   },
+   "40": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I should speak to the penguin at the @qj_highlight@Ardougne Zoo@qj_normal@ again."
+    ]
+   },
+   "45": {
+    "lines": [
+     "@qj_normal@I need to go find the penguin operatives in Lumbridge. His",
+     "@qj_normal@instructions were a bit woolly. Larry will meet me there."
+    ]
+   },
+   "50": {
+    "lines": [
+     "@qj_normal@I need to get the secret phrase from the Zoo penguin so I can",
+     "@qj_normal@talk to the penguins in Lumbridge."
+    ]
+   },
+   "55": {
+    "lines": [
+     "@qj_normal@I need to tell the secret phrase to the penguins in Lumbridge."
+    ]
+   },
+   "60": {
+    "lines": [
+     "@qj_normal@The Lumbridge penguins want me to investigate Farmer Fred,",
+     "@qj_normal@the owner of the sheep field."
+    ]
+   },
+   "65": {
+    "lines": [
+     "@qj_normal@I need to tell the penguins what I found out about Farmer Fred."
+    ]
+   },
+   "70": {
+    "lines": [
+     "@qj_normal@I know where the outpost is and I know the password. Once I",
+     "@qj_normal@tell Larry, we'll return to the iceberg."
+    ]
+   },
+   "75": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I need to ask @qj_highlight@Larry@qj_normal@ how I can get an ID."
+    ]
+   },
+   "80": {
+    "lines": [
+     "@qj_normal@Noodle wants swamp tar and 5 chicken feathers, then he'll",
+     "@qj_normal@give me an ID and a mission report."
+    ]
+   },
+   "85": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I need to show my ID to the guard at the entrance."
+    ]
+   },
+   "90": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I need to go into the room to the left to be debriefed."
+    ]
+   },
+   "95": {
+    "lines": [
+     "@qj_normal@Apparently, I need to complete a physical. There's an agility",
+     "@qj_normal@course on the other side of the iceberg, through the door in",
+     "@qj_normal@the interrogation room."
+    ]
+   },
+   "100": {
+    "lines": [
+     "@qj_normal@Apparently, I need to complete a physical. There's an agility",
+     "@qj_normal@course on the other side of the iceberg, through the door in",
+     "@qj_normal@the interrogation room."
+    ]
+   },
+   "105": {
+    "lines": [
+     "@qj_normal@I need to warn Larry about the army I saw!"
+    ]
+   },
+   "110": {
+    "lines": [
+     "@qj_normal@Larry wants me to find a secret room in the iceberg where",
+     "@qj_normal@they are making their war plans."
+    ]
+   },
+   "115": {
+    "lines": [
+     "@qj_normal@I need to get a cowbell and a set of bongos for Ping and Pong."
+    ]
+   },
+   "120": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@Now's my chance to get through the doors at the end of the hall."
+    ]
+   },
+   "125": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I need to get out of the @qj_highlight@Ice Lords'@qj_normal@ pen."
+    ]
+   },
+   "130": {
+    "ours": true,
+    "lines": [
+     "@qj_normal@I should escape through the chasm and tell @qj_highlight@Larry@qj_normal@ what I saw."
+    ]
+   }
+  }
+ }
+}

@@ -41,6 +41,7 @@ function fakeApiBase() {
       hooks.customHandlers[name] = [...(hooks.customHandlers[name] ?? []), handler];
     },
     persistAttribute() {},
+    displacedAttribute() {},
     onObjectInteraction: (handler) => {
       if (typeof handler === 'function') (hooks.objects ??= []).push(handler);
     },
@@ -280,6 +281,25 @@ test('the notice board lists parties; My Party makes one and shows its informati
   party.dispose();
 });
 
+test('a league with the Theatre locked (Shattered Relics) refuses the entrance, party or entry mode', (t) => {
+  const player = fakePlayer('Locked');
+  player.setAttribute(Lobby.ATTR.MET_STRANGER, true);
+  const party = Parties.create(player);
+  const handlers = (hooks.customHandlers ??= {});
+  const before = handlers['league:boss-locked'];
+  const asked = [];
+  handlers['league:boss-locked'] = [(query) => { asked.push(query.name); query.locked = true; }];
+  t.after(() => { handlers['league:boss-locked'] = before; party.dispose(); });
+  const prompts = hooks.prompts.length;
+  Lobby.useEntrance({ player });
+  assert.equal(player.statements.length, 0, 'no warning');
+  assert.equal(hooks.prompts.length, prompts);
+  player.setAttribute('tob:entry-party', true);
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  assert.equal(Entry._test.enter({ player, objectId: 32653 }), true);
+  assert.deepEqual(asked, ['Verzik Vitur', 'Verzik Vitur']);
+});
+
 test('the entrance: no party offers the list; the leader is warned once and asked about crystals', () => {
   const player = fakePlayer('Entrant');
   Lobby.useEntrance({ player });
@@ -457,6 +477,45 @@ test('leaving the lobby tells members once and withdraws applicants quietly', (t
   assert.equal(raider.messages.includes('You have left the lobby, so you have been removed from your party.'), false);
 });
 
+test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after the message (224/01431 tick 14, 224/01430 tick 22)', (t) => {
+  const sent = (player) => {
+    const log = [];
+    const sender = player.getPacketSender();
+    const config = sender.sendConfig;
+    t.mock.method(sender, 'sendConfig', function (id, value) {
+      if (id === 1740) log.push(['varp', value]);
+      return config.apply(this, arguments);
+    });
+    const message = player.sendMessage;
+    t.mock.method(player, 'sendMessage', function (text) {
+      log.push(['message', text]);
+      return message.apply(this, arguments);
+    });
+    return log;
+  };
+  const makeParty = (player) => Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+
+  const leaver = realReader(t, 'VarpLeaver');
+  t.after(() => Parties.partyOf(leaver)?.dispose());
+  makeParty(leaver);
+  assert.ok(Parties.partyOf(leaver));
+  const leaverLog = sent(leaver);
+  hooks.zoneExits[0]({ player: leaver });
+  assert.equal(Parties.partyOf(leaver), null);
+  assert.deepEqual(leaverLog, [
+    ['message', 'You have left the lobby, so you have been removed from your party.'],
+    ['varp', -1],
+  ]);
+
+  const leader = realReader(t, 'VarpLeader');
+  t.after(() => Parties.partyOf(leader)?.dispose());
+  makeParty(leader);
+  const leaderLog = sent(leader);
+  Lobby.resumeButton({ player: leader, buttonId: 50 << 16, action: 5 });
+  assert.equal(Parties.partyOf(leader), null);
+  assert.deepEqual(leaderLog.slice(0, 2), [['message', 'Your party has disbanded.'], ['varp', -1]]);
+});
+
 for (const status of ['disbanded', 'inside the Theatre']) {
   test(`refreshing a party ${status} closes its details and offers the list after the message`, (t) => {
     const viewer = realReader(t, 'Viewer');
@@ -574,7 +633,7 @@ test('a wipe fails the raid: items go to the retrieval chest and everyone is put
   raid.onPlayerDied(solo);
   ticks(3);
   assert.equal(raid.failed, true);
-  const stored = Retrieval.storedOf(solo);
+  const stored = Retrieval.held(solo).items;
   assert.ok(stored.length >= 1, 'something is stored');
   assert.equal(solo.inventory.getValidItems().length + stored.length, 5, 'kept or stored, nothing lost');
   ticks(2);
@@ -602,7 +661,7 @@ test('a wipe fails the raid even when a party member never entered the fight', (
   assert.equal(raid.failed, true, 'the member in the fight dying is the whole fight');
   assert.equal(Raid.raidOf(ann), null);
   assert.equal(bob.inventory.getAmount(4151), 1, 'someone who never fought keeps their items');
-  assert.equal(Retrieval.storedOf(ann).length >= 1, true, 'the dead member still has a retrieval lot');
+  assert.equal(Retrieval.held(ann).items.length >= 1, true, 'the dead member still has a retrieval lot');
 });
 
 test('a wipe stores everything; Entry Mode owes nothing for it', () => {
@@ -610,11 +669,11 @@ test('a wipe stores everything; Entry Mode owes nothing for it', () => {
   player.inventory.setItem(0, new Item(4151, 1));
   Retrieval.storeAfterWipe(player);
   assert.equal(player.inventory.contains(4151), false);
-  assert.deepEqual(Retrieval.lotOf(player), { items: [{ id: 4151, amount: 1 }], paid: false });
+  assert.deepEqual(Retrieval.held(player), { items: [{ id: 4151, amount: 1 }], paid: false });
   const free = fakePlayer('EntryReclaimer');
   free.inventory.setItem(0, new Item(4151, 1));
   Retrieval.storeAfterWipe(free, { free: true });
-  assert.equal(Retrieval.lotOf(free).paid, true);
+  assert.equal(Retrieval.held(free).paid, true);
 });
 
 test('a logout mid-fight is a death; logging back in rejoins the party among the dead', () => {
@@ -623,7 +682,9 @@ test('a logout mid-fight is a death; logging back in rejoins the party among the
   raid.member(ann).inFight = true;
   raid.member(bob).inFight = true;
   raid.onLogout(ann);
-  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, mode: 'normal' });
+  const { id, ...note } = ann.getAttribute(Raid.ATTR_LOGOUT);
+  assert.ok(id);
+  assert.deepEqual(note, { raid: raid.id, fight: true, dead: false, death: true, crystal: false, mode: 'normal' });
   const returning = fakePlayer('Ann3');
   returning.setAttribute(Raid.ATTR_LOGOUT, ann.getAttribute(Raid.ATTR_LOGOUT));
   returning.location = ann.location;
@@ -884,7 +945,7 @@ test('rewards: a unique replaces the commons; no contribution gets the cabbage; 
   const { loot, uniqueWinner, uniqueId } = Rewards.rollRaid(raid, always);
   assert.equal(uniqueWinner, ann);
   assert.equal(uniqueId, I.AVERNIC_DEFENDER_HILT);
-  assert.deepEqual(loot.get(ann).slice(0, 1), [{ id: I.AVERNIC_DEFENDER_HILT, amount: 1 }]);
+  assert.deepEqual(loot.get(ann).slice(0, 1), [{ id: I.AVERNIC_DEFENDER_HILT, amount: 1, unique: true }]);
   assert.deepEqual(loot.get(cat).slice(0, 2).map((entry) => entry.id), [I.CABBAGE, I.MESSAGE_4]);
   const never = (() => { let n = 0; return () => [0.99, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5][n++ % 7]; })();
   const commons = Rewards.rollRaid(raid, never).loot.get(bob);
@@ -946,6 +1007,7 @@ test('unclaimed vault loot is lost on starting another raid, and the vault roll 
   Parties.create(solo);
   const raid = Raid.begin(solo);
   raid.enter(solo);
+  ticks(4);
   assert.deepEqual(Rewards.lootOf(solo), [], 'entering a new raid loses the old loot');
   Rewards.setLoot(solo, [{ id: I.COINS, amount: 123 }]);
   raid.buildRoom('REWARDS');
@@ -1230,12 +1292,12 @@ for (const change of ['starts its raid before opening', 'starts its raid after o
   });
 }
 
-for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last away member being forgotten']) {
+for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last member leaving with another logged out']) {
   test(`a party list blank closes up after ${ending}`, (t) => {
     const { middle, viewer } = partyListFixture(t);
     const leader = middle.leader;
     const away = fakePlayer('Away');
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       middle.apply(away);
       assert.equal(middle.accept(away), true);
     }
@@ -1245,12 +1307,9 @@ for (const ending of ['disposal', 'the last member leaving', 'the last member lo
     if (ending === 'disposal') raid.dispose();
     if (ending === 'the last member leaving') raid.remove(leader);
     if (ending === 'the last member logging out') raid.onAreaLeave(leader, true);
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       raid.onAreaLeave(away, true);
       raid.remove(leader);
-      assert.equal(raid.over, false);
-      assert.equal(Parties.byId(middle.id), middle);
-      raid.forget(away);
     }
     assert.equal(raid.over, true);
     assert.equal(Parties.byId(middle.id), null);
@@ -1506,6 +1565,8 @@ test("the strategy table in the vault: each wave's time, the MVP, challenge and 
   const { raid, players: [ann, bob] } = startRaid(['Tia', 'Ulf']);
   const reader = realReader(t, 'Vel');
   raid.add(reader);
+  raid.party.members.push(reader);
+  raid.member(reader).tookPart = true;
   const fights = { MAIDEN: 149, BLOAT: 145, NYLOCAS: 395, SOTETSEG: 166, XARPUS: 200, VERZIK: 329 };
   for (const [key, fightTicks] of Object.entries(fights)) {
     // The plain room: each boss's own fight isn't what is being timed here.
@@ -2029,7 +2090,8 @@ function spectatorFixture(t) {
   assert.equal(new Set(ids).size, ids.length);
   let entered = 0;
   raid = { id: Number.MAX_SAFE_INTEGER, over: false, players: [member, other],
-    spectators: new Set([spectator]), area: { enter() { entered++; } }, room: null };
+    spectators: new Set([spectator]), members: new Map(), stopWatching: Raid.Raid.prototype.stopWatching,
+    area: { enter() { entered++; } }, room: null };
   Raid.raids.set(key, raid);
   hooks.customHandlers['tob:may-spectate'] = [];
   Spectate(hooks.api);
@@ -2164,8 +2226,8 @@ test('a logout whose raid is gone leaves the Dawnbringer behind, and never in th
   returning.inventory.setItem(1, new Item(4151, 1));
   RaidUnit.returnAfterLogout({ player: returning });
   assert.equal(returning.inventory.getAmount(Shared.ITEM.DAWNBRINGER), 0);
-  assert.equal((Retrieval.lotOf(returning)?.items ?? []).some((item) => item.id === Shared.ITEM.DAWNBRINGER), false);
-  assert.equal((Retrieval.lotOf(returning)?.items ?? []).some((item) => item.id === 4151), true, 'the death still stores the rest');
+  assert.equal((Retrieval.held(returning)?.items ?? []).some((item) => item.id === Shared.ITEM.DAWNBRINGER), false);
+  assert.equal((Retrieval.held(returning)?.items ?? []).some((item) => item.id === 4151), true, 'the death still stores the rest');
   void bob;
 });
 
@@ -2206,4 +2268,292 @@ test('walking Vasilias completes the room only when the engine actually removes 
   npc.setRegistered(false);
   room.tickVasilias();
   assert.equal(completions, 1, 'the actual removal releases room completion');
+});
+
+// Wiki, Demonic Pacts: Hard Mode has +50% hitpoints, +25% Defence and +25% damage.
+test('a Demonic Pacts Hard Mode raid has tougher monsters and hits harder', (t) => {
+  const core = PluginManager.getCoreApi();
+  const Common = require('../plugins/modes/league/Common.LeagueMode');
+  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = new Map();
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => handlers.set(name, handler) },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  require('../plugins/modes/league/Passives.LeagueMode')(api);
+  t.mock.method(Shared, 'bind', () => {});
+  require('../plugins/minigames/tob/EscapeCrystal.TheatreOfBlood')(api);
+  const standIn = () => {
+    let max = 0;
+    const npc = new Proxy({ setMaxHitpoints: (value) => { max = value; return npc; }, getMaxHitpoints: () => max,
+      getMaxLevel: () => 200, getMovementQueue: () => ({ setBlockMovement() {} }) }, { get: (target, key) => target[key] ?? (() => npc) });
+    return npc;
+  };
+  const real = Shared.api();
+  t.mock.method(Shared, 'api', () => Object.assign(Object.create(real),
+    { core, spawnNpc: standIn, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+
+  const run = (type, mode) => {
+    const { raid, players: [player] } = startRaid([`Tough${type}${mode}`], mode);
+    const attribute = player.getAttribute.bind(player);
+    player.getAttribute = (key) => (key === 'league:type' ? type : attribute(key));
+    player.getProfile = () => 'league';
+    raid.difficultyBuffs = undefined;
+    let hitpoints;
+    let boost = 0;
+    raid.scale({
+      getDefinition: () => ({ getHitpoints: () => 1000 }), getMaxLevel: () => 200,
+      setMaxHitpoints: (value) => { hitpoints = value; }, setHitpoints: () => {},
+      setMaxLevelBoost: (skill, amount) => { boost = amount; },
+    });
+    let damage = 40;
+    handlers.get('combat:damage-apply')({
+      target: Object.assign(player, { isPlayer: () => true }),
+      hit: { getDamage: () => damage, setDamage: (value) => { damage = value; } },
+    });
+    // A room that sets its own hitpoints (Sotetseg) takes the buff too.
+    require('../plugins/minigames/tob/Sotetseg.TheatreOfBlood')(api);
+    const sotetseg = raid.buildRoom('SOTETSEG').sotetseg.getMaxHitpoints();
+    raid.dispose();
+    return [hitpoints, boost, damage, sotetseg];
+  };
+  const [plain, , , sotetseg] = run(5, 'hard');
+  assert.deepEqual(run(6, 'hard'), [Math.floor(plain * 1.5), 50, 50, Math.floor(sotetseg * 1.5)]);
+  assert.deepEqual(run(6, 'normal').slice(1, 3), [0, 40]);
+});
+
+// Wiki, Raging Echoes and Demonic Pacts: a Hard Mode unique gives every raider one (rsprox 227/01852 t9421-9439).
+test('a league Hard Mode unique gives every raider one of their own', (t) => {
+  const core = PluginManager.getCoreApi();
+  const Common = require('../plugins/modes/league/Common.LeagueMode');
+  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = new Map();
+  const api = { core, onCustomEvent: (name, handler) => handlers.set(name, handler) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  t.mock.method(Shared, 'api', () => ({ core, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+  const roll = (type, mode) => {
+    const { raid, players } = startRaid([`Team${type}${mode}A`, `Team${type}${mode}B`, `Team${type}${mode}C`], mode);
+    for (const player of players) {
+      const attribute = player.getAttribute.bind(player);
+      player.getAttribute = (key) => (key === 'league:type' ? type : attribute(key));
+      player.getProfile = () => (type === null ? 'main' : 'league');
+    }
+    const { uniques } = Rewards.rollRaid(raid, () => 0);
+    raid.dispose();
+    return uniques.size;
+  };
+  assert.equal(roll(5, 'hard'), 3);
+  assert.equal(roll(6, 'hard'), 3);
+  assert.equal(roll(5, 'normal'), 1);
+  assert.equal(roll(4, 'hard'), 1);
+  assert.equal(roll(null, 'hard'), 1);
+});
+
+// Captured (rsprox.net, 384 form changes followed by an attack): Vasilias attacks every 4 ticks within a form, also the tick before a change,
+// never on the change's tick, and its new form first attacks 2 ticks after the change, or 3 when the change drops its
+// target (picked again the next tick). The raid ticks on the first mobile in its area, so the room may tick before or
+// after the boss's own combat: both orders give the same attacks.
+test('a Vasilias form change drops the old attack timer, whichever mobile ticks the raid', t => {
+  const { World } = require('../dist/game/World');
+  const startCycle = World.getProcessCycle();
+  t.after(() => { World.processCycle = startCycle; });
+  const { NylocasRoom } = require('../plugins/minigames/tob/Nylocas.TheatreOfBlood');
+  const { raid } = startRaid(['Nylo1']);
+  const room = new NylocasRoom(raid, { key: 'NYLOCAS' });
+  raid.room.destroy();
+  raid.room = room;
+  const fighter = { getCombat: () => ({ getTarget: () => null }), getHitpoints: () => 99 };
+  t.mock.method(room, 'fighters', () => [fighter]);
+  t.mock.method(room, 'changeForm', (npc, style) => { npc.__boss.form = style; });
+  const support = { isPlayer: () => false, isNpc: () => true };
+  // The change is at 104: the form clock reaches its length there.
+  const CHANGE = 104;
+  const run = ({ roll, due, ableFrom = 0, roomFirst }) => {
+    // Combat's timer rules (Combat.setAttackDelay, extendAttackDelay, executeAttack): an attack when the cycle reaches it.
+    const combat = {
+      next: due, target: fighter, attacks: [],
+      setAttackDelay(ticks) { this.next = World.getProcessCycle() + ticks; },
+      extendAttackDelay(ticks) { this.next = Math.max(this.next, World.getProcessCycle() + ticks); },
+      reset() { this.target = null; },
+      getTarget() { return this.target; },
+      attack(player) { this.target = player; },
+      process() {
+        const cycle = World.getProcessCycle();
+        if (!this.target || cycle < ableFrom || cycle < this.next) return;
+        this.attacks.push(cycle);
+        this.next = cycle + 4;
+      },
+    };
+    const npc = {
+      isPlayer: () => false, isNpc: () => true, getHitpoints: () => 100, getCombat: () => combat,
+      __boss: { forms: {}, form: 'melee', arriving: 0, formTicks: 5, formLength: 10, prinkipas: false },
+    };
+    t.mock.method(room, 'tick', () => room.tickBoss(npc));
+    const random = t.mock.method(Math, 'random', () => roll);
+    raid.lastCycle = -1;
+    for (let cycle = 100; cycle <= 108; cycle++) {
+      World.processCycle = cycle;
+      // As NPC.process does: the NPC's combat, then its area's process.
+      if (roomFirst) raid.area.process(support);
+      combat.process();
+      raid.area.process(npc);
+      if (!roomFirst) raid.area.process(support);
+    }
+    random.mock.restore();
+    room.tick.mock.restore();
+    return combat.attacks;
+  };
+  for (const roomFirst of [true, false]) {
+    const order = roomFirst ? 'room first' : 'boss first';
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 1, roomFirst }), [CHANGE - 1, CHANGE + 2], `${order}: the tick before the change, then +2`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 3, roomFirst }), [CHANGE - 3, CHANGE + 2], `${order}: 3 ticks before, then +2`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE, roomFirst }), [CHANGE + 2], `${order}: none on the change's tick`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 2, ableFrom: CHANGE, roomFirst }), [CHANGE + 2],
+      `${order}: an attack due before but not made is not made on the change's tick`);
+    assert.deepEqual(run({ roll: 0.1, due: CHANGE - 1, roomFirst }), [CHANGE - 1, CHANGE + 3], `${order}: a dropped target, +3`);
+    assert.deepEqual(run({ roll: 0.1, due: CHANGE, roomFirst }), [CHANGE + 3], `${order}: a dropped target, none on the change's tick`);
+  }
+  raid.dispose();
+});
+
+// Captured (rsprox.net, about 880 casts): the Dawnbringer's own spell never splashed on Verzik's first phase.
+test('the Dawnbringer\'s own spell always hits Verzik in her first phase, and only there', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const { raid, players: [ann] } = startRaid(['Dawn3']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  room.stage = 'started';
+  Object.assign(raid.member(ann), { roomKey: 'VERZIK', inFight: true });
+  const id = Shared.ITEM.DAWNBRINGER;
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(ann);
+  let cast = staffSpell;
+  ann.getCombat = () => ({ reset() {}, getCastSpell: () => cast });
+  const roll = (target = room.verzik) => {
+    const event = { attacker: ann, target, forceAccurate: false };
+    Verzik.dawnbringerNeverSplashes(event);
+    return event.forceAccurate;
+  };
+  assert.equal(roll(), false, 'without the Dawnbringer, the normal roll');
+  ann.equipment.setItem(core.Equipment.WEAPON_SLOT, new Item(id, 1));
+  assert.equal(roll(), true, 'its own spell, on Verzik in phase 1');
+  cast = { spellId: () => 1 };
+  assert.equal(roll(), false, 'a spellbook spell cast while it is wielded rolls as usual');
+  cast = staffSpell;
+  assert.equal(roll(fakeVerzik()), false, 'not on anything else');
+  room.phase = 2;
+  assert.equal(roll(), false, 'not after phase 1');
+  raid.dispose();
+});
+
+// Captured (rsprox.net, 163 specials): Pulsate's line comes on the tick its energy is spent, not when the hit lands.
+test('Pulsate\'s line is sent with the special, in phase 1 only', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { raid, players: [ann] } = startRaid(['Dawn4']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  room.stage = 'started';
+  Object.assign(raid.member(ann), { roomKey: 'VERZIK', inFight: true });
+  const said = [];
+  ann.sendMessage = (text) => said.push(text);
+  Verzik.announcePulsate({ player: ann, itemId: Shared.ITEM.DAWNBRINGER });
+  assert.deepEqual(said, ["The spell strikes to the heart of Verzik Vitur's shield!"]);
+  Verzik.announcePulsate({ player: ann, itemId: PluginManager.getCoreApi().ItemIdentifiers.ABYSSAL_WHIP });
+  room.phase = 2;
+  Verzik.announcePulsate({ player: ann, itemId: Shared.ITEM.DAWNBRINGER });
+  assert.equal(said.length, 1, 'not for another item\'s special, nor after phase 1');
+  raid.dispose();
+});
+
+// The legacy solo raid's Verzik (Entry.TheatreOfBlood.js) takes the Dawnbringer's own spell the same way.
+test('the solo raid\'s Verzik: the Dawnbringer\'s own spell always hits her first phase', () => {
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const id = Shared.ITEM.DAWNBRINGER;
+  let weapon = id;
+  const player = { getEquipment: () => ({ get: () => ({ getId: () => weapon }) }) };
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(player);
+  let cast = staffSpell;
+  player.getCombat = () => ({ getCastSpell: () => cast });
+  const boss = {};
+  const raid = { room: 5, phase: 0, boss };
+  Entry._test.RAIDS.set(player, raid);
+  const roll = (target = boss) => {
+    const event = { attacker: player, target, forceAccurate: false };
+    Entry._test.dawnbringerNeverSplashes(event);
+    return event.forceAccurate;
+  };
+  assert.equal(roll(), true, 'its own spell, on Verzik in phase 1');
+  cast = { spellId: () => 1 };
+  assert.equal(roll(), false, 'a spellbook spell rolls as usual');
+  cast = staffSpell;
+  weapon = core.ItemIdentifiers.ABYSSAL_WHIP;
+  assert.equal(roll(), false, 'without the Dawnbringer');
+  weapon = id;
+  assert.equal(roll({}), false, 'not on anything else');
+  raid.phase = 1;
+  assert.equal(roll(), false, 'not after phase 1');
+  Entry._test.RAIDS.delete(player);
+});
+
+// Captured (rsprox.net 553 tick 18570: cast, a bow worn at 18572, 11 at 18574; 554 tick 1408): the Dawnbringer's own
+// spell goes past Verzik's phase 1 cap by the hit, even when another weapon is worn by the time it lands.
+test('Verzik\'s phase 1 cap: the Dawnbringer\'s own spell passes it by the hit, not the weapon worn when it lands', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const { raid, players: [ann] } = startRaid(['Dawn5']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  const id = Shared.ITEM.DAWNBRINGER;
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(ann);
+  const landed = ({ spell = null, type = core.CombatType.MAGIC, weapon }) => {
+    ann.equipment.setItem(core.Equipment.WEAPON_SLOT, new Item(weapon, 1));
+    const part = { damage: 15, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+    room.modifyVerzikHit({
+      getHits: () => [part], getAttacker: () => ann, getCombatMethod: () => ({}), getSpell: () => spell, getCombatType: () => type,
+    });
+    return part.damage;
+  };
+  const bow = core.ItemIdentifiers.TWISTED_BOW;
+  assert.equal(landed({ spell: staffSpell, weapon: bow }), 15, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ spell: staffSpell, weapon: id }), 15, 'its own spell, still wielded');
+  assert.equal(landed({ spell: { spellId: () => 1 }, weapon: id }), 3, 'a spellbook spell cast with it is capped');
+  assert.equal(landed({ type: core.CombatType.RANGED, weapon: bow }), 3, 'the bow is capped');
+  raid.dispose();
+});
+
+test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap by the hit, not the weapon worn', () => {
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const id = Shared.ITEM.DAWNBRINGER;
+  const player = { getEquipment: () => ({ get: () => ({ getId: () => core.ItemIdentifiers.TWISTED_BOW }) }) };
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(player);
+  const boss = { getHitpoints: () => 300, getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 0 }) }) };
+  const raid = { room: 5, phase: 0, boss, player };
+  Entry._test.NPC_RAIDS.set(boss, { raid });
+  class DawnbringerCombatMethod {}
+  const landed = ({ spell = null, method = {} }) => {
+    let total = 40;
+    Entry._test.modifyVerzikHit({ npc: boss, hit: {
+      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+    } });
+    return total;
+  };
+  assert.equal(landed({ spell: staffSpell }), 40, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ method: new DawnbringerCombatMethod() }), 40, 'Pulsate, a bow worn by the time it lands');
+  assert.equal(landed({ spell: { spellId: () => 1 } }), 10, 'any other hit is capped');
+  Entry._test.NPC_RAIDS.delete(boss);
 });

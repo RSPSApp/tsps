@@ -13,6 +13,8 @@ const Common = require("./Common.GiantLairs");
 
 const { later, toLocation, UNLOCKED_ATTRIBUTE, CHESTS_ATTRIBUTE } = Common;
 const CombatAchievements = require("./CombatAchievements.GiantLairs");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+const { died } = require("../../world/Landing");
 
 const BUSY_VARBIT = 12393;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -60,12 +62,13 @@ function travel(player, lair, to, arrive) {
   fade(player, true);
   later(FADE_MOVE_TICKS, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(to);
+    const landed = !died(player);
+    if (landed) player.moveTo(to);
     later(1, () => {
       if (!player.isRegistered()) return;
       fade(player, false);
       sender.sendVarbit(BUSY_VARBIT, 0);
-      arrive?.();
+      if (landed) arrive?.();
       later(FADE_CLOSE_TICKS, () => player.isRegistered() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
     });
   });
@@ -225,7 +228,7 @@ function enter(player, lair, keyed) {
   }
   // The lair and its boss appear with the move, on the fade's landing tick, as captured.
   travel(player, lair, toLocation(lair.inside), arrive);
-  session.schedule(FADE_MOVE_TICKS, () => session.begin());
+  session.schedule(FADE_MOVE_TICKS, () => died(player) ? session.end() : session.begin());
 }
 
 /** The exit asks first. */
@@ -288,7 +291,10 @@ function dropLoot(session, drops) {
   const { Item, ItemDefinition } = core;
   const manager = api.getItemOnGroundManager();
   const location = lootLocation(session.lair);
-  for (const drop of drops) {
+  for (const rolled of drops) {
+    // The chest's beginner clue: a scroll box once boxes are unlocked, nothing when no more can be held.
+    const clue = rolled.itemId === core.ItemIdentifiers.CLUE_SCROLL_BEGINNER_;
+    const drop = clue ? { ...rolled, itemId: awardClue(api, session.player, "beginner", rolled.itemId) } : rolled;
     if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
     const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
     const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
@@ -362,6 +368,14 @@ function onBossDeath({ npc }) {
   session.respawning = false;
 }
 
+/** The boss's own drop, for a player who has left alive before it falls: outside the lair, which is gone (ours). */
+function lootOutside(event) {
+  const session = sessionForNpc(event.npc);
+  if (!session?.ended) return;
+  event.location = toLocation(session.lair.outside);
+  event.area = null;
+}
+
 /** The chest count's varp, and a player who logged out in a lair put outside its gate. */
 function restore({ player }) {
   for (const lair of Common.lairs) {
@@ -378,6 +392,12 @@ function collectionLogCount(request) {
 }
 
 /** The lairs' gates, exits and chests, their saved progress, and the bosses' deaths. */
+/** A death in a lair leaves the grave by its entrance (Wiki, Instance). */
+function graveOutside(request) {
+  const session = sessionOf(request.player);
+  if (session) request.tile = { ...session.lair.outside };
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -387,11 +407,13 @@ function attach(pluginApi) {
   pluginApi.onObjectInteraction("Rock Pile", { Clamber: exitLair, "Quick-exit": quickExit });
   pluginApi.onObjectInteraction("Chest", { Open: openChest });
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onCustomEvent("npc-drops:location", lootOutside);
   pluginApi.onCustomEvent("collection-log:category-count", collectionLogCount);
+  pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = attach;
 Object.assign(module.exports, {
   sessionOf, sessionForNpc, gate, openGate, checkCount, exitLair, quickExit, openChest, onBossDeath, restore,
-  collectionLogCount, enter, leave,
+  collectionLogCount, enter, leave, dropLoot,
 });

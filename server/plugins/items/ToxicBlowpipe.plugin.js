@@ -1,5 +1,6 @@
 let core;
 let pluginApi;
+const BankCharges = require("./BankCharges");
 const { restricted, PRESET_TEXT } = require("./PoweredStaff");
 const { takeInto } = require("./TakeInto");
 const methods = new Map();
@@ -533,19 +534,40 @@ function unchargeBlowpipe({ player, item, slot }) {
  */
 function dismantleBlowpipe({ player, item, slot }) {
   if (item?.getId?.() !== core.ItemIdentifiers.TOXIC_BLOWPIPE_EMPTY_) return false;
+  if (canDismantle(player, item, slot)) dismantleIntoScales(player, item, slot);
+  return true;
+}
+
+/**
+ * Whether the item in this slot can become 20,000 scales now. Says why not: a preset item would
+ * come back as free, unrestricted scales, and a full scale stack has no room.
+ */
+function canDismantle(player, item, slot) {
   const inventory = player.getInventory();
-  if (inventory.getItems()[slot] !== item) return true;
-  // A preset pipe would come back as free, unrestricted scales.
+  if (inventory.getItems()[slot] !== item) return false;
   if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
-    return true;
+    return false;
   }
   const scales = new core.Item(core.ItemIdentifiers.ZULRAHS_SCALES, DISMANTLE_SCALES);
+  if (inventory.getItems().some((held) => held && sameStack(held, scales)) && inventory.getAddableAmount(scales) < DISMANTLE_SCALES) {
+    player.sendMessage(NO_SPACE);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The item becomes 20,000 Zulrah's scales, in its own slot unless a stack of scales is already
+ * carried (rsprox 100920: the fang's and visage's slots empty and the carried stack grows by
+ * 20,000, with no message or sound).
+ */
+function dismantleIntoScales(player, item, slot) {
+  const inventory = player.getInventory();
+  // Read first: deleteAtSlot clears the item it removes.
+  const itemId = item?.getId?.() ?? null;
+  const scales = new core.Item(core.ItemIdentifiers.ZULRAHS_SCALES, DISMANTLE_SCALES);
   if (inventory.getItems().some((held) => held && sameStack(held, scales))) {
-    if (inventory.getAddableAmount(scales) < DISMANTLE_SCALES) {
-      player.sendMessage(NO_SPACE);
-      return true;
-    }
     inventory.deleteAtSlot(slot, 1);
     inventory.add(scales, true);
   } else {
@@ -553,8 +575,33 @@ function dismantleBlowpipe({ player, item, slot }) {
     inventory.refreshItems();
   }
   // `zulrah:unique-dismantled` { player, itemId } (a league's "Dismantle a Zulrah scale unique for 20,000 scales").
-  pluginApi?.emitCustomEvent?.("zulrah:unique-dismantled", { player, itemId: item?.getId?.() ?? null });
+  pluginApi?.emitCustomEvent?.("zulrah:unique-dismantled", { player, itemId });
+}
+
+/**
+ * Dismantle on the tanzanite fang, magic fang, serpentine visage and uncharged serpentine helm
+ * (Wiki: each dismantles into 20,000 Zulrah's scales). rsprox 100920 (Leagues V, the visage and
+ * the fang): "<name>: Dismantle item into 20,000 scales?" (Yes / No), then the scales on Yes.
+ * The answer is checked again: an item moved or swapped while the prompt was open stays.
+ */
+function dismantleUnique({ player, item, slot }) {
+  const itemId = item?.getId?.();
+  if (!isZulrahUnique(itemId)) return false;
+  if (!canDismantle(player, item, slot)) return true;
+  const name = item.getDefinition?.()?.getName?.() ?? "Item";
+  pluginApi.sendMultiChatboxPrompt(player, `${name}: Dismantle item into 20,000 scales?`,
+    "Yes", (owner) => {
+      if (item.getId() === itemId && canDismantle(owner, item, slot)) dismantleIntoScales(owner, item, slot);
+    },
+    "No", () => {});
   return true;
+}
+
+/** The Zulrah drops (and the helm made from the visage) that dismantle behind the prompt. */
+function isZulrahUnique(itemId) {
+  const I = core.ItemIdentifiers;
+  return itemId === I.TANZANITE_FANG || itemId === I.MAGIC_FANG || itemId === I.SERPENTINE_VISAGE
+    || itemId === I.SERPENTINE_HELM_UNCHARGED_;
 }
 
 /** Whether an item is charged with Zulrah's scales (Wiki: Zulrah's scales). */
@@ -619,19 +666,18 @@ function pickupIntoBlowpipe(event) {
 }
 
 /**
- * A pipe without scales spends darts alone, so it asks `ranged:ammo-saving` as core does for quiver
- * ammunition: content that saves the shot (`saved`) keeps its dart, and content that gives shots
- * back on top (`extra`: Demonic Pacts' Regenerate, which never saves the fired dart) restocks the pipe.
+ * A pipe spends its own dart, so it asks `ranged:ammo-saving` as core does for quiver ammunition:
+ * content that saves the shot (`saved`) keeps its dart, and content that gives shots back on top
+ * (`extra`: Demonic Pacts' Regenerate, which never saves the fired dart) restocks the pipe.
  */
 function dartSaved(player, blowpipeItem) {
-  if (kindOf(blowpipeItem)?.scales !== false) return false;
   const { dartId } = BlowpipeState.read(blowpipeItem);
   const restock = (amount) => {
     const before = BlowpipeState.read(blowpipeItem).dartAmount;
     BlowpipeState.addDarts(blowpipeItem, dartId, amount);
     return BlowpipeState.read(blowpipeItem).dartAmount - before;
   };
-  const saving = { player, itemId: dartId, amount: 1, saved: 0, extra: 0, restock };
+  const saving = { player, itemId: dartId, amount: 1, saved: 0, extra: 0, restock, ownSpending: true };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   // `extra`: darts given back on top (Demonic Pacts' Regenerate): into the pipe, as its scales are.
   const extra = Math.max(0, saving.extra | 0);
@@ -639,8 +685,19 @@ function dartSaved(player, blowpipeItem) {
   return (saving.saved | 0) > 0;
 }
 
+/**
+ * A scaled pipe's dart or scale: content may save it ("combat:dart-saving"), asked once for each so each has its own
+ * roll. The shot spends both here, never through CombatFactory.decrementAmmo.
+ */
+function fragmentSaves(player, blowpipeItem) {
+  if (kindOf(blowpipeItem)?.scales === false) return false;
+  const saving = { player, saved: false };
+  pluginApi.emitCustomEvent("combat:dart-saving", saving);
+  return saving.saved;
+}
+
 function maybeConsumeLoadedDart(player, blowpipeItem) {
-  if (dartSaved(player, blowpipeItem)) {
+  if (fragmentSaves(player, blowpipeItem) || dartSaved(player, blowpipeItem)) {
     return false;
   }
   // An Ava's device keeps its share of the darts out of the pipe's count (Wiki: 60/72/80%).
@@ -655,11 +712,25 @@ function maybeConsumeLoadedDart(player, blowpipeItem) {
   return false;
 }
 
+/**
+ * A scale about to be spent, on its own roll: `combat:consume-charge`, as every charged weapon asks.
+ * `itemId` is the scale, not the pipe: the dart is the shot's ammunition, and only regenerated
+ * ammunition fires Demonic Pacts' ranged echo (Wiki), which a charge of the worn weapon would too.
+ */
+function scaleSaved(player, blowpipeItem) {
+  const consume = { player, itemId: core.ItemIdentifiers.ZULRAHS_SCALES, skip: false, extra: 0 };
+  pluginApi.emitCustomEvent("combat:consume-charge", consume);
+  if (!consume.skip) return false;
+  const extra = Math.max(0, consume.extra | 0);
+  if (extra > 0) BlowpipeState.addScales(blowpipeItem, extra);
+  return true;
+}
+
 function maybeConsumeScale(player, blowpipeItem) {
-  if (kindOf(blowpipeItem)?.scales === false) {
+  if (kindOf(blowpipeItem)?.scales === false || fragmentSaves(player, blowpipeItem)) {
     return false;
   }
-  if (core.Misc.getRandom(2) !== 0) {
+  if (core.Misc.getRandom(2) !== 0 && !scaleSaved(player, blowpipeItem)) {
     if (BlowpipeState.consumeScale(blowpipeItem) <= 0) {
       player.sendMessage("Your Toxic blowpipe has run out of scales!");
       player.getCombat().reset();
@@ -753,7 +824,8 @@ function combatMethod(special) {
         return;
       }
       // The pipe that fired it, not the one worn when it lands; an unknown one gives no venom.
-      if (firedKind(hit)?.venom === true && core.Misc.getRandom(3) === 0) {
+      // A 0 gives none, whatever the special heals from its roll.
+      if (hit.getTotalDamage?.() > 0 && firedKind(hit)?.venom === true && core.Misc.getRandom(3) === 0) {
         core.CombatFactory.poisonEntity(target, VENOM_START_DAMAGE, 2);
       }
       if (!this.special) {
@@ -933,6 +1005,12 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  group: 4332, attribute: "bank-charges:toxic-blowpipe", max: TOXIC_BLOWPIPE_MAX_SCALES, materials: [["ZULRAHS_SCALES", 1]],
+  read: (item) => BlowpipeState.read(item).scales,
+  write: (item, scales) => BlowpipeState.update(item, (state) => ({ ...state, scales })),
+};
+
 module.exports = {
   name: "ToxicBlowpipe",
   description: "Adds the toxic blowpipe: loading Zulrah's scales and darts, dart-based ranged strength, checking, unloading, uncharging, dismantling and picking ammunition up into it.",
@@ -946,6 +1024,7 @@ module.exports = {
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE, core.ItemIdentifiers.TOXIC_BLOWPIPE);
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE_EMPTY_, core.ItemIdentifiers.TOXIC_BLOWPIPE_EMPTY_);
     api.onCombatHitDamage(rememberDamage);
+    BankCharges.register(api, BANK_CHARGES);
     api.registerRangedAmmoResolver({ resolve: rangedAmmoResolverResolve });
     api.registerRangedAmmoHandler({ checkAmmo: rangedAmmoHandlerCheckAmmo, decrementAmmo: rangedAmmoHandlerDecrementAmmo });
     api.registerBonusProvider({ apply: bonusProviderApply });
@@ -953,6 +1032,10 @@ module.exports = {
     api.onItemOnItem(itemOnItem);
     api.onGroundItemPickup(pickupIntoBlowpipe);
     api.onCustomEvent("item:fill-charges", fillCharges);
+    api.onItemAction("Tanzanite fang", { Dismantle: dismantleUnique });
+    api.onItemAction("Magic fang", { Dismantle: dismantleUnique });
+    api.onItemAction("Serpentine visage", { Dismantle: dismantleUnique });
+    api.onItemAction("Serpentine helm (uncharged)", { Dismantle: dismantleUnique });
     api.onItemAction("Drygore blowpipe", { Check: checkBlowpipe, Unload: unloadBlowpipe });
     api.onItemAction("Toxic blowpipe", {
       Check: checkBlowpipe,
@@ -978,5 +1061,5 @@ module.exports = {
     api.onInterfaceActionButton(CONFIRM_BUTTON, confirmPrompt);
     api.onCustomEvent("destroy-item:prompt", forgetPrompt);
   },
-  _test: { dartShot, BlowpipeState, checkBlowpipe, removeDarts, removeEverything, fillCharges, dismantleBlowpipe, pickupIntoBlowpipe, itemOnItem, unloadBlowpipe, combatMethod, spendArmedShot, CONFIRM_GROUP_ID },
+  _test: { dartShot, BlowpipeState, checkBlowpipe, removeDarts, removeEverything, fillCharges, dismantleBlowpipe, dismantleUnique, pickupIntoBlowpipe, itemOnItem, unloadBlowpipe, combatMethod, spendArmedShot, CONFIRM_GROUP_ID },
 };

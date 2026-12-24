@@ -64,6 +64,28 @@ test('Blisterwood stakes resolve as stackable self-ammunition with their capture
   assert.equal(WeaponProfiles.get(player).npcAttackAnimation, 7617);
 });
 
+test('Spines are thrown, as recorded: their own graphics, the stake\'s throw and the knife\'s sound, over 4 tiles', () => {
+  const { WeaponProfiles } = require('../dist/game/content/combat/WeaponProfile');
+  const { WeaponInterfaces } = require('../dist/game/content/combat/WeaponInterfaces');
+  const { FightType } = require('../dist/game/content/combat/FightType');
+  const { ItemDefinition } = require('../dist/game/definition/ItemDefinition');
+  const items = Array.from({ length: 14 }, () => ({ getId: () => -1 }));
+  items[3] = { getId: () => Items.SPINE, getDefinition: () => ItemDefinition.forId(Items.SPINE) };
+  let fightType = FightType.DART_RAPID;
+  const player = { getEquipment: () => ({ getItems: () => items }), getWeapon: () => WeaponInterfaces.DART, getFightType: () => fightType };
+  assert.equal(RangedWeapon.getFor(player), RangedWeapon.SPINE);
+  assert.equal(Ammunition.getFor(player), Ammunition.SPINE);
+  assert.equal(RangedWeapon.getSelfAmmo(Items.SPINE), Ammunition.SPINE);
+  assert.equal(Ammunition.SPINE.getStrength(), 26, 'ranged strength +26 (Wiki)');
+  assert.equal(Ammunition.SPINE.getProjectileId(), 3988);
+  const profile = WeaponProfiles.get(player);
+  assert.equal(profile.npcAttackAnimation, 7617);
+  assert.equal(profile.fireSound.getId(), 2707);
+  assert.equal(WeaponProfiles.attackDistance(player, 6), 4);
+  fightType = FightType.DART_LONGRANGE;
+  assert.equal(WeaponProfiles.attackDistance(player, 6), 6);
+});
+
 test('a shot refreshes the native equipment counter immediately, including the final arrow', () => {
   const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
@@ -100,6 +122,7 @@ let avaRecovery = null;
 require('../plugins/items/AvasAccumulator.plugin').register({
   core: { Equipment: Slots, ItemIdentifiers: Items, CacheDefinitions },
   registerRangedAmmoRecovery(resolver) { avaRecovery = resolver; },
+  onCustomEvent() {},
   // The Skillcapes plugin answers this; a worn Ranging cape recovers as an accumulator.
   emitCustomEvent(name, request) {
     if (name === 'skillcape:ammo-recovery' && request.player.getEquipment().get(Slots.CAPE_SLOT).getId() === Items.RANGING_CAPE) {
@@ -144,40 +167,13 @@ function roll(value, fn) {
 
 const shot = (harness, rollValue, pos = POS) => roll(rollValue, () => Factory.decrementAmmo(harness.player, pos, 1));
 
-test('bot shots cannot create farmable ammunition, including double shots and plugin-owned ammo', (t) => {
-  const { saveBotAmmunition } = require('../plugins/bots/Bots.plugin');
-  const { TaskManager } = require('../dist/game/task/TaskManager');
-  const events = new Map([['combat:ammo-saving', saveBotAmmunition]]);
-  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => events.get(name)?.(event));
-  const scheduled = [];
-  t.mock.method(TaskManager, 'submit', task => scheduled.push(task));
+test("a bot's shots spend and drop ammunition as a player's do (a bot is held to the player rules)", (t) => {
   drops.length = 0;
-  for (const [itemId, rangedWeapon, amount] of [
-    [Items.RUNE_ARROW, RangedWeapon.MAGIC_SHORTBOW, 1],
-    [Items.DRAGONSTONE_BOLTS_E_, RangedWeapon.RUNE_CROSSBOW, 1],
-    [Items.DRAGON_ARROW, RangedWeapon.DARK_BOW, 2],
-  ]) {
-    const bot = ammoHarness({ itemId, rangedWeapon });
-    bot.player.isPlayerBot = () => true;
-    for (const delay of [0, 3]) roll(0.50, () => Factory.decrementAmmo(bot.player, POS, amount, delay));
-    assert.deepEqual(drops, [], 'bot shots never drop ammunition for players to collect');
-    assert.deepEqual(scheduled, [], 'no delayed bot ammunition drops are queued');
-    assert.equal(bot.ammo().getAmount(), 5, 'the bot can keep fighting');
-  }
-
-  const human = ammoHarness();
-  human.player.isPlayerBot = () => false;
-  shot(human, 0.50);
-  assert.equal(human.ammo().getAmount(), 4);
-  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'players still recover fired ammo');
-
-  const pluginAmmo = t.mock.method(PluginManager, 'decrementRangedAmmo', () => true);
   const bot = ammoHarness();
   bot.player.isPlayerBot = () => true;
-  Factory.decrementAmmo(bot.player, POS, 1);
-  assert.equal(pluginAmmo.mock.callCount(), 0, 'bot shots are saved before quiver or other plugin ammo can drop');
-  Factory.decrementAmmo(human.player, POS, 1);
-  assert.equal(pluginAmmo.mock.callCount(), 1, 'players still reach plugin-owned ammunition handlers');
+  shot(bot, 0.50);
+  assert.equal(bot.ammo().getAmount(), 4, 'the arrow is spent');
+  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'and lands where the target stood');
 });
 
 test('fired ammo breaks 20% of the time and otherwise lands where the target stood', () => {
@@ -713,7 +709,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.ok(adjacent,'quest-room spawn has legal adjacent tile');
     p.setLocation(new core.Location(origin.getX()+adjacent[0],origin.getY()+adjacent[1],0));
     AreaManager.process(p); AreaManager.process(npc);
-    assert.equal(AreaManager.inMulti(npc),false,'quest-room fixture is not in a multi area');
+    assert.equal(AreaManager.inMulti(npc),true,'the quest room is multi-combat (rsprox local 1002171, 1002176, 1002629)');
     assert.equal(npc.isMultiCombat(),false,'the cache NPC is not always multi');
     return {p,npc,channel};
   }

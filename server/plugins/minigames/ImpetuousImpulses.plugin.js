@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * Impetuous Impulses: Puro-Puro, reached through the Zanaris crop circle (Hunter 17, not
- * boostable), Elnock's equipment gift, jar sales and jar exchanges, and the magical wheat push.
+ * Impetuous Impulses: Puro-Puro, reached through the Zanaris crop circle or the roaming one the
+ * Wandering impling shows (Hunter 17, not boostable), Elnock's equipment gift, jar sales and jar exchanges, and the magical wheat push.
  * Catching implings is already the Hunter plugin's (skills/hunter/Catching.Hunter.js); this
  * plugin adds the entry gate, the exit portal, Elnock, the wheat, the roaming spawns and the imp
  * defenders. Each unit lives in ./impetuousimpulses/.
@@ -17,10 +17,11 @@ const Area = require("./impetuousimpulses/Area.ImpetuousImpulses");
 const Supplies = require("./impetuousimpulses/Supplies.ImpetuousImpulses");
 const Storage = require("./impetuousimpulses/Storage.ImpetuousImpulses");
 const JarSales = require("./impetuousimpulses/JarSales.ImpetuousImpulses");
+const Gate = require("./impetuousimpulses/Gate.ImpetuousImpulses");
 
 module.exports = {
   name: "ImpetuousImpulses",
-  description: "Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment, jar sales and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings.",
+  description: "Adds Puro-Puro: the Zanaris and roaming crop circle entries, the Wandering impling's Check-gates, the exit portal, Elnock's equipment, jar sales and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings.",
   members: true,
   _test: {
     init(api) {
@@ -57,6 +58,7 @@ module.exports = {
     WHEAT_XP_ATTRIBUTE: Wheat.WHEAT_XP_ATTRIBUTE,
     roaming: Roaming,
     defenders: Defenders,
+    gate: Gate,
   },
   register(api) {
     Entry(api);
@@ -69,5 +71,6 @@ module.exports = {
     Roaming(api);
     Defenders(api);
     Area(api);
+    Gate(api);
   },
 };

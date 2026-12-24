@@ -24,3 +24,14 @@ export function PluginToggleButton({
         </button>
     );
 }
+
+export function WorldLock({ world }: { world: string }): JSX.Element {
+    const label = "Required by " + world;
+    return <span className="rl-world-lock" role="img" aria-label={label} title={label}>
+        <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true">
+            <path d="M3 7V5a4 4 0 0 1 8 0v2" stroke="currentColor" strokeWidth="2" fill="none" />
+            <rect x="1" y="6" width="12" height="9" rx="2" fill="currentColor" />
+            <path d="M7 9v3" stroke="var(--rl-darker-gray)" strokeWidth="2" />
+        </svg>
+    </span>;
+}

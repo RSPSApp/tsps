@@ -260,13 +260,14 @@ function player() {
     sendMessage: message => messages.push(message),
     getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
+    getBanks: () => [],
     setOffline(value) { offline = value; },
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {
@@ -315,8 +316,8 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(h.quest.getStage(p), STAGE.trail);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail);
   h.tick(4);
-  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 1,
-    'the night transition statement is displayed once');
+  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 2,
+    'the night statement shows while the screen fades, and again with its continue line in the morning');
   h.loginReplay(p);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail, 'login replay sends the saved stage in varbit 693');
 
@@ -352,7 +353,7 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
   h.choose(p, 'Yes.');
   assert.equal(p.inventory.getAmount(I.CLAY_HEAD), 0);
   assert.equal(p.inventory.getAmount(I.FUR), 0);
-  assert.equal(p.inventory.getAmount(I.THREAD), 0);
+  assert.equal(p.inventory.getAmount(I.THREAD), 1, 'the thread is kept');
   assert.equal(p.inventory.getAmount(I.NEEDLE), 1, 'the needle is reusable');
   assert.equal(p.inventory.getAmount(I.FUR_HEAD), 1);
   h.action(p, GORDON, '9iNdir');
@@ -595,17 +596,17 @@ test('Getting Ahead post-quest Mary unlocks tanning and the Trade route', () => 
   const h = harness(), p = player();
   h.quest.setStage(p, STAGE.complete);
   const variant = h.variant(p, MARY);
-  assert.deepEqual(variant, { page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead' });
+  assert.deepEqual(variant, { page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead' });
   h.line(p, MARY, "Not to worry. If it keeps Gordon happy, so be it. Anyway, thank you for keeping our farm safe. With the beast dealt with, I've been able to get back to tanning again.");
   assert.equal(p.attrs.get('getting-ahead:tanning-unlocked'), 1);
   assert.equal(p.varbits.get(696), 1);
   const tanning = [];
   (h.events['tanning:open'] ??= []).push(event => tanning.push(event));
-  h.action(p, MARY, 'cUU4Bn');
+  h.action(p, MARY, 'UxVUZJ');
   h.tick(1);
   assert.equal(tanning.length, 1);
   assert.deepEqual(h.variant(p, MARY), {
-    page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
+    page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
   });
   h.tradeMary(p);
   assert.equal(tanning.length, 2, 'the Trade option opens the same tanning route');

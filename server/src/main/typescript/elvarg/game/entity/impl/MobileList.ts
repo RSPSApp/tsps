@@ -256,7 +256,8 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
     }
 
     public clear(): void {
-        this.characters.forEach(this.remove);
+        // Arrow, not `forEach(this.remove)`: the unbound method lost `this` and threw on the first mobile.
+        this.characters.forEach((item) => this.remove(item));
         this.characters = [] as E[];
         this.highestSlot = 0;
         this.size = 0;
@@ -285,7 +286,7 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
 /**
  * `for (const npc of World.getNpcs())`. It replaced a generator, which allocated a generator and
  * a fresh `{ value, done }` per mobile and stepped through every empty slot; with a few thousand
- * NPCs that was about half the server's garbage (issue 6036). This one steps only to the list's
+ * NPCs that was a large share of the server's garbage (issue 6036). This one steps only to the list's
  * high-water mark and returns the same result object from every `next()`. `for...of`, spread,
  * `Array.from` and destructuring read `value` before the next step, which is all the language
  * asks of a result; code that calls `next()` itself must not keep a result across calls.

@@ -241,6 +241,11 @@ function raidNotice(player, text) {
   player.getPacketSender().sendTypedMessage(core().ChatType.FRIENDS_CHAT_NOTIFICATION, text);
 }
 
+/** A line about the player's own action: live sends these as spam (rsprox captures, docs/chambers-of-xeric.md). */
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, text);
+}
+
 /** Pink raid announcements (rsprox captures). */
 function raidMessage(player, text) {
   raidNotice(player, `<col=ef20ff>${text}</col>`);
@@ -510,8 +515,7 @@ function strike(npc, player, style, maxHit, delay, { prayable = true, prayerMult
   const hit = new PendingHit(npc, player, styleMethod(style), delay);
   CombatFactory.applyStyleDamage(hit, maxHit, { bypassProtectionPrayer: true });
   if (prayable && isProtected(player, style)) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * prayerMultiplier));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(prayerMultiplier);
   }
   player.getCombat().getHitQueue().addPendingHit(hit, cycle() + Math.max(0, delay));
   return hit;
@@ -519,7 +523,8 @@ function strike(npc, player, style, maxHit, delay, { prayable = true, prayerMult
 
 /**
  * Walks a player tile by tile (one a tick, through anything) to `destination` with a walk
- * animation, as the Agility plugin crosses tightropes; then `done()`.
+ * animation, as the Agility plugin crosses tightropes; then `done(true)`. The walk belongs to the area it began in: it
+ * ends where the player is, with `done(false)`, once they are out of that area or no longer on their way.
  */
 function balanceWalk(player, destination, walkAnimation, done) {
   const { Flag, Direction, Location } = core();
@@ -527,6 +532,12 @@ function balanceWalk(player, destination, walkAnimation, done) {
     player.setSkillAnimation(id);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
   };
+  const area = player.getPrivateArea?.() ?? null;
+  const tilesLeft = () => {
+    const at = player.getLocation();
+    return Math.max(Math.abs(destination.getX() - at.getX()), Math.abs(destination.getY() - at.getY()));
+  };
+  let left = tilesLeft();
   player.getMovementQueue().reset();
   setRender(walkAnimation);
   player.__coxBalancing = true;
@@ -534,12 +545,15 @@ function balanceWalk(player, destination, walkAnimation, done) {
     const at = player.getLocation();
     const dx = Math.sign(destination.getX() - at.getX());
     const dy = Math.sign(destination.getY() - at.getY());
-    if ((dx === 0 && dy === 0) || !player.isRegistered?.() || player.getHitpoints() <= 0) {
+    const onTheWay = player.isRegistered?.() && player.getHitpoints() > 0
+      && (player.getPrivateArea?.() ?? null) === area && at.getZ() === destination.getZ() && tilesLeft() <= left;
+    if ((dx === 0 && dy === 0) || !onTheWay) {
       setRender(-1);
       player.__coxBalancing = false;
-      done?.();
+      done?.(onTheWay === true);
       return false;
     }
+    left--;
     player.setLocation(new Location(at.getX() + dx, at.getY() + dy, at.getZ()));
     player.setWalkingDirection(Direction.fromDeltas(dx, dy));
     player.getMovementQueue().handleRegionChange();
@@ -597,7 +611,7 @@ module.exports = {
   bind, core, api,
   OUTSIDE, MOUNT_QUIDAMORTEM, OBJECT, NPC, INTERFACE, VARBIT, VARP, SCRIPT, BOARD_ROWS, MAX_RAIDERS,
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
-  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, raidMessage, fadeMove, sound,
+  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
   balanceWalk, crossFire, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,

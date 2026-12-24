@@ -21,7 +21,7 @@ module.exports = function registerGraniteMaulSpecialAttack(api) {
       drain(character);
       character.performAnimation(ANIMATION);
       character.performGraphic(GRAPHIC);
-      Sounds.sendSound(character, Sound.GRANITE_MAUL_SPECIAL);
+      Sounds.sendSoundToFighters(character, target, Sound.GRANITE_MAUL_SPECIAL); // rsprox 241/900122 tick 1853
     }
   }
 
@@ -46,6 +46,7 @@ module.exports = function registerGraniteMaulSpecialAttack(api) {
       accuracyMultiplier: 1,
       damageMultiplier: 1,
       queuedAttack: true,
+      homingTicks: 5,
       bypassAttackDelay: true,
       // Wiki: Quick Smash "does not give the player any attack cooldown", so the next
       // attack may land on the following tick. One tick is the floor: it still cannot

@@ -3,12 +3,11 @@
 const source=require('./data/christmas-2025-archive.json');
 const {vacantSceneryTiles}=require('./data/christmas-2025-scene.json');
 const Actors=require('./Actors.ChristmasDinner');
+const Change=require('./Change.SeasonalEvents');
 const BUNDLE='christmas-2025';
 let scene=null;
 
-function sameTile(object,row){const p=object.getLocation();return p.getX()===row.x&&p.getY()===row.y&&p.getZ()===row.z&&object.getType()===row.shape;}
 function globalObject(object){return !object.getPrivateArea()&&!object.getOwner();}
-function foreignOnTile(core,row,owned){return core.ObjectManager.objectsAt(new core.Location(row.x,row.y,row.z)).some(object=>globalObject(object)&&sameTile(object,row)&&!owned.has(object));}
 function install(api,bundles){
   const request={bundles};api.emitCustomEvent('definition-archives:install',request);
   if(!request.handled)throw new Error(request.error||'Christmas definition archive installation was refused');
@@ -27,7 +26,9 @@ function repairClipping(core,rows){
   // one footprint may clear a neighbouring object's bit. Reapply only standing
   // geometry overlapping the changed footprints, never a saved clip snapshot
   // that would undo legitimate world changes made during the activity.
-  for(const objects of core.MapObjects.mapObjects.values())for(const object of objects){
+  // Only what can reach the changed footprints: the cache's largest object is 33 tiles wide.
+  const near=new Set(affected.flatMap(r=>core.MapObjects.mapObjects.inArea(r.x-33,r.y-33,r.maxX+1,r.maxY+1,r.z)));
+  for(const object of near){
     if(!globalObject(object))continue;
     const box=bounds(object);
     if(affected.some(r=>box.z===r.z&&box.x<=r.maxX&&box.maxX>=r.x&&box.y<=r.maxY&&box.maxY>=r.y))core.RegionManager.addObjectClipping(object);
@@ -44,8 +45,7 @@ function bundleFor(core){
 function open(api){
   const c=api.core;
   if(scene){
-    const owned=new Set(scene.rows.map(row=>row.object));
-    return scene.ready&&scene.rows.length===source.placements.length+vacantSceneryTiles.length&&scene.rows.every(row=>(!row.object||c.World.getObjects().includes(row.object))&&!foreignOnTile(c,row,owned))&&Actors.open(api).handled
+    return scene.ready&&scene.rows.length===source.placements.length+vacantSceneryTiles.length&&scene.rows.every(row=>!row.placed||!row.object||c.World.getObjects().includes(row.object))&&Actors.open(api).handled
       ? {handled:true}:{handled:false,error:'The previous Christmas scene needs cleanup before reopening'};
   }
   try{
@@ -57,13 +57,11 @@ function open(api){
       c.RegionManager.loadMapFiles(row.x,row.y,false);
       const region=c.RegionManager.getRegionid(c.RegionManager.regionIdForTile(row.x,row.y));
       if(!region?.isLoaded())throw new Error('Original Christmas scene region is not loaded');
-      if(foreignOnTile(c,row,new Set()))throw new Error('Runtime scenery occupies an original Christmas tile');
-      if(c.World.getRemovedObjects().some(object=>globalObject(object)&&sameTile(object,row)))throw new Error('Another owner has removed scenery on an original Christmas tile');
-      const normal=[...(c.MapObjects.mapObjects.get(c.MapObjects.getHash(row.x,row.y,row.z))??[])]
-        .filter(object=>globalObject(object)&&sameTile(object,row));
-      if(normal.some(object=>!object.isMapOriginal()))throw new Error('Non-original scenery occupies a Christmas tile');
-      if(row.removeOnly&&(normal.length!==1||normal[0].getId()!==c.CacheDefinitions.getLocId(row.symbol)||normal[0].getFace()!==row.rotation))throw new Error('Native scenery differs at a vacant Christmas tile');
-      return {...row,location,normal};
+      const native=row.removeOnly?c.CacheDefinitions.getLocId(row.symbol):null;
+      const covers=object=>native===null||object.getId()===native&&object.getFace()===row.rotation;
+      const planned={...row,location,covers};
+      if(row.removeOnly&&!Change.taken(api,planned)&&Change.covered(c,planned).length!==1)throw new Error('Native scenery differs at a vacant Christmas tile');
+      return planned;
     });
     const bundle=bundleFor(c);
     // Validate the actual target and the complete reference graph before any
@@ -75,11 +73,9 @@ function open(api){
       const id=row.removeOnly?null:c.CacheDefinitions.getArchivedId(BUNDLE,'loc',row.symbol);
       if(id===null&&!row.removeOnly)throw new Error('Missing archived scene symbol '+row.symbol);
       const object=row.removeOnly?null:new c.GameObject(id,row.location,row.shape,row.rotation,null);
-      const entry={...row,object};scene.rows.push(entry);
-      for(const original of row.normal)c.ObjectManager.deregister(original,true);
-      if(object)c.ObjectManager.register(object,true);
+      scene.rows.push({...row,object});
     }
-    repairClipping(c,scene.rows);
+    Change.layOut(api,BUNDLE,'Christmas scene',scene.rows,rows=>repairClipping(c,rows));
     const actors=Actors.open(api);if(!actors.handled)throw new Error(actors.error);
     scene.ready=true;
     return {handled:true};
@@ -90,45 +86,25 @@ function open(api){
 }
 function close(api){
   if(!scene)return {handled:true};
-  const c=api.core,owned=new Set(scene.rows.map(row=>row.object));
+  const c=api.core;
   try{
     const installed=c.CacheDefinitions.getDefinitionArchiveBundles().find(bundle=>bundle.id===BUNDLE);
     if(JSON.stringify(installed)!==JSON.stringify(scene.bundle))throw new Error('Christmas archive has changed ownership');
-    for(const row of scene.rows)if(foreignOnTile(c,row,owned))throw new Error('A different runtime owner now occupies a Christmas tile');
     const actors=Actors.close(api);if(!actors.handled)throw new Error(actors.error);
     scene.ready=false;
     // Deregister while the old archived types still exist: collision removal
     // reads their old footprints. Then put back the exact original map objects.
-    for(const row of scene.rows)if(row.object&&c.World.getObjects().includes(row.object))c.ObjectManager.deregister(row.object,true);
-    for(const row of scene.rows)for(const original of row.normal){
-      if(c.MapObjects.get(original.getId(),original.getLocation(),null)!==original)c.ObjectManager.register(original,true);
-    }
-    repairClipping(c,scene.rows);
+    Change.takeAway(api,BUNDLE,scene.rows,rows=>repairClipping(c,rows));
     install(api,c.CacheDefinitions.getDefinitionArchiveBundles().filter(bundle=>bundle.id!==BUNDLE));
     scene=null;return {handled:true};
   }catch(error){return {handled:false,error:error.message};}
 }
 function replay(api,{regionId}){
   if(!scene||!scene.ready)return {handled:true};
-  const c=api.core,rows=scene.rows.filter(row=>c.RegionManager.regionIdForTile(row.x,row.y)===regionId);
-  const owned=new Set(scene.rows.map(row=>row.object));
-  for(const row of rows){
-    if(foreignOnTile(c,row,owned))return {handled:false,error:'A runtime owner conflicts with the reloaded Christmas scene'};
-    const standing=[...(c.MapObjects.mapObjects.get(c.MapObjects.getHash(row.x,row.y,row.z))??[])]
-      .filter(object=>sameTile(object,row)&&object!==row.object);
-    if(standing.some(object=>!object.isMapOriginal()||!row.normal.some(original=>original.getId()===object.getId()&&original.getFace()===object.getFace())))return {handled:false,error:'Reloaded native scenery differs from the Christmas snapshot'};
-  }
-  // The region loader recreates native objects before replaying runtime ones.
-  // Remove our known native counterparts through their ordinary owner, then
-  // replay our registered replacements; native actions cannot remain hidden
-  // underneath the seasonal client model after a reload.
-  for(const row of rows){
-    const standing=[...(c.MapObjects.mapObjects.get(c.MapObjects.getHash(row.x,row.y,row.z))??[])]
-      .filter(object=>sameTile(object,row)&&object!==row.object);
-    for(const original of standing)c.ObjectManager.deregister(original,true);
-    if(row.object)c.ObjectManager.register(row.object,true);
-  }
-  repairClipping(c,rows);return {handled:true};
+  // Native actions cannot remain hidden underneath the seasonal client model
+  // after the region loader has recreated the map's own objects.
+  Change.replay(api,scene.rows,regionId,rows=>repairClipping(api.core,rows));
+  return {handled:true};
 }
 function objects(){return scene?scene.rows.filter(row=>row.object).map(row=>({symbol:row.symbol,object:row.object})):[];}
 function active(){return scene?.ready===true;}

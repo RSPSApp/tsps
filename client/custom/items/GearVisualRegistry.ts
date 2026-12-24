@@ -95,10 +95,12 @@ export const GearVisualRegistry={
     dynamic(owner:number):boolean {return (owners.get(owner)??[]).some(id=>{const m=models.get(id);return m.models.length||m.particles.length;});},
     appearanceKey(equipment:number[],key?:object):string {
         let active=false,dynamic=false,once=0;
-        for(const owner of equipment)for(const id of owners.get(owner)??[]){
+        // Most equipment has no visuals: skip it without allocating (this runs per player, per frame).
+        if(owners.size===0)return '';
+        for(const owner of equipment){const ids=owners.get(owner);if(!ids)continue;for(const id of ids){
             const model=models.get(id);active=true;dynamic ||= !!model.particles.length||model.models.some((row:any)=>row.loop!=='once');
             if(model.oneShot){if(key){const record=clock(key,owner,model.epoch);if(model.models.some((row:any)=>row.loop==='once'&&time-record.start+row.phase<row.duration)){dynamic=true;once=record.id;}}else dynamic=true;}
-        }
+        }}
         return active?`~gear${this.revision}${dynamic?`.${frame}`:''}${once?`.clock${once}`:''}`:'';
     },
     withAppearance<T>(key:object,fn:()=>T):T {const previous=samplingKey;samplingKey=key;try{return fn();}finally{samplingKey=previous;}},

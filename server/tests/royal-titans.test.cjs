@@ -90,12 +90,16 @@ test("shared helpers: edges, tiles, durations, ids", () => {
   assert.ok(Shared.isTitanNpc(12596) && Shared.isTitanNpc(14152) && !Shared.isTitanNpc(2085));
 });
 
-test("blast safe tile: anywhere in the area, or the row farthest from a lone survivor", () => {
+test("blast safe tile: one of the middle three rows, or the row farthest from a lone survivor", () => {
   const both = { branda: fakeTitan(12596), eldric: fakeTitan(14147) };
-  for (let i = 0; i < 50; i++) {
+  const rows = new Set();
+  for (let i = 0; i < 200; i++) {
     const tile = Specials.blastSafeTile(both);
-    assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+    assert.ok(tile.x >= 2909 && tile.x <= 2913);
+    rows.add(tile.y);
   }
+  // 43 of 43 recorded (rsprox 3402 and others); the Wiki has it 2 tiles from one titan or 3 from both.
+  assert.deepEqual([...rows].sort(), [9566, 9567, 9568]);
   const brandaDown = { branda: fakeTitan(12596, 0), eldric: fakeTitan(14147) };
   brandaDown.branda.isRegistered = () => false;
   assert.equal(Specials.blastSafeTile(brandaDown).y, 9570);
@@ -121,7 +125,7 @@ test("blast safe tile: never on a live wall tile, any tile if all covered", () =
     }
   }
   const tile = Specials.blastSafeTile({ branda: fakeTitan(12596), eldric: fakeTitan(14147), rows: covered });
-  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9566 && tile.y <= 9568);
 });
 
 test("blast safe tile: steers clear of rows still forming", () => {
@@ -460,9 +464,11 @@ test("join is open only while both titans are fresh", () => {
   assert.equal(joinable({ branda: null, eldric: null }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 450) }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 449) }), false);
-  const teleported = fakeTitan(12596, 500);
-  teleported.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
-  assert.equal(joinable({ branda: teleported, eldric: fakeTitan(14147, 600) }), false);
+  assert.equal(joinable({ branda: fakeTitan(12596, 500), eldric: fakeTitan(14147, 600), teleported: true }), false);
+  // Eldric appears 2 ticks after Branda: a join in between is let in.
+  const entering = Object.assign(fakeTitan(14147, 600), { isRegistered: () => false });
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering }), true);
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering, eldricDown: true }), false);
 });
 
 test("a correct spell clears its row tile and the ones either side", () => {
@@ -787,7 +793,7 @@ test("One by one: attacking the other titan while the first still fights fails i
 
 test("Let them fight: walls and blasts destroy elementals of the other element outright, each counted once", () => {
   completed.length = 0;
-  const HitDamage = class { constructor(damage) { this.damage = damage; } };
+  const HitDamage = class { constructor(damage) { this.damage = damage; } markAttack() { return this; } };
   Specials.attach({ core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Task: class {}, TaskManager: { submit() {} } }),
     onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
   const { player, session, finish } = titanFight();
@@ -844,11 +850,13 @@ test("Titan Killer: a join restarts the streak, a death or a partner leaving fai
 
 test("a player on a titan's landing grid is knocked to the arena centre for 15-30 damage, counted against Perfect", () => {
   completed.length = 0;
-  const HitDamage = class { constructor(damage) { this.damage = damage; } };
+  const HitDamage = class { constructor(damage) { this.damage = damage; } markAttack() { return this; } };
   const Location = class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } };
   let roll = 0;
-  Specials.attach({ core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Location, Misc: { getRandom: (max) => Math.min(max, roll) },
-    Task: class {}, TaskManager: { submit() {} } }), onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
+  const landingApi = { core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Location, Misc: { getRandom: (max) => Math.min(max, roll) },
+    Task: class {}, TaskManager: { submit() {} } }), onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} };
+  Specials.attach(landingApi);
+  Shared.init(landingApi); // the hits go through Shared.hitPlayer (no titan here: plain damage)
   const mover = (x, y) => {
     const store = new Map();
     const player = {
@@ -905,11 +913,12 @@ test("both titans dying stops an Elemental Blast in progress: no pulse lands aft
     World: { getProcessCycle: () => now, getRemoveNPCQueue: () => ({ push: (npc) => removed.push(npc) }) },
     Sounds: { playAreaSound() {} },
     GameObject: class {}, Location: class {}, Graphic: class {},
-    HitDamage: class { constructor(damage) { this.damage = damage; } }, HitMask: { RED: 0 },
+    HitDamage: class { constructor(damage) { this.damage = damage; } markAttack() { return this; } }, HitMask: { RED: 0 },
     Misc: { getRandom: () => 20 },
     Task: class {}, TaskManager: { submit() {} },
   });
   Specials.attach({ core: fakeCore, onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
+  Shared.init({ core: fakeCore });
   const player = {
     isRegistered: () => true, getHitpoints: () => 99,
     getLocation: () => ({ getX: () => 2910, getY: () => 9566, getZ: () => 0 }),

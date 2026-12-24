@@ -187,13 +187,15 @@ test("the waxed sled is ridden two-handed, slides the captured route for 25 XP a
   assert.equal(PluginManager.emitObjectInteraction({
     player, object, objectId: 5015, clickType: 1, location: { x: 2772, y: 3835, z: 0 }, handled: false,
   }), true);
-  const seen = [];
+  const tile = () => `${player.getLocation().getX()},${player.getLocation().getY()}`;
+  // The click's own tick is the ride's first.
+  const seen = [tile()];
   for (let tick = 0; tick < 22; tick++) {
     TaskManager.process();
-    const at = player.getLocation();
-    seen.push(`${at.getX()},${at.getY()}`);
+    seen.push(tile());
   }
-  for (const tile of ["2772,3834", "2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(tile), tile);
+  assert.equal(seen[0], "2772,3834");
+  for (const passed of ["2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(passed), passed);
   assert.equal(seen.at(-1), "2790,3794");
   assert.equal(player.getSkillManager().getExperience(core.Skill.AGILITY) - before, 25);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
@@ -217,4 +219,23 @@ test("finishing gives the experience and gems, and no second sled", () => {
   assert.equal(count(player, I.SLED) + count(player, I.SLED_2), 0);
   assert.deepEqual(runtime.rewardLines(romance(), player),
     ["You are awarded:", "2 Quest Points", "8,000 Agility XP", "4,000 Strength XP", "7 Uncut Gems"]);
+});
+
+test("Ug's start gate counts a boosted Agility level, and refuses one that is still short", () => {
+  const start = (player) => PluginManager.emitCustomEvent("npc-dialogue:hook",
+    { player, npcId: core.NpcIdentifiers.UG, hook: "quest:troll-romance:start" });
+  const skills = (player) => player.getSkillManager();
+
+  // Wiki: 28 Agility is boostable. Real level 20, boosted to 28.
+  const boosted = actor(0);
+  skills(boosted).setMaxLevel(core.Skill.AGILITY, 20);
+  skills(boosted).setCurrentLevel(core.Skill.AGILITY, 28);
+  start(boosted);
+  assert.equal(romance().getStage(boosted), 5, "a boosted 28 starts the quest");
+
+  const short = actor(0);
+  skills(short).setMaxLevel(core.Skill.AGILITY, 40);
+  skills(short).setCurrentLevel(core.Skill.AGILITY, 27);
+  start(short);
+  assert.equal(romance().getStage(short), 0, "a drained 27 is still refused");
 });

@@ -10,7 +10,8 @@
  *                  Harlow "dr-harlow-talking-to-him-again" (no beer given),
  *                  "dr-harlow-after-giving-the-beer", or
  *                  "...-after-getting-the-stake"
- *   complete    -> Morgan page "Morgan" first/subsequent; Harlow generic "Dr Harlow"
+ *   complete    -> Morgan page "Morgan" first/subsequent; Harlow page "Dr Harlow", the
+ *                  talk about the Count once, then generic
  *
  * Progress within stage 2 lives in the second quest varp 5662 (vampire_secondary),
  * as rsprox 105341 and 105381 set it.
@@ -21,6 +22,7 @@
 module.exports = function registerVampyreSlayerQuest(api) {
   const { Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject } = api.core;
   const { registerQuest, questStartMessage } = require("../QuestRuntime");
+  const LocRevert = require("../../objects/LocRevert");
 
   // Rev 241 moved Morgan's and Harlow's names into NPC transforms: the world spawns the
   // nameless parents 3479/3480, and interactions resolve to these variants. Content is
@@ -60,6 +62,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
   const NEXT_CLOVE_MESSAGE = "You take a clove of garlic from the cupboard.";
 
   const MORGAN_GREET_ATTR = "vampyre-slayer:morgan-greeted";
+  const HARLOW_GREET_ATTR = "vampyre-slayer:harlow-greeted";
   const MORGAN_LEGENDS_ATTRIBUTE = "vampyre-slayer:legends-heard";
   const BEER_GIVEN_ATTRIBUTE = "vampyre-slayer:beer-given";
   const STAKE_RECEIVED_ATTRIBUTE = "vampyre-slayer:stake-received";
@@ -196,6 +199,14 @@ module.exports = function registerVampyreSlayerQuest(api) {
     player.getSkillManager().addExperiences(Skill.ATTACK, 4825);
   }
 
+  /** His own page: after The Blood Moon Rises he has moved to Myreque's Rest in Burgh de Rott and says why. */
+  function harlowStandard(player) {
+    const request = { player, key: "the_blood_moon_rises", complete: null };
+    api.emitCustomEvent("quest:is-complete", request);
+    const moved = request.complete === true;
+    return { page: "Dr Harlow", variant: moved ? "standard-dialogue-after-the-blood-moon-rises" : "standard-dialogue" };
+  }
+
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
 
@@ -221,8 +232,11 @@ module.exports = function registerVampyreSlayerQuest(api) {
 
     if (HARLOW_NPC_IDS.has(npcId)) {
       if (stage >= STAGE_COMPLETE) {
-        // No post-quest Harlow transcript exists; fall back to his generic page.
-        return { page: "Dr Harlow", variant: "standard-dialogue" };
+        // His talk about the Count plays once, in Varrock (Transcript:Dr Harlow 15432423).
+        const talk = harlowStandard(player);
+        if (talk.variant !== "standard-dialogue" || flag(player, HARLOW_GREET_ATTR)) return talk;
+        remember(player, HARLOW_GREET_ATTR);
+        return { page: "Dr Harlow", variant: "single-time-dialogue-after-vampyre-slayer" };
       }
       if (stage >= STAGE_HARLOW) {
         if (ownsStake(player)) remember(player, STAKE_RECEIVED_ATTRIBUTE);
@@ -238,7 +252,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
           variant: "dr-harlow",
         };
       }
-      return { page: "Dr Harlow", variant: "standard-dialogue" };
+      return harlowStandard(player);
     }
 
     return null;
@@ -327,9 +341,12 @@ module.exports = function registerVampyreSlayerQuest(api) {
       new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
   }
 
+  /** Open and Close each last 299 ticks, then the map's cupboard is back (rsprox 3202 t15159-15458). */
   function swapCupboard(object, id) {
+    const next = new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
     ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea()), true);
+    ObjectManager.register(next, true);
+    LocRevert.swapped(api.core, object, next);
   }
 
   function openCupboard(player, object) {
@@ -343,7 +360,11 @@ module.exports = function registerVampyreSlayerQuest(api) {
 
   function searchCupboard(player) {
     if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory slot for the garlic.");
+      // rsprox 3202 t15295: mesbox 229, no game message of its own.
+      const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't have room to hold it at the moment."))
+        .add(new EndDialogue(1)));
       return;
     }
     const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;
@@ -427,6 +448,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
     onReward: reward,
   });
   api.persistAttribute(MORGAN_GREET_ATTR, false);
+  api.persistAttribute(HARLOW_GREET_ATTR, false);
   api.persistAttribute(MORGAN_LEGENDS_ATTRIBUTE, false);
   api.persistAttribute(BEER_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(STAKE_RECEIVED_ATTRIBUTE, false);

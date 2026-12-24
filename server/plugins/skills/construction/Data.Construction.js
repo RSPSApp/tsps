@@ -1,6 +1,6 @@
 "use strict";
 
-const { CacheDefinitions, Skill } = require("./Core.Construction");
+const { CacheDefinitions, Skill, ANY_NAILS_OBJ } = require("./Core.Construction");
 
 /**
  * Construction tables. What the cache has is read from it when the plugin loads: furniture names,
@@ -13,7 +13,6 @@ const { CacheDefinitions, Skill } = require("./Core.Construction");
  */
 /** The player's house save. */
 const { HOUSE_ATTRIBUTE } = require("./StorageState.Construction");
-const ANY_NAILS_OBJ = 32923; // the furniture table's "any nails"
 
 const column = (table, name) => CacheDefinitions.getDbColumn(CacheDefinitions.getDbTableId(table), name);
 const FURNITURE = {

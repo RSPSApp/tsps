@@ -1,5 +1,7 @@
 /**
- * The Phantom Muspah's attacks (docs/phantom-muspah.md), as captured:
+ * The Phantom Muspah's attacks, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - Ranged (ranged, shielded and post-shield forms): seq 9922, projectile 2329, the hit two ticks
  *   later. Magic, about one attack in five: seq 9918 and spot 2319, the projectile (2327) two ticks
  *   later, the hit four ticks after the attack; Protect from Magic blocks it, else it corrupts.
@@ -13,6 +15,7 @@ const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
 const Shield = require("./Shield.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 /** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
 const dataOf = (fight) => fight?.data ?? Common.data;
@@ -70,15 +73,17 @@ function magic(fight) {
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
   Common.sounds(player, spec.sounds);
+  let prayedAtLaunch = false;
   fight.at(spec.projectileTicks, () => {
     if (fight.stopped || !muspah.isRegistered()) return;
+    prayedAtLaunch = Hits.protectedFrom(player, "magic");
     Hits.projectile(fight.session.area, muspah, player, spec.projectile);
     Common.sound(player, spec.projectileSound);
   });
   fight.at(spec.hitDelay, () => {
     player.performGraphic(Common.graphic(spec.impact.spot, { height: spec.impact.height }));
     const blocked = Hits.protectedFrom(player, "magic");
-    land(fight, "magic", max);
+    land(fight, "magic", max, null, { prayedAtLaunch });
     if (!blocked && Common.alive(player)) Corruption.corrupt(player, dataOf(fight).corruption.magicBase, dataOf(fight));
   });
 }
@@ -92,15 +97,17 @@ function melee(fight) {
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
   Common.sound(player, spec.sound);
-  fight.at(spec.hitDelay, () => land(fight, "melee", max, null, throughPrayer));
+  fight.at(spec.hitDelay, () => land(fight, "melee", max, null, { throughPrayer }));
 }
 
 /** The hit lands: rolled now, against the prayer the player has on now. */
-function land(fight, style, max, onHit, throughPrayer = 0) {
+function land(fight, style, max, onHit, { throughPrayer = 0, prayedAtLaunch } = {}) {
   const { muspah, player } = fight;
   if (fight.stopped || !muspah.isRegistered() || !Common.alive(player)) return;
+  const prayed = Hits.protectedFrom(player, style);
   const hit = Hits.strike(muspah, player, style, max, 0, { throughPrayer });
   const dealt = hit.getTotalDamage();
+  Achievements.struck(fight, style, { dealt, prayed, prayedAtLaunch });
   if (dealt > 0) onHit?.();
   if (fight.form === "shielded") {
     Shield.soulSplit(fight, dealt);

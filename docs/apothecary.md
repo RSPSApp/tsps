@@ -31,8 +31,21 @@ Recordings 3219 (rev 232, ticks 5444-7171) and local 1001334 (rev 240, tick 2673
 
 The quantities come from the OSRS Wiki's Apothecary page.
 
+## The free potion
+
+"Have you got any good potions to give away?" gets a potion (195, the spot cream) "roughly half the time" (Wiki, Potion
+(Apothecary), 15397093), and otherwise the transcript's "Sorry, charity is not my strong point. Do you need anything
+else?". No recording shows him give it, and the Wiki's transcript lacks the words. Not from OSRS, but from Lost City's
+[`apothecary.rs2`](https://github.com/LostCityRS/Content/blob/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/areas/area_varrock/scripts/apothecary.rs2#L43-L54):
+
+- "Ok then. Try this potion." with the potion.
+- "Only that spot cream. Hope you enjoy it." for a player who carries one. He rolls first, so half of these players get
+  the refusal instead.
+
 ## Ours
 
+- His first menu follows the potion too, as it follows every other answer of his. With a full inventory the potion lands
+  under the player, so the roll is not lost.
 - Buy-1, Buy-5 and Buy-All purchases follow the one captured Buy-X purchase: as many as the
   ingredients pay for, then the interface is opened again.
 - A second Buy-X while the prompt is still open re-arms it for the potion clicked last, as

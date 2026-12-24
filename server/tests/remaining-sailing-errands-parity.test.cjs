@@ -168,7 +168,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => inventoryApi,
     getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSailing: () => sailing,
     getMovementQueue: () => movement,
     setUntargetable() {},
@@ -522,8 +522,12 @@ test('Prying Times writes the real port task and only advances when the crate is
   assert.equal(CacheDefinitions.resolveNpc(14967, { getVarbit: () => 19, getVarp: () => 0 }).id, 14969);
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.SQUAWKING_STEVE_BEANIE }), 'starting-off');
 
-  h.action(N.SQUAWKING_STEVE_BEANIE, 'nbTB-L');
+  // rsprox 3455 tick 512 (normal world): Steve's log line sits beside the captain's log (31986),
+  // and the task is written with it; the later "You have accepted..." step only marks itself handled.
+  assert.deepEqual(h.action(N.SQUAWKING_STEVE_BEANIE, 'tTzJQN', { kind: 'message' }).box, { items: [I.CAPTAINS_LOG_2] });
   assert.equal(h.quest.getStage(h.player), 5);
+  assert.deepEqual(h.action(N.SQUAWKING_STEVE_BEANIE, '6GZSFd', { kind: 'message' }).box, { items: [I.CAPTAINS_LOG_2] });
+  assert.equal(h.action(N.SQUAWKING_STEVE_BEANIE, 'nbTB-L', { kind: 'message' }).handled, true);
   const slots = h.attrs.get('port-tasks:slots');
   assert.ok(Array.isArray(slots) && slots.some((slot) => slot?.id === 600), 'task 600 is on the board');
 
@@ -1060,17 +1064,20 @@ test('Troubled Tortugans spawns the cache multinpcs and leaves the materials as 
   }
 });
 
-test('Troubled Tortugans shuts the west gryphon cave until the quest is done', () => {
+test('Troubled Tortugans shuts both gryphon caves until the quest is done', () => {
   const h = makeHarness(TT);
-  const enter = () => {
-    const event = { player: h.player, objectId: 57908, option: 'enter' };
+  const enter = (objectId) => {
+    const event = { player: h.player, objectId, option: 'enter' };
     for (const fn of h.hooks.beforeObject) fn(event);
     return event.handled === true;
   };
-  assert.equal(enter(), true);
-  assert.match(h.messages.at(-1), /hear a loud screeching/);
+  for (const cave of [57908, 57915]) {
+    h.messages.length = 0;
+    assert.equal(enter(cave), true);
+    assert.match(h.messages.at(-1), /hear a loud screeching/);
+  }
   h.quest.setStage(h.player, 44);
-  assert.equal(enter(), false);
+  for (const cave of [57908, 57915]) assert.equal(enter(cave), false);
 });
 
 test('Troubled Tortugans leaves jatoba trees to Woodcutting', () => {
@@ -1137,7 +1144,7 @@ test('Prying Times needs the boat deck at the crate and blocks when task slots a
 
   h.quest.setStage(h.player, 5);
   h.attrs.set('port-tasks:slots', [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]);
-  h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'nbTB-L');
+  h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'tTzJQN', { kind: 'message' });
   assert.equal(h.quest.getStage(h.player), 5, 'a full board cannot accept task 600');
   assert.match(h.messages.at(-1), /more port tasks/);
 });

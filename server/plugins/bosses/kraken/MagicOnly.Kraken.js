@@ -27,30 +27,27 @@ function rangedDamage(total) {
   return damage > 0 ? Math.max(1, Math.floor(damage / 7)) : 0;
 }
 
-function magicOnly({ npc, hit }) {
+/** Melee does nothing, and the attack says so as it is made (rsprox_transcripts: 3,060 of them on the boss, no melee XP). */
+function meleeImmune(event) {
+  if (!event.attacker?.isPlayer?.() || event.combatType !== Shared.core().CombatType.MELEE) return;
+  event.immune = true;
+  event.attacker.getAsPlayer().sendMessage(MELEE_MESSAGE);
+}
+
+function rangedSeventh({ npc, hit }) {
   if (!npc || !hit) return;
   if (!Shared.isMagicOnlyId(npc.getId?.())) return;
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
   const { CombatType } = Shared.core();
-  const type = hit.getCombatType?.();
-  if (type === CombatType.MAGIC) return;
-  if (type === CombatType.RANGED) {
-    if (typeof hit.getTotalDamage === "function" && typeof hit.setTotalDamage === "function") {
-      hit.setTotalDamage(rangedDamage(hit.getTotalDamage()));
-    }
-    return;
-  }
-  if (typeof hit.setTotalDamage === "function") hit.setTotalDamage(0);
-  try {
-    attacker.sendMessage(MELEE_MESSAGE);
-  } catch {
-    // Damage is already zeroed; the message is best-effort.
-  }
+  if (hit.getCombatType?.() !== CombatType.RANGED) return;
+  hit.setTotalDamage?.(rangedDamage(hit.getTotalDamage()));
 }
 
 function attach(api) {
-  api.onNpcHitModify(magicOnly);
+  const { CAVE_KRAKEN, BOSS, TENTACLE } = Shared.ids();
+  api.onNpcImmune([CAVE_KRAKEN, BOSS, TENTACLE], meleeImmune);
+  api.onNpcHitModify(rangedSeventh);
 }
 
-module.exports = { attach, magicOnly, rangedDamage, MELEE_MESSAGE };
+module.exports = { attach, meleeImmune, rangedSeventh, rangedDamage, MELEE_MESSAGE };

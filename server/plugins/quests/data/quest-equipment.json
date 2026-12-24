@@ -1,6 +1,7 @@
 {
   "_source": "OSRS Wiki item pages: each item below is worn or wielded only after the whole quest it is listed under. Ornament (g/t/h/or) and poisoned copies carry the same requirement. Names are ItemIdentifiers constants; the bare name is the real item, so Last Man Standing copies and the (cr)/(bh) world variants are left out. Quests are matched by name through quest:is-complete.",
-  "_messages": "rsprox capture 3276 (rev 234, rune platebody without Dragon Slayer I): 'You have not earned the right to wear this yet.' then 'You need to complete the Dragon Slayer I quest first.' Capture 1768 (rev 227, dragon halberd) has 'wield' for a weapon. An entry's 'message' replaces both lines where the Wiki records the item's own text.",
+  "_messages": "rsprox capture 3276 (rev 234, rune platebody without Dragon Slayer I): 'You have not earned the right to wear this yet.' then 'You need to complete the Dragon Slayer I quest first.' Capture 1768 (rev 227, dragon halberd) has 'wield' for a weapon. An entry's 'message' replaces both lines where a recording or the Wiki has the item's own text. Hastae: capture 1862 (rev 227, a Leagues world, gilded hasta). Kitchen weapons: the Wiki's Rolling pin page; that the others with a number of subquests say the same is ours.",
+  "_partial": "Items that need less than a whole quest, or something that is not one (each item's Wiki page). Barbarian Training: Bronze to Rune hasta, Gilded, Dragon and Zamorakian hasta; the Dragon hunter lance also needs its Fishing and bow Firemaking parts. Crystal halberd: 'requires completion of the Hard Western Provinces Diary to wield'. Comp ogre bow: 'players must first speak with Grish after reaching a certain point'. Dragonfire shield, Dragonfire ward, Ancient wyvern shield: 'having started Dragon Slayer I'. Gadderhammer: 'cannot be wielded until Gadderanks is defeated' (stage 280). Kitchen weapons: 1 to 8 Recipe for Disaster subquests; the meat tenderiser and cleaver need the whole quest.",
   "quests": [
     {
       "quest": "Dragon Slayer I",
@@ -22,6 +23,7 @@
     {
       "quest": "Monkey Madness II",
       "items": ["HEAVY_BALLISTA", "HEAVY_BALLISTA_OR_"],
+      "alsoNeeds": "monkey-madness-ii:duke-trained",
       "message": "You must have completed Monkey Madness II and the advanced combat training from Duke to be able to wield this weapon."
     },
     { "quest": "Regicide", "items": ["DRAGON_HALBERD"] },
@@ -53,6 +55,7 @@
       "items": ["INOCULATION_BRACELET"],
       "message": "You need to have completed the Zogre Flesh Eaters quest to wear a bracelet of inoculation."
     },
+    { "quest": "Recipe for Disaster", "items": ["MEAT_TENDERISER", "CLEAVER"] },
     {
       "quest": "Wanted!",
       "items": [
@@ -62,6 +65,80 @@
         "WHITE_BOOTS", "WHITE_CHAINBODY", "WHITE_FULL_HELM", "WHITE_GLOVES", "WHITE_KITESHIELD",
         "WHITE_MED_HELM", "WHITE_PLATEBODY", "WHITE_PLATELEGS", "WHITE_PLATESKIRT", "WHITE_SQ_SHIELD"
       ]
+    }
+  ],
+  "partial": [
+    {
+      "needs": { "event": "barbarian-training:sections-complete", "request": { "sections": ["smithing"] }, "answer": "complete" },
+      "message": "You need to know barbarian hasta skills to equip this weapon.",
+      "items": [
+        "BRONZE_HASTA", "BRONZE_HASTA_P_", "BRONZE_HASTA_P_PLUS_", "BRONZE_HASTA_P_PLUS_PLUS_", "BRONZE_HASTA_KP_",
+        "IRON_HASTA", "IRON_HASTA_P_", "IRON_HASTA_P_PLUS_", "IRON_HASTA_P_PLUS_PLUS_", "IRON_HASTA_KP_",
+        "STEEL_HASTA", "STEEL_HASTA_P_", "STEEL_HASTA_P_PLUS_", "STEEL_HASTA_P_PLUS_PLUS_", "STEEL_HASTA_KP_",
+        "MITHRIL_HASTA", "MITHRIL_HASTA_P_", "MITHRIL_HASTA_P_PLUS_", "MITHRIL_HASTA_P_PLUS_PLUS_", "MITHRIL_HASTA_KP_",
+        "ADAMANT_HASTA", "ADAMANT_HASTA_P_", "ADAMANT_HASTA_P_PLUS_", "ADAMANT_HASTA_P_PLUS_PLUS_", "ADAMANT_HASTA_KP_",
+        "RUNE_HASTA", "RUNE_HASTA_P_", "RUNE_HASTA_P_PLUS_", "RUNE_HASTA_P_PLUS_PLUS_", "RUNE_HASTA_KP_",
+        "DRAGON_HASTA", "DRAGON_HASTA_P_", "DRAGON_HASTA_P_PLUS_", "DRAGON_HASTA_P_PLUS_PLUS_", "DRAGON_HASTA_KP_",
+        "GILDED_HASTA", "ZAMORAKIAN_HASTA"
+      ]
+    },
+    {
+      "needs": { "event": "barbarian-training:sections-complete", "request": { "sections": ["fishing", "firemaking", "smithing"] }, "answer": "complete" },
+      "items": ["DRAGON_HUNTER_LANCE"]
+    },
+    {
+      "needs": { "event": "diary:is-complete", "request": { "diary": "western", "tier": "hard" }, "answer": "complete" },
+      "items": ["CRYSTAL_HALBERD", "CRYSTAL_HALBERD_3", "CRYSTAL_HALBERD_INACTIVE_"]
+    },
+    {
+      "needs": { "event": "fletching:taught", "request": { "name": "comp_ogre_bow" }, "answer": "taught" },
+      "items": ["COMP_OGRE_BOW"]
+    },
+    {
+      "needs": { "event": "quest:is-started", "request": { "name": "Dragon Slayer I" }, "answer": "started" },
+      "items": [
+        "DRAGONFIRE_SHIELD", "DRAGONFIRE_SHIELD_2", "DRAGONFIRE_WARD", "DRAGONFIRE_WARD_2",
+        "ANCIENT_WYVERN_SHIELD", "ANCIENT_WYVERN_SHIELD_2"
+      ]
+    },
+    {
+      "needs": { "event": "quest:get-stage", "request": { "key": "in_aid_of_the_myreque" }, "answer": "stage", "atLeast": 280 },
+      "items": ["GADDERHAMMER"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 1 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["WOODEN_SPOON"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 2 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["EGG_WHISK"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 3 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["SPORK", "SPATULA"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 4 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["FRYING_PAN"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 5 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["SKEWER"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 7 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["ROLLING_PIN"]
+    },
+    {
+      "needs": { "event": "recipe-for-disaster:subquests", "answer": "count", "atLeast": 8 },
+      "message": "You need to be further along in the Recipe for Disaster Quest to use this equipment.",
+      "items": ["KITCHEN_KNIFE"]
     }
   ]
 }

@@ -133,7 +133,7 @@ beforeEach(() => {
   hooks = { login: [], logout: [], commands: new Map(), social: null, startup: null };
   const api = {
     core: {
-      World, Misc, DisplayNames, SecondsTimer, Task, TaskManager,
+      World, Misc, DisplayNames, SecondsTimer, Task, TaskManager, PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights,
       CacheDefinitions: { getEnumValues: (id) => (id === Channels.ACTIVITY_CHANNEL_ENUM ? ACTIVITY_CHANNELS : new Map()) },
     },
     onCustomEvent: (name, handler) => bus.set(name, [...(bus.get(name) ?? []), handler]),

@@ -241,7 +241,7 @@ export function tickPass(host: WebGLOsrsRendererHost,
         host.addUnbatchedNpcRenderData();
 
         host.worldEntityAnimator?.tick(clientCycle);
-        host.osrsClient.worldViewManager.interpolateEntities(clientCycle, host.clientTickPhase);
+        host.osrsClient.worldViewManager.interpolateEntities(host.osrsClient.getFrameCycle());
         updateWorldEntityMotion(host);
 
         // Propagate listener position for positional audio and advance ambient loops.
@@ -407,7 +407,7 @@ export function registerActorTileCandidate(host: WebGLOsrsRendererHost,
 export function registerPlayerSceneTileCandidate(host: WebGLOsrsRendererHost, pid: number, priority: number): void {
 
         const pe = host.osrsClient.playerEcs;
-        if (pe.getIsHidden(pid | 0)) {
+        if (pe.getIsHidden(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid)) {
             return;
         }
         host.registerActorTileCandidate(
@@ -433,7 +433,7 @@ export function collectRenderableNpcIds(host: WebGLOsrsRendererHost, ): Set<numb
 
             for (let j = 0; j < ids.length; j++) {
                 const ecsId = ids[j] | 0;
-                if (host.shouldRenderNpcOwnershipFromMap(map, ecsId)) {
+                if (host.shouldRenderNpcOwnershipFromMap(map, ecsId) && !host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) {
                     renderable.add(ecsId);
                 }
             }

@@ -6,20 +6,28 @@
  * One pile per 8x8 zone, and the zone needs a tick clear before the next (Wiki). The hat's Prance animation is the
  * cache's gub_reindeer_emote and the snowball-making animation the Christmas event's; neither is captured. Snow does
  * not fall on a tile that already holds scenery (fairy rings, the Puro-Puro portal ...; Wiki, Snow: Prohibited areas),
- * and the hat then says "This is not an appropriate place to play with your hat!". Ours: Soul Wars and the other
- * listed areas without such scenery are not checked. Take stops when the player leaves the pile's reach, as the
- * Christmas dinner's snowball pile does (it shares that reach check).
+ * and the hat then says "This is not an appropriate place to play with your hat!". The areas that hold no such scenery
+ * ask the "snow:allowed" event (Soul Wars' waiting area and games answer it; the Adventurous' lower deck, Thordur's
+ * blackhole and the Basement of Doom curtain view are not in tsps). Each landing also plays the snowfall graphic and area sound (recordings). Take stops when the player leaves the pile's reach, as the
+ * Christmas dinner's snowball pile does (it shares that reach check). The large piles a Christmas event lays around a
+ * town (Wiki, Snow: Varrock Square in 2026) give snowballs the same way and do not melt.
  */
 const SkillActions = require("../../skills/SkillActions");
 const { reachable } = require("../../world/seasonal/Snow.ChristmasDinner");
 
 const PILE_IDS = [15615, 15616, 15617, 26703, 26704];
+/** The Wiki's "Large" snow: a map's own piles, there for as long as that map is. */
+const LASTING_PILE_IDS = new Set([19030, 19031, 19033, 19034, 19035]);
 const SNOWBALL = 10501;
 const APPEAR_TICKS = 7;
 const LAST_TICKS = 24;
 const FIRST_BATCH_TICKS = 2;
 const BATCH_TICKS = 4;
 const BATCH = 3;
+const SNOWFALL_SPOTANIM = "gublinch_snow_spell";
+const SNOWFALL_HEIGHT = 100;
+const SNOWFALL_SOUND = 3295;
+const SNOWFALL_SOUND_RADIUS = 3;
 const MESSAGE = "You made some snow fall!";
 const HAT_REFUSAL = "This is not an appropriate place to play with your hat!";
 const SCENERY_TYPES = [10, 11];
@@ -33,8 +41,19 @@ const sessions = new Map();
 const zoneKey = (location, area) => `${location.getX() >> 3},${location.getY() >> 3},${location.getZ()},${area ? 1 : 0}`;
 const later = (ticks, run) => core.TaskManager.submit(new core.CountdownTask(null, ticks, run));
 
-/** Snow needs a bare tile: no scenery (type 10 or 11) in the map or among the runtime objects. */
+/**
+ * "snow:allowed" { player, location, allowed }: an area where the Wiki's Snow page says snow cannot fall (Soul Wars'
+ * waiting area and games) sets `allowed` to false.
+ */
+function areaAllows(player, location) {
+  const request = { player, location, allowed: true };
+  api.emitCustomEvent("snow:allowed", request);
+  return request.allowed !== false;
+}
+
+/** Snow needs a bare tile in an allowed area: no scenery (type 10 or 11) in the map or among the runtime objects. */
 function fallsAt(player, location) {
+  if (!areaAllows(player, location)) return false;
   const area = player.getPrivateArea();
   const isScenery = (object) => SCENERY_TYPES.includes(object.getType());
   return !core.MapObjects.getObjectsAt(location, area).some(isScenery)
@@ -59,6 +78,10 @@ function conjure(player, hat = false) {
     const pile = new core.GameObject(id, location, 10, Math.floor(Math.random() * 4), area);
     core.ObjectManager.register(pile, true);
     piles.add(pile);
+    // rsprox 223/01375, 237/04006, 242/912204: every landing sends map_anim 1249 (height 100) and sound_area 3295 range 3.
+    const spotanim = core.CacheDefinitions.getSpotanimId(SNOWFALL_SPOTANIM);
+    if (spotanim != null) pile.performGraphic(core.Graphic.atHeight(spotanim, SNOWFALL_HEIGHT));
+    core.Sounds.playAreaSound({ soundId: SNOWFALL_SOUND, x: location.getX(), y: location.getY(), level: location.getZ(), radius: SNOWFALL_SOUND_RADIUS, source: pile });
     player.sendMessage(MESSAGE);
     later(LAST_TICKS, () => {
       piles.delete(pile);
@@ -70,13 +93,19 @@ function conjure(player, hat = false) {
   return true;
 }
 
+/** Whether this pile can still be taken from: a conjured one that has not melted, or one that is part of the map. */
+function standing(player, object) {
+  return piles.has(object) || (LASTING_PILE_IDS.has(object.getId())
+    && core.MapObjects.getObjectsAt(object.getLocation(), player.getPrivateArea()).includes(object));
+}
+
 function stop(player) {
   sessions.get(player)?.stop();
 }
 
 /** Take: batches of 3 snowballs, the first 2 ticks in then every 4, until the pile melts or the player leaves. */
 function take({ player, object }) {
-  if (!piles.has(object)) return false;
+  if (!standing(player, object)) return false;
   if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy() || !reachable(api, player, object)) return true;
   stop(player);
   SkillActions.delaySkilling(api, player, 3);
@@ -88,7 +117,7 @@ function take({ player, object }) {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (sessions.get(player) !== this) return this.stop();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !piles.has(object) || player.busy() || !reachable(api, player, object)) return this.stop();
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !standing(player, object) || player.busy() || !reachable(api, player, object)) return this.stop();
       ++tick;
       if (tick >= FIRST_BATCH_TICKS && (tick - FIRST_BATCH_TICKS) % BATCH_TICKS === 0) {
         const batch = new core.Item(SNOWBALL, BATCH);

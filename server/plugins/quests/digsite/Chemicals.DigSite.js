@@ -12,6 +12,8 @@ const CHEST_OPEN_ID = 2360; // digchestopen
 const BARREL_IDS = new Set([2359, 17296, 17297]);
 const TERRY_NPC_ID = 3639;
 const CHEST_LOCKED_SOUND = 2402; // RSProx 232/03231, tick 2416
+const CHEST_OPEN_ANIMATION = 536; // human_openchest
+const CHEST_OPEN_SOUND = 52; // chest_open
 /** Wiki (Chest, Chemical powder): the chest stays open for three minutes. */
 const CHEST_OPEN_TICKS = 300;
 const MIX_XP = 2.5;
@@ -38,9 +40,8 @@ function replaceChest(from, to, at) {
     object.getType(), object.getFace(), object.getPrivateArea() ?? null), true);
 }
 
-function unlockChest(player, object) {
+function unlockChest(at) {
   const { Task, TaskManager } = S.shared.core;
-  const at = object.getLocation().clone();
   replaceChest(CHEST_SHUT_ID, CHEST_OPEN_ID, at);
   const opening = ++chestOpenings;
   TaskManager.submit(new (class extends Task {
@@ -55,7 +56,7 @@ function unlockChest(player, object) {
 function openChest({ player, object, objectId }) {
   if (objectId !== CHEST_SHUT_ID) return false;
   if (S.held(player, items().CHEST_KEY_2)) {
-    unlockChest(player, object);
+    unlockChest(object.getLocation().clone());
   } else {
     player.sendMessage("The chest is locked.");
     player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
@@ -112,9 +113,36 @@ function itemOnBarrel(player, itemId) {
   return true;
 }
 
+/**
+ * The key in the chest, as recordings 243/920849 (ticks 3741-3743), 923068, 923198 and 923372 show:
+ * the message and the locked sound, the opening animation and chest sound a tick later, then the
+ * key is used up as the chest opens. Doug hands over another key to anyone without one.
+ */
+function useKeyOnChest({ player, object }) {
+  const I = items();
+  if (!S.held(player, I.CHEST_KEY_2)) {
+    player.sendMessage("The chest is locked.");
+    player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
+    return;
+  }
+  const at = object.getLocation().clone();
+  const stillShut = () => S.shared.core.MapObjects.get(CHEST_SHUT_ID, at) != null;
+  player.sendMessage("You use the key in the chest.");
+  player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
+  S.later(player, 1, () => {
+    if (!stillShut() || !S.held(player, I.CHEST_KEY_2)) return;
+    player.performAnimation(new S.shared.core.Animation(CHEST_OPEN_ANIMATION));
+    player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 0);
+    S.later(player, 1, () => {
+      if (stillShut() && S.takeOne(player, I.CHEST_KEY_2)) unlockChest(at);
+    });
+  });
+}
+
 function handleItemOnObject(event) {
   if (event.objectId === CHEST_SHUT_ID && event.itemId === items().CHEST_KEY_2) {
-    event.handled = openChest(event);
+    event.handled = true;
+    useKeyOnChest(event);
   } else if (BARREL_IDS.has(event.objectId)) {
     event.handled = itemOnBarrel(event.player, event.itemId);
   }
@@ -144,13 +172,24 @@ function handleItemOnNpc(event) {
   event.handled = true;
 }
 
-/** Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. */
+/** human_herbing_vial, on every mix (243/920849 ticks 3885, 3893, 3899). */
+const MIX_ANIMATION = 363;
+const SIZZLE_SOUND = 2412;
+const GRIND_SOUND = 2608;
+
+/**
+ * Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. The lines and
+ * sounds are recording 243/920849's (ticks 3885, 3893 and 3899).
+ */
 function mixes() {
   const I = items();
   return [
-    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6 },
-    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8 },
-    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10 },
+    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, sound: SIZZLE_SOUND,
+      lines: ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture."] },
+    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, sound: SIZZLE_SOUND,
+      lines: ["You mix the charcoal into the liquid.", "It has produced an even fouler mixture."] },
+    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, sound: GRIND_SOUND,
+      lines: ["You mix the root into the mixture.", "You produce a potentially explosive compound."] },
   ];
 }
 
@@ -169,6 +208,9 @@ function handleItemOnItem(event) {
   inventory.setItem(usedItemSlot, new Item(-1, 0));
   inventory.setItem(usedWithItemSlot, new Item(mix.product, 1));
   inventory.refreshItems();
+  for (const line of mix.lines) player.sendMessage(line);
+  player.performAnimation(new S.shared.core.Animation(MIX_ANIMATION));
+  player.getPacketSender().sendSound(mix.sound, 1, 0);
   player.getSkillManager().addExperiences(Skill.HERBLORE, MIX_XP);
   if (mix.product === items().CHEMICAL_COMPOUND) playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
 }

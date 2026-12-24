@@ -84,18 +84,22 @@
 module.exports = function registerMourningsEndPartIQuest(api) {
   const {
     CountdownTask,
+    DialogueChainBuilder,
     Equipment,
+    ItemStatementDialogue,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    RegionManager,
     Skill,
+    StatementDialogue,
     TaskManager,
-    TeleportHandler,
-    TeleportType,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const BrewingCommon = require("../../skills/brewing/Common.Brewing");
+  const Press = require("../../skills/brewing/Press.Brewing");
+  const { died } = require("../../world/Landing");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Mourning's End Part I";
   const ARIANWYN_PAGE = "Arianwyn";
@@ -215,12 +219,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const HQ_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38; // 8783 at 2542,3327
   const HQ_LADDER = ObjectIdentifiers.LADDER_84; // 8785 at 2044,4650
   const DEVICE_CHEST = ObjectIdentifiers.CLOSED_CHEST_15; // 8797 at 2039,4633
-  // The torture-chamber doors have no open variant in the cache, so the quest
-  // itself walks the player through them: 8788 at 2037,4633 and 8789 at 2034,4636.
-  const HQ_TORTURE_DOORS = new Set([
-    ObjectIdentifiers.DOOR_204, // 8788
-    ObjectIdentifiers.DOOR_205, // 8789
-  ]);
+  // The torture chamber's door, at 2037,4633: the quest itself walks the player through it.
+  const HQ_TORTURE_DOOR = ObjectIdentifiers.DOOR_204; // 8788
   // The rack is placed as the nameless 8794, which transforms to 8795
   // "Gnome on a rack" (Talk-to / Release) while the gnome sits on it.
   const GNOME_RACK = 8794;
@@ -238,7 +238,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   ]);
 
   const HQ_BASEMENT = { x: 2044, y: 4649, z: 0 };
-  const HQ_TRAPDOOR_TILE = { x: 2542, y: 3328, z: 0 };
+  /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
+const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
   const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 
@@ -356,29 +357,6 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
-
-  function describeTeleports({ list }) {
-    list.push({ path: ["Items", "Teleport crystal"], key: "lletya", name: "Lletya", tile: [LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z] });
-  }
-
-  function activateTeleportCrystal(event) {
-    const { player, itemId } = event ?? {};
-    if (!player || !TELEPORT_CRYSTALS.has(itemId) || itemId === ItemIdentifiers.CRYSTAL_TELEPORT_SEED) return;
-    event.handled = true;
-    const lletya = new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z);
-    // The usual teleport rules (level 20 Wilderness, Tele Block, busy) first, so a refused crystal keeps its charge;
-    // the Wiki gives the crystal no Wilderness level of its own.
-    if (!TeleportHandler.checkReqs(player, lletya)) return;
-    TeleportHandler.confirm(player, lletya, () => {
-      take(player, itemId, 1);
-      // (5) is out of the 6099-6102 run: it becomes (4); (4)-(2) the next id, (1) the seed.
-      if (itemId === TELEPORT_CRYSTAL_5) give(player, TELEPORT_CRYSTAL_4, 1);
-      else if (itemId < ItemIdentifiers.TELEPORT_CRYSTAL_1_) give(player, itemId + 1, 1);
-      else give(player, ItemIdentifiers.CRYSTAL_TELEPORT_SEED, 1);
-      TeleportHandler.teleport(player, lletya, TeleportType.NORMAL, false,
-        () => player.sendMessage("You activate the teleport crystal and arrive in Lletya."));
-    }, 20, { item: itemId });
-  }
 
   function advance(player, stage) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
@@ -600,12 +578,13 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     switch (stepId) {
       case "QRsYJW":
         // "Eluned takes you to Lletya."
-        player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
+        if (!died(player)) player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
         return;
       case "qEuEsp": {
         // "Eluned hands you a tiny crystal seed."
         if (![...TELEPORT_CRYSTALS].some((itemId) => held(player, itemId))) {
-          give(player, TELEPORT_CRYSTAL_4, 1);
+          // Given once: with no room it lies by the player.
+          player.getInventory().forceAdd(player, new api.core.Item(TELEPORT_CRYSTAL_4, 1));
         }
         player.getPacketSender().sendVarbit(VARBIT_SEE_ELUNED, 1);
         advance(player, STAGE_STARTED);
@@ -758,6 +737,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       player.sendMessage("You do not meet all of the requirements to start Mourning's End Part I.");
       return;
     }
+    if (!talkMaySetOff(event)) return;
     advance(player, STAGE_STARTED);
     deferPlay(player, ELUNED_CHATHEAD, "in-need-of-your-skills");
   }
@@ -1130,15 +1110,32 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     return true;
   }
 
-  function applesOnPress(player, objectId) {
+  /**
+   * The Wiki's "You will elegantly mash them up into an apple barrel", pictured with the player on the
+   * press: the same crush as Brewing's apple mush (Press.Brewing.climb: on the press, human_applecrush and
+   * the press's spotanim, down again). Transcript:Mourning's End Part I gives the two lines as boxes, the
+   * second with the apple barrel. Ours (not captured): the first as the crush starts, the barrel and the
+   * second as the player steps down, the apples swapped for it only then (a save mid-crush keeps the
+   * apples; the climb holds the player, so they can't be dropped meanwhile). A world without Brewing
+   * swaps them at once.
+   */
+  function applesOnPress(player, event) {
+    const { objectId } = event;
     if (objectId !== APPLE_PRESS && objectId !== APPLE_PRESS_FULL) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_ELENA || stage >= STAGE_STORES) return false;
     if (!held(player, ROTTEN_APPLES)) return false;
-    take(player, ROTTEN_APPLES, 1);
-    player.sendMessage("You use the apple press to crush your rotten apples.");
-    player.sendMessage("You get a barrel full of crushed rotten apples.");
-    give(player, APPLE_BARREL, 1);
+    const box = (dialogue) => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue));
+    box(new StatementDialogue(0, "You use the apple press to crush your rotten apples."));
+    const done = () => {
+      if (!held(player, ROTTEN_APPLES)) return;
+      take(player, ROTTEN_APPLES, 1);
+      give(player, APPLE_BARREL, 1);
+      box(new ItemStatementDialogue(0, APPLE_BARREL, "You get a barrel full of crushed rotten apples."));
+    };
+    const press = BrewingCommon.core ? Press.pressAt(event) : null;
+    if (press) Press.climb(player, press, done);
+    else done();
     return true;
   }
 
@@ -1184,7 +1181,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       return;
     }
     if (itemId === ROTTEN_APPLES) {
-      event.handled = applesOnPress(player, objectId);
+      event.handled = applesOnPress(player, event);
       return;
     }
     if (itemId === TOXIC_NAPHTHA) {
@@ -1204,12 +1201,14 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     // Basement access is a quest reward, so the completed quest keeps it.
-    if (stage < STAGE_REPORTED) return;
+    if (stage < STAGE_DISGUISE) return;
     event.handled = true;
     if (!wearingFullMournerGear(player)) {
       player.sendMessage("You need to be wearing the full mourner disguise to enter the headquarters.");
       return;
     }
+    // The mended disguise is enough: showing it to Arianwyn first is optional (Wiki, Quest Helper).
+    advance(player, STAGE_REPORTED);
     player.moveTo(new Location(HQ_BASEMENT.x, HQ_BASEMENT.y, HQ_BASEMENT.z));
   }
 
@@ -1243,39 +1242,21 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   /**
-   * The torture-chamber doors have no open variant in the cache, so Doors.plugin.js
-   * leaves Open unhandled; once Essyllt has recruited the player the quest walks
-   * them across to the first free tile on the far side (as Curse of Arrav does).
+   * The door is in the chamber's north wall. Its own tile counts as inside for the return trip.
    */
   function passThroughTortureDoor(event) {
     const { player, location } = event;
     if (quest.getStage(player) < STAGE_RECRUIT) return false;
     event.handled = true;
     const from = player.getLocation();
-    const dx = from.getX() - location.x;
-    const dy = from.getY() - location.y;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const step = dx >= 0 ? -1 : 1;
-      for (let n = 1; n <= 3; n++) {
-        const tile = new Location(location.x + step * n, from.getY(), from.getZ());
-        if (!RegionManager.blocked(tile, null)) {
-          player.moveTo(tile);
-          break;
-        }
-      }
+    const inside = from.getY() <= location.y;
+    if (!inside && !held(player, TARNISHED_KEY)) {
+      player.sendMessage("The door is locked.");
       return true;
     }
-    const step = dy >= 0 ? -1 : 1;
-    for (let n = 1; n <= 3; n++) {
-      const tile = new Location(from.getX(), location.y + step * n, from.getZ());
-      if (!RegionManager.blocked(tile, null)) {
-        player.moveTo(tile);
-        break;
-      }
-    }
+    player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }
-
   /** Rack clicks talk to the gnome; Release is the same hand-in as the device. */
   function rackGnome(event) {
     const { player } = event;
@@ -1300,7 +1281,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       openHqTrapdoor(event);
       return;
     }
-    if (HQ_TORTURE_DOORS.has(objectId)) {
+    if (objectId === HQ_TORTURE_DOOR) {
       passThroughTortureDoor(event);
       return;
     }
@@ -1591,14 +1572,9 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
-  for (const name of [
-    "Teleport crystal (5)", "Teleport crystal (4)", "Teleport crystal (3)",
-    "Teleport crystal (2)", "Teleport crystal (1)",
-  ]) api.onItemAction(name, { Lletya: activateTeleportCrystal });
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("ladders:climb", claimHqLadder);
-  api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCanEquip(canEquipDevice);

@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
 import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
@@ -62,8 +63,9 @@ import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
 import { rectangleAlphas } from "./rectFill";
-import { usesLocalPlayerPose } from "./playerPose";
+import { isLivePlayerModel, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
+import { sequenceInterpolation, type FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import {
     formatIf1Text,
     heldWidgetTransparency,
@@ -184,7 +186,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     }
     const widgetManager = opts.widgetManager;
     const widgetFlagsVersion = widgetManager?.getWidgetFlagsVersion?.() ?? 0;
-    const widgetFlagsFrameCache = new Map<number, number>();
+    const widgetFlagsFrameCache: Map<number, number> = (canvasAny.__widgetFlagsFrameCache ??= new Map());
+    widgetFlagsFrameCache.clear();
     const getCachedWidgetFlags = (w: any): number => {
         if (!widgetManager || !w) return ((w?.flags ?? 0) as number) | 0;
         const uid = typeof w.uid === "number" ? w.uid | 0 : undefined;
@@ -1215,7 +1218,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         // IMPORTANT: Actively dragged widgets should NOT be culled - they need to be deferred
         // for rendering on top, even when dragged outside their parent's clip bounds.
         const hasRenderableChildren = hasChildren || (isContainer && hasStaticChildren);
-        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive) {
+        // A live player model stands outside its box: a partial pass over just its head cleared that
+        // part of it, so it draws again.
+        const liveBounds = clipOpt ? w._liveModelBounds : undefined;
+        const liveModelInClip = !!liveBounds && isClipValid(
+            calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
+        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -2428,7 +2436,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             contentType === 1338 &&
             (opts.widgetManager?.isMinimapMapVisible?.() ?? true)
         ) {
-            const minimapStartMs = profileWidgetRender ? performance.now() : 0;
+            const minimapStartMs = profileWidgetRender || recorder ? performance.now() : 0;
             const minimapTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
                 : 0;
@@ -2612,8 +2620,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         );
                         if (!icons || icons.length === 0) continue;
 
+                        const peekSprite = (tc as any).peekSpriteById;
                         for (const icon of icons) {
-                            const iconTex = tc.getBySpriteId(icon.spriteId | 0);
+                            // Never decode/upload a whole area's icons inside this frame: missing
+                            // ones are queued and warmed a couple of ms at a time (WidgetsOverlay).
+                            const iconTex = typeof peekSprite === "function"
+                                ? peekSprite.call(tc, icon.spriteId | 0)
+                                : tc.getBySpriteId(icon.spriteId | 0);
                             if (!iconTex) continue;
 
                             const iconWorldX = baseX + (icon.localX | 0) + 0.5;
@@ -3008,6 +3021,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 } // end if (playerState)
             }
+            recorder?.add("minimapMs", performance.now() - minimapStartMs);
             // Skip normal type-based rendering for minimap
             if (profileWidgetRender) {
                 minimapTextureDrawCalls +=
@@ -3389,6 +3403,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // localPlayer.getModelInternal() which bakes in the live idle animation.
             // Inject the local player's movement sequence so the widget model animates.
             let liveMovementFrame: number | undefined;
+            let interpolation: FrameInterpolation | undefined;
             // A player-composition model (model type 7: the worn-equipment and makeover previews)
             // always stands in the local player's own pose at its live frame, whatever sequence
             // the widget carries, so the preview breathes and holds its weapon stance.
@@ -3401,6 +3416,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         if (ms && (ms.seqId | 0) >= 0) {
                             sequenceId = ms.seqId | 0;
                             liveMovementFrame = ms.frame | 0;
+                            // Animation Smoothing blends it as it does the player in the world.
+                            if (osrsClient.clientPlugins?.smoothsPlayer(sequenceId)) {
+                                interpolation = sequenceInterpolation(
+                                    osrsClient.seqTypeLoader.load(sequenceId), liveMovementFrame, ms.frameCycle,
+                                    osrsClient.seqFrameLoader, "movement", ms.loopCounter,
+                                );
+                            }
                         }
                     }
                 } catch {}
@@ -3575,6 +3597,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         widget: w,
                         sequenceId,
                         sequenceFrame,
+                        interpolation,
                         // Native UI models use cache face priorities/painter order.
                         // Z rejection hides contents painted after translucent faces.
                         depthTest: false,
@@ -3634,6 +3657,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         const drawY =
                             y + ((height / 2) | 0) - Math.round((res.offsetY | 0) * modelScaleY);
                         glr.drawTexture(tex, drawX, drawY, drawW, drawH, 1, 1);
+                        if (isLivePlayerModel(w)) {
+                            noteLiveModelBounds(w, { x, y, width, height }, drawX, drawY, drawW, drawH);
+                        }
                     }
                 }
             }

@@ -14,8 +14,8 @@
  * 0 not started, 2 started/Bolren again, 4 Golrie asked, 6 storeroom entered,
  * 8/10/12 monolith puzzle, 14 Bolrie's diary read, 16 machine ready, 18 machine
  * activated (Dumpling revealed), 20 evil creature killed, 22 told to find
- * Longramble, 24 Gianne gave the coordinates, 26 Longramble found, 28 traded with
- * Longramble, 30/32/34/36 spirit tree conversations, 38 Incomitatus healed,
+ * Longramble, 24 Gianne gave the coordinates, 26 Longramble found, 28 heard
+ * Longramble out, 30/32/34/36 spirit tree conversations, 38 Incomitatus healed,
  * 40 tree thanked, 42 sewers entered, 44 warped depths reached, 46 terrorbirds
  * defeated, 48 final cutscene watched, 50 complete after Hazelmere's last words.
  * Sibling varbits are set alongside:
@@ -35,20 +35,19 @@
  *   1694 anchors and 2x2/1x1 sizes, persist their positions per player, push one tile
  *   away from the player, and validate room clipping/other monoliths. Each chest is
  *   gated on the captured position/order and the previous chest; Reset restores the
- *   anchors without relooting. Unlocking the strongroom removes the shared base-map
- *   gate instead of swapping it, and login/region load reconcile that earned state.
- * - the chests hand out the Quest Helper shape sets. Yewnock's machine uses the real 848
- *   interface with a persisted-per-session random first-slot target and two-slot sum,
- *   three Insert buttons, Reset and Submit; discs are used on the machine because this
- *   server has no plugin hook for the client's disc-picker sub-interface. The exchanger
- *   splits discs into equivalent pairs.
+ *   anchors without relooting. The strongroom gate opens for the player who may pass and
+ *   shuts behind them (Doors.plugin), so every player unlocks it for themselves.
+ * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
+ *   pathofglouphrie/Machine.PathOfGlouphrie.js.
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
  *   camera/variant; the machine only becomes ready after all three chapters are read.
  *   The wiki's "chapter seen" markers (unavailable steps) are skipped.
- * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal-gate
- *   zone to the boss room. Three warped terrorbirds spawn in the boss chamber; warped
- *   tortoises and the full multi-chamber sewer are not populated beyond those ladders.
- * - the crystal chime is required in the inventory to damage the terrorbirds (Wiki).
+ * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
+ *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
+ *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
+ *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
+ *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
  *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
@@ -58,15 +57,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Area,
     Boundary,
     GameObject,
+    DialogueChainBuilder,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
-    MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
     ObjectManager,
     RegionManager,
     Skill,
+    Sound,
+    Sounds,
     Task,
     TaskManager,
   } = api.core;
@@ -90,6 +92,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const VARBIT_LONGRAMBLE_DELIVERY = 15297;
   const VARBIT_KING_BOLREN_DONE = 15298;
 
+  // From the machine to the spirit tree our saved stages run one step behind live's (rsprox 243/970523): 20 with the
+  // creature out, 22 with it dead, 24 sent to Gianne jnr., 26 told where Longramble is, 28 with him, 30 after his talk.
+  const LIVE_STAGES = new Map([[18, 20], [20, 22], [22, 24], [24, 26], [26, 28], [28, 30], [30, 32], [32, 34]]);
   const STAGE_NOT_STARTED = 0;
   const STAGE_STARTED = 2;
   const STAGE_GOLRIE_TOLD = 4;
@@ -104,9 +109,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STAGE_SENT_FOR_LONGRAMBLE = 22;
   const STAGE_HAS_COORDINATES = 24;
   const STAGE_LONGRAMBLE_MET = 26;
-  const STAGE_LONGRAMBLE_TRADED = 28;
-  const STAGE_TREE_SPOKEN = 30;
-  const STAGE_TREE_AGAIN = 32;
+  const STAGE_LONGRAMBLE_HEARD = 28;
   const STAGE_TREE_READY = 34;
   const STAGE_TREE_HEALED = 36;
   const STAGE_TREE_CHIMED = 38;
@@ -134,10 +137,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const EVIL_CREATURE_NPC_ID = NpcIdentifiers.EVIL_CREATURE_7; // 12477
   const BIG_MONOLITH_NPC_ID = NpcIdentifiers.COL_00FFFF_BIG_MONOLITH_COL; // 12486
   const SMALL_MONOLITH_NPC_ID = NpcIdentifiers.COL_00FFFF_SMALL_MONOLITH_COL; // 12487
+  // The quest's own birds (level 138); 12491-12498 are the ones living in the dungeon.
   const WARPED_TERRORBIRD_NPC_IDS = [
-    NpcIdentifiers.WARPED_TERRORBIRD, // 12491
-    NpcIdentifiers.WARPED_TERRORBIRD_2, // 12492
-    NpcIdentifiers.WARPED_TERRORBIRD_3, // 12493
+    NpcIdentifiers.WARPED_TERRORBIRD_9, // 12499, pog_mutated_terrorbird_boss_1
+    NpcIdentifiers.WARPED_TERRORBIRD_10, // 12500
+    NpcIdentifiers.WARPED_TERRORBIRD_11, // 12501
   ];
 
   const TANGLED_TOADS_LEGS_ITEM_ID = ItemIdentifiers.TANGLED_TOADS_LEGS; // 2187
@@ -153,8 +157,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const ORANGE_SQUARE_ITEM_ID = ItemIdentifiers.ORANGE_SQUARE; // 9603
   const YELLOW_TRIANGLE_ITEM_ID = ItemIdentifiers.YELLOW_TRIANGLE; // 9606
   const GREEN_SQUARE_ITEM_ID = ItemIdentifiers.GREEN_SQUARE; // 9611
-  const FIRST_DISC_ITEM_ID = RED_CIRCLE_ITEM_ID; // 9597
-  const LAST_DISC_ITEM_ID = ItemIdentifiers.VIOLET_PENTAGON; // 9624
   const LAMP_ITEM_IDS = [
     ItemIdentifiers.MAGIC_LAMP_STRENGTH_, // 28587
     ItemIdentifiers.MAGIC_LAMP_SLAYER_, // 28588
@@ -168,8 +170,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [ItemIdentifiers.MAGIC_LAMP_MAGIC_, { skill: Skill.MAGIC, amount: 5000, label: "Magic" }],
   ]);
 
-  const DYING_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_24; // 49592
-  const HEALTHY_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_27; // 49595
+  // The map's own tree, 49598 at 2338,3110: each client draws it dying (49592) or healed (49594, 49595) from varbit 15288,
+  // so one player's healing never shows for another (rsprox 243/970523 tick 5655).
+  const SPIRIT_TREE_OBJECT_IDS = new Set([
+    49598, ObjectIdentifiers.SPIRIT_TREE_24, ObjectIdentifiers.SPIRIT_TREE_26, ObjectIdentifiers.SPIRIT_TREE_27, // 49592, 49594, 49595
+  ]);
   // Map raw loc 49910 transforms on varbit 15289: 0 -> 49610 Inspect, 1 -> 49611 Sing-crystal.
   const SINGING_BOWL_PARENT_OBJECT_ID = 49910;
   const WOOD_CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_230; // 49612
@@ -178,11 +183,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_TUNNEL_ENTRY_OBJECT_ID = ObjectIdentifiers.TUNNEL_59; // 49619
   const STOREROOM_TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.TUNNEL_61; // 49623
   const STRONGROOM_GATE_OBJECT_ID = ObjectIdentifiers.GATE_283; // 49657
-  const STRONGROOM_GATE_OPEN_OBJECT_ID = ObjectIdentifiers.GATE_284; // 49658
   const MACHINE_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_MACHINE_2; // 49662
   const EXCHANGER_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_EXCHANGER; // 49663
   const LECTERN_OBJECT_ID = ObjectIdentifiers.LECTERN_16; // 49673
-  const HEAVY_DOOR_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
+  // The map's multiloc 49909 (1521,4319,1 and 1393,4383,1), by VARBIT_POG_STAGE: Peek up to 46, Open from 47.
+  const HEAVY_DOOR_PEEK_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
+  const HEAVY_DOOR_OPEN_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_9; // 49599
   const HAZELMERE_HOUSE_TILE = new Location(2678, 3086, 1);
   const SEWER_ENTRANCE_OBJECT_ID = ObjectIdentifiers.SEWER_ENTRANCE; // 49868
   const SEWER_LADDER_UP_OBJECT_ID = 49700; // pog_sewer_pipe_side_ladder
@@ -191,8 +197,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SEWER_LADDER_TOP_CHILD = "Climb-down";
   const SEWER_ZONE = { minX: 1465, maxX: 1540, minY: 4215, maxY: 4300, levels: [0, 1] };
   const SEWER_EXIT_TILE = new Location(1472, 4238, 0);
-  const BOSS_ROOM_TILE = new Location(1507, 4324, 1);
-  const BOSS_DOOR_ZONE = { minX: 1504, maxX: 1506, minY: 4318, maxY: 4320, levels: [1] };
+  const SEWER_OUTSIDE_TILE = new Location(2321, 3101, 0);
+  const SEWER_EXIT_OBJECT_IDS = new Set([49753, 49754, 49755, 49756, 49757, 49758]);
 
   const BOLREN_START_VARIANT = "the-king-s-little-dumpling-talking-to-king-bolren";
   const GOLRIE_DEVICE_CHOICE = "i need your help with a device";
@@ -218,12 +224,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     "GcmILY",
     "QyHx26", // tree talk: never carried a chime
     "AocdR6", // post-quest lamp hand-out preamble
-    "3ZrkVR", // post-quest Longramble tail
   ]);
   const COMPLETE_STEP_ID = "Lv5xyo";
   const FINAL_READY_ACTION_IDS = new Set(["05g2kM", "5N6PuB"]);
   const TREE_CHIME_ACTION_ID = "QJ5K9p";
   const TOADS_GIVE_STEP_ID = "fVX5us";
+  const LONGRAMBLE_HEARD_LINES = ["Hmm, I'd better have a look myself", "Hello again. Where did you say that outlet was?"];
   const CAKE_RECEIVE_STEP_ID = "HDplvK";
   const LAMPS_MULTIPLE_MESSAGE_ID = "HCknfU";
   const LAMP_SINGLE_MESSAGE_ID = "dydZII";
@@ -274,15 +280,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   const LECTERN_INTERFACE = 854;
   const LECTERN_CHAPTER_BUTTONS = [5, 9, 13];
-  const MACHINE_INTERFACE = 848;
-  const MACHINE_INSERT_BUTTONS = [19, 20, 21];
-  const MACHINE_RESET_BUTTON = 25;
-  const MACHINE_SUBMIT_BUTTON = 26;
-  const MACHINE_CLOSE_BUTTON = 27;
-  const MACHINE_MODEL_SLOTS = [13, 14, 15];
-  const MACHINE_SLOTS = 3;
-  // Disc values handed out by the storeroom chests; every puzzle uses three distinct ones.
-  const PUZZLE_VALUES = [1, 3, 4, 8, 9, 16];
   const DIARY_CAMERA_TRACKS = [
     [[[2528, 3166, 480], [2538, 3166, 300]]],
     [[[2459, 3474, 670], [2462, 3477, 170]]],
@@ -300,19 +297,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[1389, 4389, 300], [1395, 4389, 275]],
     [[1387, 4389, 400], [1385, 4381, 300]],
   ];
-  const SHAPE_VALUES = [1, 3, 4, 5];
 
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
-  const SPIRIT_TREE_TILE = new Location(2339, 3111, 0);
-  const LONGRAMBLE_TILE = new Location(2340, 3094, 0);
+  const GATE_UNLOCK_SOUND = 2419;
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
-  const HEAVY_DOOR_TILE = new Location(1521, 4319, 1);
+  // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
-    new Location(1508, 4322, 1),
-    new Location(1512, 4324, 1),
-    new Location(1516, 4326, 1),
+    new Location(1513, 4327, 1),
+    new Location(1514, 4321, 1),
+    new Location(1512, 4316, 1),
   ];
   // RSProx 1694 (transcript ticks 2952+): five owner monoliths, four 2x2 and one 1x1.
   const MONOLITH_INITIAL = [
@@ -322,6 +317,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     { id: BIG_MONOLITH_NPC_ID, size: 2, x: 2787, y: 4256 }, // north-west
     { id: SMALL_MONOLITH_NPC_ID, size: 1, x: 2791, y: 4257 }, // small
   ];
+  // The blocking locs the same capture has under them (pog_2x2_blocking, pog_1x1_blocking), sent to their owner alone.
+  // Quest Helper's MonolithPuzzle knows a monolith's place by them.
+  const MONOLITH_BLOCKING_OBJECT_IDS = { 1: 49586, 2: 49584 };
   // The same capture's push order/positions. The player stands on the named side, so the
   // southern and south-west monoliths move south, the north-west one east then west, the
   // small one north, and the south-east one west. Chest gates use the matching prefix.
@@ -337,31 +335,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Owner-scoped NPCs must exist as soon as their stage/area is reached, not only after a
   // relog: each zone ensures the NPCs it gates.
   const VILLAGE_ZONE = { minX: 2530, maxX: 2560, minY: 3155, maxY: 3185, levels: [0] };
-  const LONGRAMBLE_ZONE = { minX: 2320, maxX: 2360, minY: 3080, maxY: 3120, levels: [0] };
   const STOREROOM_ZONE = { minX: 2770, maxX: 2805, minY: 4235, maxY: 4275, levels: [0] };
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
-  const TERRORBIRD_AREA_BOUNDARY = new Boundary(
-    WARPED_DEPTHS_ZONE.minX,
-    WARPED_DEPTHS_ZONE.maxX,
-    WARPED_DEPTHS_ZONE.minY,
-    WARPED_DEPTHS_ZONE.maxY,
-    1
-  );
 
   let quest;
-  let treeObject = null;
-  let heavyDoorObject = null;
-  let treeHealed = false;
-  let gateUnlocked = false;
-  let heavyDoorInstalled = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
-  const longrambleByPlayer = new Map();
-  const machineProgress = new WeakMap();
   const Scenes = createQuestScenes(api);
+  const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
+  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
   const MACHINE_MIGRATION_VERSION = 2;
 
@@ -452,30 +437,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
-  function discValue(itemId) {
-    if (itemId < FIRST_DISC_ITEM_ID || itemId > LAST_DISC_ITEM_ID) return 0;
-    const offset = itemId - FIRST_DISC_ITEM_ID;
-    return ((offset >> 2) + 1) * SHAPE_VALUES[offset & 3];
-  }
-
-  const DISC_ITEM_BY_VALUE = new Map();
-  for (let itemId = FIRST_DISC_ITEM_ID; itemId <= LAST_DISC_ITEM_ID; itemId++) {
-    const value = discValue(itemId);
-    if (!DISC_ITEM_BY_VALUE.has(value)) DISC_ITEM_BY_VALUE.set(value, itemId);
-  }
-  const DISC_VALUES_DESCENDING = [...DISC_ITEM_BY_VALUE.keys()].sort((a, b) => b - a);
-
-  function splitDisc(value) {
-    for (const high of DISC_VALUES_DESCENDING) {
-      if (high >= value) continue;
-      const low = value - high;
-      if (DISC_ITEM_BY_VALUE.has(low)) {
-        return [DISC_ITEM_BY_VALUE.get(high), DISC_ITEM_BY_VALUE.get(low)];
-      }
-    }
-    return null;
-  }
-
   function ensureObject(objectId, location, type = 10, face = 0) {
     for (const object of ObjectManager.objectsAt(location)) {
       if (object.getId() === objectId) return object;
@@ -485,34 +446,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return object;
   }
 
-  function ensureTree() {
-    if (treeObject) return;
-    const id = treeHealed ? HEALTHY_SPIRIT_TREE_OBJECT_ID : DYING_SPIRIT_TREE_OBJECT_ID;
-    treeObject = ensureObject(id, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function replaceTree() {
-    if (treeObject) ObjectManager.deregister(treeObject, true);
-    treeObject = null;
-    treeHealed = true;
-    treeObject = ensureObject(HEALTHY_SPIRIT_TREE_OBJECT_ID, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function ensureHeavyDoor() {
-    if (heavyDoorInstalled) return;
-    heavyDoorInstalled = true;
-    heavyDoorObject = ensureObject(HEAVY_DOOR_OBJECT_ID, HEAVY_DOOR_TILE, 0, 0);
-  }
-
-  function ensureQuestObjects() {
-    ensureTree();
-  }
-
   function syncVarbits(player) {
     sendVarbit(player, VARBIT_BOWL_EXAMINED, hasBit(player, BIT_BOWL_EXAMINED) ? 1 : 0);
     sendVarbit(player, VARBIT_BOWL_CHIME, hasBit(player, BIT_CHIME) ? 1 : 0);
     DIARY_BITS.forEach((bit, index) => sendVarbit(player, VARBIT_DIARY_1 + index, hasBit(player, bit) ? 1 : 0));
-    sendVarbit(player, VARBIT_WATCHER, hasBit(player, BIT_MACHINE) ? 1 : 0);
+    sendWatcher(player);
+    machine.sendVarps(player);
     sendVarbit(player, VARBIT_GOLRIE_RETURN, hasBit(player, BIT_GATE) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DONE, hasBit(player, BIT_LONGRAMBLE_MET) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, hasBit(player, BIT_LONGRAMBLE_TRADED) ? 1 : 0);
@@ -782,7 +721,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (npcId === GIANNE_JNR_NPC_ID && choice.includes(GIANNE_LONGRAMBLE_CHOICE)) {
       if (quest.getStage(player) === STAGE_SENT_FOR_LONGRAMBLE) quest.setStage(player, STAGE_HAS_COORDINATES);
-      ensureLongramble(player);
     }
   }
 
@@ -803,11 +741,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       sendVarbit(player, VARBIT_LONGRAMBLE_DONE, 1);
       return;
     }
+    // The talk itself sends the player on (rsprox 243/970523 tick 5373, 226/01694 tick 3782); the toads' legs are optional. The
+    // second line is for players who had the talk before this moved them on.
+    if (npcId === LONGRAMBLE_NPC_ID && LONGRAMBLE_HEARD_LINES.some((line) => text.startsWith(line))) {
+      if (quest.getStage(player) === STAGE_LONGRAMBLE_MET) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
+      return;
+    }
+    // rsprox 243/970523 tick 5700: advance when the tree speaks after Hazelmere, not when the dialogue is built.
+    if (npcId === HAZELMERE_NPC_ID && text.startsWith("Tree whisperer, the Anima Mundi cries out")) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+      };
+      return;
+    }
     if (npcId === KING_BOLREN_NPC_ID && text.startsWith("Thank you for dealing with that")) {
       if (quest.getStage(player) === STAGE_CREATURE_KILLED) quest.setStage(player, STAGE_SENT_FOR_LONGRAMBLE);
       setBit(player, BIT_BOLREN_DONE);
       sendVarbit(player, VARBIT_KING_BOLREN_DONE, 1);
-      ensureLongramble(player);
     }
   }
 
@@ -822,7 +772,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       if (!held(player, TANGLED_TOADS_LEGS_ITEM_ID)) return;
       player.getInventory().deleteNumber(TANGLED_TOADS_LEGS_ITEM_ID, 1);
       setBit(player, BIT_LONGRAMBLE_TRADED);
-      if (quest.getStage(player) < STAGE_LONGRAMBLE_TRADED) quest.setStage(player, STAGE_LONGRAMBLE_TRADED);
+      if (quest.getStage(player) < STAGE_LONGRAMBLE_HEARD) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
       sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, 1);
       api.emitCustomEvent("npc-errand:done", { player, errand: "longramble-fed" });
       return;
@@ -888,7 +838,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function healTree(player) {
     playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (!treeHealed) replaceTree();
     if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
     setBit(player, BIT_TREE_HEALED);
     ensureBirds(player);
@@ -896,31 +845,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function handleTreeTalk(event) {
     const { player, objectId } = event;
-    if (objectId === HEALTHY_SPIRIT_TREE_OBJECT_ID) {
-      if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+    if (!SPIRIT_TREE_OBJECT_IDS.has(objectId)) return false;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_TREE_CHIMED) {
+      if (stage === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
       return false;
     }
-    if (objectId !== DYING_SPIRIT_TREE_OBJECT_ID) return false;
-    const stage = quest.getStage(player);
     if (stage < STAGE_LONGRAMBLE_MET) {
       player.sendMessage("The tree doesn't look very well, or talkative.");
       return true;
     }
-    if (stage >= STAGE_TREE_HEALED) return false;
     if (!hasBit(player, BIT_TREE_SPOKEN)) {
       setBit(player, BIT_TREE_SPOKEN);
-      if (stage < STAGE_TREE_SPOKEN) quest.setStage(player, STAGE_TREE_SPOKEN);
+      // rsprox 243/970523 ticks 5489-5637: 32 and 34 within the first talk, 36 in the second.
+      if (stage < STAGE_TREE_READY) quest.setStage(player, STAGE_TREE_READY);
       playVariant(player, HAZELMERE_NPC_ID, TREE_FIRST_VARIANT);
-    } else if (stage < STAGE_TREE_AGAIN) {
-      quest.setStage(player, STAGE_TREE_AGAIN);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
-    } else if (stage < STAGE_TREE_READY) {
-      quest.setStage(player, STAGE_TREE_READY);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
-    } else if (stage < STAGE_TREE_HEALED) {
-      quest.setStage(player, STAGE_TREE_HEALED);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
     } else {
+      quest.setStage(player, STAGE_TREE_HEALED);
       playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
     }
     return true;
@@ -1004,8 +945,22 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     if (hasBit(player, bit)) {
+      // A chest key kept from before the chest took it goes now: the guide sends whoever holds one back here.
+      if (key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID)) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
+      // A key lost before it was used is in its chest again: without it there is no way on.
+      const lostKey = key === KEY_CHEST && !hasBit(player, CHEST_BITS[GOLDEN_CHEST]) ? CHEST_KEY_ITEM_ID
+        : key === GOLDEN_CHEST && !hasBit(player, BIT_GATE) ? STRONGROOM_KEY_ITEM_ID : null;
+      if (lostKey && !ownsAnywhere(player, lostKey)) {
+        if (player.getInventory().getFreeSlots() < 1) {
+          player.sendMessage("You need more inventory space.");
+          return true;
+        }
+        player.getInventory().adds(lostKey, 1);
+        player.sendMessage("You search the chest and find some old elven artefacts.");
+        return true;
+      }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
-      if (key === "2789,4258" &&
+      if (key === GOLDEN_CHEST &&
           !ownsAnywhere(player, CRYSTAL_CHIME_SEED_ITEM_ID) &&
           !ownsAnywhere(player, CRYSTAL_CHIME_ITEM_ID)) {
         if (player.getInventory().getFreeSlots() < 1) {
@@ -1024,16 +979,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     const loot = CHEST_LOOT.get(key);
-    if (player.getInventory().getFreeSlots() < loot.length) {
+    // The golden chest is unlocked with the chest key, which is used up: the strongroom key comes in its slot
+    // (rsprox 1694 t3010: slot 21, 28573 -> 28574).
+    const keyUsed = key === GOLDEN_CHEST;
+    if (keyUsed && !held(player, CHEST_KEY_ITEM_ID)) {
+      player.sendMessage("The chest is locked; you need a key."); // ours: no recording has it
+      return true;
+    }
+    if (player.getInventory().getFreeSlots() + (keyUsed ? 1 : 0) < loot.length) {
       player.sendMessage("You need more inventory space.");
       return true;
     }
+    if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
     player.sendMessage("You search the chest and find some old elven artefacts.");
     return true;
   }
 
+  const KEY_CHEST = "2785,4261";
+  const GOLDEN_CHEST = "2789,4258";
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],
@@ -1045,30 +1010,20 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ],
   ]);
 
-  function strongroomGateObjects() {
-    RegionManager.loadMapFiles(GATE_TILE.getX(), GATE_TILE.getY());
-    const gateHash = MapObjects.getHash(GATE_TILE.getX(), GATE_TILE.getY(), GATE_TILE.getZ());
-    return [...(MapObjects.mapObjects.get(gateHash) ?? [])].filter(
-      (object) =>
-        object.getId() === STRONGROOM_GATE_OBJECT_ID ||
-        object.getId() === STRONGROOM_GATE_OPEN_OBJECT_ID
-    );
+  /**
+   * Whether the player may pass: those inside leave freely, those outside once they have unlocked it. It opens for them and
+   * shuts again (Doors.plugin), so the next player unlocks it too.
+   */
+  function mayPassGate(player) {
+    if (hasBit(player, BIT_GATE) || player.getLocation().getX() < GATE_TILE.getX()) return true;
+    unlockGate(player);
+    return false;
   }
 
-  /** Removes the shared base-map gate and its wall clipping. Safe to call repeatedly. */
-  function removeStrongroomGate() {
-    const objects = strongroomGateObjects();
-    if (gateUnlocked && objects.length === 0) return;
-    // The gate is a base-map loc, so it is not in ObjectManager.objectsAt (which only holds
-    // runtime objects). Pull it out of MapObjects and deregister it: that removes its wall
-    // clipping, sends the DESPAWN removal to nearby scenes, and records it in
-    // World.getRemovedObjects so ObjectManager.onRegionChange re-sends the removal on scene
-    // rebuilds (the same pattern DesertTreasureI uses for its ice cave).
-    for (const object of objects) ObjectManager.deregister(object, true);
-    MapObjects.clear(GATE_TILE, -1);
-    gateUnlocked = true;
-  }
-
+  /**
+   * The first click, or the key used on the gate, unlocks it and uses the key up; the next Open goes through (rsprox 1694
+   * t3047: 12 to 14, slot 21 emptied, the box and the sound; t3051: the second Open).
+   */
   function unlockGate(player) {
     if (!held(player, STRONGROOM_KEY_ITEM_ID)) {
       player.sendMessage("The gate is locked; you need a key.");
@@ -1078,23 +1033,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("The way to the gate is still blocked by a monolith.");
       return;
     }
-    const alreadyEarned = hasBit(player, BIT_GATE);
-    if (!alreadyEarned) {
-      setBit(player, BIT_GATE);
-      sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
-      if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    }
-    // Reconcile the shared world to the earned state: the live map may have been rebuilt
-    // since the key was used (login/region reload), which put the solid gate back.
-    removeStrongroomGate();
-    player.sendMessage(alreadyEarned ? "The strongroom gate is already open." : "You unlock the strongroom gate.");
+    player.getInventory().deleteNumber(STRONGROOM_KEY_ITEM_ID, 1);
+    setBit(player, BIT_GATE);
+    sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
+    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    Sounds.sendSound(player, new Sound(GATE_UNLOCK_SOUND, 1, 0, 0));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate.")));
   }
 
   function handleGateToggle(event) {
-    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID) return;
-    const { player } = event;
-    if (!held(player, STRONGROOM_KEY_ITEM_ID)) return;
-    unlockGate(player);
+    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID || mayPassGate(event.player)) return;
     event.handled = true;
   }
 
@@ -1178,182 +1127,33 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
+  /** Back to where rsprox 1694 enters from (tick 3914); no recording has the way out. */
+  function handleSewerExit({ player, objectId }) {
+    if (!SEWER_EXIT_OBJECT_IDS.has(objectId)) return;
+    player.moveTo(SEWER_OUTSIDE_TILE);
+    return true;
+  }
+
   // ==========================================================================
   // Yewnock's machine
   // ==========================================================================
 
-  function newMachinePuzzle() {
-    const values = PUZZLE_VALUES.slice();
-    const first = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    const second = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    const third = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    return { target1: first, target2: second + third, slots: [null, null, null], active: 0 };
-  }
-
-  function machinePuzzle(player) {
-    let puzzle = machineProgress.get(player);
-    if (!puzzle) {
-      puzzle = newMachinePuzzle();
-      machineProgress.set(player, puzzle);
-    }
-    return puzzle;
-  }
-
-  function renderMachine(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return;
-    const sender = player.getPacketSender();
-    MACHINE_MODEL_SLOTS.forEach((child, index) => {
-      const itemId = puzzle.slots[index];
-      if (itemId === null || itemId === undefined) sender.clearItemOnInterface((MACHINE_INTERFACE << 16) | child);
-      else sender.sendItemOnInterfaces((MACHINE_INTERFACE << 16) | child, itemId, 1);
-    });
-  }
-
-  function openMachine(player) {
+  function mayOperateMachine(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_CHIME_MADE) {
-      player.sendMessage("The machine sits dormant.");
-      return;
-    }
-    if (stage >= STAGE_MACHINE_ACTIVATED) {
-      player.sendMessage("The machine is already working.");
-      return;
-    }
-    const puzzle = machinePuzzle(player);
-    renderMachine(player);
-    player.getPacketSender().sendInterface(MACHINE_INTERFACE);
-    player.sendMessage(
-      `The machine shows ${puzzle.target1} for the first slot and ${puzzle.target2} for the other two.`
-    );
-  }
-
-  function returnMachineDiscs(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return true;
-    for (let index = 0; index < puzzle.slots.length; index++) {
-      const itemId = puzzle.slots[index];
-      if (itemId === null || itemId === undefined) continue;
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You need more inventory space to take the discs back.");
-        return false;
-      }
-      player.getInventory().adds(itemId, 1);
-      puzzle.slots[index] = null;
-    }
-    renderMachine(player);
-    return true;
-  }
-
-  function resetMachine(player) {
-    if (!machineProgress.has(player)) return;
-    returnMachineDiscs(player);
-  }
-
-  function insertDisc(player, itemId, slot = machinePuzzle(player).active) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CHIME_MADE) {
-      player.sendMessage("The machine doesn't seem to be ready yet.");
-      return;
-    }
-    if (stage >= STAGE_MACHINE_ACTIVATED) {
-      player.sendMessage("The machine is already working.");
-      return;
-    }
-    if (discValue(itemId) === 0) return;
-    const puzzle = machinePuzzle(player);
-    if (slot < 0 || slot >= MACHINE_SLOTS) slot = puzzle.slots.indexOf(null);
-    if (slot === -1) {
-      player.sendMessage("All three slots are full. Reset the machine or submit it.");
-      return;
-    }
-    if (puzzle.slots[slot] !== null) {
-      player.sendMessage("That slot already holds a disc.");
-      return;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    puzzle.slots[slot] = itemId;
-    puzzle.active = puzzle.slots.indexOf(null);
-    if (puzzle.active === -1) puzzle.active = 2;
-    renderMachine(player);
-    player.sendMessage("You slot the disc into the machine.");
-  }
-
-  function submitMachine(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return;
-    if (puzzle.slots.some((itemId) => itemId === null || itemId === undefined)) {
-      player.sendMessage("The machine still has empty slots.");
-      return;
-    }
-    const values = puzzle.slots.map(discValue);
-    if (values[0] !== puzzle.target1 || values[1] + values[2] !== puzzle.target2) {
-      player.sendMessage("The discs clunk back out of the machine.");
-      return;
-    }
-    machineProgress.delete(player);
-    player.getPacketSender().sendInterfaceRemoval();
-    activateMachine(player);
-  }
-
-  function handleMachineInterface(event) {
-    const { player, buttonId } = event;
-    if ((buttonId >> 16) !== MACHINE_INTERFACE) return;
-    const child = buttonId & 0xffff;
-    const insertIndex = MACHINE_INSERT_BUTTONS.indexOf(child);
-    if (insertIndex !== -1) {
-      event.handled = true;
-      machinePuzzle(player).active = insertIndex;
-      player.sendMessage("Select a disc to insert.");
-      return;
-    }
-    if (child === MACHINE_RESET_BUTTON) {
-      event.handled = true;
-      resetMachine(player);
-      return;
-    }
-    if (child === MACHINE_SUBMIT_BUTTON) {
-      event.handled = true;
-      submitMachine(player);
-      return;
-    }
-    if (child === MACHINE_CLOSE_BUTTON) {
-      event.handled = true;
-      resetMachine(player);
-      player.getPacketSender().sendInterfaceRemoval();
-    }
-  }
-
-  function handleMachineClosed({ player, interfaceId }) {
-    if (interfaceId !== MACHINE_INTERFACE) return;
-    if (machineProgress.has(player)) returnMachineDiscs(player);
+    if (stage >= STAGE_CHIME_MADE && stage < STAGE_MACHINE_ACTIVATED) return true;
+    player.sendMessage(stage < STAGE_CHIME_MADE ? "The machine sits dormant." : "The machine is already working.");
+    return false;
   }
 
   function handleMachineOperate(event) {
     if (event.objectId !== MACHINE_OBJECT_ID) return false;
-    openMachine(event.player);
+    machine.openMachine(event.player);
     return true;
-  }
-
-  function exchangeDisc(player, itemId) {
-    const parts = splitDisc(discValue(itemId));
-    if (!parts) {
-      player.sendMessage("The exchanger can't break that disc down any further.");
-      return;
-    }
-    if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You need a free inventory slot for the exchange.");
-      return;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(parts[0], 1);
-    player.getInventory().adds(parts[1], 1);
-    player.sendMessage("The exchanger hums and returns two smaller discs.");
   }
 
   function handleExchangerUse(event) {
     if (event.objectId !== EXCHANGER_OBJECT_ID) return false;
-    event.player.sendMessage("Use a crystal disc on the exchanger.");
+    machine.openExchanger(event.player);
     return true;
   }
 
@@ -1365,24 +1165,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       makeChime(player);
       return;
     }
-    if (objectId === DYING_SPIRIT_TREE_OBJECT_ID) {
+    if (SPIRIT_TREE_OBJECT_IDS.has(objectId)) {
       if (itemId !== CRYSTAL_CHIME_ITEM_ID) return;
+      event.handled = true;
       useChimeOnTree(player);
       return;
     }
     if (objectId === STRONGROOM_GATE_OBJECT_ID) {
       if (itemId !== STRONGROOM_KEY_ITEM_ID) return;
-      unlockGate(player);
+      event.handled = true;
+      if (mayPassGate(player)) api.emitCustomEvent("door:open", { player, object: event.object, handled: false });
       return;
     }
     if (objectId === MACHINE_OBJECT_ID) {
-      if (discValue(itemId) === 0) return;
-      insertDisc(player, itemId);
+      if (discs.value(itemId) > 0) machine.openMachine(player);
       return;
     }
-    if (objectId === EXCHANGER_OBJECT_ID && discValue(itemId) > 0) {
-      exchangeDisc(player, itemId);
-    }
+    if (objectId === EXCHANGER_OBJECT_ID && discs.value(itemId) > 0) machine.openExchanger(player);
   }
 
   // ==========================================================================
@@ -1427,12 +1226,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (npc) evilByPlayer.set(player, npc);
   }
 
+  /** Bolren's pet: 1 the cute one, 2 found out, 0 dead (rsprox 243/970523 ticks 0, 4513, 4624). */
+  function sendWatcher(player) {
+    sendVarbit(player, VARBIT_WATCHER, hasBit(player, BIT_CREATURE_KILLED) ? 0 : hasBit(player, BIT_MACHINE) ? 2 : 1);
+  }
+
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
     playCamera(player, DUMPLING_CAMERA_TRACKS, 12);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
-    sendVarbit(player, VARBIT_WATCHER, 1);
+    sendWatcher(player);
     revealCreature(player);
     player.sendMessage("The machine shudders into life and Dumpling is revealed for what it is!");
   }
@@ -1560,6 +1364,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return progress;
   }
 
+  /** Stands each monolith's blocking loc on the monolith's tile, and takes the old one away. */
+  function syncMonolithLocs(player, state) {
+    for (const entry of state.entries) {
+      const [x, y] = state.positions[entry.index];
+      const at = entry.loc?.getLocation();
+      if (at?.getX() === x && at?.getY() === y) continue;
+      if (entry.loc) ObjectManager.deregister(entry.loc, true);
+      const id = MONOLITH_BLOCKING_OBJECT_IDS[MONOLITH_INITIAL[entry.index].size];
+      entry.loc = new GameObject(id, new Location(x, y, 0), 10, 0, null).setOwner(player);
+      ObjectManager.register(entry.loc, true);
+    }
+  }
+
   function ensureMonoliths(player) {
     clearLegacyMonolithBits(player);
     const state = monolithState(player);
@@ -1577,8 +1394,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       });
       if (!npc) return [];
       npc.setAttribute?.("the-path-of-glouphrie:monolith", index);
-      return [{ index, npc }];
+      return [{ index, npc, loc: null }];
     });
+    syncMonolithLocs(player, state);
   }
 
   function pushMonolith(player, entry) {
@@ -1597,6 +1415,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     entry.npc.exactMove(new Location(nextX, nextY, 0));
     state.positions[entry.index] = [nextX, nextY];
+    syncMonolithLocs(player, state);
     persistMonoliths(player, state);
     if (monolithProgress(player) >= MONOLITH_STEPS.length) {
       if (quest.getStage(player) < STAGE_MONOLITH_DONE) quest.setStage(player, STAGE_MONOLITH_DONE);
@@ -1618,6 +1437,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           const [x, y] = state.positions[entry.index];
           entry.npc.exactMove(new Location(x, y, 0));
         }
+        syncMonolithLocs(player, state);
         persistMonoliths(player, state);
         clearLegacyMonolithBits(player);
         const location = player.getLocation();
@@ -1726,30 +1546,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     event.handled = true;
   }
 
-  function handleBossDoorZone({ player }) {
-    if (quest.getStage(player) < STAGE_SEWER) return;
-    if (player.getLocation().getZ() !== 1) return;
-    player.moveTo(BOSS_ROOM_TILE);
-    if (quest.getStage(player) < STAGE_BIRDS_DEAD) ensureBirds(player);
-  }
-
   // ==========================================================================
   // Warped depths
   // ==========================================================================
-
-  function ensureLongramble(player) {
-    if (longrambleByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: LONGRAMBLE_NPC_ID,
-      x: LONGRAMBLE_TILE.x,
-      y: LONGRAMBLE_TILE.y,
-      z: LONGRAMBLE_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) longrambleByPlayer.set(player, npc);
-  }
 
   /** The player's own still-alive bird for `index`, tagged on spawn (adopt after a relog). */
   function findOwnedBird(player, index) {
@@ -1797,9 +1596,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return BIRD_BITS.reduce((count, bit) => count + (hasBit(player, bit) ? 1 : 0), 0);
   }
 
-  function handleHeavyDoorPeek(event) {
-    const { player, objectId } = event;
-    if (objectId !== HEAVY_DOOR_OBJECT_ID) return false;
+  function handleHeavyDoor(event) {
+    const { player } = event;
+    // A map multiloc is clicked by its own id and shows the child its varbit picks.
+    const objectId = event.definition?.id ?? event.objectId;
+    if (objectId !== HEAVY_DOOR_PEEK_OBJECT_ID && objectId !== HEAVY_DOOR_OPEN_OBJECT_ID) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_BIRDS_DEAD) {
       player.sendMessage("You can hear muffled squawking beyond the heavy door.");
@@ -1810,27 +1611,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       playVariant(player, HAZELMERE_NPC_ID, FINAL_VARIANT);
     }
     return true;
-  }
-
-  function denyBirdAttack(event) {
-    const { attacker, target } = event;
-    if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
-    if (!WARPED_TERRORBIRD_NPC_IDS.includes(target.getId?.())) return;
-    if (target.getOwner?.() !== attacker) return;
-    if (held(attacker, CRYSTAL_CHIME_ITEM_ID)) return;
-    event.allow = false;
-    attacker.sendMessage("You need the crystal chime to harm the warped terrorbird.");
-  }
-
-  class TerrorbirdArea extends Area {
-    constructor() {
-      super([TERRORBIRD_AREA_BOUNDARY]);
-    }
-    canAttack(attacker, target) {
-      const event = { attacker, target, allow: null };
-      denyBirdAttack(event);
-      return event.allow;
-    }
   }
 
   // The monoliths are owner NPCs, so their blocking must stay owner-local too. Players in
@@ -1880,6 +1660,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       evilByPlayer.delete(owner);
       if (!hasBit(owner, BIT_CREATURE_KILLED)) {
         setBit(owner, BIT_CREATURE_KILLED);
+        sendWatcher(owner);
         if (quest.getStage(owner) === STAGE_MACHINE_ACTIVATED) quest.setStage(owner, STAGE_CREATURE_KILLED);
       }
       return;
@@ -1902,7 +1683,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (count >= TERRORBIRD_TILES.length) {
       const stage = quest.getStage(owner);
       if (stage >= STAGE_TREE_CHIMED && stage < STAGE_COMPLETE) quest.setStage(owner, STAGE_BIRDS_DEAD);
-      ensureHeavyDoor();
       owner.sendMessage("The last terrorbird falls. The heavy door to the east is unguarded.");
     }
   }
@@ -1921,26 +1701,20 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const monoliths = monolithsByPlayer.get(player);
     if (monoliths) {
       monolithsByPlayer.delete(player);
-      for (const entry of monoliths.entries) api.removeNpc(entry.npc);
+      for (const entry of monoliths.entries) {
+        if (entry.loc) ObjectManager.deregister(entry.loc, true);
+        api.removeNpc(entry.npc);
+      }
     }
     const birds = birdsByPlayer.get(player);
     if (birds) {
       birdsByPlayer.delete(player);
       for (const entry of birds) api.removeNpc(entry.npc);
     }
-    const longramble = longrambleByPlayer.get(player);
-    if (longramble) {
-      longrambleByPlayer.delete(player);
-      api.removeNpc(longramble);
-    }
   }
 
   function handleVillageZone({ player }) {
     if (quest.getStage(player) < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
-  }
-
-  function handleLongrambleZone({ player }) {
-    if (quest.getStage(player) >= STAGE_SENT_FOR_LONGRAMBLE) ensureLongramble(player);
   }
 
   function handleStoreroomZone({ player }) {
@@ -1952,7 +1726,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_SEWER) quest.setStage(player, STAGE_WARPED_DEPTHS);
     if (stage < STAGE_BIRDS_DEAD) ensureBirds(player);
-    if (stage >= STAGE_BIRDS_DEAD) ensureHeavyDoor();
   }
 
   /** Old 1..12 stages -> captured even stages; idempotent by version. */
@@ -1994,9 +1767,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateSave(player);
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
-    if (hasBit(player, BIT_GATE)) removeStrongroomGate();
-    if (stage >= STAGE_TREE_CHIMED) treeHealed = true;
-    ensureQuestObjects();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
@@ -2004,22 +1774,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       revealCreature(player);
     }
     if (stage >= STAGE_GOLRIE_TOLD && stage < STAGE_MACHINE_ACTIVATED && stage >= STAGE_STOREROOM) ensureMonoliths(player);
-    if (stage >= STAGE_SENT_FOR_LONGRAMBLE) ensureLongramble(player);
     if (stage >= STAGE_TREE_CHIMED && stage < STAGE_BIRDS_DEAD) ensureBirds(player);
-    if (stage >= STAGE_BIRDS_DEAD) ensureHeavyDoor();
   }
 
   function handleLogout({ player }) {
     finishCutscene(player);
-    returnMachineDiscs(player);
     despawnQuestNpcs(player);
-  }
-
-  function handleRegionLoaded({ absX, absY }) {
-    if (!gateUnlocked) return;
-    if (GATE_TILE.getX() < absX || GATE_TILE.getX() >= absX + 64) return;
-    if (GATE_TILE.getY() < absY || GATE_TILE.getY() >= absY + 64) return;
-    removeStrongroomGate();
   }
 
   quest = registerQuest(api, {
@@ -2027,6 +1787,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     name: "The Path of Glouphrie",
     varpId: VARP_POG,
     varbitId: VARBIT_POG_STAGE,
+    varbitValue: (stage) => LIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -2061,12 +1822,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onObjectInteraction("Tunnel", { Enter: handleTunnelEnter });
   api.onObjectInteraction("Sewer entrance", { Enter: handleSewerEnter });
+  api.onObjectInteraction("Sewer exit", { Exit: handleSewerExit });
   api.onCustomEvent("ladders:climb", claimSewerLadder);
   api.onObjectInteraction("Ladder", {
     [SEWER_LADDER_CHILD]: climbSewerLadder,
     [SEWER_LADDER_TOP_CHILD]: descendSewerLadder,
   });
-  api.onZoneEnter(BOSS_DOOR_ZONE, handleBossDoorZone);
   api.onObjectInteraction("Spirit Tree", { "Talk-to": handleTreeTalk });
   api.onObjectInteraction("Singing bowl", {
     Inspect: handleBowlInspect,
@@ -2075,21 +1836,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onObjectInteraction("Chest", { Open: handleChestSearch, Search: handleChestSearch });
   api.onObjectInteraction("Lectern", { Read: handleLecternRead });
   api.onObjectInteraction("Yewnock's machine", { Operate: handleMachineOperate });
-  api.onInterfaceActionButton([...MACHINE_INSERT_BUTTONS, MACHINE_RESET_BUTTON, MACHINE_SUBMIT_BUTTON, MACHINE_CLOSE_BUTTON].map((child) => (MACHINE_INTERFACE << 16) | child), handleMachineInterface);
+  machine.register();
   api.onInterfaceActionButton(LECTERN_CHAPTER_BUTTONS.map((child) => (LECTERN_INTERFACE << 16) | child), handleLecternChapter);
-  api.onCustomEvent("interface:closed", handleMachineClosed);
   api.onObjectInteraction("Yewnock's exchanger", { Use: handleExchangerUse });
-  api.onObjectInteraction("Heavy door", { Peek: handleHeavyDoorPeek, Open: handleHeavyDoorPeek });
+  api.onObjectInteraction("Heavy door", { Peek: handleHeavyDoor, Open: handleHeavyDoor });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemFirstAction(handleLampAction);
   api.onNpcDeath(handleNpcDeath);
-  api.registerArea(new TerrorbirdArea());
   api.registerArea(new StoreroomMonolithArea());
   api.onZoneEnter(VILLAGE_ZONE, handleVillageZone);
-  api.onZoneEnter(LONGRAMBLE_ZONE, handleLongrambleZone);
   api.onZoneEnter(STOREROOM_ZONE, handleStoreroomZone);
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onRegionLoaded(handleRegionLoaded);
 };

@@ -4,6 +4,9 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
+const { died, aboard, onTheWay } = require("../../world/Landing");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
+
 module.exports = function registerLassar(api, ctx) {
   const { LASSAR, setLassar, has, talk, nextTicks, showChapterTitle, statement } = ctx;
   const core = api.core;
@@ -34,6 +37,8 @@ module.exports = function registerLassar(api, ctx) {
 
   const fade = (p, out) => sender(p).sendSubInterface?.(OVERLAY, FADE, 1,
     { postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }] });
+  /** The fade is still up on the overlay (and nothing else has taken it). */
+  const fadeUp = (p) => sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId === FADE;
   const minimap = (p, hidden) => sender(p).sendVarbit?.(MINIMAP_VARBIT, hidden ? 2 : 0);
   function freeze(p, frozen) {
     const movement = p.getMovementQueue?.();
@@ -109,7 +114,9 @@ module.exports = function registerLassar(api, ctx) {
     fade(p, true);
     minimap(p, true);
     if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity"));
+    const onRope = aboard(p);
     nextTicks(p, timing.land, () => {
+      if (!onRope()) return first && fade(p, false);
       p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
       update(p, { entered: true, inShadow: false, sanity: 100 });
       if (first) fade(p, false);
@@ -161,18 +168,22 @@ module.exports = function registerLassar(api, ctx) {
   function switchRealm(p, toShadow, destination, patch = {}) {
     if (switching.has(p)) return;
     switching.add(p);
-    postKillHud.delete(p); // the transition takes the overlay
+    questHud.delete(p); // the transition takes the overlay
+    restoring.delete(p);
     const s = sender(p);
     s.sendSubInterface?.(OVERLAY, TRANSITION, 1);
     s.sendClientScript?.(2893, (TRANSITION << 16) | 1, (TRANSITION << 16) | 2, 38743, 0, -1, -1);
     sound(p, 3952);
     minimap(p, true);
     freeze(p, true);
+    // Teleported out or dead meanwhile: the puddle does not take them, and the screen, minimap and movement are given back.
+    let here = onTheWay(p);
     nextTicks(p, 1, () => {
+      if (!here()) return;
       p.moveTo(new core.Location(destination[0], destination[1], 0));
+      here = onTheWay(p);
       const state = update(p, { ...patch, inShadow: toShadow });
-      shadowLeftAt.delete(p);
-      if (!toShadow) shadowLeftAt.set(p, now());
+      if (toShadow) drainsFrom.set(p, Infinity);
       syncScene(p, state);
     });
     nextTicks(p, 3, () => {
@@ -182,8 +193,12 @@ module.exports = function registerLassar(api, ctx) {
     });
     nextTicks(p, 4, () => {
       switching.delete(p);
-      if (toShadow) sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
-      else sender(p).closeSubInterface?.(OVERLAY);
+      if (toShadow) drainsFrom.set(p, now() + 1);
+      if (here()) {
+        showQuestHud(p);
+        if (!toShadow) restoring.set(p, null);
+      }
+      else if ([undefined, TRANSITION].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId)) sender(p).closeSubInterface?.(OVERLAY);
     });
   }
   const FRAGMENTS = () => [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
@@ -211,7 +226,10 @@ module.exports = function registerLassar(api, ctx) {
   // ---- Sanity and whispers --------------------------------------------------------------------
   let fallbackTick = 0;
   const now = () => core.World?.getProcessCycle?.() ?? fallbackTick;
-  const shadowLeftAt = new WeakMap();
+  const sanityLostAt = new WeakMap(); // player -> the tick the realm last took sanity (live's varbit 15069)
+  // rsprox 1703, sixteen ways in (12433-15749): the realm takes the first point the tick after the HUD is up (14588, 14589).
+  const drainsFrom = new WeakMap(); // player -> that tick; Infinity while the screen is still covered
+  const loseSanity = (p, sanity) => { sanityLostAt.set(p, now()); update(p, { sanity }); };
   const whispers = new WeakMap(); // player -> { next, queue }
   // The transcript's sixteen lines and the one more heard in rsprox 1703 (the king).
   const WHISPERS = [
@@ -242,21 +260,41 @@ module.exports = function registerLassar(api, ctx) {
     strangeVoice(p, entry.queue.shift());
     entry.next = now() + (entry.queue.length ? WHISPER_LINE_TICKS : WHISPER_GAP);
   }
-  const SANITY_RESTORE_DELAY = 8; // rsprox 1703, 249820-249999
+  // rsprox 1703, sixteen ways back (261998-326973): 10 a tick from the ninth tick after the last loss, or, when that has
+  // passed, from the tick the HUD is back (299187-299732, 309171-309732).
+  const SANITY_RESTORE_DELAY = 9;
+  /**
+   * Wiki, Sanity: at 0 "the player will receive the message", then "damage every 2 ticks; this starts at 5 damage, and
+   * doubles afterwards; 10 damage at 4 ticks, 20 at 6, 40 at 8, 80 at 10", and a sixth hit of 160.
+   */
+  const INSANITY = { line: "<col=ef1020>The darkness of the Shadow Realm begins to consume your mind!", every: 2, first: 5 };
+  const insanity = new WeakMap(); // player -> ticks spent at 0
+  function loseMind(p) {
+    const ticks = (insanity.get(p) ?? -1) + 1;
+    insanity.set(p, ticks);
+    sanityLostAt.set(p, now()); // none left to lose: the wait still counts from the realm's last tick
+    if (ticks === 0) p.sendMessage(INSANITY.line);
+    else if ((ticks + 1) % INSANITY.every === 0) { // a hit queued here lands on the next tick
+      const damage = INSANITY.first * 2 ** ((ticks + 1) / INSANITY.every - 1);
+      p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new core.HitDamage(damage, core.HitMask.RED)]);
+    }
+  }
   function processSanity(p, state) {
     if (!state.entered || inside(p)) return;
     const sanity = Math.max(0, Math.min(100, Number(state.sanity ?? 100)));
+    if (sanity > 0 || !state.inShadow) insanity.delete(p);
     if (state.inShadow) {
+      if (now() < (drainsFrom.get(p) ?? 0)) return;
       if (shielded(p, state)) return; // next to a shadow blocker (Wiki)
       // shortcut: a conversation holds the drain (1703: 43 at t14627, 42 at t14637, over the remnant's talk).
       if (p.getDialogueManager?.()?.isActive?.()) return;
-      if (sanity === 0) p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new core.HitDamage(2, core.HitMask.RED)]);
-      else update(p, { sanity: sanity - 1 });
+      if (sanity === 0) loseMind(p);
+      else loseSanity(p, sanity - 1);
       return;
     }
-    if (sanity >= 100) return;
-    const left = shadowLeftAt.get(p);
-    if (left != null && now() - left < SANITY_RESTORE_DELAY) return;
+    if (sanity >= 100 || switching.has(p)) return;
+    const lost = sanityLostAt.get(p);
+    if (lost != null && now() - lost < SANITY_RESTORE_DELAY) return;
     update(p, { sanity: Math.min(100, sanity + 10) });
   }
 
@@ -349,7 +387,7 @@ module.exports = function registerLassar(api, ctx) {
       const state = stateOf(p);
       if (!state.inShadow || inside(p) || shielded(p, state)) return;
       const drain = SOUL.drain[0] + Math.floor(Math.random() * (SOUL.drain[1] - SOUL.drain[0] + 1));
-      update(p, { sanity: Math.max(0, Number(state.sanity ?? 100) - drain) });
+      loseSanity(p, Math.max(0, Number(state.sanity ?? 100) - drain));
       p.showHitsplat?.(drain, { mine: SOUL.splat, others: SOUL.splat }, false);
       animate(p, SOUL.struck);
       sound(p, SOUL.struckSound, 5);
@@ -374,18 +412,19 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Ground items ---------------------------------------------------------------------------
-  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703).
+  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703). `spent` is set once the
+  // item has done its work: its door or chest is open, or Ketla has the schematic.
   const GROUND = [
-    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic" },
-    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey" },
-    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey" },
-    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound" },
-    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound" },
-    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey" },
-    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound" },
-    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound" },
-    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey" },
-    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey" },
+    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic", spent: "blockerDesigned" },
+    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey", spent: "greenKeyUsed" },
+    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey", spent: "doorUnlocked" },
+    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound", spent: "torchSchematic" },
+    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound", spent: "idolSchematic" },
+    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey", spent: "pubOpened" },
+    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound", spent: "superiorTorchSchematic" },
+    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound", spent: "animaSchematic" },
+    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey", spent: "fakeSchematicFound" },
+    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey", spent: "redKeyUsed" },
   ];
   const groundTiles = (entry) => [entry.tile, [entry.tile[0] - SHADOW, entry.tile[1]]];
   function groundItem(p, itemId, x, y) {
@@ -398,15 +437,18 @@ module.exports = function registerLassar(api, ctx) {
     for (const entry of GROUND) {
       if (state.taken?.[entry.item()]) continue;
       for (const [x, y] of groundTiles(entry)) {
-        if (!groundItem(p, entry.item(), x, y)) manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0));
+        if (groundItem(p, entry.item(), x, y)) continue;
+        // Owner-only: one that went public would be found here for the next player, who can neither see nor take it.
+        manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0), undefined, { goesGlobal: false });
       }
     }
   }
+  /** "ground-items:taken": the item is in the pack. A take refused for want of room never gets here, so it stays lying. */
   function pickUp(event) {
-    const { player: p, groundItemId, location } = event;
-    if (!inChapter(p)) return;
+    const { player: p, itemId: groundItemId, groundItem: taken } = event;
+    if (!p || !inChapter(p)) return;
     const entry = GROUND.find((candidate) => candidate.item() === groundItemId);
-    const tile = tileOf(location);
+    const tile = tileOf(taken?.getPosition?.());
     if (!entry || !tile || !groundTiles(entry).some(([x, y]) => x === tile.x && y === tile.y)) return;
     const state = stateOf(p);
     update(p, { taken: { ...(state.taken ?? {}), [groundItemId]: true }, [entry.flag]: true });
@@ -417,6 +459,45 @@ module.exports = function registerLassar(api, ctx) {
       const twin = groundItem(p, groundItemId, x, y);
       if (twin) manager.deregister?.(twin);
     }
+  }
+
+  // ---- What Ketla gives back -------------------------------------------------------------------
+  /** The quest items the player has had, still needs and has nowhere. */
+  function lostItems(p, state) {
+    const had = [
+      ...GROUND.map((entry) => [entry.item(), state.taken?.[entry.item()] && !state[entry.spent]]),
+      [I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2, state.fakeSchematicFound && !state.perfectSchematicGiven],
+      [I.ICON_SEGMENT, state.iconSegment1 && !state.strangeIcon],
+      [I.ICON_SEGMENT_2, state.iconSegment2 && !state.strangeIcon],
+      [I.STRANGE_ICON_2, state.strangeIcon && !state.iconUsed],
+    ];
+    return had.filter(([itemId, needed]) => needed && !ownsAnywhere(api, p, itemId)).map(([itemId]) => itemId);
+  }
+  /**
+   * Wiki (Desert Treasure II, rev 15401542, change of 27 March 2024): "Players in Lassar during the quest
+   * can now reclaim lost quest items from Ketla." No transcript or recording has that talk: her line and
+   * the box are the ones she gives a lost blackstone fragment with. The items are in the pack before she
+   * speaks, so walking away loses nothing; `then` is her usual talk, and `reserved` the slots it needs.
+   */
+  function returnLost(p, npcId, then, reserved = 0) {
+    const state = stateOf(p);
+    if (!state.cameTo) return false;
+    const lost = lostItems(p, state);
+    if (!lost.length) return false;
+    const given = lost.slice(0, Math.max(0, freeSlots(p) - reserved));
+    if (!given.length) {
+      if (freeSlots(p) < 1) p.sendMessage("You don't have enough inventory space.");
+      return false;
+    }
+    const { DialogueChainBuilder, NpcDialogue, ItemStatementDialogue, ActionDialogue, ItemDefinition } = core;
+    const chain = new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "You will need this."));
+    given.forEach((itemId, index) => {
+      p.getInventory().adds(itemId, 1);
+      chain.add(new ItemStatementDialogue(index + 1, itemId, `Ketla gives you the ${ItemDefinition.forId(itemId).getName().toLowerCase()}.`));
+    });
+    chain.add(new ActionDialogue(given.length + 1, { execute() { p.getDialogueManager().reset(); then(); } }));
+    p.getDialogueManager().startDialogues(chain);
+    return true;
   }
 
   // ---- Tentacle barriers ----------------------------------------------------------------------
@@ -748,8 +829,10 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     fade(p, true);
     nextTicks(p, 2, () => {
-      p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
-      update(p, { drainEntered: true });
+      if (!died(p)) {
+        p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
+        update(p, { drainEntered: true });
+      }
       fade(p, false);
       freeze(p, false);
     });
@@ -819,7 +902,16 @@ module.exports = function registerLassar(api, ctx) {
     sound(p, 4311);
     fade(p, true);
     minimap(p, true);
+    const stillComing = onTheWay(p);
+    let left = false;
     nextTicks(p, 7, () => {
+      // Teleported out or dead meanwhile: they do not wake beside Ketla, and the scene is not told again.
+      if (!stillComing()) {
+        left = true;
+        if (fadeUp(p)) fade(p, false);
+        minimap(p, false);
+        return;
+      }
       p.moveTo(new core.Location(KETLA_TILE[0], KETLA_TILE[1], 0));
       update(p, { cameTo: true });
       ctx.ensureKetla?.(p);
@@ -830,7 +922,7 @@ module.exports = function registerLassar(api, ctx) {
       scenes.delete(p);
       freeze(p, false);
       sender(p).closeSubInterface?.(OVERLAY);
-      talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
+      if (!left) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
     });
   }
   // rsprox 1703, 293586-294175 (ticks 15802-15829), counted from the fade: the cutscene starts at +2,
@@ -851,12 +943,27 @@ module.exports = function registerLassar(api, ctx) {
     scenes.add(p);
     freeze(p, true);
     fade(p, true);
+    // Teleported out or dead meanwhile, the scene ends for them: nothing more moves or tells them, and their last steps
+    // (the fade, the freeze) are still lifted. Their own moves below are taken into account.
+    let here = onTheWay(p);
+    let left = false;
+    const present = () => {
+      if (left || !here()) {
+        left = true;
+        clearCutscene(p);
+        return false;
+      }
+      return true;
+    };
     nextTicks(p, 2, () => {
+      if (!present()) return;
       minimap(p, true);
       p.moveTo(new core.Location(CUTSCENE_PLAYER[0], CUTSCENE_PLAYER[1], 0));
+      here = onTheWay(p);
     });
     nextTicks(p, 4, () => fade(p, false));
     nextTicks(p, 9, () => {
+      if (!present()) return;
       clearCutscene(p);
       const npc = api.spawnNpc?.({ id: CUTSCENE_NPC, x: CUTSCENE_TILE[0], y: CUTSCENE_TILE[1], z: 0, owner: p, ownerOnly: true, wanderRadius: 0 });
       if (!npc) return;
@@ -864,16 +971,19 @@ module.exports = function registerLassar(api, ctx) {
       npc.setPositionToFace?.(new core.Location(CUTSCENE_TILE[0] + 1, CUTSCENE_TILE[1] + 20, 0));
       if (core.Animation) npc.performAnimation?.(new core.Animation(CUTSCENE_SEQ));
     });
-    nextTicks(p, 10, () => showChapterTitle(p, "The Whisperer"));
+    nextTicks(p, 10, () => present() && showChapterTitle(p, "The Whisperer"));
     // 15827 (+25): dt2_lassar 42 with the fade out.
     nextTicks(p, 25, () => {
+      if (!present()) return;
       update(p, { cathedralEntered: true });
       fade(p, true);
     });
     nextTicks(p, 27, () => {
+      if (!present()) return;
       clearCutscene(p);
       ctx.markBossStarted(p);
       p.moveTo(new core.Location(FIGHT_LANDING[0], FIGHT_LANDING[1], 0));
+      here = onTheWay(p);
     });
     // 15830-15833: the fade in and the minimap at +28, the overlay closed at +30 and the sanity HUD
     // (834) opened in its place at +31, before the Odd Figure is disturbed.
@@ -887,7 +997,7 @@ module.exports = function registerLassar(api, ctx) {
     const fadeShown = () => [undefined, FADE].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId);
     nextTicks(p, 30, () => { if (fadeShown()) sender(p).closeSubInterface?.(OVERLAY); });
     nextTicks(p, 31, () => {
-      if (!stateOf(p).whispererDefeated && fadeShown()) sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+      if (present() && !stateOf(p).whispererDefeated && fadeShown()) showQuestHud(p);
     });
   }
   function processCathedral(p, state, position) {
@@ -920,14 +1030,36 @@ module.exports = function registerLassar(api, ctx) {
     // back on the overlay until the player leaves Lassar.
     nextTicks(p, POST_KILL_HUD_DELAY, () => {
       if (!inLassar(here(p)) || inside(p) || switching.has(p)) return;
-      sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
-      postKillHud.add(p);
+      showQuestHud(p);
     });
   }
   const POST_KILL_HUD_DELAY = 6;
-  const postKillHud = new WeakSet();
-  function closePostKillHud(p) {
-    if (!postKillHud.delete(p)) return;
+  /** Players whose sanity HUD the chapter opened. It goes as they leave Lassar; in the fight the HUD is the boss plugin's. */
+  const questHud = new WeakSet();
+  /**
+   * Back from the Shadow Realm the HUD stays until sanity is full, and closes three ticks after that (rsprox 1703, thirteen
+   * times, first 262930-263059); a puddle used in those three keeps it (266717-267321). Player -> the tick it closes, null until full.
+   */
+  const restoring = new WeakMap();
+  const RESTORED_HUD_TICKS = 3;
+  function showQuestHud(p) {
+    sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+    questHud.add(p);
+    restoring.delete(p);
+  }
+  function processRestoredHud(p, state) {
+    if (!restoring.has(p) || Number(state.sanity ?? 100) < 100) return;
+    const closes = restoring.get(p);
+    if (closes === null) restoring.set(p, now() + RESTORED_HUD_TICKS);
+    else if (now() >= closes) closeQuestHud(p);
+  }
+  /** A login in the Shadow Realm, once the client has its game frame. Inferred: no recording logs in there. */
+  function onBootstrap({ player: p }) {
+    if (p && inChapter(p) && stateOf(p).inShadow && inLassar(tileOf(p.getLocation())) && !inside(p)) showQuestHud(p);
+  }
+  function closeQuestHud(p) {
+    restoring.delete(p);
+    if (!questHud.delete(p) || inside(p)) return;
     if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
   }
 
@@ -957,7 +1089,7 @@ module.exports = function registerLassar(api, ctx) {
 
   function process({ player: p }) {
     if (!p) return;
-    if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
+    if (questHud.has(p) && (inside(p) || !inLassar(here(p)))) closeQuestHud(p);
     if (!inChapter(p)) return;
     const state = stateOf(p);
     if (!state.entered) return;
@@ -967,6 +1099,7 @@ module.exports = function registerLassar(api, ctx) {
     syncScene(p, state);
     processCathedral(p, state, position);
     processSanity(p, state);
+    processRestoredHud(p, stateOf(p));
     processShadowNpcs(p, state);
     if (state.inShadow && !inside(p)) processWhispers(p);
   }
@@ -1098,11 +1231,28 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Entry points the main file calls ---------------------------------------------------------
+  /**
+   * Once the quest is finished the workbench is the way to a new blackstone fragment (Wiki, Blackstone fragment: "After quest:
+   * You might be able to get another from Ketla's workbench"). It shows the fragment alone, whatever the quest left built
+   * (rsprox 234/03285, 20828-20830: "There's a Blackstone Fragment on the workbench." Take it. | Leave it.), and nothing
+   * when one is carried or banked. Ketla is not there. The sinkhole and the exit are the Whisperer plugin's.
+   */
+  function afterQuest(p, tile, visibleId) {
+    if (![ctx.KETLA_WORKBENCH, 49486].includes(visibleId) || tile.x !== 2645 || tile.y < 6438 || tile.y > 6442) return null;
+    if (FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) return true;
+    const item = { itemId: I.BLACKSTONE_FRAGMENT_2, name: "Blackstone Fragment" };
+    const close = () => sender(p).sendInterfaceRemoval?.();
+    api.sendMultiChatboxPrompt(p, "There's a Blackstone Fragment on the workbench.",
+      "Take it.", () => { close(); if (!FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) take(p, [item]); }, "Leave it.", close);
+    return true;
+  }
+
   /** Lassar's objects. true/false is the answer; null is "not a Lassar object". */
   function handleObject(event, visibleId, option) {
     const p = event.player;
     const tile = tileOf(event.location);
-    if (!tile || !inChapter(p)) return null;
+    if (!tile) return null;
+    if (!inChapter(p)) return ctx.finished?.(p) ? afterQuest(p, tile, visibleId) : null;
     const { x, y, z } = tile;
     const state = stateOf(p);
     if (x === SINKHOLE[0] && y === SINKHOLE[1] && z === 0 && SINKHOLE_LOCS.includes(visibleId)) {
@@ -1180,7 +1330,10 @@ module.exports = function registerLassar(api, ctx) {
     clearCutscene(p);
     whispers.delete(p);
     picking.delete(p);
-    postKillHud.delete(p);
+    questHud.delete(p);
+    restoring.delete(p);
+    sanityLostAt.delete(p);
+    drainsFrom.delete(p);
   }
 
   [I.SHADOW_BLOCKER, I.REVITALISING_IDOL, I.ANIMA_PORTAL, I.BASIC_SHADOW_TORCH, I.SUPERIOR_SHADOW_TORCH, I.PERFECTED_SHADOW_TORCH]
@@ -1192,12 +1345,13 @@ module.exports = function registerLassar(api, ctx) {
   api.onCustomEvent("whisperer:quest-eligible", questEligible);
   api.onCustomEvent("whisperer:quest-kill", questKill);
   api.onNpcDialogueCondition?.(dialogueCondition);
-  api.onGroundItemPickup?.(pickUp);
+  api.onCustomEvent("ground-items:taken", pickUp);
   api.onCanEquip?.(blockRing);
   api.onPlayerLogout?.(onLogout);
+  api.onCustomEvent("player:bootstrap-complete", onBootstrap);
 
   return {
-    handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
+    returnLost, handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
     // for tests
     PUDDLES, BARRIERS, GROUND, SLOTS, workbenchItems, questEligible, questKill, dialogueAction, dialogueLine, dialogueCondition,
     doorToggle, pickUp, blockRing, onTick,

@@ -35,9 +35,10 @@ test("ending a hidden-tabs stay re-sends each tab's setup after it is mounted ag
   p.setLocation(new core.Location(3222, 3218, 0));
   p.needsPlacement = false;
   t.after(() => { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
+  // A stay needs a real destination: one that sends the player straight out ends before it hides the tabs.
   // The event NPC that invited the player (it vanishes in smoke when the stay begins).
   const npc = new core.NPC(core.NpcIdentifiers.DRILL_DEMON ?? 6743, new core.Location(3222, 3219, 0));
-  const stay = Teleports.begin({ player: p, npc, definition: {} }, { kind: "tabs-test", arrive: { x: 3222, y: 3220 }, hideTabs: true });
+  const stay = Teleports.begin({ player: p, npc, definition: {} }, { kind: "drill", arrive: { x: 3164, y: 4826 }, hideTabs: true });
   const sent = [];
   const original = session.sendClientPacket.bind(session);
   t.mock.method(session, "sendClientPacket", (frame) => { sent.push(Buffer.from(frame)); return original(frame); });

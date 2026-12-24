@@ -1,4 +1,4 @@
-// Builds client/public/osrstranslate/additions-<language>.json: the OSRS Translate entries tsps
+// Builds ../tsps-client-plugins/plugins/osrstranslate/assets/additions-<language>.json: the OSRS Translate entries tsps
 // adds before the author's dictionaries have them. Historical source refs and project-owned
 // inputs in scripts/osrs-translate-additions/*.json provide the entries. The plugin uses an addition only
 // while the author's dictionary has no entry for it, and a fix only while his entry still holds
@@ -43,7 +43,7 @@ const read = (ref, path) => {
     }
 };
 
-const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "osrstranslate");
+const outDir = join(dirname(fileURLToPath(import.meta.url)), "../../..", "tsps-client-plugins", "plugins", "osrstranslate", "assets");
 const localSources = loadLocalSources(join(dirname(fileURLToPath(import.meta.url)), "osrs-translate-additions"), LANGUAGES, FILES);
 mkdirSync(outDir, { recursive: true });
 
@@ -77,7 +77,7 @@ for (const language of LANGUAGES) {
         fixed += Object.keys(fix).length;
     }
     const output = {
-        about: "tsps's additions to the OSRS Translate dictionaries; see client/game/plugins/osrstranslate/README.md",
+        about: "tsps's additions to the OSRS Translate dictionaries; see ../tsps-client-plugins/plugins/osrstranslate/README.md",
         base: git("rev-parse", base).trim(),
         pullRequests: refs.map((ref) => ({ ref, commit: git("rev-parse", ref).trim() })),
         ...(localSources.length ? { localSources: localSources.map(({ name, sha256 }) => ({ path: `scripts/osrs-translate-additions/${name}`, sha256 })) } : {}),

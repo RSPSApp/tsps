@@ -15,7 +15,8 @@ The numerical estimates discussed outside this repository are not imported score
 ## Updating content
 
 1. Find the item by category and name. Read its `taskDetails`, `devNotes` and
-   `implementedIn`, then compare current source and relevant open/merged PRs.
+   `implementedIn`, and any [note files](#note-files) waiting for it, then compare
+   current source and relevant open/merged PRs.
 2. Include the affected item's update in the same PR as the content. Update only
    the relevant `tasks` entries and corresponding detail/remaining-work notes.
    Keep the four task positions aligned with `taskDetails`. A branch's status is
@@ -24,6 +25,8 @@ The numerical estimates discussed outside this repository are not imported score
    immutable commit, verification document/result and limitations. Use public
    repository links, not private session boards, local artifact paths or credentials.
    Link the PR when known; the branch's own source/doc paths suffice before opening it.
+   Either edit `devNotes` directly, or add the entry as a [note file](#note-files): the
+   better choice when several PRs for one item are open or planned.
 4. Mark a task `done` only when its full stated acceptance is met. A partial slice
    stays `in-progress`, even if its PR is merged. Record unsupported mechanics,
    evidence gaps and the condition for resuming them. Tests support a claim but do
@@ -45,6 +48,46 @@ Example note (replace placeholders with actual evidence):
 > 2026-11-14, <commit/PR>: implemented <ordinary player interaction>. Verified by
 > <public documentation/tests and actual results>. <Task name> remains in progress:
 > <specific remaining behavior or evidence gap>.
+
+### Note files
+
+Two PRs that each append to one item's `devNotes` conflict on that line, even when their
+code doesn't. A PR can add one new file under `docs/progress/notes/` instead, one item and
+one note per file, named `YYYY-MM-DD-short-slug.json` in lower case:
+
+```json
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-23, branch fix/sea-slug-reward: <the same text a devNotes entry would have>",
+  "implementedIn": ["server/tests/sea-slug-reward.test.cjs"]
+}
+```
+
+`implementedIn` is optional: paths to add to the item's list, which conflicts the same way.
+Task statuses, `taskDetails` and `parity` are still edited in `osrs-progress.json`.
+`node scripts/check-content-progress.mjs` validates waiting notes too, and runs on every PR
+that touches `docs/progress/`.
+
+Anyone can collect the waiting notes, in a small PR of its own every so often:
+`node scripts/collect-progress-notes.mjs` appends them to `devNotes` in file-name order and
+deletes the files (`--check` only validates). Don't collect in a content PR. Until then a
+note is on main but not in `osrs-progress.json`, so anything that reads only that file,
+including the website, doesn't show it.
+
+## Parity block
+
+All 526 items carry a `parity` block recording aspect-level 1:1 OSRS verification state alongside
+generated `rsprox.net` and OSRS Wiki metadata in
+[`docs/parity/generated-index.json`](https://github.com/RSPSApp/tsps/blob/main/docs/parity/generated-index.json). See
+[`docs/parity/README.md`](../parity/README.md) for the schema and rules.
+
+If you touch an item's `parity` block or `searchHints`, validate it (and refresh the generated index
+if `searchHints` or `wiki` changed):
+
+```bash
+node scripts/check-parity-ledger.mjs
+node scripts/refresh-parity-ledger.mjs --item "<Category>/<Item>"
+```
 
 ## Website integration
 
@@ -69,7 +112,7 @@ scores. They provide starting points for an acceptance-by-acceptance reassessmen
 
 | Item | Merged delivery | Remaining scope / distinction |
 | --- | --- | --- |
-| Clan Wars | [Kill targets #4576](https://github.com/RSPSApp/tsps/pull/4576), [timed matches #4615](https://github.com/RSPSApp/tsps/pull/4615), viewing orbs, negotiated restrictions and multiple arenas documented in [clan-wars.md](../clan-wars.md). | The imported four partial tasks are not a claim that these additions are absent. Unsupported objective modes, combat controls and restoration behavior remain distinct. Open PRs are not delivered main. |
+| Clan Wars | Every arena, mode and combat term of the setup screen, clans and chat-channels, and watching: [clan-wars.md](../clan-wars.md), which compares live with TSPS. | What needs a recording of a team battle: exact messages, landing tiles, the hill's place and rate, and what is restored. |
 | Maggot King | [Encounter/recovery #5159](https://github.com/RSPSApp/tsps/pull/5159), [egg Pop #5164](https://github.com/RSPSApp/tsps/pull/5164), [fire burns #5176](https://github.com/RSPSApp/tsps/pull/5176), [bile protection #5223](https://github.com/RSPSApp/tsps/pull/5223); [mechanics and limits](../maggot-king.md). | Corpse-choice/reward acquisition and complete achievement reconciliation are not supplied by these combat slices. |
 | Mahogany Homes | [Work orders/client checklists #5049](https://github.com/RSPSApp/tsps/pull/5049), [provenance #5062](https://github.com/RSPSApp/tsps/pull/5062); [Construction](../construction.md). | Reconcile stale cancellation/blueprint claims against current source and Wiki; do not implement a stale missing-work description blindly. |
 | Golem crafting | [Regular crafting #5054](https://github.com/RSPSApp/tsps/pull/5054), [continuous-input shaping #5110](https://github.com/RSPSApp/tsps/pull/5110); [mechanics and limits](../golem-crafting.md). | Imported all-todo statuses predate this playable loop. Repeatable monolith and disclosed timing/orientation limits require separate qualification. |
@@ -79,4 +122,3 @@ after the import ([#6691](https://github.com/RSPSApp/tsps/pull/6691)). Each cred
 `2026-11-24, main 74609edfe` note recording the outcome and what remains; 57 touched items were
 reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full
 acceptance is met, and to in-progress where a slice is delivered.
-

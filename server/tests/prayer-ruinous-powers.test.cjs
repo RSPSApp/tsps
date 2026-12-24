@@ -126,3 +126,24 @@ test("all 24 Ruinous prayer activations use their named standard-prayer sound", 
     assert.deepEqual(heard, [sound], name);
   }
 });
+
+// headicons_prayer (sprite 440, 24 frames in rev 243): 0-5 the standard overheads, 10 Wrath, 12-14 the single-style Dampens,
+// 19-21 Rebuke, Purge and Vindication (15-17 pre-release Dampen art, 22-23 empty discs); the Wiki's Ruinous Powers table marks these seven as overheads.
+test("the seven Ruinous overheads draw their head icon, and only they do", (t) => {
+  const expected = { DAMPEN_MELEE: 12, DAMPEN_RANGED: 13, DAMPEN_MAGIC: 14, PURGE: 20, REBUKE: 19, VINDICATION: 21, WRATH: 10 };
+  const { player } = nativePlayer(t);
+  PrayerHandler.setRuinousBook(player, true);
+  for (const [name, frame] of Object.entries(expected)) {
+    PrayerHandler.deactivatePrayers(player, false);
+    PrayerHandler.activatePrayerPrayerId(player, PrayerHandler[name]);
+    assert.equal(PrayerHandler.isActivated(player, PrayerHandler[name]), true, name);
+    assert.equal(player.getAppearance().getHeadHint(), frame, name);
+  }
+  PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.DAMPEN_MAGIC);
+  PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.WRATH); // replaces the other overhead
+  assert.equal(player.getAppearance().getHeadHint(), 10);
+  PrayerHandler.deactivatePrayer(player, PrayerHandler.WRATH);
+  assert.equal(player.getAppearance().getHeadHint(), -1, "switched off");
+  PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.RUINOUS_GRACE);
+  assert.equal(player.getAppearance().getHeadHint(), -1, "a stat prayer draws nothing");
+});

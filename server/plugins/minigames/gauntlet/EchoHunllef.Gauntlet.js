@@ -9,12 +9,13 @@
  *   enters: 5 ticks in it prays against all three styles at once and the first orange tornado
  *   appears; the fight itself begins at the barrier, its first attack 3 ticks after.
  * - An attack every 4 ticks, Ranged first, 4 to a style. The switch shows its transition animation
- *   2 ticks after the 4th attack, and the next attack comes 5 ticks after it.
+ *   2 ticks after the 4th attack, and the next attack comes 5 ticks after it. It growls as the
+ *   normal Hunllef does, but the transition's growl once where the normal one is sent twice.
  * - Ranged and Magic attacks are two projectiles, from its tile nearest the player, and two hits,
  *   each up to 35 in perfected armour, or 7 against the right prayer, which a hit lands through
- *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, half the
- *   time, the prayer inversion instead: with a protection prayer on it hits up to 35, drains
- *   25-30 prayer and turns every prayer off; without one it does nothing. The
+ *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, about two
+ *   times in three, the prayer inversion instead: with a protection prayer on it hits up to 35,
+ *   drains as much prayer as it hit for and turns every prayer off; without one it does nothing. The
  *   prayer-disabling Magic attack (a single hit) is usually the first of a Magic run that follows a
  *   plain Ranged run, never after the inversion, and now and then later in a run.
  * - Against its triple prayer every hit does nothing, unless it ignores protection prayers. The
@@ -22,8 +23,8 @@
  *   lightning strike, and every hit lands until the player's next attack starts: it prays against
  *   that attack's style, and from there switches prayer every 6th off-prayer hit as normal. Once
  *   the player's hits take it to 75%, 50% and 25% of its hitpoints, at their next attack another
- *   orange tornado appears a tick later and, if the triple prayer is down, it prays all three
- *   again (its next attack 6 ticks later); other damage (a thrall's) doesn't count until the
+ *   orange tornado appears a tick later and it prays all three again, up or down (its next
+ *   attack 6 ticks later); other damage (a thrall's) doesn't count until the
  *   player hits again.
  * - Orange tornadoes never leave: one walks a fixed 88-tile loop round the arena's edge and both
  *   diagonals, and each new one joins it a quarter or half of the loop away, so four end up
@@ -32,6 +33,15 @@
  *   after the summon, chasing the player for 20 ticks; one hurts as a normal Gauntlet tornado does.
  *   A summon comes 6-11 attacks in, then 9-14 attacks after the last, never as a style's last
  *   attack (that one passes to the next).
+ * - Its shots read the protection prayer up as the attack's tick ends, as the normal Hunllef's do
+ *   (HunllefFight.prayerAtFire). In 1158's Echo fights a hit of 12 or more came through on 26 of the
+ *   82 attacks whose prayer went up the tick after (31%), as on 26 of 78 with none up (33%), 11 of
+ *   the 38 of those landing two ticks on included; on 3 of the 128 whose prayer went up on the
+ *   attack's own tick (2%), as on 14 of 1,601 with it up throughout. Two shots landing two ticks on,
+ *   whose prayer was down the tick between, hit 0 and 0, and 0 and 7. An orange tornado that turns
+ *   the prayer off the tick after doesn't undo it either: seven such attacks hit 6 at most (ticks
+ *   10723, 25700, 29041, 30834, 33132, 33298, 35529), so the fight reads its shots' prayer before
+ *   the tornadoes move.
  * - The floor starts 7 ticks into the fight, each pattern as the last one clears: crimson for 7
  *   (the first 8) then orange for 10 (the first 14) above two thirds of its hitpoints; 5 then 10
  *   above a third; 3 then 6 below. The patterns are live's (PATTERNS below). Orange hurts by armour
@@ -53,7 +63,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Resources = require("./Resources.Gauntlet");
 const Hunllef = require("./Hunllef.Gauntlet");
-const { HunllefFight, square, rectangle, randomInt, protects, damage, styleOf, walkToward } = Hunllef;
+const { HunllefFight, square, rectangle, randomInt, damage, styleOf, walkToward, sounds, ATTACKS_PER_STYLE } = Hunllef;
 
 const BOSS = "corrupted-hunllef";
 /** Live's names, resolved against the cache once. */
@@ -96,22 +106,15 @@ const NO_HEAD_ICON = -1;
 const TRIPLE_PRAYER_TICK = 5;
 const FIRST_ATTACK_TICKS = 3;
 const ATTACK_SPEED = 4;
-const ATTACKS_PER_STYLE = 4;
-const SWITCH_ANIMATION_TICKS = 2;
 const SWITCH_ATTACK_TICKS = 5;
 const REPRAY_ATTACK_TICKS = 6;
 const THRESHOLDS = [0.75, 0.5, 0.25];
-const INVERSION_CHANCE = 0.5;
+/** Recorded in Leagues VI: 178 of 269 four-attack Ranged runs (237/01158); the Wiki says ~50%. */
+const INVERSION_CHANCE = 0.66;
 /** The prayer-disabling attack as a Magic run's first attack after a plain Ranged run, and later in a run. */
 const DISABLE_FIRST_CHANCE = 0.77;
 const DISABLE_LATER_CHANCE = 0.12;
 const INVERSION_DAMAGE = [19, 35];
-const INVERSION_DRAIN = [25, 30];
-const HOMING_COUNT = [2, 3, 4];
-const HOMING_DELAY = 3;
-const HOMING_TICKS = 20;
-const FIRST_SUMMON = [6, 11];
-const SUMMON_EVERY = [9, 14];
 const FIRST_PATTERN_TICKS = 7;
 /** Crimson then orange ticks by hitpoint third; the fight's first pattern is longer. */
 const WARN_TICKS = [7, 5, 3];
@@ -138,6 +141,8 @@ const SOUNDS = {
   disable: [[4154, 2], [134, 6]],
   inversion: [[4161, 2], [134, 6]],
   prayerImpact: 135,
+  /** One transition growl, where the normal Hunllef's is sent twice (237/01158: 579 of 579). */
+  transition: [[6994, 0]],
 };
 const DISABLED_MESSAGE = "<col=ef1020>Your prayers have been disabled!</col>";
 const INVERSION_MESSAGE = "<col=ef1020>Your sacred connection is painfully severed!</col>";
@@ -181,11 +186,6 @@ function methodFor(style) {
   return (rangedMethod ??= make(CombatType.RANGED));
 }
 
-function sounds(player, list) {
-  const sender = player.getPacketSender?.();
-  for (const [id, delay] of list) sender?.sendSoundEffect?.(id, 1, delay);
-}
-
 class EchoHunllefFight extends HunllefFight {
   constructor(run) {
     super(run);
@@ -196,7 +196,6 @@ class EchoHunllefFight extends HunllefFight {
     this.pendingReprayers = 0;
     this.orange = [];
     this.pendingOranges = [];
-    this.nextSummon = randomInt(this.random, ...FIRST_SUMMON);
     this.firstPattern = true;
     this.patternEnds = 0;
     this.npc?.performAnimation(new (Shared.core().Animation)(ids().seqs.spawn));
@@ -239,6 +238,8 @@ class EchoHunllefFight extends HunllefFight {
       return false;
     }
     this.ticks++;
+    // Last tick's shots read the prayer before an orange tornado can turn it off (prayerAtFire).
+    this.readShots();
     // The orange tornadoes step first; one added this tick starts walking the next.
     this.tickOrange(player);
     if (this.ticks === TRIPLE_PRAYER_TICK) {
@@ -259,7 +260,7 @@ class EchoHunllefFight extends HunllefFight {
     this.tickTornadoes(player);
     this.tickFloor(player);
     if (this.ticks >= this.nextPattern) this.startPattern();
-    if (this.ticks === this.switchAt) this.npc.performAnimation(new (Shared.core().Animation)(this.style === "magic" ? ids().seqs.toMagic : ids().seqs.toRanged));
+    this.tickSwitch(player);
     if (this.ticks >= this.nextAttack) this.attack(player);
     return true;
   }
@@ -299,14 +300,14 @@ class EchoHunllefFight extends HunllefFight {
 
   /**
    * At the player's next attack after a threshold: another orange tornado a tick after for each
-   * threshold, and, if its triple prayer is down, the prayer again with `hunllef_spawn` and its
-   * next attack 6 ticks later (Wiki: "if this prayer has been disabled").
+   * threshold, and the prayer again with `hunllef_spawn` and its next attack 6 ticks later, whether
+   * or not its triple prayer was down (Wiki: "if this prayer has been disabled"; recorded: every
+   * threshold in 237/01158, 333 of 333, with the prayer up).
    */
   reprays() {
     const crossed = this.pendingReprayers;
     this.pendingReprayers = 0;
     for (let i = 1; i <= crossed; i++) this.pendingOranges.push(this.ticks + i);
-    if (this.triple) return;
     this.prayAll();
     this.npc.performAnimation(new (Shared.core().Animation)(ids().seqs.spawn));
     this.nextAttack = this.ticks + REPRAY_ATTACK_TICKS;
@@ -354,9 +355,8 @@ class EchoHunllefFight extends HunllefFight {
     }
     const position = this.attacks % ATTACKS_PER_STYLE;
     const last = position === ATTACKS_PER_STYLE - 1;
-    if (this.attacks + 1 >= this.nextSummon && !last) {
-      this.summonTornadoes(player);
-      this.nextSummon = this.attacks + 1 + randomInt(this.random, ...SUMMON_EVERY);
+    if (this.summonDue()) {
+      this.summon(player);
     } else if (this.style === "ranged" && last && this.random() < INVERSION_CHANCE) {
       this.inversion(player);
       this.inverted = true;
@@ -365,15 +365,21 @@ class EchoHunllefFight extends HunllefFight {
     } else {
       this.standardAttack(player);
     }
-    this.attacks++;
-    if (this.attacks % ATTACKS_PER_STYLE === 0) {
+    const ranged = this.style === "ranged";
+    if (this.countAttack()) {
       // A Magic run remembers whether the Ranged run before it ended in the inversion.
-      if (this.style === "ranged") this.lastRunInverted = this.inverted === true;
+      if (ranged) this.lastRunInverted = this.inverted === true;
       this.inverted = false;
-      this.style = this.style === "ranged" ? "magic" : "ranged";
-      this.switchAt = this.ticks + SWITCH_ANIMATION_TICKS;
       this.nextAttack = this.ticks + SWITCH_ATTACK_TICKS;
     }
+  }
+
+  switchAnimation() {
+    return this.style === "magic" ? ids().seqs.toMagic : ids().seqs.toRanged;
+  }
+
+  switchSounds() {
+    return SOUNDS.transition;
   }
 
   /**
@@ -385,23 +391,9 @@ class EchoHunllefFight extends HunllefFight {
     return this.lastRunInverted ? 0 : DISABLE_FIRST_CHANCE;
   }
 
-  /** Its tile nearest the player: its shots leave from there. */
-  shotSource(player) {
-    const corner = this.npc.getLocation(), at = player.getLocation();
-    const clamp = (value, low) => Math.min(low + Hunllef.SIZE - 1, Math.max(low, value));
-    return corner.transform(clamp(at.getX(), corner.getX()) - corner.getX(), clamp(at.getY(), corner.getY()) - corner.getY());
-  }
-
-  /** Tiles from that source to the player, which sets how long its shots fly. */
-  shotDistance(player) {
-    const from = this.shotSource(player), at = player.getLocation();
-    return Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
-  }
-
   shoot(player, spotanim, start, end) {
     const { Projectile } = Shared.core();
-    const from = this.shotSource(player);
-    new Projectile(from, player.getLocation(), player, spotanim, start, end, SHOT.startHeight, SHOT.endHeight, this.run.map)
+    new Projectile(this.shotSource(player), player.getLocation(), player, spotanim, start, end, SHOT.startHeight, SHOT.endHeight, this.run.map)
       .withAngle(SHOT.angle).withProgress(0).sendProjectile();
   }
 
@@ -421,9 +413,9 @@ class EchoHunllefFight extends HunllefFight {
       }
     }
     const tier = Hunllef.armourTier(player, this.mode);
+    const shot = this.prayerAtFire(player, style);
     this.later(Math.floor(ends[0] / CYCLES_PER_TICK), () => {
-      const prayed = protects(player, style);
-      for (let i = 0; i < 2; i++) this.hitPlayer(player, style, prayed, tier);
+      for (let i = 0; i < 2; i++) this.hitPlayer(player, style, shot.prayed, tier);
     });
   }
 
@@ -435,8 +427,9 @@ class EchoHunllefFight extends HunllefFight {
     this.shoot(player, ids().spotanims.disable, SHOT.starts[0], end);
     sounds(player, [...SOUNDS.disable, [SOUNDS.prayerImpact, end]]);
     const tier = Hunllef.armourTier(player, this.mode);
+    const shot = this.prayerAtFire(player, "magic");
     this.later(Math.floor(end / CYCLES_PER_TICK), () => {
-      this.hitPlayer(player, "magic", protects(player, "magic"), tier);
+      this.hitPlayer(player, "magic", shot.prayed, tier);
       this.turnOffPrayers(player);
       player.sendMessage(DISABLED_MESSAGE);
     });
@@ -458,13 +451,10 @@ class EchoHunllefFight extends HunllefFight {
       this.taken.offPrayer += amount;
       damage(player, amount);
       this.turnOffPrayers(player);
-      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, randomInt(this.random, ...INVERSION_DRAIN), 0);
+      // The Prayer drained equals the damage (recorded: 109 of 113; the Wiki says 25-30).
+      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, amount, 0);
       player.sendMessage(INVERSION_MESSAGE);
     });
-  }
-
-  turnOffPrayers(player) {
-    Shared.core().PrayerHandler.deactivatePrayers(player);
   }
 
   praying(player) {
@@ -492,46 +482,16 @@ class EchoHunllefFight extends HunllefFight {
     return new PendingHit(this.npc, player, methodFor(style), { delay: 0 }).isAccurate();
   }
 
-  later(ticks, action) {
-    Shared.later(this, Math.max(1, ticks), () => {
-      if (this.run.stage !== "boss" || this.dead) return;
-      action();
-    });
-  }
-
   // -------------------------------------------------------------- tornadoes
 
-  summonTornadoes(player) {
-    const { Animation } = Shared.core();
-    this.npc.performAnimation(new Animation(ids().seqs.summon));
-    const count = HOMING_COUNT[this.phase()];
-    this.later(HOMING_DELAY, () => {
-      for (let i = 0; i < count; i++) {
-        let tile;
-        do {
-          tile = this.arenaTile(randomInt(this.random, 0, Hunllef.ARENA.size - 1), randomInt(this.random, 0, Hunllef.ARENA.size - 1));
-        } while (tile.equals(player.getLocation()));
-        const npc = this.spawnTornado(ids().npcs.tornado, tile);
-        if (npc) this.tornadoes.push({ npc, left: HOMING_TICKS });
-      }
-    });
-  }
-
-  spawnTornado(id, tile) {
-    const npc = Shared.api().spawnNpc({ id, x: tile.getX(), y: tile.getY(), z: tile.getZ(), wanderRadius: 0 });
-    if (!npc) return null;
-    npc.__skipDefaultRespawn = true;
-    npc.__gauntletRun = this.run;
-    npc.__gauntletScripted = true;
-    npc.setFlag("combat:no-retaliate");
-    npc.setFlag("movement:ignore-clipping");
-    this.run.map.add(npc);
-    return npc;
+  tornadoId() {
+    return ids().npcs.tornado;
   }
 
   /**
    * Its own tornadoes chase the player. One on the player's tile as the last tick ended (both
-   * positions as this tick begins) hurts them now, as a normal Gauntlet tornado does.
+   * positions as this tick begins) hurts them now, as a normal Gauntlet tornado does, and holds
+   * its tile this tick, its step being toward that tile (237/01158: 170 of 170).
    */
   tickTornadoes(player) {
     const { Graphic } = Shared.core();

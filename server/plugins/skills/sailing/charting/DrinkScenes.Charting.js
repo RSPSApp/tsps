@@ -261,6 +261,32 @@ function endlessNight(s) {
     later(s, 3, () => fadeIn(s, 50));
     later(s, 5, () => end(s));
 }
+// Recording 948, tick 2802: fade out at +0, the minimap goes off at +1 and back on at +6 (minimap_state 0->2->0, ticks
+// 2803 and 2808), "You black out..." at +2 (charting.json), the heads arrive at +3 while the screen is black, the
+// wake-up line and fade-in at +6, the overlay closes at +8. A scene cut short before +3 (logout, death, boat
+// teleport) still hands the heads over in cleanup, as they were given on the drink tick before the blackout existed.
+function headyBeer(s) {
+    const out = s.player.getPacketSender(), minimap = common.core().CacheDefinitions.getVarbitId('minimap_state');
+    let gave = false, minimapOff = false;
+    const give = () => { if (!gave) {
+        gave = true;
+        Stats.heads(s.player);
+    } };
+    lock(s);
+    fade(s, false, 50);
+    s.cleanup.push(() => { if (minimapOff)
+        out.sendVarbit(minimap, 0); });
+    s.cleanup.push(give);
+    later(s, 1, () => { minimapOff = true; out.sendVarbit(minimap, 2); });
+    later(s, 3, give);
+    later(s, 6, () => {
+        minimapOff = false;
+        out.sendVarbit(minimap, 0);
+        s.player.sendMessage('And wake up exactly where you were, wondering what happened.');
+        fadeIn(s, 50);
+    });
+    later(s, 8, () => end(s));
+}
 function lightDark(s) {
     later(s, 4, () => { Stats.damage(s.player, 5); s.player.forceChat('Ow!'); });
     camera(s, 4);
@@ -359,7 +385,7 @@ function apply(player, spot) {
 const HANDLERS = {
     banana_daiquiri: s => morph(s, 'sailing_charting_drink_crate_banana_daiquiri_transmog'), reddest_rum: s => morph(s, Stats.randomOf(Stats.randomOf([MORPHS.slice(0, 1), MORPHS.slice(1, 2), MORPHS.slice(2, 3), MORPHS.slice(3, 4), MORPHS.slice(4)]))),
     sea_spray: s => camera(s, 34, 'trawler'), light_dark: lightDark, alco_sol: alcoSol,
-    alone_at_sea: alone, endless_night: endlessNight,
+    alone_at_sea: alone, endless_night: endlessNight, headless_unicornman: headyBeer,
     mango_gin: randomWalk, roberts_port: roberts, point_punch: arrowtips, toad_cider: toads, fishtongue_tonic: fishtongue, crocodile_tears: crocodile, barracuda_brew: barracuda,
     congratulation_wine: s => { s.player.performGraphic(new (common.core().Graphic)(LEVEL_99_GRAPHIC, 0, 92)); end(s); },
 };

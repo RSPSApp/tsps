@@ -5,6 +5,7 @@
  * world has at a time, and small helpers the units share. See docs/shooting-stars.md.
  */
 
+const { scaledTicks } = require("../SkillActions");
 const DATA = require("../data/shooting-stars.json");
 
 /** Player attributes, persisted. The varbits they mirror are re-sent on login. */
@@ -180,7 +181,7 @@ function bestPickaxe(player) {
 function rollInterval(pickaxe) {
   const request = { pickaxe, ticks: null };
   api.emitCustomEvent("mining:roll-interval", request);
-  return request.ticks ?? pickaxe.attemptIntervalTicks;
+  return scaledTicks(api, "Mining", request.ticks ?? pickaxe.attemptIntervalTicks);
 }
 
 function persistAttributes(pluginApi) {

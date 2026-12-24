@@ -11,12 +11,17 @@ function usingAtlatl(player) {
   return atlatlIds.has(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId());
 }
 
+/**
+ * New, used, broken and Last Man Standing pieces all count. Wiki (Eclipse Moon armour, revision 15347390): "It is
+ * possible for the set effect to activate even if one or more of the armour pieces are broken." Ours: the special
+ * ("eclipse-atlatl:full-set") counts broken pieces too, as the Blue Moon spear's and dual macuahuitl's specials do.
+ */
 function hasFullSet(player) {
   const { Equipment: E, ItemIdentifiers: I } = core;
   const equipment = player.getEquipment();
-  return [I.ECLIPSE_MOON_HELM, I.ECLIPSE_MOON_HELM_4, I.ECLIPSE_MOON_HELM_6].includes(equipment.get(E.HEAD_SLOT).getId())
-    && [I.ECLIPSE_MOON_CHESTPLATE, I.ECLIPSE_MOON_CHESTPLATE_4, I.ECLIPSE_MOON_CHESTPLATE_6].includes(equipment.get(E.BODY_SLOT).getId())
-    && [I.ECLIPSE_MOON_TASSETS, I.ECLIPSE_MOON_TASSETS_4, I.ECLIPSE_MOON_TASSETS_6].includes(equipment.get(E.LEG_SLOT).getId());
+  return [I.ECLIPSE_MOON_HELM, I.ECLIPSE_MOON_HELM_4, I.ECLIPSE_MOON_HELM_BROKEN_, I.ECLIPSE_MOON_HELM_6].includes(equipment.get(E.HEAD_SLOT).getId())
+    && [I.ECLIPSE_MOON_CHESTPLATE, I.ECLIPSE_MOON_CHESTPLATE_4, I.ECLIPSE_MOON_CHESTPLATE_BROKEN_, I.ECLIPSE_MOON_CHESTPLATE_6].includes(equipment.get(E.BODY_SLOT).getId())
+    && [I.ECLIPSE_MOON_TASSETS, I.ECLIPSE_MOON_TASSETS_4, I.ECLIPSE_MOON_TASSETS_BROKEN_, I.ECLIPSE_MOON_TASSETS_6].includes(equipment.get(E.LEG_SLOT).getId());
 }
 
 function addSetText(request) {

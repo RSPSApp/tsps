@@ -51,9 +51,10 @@ function makePlayer(items = []) {
   };
 }
 
-function bindPlugin() {
+function bindPlugin(npcNames = {}) {
   const events = {};
   const interactions = {};
+  const itemOnNpc = [];
   const core = {
     NpcIdentifiers: {
       MELEE_COMBAT_TUTOR: 3216, RANGED_COMBAT_TUTOR: 3215, MAGIC_COMBAT_TUTOR: MAGIC_TUTOR,
@@ -73,6 +74,7 @@ function bindPlugin() {
     NpcDialogue: class {},
     ActionDialogue: class {},
     Equipment: { AMMUNITION_SLOT: 13 },
+    CacheDefinitions: { getNpc: (id) => (npcNames[id] ? { name: npcNames[id] } : undefined) },
     ItemDefinition: { forId: () => ({ getName: () => '' }) },
   };
   const api = {
@@ -85,10 +87,10 @@ function bindPlugin() {
     onGroundItemPickup() {},
     onPlayerLogin() {},
     onNpcInteraction(name, actions) { interactions[name] = actions; },
-    onItemOnNpc() {},
+    onItemOnNpc(handler) { itemOnNpc.push(handler); },
   };
   plugin.register(api);
-  return { api, events, interactions };
+  return { api, events, interactions, itemOnNpc };
 }
 
 function receive(events, player, text) {
@@ -137,5 +139,45 @@ test('a full inventory already selects the no-room transcript', () => {
   interactions['Magic combat tutor'].Claim({ player, npc: { getId: () => MAGIC_TUTOR }, npcId: MAGIC_TUTOR });
 
   assert.equal(started.at(-1), 'claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space');
+  assert.equal(player.getAttribute(CLAIM_ATTRIBUTE), undefined);
+});
+
+// Rev 243 reuses the retired Ranged (3217) and Magic (3218) tutor ids for Farmer Bea.
+const BEA = 3217;
+
+test('an item used on Farmer Bea (a reused retired tutor id) is left to the quest', () => {
+  const { api, itemOnNpc } = bindPlugin({ [BEA]: 'Farmer Bea' });
+  const started = [];
+  api.onCustomEvent('npc-dialogue:start', (request) => started.push(request.variant));
+  const event = { player: makePlayer(), npcId: BEA, itemId: 9705, target: { getId: () => BEA }, handled: false };
+
+  for (const handler of itemOnNpc) handler(event);
+
+  assert.equal(event.handled, false);
+  assert.deepEqual(started, []);
+});
+
+test('an item used on the Ranged combat tutor still plays the tutor line', () => {
+  const { api, itemOnNpc } = bindPlugin({ [BEA]: 'Ranged combat tutor' });
+  const started = [];
+  api.onCustomEvent('npc-dialogue:start', (request) => started.push(request.variant));
+  const event = { player: makePlayer(), npcId: BEA, itemId: 1, target: { getId: () => BEA }, handled: false };
+
+  for (const handler of itemOnNpc) handler(event);
+
+  assert.equal(event.handled, true);
+  assert.deepEqual(started, ['using-items-on-ranged-combat-tutor-any-other-item']);
+});
+
+test('Farmer Bea dialogue never spends the ranged claim cooldown or hands out arrows', () => {
+  const { events } = bindPlugin({ [BEA]: 'Farmer Bea' });
+  const player = makePlayer();
+  for (const handler of events['npc-dialogue:action'] ?? []) {
+    handler({
+      player, npcId: BEA, step: { type: 'action', action: 'receive', text: 'training shortbow and 25 arrows' },
+      text: 'training shortbow and 25 arrows', action: 'receive', kind: 'action', handled: false,
+    });
+  }
+  assert.equal(player.getInventory().getAmount(9706), 0);
   assert.equal(player.getAttribute(CLAIM_ATTRIBUTE), undefined);
 });

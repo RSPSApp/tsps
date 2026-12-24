@@ -155,6 +155,23 @@ final class HeadlessServices {
         });
   }
 
+  private boolean mocksReleased;
+
+  /**
+   * Mockito's inline mock maker keeps every class mock's interceptor in a static weak-keyed map. The
+   * interceptor holds the mock's default answer, which holds this object and so the mock itself, so
+   * the key never clears: each discarded session (snapshot, helper, steps; about 2.5 MB) stayed
+   * reachable until the bridge ran out of heap. Clearing the mocks swaps in a static disabled
+   * handler. Only for a session that is being discarded: a cleared mock throws when used again.
+   */
+  void releaseMocks() {
+    if (mocksReleased) return;
+    mocksReleased = true;
+    for (Object value : services.values())
+      if (org.mockito.Mockito.mockingDetails(value).isMock())
+        org.mockito.Mockito.framework().clearInlineMock(value);
+  }
+
   Object service(Class<?> type) {
     if (services.containsKey(type)) return services.get(type);
     String n = type.getSimpleName();

@@ -406,19 +406,20 @@ class VespulaRoom extends Raid.Room {
     }
   }
 
-  modifyHit(npc, hit) {
+  /** Landed, Vespula and the soldiers can't be hurt by Ranged or Magic. */
+  immune(npc, hit) {
+    const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
+    if (form !== NPC.LANDED && form !== NPC.SOLDIER_LANDED) return false;
     const { CombatType } = Shared.core();
     const type = hit.getCombatType?.();
+    return type === CombatType.RANGED || type === CombatType.MAGIC;
+  }
+
+  modifyHit(npc, hit) {
     const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
     if (npc === this.portal) {
       this.portalHitAt = this.raid.ticks;
       this.closeTendrils();
-      return;
-    }
-    // Landed, Vespula and the soldiers can't be reached by Ranged or Magic.
-    if ((form === NPC.LANDED || form === NPC.SOLDIER_LANDED) && (type === CombatType.RANGED || type === CombatType.MAGIC)) {
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
       return;
     }
     if (npc === this.vespula && form !== NPC.LANDED) {
@@ -457,6 +458,24 @@ class VespulaRoom extends Raid.Room {
     npc.setHitpoints(1);
     if (npc.getNpcTransformationId() !== NPC.LANDED) this.land();
     return true;
+  }
+
+  /** Collision-safe crossing. The live recordings show the tendril tiles but no crossing click. */
+  tendrilLanding(here, object) {
+    const { Location, RegionManager } = Shared.core();
+    const at = object.getLocation();
+    const other = this.tendrils.find((tendril) => tendril !== object)?.getLocation();
+    if (!other || here.getZ() !== at.getZ()) return null;
+    // Cross perpendicular to the actual barrier, including rotated layouts.
+    const alongX = at.getX() !== other.getX();
+    const dx = alongX ? 0 : Math.sign(at.getX() - here.getX());
+    const dy = alongX ? Math.sign(at.getY() - here.getY()) : 0;
+    if (!dx && !dy) return null;
+    for (const lane of [at, other]) {
+      const landing = new Location(lane.getX() + dx, lane.getY() + dy, lane.getZ());
+      if (!RegionManager.blocked(landing, this.map)) return landing;
+    }
+    return null;
   }
 
   closeTendrils() {
@@ -652,10 +671,14 @@ function pickRoot(event) {
   return true;
 }
 
-function passTendrils(event) {
-  if (!roomOf(event.player)) return false;
-  Shared.damage(event.player, Shared.random(5, 10));
-  Shared.crossFire(event.player, event.object);
+function passTendrils({ player, object }) {
+  const room = roomOf(player);
+  if (!room || !room.tendrils.includes(object)) return false;
+  if (player.__coxBalancing) return true;
+  const landing = room.tendrilLanding(player.getLocation(), object);
+  if (!landing) return true;
+  Shared.damage(player, Shared.random(5, 10));
+  Shared.balanceWalk(player, landing, -1, null);
   return true;
 }
 

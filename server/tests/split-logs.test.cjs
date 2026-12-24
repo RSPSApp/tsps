@@ -172,6 +172,23 @@ test("interaction replacement and emotes interrupt splitting", async (t) => {
   }
 });
 
+test("a non-blocking panel opened mid-batch does not stop splitting; an ordinary one does", async (t) => {
+  const { CustomInterfaceRegistry } = require("../dist/game/interfaces/CustomInterfaceRegistry");
+  const panelId = 30198;
+  CustomInterfaceRegistry.register({ groupId: panelId, widgets: [],
+    lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+  for (const [groupId, expected] of [[panelId, 4], [12, 1]]) {
+    const { p, log } = actor(t);
+    cutWood(p);
+    await chooseStumpRecipe(p, 4, I.SPLIT_LOG);
+    run(log, 2);
+    p.getPacketSender().sendInterface(groupId);
+    if (groupId !== panelId) p.getPacketSender().sendInterfaceRemoval();
+    run(log, 10);
+    assert.equal(p.getInventory().getAmount(I.SPLIT_LOG), expected, `group ${groupId}`);
+  }
+});
+
 test("the shield choice without the parts sends the captured line", async (t) => {
   const { p, log } = actor(t);
   cutWood(p);

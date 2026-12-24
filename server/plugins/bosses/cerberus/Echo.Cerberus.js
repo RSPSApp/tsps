@@ -8,10 +8,12 @@
  * completes the encounter, her loot on her middle tile, and she comes back 20 ticks after she
  * despawns to a player who stays. See docs/echo-cerberus.md.
  */
+const { died: fell } = require("../../world/Landing");
 const Common = require("./Common.Cerberus");
 const Lair = require("./Lair.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
 const EchoFight = require("./EchoFight.Cerberus");
+const { GHOST_BUSTER_NEGATED } = require("./Fight.Cerberus");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const BOSS = "cerberus";
 const RETURN_ATTRIBUTE = "cerberus:echo-return";
@@ -81,7 +83,7 @@ function turnWinch(player, source, token) {
     Common.api.emitCustomEvent("echo-boss:validate", check);
     const at = player.getLocation();
     const stayed = at.getX() === from.getX() && at.getY() === from.getY() && at.getZ() === from.getZ();
-    if (!player.isRegistered?.() || !check.valid || !stayed) {
+    if (!player.isRegistered?.() || !check.valid || !stayed || fell(player)) {
       Common.api.emitCustomEvent("echo-boss:release", { player, token });
       if (player.isRegistered?.()) fade(player, false);
       return;
@@ -247,8 +249,13 @@ function died({ npc, killer }) {
   FireWall.clear(session.arena);
   if (session.ended || session.completed || killer !== session.player) return;
   session.completed = true;
-  Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token,
-    npcs: [npc], location: middleTile(npc), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined });
+  const completion = { player: session.player, boss: BOSS, token: session.token,
+    npcs: [npc], location: middleTile(npc), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined, completed: false };
+  Common.api.emitCustomEvent("echo-boss:completed", completion);
+  // The one of her fight tasks recorded on an Echo kill (rsprox 227/910490 tick 2151: nine souls, three of them hitting).
+  if (completion.completed && session.fight?.negated >= GHOST_BUSTER_NEGATED) {
+    Common.api.emitCustomEvent("combat-achievements:complete", { player: session.player, task: "Ghost Buster" });
+  }
   Common.later(echo().respawn.afterDespawn, () => respawn(session));
 }
 
@@ -278,7 +285,7 @@ function shutdown() {
 }
 function attach(api) {
   ObstacleRunner.init(api);
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("npc-drops:location", lootOnMiddle);

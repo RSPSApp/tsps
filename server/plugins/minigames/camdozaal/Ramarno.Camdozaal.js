@@ -119,11 +119,16 @@ function askDeposit(event, state) {
 function exchange(event) {
   event.wait = () => openExchange({ player: event.player, npc: event.npc });
 }
+/** What Ramarno makes, the mace and the repaired hammer, is in the collection log. */
+function handOver(player, itemId) {
+  player.getInventory().adds(itemId, 1);
+  S.pluginApi().emitCustomEvent("collection-log:obtain", { player, itemId, amount: 1 });
+}
 function handMace(event) {
   const { player } = event;
   if (missingPieces(player).length || !S.pay(player, MACE_COST)) return;
   PIECES.forEach(name => player.getInventory().deleteNumber(S.obj(name), 1));
-  player.getInventory().adds(S.obj("barronite_mace"), 1);
+  handOver(player, S.obj("barronite_mace"));
   event.box = { items: [S.obj("barronite_mace")] };
   S.save(player);
 }
@@ -139,7 +144,7 @@ function repairHammer(event) {
   const broken = S.obj("imcando_hammer_broken");
   if (!carried(player, broken) || !S.pay(player, REPAIR_COST)) return;
   player.getInventory().deleteNumber(broken, 1);
-  player.getInventory().adds(S.obj("imcando_hammer"), 1);
+  handOver(player, S.obj("imcando_hammer"));
   event.box = { items: [S.obj("imcando_hammer")] };
   S.save(player);
 }

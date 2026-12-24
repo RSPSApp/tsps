@@ -253,3 +253,14 @@ test('the points with a spawn varbit set it, as live does (RuneLite Shortest Pat
   PM.emitPlayerLogin({ player, username: player.getUsername() });
   assert.deepEqual(varbits(), { ...none, edgeville: 1 }, 'login sends the saved point');
 });
+
+test('Brugsen Bursen sets the Grand Exchange and back to Lumbridge (Deadman worlds\' talk)', () => {
+  const player = actor();
+  assert.equal(ask(player, 'Brugsen Bursen', "If the player's respawn location is not at the Grand Exchange:"), true);
+  line(player, 'Brugsen Bursen', 'Okay, you can respawn here when you die. Let me know if you change your mind.').before();
+  assert.equal(ask(player, 'Brugsen Bursen', "If the player's respawn location is at the Grand Exchange:"), true);
+  const at = T.locationOf(player);
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3163, 3478, 0]);
+  line(player, 'Brugsen Bursen', 'Please yourself. You will now respawn in Lumbridge when you die. Let me know if you change your mind.').before();
+  assert.equal(T.pointOf(player), 'lumbridge');
+});

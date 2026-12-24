@@ -43,7 +43,7 @@ import {
 import { getOverlayShapeTriangles } from "../../../rs/scene/SceneTileModel";
 import { OVERLAY_SHAPE_COUNT } from "./EditModePlugin";
 import { parseEditorLocation, regionBounds, regionIdOf, WORLD_COORD_MAX } from "./EditorCoordinates";
-import { MAX_REGION_PACK_PAYLOAD, oversizedRegionPacks } from "./RegionPack";
+import { isLocEdit, MAX_REGION_PACK_PAYLOAD, oversizedRegionPacks } from "./RegionPack";
 import type { TileCorner } from "./TerrainHeight";
 import { WORLD_DEFINITION_MESSAGE } from "./hostProtocol/worldDefinitionMessage";
 import { CUSTOM_NPC_SPAWNS_MESSAGE, formatCustomNpcSpawns } from "./hostProtocol/npcSpawnMessage";
@@ -91,8 +91,6 @@ const TERRAIN_LABELS: Record<TerrainBrushAction, string> = {
 
 /** Gap below the top bar where floating panels and toasts start. */
 const TOP_BAR_CLEARANCE = EDITOR_TOP_BAR_CLEARANCE;
-/** The saved spawn patch only needs importing once per page, not per UI mount. */
-let persistedNpcSpawnsRequested = false;
 
 function stopClientInput(element: HTMLElement): void {
     for (const eventName of ["mousedown", "click", "keydown", "keyup"] as const) {
@@ -193,6 +191,8 @@ type EditorSession = {
     notify?: (message: string) => void;
     files?: EditorMapFiles;
     savedNpcSpawnsKey?: string;
+    savedNpcSpawnsContents?: string;
+    npcSpawnsLoad?: Promise<void>;
     landscapeSettings: WeakMap<Uint8Array, LandscapeDraft>;
     recentLandscapeSquare?: number;
     lastSaveStatus?: string;
@@ -214,7 +214,7 @@ function editorSession(plugin: EditModePlugin): EditorSession {
         if (!session.travel.dirty && !session.groundItems.dirty && !plugin.getWorldDefinitionForSave() &&
             !plugin.getNewMapSquares().length &&
             !plugin.getConfig().edits.some((edit) => !isNpcEdit(edit)) &&
-            npcSpawnsKey(plugin) === (session.savedNpcSpawnsKey ?? "[]")) return;
+            npcSpawnsKey(plugin.getConfig().edits) === (session.savedNpcSpawnsKey ?? "[]")) return;
         event.preventDefault();
         event.returnValue = "";
     });
@@ -225,8 +225,8 @@ function isNpcEdit(edit: { kind: string }): boolean {
     return edit.kind === "npc" || edit.kind === "npcDelete" || edit.kind === "npcWander";
 }
 
-function npcSpawnsKey(plugin: EditModePlugin): string {
-    return JSON.stringify(plugin.getConfig().edits.filter(isNpcEdit)
+function npcSpawnsKey(edits: readonly EditModeEdit[]): string {
+    return JSON.stringify(edits.filter(isNpcEdit)
         .map((edit) => [edit.kind, edit.locId, edit.tileX, edit.tileY, edit.plane, edit.rotation,
         edit.wanderRadius, edit.leashRadius, edit.direction]));
 }
@@ -495,7 +495,7 @@ class EditorChrome {
                     {
                         tasks: [
                             ...(!browserHostWindow() ? [{
-                                id: "map-files", label: "Manage map files", description: "Connect the server folder, manage backups or download edits.",
+                                id: "map-files", label: "Manage map files", description: "Connect the server folder, review saved layers, manage backups or download edits.",
                                 keywords: "save export import", run: () => this.toggleFilesPanel()
                             }] : []),
                             { id: "validate", label: "Validate map edits", description: "Check edited regions for errors before saving.", run: () => this.showValidation() },
@@ -637,7 +637,7 @@ class EditorChrome {
             padding: "6px 12px", maxWidth: "min(440px, calc(100vw - 100px))", textAlign: "center",
         });
         document.body.appendChild(this.toolCue);
-        this.session.savedNpcSpawnsKey ??= this.npcSpawnsKey();
+        this.session.savedNpcSpawnsKey ??= browserHostWindow() ? this.npcSpawnsKey() : "[]";
         this.fileStatus = document.createElement("span");
         this.fileStatus.setAttribute("role", "status");
         Object.assign(this.fileStatus.style, { color: "#cbd5e1", marginLeft: "8px", whiteSpace: "nowrap" });
@@ -663,7 +663,8 @@ class EditorChrome {
         window.addEventListener("keydown", this.onToolEscape, true);
         this.sync();
         this.unsubscribe = plugin.subscribe(() => this.sync());
-        void this.importPersistedNpcSpawns();
+        void this.importPersistedNpcSpawns().catch((error) =>
+            console.warn("[edit-mode] failed to import saved NPC spawns", error));
     }
 
     remove(): void {
@@ -1589,7 +1590,7 @@ class EditorChrome {
                     });
                 }));
             } else {
-                body.append("Restore a backup to add a layer that puts those files back. Restart the server to apply it.");
+                body.append("Roll back a layer or restore a backup to add a new save with the restored files. Restart the server to apply it.");
                 body.append(
                     createCompactButton("Disconnect folder", "Stop saving to the connected server folder", () => {
                         this.mapFiles = undefined;
@@ -1599,6 +1600,43 @@ class EditorChrome {
                         render();
                     }),
                 );
+                const history = document.createElement("select");
+                history.setAttribute("aria-label", "Map save layer");
+                Object.assign(history.style, INPUT_STYLE);
+                history.add(new window.Option("Loading save layers…", ""));
+                const entries = document.createElement("div");
+                let historyLatest: string | undefined;
+                let listed: Awaited<ReturnType<EditorMapFiles["listLayers"]>>["layers"] = [];
+                history.addEventListener("change", () => {
+                    const layer = listed.find(({ id }) => id === history.value);
+                    entries.textContent = layer?.entries.map(({ path, exists }) => `${exists ? "Saved" : "Removed"} ${path}`).join("\n") ?? "";
+                });
+                entries.style.whiteSpace = "pre-wrap";
+                body.append(history, entries, createCompactButton("Roll back layer", "Restore the previous retained versions of this layer's files", () => {
+                    if (this.saving || !history.value || !historyLatest) return;
+                    if (this.hasUnsavedChanges()) return this.toast("Save or undo pending edits before restoring");
+                    const selected = listed.find(({ id }) => id === history.value);
+                    const message = selected?.automatic
+                        ? "Roll back to the previous retained version? Automatic saves can compact earlier edits. The current files will be backed up first."
+                        : "Roll back this layer? The current files will be backed up first.";
+                    if (!window.confirm(message)) return;
+                    void this.withFileProgress("Rolling back map layer…", () => files.rollbackLayer(history.value, historyLatest!)).then(() => {
+                        this.session.lastSaveStatus = "Layer restored. Restart the server and reopen the editor.";
+                        this.session.publication = undefined;
+                        this.syncSaveButton();
+                        this.toast(this.session.lastSaveStatus);
+                        render();
+                    }).catch((error) => this.toast(String(error)));
+                }));
+                void files.listLayers().then(({ latest, layers }) => {
+                    historyLatest = latest;
+                    listed = layers;
+                    history.replaceChildren(new window.Option(layers.length ? "Choose a save layer" : "No save layers yet", ""));
+                    for (const layer of layers) {
+                        const option = new window.Option(layer.id.slice(0, 23).replace("T", " ") + (layer.automatic ? " (automatic)" : ""), layer.id);
+                        history.add(option);
+                    }
+                }).catch((error) => this.toast(String(error)));
                 const snapshots = document.createElement("select");
                 snapshots.setAttribute("aria-label", "Map backup");
                 Object.assign(snapshots.style, INPUT_STYLE);
@@ -2785,6 +2823,8 @@ class EditorChrome {
         Object.assign(panel.style, { maxHeight: "calc(100dvh - 125px)", overflowY: "auto" });
         panel.append(createHeader("Map validation", () => this.closeDetailPanel()));
         const issues = this.plugin.validateMapEdits();
+        const worldSaveError = this.plugin.worldDefinitionSaveError();
+        if (worldSaveError) issues.push({ message: worldSaveError });
         try {
             const saveToJson = !!browserHostWindow() && this.plugin.getConfig().saveObjectSpawns;
             const packs = this.plugin.exportModifiedRegionPacks(saveToJson);
@@ -3123,7 +3163,7 @@ class EditorChrome {
     }
 
     private npcSpawnsKey(): string {
-        return npcSpawnsKey(this.plugin);
+        return npcSpawnsKey(this.plugin.getConfig().edits);
     }
 
     /** Cheap check run on every editor update; the save itself builds the exports. */
@@ -3598,21 +3638,19 @@ class EditorChrome {
      * Pulls the server's saved spawn patch into this profile's edit list so a
      * fresh profile can see and preserve the changes already in the file.
      */
-    private async importPersistedNpcSpawns(): Promise<void> {
-        if (persistedNpcSpawnsRequested) return;
-        persistedNpcSpawnsRequested = true;
-        try {
-            const edits = await this.plugin.loadPersistedNpcSpawnEdits();
-            if (edits.length === 0) return;
-            if (this.plugin.importNpcSpawnEdits(edits)) {
-                this.savedNpcSpawnsKey = this.npcSpawnsKey();
-                this.syncSaveButton();
-            }
-        } catch (error) {
-            // Leave the one-shot open so a later mount can retry.
-            persistedNpcSpawnsRequested = false;
-            console.warn("[edit-mode] failed to import saved NPC spawns", error);
-        }
+    private importPersistedNpcSpawns(): Promise<void> {
+        return this.session.npcSpawnsLoad ??= this.plugin.loadPersistedNpcSpawnEdits()
+            .then((patch) => {
+                if (!patch) return;
+                this.plugin.importNpcSpawnEdits(patch.edits);
+                this.savedNpcSpawnsKey = npcSpawnsKey(patch.edits);
+                this.session.savedNpcSpawnsContents = patch.contents;
+                this.session.changed?.();
+            })
+            .catch((error) => {
+                this.session.npcSpawnsLoad = undefined;
+                throw error;
+            });
     }
 
     private async exportRegions(downloadOnly = false): Promise<void> {
@@ -3620,9 +3658,18 @@ class EditorChrome {
         this.plugin.finishActiveBrush();
         try {
             const host = downloadOnly ? undefined : browserHostWindow();
+            const worldSaveError = this.plugin.worldDefinitionSaveError();
+            if (worldSaveError) throw new Error(worldSaveError);
+            if (!browserHostWindow() && this.npcSpawnsKey() !== this.savedNpcSpawnsKey &&
+                this.session.savedNpcSpawnsContents === undefined) {
+                await this.withFileProgress("Loading saved NPC placements…", () => this.importPersistedNpcSpawns());
+                if (this.session.savedNpcSpawnsContents === undefined) throw new Error("Saved NPC placements are unavailable.");
+            }
             // Region packs can hot-reload. Browser hosts also support their separate object-spawn mode.
             const saveToJson = !!host && this.plugin.getConfig().saveObjectSpawns;
+            const loadedObjectSpawns = this.plugin.getLoadedObjectSpawns();
             const objectSpawns = this.plugin.exportObjectSpawns(saveToJson);
+            const checksObjectSpawns = objectSpawns !== undefined || this.plugin.getConfig().edits.some(isLocEdit);
             const exported = this.plugin.exportModifiedRegionPacks(saveToJson);
             const newSquares = this.plugin.getNewMapSquares();
             const draftPack = this.plugin.getNewMapSquare(newSquares.at(-1) ?? -1);
@@ -3703,15 +3750,15 @@ class EditorChrome {
                     type: "application/octet-stream",
                 }));
             }
-            if (npcSpawnsDirty) {
-                json("npc-spawns-custom.json", formatCustomNpcSpawns(customNpcs.map(({ id, tileX: x, tileY: y, plane: level, direction, wanderRadius, leashRadius, remove }) => ({
+            const npcPatch = npcSpawnsDirty
+                ? formatCustomNpcSpawns(customNpcs.map(({ id, tileX: x, tileY: y, plane: level, direction, wanderRadius, leashRadius, remove }) => ({
                     id, x, y, level,
                     ...(direction === undefined ? {} : { direction }),
                     ...(wanderRadius === undefined ? {} : { wanderRadius }),
                     ...(leashRadius === undefined ? {} : { leashRadius }),
                     ...(remove ? { remove: true } : {}),
-                }))));
-            }
+                }))) : undefined;
+            if (npcPatch !== undefined) json("npc-spawns-custom.json", npcPatch);
             if (this.travel.dirty) json("map-warps.json", this.travel.contents());
             if (this.groundItems.dirty) json("ground-items-custom.json", this.groundItems.contents());
             const connected = downloadOnly ? undefined : this.mapFiles;
@@ -3721,6 +3768,13 @@ class EditorChrome {
             }
             await this.withFileProgress(connected ? "Saving map edit layer…" : "Preparing map ZIP…", async () => {
                 if (connected) {
+                    if (checksObjectSpawns) {
+                        if (!loadedObjectSpawns) throw new Error("Loaded object placements are unavailable.");
+                        await connected.checkLoadedDefinition("object-spawns.json", formatObjectSpawns(loadedObjectSpawns));
+                    }
+                    if (npcPatch !== undefined && this.session.savedNpcSpawnsContents !== undefined) {
+                        await connected.checkLoadedDefinition("npc-spawns-custom.json", this.session.savedNpcSpawnsContents);
+                    }
                     if (this.travel.dirty) await connected.checkLoadedDefinition("map-warps.json", this.travel.savedContents());
                     if (this.groundItems.dirty) await connected.checkLoadedDefinition("ground-items-custom.json", this.groundItems.savedContents());
                     for (const key of ["zones"] as const) {
@@ -3730,7 +3784,9 @@ class EditorChrome {
                     for (const { regionId } of exported) {
                         if (!this.plugin.isNewMapSquare(regionId)) await connected.checkLoadedRegion(regionId, this.plugin.getLoadedMapData(regionId));
                     }
-                    await connected.save(files, additions);
+                    await connected.save(files, additions, {
+                        dependencies: checksObjectSpawns ? ["definitions/object-spawns.json"] : [],
+                    });
                 } else {
                     const base = await fetchContent("/api/world/map-save-base")
                         .catch(() => undefined) as { latest?: string } | undefined;
@@ -3760,6 +3816,7 @@ class EditorChrome {
             this.travel.markSaved();
             this.groundItems.markSaved();
             this.savedNpcSpawnsKey = this.npcSpawnsKey();
+            if (npcPatch !== undefined) this.session.savedNpcSpawnsContents = npcPatch;
             this.plugin.markMapEditsSaved(exported, objectSpawns);
             this.syncSaveButton();
             this.toast(this.session.lastSaveStatus);

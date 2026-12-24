@@ -124,6 +124,8 @@ function register(api, common, talk) {
     common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
     common.later(player, ARIANWYN_SPEAKS, () => {
       if (arianwyns.get(player) !== npc || stage(player) !== STAGE.SCROLL) return;
+      // Died or teleported while held: no chat at the respawn or in Varrock; the road brings her again.
+      if (!common.present(player, npc) || !onRoad(player.getLocation())) return removeArianwyn({ player });
       npc.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
     });
@@ -155,9 +157,15 @@ function register(api, common, talk) {
     if ((groundItemId ?? groundItem?.getItem?.()?.getId?.()) !== ITEM.IORWERTHS_MESSAGE || stage(player) !== STAGE.SCROLL) return;
     common.later(player, 1, () => { if (onRoad(player.getLocation())) meetArianwyn({ player }); });
   });
-  api.onPlayerLogin(({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
-  api.onCustomEvent("quest:completed-scroll-closed", ({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
-  api.onPlayerLogout((event) => { removeMessenger(event); removeArianwyn(event); });
+  // Every login starts this long wait, so a logout stops it: left to run, it keeps the Player who left in memory until it ends.
+  const waits = new WeakMap();
+  function awaitMessenger({ player }) {
+    const wait = common.later(player, messengerDelay(), () => sendMessenger(player));
+    waits.set(player, [...(waits.get(player) ?? []), wait]);
+  }
+  api.onPlayerLogin(awaitMessenger);
+  api.onCustomEvent("quest:completed-scroll-closed", awaitMessenger);
+  api.onPlayerLogout((event) => { waits.get(event.player)?.forEach((wait) => wait.stop()); removeMessenger(event); removeArianwyn(event); });
   api.onCustomEvent("regicide:message-delivered", removeMessenger);
   api.onCustomEvent("regicide:arianwyn-done", arianwynDone);
 

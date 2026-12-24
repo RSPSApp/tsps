@@ -6,41 +6,35 @@
     0
   ],
   "outside": [
-    2677,
-    7851,
+    2679,
+    7850,
     0
   ],
   "sourceMin": [
-    2888,
-    8032,
+    2880,
+    8000,
     0
   ],
   "instanceChunks": [
-    5,
-    2
+    8,
+    8
   ],
   "arrival": [
     2911,
-    8036,
+    8033,
     0
   ],
   "bossSpawn": [
     2909,
-    8040,
+    8039,
     0
   ],
   "exit": {
-    "id": 61994,
-    "tile": [
-      2919,
-      8033,
-      0
-    ],
-    "face": 1
+    "id": 61049
   },
   "respawn": [
-    2322,
-    7370,
+    2529,
+    7837,
     0
   ],
   "combat": {
@@ -49,13 +43,15 @@
       "magic": 13934,
       "screech": 13922,
       "melee": 13925,
-      "larvaFlight": 13914
+      "larvaFlight": 13914,
+      "larvaDeath": 1272,
+      "death": 13936,
+      "corpse": 13938
     },
     "projectiles": {
       "ranged": 1792,
-      "magic": 1555
+      "magic": 3445
     },
-    "shadowGraphic": 1446,
-    "carrionPiles": 3
+    "carrionPiles": 10
   }
 }

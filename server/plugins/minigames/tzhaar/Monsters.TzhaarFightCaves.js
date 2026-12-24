@@ -5,7 +5,7 @@
 const CombatAchievements = require("./CombatAchievements.TzhaarFightCaves");
 module.exports = function registerTzhaarMonsters(api) {
   const {
-    Animation, CombatFactory, CombatMethod, CombatRange, CombatType, Graphic, HitDamage, HitMask,
+    Animation, CombatFactory, CombatMethod, CombatType, Graphic, HitDamage, HitMask,
     MeleeCombatMethod, Misc, NpcIdentifiers: Npcs, PendingHit, Projectile, Skill, Task, TaskManager,
   } = api.core;
 
@@ -24,20 +24,25 @@ module.exports = function registerTzhaarMonsters(api) {
   // Recorded (three live runs, 9 heals of others in reach, 30 attacks with one under half in sight): it heals a monster
   // whose own tile, its south-west corner, is up to 6 tiles from the Yt-MejKot's edge, and attacks it at 7, on every
   // approach of the third run. Edge to edge the two overlap: a Tok-Xil was healed 6 tiles off, another attacked at 5.
-  // It heals while out of the player's reach too, walking in. The Wiki has "any adjacent monster", and heals only "on a
-  // tile adjacent the player".
+  // The heal takes the place of a melee attack, so it needs the player in reach, as the Wiki's "on a tile adjacent the
+  // player" has it: all 60 heals and 187 attacks of the three runs came with the player beside it on its turn (their
+  // tile at the end of the tick before), and on 395 ticks with a monster to heal and the player out of its reach it
+  // healed on none. The Wiki has "any adjacent monster".
   const MEJKOT_HEAL_RANGE = 6;
-  const MEJKOT_ATTACK_SPEED = 4;
   // Wiki (TzHaar Fight Cave, monsters): "Will sometimes heal themselves or adjacent Yt-HurKot that are below half hp
   // if they cannot reach Jad." Recorded (first live run, tick 3143): a Yt-HurKot the player had just hit, so fighting
   // them, took its attack turn to heal the healer beside it, then under half health (13 of 30 on its bar), by 5, with
-  // graphic 444 at height 64, a heal hitsplat and the selfheal sound, not Jad, as near. The player was out of reach.
-  // Recordings 83 (t8787) and 3276 (t18883) show a healer facing the player heal itself the same way, and in a public
-  // run all four fighting healers attacked at least twice between heals, as a Yt-MejKot does. One heal in that
-  // run came from 2 tiles; ours keeps the Wiki's adjacent. A healer fighting the player heals Jad on the same
-  // every-third-action turn once no healer under half health is beside it (below).
+  // graphic 444 at height 64, a heal hitsplat and the selfheal sound, not Jad, as near. It had stepped beside the
+  // player for it, as every healer fighting the player did for each of its visible heals (83 in the ninth run, both
+  // of the first). Recordings 83 (t8787) and 3276 (t18883) show a healer beside the player heal itself the same way,
+  // and in a public run all four fighting healers attacked at least twice between heals, as a Yt-MejKot does. Its
+  // reach for another healer beats the Wiki's "adjacent": of 21 recorded heals (83, 3276 and 911524) 15 came from 1
+  // tile, 5 from 2 with both standing still (911524 t5931, 5943, 5955, 5972, 5984) and 1 from 3 (83 t8817), counted
+  // from where the healer stepped to on its turn. None passed over a living healer under half 2 or 3 tiles off; no
+  // turn shows one farther, so the end at 3 is ours. A healer fighting the player heals Jad on the same
+  // every-third-action turn once no healer under half health is that near (below).
   const HURKOT_HEAL = 5;
-  const HURKOT_HEAL_RANGE = 1;
+  const HURKOT_HEAL_RANGE = 3;
   const HURKOT_HEAL_GRAPHIC = Graphic.atHeight(444, 64); // TZHAAR_HEAL
   // Recorded (rev 243, the ninth live run, wave 63, and the first): Jad is healed only under half health, and only
   // with the healer's own tile within 6 tiles of his south-west tile. Every one of the 76 recorded heals of him came
@@ -46,7 +51,6 @@ module.exports = function registerTzhaarMonsters(api) {
   // melee range of it, or ... in combat with the player and within 4 tiles of Jad", the Yt-HurKot page "unable to
   // restore Jad's health if they are more than 5 tiles away"; the recordings beat both ranges.
   const HURKOT_JAD_HEAL_RANGE = 6;
-  const HURKOT_ATTACK_SPEED = 4;
   /** Yt-MejKot or Yt-HurKot -> attacks since its last heal; absent until it has healed once. */
   const attacksSinceHeal = new WeakMap();
   // Recorded Jad tells: the ranged rock and the magic fireballs both show 3 ticks after his animation; the ranged
@@ -117,12 +121,11 @@ module.exports = function registerTzhaarMonsters(api) {
 
     hits(npc, target) {
       if (this.style === CombatType.MELEE) return [new PendingHit(npc, target, this, 1)];
-      return [new PendingHit(npc, target, this, Math.max(1, Math.floor(this.end / CYCLES_PER_TICK)))];
-    }
-
-    handleAfterHitEffects(hit) {
-      // The Tok-Xil's spines land with the acid_burn sound, hit or blocked (115 of its recorded hits).
-      if (this.missile.landSound != null && hit.getCombatType?.() === this.farStyle) playSound(hit.getTarget(), this.missile.landSound);
+      const hit = new PendingHit(npc, target, this, Math.max(1, Math.floor(this.end / CYCLES_PER_TICK)));
+      // The Tok-Xil's spines land with the acid_burn sound, hit or blocked, in place of the player's block sound or hurt
+      // voice (rsprox 227/00551 ticks 269 and 882). PlayerHitSounds.plugin.js plays it.
+      if (this.missile.landSound != null) hit.impactSound = this.missile.landSound;
+      return [hit];
     }
 
     attackDistance() {
@@ -162,8 +165,7 @@ module.exports = function registerTzhaarMonsters(api) {
 
   // Yt-MejKot swaps an attack turn for a heal of up to 10 on itself or a creature within MEJKOT_HEAL_RANGE under half
   // health, then attacks MEJKOT_ATTACKS_BETWEEN_HEALS times before it can heal again. Only fellow members of a private
-  // instance are considered. The turn is its attack's whether or not the player is in reach: in reach, the combat
-  // method below takes it; otherwise the cave calls mejKotTurn each tick, after the NPCs have moved.
+  // instance are considered. The turn is the combat method's below, so it comes only with the player in its reach.
   function mejKotHeal(npc, player) {
     if (!mayHeal(npc)) return false;
     const patient = findPatient(npc);
@@ -203,15 +205,16 @@ module.exports = function registerTzhaarMonsters(api) {
     }
   }
 
-  // A Yt-HurKot fighting the player swaps an attack turn for a heal, then attacks twice before it can heal again:
-  // at its speed-4 attack a heal lands every 12 ticks. It heals itself or a healer beside it under half health, one
-  // of them at random, and failing that Jad. A heal of Jad shows graphic 444 at height 256 on him with a heal hitsplat
-  // and the selfheal sound, a heal of a healer the same at height 64.
+  // A Yt-HurKot fighting the player swaps an attack on them for a heal, so only with them in its reach (the combat
+  // method's turn), then attacks twice before it can heal again: at its speed-4 attack a heal lands every 12 ticks.
+  // It heals itself or a healer within HURKOT_HEAL_RANGE under half health, one at random, and failing that Jad. A heal of
+  // Jad shows graphic 444 at height 256 on him with a heal hitsplat and the selfheal sound, a heal of a healer the
+  // same at height 64.
   function hurKotHeal(npc, player) {
     if (!mayHeal(npc)) return false;
     const patients = [npc, ...fellows(npc)].filter((other) => other.getId() === Npcs.YT_HURKOT && underHalf(other)
       && healReach(npc, other) <= HURKOT_HEAL_RANGE);
-    const patient = patients.length ? patients[Misc.getRandom(patients.length - 1)] : jadToHeal(npc, player);
+    const patient = patients.length ? patients[Misc.getRandom(patients.length - 1)] : jadToHeal(npc);
     if (!patient) return false;
     attacksSinceHeal.set(npc, 0);
     npc.performAnimation(MEJKOT_HEAL_ANIM);
@@ -224,12 +227,8 @@ module.exports = function registerTzhaarMonsters(api) {
     return true;
   }
 
-  // Jad, when the healer could actually attack the player — the heal replaces that attack, so it does not
-  // happen while the healer is still walking to them, out of reach — and he is under half health, with the
-  // healer's own tile within HURKOT_JAD_HEAL_RANGE of his south-west tile. (A healer out of the player's reach
-  // still heals itself or a healer beside it: recorded, the first live run tick 3143 and captures 83 and 3276.)
-  function jadToHeal(npc, target) {
-    if (!CombatRange.canReach(npc, CombatFactory.MELEE_COMBAT, target)) return null;
+  // Jad, when he is under half health, with the healer's own tile within HURKOT_JAD_HEAL_RANGE of his south-west tile.
+  function jadToHeal(npc) {
     const jad = fellows(npc).find((other) => other.getId() === Npcs.TZTOK_JAD && other.getHitpoints() > 0);
     if (!jad || !underHalf(jad)) return null;
     const from = npc.getLocation(), to = jad.getLocation();
@@ -250,21 +249,6 @@ module.exports = function registerTzhaarMonsters(api) {
       return this.healed ? [] : super.hits(npc, target);
     }
   }
-
-  /** A Yt-HurKot fighting the player whose attack turn has come round out of its reach heals now if it can. */
-  function hurKotTurn(npc, player) {
-    if (npc.getHitpoints() <= 0 || npc.getCombat().getAttackDelay() > 0) return;
-    if (hurKotHeal(npc, player)) npc.getCombat().setAttackDelay(HURKOT_ATTACK_SPEED);
-  }
-  module.exports.hurKotTurn = hurKotTurn;
-
-  /** A Yt-MejKot whose attack turn has come round heals now if there is someone to heal (the cave's tick, after NPCs). */
-  function mejKotTurn(npc, player) {
-    if (npc.getHitpoints() <= 0 || npc.getCombat().getAttackDelay() > 0) return;
-    if (mejKotHeal(npc, player)) npc.getCombat().setAttackDelay(MEJKOT_ATTACK_SPEED);
-  }
-  module.exports.mejKotTurn = mejKotTurn;
-  module.exports.isMejKot = (npc) => npc.getId() === Npcs.YT_MEJKOT || npc.getId() === Npcs.YT_MEJKOT_2;
 
   // Style-fixed carrier for Jad's delayed hits: the shared Jad method's style has moved on by
   // the time the hit lands, and PendingHit reads its type when it is built.

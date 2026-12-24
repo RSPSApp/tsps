@@ -14,10 +14,12 @@ them. They are entries in `PASS_THROUGH_GATES` in `server/plugins/objects/Doors.
   tile next to it.
 - The `_inactive` leaves are nameless and have no options, so the gate never stays open.
 - Sources:
-  - North gate: the user's rsprox capture local 1002026 (rev 242), ticks 2150-2154; rsprox.net 331
-    (rev 230), ticks 1367-1372, 1680 and 1744.
-  - Small east gate: rsprox.net 331, ticks 13597-13603, 14086-14089 and 16874; rsprox.net 2660 and
-    2666 (rev 229).
+  - North gate: `rsprox_transcripts/242/912011.txt` (rev 242, world 307, normal world), ticks 2150-2154.
+    It is the user's capture earlier called "local 1002026": the index has no 1002026, and 912011 has
+    the same revision and the same ticks. Also `rsprox_transcripts/230/00331.txt` (rev 230, normal
+    world), ticks 1367-1372, 1680 and 1744.
+  - Small east gate: `rsprox_transcripts/230/00331.txt`, ticks 13597-13603, 14086-14089 and 16874;
+    `rsprox_transcripts/229/02660.txt` and `rsprox_transcripts/229/02666.txt` (rev 229, normal world).
 - Crossing the north gate inward changes the music to City of the Dead. That comes from the
   region music, not from the gate.
 
@@ -25,6 +27,8 @@ them. They are entries in `PASS_THROUGH_GATES` in `server/plugins/objects/Doors.
 
 - During Icthlarin's Little Helper's quarantine (until the High Priest lets the player come and go, stage 15)
   the gates refuse: the gate priest's "Sorry, but Sophanem is under quarantine. No one may leave or enter."
-  (the user's capture local 1002310, rev 243, ticks 672-694; open again from tick 2696). The quest answers the
+  (`rsprox_transcripts/243/930074.txt`, rev 243, normal world, ticks 672-694 with the priest line at tick 688;
+  open again from tick 2696. The user's capture was earlier cited as "local 1002310"; the index holds no such
+  number, so this path is matched by revision and the priest line only.) The quest answers the
   gates' door:toggle (server/plugins/quests/icthlarin/Talk.IcthlarinsLittleHelper.js). The small east gate was
   not recorded during the quarantine; it refuses the same way (Wiki: partial completion needed).

@@ -4,7 +4,7 @@ import { ENTERED_AMOUNT, parseEnteredAmount } from "../game/widgets/input/entere
 import { processConstructionKeyboardInput } from "../game/widgets/input/widgetKeyboardInput";
 import { WidgetManager } from "../widgets/WidgetManager";
 import { ClickRegistry } from "../widgets/gl/click-registry";
-import { deriveRawMenuEntriesForWidget, getWidgetTargetLabelForMenu } from "../widgets/menu/utils";
+import { collectWidgetsAtPointAcrossRoots, deriveRawMenuEntriesForWidget, getWidgetTargetLabelForMenu } from "../widgets/menu/utils";
 
 // Trade Offer X / Remove X: k, m and b are thousand, million and billion, capped at the largest int.
 for (const [text, amount] of [["2", 2], ["2k", 2_000], ["5M", 5_000_000], ["1b", 1_000_000_000],
@@ -47,6 +47,21 @@ assert.equal(clicks.pick(10, 110)?.widgetUid, tab.uid, "the part below the panel
 assert.deepEqual(clicks.targetsAt(10, 110).map((t) => t.widgetUid), [tab.uid]);
 emote._absY = 300; // scrolled fully out: not drawn, so its target still has the old rectangle
 assert.equal(clicks.pick(10, 90), undefined);
+
+// With the interface stretched, hit testing leaves screen bounds on the widgets a noClickThrough
+// widget blocks too. Their unscaled bounds made the hovered item, inside such a container, count as
+// clipped: the game's mouseover box went away and Mouse Tooltips flashed its own.
+{
+    const uid = (child: number) => (900 << 16) | child;
+    const item: any = { uid: uid(3), groupId: 900, parentUid: uid(2), type: 5, x: 10, y: 10, width: 36, height: 32 };
+    const blocker: any = { uid: uid(2), groupId: 900, parentUid: uid(1), type: 0, isIf3: true, noClickThrough: true, x: 0, y: 0, width: 190, height: 261, children: [item] };
+    const panel: any = { uid: uid(1), groupId: 900, parentUid: -1, type: 0, x: 812, y: 200, width: 190, height: 261, children: [blocker], __widgetRenderScaleX: 1.8, __widgetRenderScaleY: 1.8 };
+    for (const w of [panel, blocker, item]) manager.registerWidget(w);
+    const hits = collectWidgetsAtPointAcrossRoots([panel], 1500, 400, new Map());
+    assert.deepEqual(hits, [blocker, item], "the panel behind the blocker gets no click");
+    assert.deepEqual([panel._absX, panel._absY, panel._absWidth, panel._absHeight], [1462, 360, 342, 470]);
+    assert.equal(manager.isClippedAt(item.uid, 1500, 400), false);
+}
 
 // Build menu (458): a number key picks the option of that number through the cache's own key
 // listeners. Other keys, numbers without an option, and digits in a started message still type.

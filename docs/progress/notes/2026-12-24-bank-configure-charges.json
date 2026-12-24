@@ -1,0 +1,10 @@
+{
+  "note": "2026-12-24, branch feat/bank-configure-charges: the bank's Configure-Charges works on most charged items (tridents, the other powered staves, blowpipes, the Zulrah and crystal gear, the Wilderness weapons, charged jewellery and more), topping them up from the bank's supplies on withdrawal for what the Wiki says a charge costs. The bonecrusher and ash sanctifier now ask with live's wording, and the bonecrusher necklace has the option. Hofuthand at the Grand Exchange sets one amount for all of them. docs/bank-configure-charges.md lists every item and what is ours. Verified by server/tests/bank-configure-charges.test.cjs and server/tests/hofuthand-bank-charges.test.cjs. Existing task statuses unchanged. Still missing: the Horn of plenty, the Obligator, Zorya's tome and the Archivist's folio.",
+  "implementedIn": [
+    "server/plugins/items/BankCharges.js",
+    "server/plugins/npcs/Hofuthand.plugin.js",
+    "server/tests/bank-configure-charges.test.cjs",
+    "server/tests/hofuthand-bank-charges.test.cjs"
+  ],
+  "item": "Economy, trading & banking/Banks & tabs"
+}

@@ -13,6 +13,45 @@ ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` 
 sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
 Puro-Puro (minimap state 2), which tsps does not do yet.
 
+## The roaming gate and the Wandering impling
+
+`Gate.ImpetuousImpulses.js`. The roaming crop circle is a 3x3 laid over the wheat of one of the
+Wiki's 21 rotating fields (Crop circle, "Rotating crop circle"). Centre 24988 is entered as above,
+and the other eight tiles are 24984-24987. rsprox.net 67 (Draynor), 129 and 484 (Mos Le'Harmless)
+and 1871 (south of Varrock) all lay it out identically. How long it stays is not recorded. Each half
+hour of real time takes it to the next field in the Wiki's order. It is up for the first 15 minutes
+(the Wiki's "appearing for around 15 minutes and then disappearing") and asleep for the rest, which is
+the transcript's "no crop circle" branch. The wheat comes back when it leaves. Wheat that respawns on
+one of its tiles (picked just before it came) is laid over again within 5 ticks.
+
+The Wandering impling's (5737) Check-gates, and Talk-to's "Let me show you.", play his glimpse of
+the gate. Taken from rsprox.net 67 (rev 227), counting ticks from the click, with C the circle's
+centre:
+
+| tick | what happens |
+| --- | --- |
+| +1 | fade out |
+| +2 | busy on |
+| +4 | cutscene state on, minimap hidden, player moved out to the circle |
+| +5 | camera from C-4,-4 (height 80) looking at C-1,-1, fade in |
+| +5, +12, +17 | pans to C-11,-11, C-1,-13 and C+9,-11 at height 2000 (rate 5) |
+| +22 | fade out |
+| +24 | player back on the tile they clicked from |
+| +26 | cutscene state off, camera reset, fade in |
+| +27 | busy off |
+
+129, 484 and 1871 match this relative to C. The player stands off to the side and can't be
+attacked: on the recorded tile where there is one (67 C-8,+10, 484 C-4,-8, 1871 C-9,-4), otherwise on
+the nearest open tile to C-8,+10. The return tile is saved while the glimpse plays, so a logout, or an
+online save followed by a crash, comes back in Zanaris. A player moved meanwhile (by a death) isn't
+pulled back.
+
+While the gate is asleep, Talk-to plays the transcript's "no crop circle available" branch. Check-gates
+has the impling say its last line ("Oh she's asleep at the moment…"); there's no recording of this.
+On a league world, a gate in a locked area refuses Check-gates with "Your teleport is blocked as you
+haven't unlocked access to the <area> area." (121, 483), and Talk-to plays the transcript's "I
+cannot show you this gate's sister on this world."
+
 ## Magical wheat
 
 `Wheat.ImpetuousImpulses.js`. From rsprox database 1104 and 25 other recordings: on the tick after
@@ -32,19 +71,49 @@ implemented.
 
 ## Elnock's conversation and free equipment
 
-`Elnock.ImpetuousImpulses.js`: Talk-to plays his transcript. The butterfly net, seven impling jars
-and impling scroll come from its "Do you have some spare equipment I can use?" option, once per
-account; with under nine free slots he says to clear some space. His later talk offers a lost scroll
-only once the kit has been claimed (rsprox database 1104 goes straight to the menu without either).
-The menus after "Can I catch these
-implings then?" are a dumper correction (osrsreboxed-db) from rsprox database 67 and 1104.
-What follows the jars and thieving-imps answers in the first conversation is not captured; it ends
-there, as the Wiki's later menu does.
+`Elnock.ImpetuousImpulses.js`: Talk-to plays his Wiki transcript (`Transcript:Elnock Inquisitor`,
+revision 15420201, imported from osrsreboxed-db#221 and #225). No normal-world recording has him talk
+(the ones that do are Leagues), so the Wiki decides. "Can I catch these implings then?" returns to
+his first menu (the Wiki's "other options"); his first conversation has no wheat question or jar sale.
+From the next Talk-to he plays the "after learning" transcript: "Ah, good day, it's you again. Would
+you like to trade, or get an impling collector's scroll? Or can I help you some other way?", then
+his menu (seven options, the last three behind "More...").
+
+Its "Do you have some spare equipment I can use?" (under "Can you remind me how to catch implings
+again?") hands over the butterfly net, seven impling jars and an impling scroll once per account,
+after "There you go." as the transcript orders it. The scroll is from the Elnock Inquisitor and
+Impetuous Impulses Wiki pages, which list it in the kit; the transcript's action line names only the
+net and jars. Right after the hand-over he does not also say "I have already given you some
+equipment."; that answer is for later conversations. The transcript has no full-inventory line: with
+under nine free slots he still says "There you go.", but nothing is given or claimed, and the game
+message "You don't have enough inventory space." says why (ours). The menu's own "Do you have some
+spare equipment I can use?" says "I have already given you some equipment." as the Wiki writes it,
+whether or not the kit was claimed.
+
+"Can I have an impling collector's scroll, please?" gives a scroll (the transcript's item box) when
+none is in the inventory, kit claimed or not, so a lost scroll can be replaced; carrying one, he says
+"You've already got one with you - carrying more won't help! …". A scroll in the bank does not count:
+the transcript's conditions name the inventory. Either way his menu follows. With no free slot
+nothing is given, the box is left out and "You don't have enough inventory space." is sent (ours).
+The 2023 transcript's scroll offer at every Talk-to is gone from the Wiki (Varlamore: Part One,
+20 March 2024, streamlined it away).
+
+"Can I trade some jarred implings please?" closes the chat and opens Elnock's Exchange (interface
+540) a tick later, as his Trade option does (the transcript's open_interface step `5EprBl`).
+
+"Could you store some equipment for me?" plays its two lines, then closes the chat and opens his
+equipment storage (interface 661) a tick later through his Exchange option's path, so the Bank PIN
+still guards it (step `Kzan6f`).
+
+"Can you tell me about the wheat?" asks to turn the Strength XP for pushing wheat off when it is on,
+and on when it is off. The transcript's Yes and No both end the talk; the plugin sets the toggle on
+Yes (attribute `impetuous-impulses:wheat-xp`, unchanged).
 
 ## Buying impling jars
 
-`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on both follow-up menus and his
-later one. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
+`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on his later menu. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
+With under 2,000 coins in the inventory the player says "I haven't got enough coins to buy any at the
+moment." and the talk ends before the count prompt (Wiki).
 
 The conversation is the transcript's. The plugin answers its number prompt and conditions, fills in
 its blanks and makes the sale on "Yes", on the tick the next line shows. Asking for more than is left

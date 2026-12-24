@@ -46,7 +46,7 @@ module.exports = function registerDoricsQuestQuest(api) {
   }
 
   function reward(player) {
-    giveReward(player, ItemIdentifiers.COINS, 180);
+    giveReward(player, ItemIdentifiers.COINS, 400);
     player.getSkillManager().addExperiences(Skill.MINING, 1300);
   }
 
@@ -188,8 +188,9 @@ module.exports = function registerDoricsQuestQuest(api) {
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1300, label: "Mining" }],
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
     scrollItemPosition: [78, 128], // if_setposition on the scroll model (rsprox 105413 tick 959)
-    // Live scroll order (rsprox 105413, tick 959): 1 Quest Point, 1,300 Mining XP, 180 Coins, Use of Doric's Anvils.
-    rewardItemLabel: "180 Coins",
+    // Live scroll order (rsprox 105413, tick 959): 1 Quest Point, 1,300 Mining XP, coins, Use of Doric's Anvils.
+    // Coins are 400 since rev 243 (921392 tick 2245, normal world; rev 241 911386 tick 5347 paid 180; Wiki still says 180, no listed update).
+    rewardItemLabel: "400 Coins",
     otherRewards: ["Use of Doric's Anvils"],
     buildJournal,
     onReward: reward,

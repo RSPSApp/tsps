@@ -64,14 +64,14 @@ const xy = (location) => [location.getX(), location.getY()];
 const crashSite = (key) => Controls.data().crashSites[key];
 const taverley = () => Common.data.stations.find((entry) => entry.key === 'taverley');
 
-function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
+function fakePlayer({ firemaking = 20, stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
   let tile = loc(2808, 3354);
   const inventory = new Map([[I.LOGS, logs], [I.TINDERBOX, 1]]);
   const equipment = Array.from({ length: 14 }, () => new core.Item(-1, 0));
   const noop = () => {};
   const player = {
     attributes: { [STAGE_KEY]: stage, 'balloon-transport:stored-logs': { logs: stored } },
-    varbits: {}, messages: [], chains: [], registered: true, xp: 0,
+    varbits: {}, messages: [], chains: [], tabs: [], refreshes: { inventory: 0, equipment: 0 }, registered: true, xp: 0,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => player.registered,
@@ -79,27 +79,34 @@ function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
     sendMessage: (m) => player.messages.push(m),
-    getSkillManager: () => ({ addExperience: (skill, amount) => { player.xp += amount; } }),
+    getSkillManager: () => ({ getCurrentLevel: () => firemaking, addExperience: (skill, amount) => { player.xp += amount; } }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       delete: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),
       deleteNumber: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),
       getItems: () => [...inventory].filter(([, n]) => n > 0).map(([id, n]) => new core.Item(id, n)),
       getFreeSlots: () => 20,
-      refreshItems: noop,
+      refreshItems: () => { player.refreshes.inventory++; },
     }),
     inventory,
-    getEquipment: () => ({ get: (slot) => equipment[slot], getItems: () => equipment }),
+    getEquipment: () => ({
+      get: (slot) => equipment[slot],
+      getItems: () => equipment,
+      refreshItems: () => { player.refreshes.equipment++; },
+    }),
     getBanks: () => [],
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     setInterfaceId: (id) => { if (id === -1) player.down = true; },
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.chains.push(chain), getCurrent: () => player.chains.at(-1) }),
-    getPacketSender: () => new Proxy({
-      sendVarbit: (id, v) => { player.varbits[id] = v; },
-      sendTypedMessage: (type, line) => player.messages.push(line),
-    }, { get: (target, key) => target[key] ?? noop }),
+    getPacketSender: () => sender,
   };
+  const sender = new Proxy({
+    sendVarbit: (id, v) => { player.varbits[id] = v; },
+    sendTypedMessage: (type, line) => player.messages.push(line),
+    sendTabInterface: (tab, group) => { player.tabs.push(['mount', tab, group]); return sender; },
+    sendGameframeTabSetup: (group) => { player.tabs.push(['setup', group]); return sender; },
+  }, { get: (target, key) => target[key] ?? noop });
   return player;
 }
 
@@ -126,7 +133,7 @@ function playThrough(player) {
 
 /** Auguste's "fly" pick (the transcript's open_interface steps); the balloon takes off a tick later. */
 function fly(player, stepId = '_G1qps') {
-  const event = { player, npcId: AUGUSTE, stepId, handled: false };
+  const event = { player, startedOn: player.getLocation(), npcId: AUGUSTE, step: { id: stepId }, playing: { page: 'Enlightened Journey' }, stepId, handled: false };
   for (const fn of bus.get('npc-dialogue:action')) fn(event);
   assert.equal(atControls(player), false, 'not while the conversation closes');
   tick(1);
@@ -164,12 +171,52 @@ const [FIRST, SECOND, THIRD] = ['S1 L1 R9 E1 R2 N1 R5', 'L1 R1 L1 R10 L1 R5', 'R
 /** Straight down: the emergency rope until the balloon hits the ground. */
 const DIVE = 'E5';
 
+const CONTENT_TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [87, 116], [88, 216]];
+
+/** Records gameframe:tab-mounted events for `player`. */
+function captureTabMounts(t, player) {
+  const mounted = [];
+  const listener = (event) => { if (event.player === player) mounted.push(event.group); };
+  if (!bus.has('gameframe:tab-mounted')) bus.set('gameframe:tab-mounted', []);
+  bus.get('gameframe:tab-mounted').push(listener);
+  t.after(() => {
+    const handlers = bus.get('gameframe:tab-mounted') ?? [];
+    const at = handlers.indexOf(listener);
+    if (at >= 0) handlers.splice(at, 1);
+  });
+  return mounted;
+}
+
+function assertSideTabsRestored(player, mounted) {
+  for (const [tab, group] of [[0, 593], [5, 541], [6, 218]]) {
+    assert.ok(player.tabs.some(([kind, mountedTab, mountedGroup]) => kind === 'mount' && mountedTab === tab && mountedGroup === group),
+      `tab ${tab} comes back with group ${group}`);
+  }
+  for (const [slot, group] of CONTENT_TABS) {
+    const mountAt = player.tabs.findIndex(([kind, tab, mountedGroup]) => kind === 'mount' && tab === slot && mountedGroup === group);
+    const setupAt = player.tabs.findIndex(([kind, setupGroup]) => kind === 'setup' && setupGroup === group);
+    assert.ok(mountAt >= 0, `group ${group} is mounted again on slot ${slot}`);
+    assert.ok(setupAt > mountAt, `group ${group} gets its login setup after the mount`);
+  }
+  assert.deepEqual(mounted, CONTENT_TABS.map(([, group]) => group), 'one tab-mounted event per re-mounted content tab');
+  assert.equal(player.refreshes.inventory, 1, 'the inventory is refreshed');
+  assert.equal(player.refreshes.equipment, 1, 'the worn items are refreshed');
+}
+
 test('the recorded flight lands on Taverley: zep_quest 100 and Auguste there, as live (tick 2099)', () => {
   const player = fakePlayer();
   fly(player);
   flySolution(player, RECORDED, 1);
   assert.equal(atControls(player), false);
-  tick(5);
+  // The controls close at 2686 in rsprox bcc1c3e9; zep_quest and zep_multi_piccard at 2687, the teleport at 2690.
+  assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+  tick(1);
+  assert.equal(player.attributes[STAGE_KEY], LANDED, 'a tick after the controls close');
+  assert.equal(player.varbits[PICCARD_VARBIT], 1);
+  assert.deepEqual(xy(player.getLocation()), [2808, 3354], 'still behind the black screen on Entrana');
+  tick(2);
+  assert.equal(player.messages.includes('You arrive safely in Taverley.'), false);
+  tick(2);
   assert.ok(player.messages.includes('You arrive safely in Taverley.'));
   assert.deepEqual(xy(player.getLocation()), [2941, 3420], 'the recorded landing tile');
   assert.equal(player.attributes[STAGE_KEY], LANDED);
@@ -196,6 +243,19 @@ test("the Wiki's solution lands on Taverley's target: zep_quest 100, Auguste the
   assert.equal(Controls.inFlight(player), false, 'set down');
 });
 
+test('landing re-mounts each side tab with its login setup and refreshes the inventory and worn items', (t) => {
+  const player = fakePlayer();
+  const mounted = captureTabMounts(t, player);
+  fly(player);
+  flySolution(player, RECORDED, 1);
+  assert.equal(atControls(player), false);
+  player.refreshes.inventory = 0;
+  player.refreshes.equipment = 0;
+  tick(1);
+  assertSideTabsRestored(player, mounted);
+  tick(4);
+});
+
 test('the logs come from storage when chosen, from the inventory if storage has too few', () => {
   const stored = fakePlayer({ logs: 0, stored: 12 });
   fly(stored, 'UrzuZs');
@@ -219,12 +279,16 @@ test('no flight before the balloon is ready, after landing, or without the logs'
   }
 });
 
-test('bailing over Entrana lands safely there; the logs are gone and the balloon still waits', () => {
+test('bailing over Entrana lands safely there; the logs are gone and the balloon still waits', (t) => {
   const player = fakePlayer();
+  const mounted = captureTabMounts(t, player);
   fly(player);
   flySolution(player, 'S1 L1 R2');
+  player.refreshes.inventory = 0;
+  player.refreshes.equipment = 0;
   press(player, 'zep_btn_close');
   tick(1);
+  assertSideTabsRestored(player, mounted);
   assert.deepEqual(xy(player.getLocation()), crashSite('entrana'));
   assert.deepEqual(crashSite('entrana'), [2809, 3355], 'beside the basket, as recorded (ticks 1654, 3026)');
   assert.deepEqual(playThrough(player), ['You bail, but land safely on Entrana.'], 'the message box, no crash talk');
@@ -232,12 +296,16 @@ test('bailing over Entrana lands safely there; the logs are gone and the balloon
   assert.equal(player.inventory.get(I.LOGS), 0);
 });
 
-test('a crash on the second screen comes down at sea with Auguste; the plank swims back to Entrana', () => {
+test('a crash on the second screen comes down at sea with Auguste; the plank swims back to Entrana', (t) => {
   const player = fakePlayer();
+  const mounted = captureTabMounts(t, player);
   fly(player);
   flySolution(player, `${FIRST} | ${DIVE}`);
   assert.equal(atControls(player), false);
+  player.refreshes.inventory = 0;
+  player.refreshes.equipment = 0;
   tick(1);
+  assertSideTabsRestored(player, mounted);
   assert.deepEqual(xy(player.getLocation()), crashSite('ocean'));
   assert.equal(player.chains.length, 0, 'Auguste waits for the fade back in');
   tick(3);
@@ -273,6 +341,14 @@ test('a crash on the final screen comes down in the woods; the dirt leads out ea
   assert.deepEqual(xy(player.getLocation()), crashSite('falador'));
   assert.ok(leaving.some((w) => w.includes("I'm near Falador!")), leaving.join(' / '));
   assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+});
+
+test("the first flight needs level 20 Firemaking (Wiki), checked as Auguste's offer is taken: the logs stay", () => {
+  const player = fakePlayer({ firemaking: 19 });
+  fly(player);
+  assert.equal(atControls(player), false);
+  assert.equal(player.inventory.get(I.LOGS), 10);
+  assert.ok(player.messages.includes('You need a Firemaking level of 20 to fly there.'), player.messages.join(' | '));
 });
 
 test("the crash sites' Auguste talks about the crash, not a flight", () => {

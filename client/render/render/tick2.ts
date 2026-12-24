@@ -289,7 +289,7 @@ export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        if (host.osrsClient.playerEcs.getIsHidden(pid | 0)) {
+        if (host.osrsClient.playerEcs.getIsHidden(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid)) {
             return false;
         }
         if (!host.isPlayerSceneTileMarkerCandidate(pid)) {
@@ -357,6 +357,7 @@ export function shouldRenderNpcOwnershipFromMap(host: WebGLOsrsRendererHost, map
 }
 
 export function shouldRenderNpcFromMap(host: WebGLOsrsRendererHost, map: WebGLMapSquare, ecsId: number): boolean {
+        if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return false;
 
         if (!host.shouldRenderNpcOwnershipFromMap(map, ecsId)) {
             return false;

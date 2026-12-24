@@ -98,10 +98,8 @@ refusal is the game's usual line), but one banked earlier can be taken out.
 
 | Text | Wiki | Here (recorded) |
 |---|---|---|
-| Reldo's first menu, last option | "What do you do?" | "I'd better get going." |
 | Charlie's coin | no box | "You give a coin to Charlie." box |
 | Charlie, the hint question | "So...don't I get some sort of quest hint…" | "Don't I get some sort of quest hint…" |
-| Katrine's task | "aquire" (marked sic) | "acquire" |
 | Player, on joining Katrine's gang | no reply | "Will do! Thanks!" |
 | Katrine's member menu | "So I'm a part of the gang now?" | "So I'm part of the gang now?" |
 | Katrine's member menu | "Who are all those people in there?" | "Who are all the other people here?" |

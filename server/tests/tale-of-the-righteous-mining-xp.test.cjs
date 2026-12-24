@@ -32,6 +32,13 @@ before(async () => {
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
+/** The altar's last line, which the stage comes with; tale-of-the-righteous-stages.test.cjs plays the whole scene. */
+function inspectAltar(player) {
+  const line = { player, npcId: core.NpcIdentifiers.MYSTERIOUS_VOICE, text: "Oh well, I may as well go and tell Historian Duffy what I've found." };
+  PM.emitCustomEvent('npc-dialogue:line', line);
+  line.before();
+}
+
 test("completing Tale of the Righteous pays its 1,500 Mining XP", t => {
   const channel = {
     kind: "test",
@@ -58,8 +65,8 @@ const {
 } = require('../dist/net/NetworkBuilder');
 const quest = () => require('../plugins/quests/QuestRuntime').questNamed('Tale of the Righteous');
 const pos = p => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
-const SURFACE = [1213, 3560, 0],
-  LANDING = [1168, 9972, 0];
+const SURFACE = [1214, 3557, 0],
+  LANDING = [1169, 9973, 0];
 let serial = 0;
 function actor(t, stage = 9) {
   const ch = {
@@ -116,6 +123,8 @@ async function click(f, id, x, y, n = 40) {
 }
 async function enter(f) {
   await click(f, 32502, 1214, 3558, 12);
+  await f.c.dispatch([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]); // "Yes."
+  ticks(3);
   assert.deepEqual(pos(f.p), LANDING);
 }
 async function exit(f) {
@@ -165,6 +174,11 @@ function relog(f) {
     username: f.p.getUsername()
   });
   core.World.getPlayers().remove(f.p);
+  // A login builds a new Player, and the world no longer runs one that has left it (hasLeftWorld); the test keeps this
+  // one, so it is made a player of the world again.
+  f.p.leftWorld = false;
+  f.p.loggingOut = false;
+  f.p.getCombat().leftWorld = false;
   core.World.getPlayers().add(f.p);
   f.p.setRegistered(true);
   f.p.setNeedsPlacement(false);
@@ -193,6 +207,96 @@ test('ordinary entry creates both clipped private gates and Mine/Push preserve s
   assert.equal(f.p.getInventory().getAmount(1265), 1);
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING), xp);
   assert.equal(quest().getStage(f.p), 9);
+});
+// Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (10294-10298, 10357).
+test('Mine swings for 4 busy ticks before the blockage goes; Push plays human_push at once', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const log = [];
+  let tick = 0;
+  const sender = f.p.getPacketSender();
+  const busy = core.CacheDefinitions.getVarbitId('busy');
+  t.mock.method(sender, 'sendMessage', m => (log.push([tick, 'msg', m]), sender));
+  t.mock.method(sender, 'sendSound', id => (log.push([tick, 'sound', id]), sender));
+  const sendVarbit = sender.sendVarbit;
+  t.mock.method(sender, 'sendVarbit', function (id, value) {
+    if (id === busy) log.push([tick, 'busy', value]);
+    return sendVarbit.apply(this, arguments);
+  });
+  t.mock.method(f.p, 'performAnimation', a => log.push([tick, 'anim', a.getId()]));
+  const xp = f.p.getSkillManager().getExperience(core.Skill.MINING);
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  let start = null;
+  for (; tick < 40; tick++) {
+    core.World.process();
+    if (start == null && log.some(e => e[2] === 'You swing your pickaxe at the blockage...')) {
+      start = tick;
+      assert.ok(rock(f, 32503), 'still there while swinging');
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+    }
+  }
+  const at = text => log.find(e => e[2] === text)?.[0];
+  assert.notEqual(start, null);
+  assert.equal(at('...and successfully mine through it.') - start, 4);
+  assert.deepEqual(log.filter(e => e[0] === start).map(e => e.slice(1)), [['anim', 625], ['msg', 'You swing your pickaxe at the blockage...'], ['busy', 1]]);
+  assert.deepEqual(log.filter(e => e[0] === start + 4).map(e => e.slice(1)), [['busy', 0], ['anim', -1], ['msg', '...and successfully mine through it.'], ['sound', 3600]]);
+  assert.equal(log.filter(e => e[0] > start && e[0] < start + 4).length, 0);
+  assert.equal(rock(f, 32503), null);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING), xp);
+  log.length = 0;
+  await push(f);
+  assert.deepEqual(log.map(e => e.slice(1)), [['anim', 810], ['msg', 'You push the boulder out of the way.']]);
+  assert.equal(rock(f, 32504), null);
+});
+// 923028 ticks 2983-2991 (also 923982 from 10357, 923341, 921179): the push faces (1201, 9960), adds NPC 8188 on the
+// boulder's tile, steps it south one tile a tick for 6 ticks with rumbling (1678) at x+1 of the tile it leaves, and 2
+// ticks after the last step removes it and adds loc 32505 at (1200, 9953). The swing faces (1181, 9973).
+test('the pushed boulder rolls six tiles south with the rumbling sound and comes to rest as loc 32505', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const faces = [];
+  const face = f.p.setPositionToFace.bind(f.p);
+  t.mock.method(f.p, 'setPositionToFace', (l, ...r) => { if (l) faces.push([l.getX(), l.getY()]); return face(l, ...r); });
+  await mine(f);
+  assert.deepEqual(faces.at(-1), [1181, 9973], 'the swing faces one tile in from the origin');
+  await walk(f, 1201, 9962);
+  const sounds = [];
+  const sender = f.p.getPacketSender();
+  t.mock.method(sender, 'sendAreaSound', (id, x, y, level, loops, delay, radius) => (sounds.push([id, x, y, radius]), sender));
+  await f.c.dispatch([{ type: 'object_option', id: 32504, x: 1200, y: 9959, clickType: 1 }]);
+  const boulder = () => [...core.World.getNpcs()].find(n => n?.getId() === 8188 && n.getOwner() === f.p);
+  let pushed = -1;
+  const path = [];
+  for (let tick = 0; tick < 20; tick++) {
+    core.World.process();
+    if (pushed < 0 && rock(f, 32504) == null) pushed = tick;
+    if (pushed >= 0) path.push(boulder() ? boulder().getLocation().getY() : null);
+  }
+  assert.ok(pushed >= 0, 'pushed');
+  assert.deepEqual(faces.at(-1), [1201, 9960], 'the push faces (x+1, y+1) of the origin');
+  assert.deepEqual(path.slice(0, 9), [9959, 9958, 9957, 9956, 9955, 9954, 9953, 9953, null]);
+  assert.equal(boulder()?.getPrivateArea?.() ?? null, null);
+  assert.deepEqual(sounds, [9959, 9958, 9957, 9956, 9955, 9954].map(y => [1678, 1201, y, 6]));
+  const rest = core.MapObjects.get(32505, new core.Location(1200, 9953, 0), f.p.getPrivateArea());
+  assert.ok(rest, 'loc 32505 rests at (1200, 9953) in the visit');
+});
+test('a second Mine during the swing is ignored and the player is freed afterwards', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const msgs = [];
+  const sender = f.p.getPacketSender();
+  t.mock.method(sender, 'sendMessage', m => (msgs.push(m), sender));
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  for (let i = 0; i < 40 && !msgs.length; i++) core.World.process();
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  core.TaskManager.cancelTasks(f.p);
+  ticks(10);
+  assert.deepEqual(msgs, ['You swing your pickaxe at the blockage...', '...and successfully mine through it.']);
+  assert.equal(rock(f, 32503), null);
+  await walk(f, 1186, 9973);
 });
 test('base levels and carried or equipped usable pickaxe remain required', async t => {
   const f = actor(t);
@@ -239,10 +343,7 @@ test('landing coin buys shared retrieval only, never a quest actor or progress',
   await click(f, 32507, 1171, 9946, 90);
   assert.equal(lizard(f), undefined);
   assert.equal(quest().getStage(f.p), 9);
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 9);
   await take(f, coin);
   assert.equal(f.p.getInventory().getAmount(995), 1);
@@ -335,10 +436,7 @@ test('actual NPC death keeps copy and default loot alive until ordinary exit', a
   const loot = owned(f).filter(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC);
   assert.equal(loot.reduce((sum, g) => sum + g.getItem().getAmount(), 0), 3);
   assert.ok(loot.every(g => g.getPrivateArea() === room));
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 11);
   await exit(f);
   assert.ok(owned(f).some(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC && g.getPrivateArea() === null));

@@ -20,6 +20,7 @@ const questApi = new Proxy({
     ObjectIdentifiers,
     NpcIdentifiers,
     Skill: new Proxy({}, { get: () => 0 }),
+    CombatMethod: class {},
   },
   persistAttribute() {},
 }, {
@@ -32,7 +33,7 @@ registerLegendsQuest(questApi);
 const legendsQuest = QuestRuntime.getRegisteredQuests().find(({ key }) => key === "legends_quest");
 assert.ok(legendsQuest, "Legends' Quest registers with QuestRuntime");
 
-function setup({ questStage = 70, usedId = ItemIdentifiers.SKILLS_NECKLACE_3_, equipment = [], objectId = ObjectIdentifiers.TOTEM_POLE_5 } = {}) {
+function setup({ questStage = 75, usedId = ItemIdentifiers.SKILLS_NECKLACE_3_, equipment = [], objectId = ObjectIdentifiers.TOTEM_POLE_5 } = {}) {
   const attributes = new Map();
   const sent = { updates: 0, flags: 0, messages: [], spam: [], anims: [], sounds: [], boxes: [], tasks: [] };
   const makeItem = (id) => ({ getId: () => id, setId(next) { id = next; }, id: () => id });

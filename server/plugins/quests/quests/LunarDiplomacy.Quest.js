@@ -63,8 +63,8 @@
  *  - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/
  *    support/crate on either ship deck, one symbol per object; the wiki's exact
  *    five tiles are not enforced.
- *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule and the boat cutscenes
- *    are not played. The Astral Altar's permission refusals and its post-quest
+ *  - The Moon Clan's rule for a player without the seal is world/MoonClanSeal.plugin.js.
+ *  - The Astral Altar's permission refusals and its post-quest
  *    Lunar/Standard spellbook toggle are handled.
  *  - Crew members the wiki gives no "before setting sail" variant fall back to
  *    their "after sailing in a circle" lines while the ship is still at
@@ -95,6 +95,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
@@ -210,11 +211,48 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const STAGE_SCHEME_ATTRIBUTE = "quest.lunar_diplomacy.stage-scheme";
   const OLD_STAGE_MAP = new Map([[130, 135], [140, 145], [150, 155], [155, 160], [160, 165], [165, 175], [170, 180], [175, 180]]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
+  /**
+   * Hands an ordinary crossing, asked for in a `talk` (its event, or the tile `from`), to the Ferries plugin's captured
+   * trip; without that plugin, the plain move. False when the player isn't under way: they stay, or still walk up to its NPC.
+   */
+  function ferry(player, route, fallback, { npc, startedOn, from }) {
+    const request = { player, route, npc, startedOn, from, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
+    if (request.handled === undefined) player.moveTo(fallback);
+    return request.handled !== false && request.walking !== true;
+  }
+
+  /**
+   * A sail with a scene of its own, set off by the last click of a talk: from where the player stands, by the
+   * ferries' rules for that click. A sail that doesn't go ends the talk.
+   */
+  function setSail({ player, npc, startedOn }, action) {
+    const request = { player, npc, startedOn, stay: true, action, handled: undefined };
+    api.emitCustomEvent("ferries:beside", request);
+    if (request.handled === undefined) action();
+    else if (!request.handled) endTalk(player);
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Captain Bentley's later crossings, by the line he sails after; his talk's own step follows the line. */
+  const BENTLEY_OUT = "Sure matey!";
+  const BENTLEY_BACK = "I'll take you as far as Pirates' Cove. You'll have to find the rest of the way back yourself.";
+  const BENTLEY_CROSSINGS = new Map([
+    [BENTLEY_OUT, (player, talk) => {
+      ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS, talk);
+      ensureJack(player);
+    }],
+    [BENTLEY_BACK, (player, talk) => ferry(player, "pirates-cove-bentley", PIRATES_COVE_DOCKS, talk)],
+  ]);
+  /** Players whose crossing was asked for on Bentley's line, so the step after it does not ask again. */
+  const askedOnLine = new WeakSet();
+
+  function bentleyCrosses(player, line, talk) {
+    if (!askedOnLine.delete(player)) BENTLEY_CROSSINGS.get(line)(player, talk);
   }
 
   // ==========================================================================
@@ -538,11 +576,32 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const holdsFrame = (player) => [...LANTERN_IDS].some((itemId) => held(player, itemId));
   const holdsEmeraldLantern = (player) => EMERALD_LANTERNS.some((itemId) => held(player, itemId));
 
-  /** Carried, worn or banked: a piece still owned anywhere is not lost, so it is not replaced. */
+  /** Carried, worn or banked: a piece still owned anywhere is not lost, so it is not replaced. A placeholder is not the piece. */
   function owned(player, itemId) {
-    const searchTab = api.core.Bank?.BANK_SEARCH_TAB_INDEX;
-    return held(player, itemId) || (player.getEquipment?.()?.contains?.(itemId) ?? false)
-      || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(itemId));
+    return api.core.Bank.owns(player, itemId);
+  }
+
+  /** The seal, or its placeholder, in a bank tab. */
+  function sealBanked(player) {
+    const searchTab = api.core.Bank.BANK_SEARCH_TAB_INDEX;
+    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(SEAL_OF_PASSAGE));
+  }
+
+  /**
+   * The seal is still the player's: carried, worn, in a bank tab, in their grave or with Death, or kept by an item
+   * retrieval service. A placeholder for it in a bank tab counts too (Wiki, Lunar Diplomacy: "If you lose or destroy the
+   * seal and have a placeholder for it in your bank, Brundt won't give you a replacement until you remove the
+   * placeholder"). Brundt replaces a lost one only (Wiki, Seal of Passage: "if they do not have one banked"), and The
+   * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
+   */
+  function sealOwned(player) {
+    if (hasSeal(player) || sealBanked(player)) return true;
+    const stored = { player, grave: null, office: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === SEAL_OF_PASSAGE && item.amount > 0)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => item?.itemId === SEAL_OF_PASSAGE && item.amount > 0);
   }
 
   function stageBetween(player, min, max = Number.POSITIVE_INFINITY) {
@@ -681,13 +740,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       .getInventory()
       .getItems()
       .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
-  }
-
-  function hasAnyPickaxe(player) {
-    return player
-      .getInventory()
-      .getItems()
-      .some((item) => /pickaxe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
   function itemName(itemId) {
@@ -971,13 +1023,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectBrundt(player) {
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
-      if (!hasSeal(player)) {
+      if (!sealOwned(player)) {
         return "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
       }
       return "post-quest-talking-to-brundt-the-chieftain-after-the-quest";
     }
     if (stage >= STAGE_SEAL) {
-      return hasSeal(player)
+      return sealOwned(player)
         ? "getting-started-talking-to-brundt-the-chieftain-holding-the-seal-of-passage"
         : "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
     }
@@ -1255,7 +1307,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return "obtaining-the-lunar-clothing-talking-to-meteora-while-holding-the-tiara";
     }
     if (player.getAttribute(METEORA_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(METEORA_INTRO_ATTRIBUTE, true);
       return "obtaining-the-lunar-clothing-talking-to-meteora-about-the-amulet";
     }
     return "obtaining-the-lunar-clothing-talking-to-meteora-before-getting-the-tiara";
@@ -1275,16 +1326,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectRimae(player) {
     const stage = stageOf(player);
     if (stage < STAGE_LUNAR_ISLE) return null;
-    if (stage >= STAGE_STAFF_GIVEN) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
+    // Until she has told of the clothes (handleLine), she has that to tell first.
+    if (stage >= STAGE_STAFF_GIVEN && player.getAttribute(RIMAE_INTRO_ATTRIBUTE) === true) {
       if (held(player, SUQAH_HIDE)) {
         return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-while-holding-suqah-hides";
       }
       return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-before-getting-suqah-hides";
-    }
-    if (player.getAttribute(RIMAE_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
-      return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
     }
     return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
   }
@@ -1410,11 +1457,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     switch (option) {
       case "That's fine, I'm just going to Pirates' Cove.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !nearTile(npcLocation, RELLEKKA_DOCK, 12)) return;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, event)) event.end = true;
         return;
       case "Can you take me back to Rellekka?":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
-        ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        if (!ferry(player, "rellekka-lokar", RELLEKKA_DOCK, event)) event.end = true;
         return;
       case "Arrr! Yar! Let's be on our way, yar!":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) !== STAGE_SEAL) return;
@@ -1425,7 +1472,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "Go now.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SEAL || !hasSeal(player)) return;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, event)) event.end = true;
         return;
       case "Perhaps it's the Navigator's fault?":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) !== STAGE_JACK_HINT) return;
@@ -1504,12 +1551,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "1iO5AM":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !nearTile(npcLocation, RELLEKKA_DOCK, 12)) return;
         event.handled = true;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, event);
         return;
       case "XRE4z2":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
-        ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        ferry(player, "rellekka-lokar", RELLEKKA_DOCK, event);
         return;
       // The Oneiromancer's dream-stage talks continue into her lost-items checks (Wiki: a new vial and
       // kindling after leaving the dream).
@@ -1522,21 +1569,17 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "szE3tO":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE) return;
-        if (!hasSeal(player)) {
-          reject(player, "Captain Bentley will not sail without a Seal of Passage.");
-          return;
-        }
+        // Only the first crossing needs the seal: rsprox 227/01754 t3932 sails without one.
         if (!inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
-        ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS);
-        ensureJack(player);
+        bentleyCrosses(player, BENTLEY_OUT, event);
         return;
       case "QIGQSG":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE || !nearTile(npcLocation, LUNAR_ISLE_DOCKS, 32)) return;
         event.handled = true;
-        ferry(player, "pirates-cove-bentley", PIRATES_COVE_DOCKS);
+        bentleyCrosses(player, BENTLEY_BACK, event);
         return;
-      case "jJ33Bh":
+      case "vU-ZIO":
         if (stageOf(player) !== STAGE_STARTED) return;
         event.handled = true;
         giveSeal(player);
@@ -1606,6 +1649,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
+  /** One of the moonclan's hints about the ceremonial clothes heard: kept, and shown to the client. */
+  function hintHeard(player, attribute, varbit) {
+    player.setAttribute(attribute, true);
+    player.getPacketSender().sendVarbit(varbit, 1);
+  }
+
   function handleLine(event) {
     if (!pageGuard(event)) return;
     const { player, npcId } = event;
@@ -1616,7 +1665,14 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const sail = sailForLine(player, npcId, text);
     if (sail) {
       event.pauseTicks = sail.pauseTicks;
-      event.after = sail.start;
+      event.after = () => setSail(event, sail.start);
+      return;
+    }
+    if (BENTLEY_IDS.has(npcId) && stage >= STAGE_LUNAR_ISLE && BENTLEY_CROSSINGS.has(text)) {
+      event.after = () => {
+        askedOnLine.add(player);
+        BENTLEY_CROSSINGS.get(text)(player, event);
+      };
       return;
     }
     if (BRUNDT_IDS.has(npcId)) {
@@ -1669,6 +1725,16 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       event.text = text.replace("[number]", String(player.getInventory().getAmount(SUQAH_HIDE) * 100));
       return;
     }
+    // The hints count as heard once they are told, not when the talk opens: Meteora's as the line about the theft is shown, Rimae's
+    // as the player's reply that ends her explanation is continued (rev 243, w337, ticks 5046-5047).
+    if (npcId === METEORA_ID && text.startsWith("Ah, is bad, yeah?")) {
+      event.before = () => hintHeard(player, METEORA_INTRO_ATTRIBUTE, VARBIT_MONK_AMULET);
+      return;
+    }
+    if (npcId === RIMAE_ID && text === "Interesting." && event.step?.player) {
+      event.after = () => hintHeard(player, RIMAE_INTRO_ATTRIBUTE, VARBIT_MONK_TANCLOTHES);
+      return;
+    }
     if (npcId === METEORA_ID && text.startsWith("Sure, yeah, gimmie it yo.")) {
       if (!stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) return;
       if (!held(player, SPECIAL_TIARA) || held(player, LUNAR_AMULET)) return;
@@ -1679,7 +1745,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function giveSeal(player) {
-    if (hasSeal(player)) return;
+    if (sealOwned(player)) return;
     if (!hasFreeSlots(player)) {
       reject(player, "You need a free inventory space for the Seal of Passage.");
       return;
@@ -2207,7 +2273,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (!STALAGMITE_IDS.has(event.objectId)) return false;
     if (stageOf(player) < STAGE_STAFF_GIVEN) return false;
     event.handled = true;
-    if (!hasAnyPickaxe(player)) {
+    // As for any rock: wielded or carried, whatever the pickaxe's name ends in ("Infernal pickaxe (or)").
+    const pickaxe = findBestPickaxe(player);
+    if (!pickaxe) {
       player.sendMessage("You need a pickaxe to mine the stalagmite.");
       return true;
     }
@@ -2217,10 +2285,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     // Capture (15251 at 2321,10343): one ore a click, never failing, no XP. The swing line and the pick's
     // swing on the handled tick, the ore and its line three ticks later.
-    const pickaxe = findBestPickaxe(player);
     player.getMovementQueue().reset();
     player.sendMessage("You swing your pick at the rock.");
-    if (pickaxe?.animation) player.performAnimation(pickaxe.animation);
+    if (pickaxe.animation) player.performAnimation(pickaxe.animation);
     Scenes.later(player, ORE_TICKS, () => {
       player.performAnimation(new Animation(-1));
       if (!hasFreeSlots(player)) return;
@@ -2267,7 +2334,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    */
   function sailToPiratesCove(player) {
     if (stageOf(player) !== STAGE_SEAL || !hasSeal(player)) return;
-    ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+    if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, { from: tileOf(player) })) {
+      endTalk(player);
+      return;
+    }
     Scenes.later(player, LOKAR_TELEPORT_TICKS, () => {
       if (stageOf(player) !== STAGE_SEAL) return;
       setStage(player, STAGE_SAILED);
@@ -2579,6 +2649,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(talkToBrundt);
+  api.onCustomEvent("seal-of-passage:owned", (event) => { if (event?.player) event.owned = sealOwned(event.player); });
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
@@ -2598,6 +2669,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleQuestItemDrop);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => removeOwnedJack(player));
   api.registerArea(new TownEntryArea([TOWN_TRIGGER]));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

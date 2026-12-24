@@ -202,6 +202,7 @@ async function main(): Promise<void> {
     const Commands = require("../../server/plugins/interface/Commands.plugin.js");
     let commandsDefinition: any;
     Commands.register({
+        core: { PlayerRights: { NONE: 0 } },
         registerCustomInterface: (definition: any) => { commandsDefinition = definition; },
         registerCommand() {},
         onCustomEvent() {},

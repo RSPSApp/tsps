@@ -4,6 +4,7 @@ import {
     getWidgetTargetLabel,
     sanitizeText,
 } from "../../widgets/menu/utils";
+import { shouldTransmitAction } from "../../widgets/WidgetFlags";
 
 export type WidgetActionEvent = {
     widget?: any;
@@ -136,6 +137,40 @@ export function resolveWidgetIdentifiers(
               : 0;
     const widgetId = ((groupId & 0xffff) << 16) | (childId & 0xffff);
     return { widgetId, groupId, childId };
+}
+
+/**
+ * The IF_BUTTON an if_triggerop / cc_triggerop sends, as a click on the same component would, or
+ * undefined when a click would send none.
+ * - A cc_create child goes out as its parent component and its slot, never the private runtime uid
+ *   the client gives it. Script 228's steelborder X (cc child 11) is triggered this way on Esc (its
+ *   onKey, script 8184), which live sends as the frame component with sub 11 (rsprox 3275).
+ * - Only an op the component's transmit flags enable goes out (the cache's, or the server's
+ *   if_setevents), as for a click. With no Grid Master event active (bit 3 of varp
+ *   feature_flags_cached clear), the grid's onLoad (script 8093) triggers "Close" on a throwaway
+ *   child at slot 0 of that same frame; live enables OP1 on slot 11 only, so it never reaches the
+ *   server.
+ */
+export function triggeredOpPayload(
+    widgetManager: WidgetManager | undefined,
+    widget: any,
+    opIndex: number,
+): WidgetActionClientPayload | undefined {
+    const ids = resolveWidgetIdentifiers(widgetManager, widget);
+    if (!ids) return undefined;
+    const slot = typeof widget.childIndex === "number" && widget.childIndex >= 0 ? widget.childIndex | 0 : undefined;
+    const payload: WidgetActionClientPayload = {
+        ...ids,
+        opId: opIndex,
+        option: widget.actions?.[opIndex - 1] ?? undefined,
+        slot,
+        // As a click on it: an item child's triggered op names its item (script 6014's shift-click op).
+        itemId: typeof widget.itemId === "number" && widget.itemId >= 0 ? widget.itemId | 0 : undefined,
+    };
+    const flagWidget = resolveTransmitFlagWidget(widgetManager, widget, payload);
+    const flags = widgetManager?.getWidgetFlags?.(flagWidget) ?? flagWidget?.flags ?? 0;
+    const opMask = widgetManager?.getWidgetOpMask?.(flagWidget) ?? 0;
+    return shouldTransmitAction(flags, opIndex - 1, opMask) ? payload : undefined;
 }
 
 export function resolveTransmitFlagWidget(

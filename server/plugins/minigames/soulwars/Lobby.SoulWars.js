@@ -1,7 +1,8 @@
 /**
  * The Soul Wars lobby, as recorded (rsprox 229/00668, 227/00078, 00129, 00079; soul-wars.json
  * `lobby`):
- * - the Soul Wars Portals in Edgeville and the Ferox Enclave bring players to the Nomad's camp;
+ * - the Soul Wars Portals in Edgeville and the Ferox Enclave bring players to the Nomad's camp
+ *   (ours: not during combat with another player, EnteringInCombat.js);
  *   the leave portal asks "Where would you like to go?" (Edgeville / Ferox Enclave / Nowhere);
  * - the waiting-area barrier lets players in (not "while wearing something on your back") and out
  *   ("Are you sure you want to leave?");
@@ -14,6 +15,7 @@
  */
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
+const Entering = require("../../combat/EnteringInCombat");
 
 const MIN_PLAYERS_CONFIG = "SoulWars:minPlayers";
 const LEAVE_PORTAL = "soul_wars_leave_soulwars_portal";
@@ -49,12 +51,18 @@ function waiting(player) {
   return at.getZ() === 0 && Common.inBox(at, Common.data.lobby.waiting) && !Match.gameOf(player);
 }
 
+/** Wiki, Snow: snow cannot fall in Soul Wars' waiting area or in a game ("snow:allowed" from the holiday toys). */
+function noSnow(request) {
+  if (Match.gameOf(request.player) || (request.location.getZ() === 0 && Common.inBox(request.location, Common.data.lobby.waiting))) request.allowed = false;
+}
+
 function waitingPlayers() {
   return [...source.players()].filter((player) => player?.isRegistered?.() && waiting(player));
 }
 
 function enterPortal({ player, object }) {
   if (!ENTRY_PORTALS.some((name) => locId(name) === object?.getId())) return false;
+  if (Entering.refused(player)) return true;
   player.moveTo(Common.toLocation(Common.data.lobby.arrive));
   player.getPacketSender().sendSong?.(Common.data.music.lobby);
   return true;
@@ -209,7 +217,7 @@ function describeSafePvp(event) {
   if (game && !game.over && Match.gameOf(target) === game
     && game.area.contains(attacker.getLocation()) && game.area.contains(target.getLocation())
     && attacker.getArea() === game.area && target.getArea() === game.area
-    && attacker.getPrivateArea() === game.area && target.getPrivateArea() === game.area) event.safe = true;
+    && attacker.getPrivateArea() === game.area && target.getPrivateArea() === game.area) Object.assign(event, { safe: true, place: "Soul Wars" });
 }
 
 function attachLobby(api) {
@@ -222,6 +230,7 @@ function attachLobby(api) {
   api.onPlayerLogout(forget);
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
+  api.onCustomEvent("snow:allowed", noSnow);
   Common.every(tick);
 }
 

@@ -12,6 +12,7 @@ module.exports = function registerARuffSituationQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
 
   const PAGE = "A Ruff Situation";
   const START_HOOK = "quest:a-ruff-situation:start";
@@ -45,6 +46,7 @@ module.exports = function registerARuffSituationQuest(api) {
   const QUEST_GUARD_NPC_ID = NpcIdentifiers.GUARD_302; // 16493
   const STRAY_DOG_NPC_ID = NpcIdentifiers.STRAY_DOG_8; // 16504, Interact
   const STRAY_DOG_FOLLOWING_NPC_ID = NpcIdentifiers.STRAY_DOG_9; // 16505, Interact|Dismiss
+  const FOLLOWER_VARP = 447;
   const PICKLENOSE_NPC_ID = NpcIdentifiers.PICKLENOSE; // 16523
   const TOETALLER_NPC_ID = NpcIdentifiers.TOETALLER; // 16524
   const OUTLAW_23_NPC_ID = NpcIdentifiers.OUTLAW_11; // 16527, level 23
@@ -328,6 +330,7 @@ module.exports = function registerARuffSituationQuest(api) {
     scenes.delete(player); TaskManager.cancelTasks(scene);
     for (const npc of scene.actors.values()) api.removeNpc(npc);
     controls(player, false);
+    reopenSideTabs(player);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FADE_UID);
     if (scene.area && player.getArea() === scene.area && returnPlayer) {
       scene.area.leave(player, false); player.moveTo(scene.returnTo);
@@ -358,7 +361,7 @@ module.exports = function registerARuffSituationQuest(api) {
     const scene = { player, name, returnTo, actors: new Map(), area: null };
     scenes.set(player, scene);
     setStage(player, { first: STAGE_FIRST_SCENE, outlaws: STAGE_OUTLAW_SCENE, rescue: STAGE_RESCUE, shelter: STAGE_SHELTER }[name]);
-    controls(player, true); freeze(player);
+    controls(player, true); closeSideTabs(player); freeze(player);
     if (name !== "rescue") fade(player, true);
     const place = () => {
       scene.area = new DogScene(player); scene.area.enter(player); player.moveTo(returnTo);
@@ -407,6 +410,7 @@ module.exports = function registerARuffSituationQuest(api) {
     later(scene, resetDelay, () => {
       const area = scene.area; scene.area = null;
       if (area) { area.leave(player, false); player.moveTo(scene.returnTo); }
+      reopenSideTabs(player); // rev 241 3618, 4146, 4184: back on the real map, before the controls
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
     });
     later(scene, resetDelay + 2, () => {
@@ -566,7 +570,8 @@ module.exports = function registerARuffSituationQuest(api) {
   function dogTileFor(player, stage) {
     if (dogWaiting(player)) return DEN_DOG_TILE;
     if (stage === STAGE_GERTRUDE || stage === STAGE_LEADING) return BANK_DOG_TILE;
-    if (stage === STAGE_FIRST_SCENE) return COOK_DOG_TILE;
+    // Stages 45 and 50 are mid-cutscene saves: Quest Helper's "Talk to the stray dog" points at the Cooks' Guild, where she was.
+    if (stage === STAGE_FIRST_SCENE || stage === STAGE_FIRST_PICKUP || stage === STAGE_FIRST_SAFE) return COOK_DOG_TILE;
     if (stage === STAGE_RESCUE || stage === STAGE_OUTLAW_SCENE) return CAMP_DOG_TILE;
     if (stage === STAGE_DOG || stage === STAGE_INSPECTED || stage === STAGE_DEN) return DEN_DOG_TILE;
     if (stage >= STAGE_FIRST_SAFE && stage <= STAGE_SECOND_PUPPY) return GOBLIN_DOG_TILE;
@@ -577,17 +582,29 @@ module.exports = function registerARuffSituationQuest(api) {
   function syncDog(player, stage) {
     if (scenes.has(player)) return;
     const tile = dogTileFor(player, stage), existing = tracked(player).get("dog");
-    if (!tile) { removeTracked(player, "dog"); return; }
+    if (!tile) { removeTracked(player, "dog"); setFollowerVarp(player, null); return; }
     if (routes.has(player) && existing) return;
     const follows = !dogWaiting(player) && stage >= STAGE_FIRST_PUPPY && stage < STAGE_TRADE;
     const wanted = follows ? STRAY_DOG_FOLLOWING_NPC_ID : STRAY_DOG_NPC_ID;
     if (!existing || existing.getId() !== wanted) {
       removeTracked(player, "dog");
-      spawnTracked(player, "dog", { id: wanted, ...tile, z: 0, wanderRadius: 0 });
+      // A follower appears at its player's side (a pet's way): spawned at the goblins 19 tiles off, she never caught up.
+      const at = follows ? player.getLocation() : null;
+      spawnTracked(player, "dog", { id: wanted, ...(at ? { x: at.getX(), y: at.getY() } : tile), z: 0, wanderRadius: 0 });
     }
     const dog = tracked(player).get("dog");
     dog?.setFollowing(follows ? player : null);
     if (follows) dog?.setMobileInteraction(player);
+    setFollowerVarp(player, follows ? dog : null);
+  }
+
+  // follower_npc (varp 447) = id << 16 | index, -1 for none: what the client (and Quest Helper's "with the stray dog
+  // following you") reads. Cleared only while it still names this dog, never another follower.
+  function setFollowerVarp(player, dog) {
+    const sender = player.getPacketSender(), raw = sender.getVarp?.(FOLLOWER_VARP);
+    const current = typeof raw === "number" ? raw : undefined;
+    if (dog) { sender.sendConfig(FOLLOWER_VARP, (STRAY_DOG_FOLLOWING_NPC_ID << 16) | (dog.getIndex() & 0xffff)); return; }
+    if (current === undefined || (current >>> 16) === STRAY_DOG_FOLLOWING_NPC_ID) sender.sendConfig(FOLLOWER_VARP, -1);
   }
 
   function outlawsKilledMask(player) {
@@ -737,6 +754,12 @@ module.exports = function registerARuffSituationQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_GERTRUDE) {
       startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
+      return;
+    }
+    // Talked to again while she should be leading (the step's "If she isn't there, return to the guard"): his line restarts her
+    // walk (handleLine begins the den route on it), so a dog left at the bank is not stranded.
+    if (stage === STAGE_LEADING) {
+      startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-again");
       return;
     }
     if (stage === STAGE_DOG || stage === STAGE_DEN) {
@@ -904,6 +927,8 @@ module.exports = function registerARuffSituationQuest(api) {
   }
 
   function inspectRoughBedding(event) {
+    // The placed loc, not its varbit variant: a map laid over Varrock for an event may bring plain beds of its own.
+    if ((event.object?.getId() ?? event.objectId) !== api.core.CacheDefinitions.getLocId("dogq_den_bed_multi")) return false;
     return inspectDenObject(event, BIT_BEDDING);
   }
 
@@ -1360,5 +1385,6 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, handleWelcomeReady);
   api.onPlayerLogout(handleLogout);
+  holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(handleLogout);
 };

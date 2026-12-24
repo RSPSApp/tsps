@@ -136,7 +136,7 @@ let api = null;
  * moment" answer and then the requirements message box.
  */
 const BRUNDT_OPTIONS = new Map([
-  ["Ask about a Seal of Passage", "lunar_diplomacy"],
+  ["Ask about a Seal of Passage.", "lunar_diplomacy"],
   ["Ask about the mountain camp.", "mountain_daughter"],
 ]);
 const ASK_FOR_QUEST = "Ask for a quest.";
@@ -199,8 +199,7 @@ const freeSlots = (player) => inventory(player).getFreeSlots();
 const unnoted = (item) => item?.getDefinition?.()?.isNoted?.() !== true;
 const holdsNamed = (player, name) => inventory(player).getValidItems().some((item) =>
   unnoted(item) && String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
-const petRockKept = (player) => inventory(player).getAmount(core.ItemIdentifiers.PET_ROCK) > 0
-  || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(core.ItemIdentifiers.PET_ROCK));
+const petRockKept = (player) => core.Bank.owns(player, core.ItemIdentifiers.PET_ROCK);
 
 /**
  * Askeladden on Waterbirth after the quest (Transcript:Askeladden): kegs of beer for 700 coins each, and
@@ -324,7 +323,7 @@ function torfinnTrip(event) {
   if (!player || pageById.get(npcId) !== "Torfinn" || String(event.text ?? "") !== TORFINN_YES) return;
   if (!questComplete(player) || !questDone(player, "dragon_slayer_ii")) return;
   const route = player.getLocation().getX() < UNGAEL_MAX_X ? "ungael-back" : "ungael";
-  event.after = () => api.emitCustomEvent("ferries:travel", { player, route });
+  event.after = () => api.emitCustomEvent("ferries:travel", { player, npc: event.npc, startedOn: event.startedOn, route });
 }
 
 /**

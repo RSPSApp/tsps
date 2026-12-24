@@ -149,7 +149,7 @@ test("the data holds the Wiki's rabbit: one spawn in the cave, its stats and imm
   const drops = require("../data/definitions/npc-drops.json");
   const table = find(drops, (value) => value.table_id === "rabbit_prifddinas");
   assert.deepEqual(table.entries.map(({ item_id, always }) => [item_id, always]), [[CRYSTAL_GRAIL, true]]);
-  assert.deepEqual(table.tertiary.map(({ item_id, rarity }) => [item_id, rarity]), [[RABBIT_BONE, 0.25]]);
+  assert.deepEqual(table.tertiary.map(({ item_id, rarity }) => [item_id, rarity]), [[RABBIT_BONE, 1]]);
   assert.ok(table.tertiary[0].notes.some((note) => note.includes("Rag and Bone Man II")));
 });
 
@@ -344,7 +344,7 @@ test("a player can't block it: it walks under players, a fresh or respawned rabb
   }
 });
 
-test("every kill drops the crystal grail; the rabbit bone only during Rag and Bone Man II", () => {
+test("every kill drops the crystal grail; the rabbit bone on every kill during Rag and Bone Man II", () => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   // RagAndBoneManII.Quest.js answers the bone's quest condition: allowed only while the quest
   // is in progress and the bone not yet handed in.
@@ -376,11 +376,12 @@ test("every kill drops the crystal grail; the rabbit bone only during Rag and Bo
       assert.equal(drops.filter((drop) => drop.itemId === CRYSTAL_GRAIL).length, 1, `grail at ${random}: ${JSON.stringify(drops)}`);
       assert.equal(bones(drops), 0, "no bone outside the quest");
     }
+    // Wiki (Rag and Bone Man II, osrsreboxed-db#228): the quest's bones are guaranteed while it runs.
     duringQuest = true;
-    Math.random = () => 0;
-    assert.equal(bones(__internals.rollTable(table, killer, npc)), 1, "during the quest, a lucky roll drops it");
-    Math.random = () => 0.999;
-    assert.equal(bones(__internals.rollTable(table, killer, npc)), 0, "and an unlucky one doesn't (1/4)");
+    for (const random of [0, 0.5, 0.999]) {
+      Math.random = () => random;
+      assert.equal(bones(__internals.rollTable(table, killer, npc)), 1, `during the quest every kill drops it (${random})`);
+    }
   } finally {
     Math.random = original;
   }
@@ -454,4 +455,37 @@ test("the last player out resets it even when it was fighting nobody; a drained 
   assert.equal(npc.getCurrentLevel(core.Skill.MAGIC), 300, "its level is back");
   assert.equal(npc.getDefenceBonus(MAGIC_DEFENCE_BONUS), before - 100, "the drained bonus is not a level, so it stays");
   cave.leave(npc, false);
+});
+
+test("Demonic Pacts: walking into the cave gives a private one with its own rabbit; others share", (t) => {
+  const spawned = [];
+  const real = api.spawnNpc;
+  api.spawnNpc = ({ x, y, z }) => {
+    const npc = core.NPC.create(RABBIT, at([x, y, z]));
+    spawned.push(npc);
+    return npc;
+  };
+  const league = (event) => { event.instanced = event.player.getUsername() === "pact"; };
+  (hooks["prif-rabbit:instanced"] ??= []).push(league);
+  t.after(() => { api.spawnNpc = real; delete hooks["prif-rabbit:instanced"]; });
+
+  const normal = player("normal", 31);
+  cave.enter(normal);
+  normal.setArea(cave);
+  cave.process(normal);
+  assert.equal(spawned.length, 0);
+  assert.ok(!normal.getPrivateArea());
+
+  const pact = player("pact", 32);
+  cave.enter(pact);
+  pact.setArea(cave);
+  cave.process(pact);
+  const own = pact.getPrivateArea();
+  assert.ok(own && own !== cave);
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].getPrivateArea(), own);
+  assert.deepEqual([spawned[0].getLocation().getX(), spawned[0].getLocation().getY()], SPAWN);
+  assert.ok(!cave.hasMember(pact), "left the shared cave");
+  cave.process(pact);
+  assert.equal(spawned.length, 1, "once");
 });

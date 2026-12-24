@@ -228,8 +228,58 @@ test("Fairy's Flight (both leagues): live's chat, then the real fairy ring dials
     assert.match(who.relic.messages.at(-1), /haven't unlocked/);
     custom["league:area-at"] = custom["league:area-at"].filter((handler) => handler !== area);
     custom["league:areas"] = custom["league:areas"].filter((handler) => handler !== unlocked);
+
+    // DIQ, the ring in the player's own house: from the house's portal on inside, as a house teleport.
+    undo.push(spy("construction:fairy-ring-travel"));
+    asked.length = 0;
+    for (const [label, house] of [["AJR", false], ["DIQ", true]]) {
+      who.relic.setAttribute("league:last-destination:fairy-mushroom", { label, x: 2544, y: 3096, z: 0 });
+      click("Fairy mushroom", "Last-destination", who.relic);
+      for (let i = 0; i < 10; i++) core.TaskManager.process();
+      assert.deepEqual(at({ location: who.relic.getLocation() }), [2544, 3096, 0]);
+      assert.equal(asked.some(([name]) => name === "construction:fairy-ring-travel"), house, label);
+      who.relic.setLocation(new Location(3222, 3218, 0));
+      who.relic.setNeedsPlacement(false);
+    }
   } finally {
     for (const restore of undo) restore();
+  }
+});
+
+test("Fairy's Flight: Last-destination after a ring lands on the ring's centre, though the movement queue counts it solid", () => {
+  const list = [];
+  custom["fairy-rings:destinations"].forEach((handler) => handler({ list }));
+  const ring = list.find(({ code }) => code === "AIQ").location;
+  const tile = [ring.getX(), ring.getY(), ring.getZ()];
+  // The ring's centre is solid to the movement queue in game; the test's map has no collision loaded.
+  const realBlocked = core.RegionManager.blocked;
+  core.RegionManager.blocked = (location, ...rest) => location.equals(ring) || realBlocked.call(core.RegionManager, location, ...rest);
+  const asked = [];
+  const saved = custom["fairy-rings:configure"];
+  custom["fairy-rings:configure"] = [(request) => asked.push(request)];
+  const lastDestination = (who) => {
+    who.relic.setLocation(new Location(3222, 3218, 0));
+    who.relic.setNeedsPlacement(false);
+    click("Fairy mushroom", "Last-destination", who.relic);
+    for (let i = 0; i < 10; i++) core.TaskManager.process();
+    return at({ location: who.relic.getLocation() });
+  };
+  try {
+    const who = cases(FAIRYS_FLIGHT_TR, 4);
+    click("Fairy mushroom", "Fairy-Ring", who.relic);
+    // What the dials' Confirm hands the relic for AIQ (FairyRings confirmDial).
+    asked[0].relic.chosen({ code: "AIQ", destination: ring });
+    const last = who.relic.getAttribute("league:last-destination:fairy-mushroom");
+    assert.deepEqual([last.x, last.y, last.z, last.exact], [...tile, true]);
+    assert.deepEqual(lastDestination(who), tile, "on the ring, not south-west of it");
+    assert.equal(who.relic.getAttribute("league:last-destination:fairy-mushroom").exact, true, "still exact after the trip");
+    assert.deepEqual(lastDestination(who), tile, "and again on the next trip");
+    // Any other destination on a solid tile still lands beside it.
+    who.relic.setAttribute("league:last-destination:fairy-mushroom", { label: "x", x: tile[0], y: tile[1], z: tile[2] });
+    assert.deepEqual(lastDestination(who), [tile[0] - 1, tile[1] - 1, tile[2]], "the first open tile landing finds: south-west");
+  } finally {
+    core.RegionManager.blocked = realBlocked;
+    custom["fairy-rings:configure"] = saved;
   }
 });
 
@@ -360,6 +410,9 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   choose("Falo the Bard");
   assert.deepEqual(at(teleports.at(-1)), [2689, 3550, 0]);
 
+  click("Clue compass", "Current-step", who.relic);
+  assert.equal(who.relic.messages.at(-1), "<col=ff0000>Read a Clue Scroll to allow the compass to find its location.", "no clue read yet (rsprox 126 tick 53)");
+
   // A clue read, through the trail's own state; the compass goes where it leads.
   who.relic.getInventory().add(new Item(I.CLUE_SCROLL_EASY_, 1), false);
   const slot = who.relic.getInventory().getSlotForItemId(I.CLUE_SCROLL_EASY_);
@@ -373,6 +426,17 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   who.relic.setAttribute("treasure-trails:last-read", { tier: trail.tier.name, token: trail.state.token });
   click("Clue compass", "Current-step", who.relic);
   assert.deepEqual(at(teleports.at(-1)), [trail.step.location.x, trail.step.location.y, trail.step.location.z ?? 0]);
+
+  // A step the compass cannot lead to (a kill step, a hot-cold one) answers with the recorded line (rsprox 1768 tick 611).
+  const unreachable = (request) => { Object.assign(request, { location: { x: 3200, y: 3200, z: 0 }, target: "kill" }); };
+  custom["treasure-trails:current-step"] = (custom["treasure-trails:current-step"] ?? []).concat(unreachable);
+  const before = teleports.length;
+  click("Clue compass", "Current-step", who.relic);
+  custom["treasure-trails:current-step"] = custom["treasure-trails:current-step"].filter((handler) => handler !== unreachable);
+  const box = who.relic.getDialogueManager().getCurrent();
+  assert.equal(box?.getItemId?.(), I.CLUE_COMPASS, "an item box with the compass (rsprox 1768 tick 611)");
+  assert.equal(box.getText(), "The Clue Compass doesn't respond to that clue step.");
+  assert.equal(teleports.length, before, "no teleport");
 
   const falo = (player, itemId) => {
     const request = { player, kind: "falo", itemId, waived: false };
@@ -412,10 +476,10 @@ test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer a
   assert.equal(relic.getHitpoints(), 10, "the Hitpoints kept");
   assert.equal(relic.getSpecialPercentage(), 60);
   click("Crystal of Echoes", "Check-memories", relic);
-  assert.match(relic.messages.at(-1), /3222, 3218/);
+  assert.match(relic.messages.at(-1), /^You have a memory of teleporting from .+ stored in your Crystal of echoes\.$/);
   relic.getPrivateArea = () => ({});
   click("Crystal of Echoes", "Save-memory", relic);
-  assert.match(relic.messages.at(-1), /can't remember/);
+  assert.equal(relic.messages.at(-1), "You are unable to store this location.");
   for (const player of others(who)) {
     click("Crystal of Echoes", "Save-memory", player);
     assert.equal(player.getAttribute(require("../plugins/modes/leaguerelics/TotalRecall.LeagueRelics").MEMORY_ATTRIBUTE), undefined, player.getUsername());
@@ -444,9 +508,9 @@ test("Grimoire (Demonic Pacts): choosing it re-sends the prayer book's unlock fl
     for (const handler of custom["league:relic-unlocked"]) handler({ player: pacts, relic: "grimoire" });
     for (const handler of custom["league:relic-unlocked"]) handler({ player: pacts, relic: "abundance" });
     for (const handler of custom["league:relic-unlocked"]) handler({ player: echoes, relic: "grimoire" });
-    assert.deepEqual(synced, ["pacts"], "only Demonic Pacts' Grimoire hands out the prayers");
+    assert.deepEqual(synced, ["pacts", "echoes"], "Demonic Pacts' and Raging Echoes' Grimoire hand out the prayers (#8035)");
     for (const handler of custom["league:relics-reset"]) handler({ player: pacts });
-    assert.deepEqual(synced, ["pacts", "pacts"], "a relic reset takes them back");
+    assert.deepEqual(synced, ["pacts", "echoes", "pacts"], "a relic reset takes them back");
   } finally {
     custom["prayer:sync-unlocks"] = custom["prayer:sync-unlocks"].filter((handler) => handler !== record);
   }

@@ -6,7 +6,9 @@
  *   facemask...) lands its hit, at its unprotected max, and drains stats. Wall beasts only
  *   grab the unprotected (WallBeast.Slayer.js).
  * - Kurask and turoth only take damage from leaf-bladed weapons, broad ammunition and Magic Dart.
- * - A thrall deals them, and a Vyrewatch Sentinel, no damage ("magic:thrall-attack").
+ * - A harpie bug swarm is only harmed with a lit bug lantern worn, a warped creature with the crystal
+ *   chime in the inventory.
+ * - A thrall deals those its owner lacks the item for, and a Vyrewatch Sentinel, no damage ("magic:thrall-attack").
  * Content may give a Slayer helmet's protection without one ("slayer:helmet", a league relic).
  */
 const GEAR = require("../data/slayer-gear.json");
@@ -36,9 +38,7 @@ function npcName(npc) {
 }
 
 function equippedNames(player) {
-  return (player.getEquipment?.()?.getItems?.() ?? [])
-    .filter((item) => item && item.getId() > 0)
-    .map((item) => String(core.ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
+  return itemNames(player.getEquipment?.());
 }
 
 /** Every recolour of the Slayer helmet, imbued or not, has the plain helmet's protection (Wiki: Slayer helmet). */
@@ -162,24 +162,33 @@ function hurtsImmune(player, hit) {
 
 /** The item a monster needs worn to be harmed (GEAR.needsWorn), by its name. */
 const needsWornByName = new Map((GEAR.needsWorn ?? []).flatMap((rule) => rule.names.map((name) => [name, rule])));
+/** The item a monster needs in the attacker's inventory to be harmed (GEAR.needsCarried), by its name. */
+const needsCarriedByName = new Map((GEAR.needsCarried ?? []).flatMap((rule) => rule.names.map((name) => [name, rule])));
+
+function itemNames(container) {
+  return (container?.getItems?.() ?? [])
+    .filter((item) => item && item.getId() > 0)
+    .map((item) => String(core.ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
+}
+
+/** Whether the player has the item this monster can't be harmed without; true for one that needs none. */
+function hasNeeded(player, name) {
+  const worn = needsWornByName.get(name)?.worn;
+  if (worn && !equippedNames(player).some((item) => worn.includes(item))) return false;
+  const carried = needsCarriedByName.get(name)?.carried;
+  return !carried || itemNames(player.getInventory?.()).some((item) => carried.includes(item));
+}
 
 /**
  * Zeroes a player's hit on a monster it can't harm. Run when the hit is queued (`dealtDamage`), before its combat XP
  * is paid on the damage it deals (Wiki: Combat), and again on landing for hits that skip the queue.
  */
 function npcHit({ npc, hit }) {
-  const needs = needsWornByName.get(npcName(npc));
-  if (needs) {
-    const attacker = hit?.getAttacker?.();
-    if (attacker?.isPlayer?.() && !equippedNames(attacker.getAsPlayer?.() ?? attacker).some((name) => needs.worn.includes(name))) {
-      hit.setTotalDamage(0);
-    }
-    return;
-  }
-  if (!immuneNames.has(npcName(npc))) return;
   const attacker = hit?.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
-  if (!hurtsImmune(attacker.getAsPlayer?.() ?? attacker, hit)) hit.setTotalDamage(0);
+  const player = attacker.getAsPlayer?.() ?? attacker;
+  const name = npcName(npc);
+  if (!hasNeeded(player, name) || (immuneNames.has(name) && !hurtsImmune(player, hit))) hit.setTotalDamage(0);
 }
 
 /** A player's hit as it is queued: a harpie bug swarm or kurask it can't harm takes 0, so it pays no combat XP. */
@@ -187,10 +196,14 @@ function dealtDamage({ target, hit }) {
   if (target?.isNpc?.()) npcHit({ npc: target, hit });
 }
 
-/** `magic:thrall-attack`: no damage to a monster thralls can't hurt (Wiki, Thrall; Vyrewatch Sentinel; Vyrewatch). */
+/**
+ * `magic:thrall-attack`: no damage to a monster thralls can't hurt (Wiki, Thrall; Vyrewatch Sentinel; Vyrewatch), nor to
+ * one only harmed with an item its owner lacks (Wiki, Crystal chime: "immune to all attacks").
+ */
 function thrallAttack(event) {
   const target = event?.target;
-  if (thrallImmuneNames.has(npcName(target)) || thrallImmuneIds.has(target?.getId?.())) event.cancelled = true;
+  const name = npcName(target);
+  if (thrallImmuneNames.has(name) || thrallImmuneIds.has(target?.getId?.()) || !hasNeeded(event.player, name)) event.cancelled = true;
 }
 
 function attach(api) {

@@ -181,9 +181,7 @@ class XarpusRoom extends Raid.Room {
     const npc = this.xarpus;
     if (!npc) return;
     const hitpoints = Shared.byMode(this.raid, HITPOINTS) * Shared.MODES[this.raid.mode].hitpoints(this.size);
-    this.hitpointCap = Math.floor(hitpoints / START_SHARE);
-    npc.setMaxHitpoints(Math.floor(hitpoints));
-    npc.setHitpoints(Math.floor(hitpoints));
+    this.hitpointCap = Math.floor(this.raid.toughen(npc, Math.floor(hitpoints)) / START_SHARE);
   }
 
   onStart() {
@@ -314,7 +312,7 @@ class XarpusRoom extends Raid.Room {
   absorb(amount) {
     const npc = this.xarpus;
     if (!npc || npc.getHitpoints() <= 0) return;
-    const hitpoints = Math.min(this.hitpointCap, npc.getHitpoints() + amount);
+    const hitpoints = Math.min(this.hitpointCap, npc.getHitpoints() + Math.floor(amount * this.raid.difficulty.hitpoints));
     npc.setMaxHitpoints(hitpoints);
     npc.setHitpoints(hitpoints);
     npc.showHitsplat?.(amount, { mine: HEAL_SPLAT, others: HEAL_SPLAT });

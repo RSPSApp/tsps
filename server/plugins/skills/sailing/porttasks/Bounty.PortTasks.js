@@ -206,7 +206,7 @@ function handIn(player, bounty) {
   return true;
 }
 
-/** The coins: in the inventory, or the bank when it has no room for them. */
+/** The coins: in the inventory, else the bank, else (ours) at their feet. */
 function payCoins(player, amount) {
   const { Item, Bank } = common.core();
   const inventory = player.getInventory();
@@ -214,7 +214,12 @@ function payCoins(player, amount) {
     inventory.add(new Item(COINS, amount), true);
     return;
   }
-  player.getBank(Bank.getTabForItem(player, COINS)).add(new Item(COINS, amount), true);
+  const bank = player.getBank(Bank.getTabForItem(player, COINS));
+  if (!Bank.takesDeliveries(player) || bank.getAddableAmount(new Item(COINS, amount)) < amount) {
+    inventory.forceAdd(player, new Item(COINS, amount));
+    return;
+  }
+  bank.add(new Item(COINS, amount), true);
   player.sendMessage("The coins have been sent to your bank.");
 }
 
@@ -246,10 +251,12 @@ function claim(event, random = Math.random) {
     player.getPacketSender().sendVarbit(COUNTER_VARBITS[index], 0);
     player.getSkillManager().addExperiences(Skill.SAILING, bounty.xp);
     if (bounty.xp > 0) payCoins(player, bounty.xp);
-    if (random() < ledger.SHARK_PAINT_CHANCE) ledger.give(player, ledger.SHARK_PAINT);
+    ledger.rollSharkPaint(player, random);
     ledger.countCompletion(player);
     board.replaceOnBoard(player, task);
-    player.sendMessage(`You have finished the ${common.blue(task.name)} port task.`);
+    // rsprox 241/900141 t8249: "... and been given 3465 x Coins as payment."
+    player.sendMessage(bounty.xp > 0 ? ledger.finishedLine(task, COINS, bounty.xp)
+      : `You have finished the ${common.blue(task.name)} port task.`);
     event.handedIn = true;
   });
 }
@@ -268,5 +275,6 @@ module.exports = attach;
 module.exports.bountyOf = bountyOf;
 module.exports.onHarvest = onHarvest;
 module.exports.claim = claim;
+module.exports.payCoins = payCoins;
 module.exports.sendCounters = sendCounters;
 module.exports.COUNTER_VARBITS = COUNTER_VARBITS;

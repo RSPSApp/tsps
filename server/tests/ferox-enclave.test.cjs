@@ -255,8 +255,25 @@ function enclaveWorld(t) {
     return p;
   }
   const on = (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]);
-  return { core, actor, global, on, area: AreaManager.areas.find((area) => area.getName() === 'FeroxEnclaveArea') };
+  const emit = (name, event) => { for (const handler of custom.get(name) ?? []) handler(event); };
+  return { core, actor, global, on, emit, area: AreaManager.areas.find((area) => area.getName() === 'FeroxEnclaveArea') };
 }
+
+test("a drop in the town or its buffer stays the dropper's for a minute; outside it shows to everyone (issue 8552)", (t) => {
+  const { core, actor, emit } = enclaveWorld(t);
+  // The core zone test alone counts the town as Wilderness ground: Ferox is a plugin, not a world.json safe zone.
+  assert.equal(core.Wilderness.isIn(actor(new Location(3123, 3629, 0))), true);
+  const dropShowsAtOnce = (x, y) => {
+    const p = actor(new Location(x, y, 0));
+    const event = { player: p, inWilderness: core.Wilderness.isIn(p) };
+    emit('item:dropping', event);
+    return event.inWilderness;
+  };
+  assert.equal(dropShowsAtOnce(3123, 3629), false, 'inside the town');
+  assert.equal(dropShowsAtOnce(3122, 3629), false, 'the safe buffer by a barrier');
+  assert.equal(dropShowsAtOnce(3109, 3629), true, 'Wilderness ground west of the town');
+  assert.equal(dropShowsAtOnce(3130, 3631), false, 'the middle of the town');
+});
 
 test('Ferox has no global combat/process hooks and does no work for distant players', (t) => {
   const { core, actor, global, area } = enclaveWorld(t);
@@ -329,27 +346,53 @@ test("the Castle Wars portal by The Old Nite is this cache's 30386, with an Ente
   assert.deepEqual(portal.getDefinition().getInteractions().filter(Boolean), ["Enter"]);
 });
 
-test("the Castle Wars portal: warns about no return, then walks you to the lobby a tick later", () => {
-  const p = player({ at: new Location(3146, 3637, 0) });
+// rsprox.com 728aadba6aac4523a418204b50b283c2 ticks 5374-5380. Busy starts with the question, as it did before; live starts it a tick after the warning opens.
+test("the Castle Wars portal: warns about no return, asks, and lands you in the lobby with the answer", (t) => {
+  const { p, busy, choose, tick } = realBusyPlayer(t, new Location(3146, 3637, 0));
+  const sounds = [];
+  p.getPacketSender().sendSoundEffect = (id) => { sounds.push(id); return p.getPacketSender(); };
   Portal.enter({ player: p, object: { id: 30386 } });
-  assert.ok(p.ticks[0].includes(`statement: ${Portal.WARNING}`));
-  p.continueDialogue();
-  assert.equal(prompt.title, "Enter the Castle Wars portal?");
-  assert.deepEqual(prompt.options, ["Yes.", "No."]);
-  prompt.choose("Yes.");
-  assert.ok(p.ticks[0].includes("varbit 12393=1"));
-  p.nextTick();
-  assert.deepEqual(runTicks(p, 1)[1], ["varbit 12393=0", "teleport 2440,3090"]);
+  assert.equal(p.getDialogueManager().getCurrent().getText(),
+    "Teleport to Castle Wars?<br>There is no portal at Castle Wars to return you to the Enclave.");
+  tick();
+  assert.deepEqual(busy, []);
+  p.getDialogueManager().advance();
+  assert.deepEqual(busy, [1], "from the question");
+  const menu = PluginManager.getCoreApi().MultiChatboxPrompt.getPending(p);
+  assert.equal(menu.title, "Teleport to Castle Wars?");
+  assert.deepEqual(menu.options, ["Yes", "No"]);
+  choose("Yes");
+  const at = p.getLocation();
+  assert.ok(Math.abs(at.getX() - Portal.LOBBY.getX()) <= Portal.LOBBY_SPREAD
+    && Math.abs(at.getY() - Portal.LOBBY.getY()) <= Portal.LOBBY_SPREAD && at.getZ() === 0, `landed at ${at}`);
+  assert.deepEqual(sounds, [200]);
+  assert.deepEqual(busy, [1, 0], "busy goes off with the landing");
+  tick();
+  assert.deepEqual(busy, [1, 0]);
 });
 
-test("the Castle Wars portal: 'No.' only clears the busy flag", () => {
-  const p = player({ at: new Location(3146, 3637, 0) });
+test("the Castle Wars portal lands on different open lobby tiles", (t) => {
+  const { p } = realBusyPlayer(t, new Location(3146, 3637, 0));
+  RegionManager.loadMapFiles(2440, 3089);
+  const tiles = new Set();
+  for (let i = 0; i < 60; i++) {
+    p.smartMove(Portal.LOBBY, Portal.LOBBY_SPREAD);
+    const at = p.getLocation();
+    assert.equal(RegionManager.blocked(at, null), false, `${at} is open`);
+    tiles.add(`${at.getX()},${at.getY()}`);
+  }
+  assert.ok(tiles.size > 1);
+});
+
+test("the Castle Wars portal: 'No' leaves you where you were", (t) => {
+  const { p, busy, choose, tick } = realBusyPlayer(t, new Location(3146, 3637, 0));
   Portal.enter({ player: p, object: { id: 30386 } });
-  p.continueDialogue();
-  prompt.choose("No.");
-  assert.ok(p.ticks[0].filter((x) => x === "varbit 12393=1").length === 1, "busy once");
-  assert.ok(p.ticks[0].includes("varbit 12393=0"), "declining clears busy");
-  assert.deepEqual(runTicks(p, 1)[1], [], "nothing else happens");
+  tick();
+  p.getDialogueManager().advance();
+  choose("No");
+  tick();
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3146, 3637]);
+  assert.deepEqual(busy, [1, 0]);
 });
 
 // ------------------------------------------------------------------ the free-for-all arena

@@ -1,5 +1,6 @@
 /**
- * Secrets of the North's Strange Creature (capture 1694 ticks 7956-8260): the Phantom Muspah's
+ * Secrets of the North's Strange Creature (normal-world recording
+ * 226/1694 ticks 7956-8260): the Phantom Muspah's
  * fight (its forms, spikes, clouds, shockwave, prayer shield and corruption) with the creature's
  * own ids and numbers (data `strangeCreature`), played in the quest's private copy of the lair.
  *

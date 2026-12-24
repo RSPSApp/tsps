@@ -115,6 +115,19 @@ test("a slash tells the player, swings, and turns the web two ticks later", () =
   assert.equal(websBeingSlashed.size, 0);
 });
 
+test("a Kruk's Dungeon web becomes its own sliced web and then regrows", () => {
+  const { WEB_4, SLICED_WEB_2 } = core.ObjectIdentifiers;
+  const web = new GameObject(WEB_4, new Location(2513, 9073, 0), 10, 2, null);
+  MapObjects.add(web);
+  const api = fakeApi();
+  const player = fakePlayer({ carried: ["KNIFE"] });
+  withRoll(0.1, () => Wilderness._test.slashWeb(api, { player, object: web, objectId: WEB_4 }));
+  api.tasks[0].execute();
+  assert.deepEqual(api.swaps, [`-${WEB_4}`, `+${SLICED_WEB_2}`]);
+  api.tasks[1].execute();
+  assert.equal(api.swaps.at(-1), `+${WEB_4}`);
+});
+
 test("a slashed web grows back 99 ticks after it was cut, as recording 4155 shows", () => {
   const { slashWeb } = Wilderness._test;
   const api = fakeApi();

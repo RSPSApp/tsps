@@ -10,12 +10,13 @@
  * A PvM death keeps it beyond the usual items (Wiki). A player kill does not: the death's
  * ordinary keep count applies, and the charges stay on the player either way.
  */
+const BankCharges = require("./BankCharges");
+
 const CHARGES_ATTRIBUTE = "ash-sanctifier:charges";
 const INACTIVE_ATTRIBUTE = "ash-sanctifier:inactive";
 
 const CHARGES_PER_RUNE = 10;
 const MAX_CHARGES = 2147483647;
-const CONFIGURE_CHARGES_OP = 9; // bankmain item op, cache param 2257
 const HALF_EXPERIENCE = 0.5;
 const DEMON_ATTRIBUTE = "demon";
 const SKOTIZO = "Skotizo";
@@ -107,55 +108,11 @@ function destroyed({ player, itemId }) {
 
 // ------------------------------------------------------------------ bank
 
-/**
- * Configure-Charges in the bank sets a target; withdrawing the sanctifier tops its charges up to
- * it from the banked death runes, 10 charges each. 0 turns it off.
- */
-const WITHDRAWAL_CHARGES_ATTRIBUTE = "ash-sanctifier:withdrawal-charges";
-const bankInteractions = new WeakMap();
-
-function currentBankInteraction(saved) {
-  return bankInteractions.get(saved.player) === saved && core.Bank.isOpen(saved.player) &&
-    saved.player.getBank(saved.tab).getItems()[saved.slot] === saved.item &&
-    saved.item.getId() === sanctifierId() && saved.item.getAmount() > 0;
-}
-
-function bankItemOp(event) {
-  const { player, item, tab, slot, op } = event;
-  if (op !== CONFIGURE_CHARGES_OP || item?.getId?.() !== sanctifierId()) return;
-  event.handled = true;
-  if (!Number.isInteger(tab) || tab < 0 || tab >= core.Bank.BANK_SEARCH_TAB_INDEX || !Number.isInteger(slot) || slot < 0) return;
-  const saved = { player, item, tab, slot };
-  bankInteractions.set(player, saved);
-  if (!currentBankInteraction(saved)) return;
-  player.setEnteredAmountAction({
-    acceptsZero: true,
-    execute(amount) {
-      if (!currentBankInteraction(saved) || !Number.isInteger(amount) || amount < 0 || amount > MAX_CHARGES) return;
-      player.setAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, amount);
-      bankInteractions.delete(player);
-    },
-  });
-  player.getPacketSender().sendEnterAmountPrompt(`Set withdrawal charges (0 - ${format(MAX_CHARGES)}; 0 disables):`);
-}
-
-function withdrawn({ player, items }) {
-  if (!core.Bank.isOpen(player) || !Array.isArray(items) ||
-      !items.some(item => item?.getId() === sanctifierId() && player.getInventory().getItems().includes(item))) return;
-  const wanted = player.getAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE);
-  if (!Number.isInteger(wanted) || wanted <= charges(player) || wanted > MAX_CHARGES) return;
-  let needed = Math.ceil((wanted - charges(player)) / CHARGES_PER_RUNE);
-  let consumed = 0;
-  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX && needed > 0; tab++) {
-    const bank = player.getBank(tab);
-    const available = Math.min(needed, bank.getAmount(deathRuneId()));
-    if (available <= 0) continue;
-    bank.delete(deathRuneId(), available);
-    needed -= available;
-    consumed += available;
-  }
-  if (consumed > 0) setCharges(player, Math.min(MAX_CHARGES, charges(player) + consumed * CHARGES_PER_RUNE));
-}
+const BANK_CHARGES = {
+  group: 4342, attribute: "ash-sanctifier:withdrawal-charges", max: MAX_CHARGES, step: CHARGES_PER_RUNE,
+  materials: [["DEATH_RUNE", 1]],
+  read: (item, player) => charges(player), write: (item, count, player) => setCharges(player, count),
+};
 
 // ------------------------------------------------------------------ scattering
 
@@ -207,15 +164,20 @@ const PREVIEW_PVP_ATTRIBUTE = "items-kept-on-death:preview-pvp";
 
 /**
  * Wiki: always kept on a PvM death. A player who damaged this death, or a player-kill preview,
- * leaves it to the ordinary keep count.
+ * leaves it to the ordinary keep count. A death to no player (`killer` null) is a PvM one whoever
+ * hit them before (docs/items-kept-on-death.md, "Long after the last fight"), but for one that counts as PvP
+ * (the Revenant Caves). An Ultimate Ironman keeps nothing.
  */
 function keepOnPvmDeath(event) {
   if (event.item?.getId?.() !== sanctifierId()) return;
   const player = event.player;
   if (!player || player.getAttribute(PREVIEW_PVP_ATTRIBUTE) === 1) return;
   const entries = player.__recentDeathDamagerEntries;
-  if (Array.isArray(entries) && entries.length > 0) return;
-  event.keep = true;
+  if (event.killer !== null && Array.isArray(entries) && entries.length > 0) return;
+  if (event.killer === null && core.PlayerDeathTask.costsAsPvp(player, null)) return;
+  const query = { player, mode: null };
+  api.emitCustomEvent("ironman:mode", query);
+  if (query.mode !== "ultimate") event.keep = true;
 }
 
 function handOver(request) {
@@ -235,12 +197,10 @@ module.exports = {
     core = pluginApi.core;
     api.persistAttribute(CHARGES_ATTRIBUTE, 0);
     api.persistAttribute(INACTIVE_ATTRIBUTE, 0);
-    api.persistAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, 0);
     api.onItemAction("Ash sanctifier", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
     api.onItemOnItem("Death rune", "Ash sanctifier", charge);
     api.onCustomEvent("destroy-item:destroyed", destroyed);
-    api.onCustomEvent(core.Bank.ITEM_OP_EVENT, bankItemOp);
-    api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
+    BankCharges.register(api, BANK_CHARGES);
     api.onCustomEvent("npc-drops:generated", scatterDrops);
     api.onShouldKeepItemOnDeath(keepOnPvmDeath);
     api.onNpcDialogueCondition(claimCondition);

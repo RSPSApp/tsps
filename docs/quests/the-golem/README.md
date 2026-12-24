@@ -142,8 +142,8 @@ The Wiki's wording is kept; the capture says:
   the letter is read, the letter read before the start moving nothing, and the key giving no statuette once
   one is in its alcove.
 - Black dye's Empty option does nothing; no recording empties it.
-- The quest-rating interface (983) and the quest-history varbits (last_quest_*, last_started_*,
-  last_completed_*) live sends are not sent by QuestRuntime for any quest.
+- The quest-history varbits (last_quest_*, last_started_*, last_completed_*) live sends are not sent by
+  QuestRuntime for any quest.
 - Picking a black mushroom with one held shows the box and gives none (unchanged; not recorded).
 
 ## Runs

@@ -143,17 +143,22 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     getPrivateArea: () => null,
     isRegistered: () => true,
     isPlayer: () => true,
+    getIndex: () => 1,
+    getHitpoints: () => 10,
+    setPositionToFace() {},
     sendMessage(message) { messages.push(message); },
     performAnimation(animation) { animations.push(animation.getId()); },
     forceChat(text) { overheads.push(text); },
     getMovementQueue: () => movement,
     getDialogueManager: () => player.manager ?? { startDialogues(chain) { dialogues.push(chain); } },
   };
-  const movement = { reset() { return movement; }, setBlockMovement() { return movement; } };
+  const movement = { reset() { return movement; }, setBlockMovement() { return movement; }, didMovePreviousCycle: () => false };
 
   if (realWire) wire = new PacketSender(player);
   if (realTranscript) { player.manager = new DialogueManager(player);player.getDialogueManager = () => player.manager; }
   const custom = new Map();
+  movement.setClickRunOverride = () => {};
+  movement.walkToTile = (at, action) => { player.moveTo(at); action(); };
   const variantHooks = [];
   const conditionHooks = [];
   const objectFns = [];
@@ -169,8 +174,9 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     ObjectManager: {
       deregister(object) { locs.push({ removed: object.getId() }); },
       register(object) { locs.push({ added: object.getId() }); },
+      replaceInPlace(outgoing, incoming) { locs.push({ removed: outgoing.getId() }, { added: incoming.getId() }); },
     },
-    MapObjects: { get: () => null },
+    MapObjects: { get: (id) => ({ getId: () => id }), getType: () => null },
   };
   const api = new Proxy({
     core: coreForPlugin,
@@ -247,10 +253,13 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     api.emitCustomEvent('npc-dialogue:action', event);
     return event;
   };
-  const hook = (name, npcId = N.OBSERVATORY_PROFESSOR) => {
-    const event = { player, npcId, hook: name, definition: { getId: () => npcId } };
-    api.emitCustomEvent('npc-dialogue:hook', event);
-    return event;
+  /** A line of the quest's page is shown and continued: its handlers' `before` and `after` run. */
+  const line = (text, variant, npcId = N.OBSERVATORY_PROFESSOR) => {
+    const request = { player, npcId, text, step: {}, playing: { page: PAGE, variant } };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.before?.();
+    request.after?.();
+    return request;
   };
   const object = (objectId, option) => {
     const loc = new core.Location(2364, 9355, 0);
@@ -284,6 +293,13 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     performAnimation(animation) { sleeper.animations.push(animation.getId()); },
     isVisible: () => sleeper.visible,
     setVisible(value) { sleeper.visible = value; },
+  };
+  /** The professor's reward line is shown: its handler's `before` runs. */
+  const rewardLine = (npcId = N.OBSERVATORY_PROFESSOR) => {
+    const request = { player, npcId, text: "By Saradomin's earlobes! You must be a friend of the gods indeed.",
+      step: {}, playing: { page: PAGE, variant: 'after-viewing-the-telescope' } };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.before?.();
   };
   const ticks = (count) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
   const gate = (objectId = O.KITCHEN_GATE, from = new core.Location(2327, 9394, 0)) => {
@@ -335,11 +351,12 @@ function setup({ realWire = false, realTranscript = false } = {}) {
       PluginManager.emitNpcDialogueCondition = event => { for (const fn of conditionHooks) { const result=fn(event);if(result!=null)return result; }return null; };
       try { callback(); } finally { PluginManager.emitNpcDialogueCondition=previous; }
     },
-    variant, condition, action, hook, object, npc, itemOnItem, ladder, login, give,
+    variant, condition, action, line, object, npc, itemOnItem, ladder, login, give,
     stage: () => quest.getStage(player),
     setStage: (value) => quest.setStage(player, value),
     setFreeSlots: (value) => { freeSlots = value; },
     location: () => location,
+    rewardLine,
   };
 }
 
@@ -352,14 +369,19 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.equal(h.varbits.get(VARP), 0, 'fresh stage 0 is replayed on login');
   assert.equal(h.variant(N.OBSERVATORY_PROFESSOR), 'starting-off');
 
-  h.hook('quest:observatory-quest:start');
+  h.line("Okay, I'll be right back.", 'starting-off');
   assert.equal(h.stage(), 1);
   assert.equal(h.varbits.get(VARP), 1);
   const sign = h.attributes.get(CONSTELLATION);
   assert.ok(SIGN_ORDER.includes(sign), 'the start rolls the star sign');
   assert.equal(h.varbits.get(STAR_SIGN), SIGN_ORDER.indexOf(sign), 'observatory_starsign is sent with the stage (tick 131)');
+  const choice = h.attributes.get(CHEST_CHOICE);
+  assert.ok([0, 1, 2].includes(choice), 'and the start picks the key chest');
+  assert.equal(h.varbits.get(3827), choice);
+  h.attributes.set(CHEST_CHOICE, 0);
 
   h.give(I.PLANK, 3);
+  assert.equal(h.line("Yes, I've got them. Here they are.", 'returning-with-three-planks').pauseTicks, 1);
   h.action('p1dp6a');
   assert.equal(h.stage(), 2);
   assert.equal(h.items.get(I.PLANK), undefined);
@@ -375,10 +397,6 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   h.action('Y5Z4-D');
   assert.equal(h.stage(), 4);
   assert.equal(h.items.get(I.MOLTEN_GLASS), undefined);
-  const choice = h.attributes.get(CHEST_CHOICE);
-  assert.ok([0, 1, 2].includes(choice), 'the glass hand-in picks the key chest');
-  assert.equal(h.varbits.get(3827), choice);
-  h.attributes.set(CHEST_CHOICE, 0);
 
   const opened = h.object(O.CHEST_79, 'Open');
   assert.equal(opened.handled, true, 'a marked chest opens');
@@ -474,6 +492,7 @@ test('registered route: stage 0 through the canonical completion wire and wine c
 
   const telescope = h.object(25591, 'View');
   assert.equal(telescope.handled, true);
+  h.ticks(3);
   assert.equal(h.messages.at(-1), 'You look through the telescope.');
   assert.equal(h.attributes.get(VIEWED), undefined, 'the view opens two ticks later');
   h.ticks(2);
@@ -482,14 +501,15 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.equal(h.variant(N.OBSERVATORY_PROFESSOR), 'after-viewing-the-telescope');
 
   h.attributes.set(CONSTELLATION, 'Aquarius');
-  h.action('RZIxJd');
-  assert.equal(h.stage(), 7, 'the completion action reaches 7');
+  h.rewardLine();
+  assert.equal(h.stage(), 7, 'the reward line reaches 7');
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.varbits.get(VARP), 7, 'completion writes the canonical varp 112 = 7');
   assert.equal(h.items.get(I.UNCUT_SAPPHIRE), 1);
   assert.equal(h.items.get(I.WATER_RUNE), 25);
-  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, a tick later, clears it first (tick 1644).
-  h.ticks(1);
+  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, opened after the last line, clears it first (tick 1644).
+  assert.equal(h.modals.some(([kind, id]) => kind === 'open' && id === 153), false, 'the scroll waits for the last line');
+  h.action('RZIxJd');
   const scroll = h.modals.findIndex(([kind, id]) => kind === 'open' && id === 153);
   assert.ok(scroll > 0, 'the quest scroll opens');
   assert.ok(h.modals.findIndex(([kind, id]) => kind === 'open' && id === 552) < scroll, 'after the telescope');
@@ -498,6 +518,7 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.ok(h.xp.some((entry) => entry.amount === 2250));
 
   const rewards = { sapphire: h.items.get(I.UNCUT_SAPPHIRE), water: h.items.get(I.WATER_RUNE), xp: h.xp.length };
+  h.rewardLine();
   h.action('RZIxJd');
   assert.deepEqual(
     { sapphire: h.items.get(I.UNCUT_SAPPHIRE), water: h.items.get(I.WATER_RUNE), xp: h.xp.length },
@@ -586,8 +607,7 @@ test('the surface stairs warn first; the north stairs return; the south stairs p
   h.ladder(O.STAIRS_129, 2458, 3186);
   assert.equal(h.player.getPacketSender().getVarbit(3859), 2);
   h.button(560, 17);
-  h.ticks(1);
-  assert.deepEqual([h.location().getX(), h.location().getY()], [2442, 3186], 'proceeding takes two ticks');
+  assert.deepEqual([h.location().getX(), h.location().getY()], [2442, 3186], 'proceeding takes a tick');
   h.ticks(1);
   assert.deepEqual([h.location().getX(), h.location().getY(), h.location().getZ()], [2355, 9394, 0]);
   assert.equal(RegionManager.blocked(h.location(), null), false, 'the landing tile is walkable in the cache');
@@ -602,6 +622,7 @@ test('the surface stairs warn first; the north stairs return; the south stairs p
 
   const north = h.ladder(O.STAIRS_127, 2355, 9395);
   assert.equal(north.handled, true);
+  h.ticks(1);
   assert.deepEqual([h.location().getX(), h.location().getY(), h.location().getZ()], [2458, 3185, 0]);
 
   const unrelated = h.ladder(O.STAIRS_127, 2400, 9395);
@@ -615,11 +636,12 @@ test('a one-slot completion keeps both the sapphire and the constellation item',
   h.attributes.set(CONSTELLATION, 'Aquarius');
   h.setFreeSlots(1);
 
-  h.action('RZIxJd');
+  h.rewardLine();
   assert.equal(h.stage(), 7);
-  assert.equal(h.items.get(I.UNCUT_SAPPHIRE), 1);
+  const sapphire = h.items.get(I.UNCUT_SAPPHIRE) ?? h.ground.find((entry) => entry.id === I.UNCUT_SAPPHIRE)?.amount;
+  assert.equal(sapphire, 1, 'what the last slot does not hold is on the floor');
   const water = h.items.get(I.WATER_RUNE) ?? h.ground.find((entry) => entry.id === I.WATER_RUNE)?.amount;
-  assert.equal(water, 25, 'the constellation reward is not silently lost when the sapphire takes the last slot');
+  assert.equal(water, 25, 'the constellation reward is not silently lost in the last slot');
 });
 
 test('a full bag leaves the assistant wine claimable instead of advancing without the jug', () => {
@@ -675,7 +697,7 @@ test('earned gate, mould and telescope helper bits survive reconnect and preserv
   assert.equal(h.items.get(I.LENS_MOULD), 1, 'lost mould can be recovered');
   h.setFreeSlots(1); h.give(I.OBSERVATORY_LENS); h.setStage(5); h.action('vj7Nry', N.OBSERVATORY_PROFESSOR, 'message');
   assert.equal(p.getPacketSender().getVarbit(3837), 0, 'actual hand-in consumes mould');
-  h.object(O.TELESCOPE_8, 'View'); h.ticks(2);
+  h.object(O.TELESCOPE_8, 'View'); h.ticks(5);
   assert.equal(p.getPacketSender().getVarbit(3836), 1);
   h.reconnect();
   assert.equal(p.getPacketSender().getVarbit(3836), 1);
@@ -729,7 +751,7 @@ test('cache professor transforms still follow stage112 while helper bits remain 
   assert.equal(CacheDefinitions.resolveNpc(6403, s), undefined);
   assert.equal(CacheDefinitions.resolveNpc(6404, s).id, N.OBSERVATORY_PROFESSOR);
   assert.equal(s.getVarbit(3836), 0);
-  h.object(O.TELESCOPE_8, 'View'); h.ticks(2);
+  h.object(O.TELESCOPE_8, 'View'); h.ticks(5);
   assert.equal(s.getVarbit(3836), 1);
   assert.equal(CacheDefinitions.resolveNpc(6404, s).id, N.OBSERVATORY_PROFESSOR);
 });

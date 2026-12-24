@@ -418,3 +418,28 @@ test("Eternal Jeweller (Trailblazer League 2020, Wiki): a stored scroll is read 
   assert.ok(Math.abs(at.getX() - 2195) <= 3 && Math.abs(at.getY() - 3057) <= 3, `landed at ${at.getX()},${at.getY()}`);
   assert.equal(Book._test.countOf(f.p, "zulandra"), 86);
 });
+
+test("a Trailblazer (2020) Eternal Jeweller reads a stored scroll without spending it; without the relic it spends one", (t) => {
+  const data = require("../plugins/modes/data/league-relics.json");
+  const Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
+  const read = (owner) => {
+    const f = actor(t);
+    if (owner) {
+      f.p.setProfile("league");
+      f.p.setAttribute("league:type", 2);
+      PM.emitCustomEvent("league:award-task", { player: f.p, id: "book", points: 1_000_000, name: "book" });
+      data.leagues["2"].tiers.forEach((tier, ti) => tier.relics.forEach((relic, si) => {
+        if (relic.key === "eternal-jeweller") assert.equal(Unlock.unlock(f.p, ti, si + 1, { bankOpen: true }), true);
+      }));
+    }
+    give(f, BOOK);
+    // Lumber Yard (entry 11): in Misthalin, which a 2020 league character starts with (Zul-andra is locked).
+    stock(f, { lumberyard: 86 }, 11);
+    assert.equal(op(f, "Teleport"), true);
+    ticks(6);
+    assert.ok(f.p.getLocation().getDistance(new core.Location(GE[0], GE[1], 0)) > 50, `the teleport happened: ${f.p.getLocation().getX()},${f.p.getLocation().getY()}`);
+    return Book._test.countOf(f.p, "lumberyard");
+  };
+  assert.equal(read(true), 86);
+  assert.equal(read(false), 85);
+});

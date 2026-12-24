@@ -1,10 +1,12 @@
 # Weapon switching in combat
 
 A Wield or Wear from the inventory ends the player's attack: the fight stops there, only a
-shot already in flight still lands, and the player clicks the target again to fight on.
+shot already in flight still lands. A new Attack click can restart the fight.
 Taking gear off never ends it — on any screen, whether the removal succeeds or is refused
 for lack of space — and neither does a monster taking gear off. Auto-retaliate can still
-swing back when a hit lands afterwards.
+swing back when a hit lands afterwards. The granite maul has a separate rule. Pressing
+Quick Smash within five ticks of attacking can hit the same opponent if they are still
+in melee reach, even after switching weapons. [OSRS Wiki, Granite maul mechanics](https://oldschool.runescape.wiki/w/Granite_maul#Mechanics)
 
 ## Live behaviour
 
@@ -14,7 +16,8 @@ swing back when a hit lands afterwards.
   player who only blocks (auto-retaliate off, no new click). The same shape against a
   Canifis citizen: no player swing after the Wield, in-flight arrow only.
 - The public capture that #4112 was built from (rsprox.net archive, revision 231,
-  recording 00365) holds the same drop twice. At tick 8188 the player Wields a dagger into
+  [recording 00365](https://rsprox.net/download/365)) starts with auto-retaliate off
+  (varp 172 = 1) and holds the same drop twice. At tick 8188 the player Wields a dagger into
   a fight with a ghoul: that tick clears the target facing (`face_pathingentity
   entity=null`), no swing follows, and they click the ghoul again at 8190, which re-sends
   facing and stabs; the stabs after that click (8190, 8194, 8198) send facing once and
@@ -29,6 +32,10 @@ swing back when a hit lands afterwards.
   followed by a swing without a click — 179 were clicked again before the next swing and
   162 produced no swing at all — while a Remove is regularly followed by more swings with
   no click.
+- With auto-retaliate on (varp 172 = 0), a player fighting an NPC equips a dragon
+  defender at tick 14496. Facing clears that tick and returns to the same NPC on its
+  hit at 14499, without another Attack click. This was PvM on a Grid Master world.
+  [RSProx recording 3276](https://rsprox.net/download/3276)
 - A refusal is not the rule by itself, and which side refused decides it (live checks,
   rev 243, four cases in one recording): a Wield or Wear refused for a missing level ends
   the attack, so the player clicks the target again to fight on, while a Remove refused

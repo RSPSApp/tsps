@@ -140,7 +140,7 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
     emitCustomEvent: () => {},
     emitFiremakingBlocked: () => false,
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onItemOnItem: (handler) => { hooks.itemOnItem = handler; },
+    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; poisoned dynamite has its own
     onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem = handler; },
     onGroundItemClick: (ids, clickType, handler) => { hooks.groundItemClick = { ids, clickType, handler }; },
     onItemOnObject: (item, _object, handler) => { hooks.itemOnObject = handler ?? item; },
@@ -256,7 +256,7 @@ async function campfireHarness(t) {
     onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
     onPlayerDisconnect: h => hooks.disconnect = h, onItemOnGroundItem() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
-    onItemOnItem: h => hooks.combine = h,
+    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; poisoned dynamite has its own
     onItemOnObject: (item, _object, h) => hooks.use = h ?? item,
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     log() {},
@@ -430,7 +430,7 @@ test("tending rejects unrelated Cook fires and low levels without consuming logs
   h.useLog(fire, h.I.OAK_LOGS);
   h.tick(9);
   assert.equal(h.inventory.get(h.I.OAK_LOGS), 1);
-  assert.ok(h.messages.includes('You need a Firemaking level of at least 15 to light those logs.'));
+  assert.ok(h.messages.includes('You need a Firemaking level of 15 to burn Oak logs.'));
 });
 
 test("a hit stops the lighting animation a tick before the fire catches (rsprox captures, recording 1035)", async t => {
@@ -509,12 +509,25 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   const use = () => h.hooks.combine({ player: h.player, usedItemId: h.I.MAGIC_SHORTBOW, usedWithItemId: h.I.MAPLE_LOGS });
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 2, "ordinary maple level is insufficient with a bow");
-  assert.match(h.messages.at(-1), /at least 65/);
+  assert.match(h.messages.at(-1), /Firemaking level of 65 to burn/);
   level = 65;
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 1);
   h.tick(4);
   assert.equal(h.xp(), 135);
+});
+
+test("a shortbow lights logs with its own animation (6714), a tinderbox with 733 (rsprox 243/970002, 970004)", async t => {
+  const h = await campfireHarness(t);
+  h.inventory.set(h.I.OAK_LOGS, 2);
+  h.inventory.set(h.I.SHORTBOW, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.SHORTBOW, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 6714);
+  h.tick(4);
+  h.animations.length = 0;
+  h.inventory.set(h.I.TINDERBOX, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.TINDERBOX, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 733);
 });
 
 test("dropping the bow or losing the boosted bow level cancels a pending fire", async t => {
@@ -705,7 +718,7 @@ test("native manual walk cancels lighting before the roll while automatic succes
   const I = core.ItemIdentifiers;
   const fireId = core.ObjectIdentifiers.FIRE_23;
   let index = 1840;
-  for (const mode of ["normal-auto-step", "manual-before-roll"]) await t.test(mode, async t => {
+  for (const mode of ["normal-auto-step", "manual-before-roll", "running-at-click"]) await t.test(mode, async t => {
     const channel = {
       kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
       close() {}, onData() {}, onError() {}, onClose() {},
@@ -775,6 +788,15 @@ test("native manual walk cancels lighting before the roll while automatic succes
     };
     assert.equal(fires().length, 0);
     assert.equal(total(I.LOGS), 1);
+    if (mode === "running-at-click") {
+      // Live stops the run where the player stands and lights the log there (rsprox local
+      // 1001424, 1001439, 1001443). The run starts east of the fire tile and is still queued.
+      p.setLocation(new core.Location(anchor.getX() - 2, anchor.getY(), 0));
+      await c.dispatch([{ type: "move", worldX: anchor.getX() + 6, worldY: anchor.getY(), modifierFlags: 0, run: true }]);
+      turn();
+      assert.ok(p.getLocation().equals(anchor), "ran onto the fire tile: " + JSON.stringify(snapshot("running")));
+      assert.ok(p.getMovementQueue().size() > 0, "the run is still queued at the click");
+    }
     await c.dispatch([{
       type: "inventory_use_on", itemId: I.TINDERBOX, slot: p.getInventory().getSlotForItemId(I.TINDERBOX),
       target: { kind: "inventory", id: I.LOGS, slot: p.getInventory().getSlotForItemId(I.LOGS) },
@@ -994,8 +1016,10 @@ test("Otto teaches bow firemaking and remembers an owned oak exercise through sa
     assert.ok(clickType > 0, "the active Otto definition offers Talk-to");
     await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType }]);
     for (let n=0; n<4; n++) turn(f);
-    const shown = await menu(f);
+    let shown = await menu(f);
     assert.ok(shown instanceof core.OptionDialogue, "registered Otto Talk-to reaches its actual native menu");
+    // A new player hears Otto's first-time introduction first (rsprox 243/920851).
+    if (shown.getOptions().includes("You think so?")) { await choose(f, shown, "You think so?"); shown = await menu(f); }
     return shown;
   }
   async function learn(f) {

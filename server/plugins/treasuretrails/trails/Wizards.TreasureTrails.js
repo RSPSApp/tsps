@@ -1,13 +1,14 @@
 "use strict";
 
 /**
- * Treasure Trails fights: the wizards' and double agents' shouts and the Zamorak wizard's spell
+ * Treasure Trails fights: the wizards', guards' and double agents' shouts and the Zamorak wizard's spell
  * (Wiki "Zamorak wizard", "Saradomin wizard", "Double agent").
  *
  * As recorded:
  * - Each calls out its line the tick it appears: "Die, human!" (trail_hard, rsprox_transcripts/236/03930.txt
- *   tick 180 and 233/00452.txt), "For Saradomin!" (trail_hard2, 227/00091.txt) and "I expect you to die!"
- *   (double agents, 227/00127.txt). The Wiki gives the same three lines.
+ *   tick 180 and 233/00452.txt), "For Saradomin!" (trail_hard2, 227/00091.txt), "I expect you to die!"
+ *   (double agents, 227/00127.txt), "No warning! Be gone!" (Armadylean guard, rsprox 1043 tick 5472) and
+ *   "Gggggrrrrrrrrr!!!" (Bandosian guard, rsprox 3027 tick 1044). The Wiki gives the same five lines.
  * - The Zamorak wizard casts Flames of Zamorak (Wiki) every 4 ticks with sequence 811 (236/03930.txt
  *   ticks 180-257): a hit shows zamorak_flame (78, delay 64) on the player at the cast and the damage a
  *   tick later; a miss shows the splash (85, height 124, delay 56). Its first hit lowered Magic by
@@ -17,6 +18,8 @@
  *   Strike (sequence 811, seen in capture 227/00091.txt beside the dagger's 376). Within melee distance it
  *   counters an overhead prayer: Magic against Protect from Melee, melee against Protect from Magic. Further
  *   away it only has Magic.
+ * - The Armadylean guard flies (Wiki "Armadylean guard"): melee is refused with TOO_HIGH_MESSAGE, except with
+ *   a halberd or a salamander.
  */
 const SHOUTS = Object.freeze({
   ZAMORAK_WIZARD: "Die, human!",
@@ -24,9 +27,13 @@ const SHOUTS = Object.freeze({
   DOUBLE_AGENT: "I expect you to die!",
   DOUBLE_AGENT_2: "I expect you to die!",
   DOUBLE_AGENT_3: "I expect you to die!",
+  ARMADYLEAN_GUARD: "No warning! Be gone!",
+  BANDOSIAN_GUARD: "Gggggrrrrrrrrr!!!",
 });
 const FLAMES = Object.freeze({ anim: 811, graphic: 78, graphicDelay: 64, splashDelay: 56 });
 const FLAMES_MESSAGE = "You feel your magical powers weaken.";
+/** Recorded at the guard, just after its shout (rsprox 1134, revision 237, ticks 10059-10069 and 10358). */
+const TOO_HIGH_MESSAGE = "It's flying too high to hit using melee.";
 const ATTACK_SPEED = 4;
 const ATTACK_DISTANCE = 10;
 const CLOSE_IN_FLAG = "combat:close-in";
@@ -107,6 +114,26 @@ function methodClass() {
   return FlamesMethod;
 }
 
+/** Whether the player's weapon is a halberd or a salamander (a swamp lizard is one too). */
+function reachesFlyers(player) {
+  const weapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  if (!(weapon?.getId() > 0)) return false;
+  const type = core.ItemDefinition.forId(weapon.getId()).getWeaponInterface();
+  return type === core.WeaponInterfaces.HALBERD || type === core.WeaponInterfaces.SALAMANDER;
+}
+
+/**
+ * onCanAttack: of melee weapons only a halberd reaches the Armadylean guard (Wiki, its change of 23 July 2025). The
+ * page names salamanders beside it, and Armadyl's followers in the God Wars Dungeon take both too (Combat.GodWars.js).
+ */
+function flyingTooHigh(event) {
+  const { attacker, target, method } = event;
+  if (!attacker?.isPlayer?.() || !target?.isNpc?.() || target.getId() !== core.NpcIdentifiers.ARMADYLEAN_GUARD) return;
+  if (method?.type?.() !== core.CombatType.MELEE || reachesFlyers(attacker.getAsPlayer())) return;
+  event.allow = false;
+  event.message = TOO_HIGH_MESSAGE;
+}
+
 function saradominMethodClass() {
   if (SaradominMethod) return SaradominMethod;
   const { CombatMethod, CombatType, CombatFactory, CombatSpells, MagicCombatMethod, PrayerHandler } = core;
@@ -177,6 +204,7 @@ function attach(api) {
   // Optional so trail tests that stub the plugin API without combat still load.
   api.registerNpcCombatMethodProvider?.([core.NpcIdentifiers.ZAMORAK_WIZARD], methodClass(), { singleton: false });
   api.registerNpcCombatMethodProvider?.([core.NpcIdentifiers.SARADOMIN_WIZARD], saradominMethodClass(), { singleton: false });
+  api.onCanAttack?.(flyingTooHigh);
 }
 
 module.exports = { attach, shout, closeIn, CLOSE_IN_FLAG, shoutFor, drainMagic, methodClass, saradominMethodClass, chooseStyle, SHOUTS, FLAMES, FLAMES_MESSAGE };

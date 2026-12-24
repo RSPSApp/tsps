@@ -1,3 +1,4 @@
+import { storedProfilePrefix } from "@runelite/client/config/ConfigProfiles";
 import { isWebGPUSupported } from "../common/utils/DeviceUtil";
 import { WebGLOsrsRenderer } from "../render/WebGLOsrsRenderer";
 import { WebGPURenderer } from "../render/webgpu/WebGPURenderer";
@@ -59,7 +60,7 @@ export function getRequestedRendererType(): OsrsRendererType | undefined {
 /** The GPU plugin's Renderer setting (read before plugins exist, hence from storage). */
 function storedRendererType(): OsrsRendererType | undefined {
     try {
-        const stored = localStorage.getItem("rl.config.gpu.renderer");
+        const stored = localStorage.getItem(storedProfilePrefix(localStorage) + "gpu.renderer");
         return stored === "WebGL" ? WEBGL : stored === "WebGPU" ? WEBGPU : undefined;
     } catch {
         return undefined;

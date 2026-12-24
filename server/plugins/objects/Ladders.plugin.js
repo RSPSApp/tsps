@@ -80,10 +80,11 @@ function interactObjectName(event) {
  * Staircases are walked, not climbed: live sends no animation for any of them, only the
  * teleport, on the tick a ladder would start its climb animation (rsprox captures: Varrock,
  * Falador, Civitas, Keldagrim, Paterdomus and Dark Wizards' Tower staircases, e.g. local
- * 1001607, 1001580, 1002048, 1002089). Ladders, trapdoors and ropes keep the climb.
+ * 1001607, 1001580, 1002048, 1002089). Steps are walked too (rsprox 3013, 3250 and 331, and 75
+ * from a Leagues V world). Ladders, trapdoors and ropes keep the climb.
  */
 function isStaircase(name) {
-  return typeof name === "string" && /stair/i.test(name);
+  return typeof name === "string" && /stair|^steps$/i.test(name);
 }
 
 /** The climb animation for this op: none when the caller says so or the object is a staircase. */
@@ -97,9 +98,11 @@ function climbAnimation(event, animation) {
  * Moves the player a cycle after the op (after `animation`, when there is one), with the loc's
  * `message` on the same tick when it has one and the caller's captured `sound` after the move
  * (`soundDelay` in client cycles). `onArrival`, when given, runs right after the move; a refused
- * or cancelled climb never calls it.
+ * or cancelled climb never calls it. `onStart` runs as the animation starts, for a loc whose message
+ * live sends then; a climb without an animation never calls it. `arriveDelay: false` is for a loc
+ * without live's arrive delay (Port Piscarilius' manhole): a player who walked up starts a cycle sooner.
  */
-function climb({ player, destination, onArrival, message, sound, soundDelay }, animation) {
+function climb({ player, destination, onArrival, onStart, arriveDelay, message, sound, soundDelay }, animation) {
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return false;
   const start = player.getLocation().clone();
@@ -110,10 +113,11 @@ function climb({ player, destination, onArrival, message, sound, soundDelay }, a
   TaskManager.submit(new (class extends Task {
     // An op that moves the player waits a cycle after arriving; the climb itself
     // changes plane one cycle after starting the animation, before it finishes.
-    constructor() { super(1, player, !movement.didMovePreviousCycle()); }
+    constructor() { super(1, player, arriveDelay === false || !movement.didMovePreviousCycle()); }
     execute() {
       if (player.getLocation().equals(start) && player.getHitpoints() > 0 && player.getPrivateArea() === privateArea) {
         if (animation && !animated) {
+          onStart?.();
           player.performAnimation(animation);
           animated = true;
           return;
@@ -140,8 +144,10 @@ function climbMessage(event) {
 
 /**
  * Callers may pass an explicit `destination` (ladders:climbUp custom event), an `onArrival`
- * callback, run once the climb has landed, and `animate: false` (or `true`) to override the
- * default animation (none for staircases, the climb for everything else), or
+ * callback, run once the climb has landed, `animate: false` (or `true`) to override the
+ * default animation (none for staircases, the climb for everything else), an `onStart` callback,
+ * run as the climb animation starts (so never for a climb without one), and `arriveDelay: false`
+ * for a loc live climbs a tick sooner after a walk up to it, or
  * an object interaction event carrying the ladder's `location` and the tile the
  * player operated from (`sourceLocation`).
  *
@@ -171,12 +177,12 @@ function climbUp(event, toEnd = false) {
   const mapped = event.destination ? null : mapDestination(event, 1, toEnd);
   const animation = climbAnimation(event, CLIMB_UP);
   const message = event.message ?? climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, 1);
   if (!destination) return false;
   if (!event.destination && !hasObjectAbove(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+  return climb({ player: event.player, destination, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
@@ -185,12 +191,12 @@ function climbDown(event, toEnd = false) {
   const mapped = event.destination ? null : mapDestination(event, -1, toEnd);
   const animation = climbAnimation(event, CLIMB_DOWN);
   const message = event.message ?? climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, -1);
   if (!destination) return false;
   if (!event.destination && !hasObjectBelow(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+  return climb({ player: event.player, destination, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
@@ -227,8 +233,22 @@ function claimedElsewhere(event) {
   return request.handled;
 }
 
+/**
+ * The one way a plain "Climb" leads, or null. Live asks "Climb up or down the stairs?" only at the
+ * middle of a flight, a loc that has Climb-up and Climb-down too (16672 and 12965, rsprox.com
+ * 3fb34705@3556 and 4055). One whose only option is "Climb" just goes (rsprox 1049, 1702, 2320, 3013).
+ */
+function onlyWay(object, loadMaps = true) {
+  if (!object || !ClimbLinks.climbsUnnamed(object.getId())) return null;
+  const ways = ClimbLinks.directions(object, loadMaps);
+  return ways.length === 1 ? ways[0] : null;
+}
+
 function climbOption(event) {
-  return claimedElsewhere(event) || promptClimb(event);
+  if (claimedElsewhere(event)) return true;
+  const way = onlyWay(event.object);
+  if (way === null) return promptClimb(event);
+  return way === ClimbLinks.UP ? climbUp(event) : climbDown(event);
 }
 
 function climbUpOption(event) {
@@ -264,7 +284,7 @@ function travelDestinations(object, action) {
     return at ? [{ label: action, to: [at.getX(), at.getY(), at.getZ()] }] : [];
   }
   if (!CLIMBABLE_NAMES.includes(name)) return [];
-  const directions = label === "climb" ? [1, -1]
+  const directions = label === "climb" ? [onlyWay(object, false) ?? [1, -1]].flat()
     : [...UP_OPTIONS, ...TOP_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [1]
     : [...DOWN_OPTIONS, ...BOTTOM_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [-1] : [];
   return directions.flatMap(direction => {

@@ -7276,6 +7276,111 @@
         }
       ]
     },
+    "16640": {
+      "name": "Bork",
+      "max_hits": [
+        {
+          "value": "31",
+          "label": "Drum beat",
+          "max_hit": 31
+        },
+        {
+          "value": "52",
+          "label": "Stomp",
+          "max_hit": 52
+        }
+      ]
+    },
+    "16643": {
+      "name": "Dagon'hai Elder",
+      "max_hits": [
+        {
+          "value": "30",
+          "label": "Magic",
+          "max_hit": 30
+        },
+        {
+          "value": "27",
+          "label": "Ranged",
+          "max_hit": 27
+        }
+      ]
+    },
+    "16644": {
+      "name": "Dagon'hai Elder",
+      "max_hits": [
+        {
+          "value": "30",
+          "label": "Magic",
+          "max_hit": 30
+        },
+        {
+          "value": "27",
+          "label": "Ranged",
+          "max_hit": 27
+        }
+      ]
+    },
+    "16645": {
+      "name": "Dagon'hai Monk",
+      "max_hits": [
+        {
+          "value": "27",
+          "label": "Zamorak",
+          "max_hit": 27
+        },
+        {
+          "value": "55",
+          "label": "Bandos",
+          "max_hit": 55
+        }
+      ]
+    },
+    "16646": {
+      "name": "Dagon'hai Monk",
+      "max_hits": [
+        {
+          "value": "27",
+          "label": "Zamorak",
+          "max_hit": 27
+        },
+        {
+          "value": "55",
+          "label": "Bandos",
+          "max_hit": 55
+        }
+      ]
+    },
+    "16647": {
+      "name": "Dagon'hai Monk",
+      "max_hits": [
+        {
+          "value": "27",
+          "label": "Zamorak",
+          "max_hit": 27
+        },
+        {
+          "value": "55",
+          "label": "Bandos",
+          "max_hit": 55
+        }
+      ]
+    },
+    "16648": {
+      "name": "Dagon'hai Monk",
+      "max_hits": [
+        {
+          "value": "27",
+          "label": "Zamorak",
+          "max_hit": 27
+        },
+        {
+          "value": "55",
+          "label": "Bandos",
+          "max_hit": 55
+        }
+      ]
+    },
     "16659": {
       "name": "Archive Guardian",
       "max_hits": [
@@ -7286,7 +7391,7 @@
         },
         {
           "value": "99+",
-          "label": "laser beam",
+          "label": "Laser beam",
           "max_hit": null
         }
       ]
@@ -7301,7 +7406,7 @@
         },
         {
           "value": "99+",
-          "label": "laser beam",
+          "label": "Laser beam",
           "max_hit": null
         }
       ]
@@ -7318,6 +7423,46 @@
           "value": "44",
           "label": "Magic",
           "max_hit": 44
+        }
+      ]
+    },
+    "16677": {
+      "name": "Ocellus",
+      "max_hits": [
+        {
+          "value": "30",
+          "label": "Melee",
+          "max_hit": 30
+        },
+        {
+          "value": "36",
+          "label": "Magic",
+          "max_hit": 36
+        }
+      ]
+    },
+    "16684": {
+      "name": "Xarth",
+      "max_hits": [
+        {
+          "value": "36",
+          "label": "Magic",
+          "max_hit": 36
+        },
+        {
+          "value": "34",
+          "label": "Ranged",
+          "max_hit": 34
+        },
+        {
+          "value": "34",
+          "label": "Melee",
+          "max_hit": 34
+        },
+        {
+          "value": "67+",
+          "label": "Explosion",
+          "max_hit": null
         }
       ]
     }

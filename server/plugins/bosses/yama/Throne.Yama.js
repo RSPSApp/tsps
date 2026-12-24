@@ -97,7 +97,7 @@ function offerFirst(player, npc) {
 
 /**
  * What Yama says as he is challenged after a fight (captured): a line of the Wiki's list for how the last one ended, now and
- * then, as his overhead and as a chat head with no continue button. A death draws from the defeated list (Wiki); a private sample drew from the escaped one, which is not followed.
+ * then, as his overhead and as a chat head with no continue button. A death draws from the escaped list, as live did (a rev 243 recording and a private sample), not the Wiki's defeated one: the data's `defeated` names it.
  */
 function challengeLine(player) {
   const { challengeLines: spec } = Common.data;

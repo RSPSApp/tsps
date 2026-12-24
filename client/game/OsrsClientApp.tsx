@@ -36,6 +36,7 @@ import {
 import { fetchCacheList, loadCacheFilesAuto } from "./Caches";
 import { GameContainer } from "./GameContainer";
 import { pickRendererType } from "./GameRenderers";
+import { prepareHubPlugins } from "@runelite/client/plugins/hub";
 import { OsrsClient } from "./OsrsClient";
 import { GameState } from "./login/GameState";
 import {
@@ -119,8 +120,8 @@ function OsrsClientApp() {
     const [graphicsLost, setGraphicsLost] = useState(false);
     const loginUnsubscribers = useMemo<Array<LoginUnsubscriber>>(() => [], []);
     useViewportCssVars();
-    // Phones only (not iPad): CSS-rotate when portrait + try orientation.lock, unless the
-    // Portrait Mode plugin is on, which lays the game out upright instead.
+    // Phones only (not iPad): CSS-rotate when portrait + try orientation.lock, unless
+    // Portrait Mode is on, which lays the game out upright instead.
     const safariLandscapeLock = useSafariLandscapeLock(checkMobile());
 
     // A lost WebGL context is never rebuilt, so the canvas goes blank while the game keeps
@@ -340,7 +341,10 @@ function OsrsClientApp() {
 
             // ========== Create OsrsClient BEFORE cache download ==========
             // This allows the LoginRenderer to display download progress via the state machine
-            const rendererType = await pickRendererType();
+            const [rendererType] = await Promise.all([
+                pickRendererType(),
+                new URLSearchParams(window.location.search).has("edit") ? undefined : prepareHubPlugins(),
+            ]);
             if (!rendererType) {
                 setErrorMessage("No renderers available");
                 return;
@@ -356,7 +360,7 @@ function OsrsClientApp() {
             );
             clientToDispose = client;
             if (new URLSearchParams(window.location.search).get("cache") === "1") client.loginState.titleMusicDisabled = true;
-            const loginAppearanceReady = client.prepareLoginScreen();
+            void client.prepareLoginScreen();
 
             // Set OsrsClient immediately so GameContainer can render the login overlay
             setOsrsClient(client);
@@ -405,10 +409,6 @@ function OsrsClientApp() {
                 rendererCheckTimer = setTimeout(checkRenderer, 100);
             });
 
-            if (disposed) return;
-
-            // Keep default title art and flames offscreen until appearance resolves or times out.
-            await loginAppearanceReady;
             if (disposed) return;
 
             // ========== Initialize cache and finalize OsrsClient ==========

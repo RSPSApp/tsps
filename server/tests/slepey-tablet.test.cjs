@@ -75,6 +75,14 @@ test("past 25 kills, a player with no tablet and Slepe locked gets one on the ne
   assert.equal(killPhosani(held, 41), 0, "already holding one");
 });
 
+test("past 25 kills, a Slepey tablet placeholder in the bank is no tablet, so the next kill gives one", () => {
+  tableDrops = [{ itemId: core.ItemIdentifiers.BIG_BONES, amount: 1 }];
+  const player = actor();
+  player.getBank(0).setItem(0, new core.Item(SLEPEY_TABLET, 0));
+  assert.equal(player.getBank(0).contains(SLEPEY_TABLET), true, "the real bank keeps the amount-0 placeholder");
+  assert.equal(killPhosani(player, 41), 1);
+});
+
 test("a table roll that already holds the tablet isn't doubled", () => {
   tableDrops = [{ itemId: SLEPEY_TABLET, amount: 1 }];
   assert.equal(killPhosani(actor(), 24), 1);

@@ -4,6 +4,7 @@
 // Skrach's jubbly handler listed only the 3372-12563 children, so the quest spawned its own ogre spit-roast at
 // 2632,2985 to cook on. Real engine: every plugin loaded, a real Player and Inventory, the real item-on-object
 // emit with the parent id the client sends (rsprox capture BigChompyBirdHunting.bin, oploct_v2 on 6895).
+// The jubbly roasts over five ticks and the step follows a tick later (capture RFD-SkrachUglogwee ticks 1732-1738).
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -15,7 +16,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
-const SKRACH_STAGE = "recipe-for-disaster:skrach-stage";
+const SKRACH_STAGE = "recipe-for-disaster:skrach-progress";
 const SKRACH_STATE = "recipe-for-disaster:skrach-state";
 const CHOMPY_SPIT_ROAST = 6895;
 let core;
@@ -63,7 +64,11 @@ test("the raw jubbly cooks on Rantz's spit-roast, the multiloc the map places", 
   });
   assert.equal(handled, true);
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.RAW_JUBBLY), 0);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COOKED_JUBBLY), 0, "still on the spit");
+  for (let tick = 0; tick < 5; tick++) TaskManager.process();
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COOKED_JUBBLY), 1);
+  assert.notEqual(p.getAttribute(SKRACH_STAGE), 160, "the step comes a tick after the meat");
+  TaskManager.process();
   assert.equal(p.getAttribute(SKRACH_STAGE), 160);
 });
 

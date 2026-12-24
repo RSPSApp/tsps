@@ -258,9 +258,12 @@ function loot(player, state) {
         clue = tier; break;
       }
       if (clue) {
-        const boxes = require("./Context.Hunter").questComplete(player,"x_marks_the_spot");
-        result.push([I[`${boxes ? "SCROLL_BOX" : "CLUE_NEST"}_${clue}_`],1]);
-        if (boxes) drop(player,[[I.BIRD_NEST_6,1]],player.getLocation());
+        const nest = I[`CLUE_NEST_${clue}_`], id = require("./Context.Hunter").clueItem(player, nest);
+        result.push([id,1]);
+        // Rev 241-242 rsprox.com captures (3a01727a t2659/t22950, f25e2442 t588, b5d86f7d t5609):
+        // when the clue comes as a scroll box, the accompanying empty bird nest enters the
+        // inventory (falling back to the ground only when full) and counts once in the summary.
+        if (id !== nest) result.push([I.BIRD_NEST_6,1]);
         clueGiven = true; continue;
       }
     }
@@ -274,7 +277,7 @@ function loot(player, state) {
 
 function nests(items) {
   const count = items.filter(([id]) => /^(Bird|Clue) nest/.test(H.core.ItemDefinition.forId(id).getName())).length;
-  return count === 1 ? "a nest" : `${count} nests`;
+  return count === 0 ? "" : count === 1 ? "a nest, " : `${count} nests, `;
 }
 
 /**
@@ -310,7 +313,12 @@ function collect(event, destroy = false, rebuild = false) {
     const hunterXp = H.data.birdhouses[state.tier].xp;
     xp(player, hunterXp, "birdhouse");
     const feathers = items.find(([id]) => id === H.core.ItemIdentifiers.FEATHER)[1];
-    player.sendMessage(`You dismantle and discard the trap, retrieving ${nests(items)}, ${BIRDS} dead birds, ${feathers} feathers and ${hunterXp} Hunter XP.`);
+    // Rev 241-242 rsprox.com captures (fbeb42e0 t8467/t8650, 835c79e4 t4181, 0b5d4661 t6307, aef823aa t362):
+    // dismantle summary is filterable spam chat and omits the nest clause when zero nests are retrieved.
+    player.getPacketSender().sendTypedMessage(
+      H.core.ChatType.SPAM,
+      `You dismantle and discard the trap, retrieving ${nests(items)}${BIRDS} dead birds, ${feathers} feathers and ${hunterXp} Hunter XP.`
+    );
     // `birdhouse:emptied` { player }: a filled birdhouse dismantled for its catch (a league's "Dismantle 20 Filled Bird Houses"), not the empty one's destroy above.
     H.api.emitCustomEvent("birdhouse:emptied", { player });
     if (rebuild) makeAndPlace(player, object, 2, held);

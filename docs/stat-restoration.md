@@ -11,6 +11,8 @@ How boosted and lowered stats return to base on their own, and how Hitpoints reg
 - Gear: `stats:hitpoints-regen` (`{ player, fast, amount }`, once per Hitpoints countdown), answered
   by the Hitpoints cape (`skillcapes/Passive.SkillCapes.js`) and the regen bracelet
   (`combat/effects/RegenBracelet.EquipmentEffects.js`).
+- Telling a restored point from a heal or a potion: `skills:current-level-changed` has `cause`
+  "regeneration" for what `processStatRestoration` gives, "level-up" for the levels gained, and none otherwise.
 
 Tests: `server/tests/stat-restoration.test.cjs`, `server/tests/consumable-edge-cases.test.cjs`.
 

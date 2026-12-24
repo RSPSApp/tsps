@@ -365,16 +365,16 @@ for (const priorFlag of [false, true]) {
     await persistence.flush();
     assert.ok(require('node:fs').existsSync(persistence.resolveFilePath(p.getUsername(), p.getProfile())));
     const saved = persistence.load(p.getUsername(), p.getProfile());
-    assert.equal(saved.getFlags().includes(IGNORE_CLIPPING), priorFlag);
+    // Free walking is borrowed for one crossing and is never saved (PlayerSave.TRANSIENT_FLAGS, 049ff80d6a),
+    // whether or not another crossing already held it.
+    assert.equal(saved.getFlags().includes(IGNORE_CLIPPING), false);
     assert.equal(saved.attributes[WALL_PASS_ATTRIBUTE] ?? null, null);
     const q = actor(t, 95, 3480, 9836);
     saved.applyToPlayer(q); login(q);
-    assert.equal(q.hasFlag(IGNORE_CLIPPING), priorFlag);
-    if (!priorFlag) {
-      q.setNeedsPlacement(false); q.setResetMovementQueue(false);
-      q.getMovementQueue().walkStep(0, 1); tick(q);
-      assert.deepEqual(at(q), [3480, 9836, 0], 'the restored player cannot walk through the closed wall');
-    }
+    assert.equal(q.hasFlag(IGNORE_CLIPPING), false);
+    q.setNeedsPlacement(false); q.setResetMovementQueue(false);
+    q.getMovementQueue().walkStep(0, 1); tick(q);
+    assert.deepEqual(at(q), [3480, 9836, 0], 'the restored player cannot walk through the closed wall');
   });
 }
 
@@ -432,7 +432,8 @@ for (const priorFlag of [false, true]) {
     assert.equal(saved.attributes[WALL_PASS_ATTRIBUTE], priorFlag, 'snapshot records the flag ownership before the pass');
     const q = actor(t, 95, 3480, 9836);
     saved.applyToPlayer(q); login(q);
-    assert.equal(q.hasFlag(IGNORE_CLIPPING), priorFlag);
+    // The flag itself is never saved (PlayerSave.TRANSIENT_FLAGS): either way the player logs in without it.
+    assert.equal(q.hasFlag(IGNORE_CLIPPING), false);
     assert.equal(q.getAttribute(WALL_PASS_ATTRIBUTE) ?? null, null);
     tick(p, 3);
     q.setFlag(IGNORE_CLIPPING);

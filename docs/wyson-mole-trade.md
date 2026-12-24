@@ -27,7 +27,7 @@ Code: `server/plugins/npcs/Wyson.plugin.js` (the trade) and
 - rsprox capture local 1000323, ticks 13646-13648: "You take 6 sweetcorn seeds out of the
   bird's nest.", "You take a cadantine seed out of the bird's nest." and "You take a
   Spirit Tree seed out of the bird's nest." (spam), the nest becoming an empty nest.
-- rsprox capture 1002026 (revision 242), tick 31877: a magic seed reads "a Magic Tree
+- `rsprox_transcripts/242/912011.txt` (revision 242, normal world; the user's capture earlier cited as 1002026), tick 31877: a magic seed reads "a Magic Tree
   seed"; the regular seed nest's line was corrected to match.
 
 ## Not implemented

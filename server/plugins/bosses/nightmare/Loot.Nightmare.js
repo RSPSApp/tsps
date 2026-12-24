@@ -33,11 +33,9 @@ const SLEPEY_GUARANTEE_KILL = 25;
 /** DrakansMedallion.plugin.js's flag for a tablet used on the medallion. */
 const SLEPE_UNLOCKED_ATTRIBUTE = "drakans-medallion:slepe-unlocked";
 
-/** Holding a Slepey tablet, or keeping one in a bank tab (the search tab only mirrors the others). */
+/** Holding a Slepey tablet, or keeping one in a bank tab (the search tab only mirrors the others; a placeholder, the id at amount 0, is no tablet). */
 function hasSlepeyTablet(player, tabletId) {
-  if (player.getInventory().contains(tabletId)) return true;
-  const searchTab = Common.core.Bank?.BANK_SEARCH_TAB_INDEX;
-  return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(tabletId));
+  return Common.core.Bank.owns(player, tabletId);
 }
 
 /** A Phosani's kill owes the tablet on top of her table's roll: this kill (counted after the loot) is the 25th or later. */
@@ -78,7 +76,8 @@ function lootOptions(player, itemId, area) {
   return request.options;
 }
 
-function reward(fight, players) {
+/** `placeOf(player)`: where a player's loot lands, { where, area } (where they stand in the dream, by default). */
+function reward(fight, players, placeOf = (player) => ({ where: player.getLocation().clone(), area: fight.dream.area })) {
   const contribution = fight.contribution ?? new Map();
   const eligible = players.filter((player) => {
     const entry = contribution.get(player);
@@ -133,15 +132,15 @@ function reward(fight, players) {
     }
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
-    const where = player.getLocation().clone();
+    const { where, area } = placeOf(player);
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, lootOptions(player, itemId, area));
       }
     }
   }

@@ -6,6 +6,8 @@
  * ancient lamps. The main quest file keeps the shared state and calls in through the returned
  * functions.
  */
+const { died, onTheWay } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { setCutsceneInterface } = require("../QuestScenes");
@@ -54,11 +56,17 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     [48778, 3103, 9246, 10, 3], // the bed
   ];
   const FIGURE_DEATH_SOUNDS = [2663, 2663, 512];
+  // Six shouts in turn, each worded by her hitpoints as she says it: [above 120, 120 or fewer] (Wiki transcript, rev
+  // 15410007; t16891-17161: one to six, then one to three again, then "Yes! Show me what you've got!").
   const FIGURE_TAUNTS = [
-    "Come on! Show me a challenge!", "You can do better than that!", "Is that all you have to give?!",
-    "I don't know how you lasted this long!", "Some fighter you are!", "Really? Is that it?",
-    "Yes! Show me what you've got!", "Finally, a proper challenger!",
+    ["Come on! Show me a challenge!", "That's more like it!"],
+    ["You can do better than that!", "Now we're getting somewhere!"],
+    ["Is that all you have to give?!", "Better! Much better!"],
+    ["I don't know how you lasted this long!", "Yes! Show me what you've got!"],
+    ["Some fighter you are!", "Finally, a proper challenger!"],
+    ["Really? Is that it?", "Good! Now keep it up!"],
   ];
+  const TAUNT_LOW_HITPOINTS = 120;
   // The first taunt 22 ticks into the fight, then every 24-30 ticks (t16445-17161).
   const FIRST_TAUNT_TICKS = 22, TAUNT_TICKS = [24, 30];
   const PRAYER_HEAD_ICONS = 440; // headicons_prayer: 0 melee, 1 ranged, 2 magic
@@ -70,6 +78,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const VAULT_LANDING = [3165, 6431, 1];
   const LANDING_SOUND = 2607;
   const VAULT_STEPS = 48797, VAULT_STEPS_TILE = [3167, 6429, 1];
+  // The finished player's ways in and down: the door's landing in the opened vault (rsprox 3168 t10446,
+  // 1827 t477), the steps' beside the Mysterious Bandit (3168 t11097, 1827 t524), and the horn room's
+  // south door, Exit 48894 of multiloc 49508 (2337 t66, 3168 t12667).
+  const VAULT_DOOR_LANDING = [3161, 6431, 1], VAULT_STEPS_LANDING = [3296, 6416, 0];
+  const HORN_DOOR = 49508, HORN_DOOR_TILE = [3295, 6427, 0], HORN_DOOR_LANDING = [3296, 6425, 0];
   // The horn room, at the FinalVaultArea's source coordinates (live's cutscene shifted by -4736,+3650).
   const HORN_SCENE_START = [3296, 6430], HORN_SCENE_STEPS = 11;
   const HORN_SMITH_TILE = [3296, 6444], HORN_TILE = [3296, 6448];
@@ -216,12 +229,21 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
 
   // ---------------------------------------------------------------- varbits
+  /** Players whose client shows the chest's hold. Other content holds things on the same varbit, so only its own hold is cleared. */
+  const heldShown = new WeakSet();
+  function syncHeld(p) {
+    if (p.getAttribute(A.FINAL_CELL_GEAR)) {
+      heldShown.add(p);
+      sender(p).sendVarbit(HOLDING_INVENTORY_VARBIT, 3);
+    } else if (heldShown.delete(p)) sender(p).sendVarbit(HOLDING_INVENTORY_VARBIT, 0);
+  }
+
   /** The finale's varbits that the main file's progress sync does not send. */
   function syncVarbits(p) {
     const out = sender(p);
     const complete = dt2.quest().isComplete?.(p) === true;
     out.sendVarbit(CELL_LOCK_PICKED_VARBIT, p.getAttribute(A.FINAL_CELL_OPEN) === true ? 1 : 0);
-    out.sendVarbit(HOLDING_INVENTORY_VARBIT, p.getAttribute(A.FINAL_CELL_GEAR) ? 3 : 0);
+    syncHeld(p);
     out.sendVarbit(HORN_ROOM_VARBIT, hornRoom.has(p) ? 1 : 0);
     out.sendVarbit(QUEST_FINISHED_VARBIT, complete ? 1 : 0);
     out.sendVarbit(BANDIT_VISIBLE_VARBIT, complete && p.getAttribute(BANDIT_VISIBLE) === true ? 1 : 0);
@@ -238,6 +260,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (inScene(p)) return true;
     blockMovement(p, true);
     sound(p, VAULT_DOOR_SOUND);
+    const stillComing = onTheWay(p);
     scene(p, "knockout", [
       [2, () => face(p, 1536)],
       [3, () => {
@@ -249,7 +272,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         new core.NpcDialogue(-1, KNOCKOUT_HEAD, "Pathetic.", "Mysterious Figure", KNOCKOUT_HEAD_ANIM).sendHeld(p);
         fade(p, FADE_OUT);
       }],
-      [8, () => imprison(p)],
+      [8, () => stillComing() && imprison(p)],
       [9, () => dt2.syncNativeProgress(p)],
       [16, () => {
         animate(p, WAKE_ANIM);
@@ -333,7 +356,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [2, () => {
         sender(p).sendObject?.(frame);
         sender(p).sendObject?.(leaf);
-        p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
+        if (!died(p)) p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
       }],
       [4, () => {
         sender(p).sendObjectRemoval?.(leaf);
@@ -488,7 +511,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [1, () => fade(p, FADE_OUT)],
       [3, () => {
         if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
-        p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
+        if (!died(p)) p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
       }],
       [5, () => fade(p, FADE_IN)],
       [7, () => closeFade(p)],
@@ -507,7 +530,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       return useReturnPortal(p);
     }
     if (visibleId === VAULT_STEPS && x === VAULT_STEPS_TILE[0] && y === VAULT_STEPS_TILE[1] && z === VAULT_STEPS_TILE[2]
-      && option === "climb-down") return climbVaultSteps(p);
+      && option === "climb-down") {
+      return finished(p) ? crossVault(p, event, VAULT_STEPS_LANDING) : climbVaultSteps(p);
+    }
+    if (event.objectId === HORN_DOOR && x === HORN_DOOR_TILE[0] && y === HORN_DOOR_TILE[1] && z === HORN_DOOR_TILE[2]
+      && option === "exit" && finished(p)) return crossVault(p, event, HORN_DOOR_LANDING);
     if (!p.getAttribute(A.FINAL_CELL_ACTIVE) || z !== 0) return false;
     if (visibleId === CELL_BED && x === CELL_BED_TILE[0] && y === CELL_BED_TILE[1] && option === "search") return searchBed(p);
     if (visibleId === CELL_GATE && x === CELL_GATE_TILE[0] && y === CELL_GATE_TILE[1] && option === "open") return useCellGate(p);
@@ -551,7 +578,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     let clock = figureClock.get(figure);
     if (!clock) figureClock.set(figure, clock = { ticks: 0, next: FIRST_TAUNT_TICKS, line: 0 });
     if (++clock.ticks < clock.next) return;
-    const line = FIGURE_TAUNTS[clock.line++ % FIGURE_TAUNTS.length];
+    const line = FIGURE_TAUNTS[clock.line++ % FIGURE_TAUNTS.length][figure.getHitpoints() > TAUNT_LOW_HITPOINTS ? 0 : 1];
     figure.forceChat?.(line);
     typed(player, "Mysterious Figure", line);
     clock.next = clock.ticks + TAUNT_TICKS[0] + Math.floor(Math.random() * (TAUNT_TICKS[1] - TAUNT_TICKS[0] + 1));
@@ -668,6 +695,23 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [20, () => closeFade(p)],
     ]);
   }
+  // ---------------------------------------------------------------- the vault after the quest
+  const finished = (p) => dt2.quest().isComplete?.(p) === true;
+  /**
+   * One of the finished vault's ways: the fade two ticks after arriving at the loc and the move two
+   * later (rsprox 3168 t10442-10449, t11093-11098, t12663-12670), played as LocTeleports does the
+   * vault's other two (49507, 48890).
+   */
+  function crossVault(p, { objectId, location }, to) {
+    api.emitCustomEvent("loc-teleports:travel", {
+      player: p, handled: false,
+      entry: { id: objectId, x: location.x, y: location.y, z: location.z ?? 0, to, animTick: 2, tick: 4, fade: true },
+    });
+    return true;
+  }
+  /** The Vault Door north-east of Nardah (46743). */
+  const enterOpenedVault = (p, event) => crossVault(p, event, VAULT_DOOR_LANDING);
+
   /** Steps 48797 above the horn room: Tick Tock, dt2_hornroom and the horn-room scene (t17352-17373). */
   function climbVaultSteps(p) {
     if (dt2.stage(p) !== S.FINALE || p.getAttribute(A.FINAL_WIGHTS_COMPLETE)) return false;
@@ -909,8 +953,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     }
     if (stepId === "xGIiPZ") {
       dt2.rewardFinalQuest(p);
-      leaveHornRoom(p);
-      syncVarbits(p);
+      syncVarbits(p); // dt2_hornroom stays 1 until the player leaves (rsprox 1703 t18142)
     }
   }
   /** Azzanadra's farewell line: he leaves before the completion scroll (t18008). */
@@ -1140,10 +1183,25 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
 
   // ---------------------------------------------------------------- the static vault chamber
+  /** The Mysterious Bandit's room, south of the horn room's door. */
   class StaticChamberArea extends core.Area {
     getName() { return "Elder Vault"; }
     postEnter(actor) {
       if (actor?.isPlayer?.()) revealBandit(actor.getAsPlayer?.() ?? actor);
+    }
+  }
+  /**
+   * The horn room: dt2_hornroom is 1 while the player is in it, by the ring (rsprox 2337 t56) or by the
+   * door (3168 t12571, 1827 t602), and 0 again as they leave by the door or a teleport (3168 t12667, 1827
+   * t631). It shows Exit on the door's inside (49508) and takes Enter off its outside (49507).
+   */
+  class StaticHornRoomArea extends StaticChamberArea {
+    postEnter(actor) {
+      super.postEnter(actor);
+      const p = actor?.isPlayer?.() ? actor.getAsPlayer?.() ?? actor : null;
+      if (!p) return;
+      hornRoom.add(p);
+      sender(p).sendVarbit(HORN_ROOM_VARBIT, 1);
     }
     postLeave(actor) {
       if (actor?.isPlayer?.()) leaveHornRoom(actor.getAsPlayer?.() ?? actor);
@@ -1151,10 +1209,10 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
 
   /**
-   * The static vault (after the smoke bomb) and the static horn chamber (after THImb4) have no
-   * walkable way out: live leaves them by teleport (rsprox 1703 t18138-18142, a worn item's
-   * teleport, no scripted exit). A player who logs out there comes back at the vault entrance,
-   * as the main file does for the instanced vault and final room; Smith resumes the finale.
+   * Until the quest is done the static vault (after the smoke bomb) and the static horn chamber (after
+   * THImb4) have no walkable way out. A player who logs out there comes back at the vault entrance, as
+   * the main file does for the instanced vault and final room; Smith resumes the finale. A finished
+   * player walks out (crossVault, and LocTeleports' 48795 and 48890), so a logout leaves them be.
    */
   const STATIC_FINALE_EXIT = [3510, 2971, 0];
   function inStaticFinale(player) {
@@ -1164,7 +1222,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     return here.z === 1 && here.x >= 3150 && here.x <= 3180 && here.y >= 6420 && here.y <= 6440;
   }
   function leaveStaticFinale(player) {
-    if (!inStaticFinale(player)) return false;
+    if (!inStaticFinale(player) || finished(player)) return false;
     player.moveTo(tile(...STATIC_FINALE_EXIT));
     return true;
   }
@@ -1178,6 +1236,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     // A death mid-scene ends it: its later steps would otherwise run on after the respawn.
     const playing = scenes.get(player);
     scenes.delete(player);
+    // The knockout dies with its lift: the screen opens and the player can move.
+    if (playing === "knockout") {
+      blockMovement(player, false);
+      closeFade(player);
+    }
     // The altar's chat outlives its scene steps (it opens on the last one), so the flag counts too.
     if (playing === "altar" || playing === "fight" || player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
       if (player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
@@ -1212,13 +1275,14 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onGroundItemPickup(medallionPickup);
   api.onCanBankItem(preventBankingLamps);
   api.onCustomEvent("destroy-item:destroyed", lampDestroyed);
-  api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
+  api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6426, 0)]));
+  api.registerArea(new StaticHornRoomArea([new core.Boundary(3264, 3319, 6427, 6463, 0)]));
 
   /** Completion had no room for the ring of shadows: the Mysterious Bandit hands it over later. */
   function markRingOwed(p) { p.setAttribute(RING_OWED, true); }
 
   return {
-    markRingOwed, setLampsOwed, startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
+    markRingOwed, setLampsOwed, startKnockout, startBetrayal, enterOpenedVault, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
     figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
   };
 };

@@ -52,6 +52,8 @@ function login({ player, isNewAccount, reconnect }) {
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
   // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
   // resumed: live greets it with the cave's own line.
+  // An account the plan set up as onboarded (`onboarded` in an account setup) has been through it already.
+  if (player.getAttribute("account:onboarded") === true) return;
   const request = { player, skip: false };
   api.emitCustomEvent("welcome-screen:skip", request);
   if (request.skip) return;

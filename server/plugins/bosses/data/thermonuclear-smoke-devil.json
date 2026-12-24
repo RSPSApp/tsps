@@ -46,7 +46,7 @@
     "spawnTile": [2362, 9448, 0],
     "spawnSound": 10072,
     "entry": {
-      "$comment": "Ticks from the orb's Yes (29 recorded entries): the screen fades and the message box opens at once, the minimap goes a tick later, the player is moved in at 2 (29 of 29), the screen fades back in at 3 and the Echo appears at 4 (16 of 29; 5 in 12, 6 in 1, cause not found: the commonest is used).",
+      "$comment": "Ticks from the orb's Yes (29 recorded entries): the screen fades and the message box opens at once, the minimap goes a tick later, the player is moved in at 2 (29 of 29), the screen fades back in at 3 with the message sent again as a chat line (32 of 32 in rsprox.net 1161, Leagues VI) and the Echo appears at 4 (16 of 29; 5 in 12, 6 in 1, cause not found: the commonest is used).",
       "message": "You enter the Smokey Cave.",
       "minimapOffTicks": 1,
       "moveTicks": 2,

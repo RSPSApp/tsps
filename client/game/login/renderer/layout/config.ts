@@ -77,7 +77,7 @@ function assetId(asset: object | null | undefined): number {
  */
 export function getTitleAssetStateHash(host: LoginRendererHost) {
 
-        return `${host.logoImageLoaded ? 1 : 0}|${assetId(host.logoSprite)}|${
+        return `${host.loginAppearancePending ? 1 : 0}|${host.logoImageLoaded ? 1 : 0}|${assetId(host.logoSprite)}|${
             assetId(host.titleBackgroundImage)
         }|${host.titleBackgroundFromCache ? 1 : 0}|${assetId(host.customTitleBackgroundImage)}|${
             assetId(host.titleboxSprite)

@@ -21,6 +21,8 @@ lock, the trap, the chest and the hand-in. Not checked on a rendered client.
 
 Newest first.
 
+- **fixed** The totem on the completion scroll was sent without live's zoom. Seven rsprox.com recordings (normal worlds) send it at 400, placed at 78,128: `2276f7ac90cb4a36a739db56c2701ce4` t795, `b3ad9e0e3b004712aa75126a9c0300e8` t837, `5aa13e264b3e400e8ed3e20e2c9578d6` t910, `1b8a7d5f18914ed68a72fe7275a0ca5c` t6123, `b2614bb21a4d4a9c917e44aaf5e3671b` t16586, `76224f498a3f477ba7cd59ff7be580f8` t14440, `c5ebcfaaf93d46f9bb935590bfaf8742` t16652.
+- **fixed** Opening the chest always waited a tick between the message and the lid. On live (rsprox.com, normal worlds) only a player who has just walked up waits: `1b8a7d5f18914ed68a72fe7275a0ca5c` t5988-5991, `b2614bb21a4d4a9c917e44aaf5e3671b` t16451-16454, `76224f498a3f477ba7cd59ff7be580f8` t14293-14296, `c5ebcfaaf93d46f9bb935590bfaf8742` t16505-16508, `5aa13e264b3e400e8ed3e20e2c9578d6` t793-796. One already there opens it at once: `2276f7ac90cb4a36a739db56c2701ce4` t681-684, `b3ad9e0e3b004712aa75126a9c0300e8` t721-724.
 - **fixed** A death during the teleport cast moved the dying player into the mansion and released the death's movement hold. Found in review of [#7086](https://github.com/RSPSApp/tsps/pull/7086).
 - **fixed** The front door opened from outside: the lock let anyone on the door's own tile (2635,3321) through, though the wall is its north edge.
 - **fixed** The completion scroll showed a swordfish and played the default jingle; live shows the totem and plays jingle 154.
@@ -29,7 +31,7 @@ Newest first.
 - **fixed** Crate, label, stairs, hand-over and chest text are message boxes; the chest opens over two ticks with its animations and shuts itself after the totem is taken.
 - **fixed** The delivery is agreed on the employee's reply rather than on the menu click; the quest-started message was missing; Kangai Mau offered the quest again to a player who had started it.
 - **fixed** The start prompt, Cromperty's greeting and his essence mine option differed from live (dumper source). Captured chat-head animations added.
-- **open** The Wiki says 21 Thieving is not needed to start; the server still requires it (the requirements audit's choice, left as is).
+- **fixed** The Wiki says 21 Thieving is not needed to start (it is boostable and checked at the stairs trap only); Kangai Mau no longer refuses a player below 21.
 - **open** Reading the guide book prints one line instead of opening the book. No capture reads it.
 - **open** The journal text is not from live; no capture opens the journal.
 - **fixed** The chest needed Tourist Trap's shared object-owner fix. [#1250](https://github.com/RSPSApp/tsps/pull/1250)

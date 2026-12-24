@@ -60,6 +60,25 @@ test("the Moon loses a hundredth of its health on each of an attack's first thre
   assert.deepEqual(seen, [445, 441, 437, 437]);
 });
 
+test("no burn but an incendiary cannonball's takes hold of a fighting Moon (Wiki: immune to strong burns)", () => {
+  for (const moon of Common.MOONS) {
+    const { npc } = Cycle.arenaOf(moon);
+    const burns = ["normal", "strong", "incendiary"].map((severity) => {
+      const burn = { attacker: null, target: npc, damage: 10, severity };
+      PM.emitCustomEvent("combat:burn", burn);
+      PM.emitCustomEvent("combat:clear-burn", { target: npc });
+      return burn.applied === true;
+    });
+    assert.deepEqual(burns, [false, false, true], moon);
+    const pact = { target: npc, allow: true };
+    PM.emitCustomEvent("league-pacts:burn", pact);
+    assert.equal(pact.allow, false, `${moon}: the Demonic Pacts' fire burn`);
+  }
+  const outside = { target: new core.NPC(core.NpcIdentifiers.CERBERUS, new core.Location(3200, 3200, 0)), allow: true };
+  PM.emitCustomEvent("league-pacts:burn", outside);
+  assert.equal(outside.allow, true, "the pact burns a monster outside the Moons' arenas");
+});
+
 test("Weapon Freeze hides the Moon behind its stand-in until it leaves", (t) => {
   const { player, arena, fight, last } = enter(t);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
@@ -83,22 +102,23 @@ test("the marked ice block shows the live headbar, empties on the last punch and
   assert.equal(block.isHitpointsLocked(), true);
   assert.equal(block.getHitpoints(), 72);
   const shown = [];
-  for (let punch = 0; punch < 9; punch++) {
+  // 9 a punch, eight to break it (rsprox 1693, rev 226, normal world: 72, 63, ... 0; league worlds show 8).
+  for (let punch = 0; punch < 8; punch++) {
     const part = { setDamage() {}, setSplatTypes() {} };
     Blue.hitBlock(block, { getHits: () => [part], getAttacker: () => player, updateTotalDamage() {} });
     shown.push(block.getDisplayedHealth().current);
   }
-  assert.deepEqual(shown, [64, 56, 48, 40, 32, 24, 16, 8, 0]);
+  assert.deepEqual(shown, [63, 54, 45, 36, 27, 18, 9, 0]);
   assert.equal(fight.state.retrieved, true, "the weapon is back");
 });
 
 test("walking in partway through Weapon Freeze gives a block scaled to the time left (rsprox 1104)", (t) => {
   const { player, fight, last } = enter(t);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
-  // In 21 ticks into the special: the capture's block holds 48, six punches.
+  // In 21 ticks into the special: the capture's block takes six punches (48 at rev 237's 8 a punch).
   fight.startSpecial(Blue.freeze, 21);
-  assert.equal(fight.state.sapped, 48);
-  assert.equal(last("sapped"), 48);
+  assert.equal(fight.state.sapped, 54);
+  assert.equal(last("sapped"), 54);
   const block = fight.state.blocks[fight.state.target];
   const shown = [];
   for (let punch = 0; punch < 6; punch++) {
@@ -106,13 +126,13 @@ test("walking in partway through Weapon Freeze gives a block scaled to the time 
     Blue.hitBlock(block, { getHits: () => [part], getAttacker: () => player, updateTotalDamage() {} });
     shown.push(block.getDisplayedHealth().current);
   }
-  assert.deepEqual(shown, [40, 32, 24, 16, 8, 0]);
+  assert.deepEqual(shown, [45, 36, 27, 18, 9, 0]);
   assert.equal(fight.state.retrieved, true, "the weapon is back after six punches");
 });
 
 test("Weapon Freeze keeps the full block from the start and at least one punch near the burst", (t) => {
   const { fight } = enter(t);
-  for (const [offset, hp] of [[0, 72], [4, 72], [5, 72], [22, 48], [50, 8]]) {
+  for (const [offset, hp] of [[0, 72], [4, 72], [5, 72], [22, 45], [50, 9]]) {
     fight.startSpecial(Blue.freeze, offset);
     assert.equal(fight.state.sapped, hp, `offset ${offset}`);
   }

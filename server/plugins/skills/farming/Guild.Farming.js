@@ -141,6 +141,7 @@ function rewardItem(event) {
     let rewards = item.getMetaValue("farming:rewards");
     if (!rewards) { rewards = name === "Seed pack" ? contents(3, false, event.player) : Array.from({ length: 7 }, () => roll(HERBS)); item.setMetaValue("farming:rewards", rewards); }
     if (action === "check") { event.player.sendMessage(`There are ${rewards.length} rewards remaining.`); return; }
+    if (action === "bank-all" && !core.Bank.takesDeliveries(event.player)) return;
     const initialCount = rewards.length;
     do {
         const reward = rewards[0];
@@ -174,11 +175,11 @@ function containerKind(item) {
 }
 function bankStorageOp(event) {
     const { player } = event;
-    if (event.handled || event.op !== BANK_STORAGE_OP || !core.Bank.isOpen(player)) return;
+    if (event.handled || event.op !== BANK_STORAGE_OP || !(event.depositBox || core.Bank.isOpen(player))) return;
     const inventory = player.getInventory(), container = inventory.forSlot(event.slot);
     if (container !== event.item || !containerKind(container)) return;
     event.handled = true;
-    bankStored(player, container, false);
+    event.deposited = bankStored(player, container, false);
 }
 function bankEmptyContainers({ player }) {
     if (!core.Bank.isOpen(player)) return;
@@ -192,24 +193,27 @@ function bankEmptyContainers({ player }) {
 function bankStored(player, container, bulk) {
     const stored = container.getMetaValue("farming:stored") ?? {}, seeds = containerKind(container) === "seed";
     const initial = Object.keys(stored).length;
-    if (bulk && !initial) return;
+    if (bulk && !initial) return false;
+    let moved = false;
     if (!initial) player.sendMessage(seeds ? "Your seed box is already empty." : herbSackEmpty(container));
     for (const [key, count] of seeds ? SeedBox.entriesOf(container) : Object.entries(stored)) {
         const id = Number(key);
         if (!Number.isInteger(id) || id <= 0 || id >= core.CacheDefinitions.getCounts().items || !Number.isSafeInteger(count) || count <= 0) continue;
         const item = new core.Item(id, count);
-        if (bulk && core.PluginManager.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+        if (core.PluginManager.emitCanBankItem(player, item, { quiet: bulk }) === false) continue;
         const bank = player.getBank(core.Bank.getTabForItem(player, id)), amount = bank.getAddableAmount(item);
         if (amount <= 0) continue;
         bank.add(item.setAmount(amount), false);
+        moved = true;
         stored[key] -= amount;
         if (!stored[key]) delete stored[key];
     }
     container.setMetaValue("farming:stored", stored);
     if (seeds) SeedBox.arrange(container);
     if (seeds && Object.keys(stored).length === 0 && initial) Patches.spam(player, "Your seed box is now empty."); // spam, as recorded
-    player.getBank(player.getCurrentBankTab()).refreshItems();
+    if (core.Bank.isOpen(player)) player.getBank(player.getCurrentBankTab()).refreshItems();
     player.getInventory().refreshItems();
+    return moved;
 }
 /**
  * A death that empties the herb sack or seed box (the storage items' death hook decides when)
@@ -277,7 +281,7 @@ const herbPickupItems = new WeakSet();
 const herbPickupPlayers = new WeakSet();
 /** A plain, single grimy herb picked up from the ground goes into an open sack that has room for it. */
 function pickup(event) {
-    if (event.handled) return;
+    if (event.handled || event.source === "telegrab") return;
     const { player, groundItem } = event, item = groundItem.getItem();
     if (herbPickupItems.has(groundItem) || herbPickupPlayers.has(player)) { event.handled = true; return; }
     // Stored by id: preserve metadata and use ordinary pickup for non-unit stacks.
@@ -468,7 +472,7 @@ function herbSackGather(event) {
 const seedPickupItems = new WeakSet();
 const seedPickupPlayers = new WeakSet();
 function seedBoxPickup(event) {
-    if (event.handled) return;
+    if (event.handled || event.source === "telegrab") return;
     const { player, groundItem } = event, item = groundItem.getItem();
     const box = openSeedBox(player), manager = core.ItemOnGroundManager;
     const amount = item.getAmount(), itemId = item.getId();

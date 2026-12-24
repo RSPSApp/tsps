@@ -6,14 +6,17 @@
  * Wiki: a powered staff casting every 3 ticks from 6 tiles (8 on Longrange), max hit
  * floor(Magic / 3) - 6, 83 Magic. Up to 50,000 charges, one a cast, each a demon tear or two
  * death runes and a chaos rune; it holds one kind at a time. Uncharging returns every tear or
- * rune. Its special, Soul Rend, is plugins/combat/specials/EyeOfAyak.SpecialAttack.js.
+ * rune. Its special, Soul Rend, is plugins/combat/specials/EyeOfAyak.SpecialAttack.js. Neither works
+ * on players: only the revenant sceptres' spells do outside four minigames, and the Eye is barred there
+ * too (Wiki, Powered staff and Eye of Ayak).
  *
  * The cast (rsprox capture 3080, revision 231): human_eye_of_ayak_normal (12397) with
  * vfx_ayak_player_normal_spotanim (3366) and synth sound 178; vfx_ayak_normal_projectile (3367)
  * from cycle 51 to 51 + 5 a tile past the first, angle 16, progress 64, heights 172 to 124;
  * vfx_ayak_normal_impact (3368, height 124) and area sound 1460 on the target, delayed to the
  * projectile's end, or failedspell_impact (85) and area sound 227 for a splash. The hit lands on
- * the projectile's arrival, with synth sound 3533. Charges show in varbit
+ * the projectile's arrival, ceil(end / 30) ticks after the cast (hitDelayFor takes off the engine's NPC
+ * tick), with synth sound 3533. Charges show in varbit
  * charges_eye_of_ayak_quantity (16623).
  *
  * Charging (rsprox 3080): demon tears on the staff ask "How many charges do you wish to add?
@@ -23,7 +26,8 @@
  * the uncharged staff into 10,000 demon tears, after a Yes / No.
  */
 
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor } = require("./PoweredStaff");
+const BankCharges = require("./BankCharges");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, NOWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "eye-of-ayak-charges";
 const MATERIAL_KEY = "eye-of-ayak-charge-material";
@@ -110,6 +114,8 @@ function defineEye() {
   const I = ids();
   return definePoweredStaff(api, {
     name: "Eye of Ayak",
+    called: "the Eye of Ayak",
+    pvpPlaces: NOWHERE, // Wiki: not even in the minigames where the others work
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [[I.EYE_OF_AYAK, I.EYE_OF_AYAK_UNCHARGED_]],
@@ -118,7 +124,7 @@ function defineEye() {
     range: ATTACK_RANGE,
     levelRequired: LEVEL_REQUIRED,
     spell: look,
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact,
     landSound: LAND_SOUND,
     specialId: "eye_of_ayak",
@@ -327,6 +333,20 @@ function equipmentChanged({ player }) {
   syncWornCharges(player);
 }
 
+/** Topped up with what it holds already: demon tears or runes. */
+const BANK_CHARGES = {
+  group: 5187, attribute: "bank-charges:eye-of-ayak", max: MAX_CHARGES,
+  materials: (item) => (materialOf(item) === TEARS
+    ? [["DEMON_TEAR", 1]]
+    : [["DEATH_RUNE", DEATH_RUNES_PER_CHARGE], ["CHAOS_RUNE", CHAOS_RUNES_PER_CHARGE]]),
+  read: (item) => staff.chargesOf(item),
+  write(item, charges) {
+    const material = materialOf(item) ?? RUNES;
+    staff.setCharges(item, charges);
+    item.setMetaValue(MATERIAL_KEY, material);
+  },
+};
+
 module.exports = {
   name: "EyeOfAyak",
   description: "Eye of Ayak: powered staff charged with demon tears or runes, with Check, Uncharge and Dismantle, casting every 3 ticks.",
@@ -342,6 +362,7 @@ module.exports = {
     staff = defineEye();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onCustomEvent("powered-staff:spell", staff.answerSpell);
     pluginApi.onItemAction("Eye of Ayak", { Check: checkCharges, Uncharge: uncharge });
     pluginApi.onItemAction("Eye of Ayak (uncharged)", { Charge: chargeOption, Dismantle: dismantle });

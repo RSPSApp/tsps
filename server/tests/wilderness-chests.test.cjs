@@ -1982,6 +1982,10 @@ test('Ikov bridge relocation and actual logout stop the owned passage without an
   g.player.onLogout(); // Real method/area/logouthooks; registered test actor and persistence skip remain supplied.
   h.turns(3); assert.equal(logoutTask.isRunning(), false); assert.deepEqual(ikovAt(g.player), logoutAt);
   assert.equal(g.player.getMovementQueue().isMovementBlocked(), false);
+  // The world no longer runs a player who has left it (hasLeftWorld), and a login builds a new Player. The test walks
+  // this one on from where the logout left it, so it is made a player of the world again.
+  g.player.leftWorld = false; g.player.loggingOut = false; g.player.getCombat().leftWorld = false;
+  h.turns();
   assert.equal(g.player.getArea()?.constructor.name, 'TempleOfIkovIceChests', 'registered fixture re-enters through World processing');
   await h.walk(g, h.west, 12);
   assert.deepEqual(ikovAt(g.player), [h.west, h.y, 0], 'ordinary click resumes from observed logout position without placement rescue');

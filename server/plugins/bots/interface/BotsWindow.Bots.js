@@ -280,7 +280,7 @@ function makeHandlers(ctx) {
       },
       buttons(state, row) {
         const runs = control("plans").reduce((sum, plan) => sum + (plan.instances?.length ?? 0), 0);
-        return [row ? 0 : null, runs ? (state.confirm === "stop-all" ? 1 : 0) : null, null, null, null, null, null];
+        return [row ? 0 : null, runs ? (state.confirm === "stop-all" ? 1 : 0) : null, 0, null, null, null, null];
       },
     },
   };
@@ -319,6 +319,8 @@ function makeHandlers(ctx) {
       if (row.header) send(player, K.ROW_HEADER[slot], row.label);
       else {
         send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, ROW.labelWidth));
+        // The band's text is its menu target (the full name, not the cut label); the client draws none.
+        send(player, K.ROW_BAND[slot], row.label);
         send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, ROW.detailWidth - 4));
       }
     }
@@ -652,7 +654,7 @@ function makeHandlers(ctx) {
     return Object.fromEntries(names.map((key) => [key, draft.params[key] !== undefined ? { ...plan.variables[key], default: draft.params[key] } : plan.variables[key]]));
   }
 
-  /** The Running tab: Stop the selected run, Stop all (asks to press again). */
+  /** The Running tab: Stop the selected run, Stop all (asks to press again), Reload (the bot script and plan files, without a restart). */
   function pressRunning(player, state, slot, variant, row) {
     if (slot === 0) {
       if (!row?.instance) return "Select a run first";
@@ -670,6 +672,7 @@ function makeHandlers(ctx) {
       state.selected[TAB.RUNNING] = null;
       return `Stopped ${stopped.instances.length} runs: ${stopped.removed.length} bots logged out${stopped.stopped.length ? `, ${stopped.stopped.length} players stopped` : ""}`;
     }
+    if (slot === 2) return control("scripts-reload-text");
     return null;
   }
 
@@ -724,7 +727,7 @@ function makeHandlers(ctx) {
         return `Saved ${row.label}`;
       }
       case 4:
-        ask(player, state, `Name for the copy of ${row.label}:`, (answer) => {
+        ask(player, state, `Name for the copy of ${L.plain(row.label)}:`, (answer) => {
           const copy = planCopy(plan, draft, answer);
           control("plan-save", { plan: copy });
           state.selected[TAB.PLANS] = copy.id;
@@ -732,7 +735,7 @@ function makeHandlers(ctx) {
         });
         return "Type a name for the copy";
       case 5:
-        ask(player, state, `New name for ${row.label}:`, (answer) => {
+        ask(player, state, `New name for ${L.plain(row.label)}:`, (answer) => {
           if (!answer) throw new Error("Type a name");
           control("plan-update", { id: row.key, changes: { name: answer.slice(0, 48) } });
           state.status = `Renamed to ${answer}`;

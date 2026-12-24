@@ -39,12 +39,18 @@ function actor(t, who, stage, { items = [], amulet = true, done = REQUIRED, leve
   f.npc = who in SPAWN ? h.spawn(f, SPAWN[who], AT[who]) : null;
   f.sent = [];
   const sender = f.player.getPacketSender();
-  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript"]) {
+  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript", "sendInterfacePosition"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
   }
   return f;
 }
+/** The completion scroll's model: [item, zoom] and where it is placed. */
+const SCROLL_MODEL = (153 << 16) | 5;
+const scrollModel = (f) => ({
+  item: f.calls.filter((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+  place: f.sent.filter((call) => call.name === "sendInterfacePosition" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+});
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const xp = (f, skill) => f.player.getSkillManager().getExperience(skill);
@@ -248,6 +254,34 @@ test("Alice's other stages: savings, bank pass, the reminders and her thanks fro
   }
 });
 
+// rsprox.com bddf481588aa420ea6249abd7f2f843b, ticks 6839-6867: Alice before Malcolm has been talked to.
+test("Alice's first talk about the chickens has live's chat animations", async (t) => {
+  const f = actor(t, "alice", 10);
+  await h.talk(f, f.npc);
+  for (const [text, animation] of [
+    ["I am after one of your, er, unhealthier poultry.", 555],
+    ["You need those useless, undead chickens?", 589],
+    ["You need to talk to my husband", 589],
+    ["Whyever would this be?", 554],
+    ["Can't you see, he is dead.", 610],
+  ]) {
+    await until(f, text, ["I'm here about a quest."]);
+    assert.equal(expression(f), animation, text);
+  }
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 10, "only Malcolm moves the quest on");
+});
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 1051: Ghosts Ahoy is done, so the player reminds her of it.
+test("after Ghosts Ahoy the player recalls Necrovarus to the crone with live's chat animation", async (t) => {
+  const f = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  await h.talk(f, f.npc);
+  await until(f, "In addition, when I was attempting to thwart Necrovarus", ["I'm here about the farmers east of here."]);
+  assert.equal(expression(f), 591);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Well, the poor young lady has such family problems/);
+});
+
 test("the crone: the hair is a message box, the amulet comes when the second talk ends (1411-1429, 1453)", async (t) => {
   const f = actor(t, "crone", 70);
   await h.talk(f, f.npc);
@@ -276,6 +310,59 @@ test("the crone: the hair is a message box, the amulet comes when the second tal
   const bare = actor(t, "crone", 73, { amulet: false });
   assert.equal((await talk(bare)).at(-1), "Old crone: I most certainly am, but you don't have an ghostspeak amulet.");
   assert.equal(h.stage(bare), 73);
+});
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c, ticks 1033-1102, and c8aad1271f484ae8b7d09803c79f8a0d, 5742-5819.
+test("after Ghosts Ahoy the crone asks which matter first, at every stage of this quest she has", async (t) => {
+  const MENU = "I'm here about Necrovarus.|I'm here about the farmers east of here.";
+  const FARMERS = "I'm here about the farmers east of here.";
+  const f = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, MENU);
+  await h.choose(f, FARMERS);
+  assert.equal(h.shown(f).text, FARMERS);
+  await until(f, "In addition, when I was attempting to thwart Necrovarus");
+  await until(f, "In a flash, the crone whisks away an unseen hair from your shoulder.");
+  assert.equal(f.player.getDialogueManager().getCurrent().constructor.name, "StatementDialogue");
+  await until(f, "The second amulet will be useful");
+  assert.equal(h.stage(f), 70);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 73);
+
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, MENU);
+  await until(f, "Just being a good neighbour.", [FARMERS]);
+  await h.continueLine(f);
+  assert.equal(count(f, I.CRONE_MADE_AMULET), 1);
+  assert.equal(h.stage(f), 76);
+  assert.equal((await talk(f, [FARMERS])).at(-1), "Old crone: Disgraceful! Deliver that amulet; a young lady's happiness depends upon it.");
+
+  // The other option is her Ghosts Ahoy answer and leaves this quest alone.
+  const other = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  const said = await talk(other, ["I'm here about Necrovarus."]);
+  assert.match(said.at(-1), /^Old crone: So Necrovarus has let the ghosts go free/);
+  assert.equal(h.stage(other), 70);
+
+  // Walking off closes the menu with nothing changed, and two clicks in one tick open one menu.
+  await h.talk(other, other.npc);
+  const at = other.player.getLocation();
+  await other.connection.dispatch([{ type: "move", worldX: at.getX(), worldY: at.getY() - 1, modifierFlags: 0, run: false }]);
+  h.ticks(other, 2);
+  assert.equal(h.shown(other), null);
+  assert.equal(h.stage(other), 70);
+  await other.connection.dispatch([{ type: "npc_option", index: other.npc.getIndex(), clickType: 1 }, { type: "npc_option", index: other.npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 20 && !h.shown(other); i++) h.tick(other);
+  assert.equal(h.shown(other).text, MENU);
+});
+
+// rsprox.com bddf481588aa420ea6249abd7f2f843b, ticks 7283 and 7353: no Ghosts Ahoy, no menu.
+test("without Ghosts Ahoy the crone has no menu at stages 70, 73 and 76", async (t) => {
+  for (const stage of [70, 73, 76]) {
+    const f = actor(t, "crone", stage);
+    await h.talk(f, f.npc);
+    assert.equal(h.shown(f).text, "I'm here about the farmers east of here.");
+    assert.equal(h.shown(f).who, "PLAYER");
+  }
 });
 
 test("from stage 80 the crone is thanked, with no menu for a player without Ghosts Ahoy (2120)", async (t) => {
@@ -312,6 +399,7 @@ function sceneTick(f) {
     if (npc?.__questSceneOwner === f.player) npc.getMovementQueue().process();
   }
 }
+const tileOf = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
 const actorOf = (f, id) => [...core.World.getNpcs()].find((npc) => npc?.__questSceneOwner === f.player && npc.getId() === id);
 const SceneData = require("../plugins/quests/animalmagnetism/data/scene.json");
 /** A scene actor's tile as a source tile of the farm. */
@@ -343,6 +431,7 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   await h.talk(f, f.npc);
   await until(f, "Stand back while I catches 'em, ya city slicker.");
   assert.equal(h.stage(f), 80);
+  const from = tileOf(f);
   const start = f.tick;
   await sceneContinue(f);
   assert.equal(h.stage(f), 90);
@@ -369,6 +458,7 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
     ["Well, that's one way to catch a chicken, I suppose.", null, 588],
   ];
   const shownAt = [];
+  const bessie = [];
   for (const [index, [text, head, anim]] of lines.entries()) {
     const continued = f.tick;
     const line = await sceneLine(f, text);
@@ -385,6 +475,11 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
       assert.deepEqual(sourceTile(f, actorOf(f, 4421)), [3630, 3529], "the cow");
       assert.deepEqual(sourceTile(f, actorOf(f, 4420)), [3630, 3529], "the cow killer");
       assert.ok(actorOf(f, 4422), "Alice walks in");
+      const cow = actorOf(f, 4421);
+      for (const name of ["performAnimation", "showHitsplat"]) {
+        const original = cow[name].bind(cow);
+        cow[name] = (...args) => { bessie.push([name, f.tick, args[0]?.getId?.() ?? args[0]]); return original(...args); };
+      }
     }
     if (index === 8) assert.equal(h.stage(f), 90);
     if (index === 9) {
@@ -398,10 +493,12 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   // Recorded gaps between a continue and the next line: 25 after the first chase, 18, 12, then the short ones.
   assert.deepEqual(shownAt.slice(1), [25, 18, 12, 0, 1, 2, 0, 9, 10]);
   assert.equal(actorOf(f, 4421), undefined, "Bessie is gone after the hit");
+  // rsprox.com 6a2e12566b9e46298af1fce846130f3c: hit for 8 at 1275, seq 5851 at 1276.
+  assert.deepEqual(bessie.map(([name, , value]) => [name, value]), [["showHitsplat", 8], ["performAnimation", 5851]]);
+  assert.equal(bessie[1][1] - bessie[0][1], 1, "a tick after the hit");
 
   for (let i = 0; i < 12; i++) sceneTick(f);
-  const out = f.player.getLocation();
-  assert.deepEqual([out.getX(), out.getY(), out.getZ()], [3617, 3525, 0]);
+  assert.deepEqual(tileOf(f), from, "back where the chase began");
   assert.equal(f.player.getPacketSender().getVarbit(CUTSCENE_STATUS), 0);
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_STATE), 0);
   assert.ok(f.sent.some((call) => call.name === "sendJingle" && call.args[0] === 236));
@@ -409,6 +506,54 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   assert.equal([...core.World.getNpcs()].some((npc) => npc?.__questSceneOwner === f.player), false, "no actor is left behind");
   assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false, "the player can walk again");
   assert.equal(h.stage(f), 100);
+});
+
+/** Talks Malcolm into the chase on a recorded pair of tiles, up to its first line. */
+async function startChase(t, playerTile, malcolmTile) {
+  const f = actor(t, "malcolm", 80);
+  f.npc.setLocation(new core.Location(...malcolmTile));
+  f.player.moveTo(new core.Location(...playerTile));
+  h.tick(f);
+  await h.talk(f, f.npc);
+  await until(f, "Stand back while I catches 'em, ya city slicker.");
+  assert.deepEqual(tileOf(f), playerTile);
+  await sceneContinue(f);
+  await sceneLine(f, "Here, chicky chicky!");
+  assert.notDeepEqual(tileOf(f), playerTile, "in the copy");
+  return f;
+}
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c (1196, 1313) and c8aad1271f484ae8b7d09803c79f8a0d (5937, 6058).
+for (const [playerTile, malcolmTile] of [[[3621, 3530, 0], [3621, 3531, 0]], [[3613, 3528, 0], [3613, 3527, 0]]]) {
+  test(`the chase ends on the tile it began from: ${playerTile.slice(0, 2)}`, async (t) => {
+    const f = await startChase(t, playerTile, malcolmTile);
+    for (let line = 0; line < 10; line++) {
+      for (let i = 0; i < 60 && !h.shown(f); i++) sceneTick(f);
+      assert.ok(h.shown(f), `line ${line} is up`);
+      await sceneContinue(f);
+    }
+    for (let i = 0; i < 12; i++) sceneTick(f);
+    assert.equal(h.stage(f), 100);
+    assert.deepEqual(tileOf(f), playerTile);
+  });
+}
+
+test("a chase cut short leaves the player on the tile it began from", async (t) => {
+  const from = [3621, 3530, 0], malcolm = [3621, 3531, 0];
+  const EXIT = "animal-magnetism:scene-exit";
+
+  const gone = await startChase(t, from, malcolm);
+  assert.deepEqual(gone.player.getAttribute(EXIT), from, "what a server stop would restore at login");
+  const grave = { player: gone.player, tile: null };
+  h.PM.emitCustomEvent("gravestones:grave-location", grave);
+  assert.deepEqual(grave.tile, { x: from[0], y: from[1], z: from[2] }, "a death's grave");
+  gone.player.getArea().leave(gone.player, true);
+  assert.deepEqual(tileOf(gone), from, "a logout is saved there");
+
+  const moved = await startChase(t, from, malcolm);
+  moved.player.getArea().leave(moved.player, false);
+  assert.deepEqual(tileOf(moved), from, "the copy ended some other way");
+  assert.equal(moved.player.getPacketSender().getVarbit(CUTSCENE_STATUS), 0);
 });
 
 test("a logout inside the chase leaves stage 90 and Malcolm starts it again", async (t) => {
@@ -818,6 +963,8 @@ test("the pattern, the container (3577) and the reward (3580-3582)", async (t) =
   const scroll = f.calls.filter((call) => call.name === "sendString" && (call.args[1] >> 16) === 153).map((call) => call.args[0]).filter(Boolean);
   assert.deepEqual(scroll.slice(-6), ["1 Quest Point", "2,500 Woodcutting XP", "1,000 Crafting XP", "1,000 Fletching XP", "1,000 Slayer XP", "An Ava's Device"]);
   assert.ok(texts(f).some((text) => /Congratulations, you've completed a quest/.test(text)));
+  // rsprox.com c8aad1271f484ae8b7d09803c79f8a0d, tick 7183.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 });
 
 test("below 50 Ranged the reward is the attractor; missing container parts are named", async (t) => {
@@ -828,6 +975,8 @@ test("below 50 Ranged the reward is the attractor; missing container parts are n
   assert.equal(h.stage(f), 240);
   assert.equal(count(f, I.AVAS_ATTRACTOR), 1);
   assert.equal(count(f, I.AVAS_ACCUMULATOR), 0);
+  // rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 2449: the attractor in the pack, the accumulator on the scroll.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 
   const parts = actor(t, "ava", 220, { items: [I.A_PATTERN, I.POLISHED_BUTTONS] });
   await useItems(parts, I.A_PATTERN, I.POLISHED_BUTTONS);

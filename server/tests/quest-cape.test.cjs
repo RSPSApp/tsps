@@ -6,13 +6,13 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const QuestRuntime = require('../plugins/quests/QuestRuntime');
 const attachQuestCape = require('../plugins/quests/QuestCape.QuestCape');
 
-const answers = { quests: true, diaries: true, equipmentRequirements: true };
+const answers = { quests: true, unfinished: null, diaries: true, equipmentRequirements: true };
 const eventHandlers = new Map();
 const api = new Proxy({
   core: PluginManager.getCoreApi(),
   getPluginConfig: (key, fallback) => key === "quests:equipment-requirements" ? answers.equipmentRequirements : fallback,
   emitCustomEvent(name, request) {
-    if (name === 'quest:is-complete') request.complete = answers.quests;
+    if (name === 'quest:is-complete') request.complete = answers.quests && request.key !== answers.unfinished;
     else if (name === 'diary:all-complete') request.complete = answers.diaries;
     else for (const handler of eventHandlers.get(name) ?? []) handler(request);
   },
@@ -41,7 +41,7 @@ const registered = [
 QuestRuntime.getRegisteredQuests = () => registered;
 attachQuestCape(api);
 const {
-  allQuestsComplete, allDiariesComplete, answerCapeRequirement, buyCape, sellCape, ownsCape,
+  allQuestsComplete, allDiariesComplete, onQuestCompleted, answerCapeRequirement, buyCape, sellCape, ownsCape,
   filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, removeInvalidCape,
 } = attachQuestCape._test;
 
@@ -75,6 +75,39 @@ test('cape eligibility fails closed for a missing quest and asks whether every d
   answers.diaries = false;
   assert.equal(allDiariesComplete({}), false);
   answers.diaries = true;
+});
+
+test('cape eligibility needs every main quest complete, and no miniquest', (t) => {
+  t.after(() => { answers.unfinished = null; registered.pop(); });
+  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
+  answers.unfinished = 'bear_your_soul';
+  assert.equal(allQuestsComplete({}), true);
+  for (const { key } of registered.slice(0, -1)) {
+    answers.unfinished = key;
+    assert.equal(allQuestsComplete({}), false, key);
+  }
+});
+
+test('a miniquest does not stand in for a missing main quest', (t) => {
+  const removed = registered.pop();
+  t.after(() => { registered.pop(); registered.push(removed); });
+  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
+  assert.equal(allQuestsComplete({}), false);
+});
+
+test('only the last main quest announces the cape', (t) => {
+  t.after(() => { answers.unfinished = null; });
+  const messages = [];
+  const player = { sendMessage: (message) => messages.push(message) };
+  answers.unfinished = 'recipe_for_disaster';
+  onQuestCompleted({ player, quest: registered[0] });
+  assert.deepEqual(messages, []);
+  answers.unfinished = null;
+  onQuestCompleted({ player, quest: registered[2] });
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /completed every quest/);
+  onQuestCompleted({ player, quest: { key: 'bear_your_soul', name: 'Bear Your Soul' } });
+  assert.equal(messages.length, 1, 'a miniquest finished later says nothing');
 });
 
 test('cape purchase requires the complete cache catalogue and accepts the freed coin slot', () => {

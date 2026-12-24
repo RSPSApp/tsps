@@ -39,6 +39,8 @@ let watched = null;
 
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(path.resolve(__dirname, '..'));
+  // The definitions as GameBuilder loads them, with the Slagilith's hand-set combat XP bonus.
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
   core.RegionManager.init();
@@ -151,7 +153,10 @@ test('without a pickaxe a hit on the Slagilith deals a third (Mod Ash), rounded 
     assert.deepEqual(result.landed, result.rolled.slice(0, result.landed.length).map(third), `${weapon}: a third of each hit lands`);
     assert.equal(result.lost, sum(result.landed), `${weapon}: the target loses what lands`);
     assert.deepEqual(result.landedMax, result.rolledMax.slice(0, result.landed.length).map(third), `${weapon}: the max hit marker moves with the cut`);
-    assert.equal(result.attackXp, sum(result.rolled) * 4, `${weapon}: Attack XP on the full damage`);
+    // The Wiki's infobox gives the Slagilith a hand-set +3% (docs/combat-xp-bonus.md): 4.12 per damage,
+    // floored to tenths per hit, then shown whole.
+    assert.equal(result.attackXp, Math.floor(sum(result.rolled.map((damage) => Math.floor(damage * 41.2 + 1e-6) / 10))),
+      `${weapon}: Attack XP on the full damage`);
   }
 });
 

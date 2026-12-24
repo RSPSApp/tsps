@@ -39,11 +39,10 @@ and, as a retreating NPC, regenerated 10% of her hitpoints a tick (checked in ga
 of 200 came up at 180). At death the lair spawn is restored, so her respawn clone appears where
 it always has.
 
-From her first burrow she also carries `combat:no-regen` for the rest of her life. Any NPC left
-alone 20 seconds regenerates 10% of its hitpoints a tick here, and finding her after a burrow
-often takes longer: in game she came up at 64 and was back to 200 before a player reached her.
-With the flag, a resurfaced Mole left alone for 50 ticks kept her damage. A respawn is a new NPC
-without the flag.
+Burrowing doesn't stop her regenerating: she heals 1 hitpoint every 100 ticks, as listed for the
+Giant Mole on the Wiki's measured regen rates (User:Orion/Regen). She used to carry
+`combat:no-regen` from her first burrow, added when any NPC left alone here healed 10% of its
+hitpoints a tick; NPCs now heal 1 hitpoint per regen interval, so the flag was removed.
 
 ## Combat achievements
 

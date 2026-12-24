@@ -70,6 +70,10 @@ function actor(t, at, skill) {
   Math.random = () => {
     const stack = new Error().stack;
     if (stack.includes("rollCatch")) return 0;
+    // Fishing.plugin's random stop (1 in 91 a catch, on a spot Relocation.Fishing has not picked up yet) never comes.
+    if (/getRandom[^\n]*\n[^\n]*Fishing\.plugin/.test(stack)) return 0.999999;
+    // Mining.plugin's ore roll succeeds, and its gem roll (1/256, a gem in the ore's place) misses.
+    if (stack.includes("rollSucceeds") || stack.includes("rollGemTable")) return 0;
     if (stack.includes("rollClueBottles") || stack.includes("Pet") || stack.includes("pet")) return 0.999999;
     // The spot stays put for the whole test: its relocation timer rolls its longest.
     if (stack.includes("Relocation.Fishing")) return 0.999999;
@@ -290,4 +294,35 @@ test("a tree felled while the journal is open ends the chop without a fresh swin
   t.mock.method(f.p, "performAnimation", (animation) => { animations.push(animation?.getId?.()); return perform(animation); });
   ticks(3);
   assert.equal(animations.some((id) => id > 0 && id !== 65535), false, "no swing at a felled tree");
+});
+
+test("a walk click under View equipment stats closes it, clears busy and walks (live 237/1089 t19)", async (t) => {
+  // Live answers a world click on the click's own tick: busy 1 -> 0, the screen closed, a step.
+  // The busy modal is not a walk lock outside content that sets one itself (the Colosseum does).
+  const f = actor(t, { x: 3103, y: 3424 }, core.Skill.MINING);
+  ticks(1);
+  f.p.needsPlacement = false;
+  await send(f, STATS_PACKET);
+  assert.equal(f.p.getInterfaceId(), 84, "the equipment stats screen opens");
+  assert.deepEqual(f.busy, [1]);
+  const at = f.p.getLocation();
+  await send(f, { type: "move", worldX: 3108, worldY: 3424, modifierFlags: 0, run: false });
+  ticks(3);
+  assert.equal(f.p.getInterfaceId(), -1, "the click closes the screen");
+  assert.deepEqual(f.busy, [1, 0], "and clears busy");
+  assert.equal(f.p.getLocation().equals(at), false, "and the player walks");
+});
+
+test("a pathfind click under the diary journal closes it and walks too", async (t) => {
+  const f = actor(t, { x: 3103, y: 3424 }, core.Skill.MINING);
+  ticks(1);
+  f.p.needsPlacement = false;
+  await send(f, DIARY_PACKET);
+  assert.equal(f.p.getInterfaceId(), 741);
+  const at = f.p.getLocation();
+  await send(f, { type: "pathfind", toX: 3108, toY: 3424 });
+  ticks(3);
+  assert.equal(f.p.getInterfaceId(), -1, "the click closes the journal");
+  assert.deepEqual(f.busy, [1, 0]);
+  assert.equal(f.p.getLocation().equals(at), false, "and the player walks");
 });

@@ -41,7 +41,13 @@ const MODIFIERS = [
 const FIRST_OFFER = [4, 5, 12];
 const LATE_MODIFIERS = new Set(["red-flag", "dynamic-duo"]);
 const LATE_FROM_WAVE = 7;
-const DYNAMIC_DUO_LAST_WAVE = 11;
+const LAST_OFFER_WAVE = 11;
+/**
+ * Wiki (Modifiers): Dynamic Duo, Mantimayhem (every tier), Reentry (every tier) and Red Flag are
+ * each "Will not be given as an option after wave 11" - the wave-12 (Sol Heredit) screen offers
+ * none of them.
+ */
+const NOT_AFTER_WAVE_11 = new Set(["dynamic-duo", "mantimayhem", "reentry", "red-flag"]);
 /** How much likelier an upgrade is than a new modifier (the Wiki gives no figure). */
 const UPGRADE_WEIGHT = 2;
 
@@ -124,7 +130,7 @@ class ModifierSet {
     for (const modifier of definitions().values()) {
       if (this.maxed(modifier.key)) continue;
       if (LATE_MODIFIERS.has(modifier.id) && wave < LATE_FROM_WAVE) continue;
-      if (modifier.id === "dynamic-duo" && wave > DYNAMIC_DUO_LAST_WAVE) continue;
+      if (NOT_AFTER_WAVE_11.has(modifier.id) && wave > LAST_OFFER_WAVE) continue;
       pool.push({ key: modifier.key, weight: this.tier(modifier.key) > 0 ? UPGRADE_WEIGHT : 1 });
     }
     const picked = [];

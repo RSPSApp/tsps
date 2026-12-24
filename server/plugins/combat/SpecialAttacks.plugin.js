@@ -69,6 +69,7 @@ module.exports = {
     require("./specials/NoxiousHalberd.SpecialAttack")(api);
     require("./specials/OsmumtensFang.SpecialAttack")(api);
     require("./specials/PurgingStaff.SpecialAttack")(api);
+    require("./specials/Retainer.SpecialAttack")(api);
     require("./specials/Rondache.SpecialAttack")(api);
     require("./specials/RosewoodBlowpipe.SpecialAttack")(api);
     require("./specials/RuneClaws.SpecialAttack")(api);
@@ -90,6 +91,7 @@ module.exports = {
     require("./specials/TonalzticsOfRalos.SpecialAttack")(api);
     require("./specials/ToxicBlowpipe.SpecialAttack")(api);
     require("./specials/ToxicStaffOfTheDead.SpecialAttack")(api);
+    require("./specials/UrsineChainmace.SpecialAttack")(api);
     require("./specials/VestasLongsword.SpecialAttack")(api);
     require("./specials/VestasLongswordBh.SpecialAttack")(api);
     require("./specials/VestasSpearBh.SpecialAttack")(api);

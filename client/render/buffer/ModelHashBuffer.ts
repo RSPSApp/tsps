@@ -60,6 +60,7 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         model.faceAlphas,
         model.faceRenderPriorities,
         model.faceRenderLayers,
+        model.faceDecalRanks,
         model.faceTextures,
     ];
     let length = model.uvs?.length ?? 0;

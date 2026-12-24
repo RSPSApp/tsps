@@ -637,6 +637,21 @@ test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/0
   assert.ok(xp > 0);
 });
 
+test("Thorns on an NPC nothing hurts (NPC.setTakesNoDamage) pays no XP", () => {
+  const player = character("pact-thorns-unhurt", { pacts: { [effect("thorns_damage")]: 1 } });
+  shield(player, ITEMS.runeKiteshield);
+  let xp = 0;
+  player.getSkillManager().addExperience = (_skill, amount) => { xp += amount; };
+  const attacker = giant();
+  const attack = () => hooks.onCombatHitResolved({ attacker, target: player, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+  attacker.isTakingNoDamage = () => true;
+  attack();
+  assert.equal(xp, 0);
+  attacker.isTakingNoDamage = () => false;
+  attack();
+  assert.ok(xp > 0, "any other NPC pays it");
+});
+
 test("Thorns pays the current melee style's XP; Attack off a melee weapon or autocasting (rsprox captures)", () => {
   const xp = (player) => {
     const gained = {};
@@ -763,6 +778,39 @@ test("shield reflect alone is nobody's kill, where thorns credits its wearer (#3
   assert.equal(npc.getHitpoints(), 0, "the reflected hit still lands");
   assert.equal(npc.getCombat().getKiller(false), null,
     "a shield reflection is not the wearer's damage: only thorns marks itself as counting");
+});
+
+// Wiki (Demonic Pacts): "Stat boosts, attack speed increases, and melee range increases apply, but effects like
+// Thorns, Echoes, and Blindbag do not work against players."
+test("PvP: against a player, no extra hit, spec energy or distance heal; a player's 0 is no block heal", () => {
+  const { holder } = cast("pvp-melee", {
+    [effect("light_weapon_doublehit")]: 1, [effect("hit_restore_spec_energy")]: 1,
+    [effect("melee_distance_healing_chance")]: 1, [effect("shield_block_heal")]: 1,
+  });
+  const opponent = character("pvp-melee-victim");
+  const queued = [];
+  const add = core.CombatFactory.addPendingHit;
+  core.CombatFactory.addPendingHit = (hit) => queued.push(hit);
+  try {
+    wield(holder, ITEMS.whip);
+    cycle(700);
+    randoms([0]);
+    heals();
+    emitted.length = 0;
+    hooks.onPlayerDealtDamage({ player: holder, target: opponent, hit: landed(core.CombatType.MELEE, [splat(10)]) });
+    assert.equal(queued.length, 0, "no light-weapon extra hit");
+    assert.deepEqual(heals(), [], "no distance heal");
+    holder.setSpecialPercentage(50);
+    hooks.onCombatHitResolved({ attacker: holder, target: opponent, hit: landed(core.CombatType.MELEE, [splat(4)]) });
+    assert.equal(holder.getSpecialPercentage(), 50, "no spec energy");
+    shield(holder, ITEMS.dragonDefender);
+    holder.getSkillManager().setCurrentLevel(Skill.PRAYER, 50, false);
+    hooks.onCombatHitResolved({ attacker: opponent, target: holder, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+    assert.deepEqual(heals(), [], "no block heal on a player's 0");
+    assert.equal(holder.getSkillManager().getCurrentLevel(Skill.PRAYER), 50);
+  } finally {
+    core.CombatFactory.addPendingHit = add;
+  }
 });
 
 test("0 damage taken with a two-handed shield or an off-hand heals 2 and restores 2 Prayer", () => {

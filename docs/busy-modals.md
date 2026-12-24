@@ -43,9 +43,9 @@ Moving between the CA screens keeps busy at 1, with no 0 in between
   - "paused" while a busy modal is open, or while a level-up dialogue holds the session;
   - "restart" on the first tick after a busy modal closes;
   - "run" otherwise.
-- On a restart, woodcutting, mining, fishing, shooting-star mining and dense runestone go back
-  through their start path: the start animation (and, for fishing and woodcutting, the start
-  message), then a fresh click's first-roll delay. Star and rock mining swing without the
+- On a restart, woodcutting, mining, fishing (a rod at a deep sea shoal too), shooting-star mining
+  and dense runestone go back through their start path: the start animation (and, for fishing and
+  woodcutting, the start message), then a fresh click's first-roll delay. Star and rock mining swing without the
   "You swing your pick" line, as 227/00562 t179 shows. An overdue roll doesn't go off the moment the modal closes.
 - Timing: the restart runs on the task tick after the close, one tick later than live's busy-0
   tick in 227/00555.
@@ -57,6 +57,13 @@ Tests: `server/tests/busy-modal-pause.test.cjs`.
 - **Make-X skills** (fletching, smithing, cooking, crafting, herblore) under a busy modal.
   Crafting still ends when any interface opens.
 - **Attacks** under a busy modal.
+- **Other gathering that doesn't call `SkillActions.modalPause`.** These keep rolling while a busy
+  modal is open, so only the five skills above pause: Motherlode Mine (`tickMiner` in
+  `Veins.MotherlodeMine.js`), Tempoross harpooning (`Spots.Tempoross.js`), Zalcano tephra mining
+  (`Tephra.Zalcano.js`), Wintertodt root chopping and fletching (`Supplies.Wintertodt.js`) and Forestry
+  Rising Roots chopping (`Roots.Forestry.js`). Farming patch work doesn't pause either: it ends instead,
+  because `Player.busy()` is true while the modal's main interface is open (`workStep` in
+  `Patches.Farming.js`).
 - **Walking.** Live splits by layout. On Resizable-modern the walk pauses and resumes on the
   close tick (227/00552 t12937-12940). On Resizable-classic it walks on (227/1000342 t8963),
   as tsps does.

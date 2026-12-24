@@ -388,9 +388,14 @@ function applyAncientBrew(player, magicFlat, magicPercent) {
   }
 }
 
-const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC, Skill.HITPOINTS];
+/**
+ * The stats a Menaphite remedy restores. Not Hitpoints: the Wiki's "combat stats (excluding prayer)" are the ones that
+ * can be drained, its Hitpoints page lists every way to heal and the remedy isn't one, and RuneLite's item stats
+ * (ItemStatChanges) give the remedy these five.
+ */
+const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC];
 
-/** Menaphite remedy (Wiki): 6 + 16% of every combat stat, never above base. */
+/** Menaphite remedy (Wiki): 6 + 16% of each, never above base. */
 function restoreCombatStats(player) {
   for (const skill of MENAPHITE_SKILLS) {
     const max = getMaxLevel(player, skill);
@@ -892,6 +897,8 @@ function registerPotion(definition) {
     beverage: definition.beverage === true,
     // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
     leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
+    // Whether automatic vial smashing breaks what the last dose leaves.
+    smashable: definition.smashable === true,
     // null: nothing is left once the last dose is drunk.
     emptyItemId: definition.emptyItemId === null
       ? NO_EMPTY_ITEM
@@ -984,11 +991,10 @@ registerDrink({ name: "Beer", chains: [[Items.BEER]], emptyItemId: Items.BEER_GL
 
 // Beer tankard (Wiki): heals 4, Strength +(2 + 4% of base), Attack -(2 + 10% of current), the empty
 // Tankard left. rsprox captures (local 1001364 tick 3056, at 49 Attack / 63 Strength): human_eat, sound
-// 2401, two spam lines, Attack 43, Strength 67. The lines are the Wiki's ("You quaff the beer. You feel
-// slightly reinvigorated... but very dizzy too"), split as the recording splits them. Recorded difference:
-// that recording has no "slightly" ("You quaff the beer. You feel reinvigorated...").
+// 2401, two spam lines, Attack 43, Strength 67. The lines are the recording's (rev 241 910002 tick 3056: "You
+// quaff the beer. You feel reinvigorated..." / "...but very dizzy too."); the Wiki's "slightly" is not sent.
 registerDrink({ name: "Beer tankard", chains: [[Items.BEER_TANKARD]], emptyItemId: Items.TANKARD,
-  drink: { messages: () => ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."] },
+  drink: { messages: () => ["You quaff the beer. You feel reinvigorated...", "...but very dizzy too."] },
   requiresFoodPermission: true, shareable: false, effect: (player) => {
     heal(player, 4);
     boostSkill(player, Skill.STRENGTH, 2, 0.04);
@@ -1516,16 +1522,18 @@ registerPotion({
 registerPotion({
   name: "Bastion potion",
   chains: [doseChain("BASTION_POTION_4_", "BASTION_POTION_3_", "BASTION_POTION_2_", "BASTION_POTION_1_")],
+  // Wiki Bastion potion: Ranged as a Ranging potion (4 + 10%), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.RANGED, 5, 0.15);
+    boostSkill(player, Skill.RANGED, 4, 0.1);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
 registerPotion({
   name: "Battlemage potion",
   chains: [doseChain("BATTLEMAGE_POTION_4_", "BATTLEMAGE_POTION_3_", "BATTLEMAGE_POTION_2_", "BATTLEMAGE_POTION_1_")],
+  // Wiki Battlemage potion: Magic as a Magic potion (a flat 4), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.MAGIC, 4, 0.15);
+    boostSkill(player, Skill.MAGIC, 4, 0);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
@@ -1644,11 +1652,13 @@ registerPotion({
   effect: (player) => restoreRunEnergy(player, 40),
 });
 // The Gauntlet's potion (Wiki): restores prayer like a prayer potion, 40% run energy, and works
-// as a stamina potion. Made with 3 doses; the guides' one vial per potion suggests no vial is left.
+// as a stamina potion. The last dose leaves the Gauntlet's vial, which automatic smashing breaks (Wiki,
+// The Gauntlet, changes of 2 July 2020); Gauntlet Prep swaps in the corrupted one.
 registerPotion({
   name: "Egniol potion",
   chains: [doseChain("EGNIOL_POTION_4_", "EGNIOL_POTION_3_", "EGNIOL_POTION_2_", "EGNIOL_POTION_1_")],
-  emptyItemId: null,
+  emptyItemId: 23879,
+  smashable: true,
   effect: (player) => {
     applyPrayerRestore(player, false);
     restoreRunEnergy(player, 40);
@@ -1907,7 +1917,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.RANGED, 5, 0.15);
+        boostSkill(p, Skill.RANGED, 4, 0.1);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.RANGED, Skill.DEFENCE]
@@ -1920,7 +1930,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.MAGIC, 4, 0.15);
+        boostSkill(p, Skill.MAGIC, 4, 0);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.MAGIC, Skill.DEFENCE]
@@ -2274,7 +2284,9 @@ function processOverload(player) {
   }
 
   if (state.damageHitsRemaining > 0 && now >= state.nextDamageAt) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+    const hit = new HitDamage(10, HitMask.RED);
+    hit.selfInflicted = true; // not for content to scale (a raid's extra damage)
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
     state.damageHitsRemaining--;
     state.nextDamageAt = now + OVERLOAD_DAMAGE_INTERVAL_MS;
   }
@@ -2329,14 +2341,15 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   Sounds.sendSound(player, Sound.DRINK);
 
   const meta = inventory.getItems()[slot]?.getMeta();
-  const smashVial = entry.replacementId === ItemIds.VIAL
-    && entry.replacementId === entry.potion.emptyItemId
+  const emptied = entry.replacementId === entry.potion.emptyItemId;
+  const smashVial = emptied && (entry.replacementId === ItemIds.VIAL || entry.potion.smashable)
     && player.getPacketSender().getVarbit?.(AUTO_SMASH_VIALS_VARBIT) === 1;
-  const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
   // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
   // that then stands in for the doses left.
   const dose = { player, itemId, name: entry.potion.name, sipped: entry.potion.sipped !== false, beverage: entry.potion.beverage === true, keep: false, keptLine: null };
   pluginApi.emitCustomEvent("potions:dose", dose);
+  // A listener may name the vessel the last dose leaves (dose.emptyItemId: the Corrupted Gauntlet's vial).
+  const replacement = smashVial ? NO_EMPTY_ITEM : (emptied && dose.emptyItemId) || entry.replacementId;
   if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading
   // potion." and its doses-left lines, the beer and cider lines, "You have finished your potion."
@@ -2373,7 +2386,7 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
     // The finished line, then the smash (rsprox 236/03932.txt:72353-72354, 237/01104.txt:464410; 62 recorded).
     spam("You have finished your potion.");
     spam("You quickly smash the empty vial using the trick a Barbarian taught you.");
-  } else if (entry.replacementId === entry.potion.emptyItemId) {
+  } else if (emptied) {
     // The gourd line is spam too (rsprox local 1000495, rev 227: strong Xeric's aid(1) ticks 2216 and
     // 4476, strong revitalisation(1) tick 2325).
     spam(entry.potion.area === "chambers-of-xeric" ? "You have finished your potion. The gourd vial disintegrates." : "You have finished your potion.");

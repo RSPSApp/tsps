@@ -4,15 +4,16 @@
  *   south-west, 2 tiles a tick, every tile's map animation sent at once with its delay. A
  *   player on a tile as it passes takes up to 20 and loses their protection prayers (Wiki).
  * - Fire streaks (captured): lanes lit from a start tile outside the floor at the east or west
- *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 6-9 streaks in phase 2).
+ *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 5-10 streaks in phase 2).
  *   Walking through is safe; standing in one burns and binds for 3 ticks (player-reported).
  * - Shadow Crash (phase 3, captured): three rocks in a line through the player, their shadows
- *   closing in on the middle one in a bowtie 3 ticks later; a player on it as the shadows appear takes
+ *   closing in on the middle one in a bowtie 3 ticks later (a diagonal one's: the two quadrants on the rock line); a player on it as the shadows appear takes
  *   14-20 the tick after (captured; 20 is the Wiki's top).
  */
 const Common = require("./Common.Yama");
 const Hits = require("./Hits.Yama");
 const Glyphs = require("./Glyphs.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 
 const CYCLES_PER_STEP = 15;
 const STREAK_CYCLES = [15, 30];
@@ -136,7 +137,7 @@ function shadowBurn(fight) {
     return;
   }
   const { message, lockTicks } = Common.data.hazards.wave;
-  Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage));
+  Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage), { source: "shadow" });
   player.sendMessage(message);
   lockedUntil.set(player, Common.core.World.getProcessCycle() + lockTicks);
   for (const prayer of PROTECTION) {
@@ -146,14 +147,26 @@ function shadowBurn(fight) {
 
 // ------------------------------------------------------------------ fire streaks
 
+/** A set's size from `fewest` to `most`, drawn by the weights seen live (a size with no weight counts 1; 0 is never drawn). */
+function setSize(fewest, most, weights) {
+  const sizes = [];
+  for (let size = fewest; size <= most; size++) sizes.push([size, weights?.[size] ?? 1]);
+  let roll = Math.random() * sizes.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [size, weight] of sizes) {
+    roll -= weight;
+    if (roll < 0) return size;
+  }
+  return most;
+}
+
 /**
- * One set of streaks: 6 to 9 on distinct rows, each from the west or east start tile its row has
+ * One set of streaks: 5 to 10 on distinct rows, each from the west or east start tile its row has
  * (captured: the start is a tile outside the floor, lit for `warnTicks`).
  */
 function streaks(fight) {
-  const { warnTicks, count, lanes } = Common.data.hazards.streak;
+  const { warnTicks, count, countWeights, lanes } = Common.data.hazards.streak;
   const [fewest, most] = count;
-  const how = fewest + Math.floor(Math.random() * (most - fewest + 1));
+  const how = setSize(fewest, most, countWeights);
   for (const [y, west, east] of shuffled(lanes).slice(0, how)) {
     const fromWest = east == null || (west != null && Math.random() < 0.5);
     const start = fromWest ? west : east;
@@ -166,7 +179,8 @@ function streaks(fight) {
  * Each tick: a streak shows its start tile while it waits, then (captured) the tile after it alone at
  * 30 cycles, and from the next tick two more each, at 15 and 30: tile `2k` and `2k + 1` from the start
  * on the k-th tick of the move, up to the tile before the row's far start (a lane never seen from its far end,
- * i.e. with none, runs to the floor's edge on its row: the far start there is unknown).
+ * i.e. with none, runs to the floor's edge on its row: the far start there is unknown). A tile off the floor keeps its
+ * place in the timing but is not drawn (captured: 52 of 414 streaks cross such tiles, none of them sent).
  */
 function processStreaks(fight) {
   const { player, session } = fight;
@@ -186,6 +200,7 @@ function processStreaks(fight) {
       if (next.length === 0 && 2 * k > reach) return false;
       next.forEach((i) => {
         const x = streak.start + streak.dir * i;
+        if (!onFloor(x, streak.y)) return;
         Hits.tileGraphic(player, session.tile([x, streak.y, 0]), spot, { delay: STREAK_CYCLES[i % 2 === 0 ? 0 : 1] });
       });
       streak.tiles = next.map((i) => streak.start + streak.dir * i);
@@ -194,7 +209,7 @@ function processStreaks(fight) {
       if (Glyphs.immune(fight, "fire", FADING)) {
         Glyphs.blocked(fight, "fire", FADING);
       } else {
-        Hits.damage(player, Hits.randomInt(...damage));
+        Hits.damage(player, Hits.randomInt(...damage), { source: "fire" });
         Hits.root(player, bindTicks);
         player.sendMessage(message);
         player.performAnimation(new Common.core.Animation(hitAnim));
@@ -215,18 +230,34 @@ function processStreaks(fight) {
 const CARDINAL_AXES = [[0, 1], [1, 0]];
 const DIAGONAL_AXES = [[1, 1], [1, -1]];
 const SHADOW_DELAYS = [30, 23, 15, 8];
+/** A diagonal crash's shadows: out to this many steps (|dx| + |dy|), each step 6 cycles sooner than the last (captured). */
+const DIAGONAL_SHADOW_STEPS = 5;
+const DIAGONAL_SHADOW_CYCLES = 6;
 
-/** The bowtie a crash's shadows cover around its centre, with each tile's delay. */
+/**
+ * The bowtie a crash's shadows cover around its centre, with each tile's delay. A cardinal one's narrows to the centre
+ * (7 wide 3 out, then 5, 3, 1); a diagonal one's fills the two quadrants the rocks lie in out to 5 steps, at
+ * 30 - 6 x steps cycles (captured: 45 of 45 diagonal crashes, e.g. 940002:790 rocks, 793 shadows).
+ */
 function bowtie([ux, uy], reach) {
   const cells = [];
   const diagonal = ux !== 0 && uy !== 0;
+  if (diagonal) {
+    for (let dx = -DIAGONAL_SHADOW_STEPS; dx <= DIAGONAL_SHADOW_STEPS; dx++) {
+      for (let dy = -DIAGONAL_SHADOW_STEPS; dy <= DIAGONAL_SHADOW_STEPS; dy++) {
+        const steps = Math.abs(dx) + Math.abs(dy);
+        if (steps > DIAGONAL_SHADOW_STEPS || dx * ux * dy * uy < 0) continue;
+        cells.push({ dx, dy, delay: SHADOW_DELAYS[0] - DIAGONAL_SHADOW_CYCLES * steps });
+      }
+    }
+    return cells;
+  }
   for (let dx = -3; dx <= 3; dx++) {
     for (let dy = -3; dy <= 3; dy++) {
-      const along = diagonal ? (dx * ux + dy * uy) / 2 : dx * ux + dy * uy;
-      const across = diagonal ? (dx * uy - dy * ux) / 2 : dx * uy - dy * ux;
+      const along = dx * ux + dy * uy;
+      const across = dx * uy - dy * ux;
       if (Math.abs(along) > reach || Math.abs(across) > Math.abs(along)) continue;
-      const ring = Math.min(SHADOW_DELAYS.length - 1, Math.round(Math.abs(along) * (diagonal ? 1.5 : 1)));
-      cells.push({ dx, dy, delay: SHADOW_DELAYS[ring] });
+      cells.push({ dx, dy, delay: SHADOW_DELAYS[Math.min(SHADOW_DELAYS.length - 1, Math.abs(along))] });
     }
   }
   return cells;
@@ -251,8 +282,9 @@ function crash(fight, axis, previous) {
   fight.at(spec.shadowTicks, () => {
     for (const { dx, dy, delay } of cells) Hits.tileGraphic(player, session.tile([cx + dx, cy + dy, 0]), spec.shadow, { delay });
     const [px, py] = session.worldTile(player.getLocation());
+    CombatAchievements.crashed(fight, [cx, cy], [px, py]);
     if (!cells.some(({ dx, dy }) => cx + dx === px && cy + dy === py)) return;
-    fight.at(1, () => Hits.damage(player, Hits.randomInt(spec.minHit, spec.maxHit)));
+    fight.at(1, () => Hits.damage(player, Hits.randomInt(spec.minHit, spec.maxHit), { source: "shadow" }));
   });
   return direction;
 }

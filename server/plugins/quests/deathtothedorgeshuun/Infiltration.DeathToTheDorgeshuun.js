@@ -9,6 +9,7 @@
  * player. Ours: how far the second and fourth can see, where the recording and the Wiki only say "in line of sight".
  */
 const { STAGE, BIT } = require("./Script.DeathToTheDorgeshuun");
+const { died } = require("../../world/Landing");
 
 const ROOM = {
   name: "dttd-store-room",
@@ -28,8 +29,15 @@ const AGILITY_LEVEL = 23;
 const SPAM_CLIMB = "You climb up the ladder.";
 /** The cache's squeeze through the cracks. */
 const SEQ = { CRACK: "dttd_player_through_crack" };
-const ANIM = { DEATH: 4200, LISTEN: 4201, SHOOT: 4206, SLASH: 390, CLIMB_UP: 828 };
+const ANIM = { DEATH: 4200, LISTEN: 4201, PLAYER_LISTEN: 4195, SHOOT: 4206, SLASH: 390, CLIMB_UP: 828 };
+/** At the meeting room's doors (1002637 tick 2354): the player at the right one, Zanik at the left. */
+const PLAYER_AT_DOOR = [2572, 5203, 0];
+const ZANIK_AT_DOOR = [2571, 5203, 0];
 const GFX = { CROSSBOW: 694, BOLT: 696 };
+/** How far off her shooting tile Zanik is put on it rather than walked (live: one or two tiles). */
+const SNAP = 2;
+/** Ticks she is given to walk to it before she is put there. */
+const WALK_LIMIT = 10;
 const SOUND = { SQUEEZE: 2491, BOW: 1081, HIT: 512, SLASH: 2500 };
 /** Each guard's varbits: warned (the fifth has none), dead. */
 const DEAD_VARBITS = [2275, 2277, 2278, 2280, 2282];
@@ -167,7 +175,12 @@ function createInfiltration(api, ctx) {
     }
     if (zanik.getFollowing()) zanik.setFollowing(null);
     const at = here(zanik);
-    if ((at.x !== tile[0] || at.y !== tile[1]) && !zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+    if (at.x !== tile[0] || at.y !== tile[1]) {
+      if (!zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+      return;
+    }
+    // Waiting, she faces nobody once the talk is over: whether she faces the player is how a client tells that she follows them.
+    if (zanik.getInteractingMobile() === player && !player.getDialogueManager().isActive()) zanik.setMobileInteraction(null);
   }
 
   function walkPatrol(state) {
@@ -268,12 +281,57 @@ function createInfiltration(api, ctx) {
   const show = (player, npcId, step) => S.play(player, npcId, [step, S.wait(() => {})]);
 
   /** Zanik's shot from `from` at guard `index`: drawn and fired now, and the guard down on the bolt. */
-  function fire(player, state, index, from) {
-    const guard = state.cast[`guard${index}`], zanik = state.cast.zanik;
+  /**
+   * Zanik shoots guard `index` from `from`, then `after` runs ([ticks after the shot, callback]...). She walks to the
+   * tile (issue #8247); how she gets there is the recording's for each guard (1002637), `mode`:
+   * - "arrive": walked, and she shoots with her last step (guard 3, ticks 2245-2246; guard 5, 2339);
+   * - "step": walked, and she shoots the tick after (guard 1, ticks 2176-2177);
+   * - "snap": put there from a tile or two away, and she shoots the tick after (guard 2, ticks 2094 and 2204;
+   *   guard 4, 2297-2298). Further off she walks the whole way.
+   */
+  function fire(player, state, index, from, after = [], mode = "arrive") {
+    const zanik = state.cast.zanik;
     zanik.setFollowing(null);
-    zanik.getMovementQueue().reset();
-    const at = here(guard), start = here(zanik);
-    if (start.x !== from[0] || start.y !== from[1]) zanik.moveTo(Scenes.tileFor(player, from));
+    approach(player, state, zanik, from, mode, () => {
+      shoot(player, state, index, from);
+      for (const [ticks, then] of after) stagehand.at(player, state, ticks, then);
+    });
+  }
+  function approach(player, state, zanik, from, mode, then, waited = 0) {
+    const start = here(zanik), away = Math.max(Math.abs(start.x - from[0]), Math.abs(start.y - from[1]));
+    const movement = zanik.getMovementQueue();
+    if (away === 0) {
+      movement.reset();
+      then();
+      return;
+    }
+    const put = () => {
+      // A shot sent with the move is not seen, so she shoots the tick after, as live.
+      movement.reset();
+      zanik.moveTo(Scenes.tileFor(player, from));
+      stagehand.at(player, state, 1, then);
+    };
+    if (waited === 0) {
+      if (mode === "snap" && away <= SNAP) return put();
+      movement.reset();
+      Scenes.walk(zanik, from);
+      if (mode === "step" && away === 1) {
+        stagehand.at(player, state, 1, then);
+        return;
+      }
+    } else if (waited >= WALK_LIMIT) {
+      return put();
+    }
+    // Tasks run before NPCs move, so with one step left she takes it this tick, and the shot goes with it.
+    if (mode === "arrive" && away === 1 && movement.size() > 0) {
+      then();
+      return;
+    }
+    stagehand.at(player, state, 1, () => approach(player, state, zanik, from, mode, then, waited + 1));
+  }
+  function shoot(player, state, index, from) {
+    const guard = state.cast[`guard${index}`], zanik = state.cast.zanik;
+    const at = here(guard);
     zanik.setPositionToFace(guard.getLocation());
     const end = 76 + 5 * Math.max(Math.abs(at.x - from[0]), Math.abs(at.y - from[1]));
     zanik.performGraphic(new Graphic(GFX.CROSSBOW));
@@ -286,6 +344,7 @@ function createInfiltration(api, ctx) {
     stagehand.sound(player, SOUND.HIT, 100);
     ctx.setGuards(player, index);
   }
+
 
   /** The guard is gone, the camera comes back and `steps` follow. */
   function fallen(player, state, index, steps, after = () => {}) {
@@ -309,24 +368,27 @@ function createInfiltration(api, ctx) {
     state.cast.guard1.setPositionToFace(player.getLocation());
     show(player, N.GUARD_65, where);
     Scenes.camera(player, [2565, 5189, 275], [2575, 5189, 100], { rate: 232, rate2: 232 });
-    stagehand.at(player, state, 2, () => fire(player, state, 1, [2573, 5189, 0]));
-    stagehand.at(player, state, 3, () => show(player, N.GUARD_65, uh));
-    stagehand.at(player, state, 7, () => fallen(player, state, 1, rest));
+    // 1002637 ticks 2175-2184: line, her step, the shot; "Uh!" 3 ticks after it, the body gone 7 after.
+    stagehand.at(player, state, 1, () => fire(player, state, 1, [2573, 5188, 0], [
+      [3, () => show(player, N.GUARD_65, uh)],
+      [7, () => fallen(player, state, 1, rest)],
+    ], "step"));
   }
 
   function shootSecond(player, state) {
     hold(player, state, true);
     state.cast.guard2.setPositionToFace(player.getLocation());
     stagehand.at(player, state, 1, () => {
-      state.cast.zanik.moveTo(Scenes.tileFor(player, [2566, 5189, 0]));
       Scenes.camera(player, [2566, 5187, 325], [2568, 5195, 100], { rate: 232, rate2: 232 });
       show(player, N.GUARD_66, S.pick(SECOND, "Hey! What are you--"));
-    });
-    stagehand.at(player, state, 2, () => fire(player, state, 2, [2566, 5189, 0]));
-    stagehand.at(player, state, 4, () => show(player, N.GUARD_66, S.pick(SECOND, "Unk!")));
-    stagehand.at(player, state, 8, () => {
-      Scenes.walk(state.cast.zanik, [2566, 5191, 0]);
-      fallen(player, state, 2, [S.pick(SECOND, "Thanks, [player name]!"), ...coast(player)]);
+      // 1002637 ticks 2204-2212: put on her tile with the line, the shot a tick later; "Unk!" 3 ticks after it, 7 to the next.
+      fire(player, state, 2, [2566, 5189, 0], [
+        [3, () => show(player, N.GUARD_66, S.pick(SECOND, "Unk!"))],
+        [7, () => {
+          Scenes.walk(state.cast.zanik, [2566, 5191, 0]);
+          fallen(player, state, 2, [S.pick(SECOND, "Thanks, [player name]!"), ...coast(player)]);
+        }],
+      ], "snap");
     });
   }
 
@@ -358,8 +420,7 @@ function createInfiltration(api, ctx) {
     state.patrol.halted = true;
     state.cast.guard3.getMovementQueue().reset();
     Scenes.camera(player, [2578, 5195, 350], [2566, 5195, 250], { rate: 232, rate2: 232 });
-    fire(player, state, 3, [WEST_X, CORRIDOR_Y, 0]);
-    stagehand.at(player, state, 7, () => fallen(player, state, 3, [S.pick(SECOND, "We got him, [player name]!")]));
+    fire(player, state, 3, [WEST_X, CORRIDOR_Y, 0], [[7, () => fallen(player, state, 3, [S.pick(SECOND, "We got him, [player name]!")])]]);
   }
 
   function seenShooting(player, state) {
@@ -375,13 +436,12 @@ function createInfiltration(api, ctx) {
   function shootFourth(player, state) {
     hold(player, state, true);
     const guard = state.cast.guard4;
-    fire(player, state, 4, [EAST_X, CORRIDOR_Y, 0]);
     guard.getMovementQueue().reset();
     Scenes.camera(player, [2577, 5199, 325], [2577, 5189, 250], { rate: 232, rate2: 232 });
-    stagehand.at(player, state, 7, () => {
+    fire(player, state, 4, [EAST_X, CORRIDOR_Y, 0], [[7, () => {
       state.told = null;
       fallen(player, state, 4, S.variant("ham-seek-luring-the-fourth-guard-towards-you"));
-    });
+    }]], "snap");
   }
 
   function shootFifth(player, state, at) {
@@ -394,12 +454,11 @@ function createInfiltration(api, ctx) {
     state.cast.guard5.forceChat(seen.text);
     show(player, N.GUARD_69, seen);
     Scenes.camera(player, move, look, { rate: 232, rate2: 232 });
-    stagehand.at(player, state, 1, () => fire(player, state, 5, from));
-    stagehand.at(player, state, 8, () => {
+    stagehand.at(player, state, 1, () => fire(player, state, 5, from, [[7, () => {
       state.told = null;
       meeting(state);
       fallen(player, state, 5, [last]);
-    });
+    }]]));
   }
 
   // --- Being caught
@@ -446,9 +505,13 @@ function createInfiltration(api, ctx) {
       state.told = null;
       state.cast.zanik?.setFollowing(player);
     };
+    // On the pick, before the two lines: she turns from the player as it is clicked (rsprox.com 1b129b1c t4854, a3ea7b13 t1202).
     const wait = () => {
-      const { x, y } = here(state.cast.zanik);
+      const { zanik } = state.cast;
+      const { x, y } = here(zanik);
       state.told = [x, y, 0];
+      zanik.setFollowing(null);
+      zanik.setMobileInteraction(null);
     };
     const waitHere = S.option(SEEN, "Wait here.");
     const followMe = S.option(SEEN, "Follow me!");
@@ -456,7 +519,7 @@ function createInfiltration(api, ctx) {
       S.option(SEEN, "Okay."),
       state.told
         ? { text: followMe.text, steps: [...followMe.steps, S.run(follow)] }
-        : { text: waitHere.text, steps: [...waitHere.steps.slice(0, 2), S.run(wait)] },
+        : { text: waitHere.text, steps: [S.run(wait), ...waitHere.steps.slice(0, 2)] },
       ...questions(),
     );
   }
@@ -516,7 +579,7 @@ function createInfiltration(api, ctx) {
     stagehand.sound(player, SOUND.SQUEEZE);
     const from = player.getLocation().clone();
     Scenes.later(player, 1, () => {
-      if (!player.getLocation().equals(from) || roomOf(player) !== state) return;
+      if (died(player) || !player.getLocation().equals(from) || roomOf(player) !== state) return;
       Scenes.place(player, tile);
       player.performAnimation(new Animation(CacheDefinitions.getSeqId(SEQ.CRACK)));
     });
@@ -539,6 +602,10 @@ function createInfiltration(api, ctx) {
 
   // --- The meeting room's door
 
+  /**
+   * Listening at either door (recording 1002637, ticks 2353-2366): the player steps to the right-hand door, Zanik is put at
+   * the left one, and at the message both bend to listen.
+   */
   function listen(event) {
     const { player } = event;
     const state = roomOf(player);
@@ -546,23 +613,28 @@ function createInfiltration(api, ctx) {
     if (!state || state.busy || ctx.guards(player) < GUARDS.length) return;
     const name = "ham-seek-listening-at-the-door";
     hold(player, state, true);
-    player.setPositionToFace(Scenes.tileFor(player, [here(player).x, 5204, 0]));
+    const at = here(player);
+    const [dx, dy] = [Math.sign(PLAYER_AT_DOOR[0] - at.x), Math.sign(PLAYER_AT_DOOR[1] - at.y)];
+    if (dx || dy) player.getMovementQueue().stepWhileHeld(dx, dy);
     const zanik = state.cast.zanik;
     stagehand.at(player, state, 1, () => {
       zanik.setFollowing(null);
       zanik.getMovementQueue().reset();
-      zanik.moveTo(Scenes.tileFor(player, [2571, 5203, 0]));
-      Scenes.face(zanik, [2571, 5210]);
+      zanik.moveTo(Scenes.tileFor(player, ZANIK_AT_DOOR));
+      Scenes.face(zanik, [ZANIK_AT_DOOR[0], 5210]);
       Scenes.camera(player, [2572, 5201, 500], [2571, 5203, 100], { rate: 232, rate2: 232 });
       const to = Scenes.tileFor(player, [2571, 5200, 0]);
       player.getPacketSender().sendCameraMoveTo(to.getX(), to.getY(), 300, { rate: 1, rate2: 1 });
     });
-    stagehand.at(player, state, 4, () => {
+    stagehand.at(player, state, 2, () => Scenes.face(player, [PLAYER_AT_DOOR[0], 5210]));
+    stagehand.at(player, state, 5, () => {
+      stagehand.anim(player, ANIM.PLAYER_LISTEN);
       stagehand.anim(zanik, ANIM.LISTEN);
       const steps = S.variant(name);
       stagehand.speak(player, state, N.ZANIK_8, steps.slice(0, -1), () => seized(player, state, steps.at(-1)));
     });
   }
+
 
   function seized(player, state, line) {
     stagehand.at(player, state, 2, () => {
@@ -587,7 +659,7 @@ function createInfiltration(api, ctx) {
     if (event.stepId === "LUQJvZ" || event.stepId === "w44yWG") event.box = { statement: true };
   }
 
-  return { enter, meeting, climbUp, claimLadder, talkGuard, talkZanik, squeeze, useDoor, listen, handleAction, sync, roomOf, inStorerooms, EXIT, STOREROOMS };
+  return { enter, meeting, climbUp, claimLadder, talkGuard, talkZanik, squeeze, useDoor, listen, handleAction, sync, roomOf, inStorerooms, fire, EXIT, STOREROOMS };
 }
 
 module.exports = { createInfiltration, ROOM, PASSAGES };

@@ -1,4 +1,4 @@
-"""Refresh the bundled 117 HD materials: python3 import-materials.py /path/to/RLHD."""
+"""Refresh the 117 HD plugin materials: python3 import-materials.py /path/to/RLHD."""
 import json
 import shutil
 import sys
@@ -8,7 +8,7 @@ from rlhd_materials import DEFAULT_STATE, SEASONAL_STATES, Materials, compile_mo
 
 source = Path(sys.argv[1])
 scene = source / 'src/main/resources/rs117/hd/scene'
-target = Path(__file__).resolve().parents[2] / 'game/plugins/hd'
+target = Path(__file__).resolve().parents[4] / 'tsps-client-plugins/plugins/hd'
 materials = Materials(scene)
 _, _, slots = compile_model_materials(scene, materials)
 

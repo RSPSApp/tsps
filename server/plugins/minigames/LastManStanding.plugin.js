@@ -5,6 +5,7 @@
  * ./lms/:
  * - Profile: the saved figures (introduction, rank, wins, kills, games, load-outs, coffer);
  * - Stash: the player's own belongings and stats, kept while they play;
+ * - Snapshot: a save taken while they play holds their own character;
  * - Items: the game's copies of real items behave as those items (specials, ranged, ammunition);
  * - Loadouts: the builds, Lisa's supply chest (646) and the settings (476);
  * - Lobby: Lisa, the three waiting areas, the queues, the overlay and the scoreboard;
@@ -15,9 +16,11 @@
  * - Rewards: Justine's shop (645);
  * Bots play it as players do: the last_man_standing bot script (plugins/bots) and its fill rule.
  */
+const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
 const Common = require("./lms/Common.LastManStanding");
 const Profile = require("./lms/Profile.LastManStanding");
 const Stash = require("./lms/Stash.LastManStanding");
+const Snapshot = require("./lms/Snapshot.LastManStanding");
 const Items = require("./lms/Items.LastManStanding");
 const Loadouts = require("./lms/Loadouts.LastManStanding");
 const Lobby = require("./lms/Lobby.LastManStanding");
@@ -44,6 +47,8 @@ module.exports = {
     Common.init(api);
     Profile.attachProfile(api);
     Stash.attachStash(api);
+    shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they play with lent things
+    Snapshot.attachSnapshot(api);
     Items.attachItems(api);
     Loadouts.attachLoadouts(api);
     Lobby.attachLobby(api);

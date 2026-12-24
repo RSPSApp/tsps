@@ -436,6 +436,8 @@ export class InputManager {
      */
     private touchTapReleaseAfterFrames: number = 0;
     private touchWidgetDragging = false;
+    /** The last touch press came from a finger that had already moved: a drag, never a click. */
+    touchPressMoved: boolean = false;
     /**
      * This gesture may open the soft keyboard, so its default is kept: Safari 27 only opens the
      * keyboard from the tap's click, and cancelling the touch suppresses that click.
@@ -489,10 +491,12 @@ export class InputManager {
     isTouch: boolean = false;
 
     /**
-     * Reports whether this gesture starts on a draggable item (canvas coordinates), and whether
-     * it drags at once or after a short hold (items in a scrolling list).
+     * Reports whether this gesture starts on something draggable (canvas coordinates), and whether
+     * it drags at once, once the finger moves, or after a short hold (in a scrolling list).
      */
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
+    /** A long press, before its right-click is queued for the next UI frame. */
+    onCanvasTouchLongPress?: (x: number, y: number) => void;
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
     /**
@@ -624,6 +628,11 @@ export class InputManager {
 
     // === Touch adapter sinks (called from TouchInputAdapter only) ===
 
+    /** True while a finger is down that may still lift as a tap: not a drag, orbit or long press. */
+    isTouchTapPending(): boolean {
+        return this.touchAdapter.isTapPending();
+    }
+
     applyTouchPointerMove(x: number, y: number): void {
         this.mouseX = x;
         this.mouseY = y;
@@ -631,6 +640,7 @@ export class InputManager {
 
     applyTouchTap(x: number, y: number): void {
         this.onCanvasTouchTap?.(x, y);
+        this.touchPressMoved = false;
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -645,6 +655,7 @@ export class InputManager {
 
     beginTouchWidgetDrag(x: number, y: number): void {
         this.touchWidgetDragging = true;
+        this.touchPressMoved = this.mouseX !== x || this.mouseY !== y;
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -663,6 +674,7 @@ export class InputManager {
     }
 
     applyTouchLongPress(x: number, y: number): void {
+        this.onCanvasTouchLongPress?.(x, y);
         // The long-press opens the minimenu on the next UI frame.
         haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;
@@ -1155,11 +1167,17 @@ export class InputManager {
 
     /**
      * A move with the right button up while its gesture is still on means its release never
-     * reached us: end the gesture so hovering doesn't turn the camera.
+     * reached us: end the gesture so hovering doesn't turn the camera. The same goes for a
+     * middle-button drag (not a touch drag, which reuses the camera grab).
      */
     private checkRightButtonHeld(event: MouseEvent): void {
-        if (!this.isRightCameraDrag() || typeof event.buttons !== "number") return;
-        if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        if (typeof event.buttons !== "number") return;
+        if (this.isRightCameraDrag()) {
+            if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        } else if (this.mouseWheelDown && !this.isTouch && (event.buttons & 4) === 0) {
+            this.mouseWheelDown = false;
+            if (this.clickMode2 === ClickMode.NONE) this.removeDocumentGrab();
+        }
     }
 
     /** A held-back right press moved far enough: it turns the camera instead of clicking. */
@@ -1278,6 +1296,10 @@ export class InputManager {
         if (!this.element) return;
         // If the event target is within our element, the element's own onMouseMove handles it.
         if (this.element.contains(event.target as Node)) return;
+        // The same gates as the canvas's own moves: an input filter (an overlay drag) or a
+        // touch's synthetic mouse events must not turn the camera from outside the canvas either.
+        if (this.filterInput("mouseMoved", event)) return;
+        if (this.shouldSuppressSyntheticMouse()) return;
 
         const [x, y] = getMousePos(this.element, event);
         this.idleTime = 0;

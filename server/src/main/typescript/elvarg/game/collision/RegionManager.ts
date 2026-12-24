@@ -13,6 +13,7 @@ import { Region } from './Region'
 import * as fs from "fs";
 import { PluginManager } from "../../plugins/PluginManager";
 import { MapRegionReplacementManager } from "./MapRegionReplacementManager";
+import { NativeClientMap } from "./NativeClientMap";
 import { CacheMaps } from "../cache/CacheMaps";
 import { CachePipeline } from "../cache/CachePipeline";
 import { isWaterOverlayId } from "../cache/TerrainWater";
@@ -41,11 +42,22 @@ export class RegionManager {
     public static regions: Map<number, Region> = new Map<number, Region>();
     private static loadingRegions: Set<number> = new Set<number>();
     private static mapLoadRevision = 0;
+    /** While a reloaded region takes back what its neighbours put on its tiles: the one region whose tiles may be flagged, else -1. */
+    private static clipOnlyRegion = -1;
     /** Per region: map objects its latest load placed that replayWorldObjects then took out again. */
     private static loadRemovals: Map<number, GameObject[]> = new Map<number, GameObject[]>();
 
     public static init(): void {
         ObjectDefinition.init();
+        // Indexing again drops every loaded region, so take their map objects out as reloadRegion
+        // does: the next load adds them again, and kept ones would pile up as duplicates.
+        for (const region of RegionManager.regions.values()) {
+            if (region.isLoaded() || RegionManager.loadingRegions.has(region.getRegionId())) {
+                RegionManager.clearRegionMapObjects(region.getRegionId());
+            }
+        }
+        RegionManager.loadingRegions.clear();
+        RegionManager.loadRemovals.clear();
         RegionManager.regions.clear();
         for (const regionId of CacheMaps.getRegionIds()) {
             const files = CacheMaps.getArchiveIds(regionId)!;
@@ -122,6 +134,13 @@ export class RegionManager {
             RegionManager.loadMapFiles(x, y);
         }
         return RegionManager.getRegionid(regionId);
+    }
+
+    /** Whether the map draws a floor on the tile (Region.hasFloor): false only for open air on an upper floor. */
+    public static hasFloor(x: number, y: number, z: number): boolean {
+        if (z === 0) return true;
+        RegionManager.getClipping(x, y, z, null);
+        return RegionManager.getRegion(x, y)?.hasFloor(x, y, z) !== false;
     }
 
     public static isWater(position: Location): boolean {
@@ -354,28 +373,26 @@ export class RegionManager {
     }
 
     public static addObject(objectId: number, x: number, y: number, height: number, type: number, direction: number) {
-        const position = new Location(x, y, height);
-
         if (objectId === -1) {
-            MapObjects.clear(position, type);
+            MapObjects.clear(new Location(x, y, height), type);
         } else {
-            MapObjects.add(new GameObject(objectId, position, type, direction, null).markMapOriginal());
+            MapObjects.mapObjects.addPacked(objectId, x, y, height, type, direction);
+            RegionManager.addClippingFor(objectId, x, y, height, type, direction, null);
         }
     }
     public static addObjectClipping(object: GameObject) {
-        const id = object.getId();
-        const x = object.getLocation().getX();
-        const y = object.getLocation().getY();
-        const height = object.getLocation().getZ();
-        const type = object.getType();
-        const direction = object.getFace();
+        const location = object.getLocation();
+        RegionManager.addClippingFor(object.getId(), location.getX(), location.getY(), location.getZ(),
+            object.getType(), object.getFace(), object.getPrivateArea());
+    }
 
+    private static addClippingFor(id: number, x: number, y: number, height: number, type: number, direction: number, privateArea: PrivateArea | null) {
         if (id === -1) {
-            this.removeClipping(x, y, height, 0x000000, object.getPrivateArea());
+            this.removeClipping(x, y, height, 0x000000, privateArea);
             return;
         }
 
-        const def: ObjectDefinition = object.getDefinition();
+        const def: ObjectDefinition = ObjectDefinition.forId(id);
         if (!def) {
             return;
         }
@@ -392,15 +409,15 @@ export class RegionManager {
 
         if (type === 22) {
             if (def.isClippedDecoration()) {
-                RegionManager.addClipping(x, y, height, 0x40000, object.getPrivateArea());
+                RegionManager.addClipping(x, y, height, 0x40000, privateArea);
             }
         } else if (type >= 9 && type <= 11) {
             if (def.isSolid()) {
-                RegionManager.addClippingForSolidObject(x, y, height, xLength, yLength, def.isImpenetrable(), object.getPrivateArea());
+                RegionManager.addClippingForSolidObject(x, y, height, xLength, yLength, def.isImpenetrable(), privateArea);
             }
         } else if (type >= 0 && type <= 3) {
             if (def.isSolid()) {
-                RegionManager.addClippingForVariableObject(x, y, height, type, direction, def.isImpenetrable(), object.getPrivateArea());
+                RegionManager.addClippingForVariableObject(x, y, height, type, direction, def.isImpenetrable(), privateArea);
             }
         }
     }
@@ -445,6 +462,48 @@ export class RegionManager {
         }
     }
 
+    /**
+     * Runs `remove`, which takes a spawned wall (an open door leaf) away, and restores the walls beside it. A tile
+     * edge has one flag however many walls are on it, so the leaf's removal clears the flag of a map wall it rests
+     * against, on its own tile or the next one. What still stands there gets back the flags that were set before
+     * the removal; no other flag is added.
+     */
+    public static keepWallsStanding(spawned: GameObject, remove: () => void): void {
+        const at = spawned.getLocation();
+        const area = spawned.getPrivateArea();
+        const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+        // A wall clips its own tile and the ones beside it, and so do the walls standing around it.
+        const before: number[] = [];
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) before.push(RegionManager.getClipping(x + dx, y + dy, z, area));
+        }
+        remove();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const wall of RegionManager.wallsStandingAt(x + dx, y + dy, z, area)) {
+                    if (wall === spawned) continue;
+                    RegionManager.addClippingFor(wall.getId(), x + dx, y + dy, z, wall.getType(), wall.getFace(), area);
+                }
+            }
+        }
+        let index = 0;
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) {
+                const added = RegionManager.getClipping(x + dx, y + dy, z, area) & ~before[index++];
+                if (added) RegionManager.removeClipping(x + dx, y + dy, z, added, area);
+            }
+        }
+    }
+
+    /** The walls of a tile in the shared world, or in an instance: without the map's own ones it has taken away. */
+    private static wallsStandingAt(x: number, y: number, z: number, area: PrivateArea | null): GameObject[] {
+        if (!area) return (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => object.getType() <= 3);
+        const taken = World.getRemovedObjects().onTile(x, y, z).filter((object) => object.getPrivateArea() === area);
+        return MapObjects.getObjectsAt(new Location(x, y, z), area).filter((object) => object.getType() <= 3 && !object.getOwner()
+            && (object.getPrivateArea() === area || !taken.some((gone) => gone.getId() === object.getId()
+                && gone.getType() === object.getType() && gone.getFace() === object.getFace())));
+    }
+
     private static applyPrivateClipping(privateArea: PrivateArea | null, fn: (clipArea: PrivateArea) => void) {
         if (!privateArea) {
             return false;
@@ -466,6 +525,7 @@ export class RegionManager {
         })) {
             return;
         }
+        if (RegionManager.clipOnlyRegion >= 0 && RegionManager.regionIdForTile(x, y) !== RegionManager.clipOnlyRegion) return;
         const r = region ?? RegionManager.getRegion(x, y);
         if (r) {
             r.addClip(x, y, height, shift);
@@ -503,6 +563,136 @@ export class RegionManager {
             return r.getClip(x, y, height);
         }
         return 0;
+    }
+
+    /** Per region, this tick's overlay that undoes the world's shared runtime changes (see getMapClipping). */
+    private static readonly mapOverlays = new Map<number, { cycle: number; clips: Map<number, number> }>();
+
+    /**
+     * A tile's clipping from the cache map alone: what a client knows of a tile outside its scene, where it was
+     * never sent the world's changes (an opened door, a felled tree, a spawned fire). Inside a client's scene the
+     * live clipping is the same as the client's map, since every shared change there is sent to it
+     * (ObjectManager.onRegionChange). Private-area and player-owned objects are never in the shared clipping.
+     */
+    public static getMapClipping(x: number, y: number, height: number): number {
+        const regionId = RegionManager.regionIdForTile(x, y);
+        const cycle = World.getProcessCycle();
+        let overlay = RegionManager.mapOverlays.get(regionId);
+        if (!overlay || overlay.cycle !== cycle) {
+            overlay = { cycle, clips: RegionManager.buildMapOverlay(regionId) };
+            RegionManager.mapOverlays.set(regionId, overlay);
+        }
+        return overlay.clips.get(RegionManager.mapTileKey(x, y, height)) ?? RegionManager.getClipping(x, y, height, null);
+    }
+
+    /** A tile's key on a map overlay: world coordinates, since an object near an edge clips tiles of the next region too. */
+    private static mapTileKey(x: number, y: number, height: number): number {
+        return ((height & 3) * 16384 + (x & 16383)) * 16384 + (y & 16383);
+    }
+
+    /**
+     * The shared runtime objects taken out, and the map objects they removed put back, on an overlay for one region's tiles. An
+     * object never spans more than one region edge, so the objects of the region and its eight neighbours are every one that can
+     * clip its tiles; the overlay is keyed by world tile, so one spilling over an edge lands on the tile it covers.
+     */
+    private static buildMapOverlay(regionId: number): Map<number, number> {
+        const clips = new Map<number, number>();
+        const keyOf = (location: Location) => RegionManager.mapTileKey(location.getX(), location.getY(), location.getZ());
+        // The overlay is a private area's clip layer, so the server's own clipping rules write to it.
+        const layer = {
+            hasClip: (location: Location) => clips.has(keyOf(location)),
+            getClip: (location: Location) => clips.get(keyOf(location)) ?? 0,
+            setClip: (location: Location, value: number) => { clips.set(keyOf(location), value); },
+        } as unknown as PrivateArea;
+        const onLayer = (object: GameObject): GameObject => {
+            const copy = Object.create(object) as GameObject;
+            copy.getPrivateArea = () => layer;
+            return copy;
+        };
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const inRegion = (object: GameObject, rx: number, ry: number) =>
+            object.getLocation().getX() >> 6 === rx && object.getLocation().getY() >> 6 === ry;
+        const near = (object: GameObject) => Math.abs((object.getLocation().getX() >> 6) - regionX) <= 1
+            && Math.abs((object.getLocation().getY() >> 6) - regionY) <= 1;
+        const shared = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner() && near(object);
+        // A stand-in for a map object (a door closed again) is the map's own state.
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const object of ObjectManager.objectsInRegion(regionX + dx, regionY + dy)) {
+                    if (shared(object) && inRegion(object, regionX + dx, regionY + dy) && !object.isBaseMap()) {
+                        RegionManager.removeObjectClipping(onLayer(object));
+                    }
+                }
+            }
+        }
+        for (const removed of World.getRemovedObjects()) {
+            if (shared(removed)) RegionManager.addObjectClipping(onLayer(removed));
+        }
+        return clips;
+    }
+
+    /**
+     * The objects the cache map itself puts on a tile, as a client that loaded the map has them: the shared map objects standing
+     * there now and those the world removed since (the same set getMapClipping counts as the map's).
+     */
+    public static mapObjectsAt(x: number, y: number, z: number): GameObject[] {
+        const here = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner()
+            && object.getLocation().getX() === x && object.getLocation().getY() === y && object.getLocation().getZ() === z;
+        const standing = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => here(object) && object.isBaseMap());
+        return [...standing, ...World.getRemovedObjects().onTile(x, y, z).filter(here)];
+    }
+
+    /**
+     * The clipping one player walks on where their client differs from the shared world: map objects hidden from them alone
+     * (ObjectManager.hideMapObjectFor) taken out, and objects shown to them alone (an owner's) put in, each in place of what
+     * stands in its layer of the tile (a passage opened for one player), over `base` (their private area, or the shared clipping). The server paths a player's walk on what their client was sent, as the client
+     * draws and blocks it. Null when there are none, so most players read `base` itself. A tile's flags are worked out when
+     * read, from the objects near it, so a shared change on the same tile (a door opened) is never stale.
+     */
+    public static playerObjectLayer(player: Mobile, base: any): any | null {
+        if (!player.isPlayer()) return null;
+        const hidden = ObjectManager.hiddenMapObjectsFor(player.getAsPlayer());
+        const owned = ObjectManager.ownedObjectsShownTo(player.getAsPlayer());
+        if (hidden.length === 0 && owned.length === 0) return null;
+        // A client holds one loc per layer of a tile: walls, wall decorations, scenery, floor decorations.
+        const locLayer = (object: GameObject) => object.getType() <= 3 ? 0 : object.getType() <= 8 ? 1 : object.getType() <= 21 ? 2 : 3;
+        const replaced = owned.flatMap((object) => MapObjects.getObjectsAt(object.getLocation(), object.getPrivateArea())
+            .filter((standing) => !standing.getOwner() && locLayer(standing) === locLayer(object)));
+        const changes = [...[...hidden, ...replaced].map((object) => ({ object, add: false })), ...owned.map((object) => ({ object, add: true }))];
+        const baseClip = (location: Location) => base?.hasClip?.(location)
+            ? base.getClip(location) : RegionManager.getClipping(location.getX(), location.getY(), location.getZ(), null);
+        // Walls clip the next tile too, so an object reaches one tile past its footprint.
+        const near = (object: GameObject, location: Location) => {
+            const at = object.getLocation();
+            const definition = object.getDefinition();
+            const turned = (object.getFace() & 1) === 1;
+            const width = Math.max(1, (turned ? definition?.getSizeY() : definition?.getSizeX()) ?? 1);
+            const length = Math.max(1, (turned ? definition?.getSizeX() : definition?.getSizeY()) ?? 1);
+            const dx = location.getX() - at.getX();
+            const dy = location.getY() - at.getY();
+            return location.getZ() === at.getZ() && dx >= -1 && dx <= width && dy >= -1 && dy <= length;
+        };
+        const keyOf = (location: Location) => RegionManager.mapTileKey(location.getX(), location.getY(), location.getZ());
+        const clipAt = (location: Location): number => {
+            const clips = new Map<number, number>();
+            const layer = {
+                hasClip: () => true,
+                getClip: (tile: Location) => clips.get(keyOf(tile)) ?? baseClip(tile),
+                setClip: (tile: Location, value: number) => { clips.set(keyOf(tile), value); },
+            } as unknown as PrivateArea;
+            for (const { object, add } of changes) {
+                if (!near(object, location)) continue;
+                const copy = Object.create(object) as GameObject;
+                copy.getPrivateArea = () => layer;
+                if (add) RegionManager.addObjectClipping(copy); else RegionManager.removeObjectClipping(copy);
+            }
+            return clips.get(keyOf(location)) ?? baseClip(location);
+        };
+        return {
+            hasClip: (location: Location) => changes.some(({ object }) => near(object, location)) || (base?.hasClip?.(location) ?? false),
+            getClip: (location: Location) => changes.some(({ object }) => near(object, location)) ? clipAt(location) : base?.getClip?.(location) ?? 0,
+        };
     }
 
     public static wallExists(location: Location, area: PrivateArea, type: number) {
@@ -855,16 +1045,7 @@ export class RegionManager {
     }
 
     private static clearRegionMapObjects(regionId: number): void {
-        const absX = ((regionId >> 8) & 0xff) * 64;
-        const absY = (regionId & 0xff) * 64;
-        for (let z = 0; z < 4; z++) {
-            for (let localX = 0; localX < 64; localX++) {
-                for (let localY = 0; localY < 64; localY++) {
-                    const hash = MapObjects.getHash(absX + localX, absY + localY, z);
-                    MapObjects.mapObjects.delete(hash);
-                }
-            }
-        }
+        MapObjects.mapObjects.deleteRegion(regionId);
     }
 
     /**
@@ -913,16 +1094,108 @@ export class RegionManager {
             return false;
         }
         RegionManager.loadingRegions.delete(regionId);
+        const laidOutside = RegionManager.clipsOutside(regionId, [regionId]);
         RegionManager.clearRegionMapObjects(regionId);
         region.clips = undefined;
         region.roofTiles = undefined;
         region.waterTiles = undefined;
+        region.floorTiles = undefined;
         region.setLoaded(false);
 
         const absX = ((regionId >> 8) & 0xff) * 64;
         const absY = (regionId & 0xff) * 64;
         RegionManager.loadMapFiles(absX, absY);
+        if (region.isLoaded()) {
+            RegionManager.replayNeighbourClipping(regionId, absX, absY);
+            RegionManager.clearGoneClipping(regionId, laidOutside);
+        }
+        NativeClientMap.refresh(regionId);
         return region.isLoaded();
+    }
+
+    /**
+     * What the standing map objects of `fromRegions` put on the tiles outside `regionId`, near its border (each world tile's
+     * flags, by mapTileKey).
+     */
+    private static clipsOutside(regionId: number, fromRegions: number[]): Map<number, number> {
+        const clips = new Map<number, number>();
+        const keyOf = (at: Location) => RegionManager.mapTileKey(at.getX(), at.getY(), at.getZ());
+        // As in buildMapOverlay: a private area's clip layer, so the server's own clipping rules write to it.
+        const layer = {
+            hasClip: () => true,
+            getClip: (at: Location) => clips.get(keyOf(at)) ?? 0,
+            setClip: (at: Location, value: number) => {
+                if (RegionManager.regionIdForTile(at.getX(), at.getY()) !== regionId) clips.set(keyOf(at), value);
+            },
+        } as unknown as PrivateArea;
+        // An object lies up to 16 tiles out, and one that covers the same tile starts up to 16 further.
+        const reach = 32;
+        const west = (regionId >> 8) * 64 - reach;
+        const south = (regionId & 0xff) * 64 - reach;
+        const across = 64 + 2 * reach;
+        for (const from of fromRegions) {
+            MapObjects.mapObjects.visitRegion(from, (id, x, y, z, type, face) => {
+                if (x < west || x >= west + across || y < south || y >= south + across) return;
+                RegionManager.addClippingFor(id, x, y, z, type, face, layer);
+            });
+        }
+        return clips;
+    }
+
+    /**
+     * An object of the reloaded region that is gone also leaves the neighbours' tiles it reached: of the flags the region
+     * had put there (`laid`), those that nothing standing there now accounts for.
+     */
+    private static clearGoneClipping(regionId: number, laid: Map<number, number>): void {
+        const unaccounted = (standing: Map<number, number>) => {
+            for (const [tile, flags] of laid) {
+                const gone = flags & ~(standing.get(tile) ?? 0);
+                if (gone) laid.set(tile, gone);
+                else laid.delete(tile);
+            }
+        };
+        unaccounted(RegionManager.clipsOutside(regionId, [regionId]));
+        if (laid.size === 0) return;
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const neighbours: number[] = [];
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const id = ((regionX + dx) << 8) | (regionY + dy);
+                if (id !== regionId && regionX + dx >= 0 && regionY + dy >= 0 && RegionManager.regions.get(id)?.isLoaded()) neighbours.push(id);
+            }
+        }
+        unaccounted(RegionManager.clipsOutside(regionId, neighbours));
+        for (const [tile, gone] of laid) {
+            RegionManager.removeClipping(Math.floor(tile / 16384) % 16384, tile % 16384, Math.floor(tile / (16384 * 16384)), gone, null);
+        }
+    }
+
+    /**
+     * Clearing a region's clipping also clears what its neighbours' objects put on its border tiles (a wall of the next
+     * region's last row flags this one's first, a large object reaches over), and only the neighbours' own load put it
+     * there. So their standing objects, up to the largest an object reaches, lay it on again, on this region's tiles only.
+     */
+    private static replayNeighbourClipping(regionId: number, absX: number, absY: number): void {
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const reach = 16;
+        RegionManager.clipOnlyRegion = regionId;
+        try {
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    if ((dx === 0 && dy === 0) || regionX + dx < 0 || regionY + dy < 0) continue;
+                    const neighbourId = ((regionX + dx) << 8) | (regionY + dy);
+                    if (!RegionManager.regions.get(neighbourId)?.isLoaded()) continue;
+                    MapObjects.mapObjects.visitRegion(neighbourId, (id, x, y, z, type, face) => {
+                        if (x < absX - reach || x >= absX + 64 + reach || y < absY - reach || y >= absY + 64 + reach) return;
+                        RegionManager.addClippingFor(id, x, y, z, type, face, null);
+                    });
+                }
+            }
+        } finally {
+            RegionManager.clipOnlyRegion = -1;
+        }
     }
 
     public static loadMapFiles(x: number, y: number, loadSurroundings = true) {
@@ -965,11 +1238,14 @@ export class RegionManager {
             );
             const roofTiles = new Uint8Array(2048);
             const waterTiles = new Uint8Array(512);
+            // Which tiles of each plane as stored have an overlay or underlay (a floor), before bridges shift them (below).
+            const storedFloor = new Uint8Array(2048);
             const newTerrainFormat = CachePipeline.getActive().revision >= 209;
             for (let z = 0; z < 4; z++) {
                 for (let tileX = 0; tileX < 64; tileX++) {
                     for (let tileY = 0; tileY < 64; tileY++) {
                         let overlayId = 0;
+                        let underlayId = 0;
                         while (true) {
                             const tileType = newTerrainFormat
                                 ? groundStream.readUShort()
@@ -989,7 +1265,13 @@ export class RegionManager {
                                     const index = (z << 12) | (tileX << 6) | tileY;
                                     roofTiles[index >> 3] |= 1 << (index & 7);
                                 }
+                            } else {
+                                underlayId = tileType - 81;
                             }
+                        }
+                        if (overlayId !== 0 || underlayId !== 0) {
+                            const index = (z << 12) | (tileX << 6) | tileY;
+                            storedFloor[index >> 3] |= 1 << (index & 7);
                         }
                         if (z === 0 && isWaterOverlayId(overlayId)) {
                             const index = (tileX << 6) | tileY;
@@ -999,6 +1281,24 @@ export class RegionManager {
                 }
             }
             r.waterTiles = waterTiles;
+            // As displayed: under a bridge flag (plane 1's setting 2) every plane shows the one above it, as clipping does below.
+            const floorTiles = new Uint8Array(2048);
+            const stored = (plane: number, x: number, y: number) => {
+                const index = (plane << 12) | (x << 6) | y;
+                return plane <= 3 && (storedFloor[index >> 3] & (1 << (index & 7))) !== 0;
+            };
+            for (let z = 1; z < 4; z++) {
+                for (let tileX = 0; tileX < 64; tileX++) {
+                    for (let tileY = 0; tileY < 64; tileY++) {
+                        const bridge = (heightMap[1][tileX][tileY] & 2) === 2;
+                        if (stored(bridge ? z + 1 : z, tileX, tileY)) {
+                            const index = (z << 12) | (tileX << 6) | tileY;
+                            floorTiles[index >> 3] |= 1 << (index & 7);
+                        }
+                    }
+                }
+            }
+            r.floorTiles = floorTiles;
             for (let i = 0; i < 4; i++) {
                 for (let i2 = 0; i2 < 64; i2++) {
                     for (let i3 = 0; i3 < 64; i3++) {
@@ -1045,6 +1345,7 @@ export class RegionManager {
                     }
                 }
             }
+            MapObjects.mapObjects.seal(regionId);
             r.roofTiles = roofTiles;
             r.setLoaded(true);
             RegionManager.replayWorldObjects(regionId);

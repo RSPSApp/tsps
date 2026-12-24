@@ -8,6 +8,7 @@
 // boxes are continued, as their Continue buttons would.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 const path = require("node:path");
 
 const { Server } = require("../dist/Server");
@@ -674,8 +675,7 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
     // ---- The Abyss teleport stays locked until the miniquest is done ------
     const runecrafting = createApi();
     runecrafting.api.core.TeleportHandler = { checkReqs: () => true };
-    runecrafting.api.core.CombatFactory = { skull() {} };
-    runecrafting.api.core.SkullType = { WHITE_SKULL: 0 };
+    Object.assign(runecrafting.api.core, { SkullType: { WHITE_SKULL: 0 }, Flag: { APPEARANCE: 0 }, Misc: { getTicks: (seconds) => seconds / 0.6 } });
     const tasks = [];
     runecrafting.api.getTaskManager = () => ({ submit: (task) => tasks.push(task) });
     const diaryTasks = [];
@@ -685,7 +685,11 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
     const abyssTeleport = (who) => {
       const said = [];
       const cast = [];
+      freeToAct(who);
       const mage = {
+        isRegistered: () => true,
+        getSize: () => 1,
+        getLocation: () => who.getLocation(),
         forceChat: (line) => said.push(line),
         setPositionToFace() {},
         performAnimation: (animation) => cast.push(`anim ${animation.getId()}`),
@@ -705,8 +709,12 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
 
     const unlocked = makePlayer();
     let at = { x: 3106, y: 3558, z: 0 };
-    const seen = [];
+    const seen = [], skulls = [];
     Object.assign(unlocked, {
+      isSkulled: () => false,
+      setSkullType() {},
+      setSkullTimer: (ticks) => skulls.push(ticks),
+      getUpdateFlag: () => ({ flag() {} }),
       getLocation: () => ({ getX: () => at.x, getY: () => at.y, getZ: () => at.z }),
       moveTo: (to) => { at = { x: to.getX(), y: to.getY(), z: to.getZ() }; },
       getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
@@ -725,9 +733,11 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
     tasks[0].execute();
     tasks[0].execute();
     assert.deepEqual(at, { x: 3106, y: 3558, z: 0 }, "still in the Wilderness four ticks on");
+    assert.deepEqual(skulls, [], "and not skulled yet");
     assert.deepEqual(diaryTasks, [], "the Wilderness Diary's Abyss task waits for the landing");
     tasks[0].execute();
     assert.deepEqual(at, { x: 3063, y: 4824, z: 0 });
+    assert.deepEqual(skulls, [1000]);
     assert.equal(seen.at(-1), "anim 65535");
     assert.deepEqual(diaryTasks, ["wilderness:have-the-mage-of-zamorak-teleport-you-to-the-aby"], "and completes the easy Wilderness Diary task on landing");
   } finally {

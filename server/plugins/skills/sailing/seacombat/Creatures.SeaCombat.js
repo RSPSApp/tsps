@@ -2,28 +2,49 @@
 // - A creature hit by a player on their boat (a cannon, or a bow or spell from the deck), or an
 //   aggressive one (its definition's: krakens and every shark but the bull shark, as the Wiki
 //   says) that a player's boat comes near,
-//   takes the boat as its target. It never fights the player: it attacks the boat.
+//   takes the boat as its target. It never fights the player aboard: it attacks the boat. Someone
+//   ashore it only fights back (DeckCombat.SeaCombat.js).
 // - It comes over the water to its reach of the hull (data/sea-combat.json `reach`), faces the
 //   boat and attacks every attack speed ticks: its attack animation and sound, then a tick later
 //   (rsprox: the osprey's 13233 at 777, the hit on the boat at 778) a hit on the boat: a roll
 //   against the hull's defence, up to its max hit, less 1 per 100 of the keel's armour (Wiki; a
 //   creature whose max hit is below the armour can't hurt it). The boat's sound: 11165 for a
 //   blocked hit, 10700 for damage (rsprox).
+// - A kraken (data/sea-combat.json `shot`) fires magic instead, from up to 13 tiles between its
+//   middle and the boat's: its cast graphic and an area sound, then a projectile that follows the
+//   boat, and the hit as the projectile lands (rsprox 948 and 944: 163 of 163 attacks).
+// - A chainshot cannonball halves a creature's speed for 8 ticks (Effects.SeaCombat.js).
 // - Directly under the hull a creature can't attack (Wiki: silhouettes). It gives up when the boat
 //   leaves its reach far behind (ours: 20 tiles) or its owner steps off.
 const common = require("./Common.SeaCombat");
-const { boatType, playSound } = require("../SailingContent.Sailing");
+const BoatHp = require("./BoatHp.SeaCombat");
+const { boatType, playSound, playSoundAtSea } = require("../SailingContent.Sailing");
 
 /** How near an aggressive creature notices a boat (ours). */
 const AGGRESSION_RANGE = 8;
 /** How far behind a boat may leave a creature before it gives up (ours). */
 const GIVE_UP_DISTANCE = 20;
+/** How far a kraken fires, middle to middle (rsprox: 33 of 158 attacks at 13, none further while it lay still). */
+const SHOT_RANGE = 13;
+/** A kraken's projectile (rsprox): 5 cycles a tile, never landing before 60. Heights in 4ths of the packet's (59, 146). */
+const SHOT = Object.freeze({
+  start: 41, baseCycles: 36, cyclesPerTile: 5, minCycles: 60, angle: 15, progress: 11, startHeight: 15, endHeight: 37,
+});
+/** The hit comes on the first tick that starts within this many cycles of the landing (rsprox: 163 of 163). */
+const SHOT_HIT_LEEWAY = 6;
+const SHOT_SOUND_RADIUS = 8;
+/** Ticks from any other creature's attack to its hit (rsprox: the osprey). */
+const STRIKE_TICKS = 1;
 const SOUND_BOAT_BLOCKED = 11165;
 const SOUND_BOAT_DAMAGED = 10700;
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** How long a chainshot cannonball halves a creature's speed (Wiki). */
+const CHAINED_TICKS = 8;
 
 /** npc -> its fight with a boat: `{ boat, player, nextAttackTick }`. */
 const fights = new Map();
+/** npc -> the ticks a chainshot slows it: `{ from, until }`. */
+const chained = new WeakMap();
 let attached = false;
 
 function now() {
@@ -85,6 +106,19 @@ function step(npc, tx, ty, away = false) {
   return false;
 }
 
+/** A chainshot halves a creature's speed for 8 ticks; another one starts them again. */
+function chain(npc) {
+  const cycle = now();
+  const earlier = chained.get(npc);
+  chained.set(npc, { from: earlier && cycle < earlier.until ? earlier.from : cycle, until: cycle + CHAINED_TICKS });
+}
+
+/** Whether a chained creature sits this tick out: it swims a tile a tick, so at half speed it moves on every other one. */
+function heldBack(npc) {
+  const slow = chained.get(npc);
+  return slow !== undefined && now() < slow.until && (now() - slow.from) % 2 === 0;
+}
+
 /** The hit a creature lands on a boat: 0 on a miss, else its roll less the keel's armour. */
 function rollHit(npc, owned, random = Math.random) {
   const { BoatParts } = { BoatParts: require("../BoatParts.Sailing") };
@@ -103,7 +137,44 @@ function rollHit(npc, owned, random = Math.random) {
   return Math.max(0, Math.floor(random() * (max + 1)) - Math.floor(armour / 100));
 }
 
-/** A creature's attack on its boat: the animation and sound now, the hit a tick later. */
+/** The boat's middle deck tile, as the sea tile under it: where its HP-bar NPC stands. */
+function middleOf(boat) {
+  const { BoatManager, Location } = common.core();
+  const hpNpc = BoatHp.hpNpcOf(boat);
+  return hpNpc ? BoatManager.rootLocation(hpNpc) : new Location(boat.tileX, boat.tileY, boat.level);
+}
+
+/** Tiles a kraken's shot flies: from its middle to the boat's. */
+function shotDistance(npc, boat) {
+  return common.core().Projectile.centreOf(npc).getDistance(middleOf(boat));
+}
+
+/** Cycles after the attack that a kraken's shot lands. */
+function shotCycles(distance) {
+  return Math.max(SHOT.minCycles, SHOT.baseCycles + SHOT.cyclesPerTile * distance);
+}
+
+/** A kraken fires at the boat: its cast, sound and projectile. Returns the ticks until the hit. */
+function fire(npc, boat, shot) {
+  const { Graphic, Projectile } = common.core();
+  const from = Projectile.centreOf(npc);
+  const cycles = shotCycles(shotDistance(npc, boat));
+  npc.performGraphic(Graphic.atHeight(shot.cast, shot.castHeight ?? 0));
+  playSoundAtSea(shot.sound, from.getX(), from.getY(), SHOT_SOUND_RADIUS);
+  // Locked onto an actor aboard, it lands where the deck is drawn, however far the boat sails meanwhile.
+  new Projectile(from, middleOf(boat), BoatHp.hpNpcOf(boat) ?? null, npc.getCurrentDefinition().getProjectileId(), SHOT.start, cycles,
+    SHOT.startHeight, SHOT.endHeight, null)
+    .withAngle(SHOT.angle).withProgress(SHOT.progress).sendProjectile();
+  return Math.ceil((cycles - SHOT_HIT_LEEWAY) / 30);
+}
+
+/** Whether a creature is near enough to the boat to attack it. */
+function inReach(npc, boat, creature) {
+  if (creature.shot) return shotDistance(npc, boat) <= SHOT_RANGE;
+  return common.distanceToBoat(npc, boat) <= (creature.reach ?? 1);
+}
+
+/** A creature's attack on its boat: the animation, sound and any shot now, the hit when it lands. */
 function attack(npc, fight) {
   const creature = common.creatureOf(npc);
   const { Animation, Location, Task, TaskManager } = common.core();
@@ -113,8 +184,9 @@ function attack(npc, fight) {
   if (anim > 0) npc.performAnimation(new Animation(anim));
   if (creature?.attackSound) playSound(fight.player, creature.attackSound);
   const { player, boat } = fight;
+  const ticks = creature?.shot ? fire(npc, boat, creature.shot) : STRIKE_TICKS;
   TaskManager.submit(new (class extends Task {
-    constructor() { super(1, npc, false); }
+    constructor() { super(ticks, npc, false); }
     execute() {
       this.stop();
       if (fights.get(npc) !== fight || npc.getHitpoints() <= 0 || boatOf(player) !== boat) return;
@@ -142,11 +214,11 @@ function tick() {
     const centre = common.boatCentre(fight.boat);
     const creature = common.creatureOf(npc);
     if (distance === 0) {
-      step(npc, centre.x, centre.y, true);
+      if (!heldBack(npc)) step(npc, centre.x, centre.y, true);
       continue;
     }
-    if (distance > (creature.reach ?? 1)) {
-      step(npc, centre.x, centre.y);
+    if (!inReach(npc, fight.boat, creature)) {
+      if (!heldBack(npc)) step(npc, centre.x, centre.y);
       continue;
     }
     npc.getMovementQueue().reset();
@@ -168,6 +240,7 @@ function aggression() {
     for (const npc of owner.getLocalNpcs?.() ?? []) {
       const creature = common.creatureOf(npc);
       if (!creature || fights.has(npc) || npc.getHitpoints() <= 0) continue;
+      if (npc.getCombat?.().getTarget?.()) continue; // busy with someone ashore who attacked it
       if (npc.getCurrentDefinition?.()?.isAggressive?.() !== true) continue;
       if (common.distanceToBoat(npc, boat) <= AGGRESSION_RANGE) engage(npc, owner);
     }
@@ -211,6 +284,7 @@ function attach(api) {
 module.exports = attach;
 module.exports.engage = engage;
 module.exports.release = release;
+module.exports.chain = chain;
 module.exports.fightOf = fightOf;
 module.exports.tick = tick;
 module.exports.rollHit = rollHit;

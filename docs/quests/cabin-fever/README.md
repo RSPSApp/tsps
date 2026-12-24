@@ -29,9 +29,9 @@ Wiki leaves out.
   (1785), and 110→120 on the canister hit (1917). Bill's talks give 50, 70, 90, 110 and 130.
   The completion is 140 (2302). Bill on the port ship is NPC 4013, a multi-NPC on varp 655:
   4011 from 10 to 139 and 4016 at 140.
-- **Arrival** (601-609): "Let's go Cap'n!" gives 20, then 30 and `fever_cannon` (1741) = 1.
-  Nothing else is set. The player lands at 1815,4833 on the deck, and the tinderbox lies in the
-  hold at 1814,4825.
+- **Arrival** (601-765): the continue on "Let's go Cap'n!" gives 30 (602) and the fade out
+  `fever_cannon` (1741) = 1 (604). Nothing else is set. The encounter cutscene plays (607-762)
+  and leaves the player in the hold at 1815,4833,0; the tinderbox lies in the hold at 1814,4825.
 - **Lockers:** Open plays `human_openchest` (536) and `cupboard_open` (58). The locker turns into
   its open loc (11247, 11249: Search, Close), and Search opens the IF1 modal
   `quest_fever_repair_locker` (502) or `quest_fever_gun_locker` (501). Each press gives one
@@ -132,9 +132,13 @@ Wiki leaves out.
 - **fixed** (#7145) The port-ship Bill was swapped to 4014, which showed a Return-Home that did
   nothing at the port. The 4013 row now stays and resolves per player. Travel (4016 op 3) is wired
   on both ships.
-- **open** (#7145) The encounter cutscene is missing. "Let's go Cap'n!" plays the "they've found us"
-  conversation on the port ship, then moves the player to the battle deck. The Wiki's guide has an
-  enemy ship firing on the Adventurous in a cutscene. This likely needs a capture to be accurate.
+- **fixed** (#7145) The encounter at sea now plays after "Let's go Cap'n!", as rsprox recording
+  930052 (rev 242.1) has it at ticks 602-765: a cutscene in a copy of the Adventurous' hold (5 x 5
+  chunks from 1808,4816) with the cutscene Bill (4012), three hull locs (11250), the camera at
+  1812,4832 shaking, three shots (map anim 547, leak loc 11317, `cf_cannonhit` 1425 at 623, 661,
+  717) and the transcript's lines held and spoken overhead. The player is then left in the real
+  hold at 1815,4833,0 with "Now to take care of that cannon!" (758-765). The five blank game
+  messages and the `sanity` varbit live sends at 762 are not sent.
 - **open** The "Yes Cap'n, I'd like a lift." dialogue lands at The Other Inn and outside The Green
   Ghost, not on the ships' decks as Travel does.
 - **known difference** The capture words some lines differently from the Wiki, and the Wiki's

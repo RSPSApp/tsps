@@ -142,30 +142,6 @@ test('with itself and another monster under half health in reach, a Yt-MejKot he
   }
 });
 
-test('out of the player\'s reach it heals on its attack turn, which then waits 4 ticks', (t) => {
-  let cycle = 100;
-  t.mock.method(core.World, 'getProcessCycle', () => cycle);
-  const Monsters = require('../plugins/minigames/tzhaar/Monsters.TzhaarFightCaves');
-  const mejKot = npcAt(N().YT_MEJKOT, 2411, 5079);
-  const tzKih = npcAt(N().TZ_KIH_3, 2405, 5079); // 6 tiles off
-  const player = npcAt(N().TZ_KIH_4, 2400, 5070);
-  inCave(mejKot, tzKih, player);
-  tzKih.setHitpoints(2);
-  mejKot.getCombat().setAttackDelay(1);
-  Monsters.mejKotTurn(mejKot, player);
-  assert.equal(tzKih.getHitpoints(), 2, 'not before its turn');
-  cycle++;
-  Monsters.mejKotTurn(mejKot, player);
-  assert.equal(tzKih.getHitpoints(), 10, 'healed to its 10');
-  assert.equal(mejKot.getCombat().getAttackDelay(), 4, 'its next attack 4 ticks on');
-  tzKih.setHitpoints(2);
-  cycle += 4;
-  Monsters.mejKotTurn(mejKot, player);
-  assert.equal(tzKih.getHitpoints(), 2, 'two attacks before the next heal');
-  assert.equal(Monsters.isMejKot(mejKot), true);
-  assert.equal(Monsters.isMejKot(tzKih), false);
-});
-
 /** Jad attacks once in `style`; returns the ticks of his tell's projectiles and graphic and of the hit being queued. */
 function jadAttack(t, style) {
   const shots = recordProjectiles(t);

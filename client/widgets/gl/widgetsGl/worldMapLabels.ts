@@ -1,5 +1,5 @@
 import { BitmapFont } from "../../../rs/font/BitmapFont";
-import { getBitmapFontAtlas } from "../../../ui/text/BitmapFontAtlas";
+import { getBitmapFontAtlas, writeGlyphQuad } from "../../../ui/text/BitmapFontAtlas";
 import { GLRenderer } from "../renderer";
 import { WORLD_MAP_LABEL_QUADS, WORLD_MAP_LABEL_TINT } from "./constants";
 export type WorldMapLabelMetrics = {
@@ -59,50 +59,6 @@ export function ensureWorldMapLabelQuadCapacity(addQuads: number): void {
     WORLD_MAP_LABEL_QUADS.data = next;
 }
 
-export function appendWorldMapLabelGlyphQuad(
-    originX: number,
-    originY: number,
-    scaleX: number,
-    scaleY: number,
-    left: number,
-    top: number,
-    right: number,
-    bottom: number,
-    u0: number,
-    v0: number,
-    u1: number,
-    v1: number,
-): void {
-    const x0 = originX + Math.round(left * scaleX);
-    const y0 = originY + Math.round(top * scaleY);
-    let x1 = originX + Math.round(right * scaleX);
-    let y1 = originY + Math.round(bottom * scaleY);
-    if (right > left && x1 <= x0) x1 = x0 + 1;
-    if (bottom > top && y1 <= y0) y1 = y0 + 1;
-    if (x1 <= x0 || y1 <= y0) return;
-
-    ensureWorldMapLabelQuadCapacity(1);
-    const data = WORLD_MAP_LABEL_QUADS.data;
-    const offset = WORLD_MAP_LABEL_QUADS.quadCount * 16;
-    data[offset + 0] = x0;
-    data[offset + 1] = y0;
-    data[offset + 2] = u0;
-    data[offset + 3] = v0;
-    data[offset + 4] = x1;
-    data[offset + 5] = y0;
-    data[offset + 6] = u1;
-    data[offset + 7] = v0;
-    data[offset + 8] = x1;
-    data[offset + 9] = y1;
-    data[offset + 10] = u1;
-    data[offset + 11] = v1;
-    data[offset + 12] = x0;
-    data[offset + 13] = y1;
-    data[offset + 14] = u0;
-    data[offset + 15] = v1;
-    WORLD_MAP_LABEL_QUADS.quadCount++;
-}
-
 export function drawWorldMapLabelGL(
     glr: GLRenderer,
     font: BitmapFont,
@@ -136,20 +92,12 @@ export function drawWorldMapLabelGL(
                 if (glyph?.drawable) {
                     const left = penX + glyph.lb;
                     const top = baselineY - atlas.ascent + glyph.tb;
-                    appendWorldMapLabelGlyphQuad(
-                        originX,
-                        originY,
-                        scaleX,
-                        scaleY,
-                        left,
-                        top,
-                        left + glyph.w,
-                        top + glyph.h,
-                        glyph.u0,
-                        glyph.v0,
-                        glyph.u1,
-                        glyph.v1,
-                    );
+                    ensureWorldMapLabelQuadCapacity(1);
+                    const labels = WORLD_MAP_LABEL_QUADS;
+                    if (writeGlyphQuad(labels.data, labels.quadCount * 16, glyph, originX, originY, left, top,
+                        scaleX, scaleY, glr.blendsTexelSteps)) {
+                        labels.quadCount++;
+                    }
                 }
                 penX += glyph?.adv ?? font.advances[ch] ?? glyph?.w ?? 0;
                 previous = ch;

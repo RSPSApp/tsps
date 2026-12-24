@@ -101,6 +101,43 @@ test("the actual Players preview retains Sailing and the enabled player tools", 
   assert.match(container.textContent, /Manage Alice/);
 });
 
+test("the Players preview shows the bundled cache icon on every skill tile, Sailing included", async t => {
+  const { window, container } = fixture(t, false);
+  const icons = JSON.parse(fs.readFileSync(path.join(panel, "skill-icons.json"), "utf8"));
+  const api = async url => ({ ok: true, body: url === "/panel/skill-icons.json" ? icons
+    : url.startsWith("/api/players/save") ? { player: alice, save: { skills: { maxLevel: Array.from({ length: 24 }, (_, i) => i + 1) } } }
+    : { players: [alice], ranks } });
+  const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+  mounted.setOnline(true);
+  await mounted.refresh();
+  (await waitFor(() => container.querySelector(".host-player-name"), "the player row")).click();
+  const tiles = await waitFor(() => {
+    const found = [...container.querySelectorAll(".local-skill-tile")];
+    return found.length === 24 && found.every(tile => tile.querySelector("img")) && found;
+  }, "24 skill tiles with icons");
+  // Sailing is skill id 23: its tile carries the cache's 25x25 skill sprite (archive 228), not the bare name.
+  const sailing = tiles.find(tile => tile.title === "Sailing");
+  assert.equal(sailing.querySelector("img").getAttribute("alt"), "Sailing");
+  assert.equal(sailing.querySelector("img").getAttribute("src"), icons.skills[23]);
+  assert.match(icons.skills[23], /^data:image\/png;base64,/);
+  const png = Buffer.from(icons.skills[23].split(",")[1], "base64");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [25, 25]);
+  // The save's maxLevel and skill-icons.json are both in saved order (Skill.getIndex: Construction 21, Hunter 22);
+  // only the client stat id differs (enum 255: Hunter is stat 21, sprite 220). Each tile's name, level and icon agree.
+  for (const [saved, name] of [[21, "Construction"], [22, "Hunter"]]) {
+    const tile = tiles.find(found => found.title === name);
+    assert.equal(tile.querySelector("strong").textContent, String(saved + 1), `${name}'s saved level`);
+    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[saved], `${name}'s icon`);
+    assert.equal(tile.querySelector("img").getAttribute("alt"), name);
+  }
+  // Pin the picture: skills[22] is the Hunter paw, cache sprite 220 (enum 255 maps stat 21, Hunter, to it).
+  const sha = index => require("node:crypto").createHash("sha256").update(Buffer.from(icons.skills[index].split(",")[1], "base64")).digest("hex");
+  assert.equal(sha(22), "b084e49a2f2938a8a9c68baed19ffd6971fa635d7601f5b4a5a28128b7f0baaa", "skills[22] is the Hunter sprite 220");
+  // The skills tab grid: Construction ends the first column, Hunter the second.
+  assert.equal(tiles[7].title, "Construction");
+  assert.equal(tiles[15].title, "Hunter");
+});
+
 test("the React Players tab keeps custom crowns, unknown ranks and rank-name sorting", async t => {
   const { window, container } = fixture(t, false);
   const unknown = { ...bob, id: "charlie", username: "Charlie", rankId: 999 };

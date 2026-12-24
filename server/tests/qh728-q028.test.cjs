@@ -82,9 +82,9 @@ function harness(name) {
       runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page,
         typeof choice === 'string' ? choice : choice.variant);
     },
-    object(p, objectId, option = 'Open', location = { x: 0, y: 0, z: 0 }, object) {
+    object(p, objectId, option = 'Open', location = { x: 0, y: 0, z: 0 }, object, clickType = 1) {
       for (const fn of hooks.onObjectInteraction ?? []) {
-        fn({ player: p, objectId, clickType: 1, location, object, definition: { getActions: () => [option] } });
+        fn({ player: p, objectId, clickType, location, object, definition: { getActions: () => [option] } });
       }
     },
     itemOnItem(p, a, b) {
@@ -193,7 +193,7 @@ function player() {
       getCombatLevel: () => 3, getCurrentLevel: skill => p.levels[skill.getIndex()] ?? 99,
       getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => new core.Location(2899, 3429, 1), moveTo: noop, getUsername: () => 'Q028', getDisplayName: () => 'Q028',
-    sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
+    sendMessage: text => p.messages.push(text), performAnimation: noop, isRegistered: () => true, isPlayerBot: () => false,
   };
   p.manager = new DialogueManager(p);
   return p;
@@ -334,7 +334,8 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   assert.equal(p.items.get(I.BURNT_MEAT), 1);
   assert.equal(p.items.get(I.FAKE_MAN), 0);
 
-  h.object(p, O.KITCHEN_DRAWERS, 'Search');
+  // The drawers swap to the open loc first; only the open drawers' Search (op 2) is the quest's.
+  h.object(p, O.KITCHEN_DRAWERS_2, 'Search', undefined, undefined, 2);
   assert.equal(p.items.get(I.STOREROOM_KEY), 1);
   h.object(p, O.STOREROOM_DOOR, 'Open');
   assert.equal(stage(), 100);

@@ -24,7 +24,7 @@ function configureDeployment() {
 // variables and its own trigger; nothing else has to be defined first. `id:now` runs it at once, with no
 // trigger; an id twice runs two copies side by side.
 //
-//   BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now
+//   BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now
 //
 // Unset: the five minigame plans, each waiting for its trigger. Empty: none. (BOT_PLANS_ARMED and
 // BOT_PLANS_DEPLOYED, the old names, still work: armed ones wait for their trigger, deployed ones run now.)
@@ -48,4 +48,4 @@ function startupPlans(env = process.env) {
   return { run: DEFAULT_RUN.map((id) => ({ id, now: false })), legacy: false };
 }
 
-module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans") };
+module.exports = { configureDeployment, startupPlans, entriesOf, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans") };

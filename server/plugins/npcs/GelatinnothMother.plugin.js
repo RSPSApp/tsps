@@ -19,18 +19,19 @@
  * ranged 18343 (hue 17, green). The attack plays horror_dagannoth_rangeattack (1343) with the
  * gelatinoth_ranged projectile (spotanim 599).
  *
- * Captures: rsprox.net/api/search (2026-12-08) finds no recording with any of the 18 form ids (NPC
- * 4884-4889, 6373-6378, 6312-6317) or the message "Gelatinnoth"/"Mother turns"; the text "Gelatinnoth"
- * appears only in 224/01512, a Practice dream (the boss list), not a fight. So the Wiki is the source.
+ * Capture: the user's RFD-Finish (rev 243.1, 2026-12-17) records the quest's fight. Her colour first changes 30
+ * ticks after she appears (spawn 1809, change 1839), then every 30, white, blue, orange, brown, red, green and
+ * round again. At each change she turns to the new form and says its sound ("Krrrrrrk" as she turns blue),
+ * and the player is told "The Gelatinnoth changes to blue...". Nightmare Zone forms were not recorded; they
+ * say and tell the same.
  *
  * Hits that are not her weakness are zeroed as a player's hit is queued (onPlayerDealtDamage), before
  * CombatFactory.addPendingHit pays its XP, and again as any hit lands, at the "base" stage, before
  * ordinary hooks such as the Nightmare Zone's Recurrent damage read the damage. A hit queued in her
  * weakness that lands after she changes colour does nothing, but its XP was paid when it was queued.
  *
- * Not documented, so not modelled: the projectile's exact timing (the legacy magic shape here),
- * the hard mode's early colour change after "high damage", and the colour-change message's exact
- * wording (the Nightmare Zone patch notes of 12 September 2013 confirm there is one).
+ * Not documented, so not modelled: the projectile's exact timing (the legacy magic shape here) and
+ * the hard mode's early colour change after "high damage".
  */
 
 const PHASE_TICKS = 30;
@@ -39,13 +40,14 @@ const ANIMATION = 1343;
 const PROJECTILE = { id: 599, delay: 0, speed: 20, startHeight: 43, endHeight: 31 };
 
 /** The Wiki's cycle: colour and the weakness the cache names the form after. */
+/** RFD-Finish ticks 1839-1989: what she says as she turns to each colour. */
 const PHASES = [
-  { colour: "white", weakness: "air" },
-  { colour: "blue", weakness: "water" },
-  { colour: "orange", weakness: "melee" },
-  { colour: "brown", weakness: "earth" },
-  { colour: "red", weakness: "fire" },
-  { colour: "green", weakness: "ranged" },
+  { colour: "white", weakness: "air", say: "Tktktktktktkt" },
+  { colour: "blue", weakness: "water", say: "Krrrrrrk" },
+  { colour: "orange", weakness: "melee", say: "Chkhkhkhkhk" },
+  { colour: "brown", weakness: "earth", say: "Krrrrrrssssssss" },
+  { colour: "red", weakness: "fire", say: "Sssssrrrkkkkkk" },
+  { colour: "green", weakness: "ranged", say: "Krkrkrkrkrkrkrkr" },
 ];
 
 /** Combat spell keys per element (CombatSpells), Strike to Surge. */
@@ -140,10 +142,11 @@ function changeColour(npc) {
   const family = familyOf(npc);
   const next = PHASES[(Math.max(0, phaseOf(npc)) + 1) % PHASES.length];
   npc.setNpcTransformationId(family[next.weakness]);
-  watcherOf(npc)?.sendMessage?.(`The Gelatinnoth Mother turns ${next.colour}.`);
+  npc.forceChat?.(next.say);
+  watcherOf(npc)?.sendMessage?.(`The Gelatinnoth changes to ${next.colour}...`);
 }
 
-/** Starts her 30-tick colour cycle the first time she fights; it ends with her. */
+/** Starts her 30-tick colour cycle (the quest starts it as she appears, else her first fight); it ends with her. */
 function startCycle(npc) {
   if (cycles.has(npc) || !familyOf(npc)) return;
   const { Task, TaskManager } = api.core;
@@ -219,6 +222,9 @@ module.exports = {
     pluginApi.registerNpcCombatMethodProvider(allIds(), method(), { singleton: false });
     pluginApi.onPlayerDealtDamage(blockQueuedHit);
     pluginApi.onNpcHitModify(enforceWeakness, { stage: "base" });
+    // Recipe for Disaster's Culinaromancer starts her cycle as he summons her (RFD-Finish: spawn 1809, first change 1839).
+    pluginApi.onCustomEvent("gelatinnoth-mother:start-cycle", ({ npc }) => { if (npc) startCycle(npc); });
   },
+  startCycle,
   _test: { PHASES, families, phaseOf, weaknessOf, enforceWeakness, blockQueuedHit, changeColour, startCycle, cycles, method },
 };

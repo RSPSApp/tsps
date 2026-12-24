@@ -9,6 +9,7 @@
  */
 const Common = require("./Common.TempleTrekking");
 const Trek = require("./Trek.TempleTrekking");
+const { replaceRoll } = require("../../npcs/SlayerDrops.NpcDrops");
 
 const REPAIR_ANIMATION = 3741;
 const REPAIR_SOUND = 1800;
@@ -174,8 +175,7 @@ function cross(event) {
 }
 
 function ownsItem(player, id) {
-  return player.getInventory().contains(id) || player.getEquipment().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return Common.core.Bank.owns(player, id);
 }
 
 /**
@@ -188,8 +188,7 @@ function lumberjackDrops(event) {
   const trek = npc?.__templeTrek;
   if (!trek || !npc.__trekLumberjack) return;
   // Every kill gives bones and a plank for the bridge (Wiki; captured), whatever the table rolled.
-  drops.length = 0;
-  drops.push({ itemId: Common.data.items.bones, amount: 1 }, { itemId: Common.data.items.plank, amount: 1 });
+  replaceRoll(drops, [{ itemId: Common.data.items.bones, amount: 1 }, { itemId: Common.data.items.plank, amount: 1 }]);
   const state = trek.room?.key === "bridge" ? trek.room.state : null;
   if (!state || state.outfit || Math.random() >= OUTFIT_CHANCE) return;
   const outfit = Common.data.items.lumberjack;

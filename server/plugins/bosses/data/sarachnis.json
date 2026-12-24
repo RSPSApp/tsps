@@ -60,11 +60,11 @@
   },
   "sounds": {
     "ranged": 555,
-    "melee": [543, 541],
-    "web": 543,
+    "melee": [541],
+    "web": 541,
     "deathArea1": 539,
     "deathArea2": 538,
-    "deathSynth": [542, 537],
+    "deathSynth": [542],
     "minionMageCast": 543,
     "minionMageImpact": 227,
     "minionMageImpactDelay": 116

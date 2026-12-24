@@ -3,9 +3,12 @@ import type { PathStep } from "./NodeGraph";
 import type { PathfinderResult } from "./Pathfinder";
 import type { PathSearchBackend, PathSearchListener, PathSearchRequest } from "./PathSearch";
 
+export type SearchOptions = Omit<PathSearchRequest, "transports" | "bankedTransports" | "bankLocations" | "transportDestinations">;
+
 export type ShortestPathWorkerRequest =
     | { type: "init"; collisionMapUrl: string }
     | { type: "search"; id: number; request: PathSearchRequest }
+    | { type: "repeat"; id: number; options: SearchOptions }
     | { type: "cancel"; id: number };
 
 export type ShortestPathWorkerReply =
@@ -20,6 +23,7 @@ export class WorkerSearchBackend implements PathSearchBackend {
     readonly ready: Promise<void>;
     private readonly worker: Worker;
     private readonly listeners = new Map<number, PathSearchListener>();
+    private previous?: PathSearchRequest;
     private nextId = 1;
 
     constructor(collisionMapUrl: string) {
@@ -59,7 +63,17 @@ export class WorkerSearchBackend implements PathSearchBackend {
     search(request: PathSearchRequest, listener: PathSearchListener): () => void {
         const id = this.nextId++;
         this.listeners.set(id, listener);
-        this.post({ type: "search", id, request });
+        // The channel is FIFO, even across cancellation. The plugin replaces all
+        // four readonly arrays when any transport requirement changes.
+        const { transports, bankedTransports, bankLocations, transportDestinations, ...options } = request;
+        const last = this.previous;
+        if (last && transports === last.transports && bankedTransports === last.bankedTransports
+            && bankLocations === last.bankLocations && transportDestinations === last.transportDestinations) {
+            this.post({ type: "repeat", id, options });
+        } else {
+            this.post({ type: "search", id, request });
+            this.previous = request;
+        }
         return () => {
             if (!this.listeners.delete(id)) return;
             this.post({ type: "cancel", id });
@@ -67,6 +81,7 @@ export class WorkerSearchBackend implements PathSearchBackend {
     }
 
     dispose(): void {
+        this.previous = undefined;
         this.listeners.clear();
         this.worker.terminate();
     }

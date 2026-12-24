@@ -106,6 +106,8 @@ export class Model extends Entity {
     faceRenderTypes?: Int8Array;
     faceRenderPriorities!: Int8Array;
     faceRenderLayers?: Uint8Array;
+    /** A worn item's decal step over its own base, 0..3 (PlayerModelLoader); the player shaders lift it. */
+    faceDecalRanks?: Uint8Array;
     faceAlphas!: Int8Array;
 
     textureCoords!: Int8Array;
@@ -571,6 +573,7 @@ export class Model extends Entity {
             model.faceColors = this.faceColors;
             model.faceRenderPriorities = this.faceRenderPriorities;
             model.faceRenderLayers = this.faceRenderLayers;
+            model.faceDecalRanks = this.faceDecalRanks;
             model.faceAlphas = this.faceAlphas;
             model.textureCoords = this.textureCoords;
             model.faceTextures = this.faceTextures;

@@ -9,9 +9,13 @@
 //     Fire:  water steam 19 (10), air smoke 15 (9.5), earth lava 23 (10.5)
 //   Needs the talisman of the used rune's element (consumed) or an active Magic Imbue (no talisman then). Every rune
 //   binds on a 50% chance, a Binding necklace worn (16 uses, one per altar use) binds them all.
-// rsprox 1757 (rev 227) tick 18626: earth rune on the water altar with 6 pure essence -> 2 mud runes, "You partially
-// succeed to bind the temple's power into mud runes.", anim 791, spotanim 186, synth 2710.
-// Not captured, so ours: the all-bound / none-bound lines, the refusals and the necklace's last-charge line.
+// rsprox 1757 (rev 227) tick 18626: earth rune on the water altar with 6 pure essence -> 2 mud runes, anim 791, spotanim
+// 186, synth 2710. The lines are the newer recordings' (rsprox.com, rev 243), which name the rune as the item is: "You bind
+// the temple's power into Lava rune." (772 times) and "You partially succeed to bind the temple's power into Lava rune."
+// (6716ae588f4c4d748f0df3d763c3df09 tick 1673).
+// Not captured, so ours: the none-bound line and the refusals. The necklace's Check and last-charge lines
+// are RuneLite's item charges patterns (until runelite 9729eaa495): "You have ([0-9]+|one) charges? left before your
+// Binding necklace disintegrates." and "Your Binding necklace has disintegrated.".
 const assert = require('node:assert/strict'), path = require('node:path');
 const { before, after, test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
@@ -130,17 +134,17 @@ test('the captured case: 6 essence, earth runes, water altar, 2 of 6 bind -> "pa
   await use(f, WATER, I.EARTH_RUNE);
   assert.equal(count(f, I.MUD_RUNE), 2);
   assert.equal(count(f, I.PURE_ESSENCE), 0, 'all six essence gone');
-  assert.ok(f.all().includes("You partially succeed to bind the temple's power into mud runes."));
+  assert.ok(f.all().includes("You partially succeed to bind the temple's power into Mud rune."));
   assert.equal(f.p.getAnimation()?.getId?.() ?? 791, 791);
   assert.ok(sounds.length >= 1, 'the craft sound plays');
 });
 
-test('every rune binding says so (our wording, not captured) and none binding says so too, still spending everything', async (t) => {
+test('every rune binding says so in the recorded words, and none binding says so in ours, still spending everything', async (t) => {
   const all = actor(t); chance(t, [0.1]);
   give(all, I.PURE_ESSENCE, 2); give(all, I.EARTH_RUNE, 2); give(all, I.EARTH_TALISMAN, 1);
   await use(all, WATER, I.EARTH_RUNE);
   assert.equal(count(all, I.MUD_RUNE), 2);
-  assert.ok(all.all().some((m) => /succeed/.test(m) && !/partially/.test(m) && /mud runes/.test(m)));
+  assert.deepEqual(all.all().filter((m) => /temple/.test(m)), ["You bind the temple's power into Mud rune."]);
   const none = actor(t); chance(t, [0.9]);
   give(none, I.PURE_ESSENCE, 2); give(none, I.EARTH_RUNE, 2); give(none, I.EARTH_TALISMAN, 1);
   const before = xpOf(none);
@@ -148,6 +152,7 @@ test('every rune binding says so (our wording, not captured) and none binding sa
   assert.equal(count(none, I.MUD_RUNE), 0);
   assert.equal(count(none, I.PURE_ESSENCE), 0); assert.equal(count(none, I.EARTH_RUNE), 0); assert.equal(count(none, I.EARTH_TALISMAN), 0);
   assert.equal(xpOf(none), before, 'no XP for runes that did not bind');
+  assert.deepEqual(none.all().filter((m) => /temple/.test(m)), ["You fail to bind the temple's power into Mud rune."]);
 });
 
 test('the amount is the lesser of the pure essence and the runes; the rest stays', async (t) => {
@@ -199,7 +204,47 @@ test('a worn Binding necklace binds every rune and spends one charge for the who
   assert.equal(f.p.getAttribute(CHARGES), 15, 'sixteen uses, one spent');
 });
 
-test('the last charge turns the necklace to dust after the batch (our line)', async (t) => {
+// Issue 8079: Check did nothing in the inventory and said "Nothing interesting happens." worn. The uses are the
+// player's, so every necklace shows the same count. Both clicks go through the real packet listeners.
+const checkLine = (n) => `You have ${n === 1 ? 'one charge' : n + ' charges'} left before your Binding necklace disintegrates.`;
+async function checkInventory(f) {
+  // The cache's inventory options are [null, Wear, Check, null, Destroy] (Wiki: "Wear, Check, Destroy").
+  const optionIndex = core.CacheDefinitions.getItem(I.BINDING_NECKLACE).inventoryActions.indexOf('Check');
+  assert.equal(optionIndex, 2, 'the cache has Check as the third inventory option');
+  await send(f, { type: 'inventory_action', widgetId: 149 << 16, slot: f.p.getInventory().getSlotForItemId(I.BINDING_NECKLACE),
+    itemId: I.BINDING_NECKLACE, option: 'Check', optionIndex });
+}
+async function checkWorn(f) {
+  // Equipment tab, amulet slot (387:17); the first worn option is Remove, the second the item's worn "Check" (cache
+  // param 451).
+  await send(f, { type: 'widget_action', widgetId: (387 << 16) | 17, groupId: 387, childId: 17, buttonNum: 2, slot: -1, itemId: I.BINDING_NECKLACE });
+}
+test('Check on a Binding necklace in the inventory says the uses left; a new necklace has 16', async (t) => {
+  const f = actor(t);
+  give(f, I.BINDING_NECKLACE, 1);
+  await checkInventory(f);
+  assert.deepEqual(f.all().filter((m) => /Binding necklace|Nothing interesting/.test(m)), [checkLine(16)]);
+  f.p.setAttribute(CHARGES, 9);
+  await checkInventory(f);
+  assert.equal(f.all().at(-1), checkLine(9));
+  f.p.setAttribute(CHARGES, 1);
+  await checkInventory(f);
+  assert.equal(f.all().at(-1), 'You have one charge left before your Binding necklace disintegrates.');
+  assert.equal(count(f, I.BINDING_NECKLACE), 1, 'Check keeps the necklace');
+});
+test('Check on a worn Binding necklace says the same count, which a batch then lowers', async (t) => {
+  const f = actor(t); chance(t, [0.99]);
+  f.p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.BINDING_NECKLACE, 1));
+  await checkWorn(f);
+  assert.deepEqual(f.all().filter((m) => /Binding necklace|Nothing interesting/.test(m)), [checkLine(16)]);
+  give(f, I.PURE_ESSENCE, 2); give(f, I.EARTH_RUNE, 2); give(f, I.EARTH_TALISMAN, 1);
+  await use(f, WATER, I.EARTH_RUNE);
+  await checkWorn(f);
+  assert.equal(f.all().at(-1), checkLine(15));
+  assert.equal(f.p.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), I.BINDING_NECKLACE, 'Check keeps it worn');
+});
+
+test('the last charge turns the necklace to dust after the batch', async (t) => {
   const f = actor(t); chance(t, [0.99]);
   f.p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.BINDING_NECKLACE, 1));
   f.p.setAttribute(CHARGES, 1);
@@ -207,7 +252,8 @@ test('the last charge turns the necklace to dust after the batch (our line)', as
   await use(f, WATER, I.EARTH_RUNE);
   assert.equal(count(f, I.MUD_RUNE), 2, 'that batch still binds');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), -1);
-  assert.ok(f.all().some((m) => /Binding necklace/.test(m) && /disintegrat/.test(m)));
+  // 6716ae588f4c4d748f0df3d763c3df09 tick 1665 sends the necklace's line first, then the binding's.
+  assert.deepEqual(f.all().slice(-2), ['<col=7f007f>Your Binding necklace has disintegrated.</col>', "You bind the temple's power into Mud rune."]);
   assert.equal(f.p.getAttribute(CHARGES) ?? 16, 16, 'a new necklace starts full');
 });
 

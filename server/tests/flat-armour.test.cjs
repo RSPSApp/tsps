@@ -90,7 +90,9 @@ test('the Sulphur Nagua keeps its -4 (now from the shared table)', t => {
   for (const gameval of ['pmoon_sulphur_nagua', 'pmoon_quest_nagua', 'pmoon_quest_nagua_vis']) {
     const { player, npc } = actors(t, gameval);
     assert.deepEqual(splats(hitOn(npc, player, core.CombatType.MELEE, [1])), [5], gameval);
-    assert.equal(npc.getCombatXpMultiplier(), gameval === 'pmoon_sulphur_nagua' ? 1.05 : 1, gameval);
+    // The quest variant's Wiki infobox has no XP bonus, so the formula's +5% applies to the form with
+    // its stats (pmoon_quest_nagua_vis); the multi-NPC parent has no bonuses in the data, so 0%.
+    assert.equal(npc.getCombatXpMultiplier(), gameval === 'pmoon_quest_nagua' ? 1 : 1.05, gameval);
   }
 });
 
@@ -149,7 +151,7 @@ test('6782: armour is applied before the first HP cap in both directions', t => 
   negative.npc.setHitpoints(3);
   const small = queuedBlow(negative.player, negative.npc, 1);
   assert.equal(small.getTotalDamage(), 3, '1 plus 4 armour bonus is capped to 3 HP');
-  assert.equal(negative.player.getSkillManager().getExperience(core.Skill.ATTACK), 12, 'quest Nagua has no XP bonus');
+  assert.equal(negative.player.getSkillManager().skills.experience[core.Skill.ATTACK.getIndex()], 12.6, '3 damage at the formula\'s +5%');
 });
 
 

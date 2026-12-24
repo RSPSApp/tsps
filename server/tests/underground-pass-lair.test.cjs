@@ -699,3 +699,97 @@ test("only the doll used on the well ends Iban's speech: another item leaves the
   assert.equal(f.player.getLocation().getX(), 2142, "still held inside the doors");
   assert.equal(stage(f), STAGE.TEMPLE);
 });
+
+test("a bridge jumped southwards faces south: ForceMovement direction 2, sent as angle 0 (#8322)", async (t) => {
+  withRandom(t, 0);
+  const f = player(t, { stage: STAGE.CHEST, at: [2162, 4666, 1] });
+  await H.objectOption(f, LOC.BRIDGES[0], [2162, 4663]);
+  assert.equal(f.player.getForceMovement().getDirection(), 2);
+  H.ticks(f, 3);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2162, 4662, 1]);
+});
+
+/** Into the temple for the first time: Iban speaking and the player held (t5709). */
+async function inSpeech(t) {
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(f, 3333, [2143, 4648]);
+  H.ticks(f, 6);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231, "Iban's line is up");
+  assert.equal(f.player.getPacketSender().isChatboxHeld(), true, "without a continue (t5709: events=[])");
+  return f;
+}
+
+test("a click on the well during Iban's speech leaves his line up until it ends (#8322)", async (t) => {
+  const f = await inSpeech(t);
+  await H.objectOption(f, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 10);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231);
+  H.ticks(f, 10);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, "closed with the hold (t5733)");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("the doll searched during Iban's speech closes his line and does nothing else; afterwards it is searched (#8322)", async (t) => {
+  const f = await inSpeech(t);
+  const slot = f.player.getInventory().getSlotForItemId(ITEM.DOLL);
+  const search = () => f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, slot, itemId: ITEM.DOLL }]);
+  await search();
+  H.ticks(f, 1);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  assert.ok(!texts(f).includes("You carefully search the doll..."));
+  H.ticks(f, 18);
+  await search();
+  H.ticks(f, 1);
+  assert.ok(texts(f).includes("You carefully search the doll..."));
+});
+
+test("opening the history of Iban is enough for the brew: no page has to be turned (t4459; #8322)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0], items: [ITEM.OLD_JOURNAL, ITEM.DWARF_BREW, ITEM.DOLL] });
+  await f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2,
+    slot: f.player.getInventory().getSlotForItemId(ITEM.OLD_JOURNAL), itemId: ITEM.OLD_JOURNAL }]);
+  H.ticks(f, 1);
+  await H.useOnObject(f, ITEM.DWARF_BREW, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(f, 3);
+  assert.ok(texts(f).includes("You pour the brew over the tomb."));
+});
+
+test("a click on the tick Iban's line opens, before the hold, leaves it up; the doll on the well still ends it (#8322)", async (t) => {
+  const line = (f) => f.player.getPacketSender().getChatboxGroupId();
+  const opening = async (x = 2144) => {
+    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [x, 4648, 1], items: [ITEM.DOLL],
+      worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+    await H.objectOption(f, 3333, [2143, 4648]);
+    for (let i = 0; i < 5 && line(f) !== 231; i++) H.ticks(f, 1);
+    assert.equal(line(f), 231);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "the hold has not begun");
+    return f;
+  };
+  for (const click of [
+    (f) => H.objectOption(f, LOC.ALTAR, [2136, 4647]),
+    (f) => f.connection.dispatch([{ type: "move", worldX: 2138, worldY: 4647, modifierFlags: 0, run: false }]),
+    // The doll on anything but the well.
+    (f) => f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: ITEM.DOLL, target: { kind: "npc", id: 1 } }]),
+    (f) => H.useOnObject(f, ITEM.DOLL, 3333, [2143, 4648]),
+  ]) {
+    const f = await opening();
+    await click(f);
+    H.ticks(f, 10);
+    assert.equal(line(f), 231);
+    assert.equal(f.player.getLocation().getX(), 2142, "held inside the doors");
+  }
+  // Still on the doors' outer side the doll can't reach the well: the click is dropped and the speech goes on.
+  const early = await opening();
+  early.player.setLocation(new core.Location(2144, 4648, 1));
+  await H.useOnObject(early, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+  H.ticks(early, 5);
+  assert.equal(line(early), 231);
+  assert.equal(stage(early), STAGE.CHEST + 1);
+  // Inside, it ends the speech.
+  for (const x of [2144, 2145]) {
+    const doll = await opening(x);
+    await H.useOnObject(doll, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+    H.ticks(doll, 25);
+    assert.equal(stage(doll), STAGE.DOLL);
+  }
+});

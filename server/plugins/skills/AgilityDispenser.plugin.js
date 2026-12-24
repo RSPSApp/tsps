@@ -5,6 +5,7 @@
 //   into an open looting bag; with a free slot an unnoted extra; 1/40 a medium clue.
 // - Pay takes the fee (and gives a looting bag to a player without one); leaving the course loses it.
 // - Redeem trades every ticket for Agility XP.
+// - A league may ask no fee and keep the streak through a death on the course ("agility-dispenser:rules").
 // The flags and the streak are the recorded varbits, kept as saved attributes and sent at login.
 const DATA = require("./data/agility-dispenser.json");
 
@@ -29,6 +30,16 @@ const get = (player, name) => Number(player.getAttribute(ATTRIBUTES[name])) || 0
 const itemName = (id) => core().ItemDefinition.forId(id).getName();
 const noted = (id) => core().ItemDefinition.forId(id).getNoteId();
 const ticketId = () => core().CacheDefinitions.getObjId(DATA.ticket);
+
+/** `agility-dispenser:rules` { player, fee, deathKeepsStreak }: content may change them (a league's Wilderness). */
+function rulesFor(player) {
+  const rules = { player, fee: DATA.fee, deathKeepsStreak: false };
+  api.emitCustomEvent("agility-dispenser:rules", rules);
+  return rules;
+}
+
+/** The line `key`, or its own wording where there is no fee to name. */
+const feeMessage = (player, key) => message(rulesFor(player).fee > 0 ? key : `${key}Free`);
 
 function set(player, name, value) {
   player.setAttribute(ATTRIBUTES[name], value);
@@ -131,7 +142,7 @@ function rollClue(player) {
 function tag({ player }) {
   player.setRunEnergy(100);
   player.getPacketSender().sendRunEnergy();
-  if (!get(player, "ticket")) return void player.sendMessage(message("needLap"));
+  if (!get(player, "ticket")) return void player.sendMessage(feeMessage(player, "needLap"));
   const rewarded = get(player, "reward") === 1;
   const loot = rewarded ? rollReward(get(player, "streak")) : null;
   if (loot) {
@@ -173,11 +184,12 @@ function ownsLootingBag(player) {
 
 function payFee(player) {
   const inventory = player.getInventory();
-  if (inventory.getAmount(DATA.coins) < DATA.fee) return void messageBox(player, message("poor"));
-  inventory.deleteNumber(DATA.coins, DATA.fee);
+  const { fee } = rulesFor(player);
+  if (inventory.getAmount(DATA.coins) < fee) return void messageBox(player, message("poor"));
+  if (fee > 0) inventory.deleteNumber(DATA.coins, fee);
   set(player, "deposit", 1);
   watchPaid(player);
-  player.sendMessage(message("paid"));
+  player.sendMessage(feeMessage(player, "paid"));
   if (!ownsLootingBag(player)) {
     inventory.add(new (core().Item)(DATA.lootingBags[0], 1), false);
     player.sendMessage(message("bagGiven"));
@@ -186,9 +198,10 @@ function payFee(player) {
 }
 
 function pay({ player }) {
-  if (get(player, "deposit")) return void messageBox(player, message("alreadyPaid"));
+  if (get(player, "deposit")) return void messageBox(player, feeMessage(player, "alreadyPaid"));
   if (!ownsLootingBag(player) && player.getInventory().getFreeSlots() <= 0) return void messageBox(player, message("noSlot"));
-  if (get(player, "paymentWarning")) return void payFee(player);
+  // Without a fee there is nothing to confirm.
+  if (get(player, "paymentWarning") || rulesFor(player).fee === 0) return void payFee(player);
   api.sendMultiChatboxPrompt(player, message("payPrompt"),
     message("yes"), () => payFee(player),
     message("yesNoAsk"), () => { set(player, "paymentWarning", 1); payFee(player); },
@@ -230,11 +243,16 @@ function onCourse(location) {
 }
 
 /** Recorded on leaving: the streak, the payment and an unclaimed reward go; the ticket stays. */
-function forfeit(player) {
+function forfeit(player, { keepStreak = false } = {}) {
   paid.delete(player);
-  set(player, "streak", 0);
+  if (!keepStreak) set(player, "streak", 0);
   set(player, "deposit", 0);
   set(player, "reward", 0);
+}
+
+/** A death on the course; "player:died" comes before the respawn moves them. The payment goes all the same. */
+function died({ player }) {
+  if (paid.has(player)) forfeit(player, { keepStreak: rulesFor(player).deathKeepsStreak });
 }
 
 function checkPaid() {
@@ -301,6 +319,7 @@ module.exports = {
     api.persistAttribute(STREAK_ATTRIBUTE, 0);
     api.onCustomEvent("agility:lap", lapDone);
     api.onCustomEvent("agility:obstacle-start", lapStarted);
+    api.onCustomEvent("player:died", died);
     api.onObjectInteraction("Agility dispenser", { Tag: tag, Pay: pay, Redeem: redeem });
     api.onPlayerLogin(login);
     api.onPlayerLogout(logout);

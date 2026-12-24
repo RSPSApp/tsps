@@ -1,6 +1,12 @@
+const { ShortcutAnim, between, ordered } = require("./Builders.Agility");
 const { Anim } = require("../Constants.Agility");
-const { ShortcutAnim, between } = require("./Builders.Agility");
+const { directionBetween } = require("../ObstacleRunner.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
+
+/** The Dorgesh-Kaan mine tunnel's rocks dug (lost_tribe_hole_2_dug), and the squeeze through it (human_pipesqueeze, human_pipeunsqueeze). */
+const HOLE_DUG_VARBIT = 538;
+const SQUEEZE_IN = 746;
+const SQUEEZE_OUT = 748;
 
 /**
  * The River Lum's broken raft, between Lumbridge and Al Kharid (Wiki: Broken Raft). As captured, both ways
@@ -82,10 +88,10 @@ function unrig(core, side, token) {
   if (state.original && state.tree !== state.original) core.ObjectManager.replaceInPlace(state.tree, state.original);
 }
 
-function splash(context, [x, y]) {
+function splash(context, [x, y], delay = 6) {
   const { core, player } = context;
   const at = new core.Location(x, y, 0);
-  const graphic = core.Graphic.delayed(WATERSPLASH, 6, 0);
+  const graphic = core.Graphic.delayed(WATERSPLASH, delay, 0);
   for (const viewer of [player, ...(player.getLocalPlayers?.() ?? [])]) viewer.getPacketSender().sendGlobalGraphic(graphic, at);
 }
 
@@ -209,6 +215,25 @@ function farBankLocked({ player, pos, api }) {
   return Array.isArray(areas.unlocked) && !areas.unlocked.includes(at.area) ? "You haven't unlocked that area yet." : null;
 }
 
+const STONE_LEAP_SOUND = 2461;
+const STONE_SLIP_SOUND = 2493;
+const STONE_SPLASH_SOUND = 1658;
+const LIGHT_OUT_SOUND = 2412;
+
+/** One leap of the swamp caves' stepping stones: on the tile at once, drawn from cycle 47 to 59. */
+const stoneLeap = (tile) => [
+  { sound: STONE_LEAP_SOUND, delay: 35 },
+  { move: tile, anim: ShortcutAnim.STEPPING_STONE_JUMP, delay: 19, speed: [47, 59], ticks: 0 },
+  { tele: tile, preserveForceMovement: true },
+];
+
+/** The water puts out the player's lights, but not a lit sapphire lantern (rsprox.com 38b2f7d2 t4088, effb0007 t20102). */
+function douseLights({ core, player }) {
+  const lights = require("../../../items/LightSources.plugin");
+  const out = lights.extinguishAll(player, { except: [core.ItemIdentifiers.SAPPHIRE_LANTERN_3] });
+  if (out > 0) player.getPacketSender().sendSoundEffect(LIGHT_OUT_SOUND, 1, 0);
+}
+
 /** Misthalin shortcut scripts (agility-shortcuts.json). */
 module.exports = {
   /** The Broken Raft across the River Lum, either way, from the bank tile nearer the player (see above). */
@@ -227,11 +252,74 @@ module.exports = {
     };
   },
 
-  /** Lumbridge castle basement: crawl through the hole, away from the player's side. */
+  /**
+   * The Lumbridge Swamp Caves' stepping stones, either way: two leaps three ticks apart, the XP with the second.
+   * A fall slips off the stone into the water on the player's left, and swims on to the far bank; it does no damage.
+   * As recorded on rsprox.com (rev 242-243; ticks from the first leap): crossings 162a4e1e t19319 and 57c9276c t11741
+   * (north), falls 38b2f7d2 t4088 and 3501e226 t2547 (north).
+   */
+  swampCaveStone: ({ ends }) => {
+    const firstLeap = ({ obj }) => [{ msg: { spam: "You leap across with a mighty leap!" } }, ...stoneLeap([obj.x, obj.y])];
+    return {
+      route: (context) => ordered(context.pos, ends)[0],
+      steps: (context) => [
+        ...firstLeap(context),
+        { wait: 3 },
+        ...stoneLeap(ordered(context.pos, ends)[1]),
+        { complete: true },
+        { wait: 3 },
+      ],
+      fail: {
+        keepAnimation: true,
+        steps: (context) => {
+          const { obj } = context;
+          const [from, to] = ordered(context.pos, ends);
+          const [dx, dy] = [Math.sign(to[0] - from[0]), Math.sign(to[1] - from[1])];
+          const water = [obj.x - dy, obj.y + dx];
+          return [
+            ...firstLeap(context),
+            { wait: 3 },
+            { msg: { spam: "You slip over on the slimy stone." } },
+            { anim: Anim.BALANCE_FALL },
+            // Sent twice in every recording.
+            { sound: STONE_SLIP_SOUND, loops: 7 },
+            { sound: STONE_SLIP_SOUND, loops: 7 },
+            { wait: 1 },
+            { move: water, speed: [0, 5], dir: directionBetween(from[0], from[1], to[0], to[1]), ticks: 0 },
+            { tele: water, preserveForceMovement: true },
+            { render: ShortcutAnim.DROWNING },
+            { run: (at) => splash(at, water, 1) },
+            { sound: STONE_SPLASH_SOUND },
+            { wait: 2 },
+            { run: ({ player }) => player.setForceMovement(null) },
+            { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
+            { run: douseLights },
+            { wait: 1 },
+            { render: null },
+            { wait: 1 },
+          ];
+        },
+      },
+    };
+  },
+
+  /**
+   * The Dorgesh-Kaan mine's blocked tunnel south of Kazgar: shut by rocks until it is dug with a pickaxe (varbit 538, set
+   * by The Lost Tribe's handler), then squeezed through. Captured (recording 1002637, ticks 2614-2629): the rocks' message
+   * box; the message at the click, the squeeze a tick later and the player out the other side the tick after.
+   */
   lumbridgeBasementHole: () => ({
+    precondition: ({ player }) => (player.getPacketSender().getVarbit(HOLE_DUG_VARBIT) === 1 ? null : { mesbox: "The tunnel is blocked with rocks." }),
     steps: ({ pos, obj }) => {
       const north = pos.y <= obj.y;
-      return [{ move: [obj.x, north ? obj.y + 3 : obj.y - 1], anim: Anim.SQUEEZE_PIPE, speed: [0, 90], ticks: 2 }];
+      return [
+        { msg: "You squeeze through the hole." },
+        { wait: 1 },
+        { anim: SQUEEZE_IN },
+        { wait: 1 },
+        { tele: [obj.x, north ? obj.y + 3 : obj.y - 1] },
+        { anim: SQUEEZE_OUT },
+      ];
     },
   }),
 

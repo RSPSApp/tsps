@@ -17,6 +17,7 @@ const {
 const { getWorldDefinition } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const SettingVarpTransmit = require("./SettingVarpTransmit");
+const SideTabOptions = require("./SideTabOptions");
 
 const ROOT_INTERFACE = 161;
 const MAIN_MODAL_UID = (ROOT_INTERFACE << 16) | 16;
@@ -25,14 +26,22 @@ const XPDROPS_ORB_COMPONENTS = ["orbs:xp_drops", "orbs_osm:xp_drops"];
 const XPDROPS_OVERLAY_UID = (ROOT_INTERFACE << 16) | 9; // toplevel_osrs_stretch:xp_drops
 const XPDROPS_INTERFACE_ID = 122;
 const XPDROPS_SETUP_INTERFACE_ID = 137;
-// CS2 1010 builds the skill picker under child 18; Configure is op1 on each dynamic row.
-const XPDROPS_SKILL_PICKER_BUTTON = (XPDROPS_SETUP_INTERFACE_ID << 16) | 18;
-const XPDROPS_SKILL_PICKER_ACTION = 1;
-const XPDROPS_SKILL_PICKER_TOTAL_SLOT = 24;
+// Cache CS2 1010 builds the skill rows under child 17 and live sends op1 there, sub = the row
+// (0..24, 24 = Total XP), and sets its events over 0..25 on open (user rsprox 243 xp2a t4819, t4867).
+const XPDROPS_SKILL_LIST = (XPDROPS_SETUP_INTERFACE_ID << 16) | 17;
+const XPDROPS_SKILL_LIST_LAST_SLOT = 25;
+const XPDROPS_TOTAL_ROW = 24;
 const XPDROPS_SKILL_ENUM = 681;
-const XPDROPS_SETUP_STATE_VARP = 638; // cache CS2 1010 onVarTransmit
-const XPDROPS_SETUP_SKILL_VARBIT = 4703; // xpdrops_setup_skill
-const XPDROPS_SETUP_STATE_MASK = 0x3f800000; // varbits 4703 and 4704, bits 23-29
+const XPDROPS_SETUP_SKILL_VARBIT = 4703; // xpdrops_setup_skill: the open row + 1, 0 on the skill list
+const XPDROPS_SETUP_TYPE_VARBIT = 4704; // xpdrops_setup_type
+const XPDROPS_TYPE_NONE = 0;
+const XPDROPS_TYPE_TRACKER = 1;
+const XPDROPS_TYPE_GOAL = 2;
+const XPDROPS_WORKING_START_VARP = 261; // if1: the start point being edited
+const XPDROPS_WORKING_END_VARP = 262; // if2: the end point being edited, -1 for a tracker
+const XPDROPS_TYPE_BUTTONS = new Map([[21, XPDROPS_TYPE_NONE], [25, XPDROPS_TYPE_TRACKER], [33, XPDROPS_TYPE_GOAL]]);
+const XPDROPS_CANCEL_CHILD = 45;
+const XPDROPS_SAVE_CHILD = 46;
 const XPDROPS_ENABLED_VARBIT = 4702;
 // XP drops setup: each dropdown's option rows are created in a list component paired with its
 // header (scripts 1010, 1030, 1031), and the cache's script 1036 sets that dropdown's varbit to
@@ -58,16 +67,22 @@ const XPDROPS_TRACKER_START_VARPS = [1229, 1233, 1230, 1234, 1231, 1235, 1232, 1
 const XPDROPS_TRACKER_TOTAL_START_VARP = 1228;
 const XPDROPS_TRACKER_TOTAL_END_VARP = 1252;
 const XPDROPS_TRACKER_END_OFFSET = 24;
-const XPDROPS_TRACKER_TOTAL_MAX_XP = 0x7fffffff;
-// Cache group 137:30 is Tracker start, 38 Goal start, and 42 Goal end.
-const XPDROPS_TRACKER_FIELDS = new Map([
-  [(XPDROPS_SETUP_INTERFACE_ID << 16) | 30, "start"],
-  [(XPDROPS_SETUP_INTERFACE_ID << 16) | 38, "start"],
-  [(XPDROPS_SETUP_INTERFACE_ID << 16) | 42, "end"],
+// Cache group 137:30 is Tracker start, 38 Goal start, and 42 Goal end (which has no op10).
+const XPDROPS_FIELDS = new Map([
+  [30, { type: XPDROPS_TYPE_TRACKER, end: false, name: "tracker start point" }],
+  [38, { type: XPDROPS_TYPE_GOAL, end: false, name: "goal start point" }],
+  [42, { type: XPDROPS_TYPE_GOAL, end: true, name: "goal end point" }],
 ]);
-// The widgets' cache actions: option 7 is “Set to XP value”; option 10 is “Set to current XP”.
+// The fields' cache ops: 6 "Set to level" (its text is drawn by the cache), 7 "Set to XP value", 10 "Set to current XP".
+const XPDROPS_SET_LEVEL_ACTION = 6;
 const XPDROPS_SET_XP_ACTION = 7;
 const XPDROPS_SET_CURRENT_XP_ACTION = 10;
+// "Set to level" takes virtual levels too (user rsprox 243 xp2a t6182: 126 is valid, 127 is not).
+const XPDROPS_MAX_LEVEL = 126;
+// Total XP is set in thousands; its Goal starts at 0 and ends at 1,000,000 thousand (rsprox xp3 t4946).
+const XPDROPS_TOTAL_GOAL_END = 1_000_000;
+// Every refusal on this screen plays synth 2277 with its message (rsprox xp2a t5705, t6596).
+const XPDROPS_REFUSED_SOUND = 2277;
 
 // The side panel's volume sliders: the cache's scripts (9232, 9238, 9244, 9250) set the varp in
 // the client, then trigger the slider's op (if_triggeroplocal) with the new volume when it is
@@ -76,6 +91,10 @@ const XPDROPS_SET_CURRENT_XP_ACTION = 10;
 // event (bit 23), as live does for these four on the settings tab (RSProx captures); without
 // it the sliders change the volume until relog. The browser forwards triggers regardless.
 const SETTINGS_SIDE_GROUP = 116;
+const SETTINGS_SIDE_TAB = 11;
+const SETTINGS_SIDE_PAGE_VARBIT = 9683; // settings_side_panel_tab: Controls, Audio, Display
+const SETTINGS_SIDE_PAGES = 3;
+const FIRST_PAGE_OPTION = 2;
 const SKULL_PREVENTION_SETTING = 206;
 const SKULL_PREVENTION_TOGGLE = (116 << 16) | 5; // settings_side:skull_prevention
 const TRANSMIT_TRIGGER = 1 << 23;
@@ -163,6 +182,12 @@ const CHATDEFAULT_STOPINPUT_SCRIPT = 4020;
 const CHATDEFAULT_RESTOREINPUT_SCRIPT = 2158;
 // The category shown: scripts 3837/3840 draw the category list and its settings from it.
 const SETTINGS_CATEGORY_VARBIT = 9656;
+// settings_first_load. Capture (normal worlds, e.g. rsprox_transcripts/242/900232.txt tick 272 by the
+// side button, 242/900308.txt tick 39 by the quest list button): the first All Settings open of a
+// session sends settings_category 0->4 and settings_first_load 0->1 before the interface opens,
+// whatever category was shown last session; later opens in the session send neither.
+const SETTINGS_FIRST_LOAD_VARBIT = 9648;
+const SETTINGS_FIRST_LOAD_CATEGORY = 4;
 // The setting last clicked (settings_selected_setting). Capture: a row click sets it to that
 // setting's id; choosing a dropdown option, closing the dropdown or changing category clears it.
 const SETTINGS_SELECTED_SETTING_VARBIT = 9657;
@@ -189,10 +214,11 @@ const QUEST_LIST_SHOW_VARBITS = [13775, 13777];
 const QUEST_LIST_SHOW_MIGRATED_ATTRIBUTE = "settings:quest-list-show-242";
 /**
  * Row 278 used to flip varbit 13113, which is row 192's (gravestone payment confirmation); 278 is
- * 14194. A 13113 saved before is 278's, so it is dropped once and 192 starts at its default.
+ * 14194. 192 itself was then read the wrong way round (asking while 1). Whatever was saved under either is dropped
+ * once, so the row starts at live's 0: ticked, and paying asks first. A player who doesn't want that unticks it again.
  */
 const GRAVESTONE_CONFIRM_KEY = "varbit:13113";
-const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-192";
+const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-asks-at-0";
 const QUEST_SETTINGS = { 214:13772, 215:13778, 216:13779, 217:13776, 218:13775, 219:13777, 220:13773, 221:13774, 222:13780, 223:13781, 239:13889, 240:13890 };
 const SETTINGS = { ...require("./data/settings.json").settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
 const SETTINGS_SEARCH_OVERRIDE_SCRIPT = 5968;
@@ -844,10 +870,20 @@ function chooseNpcAttackOption({ player, slot }) {
   return Number.isInteger(slot) && chooseSettingOption(player, NPC_ATTACK_OPTIONS_SETTING, slot - 1);
 }
 
+/** The session's first All Settings open shows category 4 and marks the first load (see the varbit). */
+function sendSettingsFirstLoad(player) {
+  if (player.getPacketSender().getVarbit(SETTINGS_FIRST_LOAD_VARBIT) !== 0) return;
+  setSettingVar(player, `varbit:${SETTINGS_CATEGORY_VARBIT}`, SETTINGS_FIRST_LOAD_CATEGORY);
+  player.getPacketSender().sendVarbit(SETTINGS_FIRST_LOAD_VARBIT, 1);
+}
+
 function openAllSettings(player, searching = false) {
+  sendSettingsFirstLoad(player);
   sendSettingsCatalog({ player });
-  player.setInterfaceId(ALL_SETTINGS_INTERFACE_ID);
   const sender = player.getPacketSender();
+  // Opened over itself it sends no close, and a search still on would show rows the category doesn't have.
+  if (!searching && sender.getVarbit(FLOATER_IS_SEARCHING_VARBIT) !== 0) stopSearch(player);
+  player.setInterfaceId(ALL_SETTINGS_INTERFACE_ID);
   sender.sendSubInterface(MAIN_MODAL_UID, ALL_SETTINGS_INTERFACE_ID, 0);
   if (searching) sender.sendClientScript(CHATDEFAULT_STOPINPUT_SCRIPT); // live: after the mount, before the flags
   // The settings/controls are dynamic children created client-side; without
@@ -855,7 +891,7 @@ function openAllSettings(player, searching = false) {
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_CATEGORIES_CLICKZONE, 0, 15, TRANSMIT_OP1);
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_SETTINGS_CLICKZONE, 0, catalog(player).all.length - 1, TRANSMIT_OP1 | TRANSMIT_TRIGGER);
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_DROPDOWN_BUTTONS, 0, ALL_SETTINGS_LAST_SLOT, TRANSMIT_OP1);
-  // It opens on the category shown last; live sends nothing for it.
+  // It opens on the category shown last (4 on the session's first open); later opens send nothing for it.
   player.setAttribute("settings-view", sender.getVarbit(SETTINGS_CATEGORY_VARBIT));
   return true;
 }
@@ -867,6 +903,7 @@ function openAllSettings(player, searching = false) {
  * Closing All Settings turns both varbits off (endSettingsSearch).
  */
 function openQuestSettings({ player }) {
+  sendSettingsFirstLoad(player); // live: before the search varbits
   player.getPacketSender()
     .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 1)
     .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 1)
@@ -910,6 +947,14 @@ function startSettingsSearch({ player }) {
   return false;
 }
 
+/** The search's varbits off, and chat takes the keyboard back. */
+function stopSearch(player) {
+  player.getPacketSender()
+    .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 0)
+    .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 0)
+    .sendClientScript(CHATDEFAULT_RESTOREINPUT_SCRIPT);
+}
+
 /**
  * All Settings closed, by any route: its search lets go of the keyboard and chat takes it back.
  * The colour picker closing does not drop the colour. Save hides the picker and then sends the
@@ -924,11 +969,7 @@ function endSettingsSearch({ player, interfaceId }) {
   } else if (interfaceId === SETTINGS_COLOUR_INTERFACE) {
     player.getPacketSender().sendVarbit(SETTINGS_COLOUR_MODAL_OPENED_VARBIT, 0);
   }
-  if (interfaceId !== ALL_SETTINGS_INTERFACE_ID) return;
-  player.getPacketSender()
-    .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 0)
-    .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 0)
-    .sendClientScript(CHATDEFAULT_RESTOREINPUT_SCRIPT);
+  if (interfaceId === ALL_SETTINGS_INTERFACE_ID) stopSearch(player);
 }
 
 function openKeybindings(player) {
@@ -1030,6 +1071,15 @@ function enableVolumeSlidersLater({ player }) {
   return false;
 }
 
+/** The tab stone's Controls, Audio and Display: that page, with the tab shown (rsprox 241/911413 ticks 187, 191 and 194). */
+function settingsStoneOption({ player, opId }) {
+  const page = opId - FIRST_PAGE_OPTION;
+  if (!(page >= 0 && page < SETTINGS_SIDE_PAGES)) return false;
+  player.getPacketSender().sendVarbit(SETTINGS_SIDE_PAGE_VARBIT, page);
+  SideTabOptions.bringForward(player, SETTINGS_SIDE_TAB);
+  return true;
+}
+
 function enableVolumeSlidersOnTab({ player, group }) {
   if (group === SETTINGS_SIDE_GROUP) queueMicrotask(() => enableVolumeSliders(player));
 }
@@ -1042,20 +1092,13 @@ function releaseVolumeSlider({ player, buttonId, argsData, scriptTrigger }) {
   return true;
 }
 
-const settingRowMasks = new Map();
-
-/** The bits of a varp that settings.json rows keep as varbits. */
-function settingRowBits(varp) {
-  if (!settingRowMasks.has(varp)) {
-    let mask = 0;
-    for (const row of Object.values(SETTINGS)) {
-      if (row.varbit === undefined) continue;
-      const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(row.varbit);
-      if (baseVar === varp) mask |= (endBit - startBit >= 31 ? -1 : ((1 << (endBit - startBit + 1)) - 1)) << startBit;
-    }
-    settingRowMasks.set(varp, mask);
+/** The bits of a varp in which the mute buttons save their levels. */
+function savedLevelBits(varp) {
+  let mask = 0;
+  for (const { savedVarp, shift, bits } of VOLUME_MUTE_BUTTONS.values()) {
+    if (savedVarp === varp) mask |= ((1 << bits) - 1) << shift;
   }
-  return settingRowMasks.get(varp);
+  return mask;
 }
 
 function toggleMute({ player, buttonId }) {
@@ -1066,11 +1109,12 @@ function toggleMute({ player, buttonId }) {
   const packed = settings[mute.savedVarp] ?? 0;
   const volume = settings[mute.volumeVarp] ?? 0;
   if (volume > 0) {
-    // The varp also holds All Settings rows (3109 bit 31: "Make-X for darts and bolts"), which the
-    // server sets as varbits without touching the audio copy: their bits come from the varp as sent,
-    // the levels from the audio copy (only this button writes them; no client transmits 3109).
-    const rows = settingRowBits(mute.savedVarp);
-    const current = (packed & ~rows) | (player.getPacketSender().getVarp(mute.savedVarp) & rows);
+    // 3109 also holds an All Settings row (bit 31: "Make-X for darts and bolts") and "Disable prayer
+    // filtering" (bit 30, TabFilters), which the server sets as varbits without touching the audio copy:
+    // the levels come from the audio copy (only these buttons write them; no client transmits 3109),
+    // every other bit from the varp as sent.
+    const levels = savedLevelBits(mute.savedVarp);
+    const current = (packed & levels) | (player.getPacketSender().getVarp(mute.savedVarp) & ~levels);
     player.setAudioSetting(mute.savedVarp, (current & ~mask) | (volume << mute.shift));
     player.getPacketSender().sendConfig(mute.savedVarp, player.getAudioSettings()[mute.savedVarp]);
     player.applyAudioSettingFromClient(mute.volumeVarp, 0);
@@ -1085,8 +1129,8 @@ function toggleMute({ player, buttonId }) {
 let xpDropsVarps = null;
 
 function xpDropsSetupVarps() {
+  // Not 638 (the open row and type): the screen always opens on the skill list, as live does.
   xpDropsVarps ??= new Set([
-    XPDROPS_SETUP_STATE_VARP,
     ...[...XPDROPS_SETUP_DROPDOWNS.values()].map((varbit) => CacheDefinitions.getVarbit(varbit).baseVar),
     ...Array.from({ length: 48 }, (_, index) => index + 1228),
     4964,
@@ -1096,8 +1140,7 @@ function xpDropsSetupVarps() {
 }
 
 function saveXpDropsSetup(player, varpId, value) {
-  const savedValue = varpId === XPDROPS_SETUP_STATE_VARP ? value & XPDROPS_SETUP_STATE_MASK : value | 0;
-  player.setAttribute(XPDROPS_SETUP_ATTRIBUTE, { ...(player.getAttribute(XPDROPS_SETUP_ATTRIBUTE) ?? {}), [varpId]: savedValue });
+  player.setAttribute(XPDROPS_SETUP_ATTRIBUTE, { ...(player.getAttribute(XPDROPS_SETUP_ATTRIBUTE) ?? {}), [varpId]: value | 0 });
 }
 
 function restoreXpDropsSetup({ player }) {
@@ -1106,11 +1149,9 @@ function restoreXpDropsSetup({ player }) {
   const varps = xpDropsSetupVarps();
   for (const [varpId, value] of Object.entries(saved)) {
     const id = Number(varpId);
+    // An older save's 638 (the screen's open row) is left out: it reopened on a subscreen.
     if (!varps.has(id) || !Number.isInteger(value)) continue;
-    const restored = id === XPDROPS_SETUP_STATE_VARP
-      ? (player.getPacketSender().getVarp(id) & ~XPDROPS_SETUP_STATE_MASK) | (value & XPDROPS_SETUP_STATE_MASK)
-      : value;
-    player.getPacketSender().sendConfig(id, restored);
+    player.getPacketSender().sendConfig(id, value);
   }
 }
 
@@ -1142,15 +1183,6 @@ function xpDropsTrackerVarps(skillId) {
   return [start, skillId === 23 ? 4965 : start + XPDROPS_TRACKER_END_OFFSET];
 }
 
-function setXpDropsTrackerValue(player, varpId, value) {
-  const maxXp = varpId === XPDROPS_TRACKER_TOTAL_START_VARP || varpId === XPDROPS_TRACKER_TOTAL_END_VARP
-    ? XPDROPS_TRACKER_TOTAL_MAX_XP
-    : pluginApi.core.SkillManager.MAX_EXPERIENCE;
-  const bounded = Math.max(0, Math.min(maxXp, Math.trunc(Number(value) || 0)));
-  player.getPacketSender().sendConfig(varpId, bounded);
-  saveXpDropsSetup(player, varpId, bounded);
-}
-
 function currentXpForTracker(player, skillId) {
   const manager = player.getSkillManager();
   if (skillId === -1) {
@@ -1160,45 +1192,302 @@ function currentXpForTracker(player, skillId) {
   return skill ? manager.getExperience(skill) : null;
 }
 
-/** The native cache picker sends IF_BUTTONX on 137:18, with its dynamic row in `slot`. */
-function chooseXpDropsSetupSkill(event) {
-  const { player, slot } = event;
-  if (event.buttonId !== XPDROPS_SKILL_PICKER_BUTTON || event.action !== XPDROPS_SKILL_PICKER_ACTION) return false;
-  if (!Number.isInteger(slot) || slot < 0 || slot > XPDROPS_SKILL_PICKER_TOTAL_SLOT) return false;
+/** The skill of a setup row (xpdrops_setup_skill's value, 1..25): its client id, -1 for Total XP. */
+function xpDropsRowSkill(row) {
+  if (row === XPDROPS_TOTAL_ROW + 1) return -1;
+  const skillId = Number(CacheDefinitions.getEnumValues(XPDROPS_SKILL_ENUM).get(row));
+  return Number.isInteger(skillId) ? skillId : null;
+}
 
+/**
+ * The skill open on the setup screen, with its saved varps and current XP. Total XP works in
+ * thousands throughout: 180,594,000 total XP is 180594 (user rsprox 243 xp3 t4920).
+ */
+function xpDropsSelection(player, row = player.getPacketSender().getVarbit(XPDROPS_SETUP_SKILL_VARBIT)) {
+  if (!Number.isInteger(row) || row < 1) return null;
+  const skillId = xpDropsRowSkill(row);
+  if (skillId === null) return null;
+  const varps = xpDropsTrackerVarps(skillId);
+  const experience = currentXpForTracker(player, skillId);
+  if (!varps || !Number.isInteger(experience)) return null;
+  const total = skillId === -1;
+  return {
+    row, skillId, total, experience,
+    startVarp: varps[0],
+    endVarp: varps[1],
+    current: total ? Math.floor(experience / 1000) : experience,
+    max: total ? pluginApi.core.Skill.values().length * (pluginApi.core.SkillManager.MAX_EXPERIENCE / 1000) : pluginApi.core.SkillManager.MAX_EXPERIENCE,
+  };
+}
+
+/** Varps live sends only when they change (rsprox xp2a t4954 sent 4703 alone, the rest already 0). */
+function setXpDropsVarp(player, varpId, value) {
   const sender = player.getPacketSender();
-  sender.sendVarbit(XPDROPS_SETUP_SKILL_VARBIT, slot + 1);
-  saveXpDropsSetup(player, XPDROPS_SETUP_STATE_VARP, sender.getVarp(XPDROPS_SETUP_STATE_VARP));
+  if (sender.getVarp(varpId) !== value) sender.sendConfig(varpId, value);
+}
+
+function setXpDropsVarbit(player, varbit, value) {
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(varbit) !== value) sender.sendVarbit(varbit, value);
+}
+
+/** Back to the skill list with nothing being edited, in live's order (rsprox xp2a t5011-5014). */
+function resetXpDropsWorking(player) {
+  setXpDropsVarbit(player, XPDROPS_SETUP_TYPE_VARBIT, XPDROPS_TYPE_NONE);
+  setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, 0);
+  setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, 0);
+  setXpDropsVarbit(player, XPDROPS_SETUP_SKILL_VARBIT, 0);
+}
+
+/** A saved tracker or goal point: sent and kept for the next login. */
+function saveXpDropsPoint(player, varpId, value) {
+  setXpDropsVarp(player, varpId, value);
+  saveXpDropsSetup(player, varpId, value);
+}
+
+/**
+ * Goal's end point when the skill has no saved goal: the next level's XP below 99, else 200m
+ * (rsprox xp2a t5338: herblore 80 at 2,008,858 got 2,192,818; xp3 t8712: 99 strength got 200m).
+ * Total XP's is 1,000,000 thousand. A saved goal keeps its own end.
+ */
+function xpDropsGoalEnd(player, selection) {
+  const saved = player.getPacketSender().getVarp(selection.endVarp);
+  if (saved > 0) return saved;
+  if (selection.total) return XPDROPS_TOTAL_GOAL_END;
+  const { SkillManager } = pluginApi.core;
+  const level = SkillManager.getLevelForExperience(selection.experience);
+  return level < 99 ? SkillManager.getExperienceForLevel(level + 1) : SkillManager.MAX_EXPERIENCE;
+}
+
+/** What a field goes back to after a refused answer: what its type's button would set. */
+function xpDropsFieldDefault(player, selection, field) {
+  if (field.end) return xpDropsGoalEnd(player, selection);
+  return selection.total && field.type === XPDROPS_TYPE_GOAL ? 0 : selection.current;
+}
+
+function refuseXpDrops(player, message) {
+  player.sendMessage(message);
+  player.getPacketSender().sendSound(XPDROPS_REFUSED_SOUND, 255, 0);
+}
+
+/** The setup screen's count prompts waiting on an answer, so a close or another click can drop them. */
+const pendingXpDropsPrompts = new WeakMap();
+
+function dropXpDropsPrompt(player) {
+  const action = pendingXpDropsPrompts.get(player);
+  if (!action) return;
+  pendingXpDropsPrompts.delete(player);
+  if (player.getEnteredAmountAction?.() === action) player.setEnteredAmountAction(null);
+}
+
+/** A count prompt for one field; its answer applies only while that skill and type are still open. */
+function askXpDropsField(player, selection, field, title, answer) {
+  const sender = player.getPacketSender();
+  const action = {
+    acceptsZero: true,
+    execute: (amount) => {
+      if (pendingXpDropsPrompts.get(player) !== action) return;
+      pendingXpDropsPrompts.delete(player);
+      if (sender.getVarbit(XPDROPS_SETUP_SKILL_VARBIT) !== selection.row) return;
+      if (sender.getVarbit(XPDROPS_SETUP_TYPE_VARBIT) !== field.type) return;
+      const value = answer(Math.trunc(Number(amount)));
+      const varpId = field.end ? XPDROPS_WORKING_END_VARP : XPDROPS_WORKING_START_VARP;
+      setXpDropsVarp(player, varpId, value ?? xpDropsFieldDefault(player, selection, field));
+    },
+  };
+  pendingXpDropsPrompts.set(player, action);
+  player.setEnteredAmountAction(action);
+  sender.sendEnterAmountPrompt(title);
+}
+
+function isXpDropsSetupOpen(player) {
+  return player.getInterfaceId?.() === XPDROPS_SETUP_INTERFACE_ID;
+}
+
+/** Orb op2: always opens on the skill list (rsprox xp3 t7412-7422 resets everything first). */
+function openXpDropsSetup(player) {
+  const sender = player.getPacketSender();
+  dropXpDropsPrompt(player);
+  const open = player.getInterfaceId?.() ?? -1;
+  if (open >= 0 && open !== XPDROPS_SETUP_INTERFACE_ID) sender.sendInterfaceRemoval();
+  resetXpDropsWorking(player);
+  sender.setBusyModal(true);
+  // As the player's interface, every close route (a walk, Escape, the close button) closes it.
+  player.setInterfaceId?.(XPDROPS_SETUP_INTERFACE_ID);
+  sender.sendSubInterface(MAIN_MODAL_UID, XPDROPS_SETUP_INTERFACE_ID, 0);
+  enableXpDropsSetupRows(player);
+  sender.sendInterfaceFlagsRange(XPDROPS_SKILL_LIST, 0, XPDROPS_SKILL_LIST_LAST_SLOT, TRANSMIT_OP1);
+}
+
+/** A skill row: loads its saved goal or tracker into the working varps (rsprox xp2a t4867, t5031). */
+function chooseXpDropsSetupSkill(player, slot) {
+  if (!Number.isInteger(slot) || slot < 0 || slot > XPDROPS_TOTAL_ROW) return false;
+  const selection = xpDropsSelection(player, slot + 1);
+  if (!selection) return false;
+  const sender = player.getPacketSender();
+  const start = sender.getVarp(selection.startVarp);
+  const end = sender.getVarp(selection.endVarp);
+  if (end > 0 || end === -1) {
+    setXpDropsVarbit(player, XPDROPS_SETUP_TYPE_VARBIT, end > 0 ? XPDROPS_TYPE_GOAL : XPDROPS_TYPE_TRACKER);
+    setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, end);
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, start);
+  } else {
+    setXpDropsVarbit(player, XPDROPS_SETUP_TYPE_VARBIT, XPDROPS_TYPE_NONE);
+    setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, 0);
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, 0);
+  }
+  setXpDropsVarbit(player, XPDROPS_SETUP_SKILL_VARBIT, selection.row);
   return true;
 }
 
-/** Native setup-menu option: ask for XP or copy the selected skill's current XP into its goal. */
-function xpDropsTrackerFieldClick(event) {
-  const field = XPDROPS_TRACKER_FIELDS.get(event.buttonId);
-  if (!field || (event.action !== XPDROPS_SET_XP_ACTION && event.action !== XPDROPS_SET_CURRENT_XP_ACTION)) return false;
-  if (event.action === XPDROPS_SET_CURRENT_XP_ACTION && (field !== "start" || event.childId === 42)) return false;
-
-  const selectedRow = event.player.getPacketSender().getVarbit(XPDROPS_SETUP_SKILL_VARBIT);
-  const selectedSkill = selectedRow === XPDROPS_SKILL_PICKER_TOTAL_SLOT + 1
-    ? -1
-    : CacheDefinitions.getEnumValues(XPDROPS_SKILL_ENUM).get(selectedRow);
-  const varps = xpDropsTrackerVarps(selectedSkill);
-  if (!varps) return false;
-  const targetVarp = field === "start" ? varps[0] : varps[1];
-  if (event.action === XPDROPS_SET_CURRENT_XP_ACTION) {
-    const experience = currentXpForTracker(event.player, selectedSkill);
-    if (!Number.isInteger(experience)) return false;
-    setXpDropsTrackerValue(event.player, targetVarp, experience);
+/**
+ * None, Tracker or Goal. Tracker and Goal start from the current XP every time (rsprox xp2a t5339,
+ * even over a custom start); the type already chosen changes nothing (xp3 t6451-6504).
+ */
+function chooseXpDropsType(player, type) {
+  const selection = xpDropsSelection(player);
+  if (!selection) return false;
+  if (player.getPacketSender().getVarbit(XPDROPS_SETUP_TYPE_VARBIT) === type) return true;
+  if (type === XPDROPS_TYPE_NONE) {
+    setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, 0);
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, 0);
+    setXpDropsVarbit(player, XPDROPS_SETUP_TYPE_VARBIT, XPDROPS_TYPE_NONE);
     return true;
   }
-
-  const { player } = event;
-  player.setEnteredAmountAction({
-    acceptsZero: true,
-    execute: (amount) => setXpDropsTrackerValue(player, targetVarp, amount),
-  });
-  player.getPacketSender().sendEnterAmountPrompt("Enter the XP value:");
+  setXpDropsVarbit(player, XPDROPS_SETUP_TYPE_VARBIT, type);
+  if (type === XPDROPS_TYPE_TRACKER) {
+    setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, -1);
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, selection.current);
+  } else {
+    setXpDropsVarp(player, XPDROPS_WORKING_END_VARP, xpDropsGoalEnd(player, selection));
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, selection.total ? 0 : selection.current);
+  }
   return true;
+}
+
+/** A field's Set to level / Set to XP value / Set to current XP. The answer edits if1/if2 only. */
+function xpDropsFieldClick(player, field, action) {
+  const selection = xpDropsSelection(player);
+  if (!selection || player.getPacketSender().getVarbit(XPDROPS_SETUP_TYPE_VARBIT) !== field.type) return false;
+  if (action === XPDROPS_SET_CURRENT_XP_ACTION) {
+    if (field.end) return false;
+    setXpDropsVarp(player, XPDROPS_WORKING_START_VARP, selection.current);
+    return true;
+  }
+  if (action === XPDROPS_SET_LEVEL_ACTION) {
+    // The cache hides op6 on Total XP.
+    if (selection.total) return false;
+    // rsprox xp2a t5687-6254: "0 is not a valid skill level." resets the field.
+    askXpDropsField(player, selection, field, `Set ${field.name}: (skill level)`, (level) => {
+      if (level >= 1 && level <= XPDROPS_MAX_LEVEL) return pluginApi.core.SkillManager.getExperienceForLevel(level);
+      refuseXpDrops(player, `${level} is not a valid skill level.`);
+      return null;
+    });
+    return true;
+  }
+  if (action === XPDROPS_SET_XP_ACTION) {
+    const title = selection.total ? `Set ${field.name} in THOUSANDS of XP:` : `Set ${field.name}: (XP value)`;
+    // rsprox xpdrops t13164: "2,100,000,000 is not a valid amount of XP."; 0 and 200m are valid (xp2a t7104, t7207).
+    askXpDropsField(player, selection, field, title, (xp) => {
+      if (xp >= 0 && xp <= selection.max) return xp;
+      refuseXpDrops(player, `${xp.toLocaleString("en-US")} is not a valid amount of XP.`);
+      return null;
+    });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Save: none clears the saved points, a tracker saves its start, a goal is checked first (rsprox xp2a
+ * t222: an end of 0 at the current XP got the first message). The end varp goes out before the start.
+ */
+function saveXpDropsGoal(player) {
+  const selection = xpDropsSelection(player);
+  if (!selection) return false;
+  const sender = player.getPacketSender();
+  const type = sender.getVarbit(XPDROPS_SETUP_TYPE_VARBIT);
+  const start = sender.getVarp(XPDROPS_WORKING_START_VARP);
+  const end = sender.getVarp(XPDROPS_WORKING_END_VARP);
+  if (type === XPDROPS_TYPE_GOAL) {
+    if (end <= start) {
+      refuseXpDrops(player, "Goals must have their end point higher than their start point.");
+      return true;
+    }
+    if (end <= selection.current) {
+      refuseXpDrops(player, "You would have achieved that goal already.");
+      return true;
+    }
+    saveXpDropsPoint(player, selection.endVarp, end);
+    saveXpDropsPoint(player, selection.startVarp, start);
+  } else if (type === XPDROPS_TYPE_TRACKER) {
+    // Live refuses only a start above the current XP (rec 1001363 t402); Tracker's own default is the current XP.
+    if (start > selection.current) {
+      refuseXpDrops(player, "You can't set the start point of your tracker higher than your current XP in the skill.");
+      return true;
+    }
+    saveXpDropsPoint(player, selection.endVarp, -1);
+    saveXpDropsPoint(player, selection.startVarp, start);
+  } else {
+    saveXpDropsPoint(player, selection.endVarp, 0);
+    saveXpDropsPoint(player, selection.startVarp, 0);
+  }
+  resetXpDropsWorking(player);
+  return true;
+}
+
+/** Every click on the setup screen's own controls (137:17 rows, the type buttons, fields, Save, Cancel). */
+function xpDropsSetupClick(event) {
+  const { player, buttonId, action } = event;
+  if (buttonId >>> 16 !== XPDROPS_SETUP_INTERFACE_ID) return false;
+  const child = buttonId & 0xffff;
+  const field = XPDROPS_FIELDS.get(child);
+  const known = child === (XPDROPS_SKILL_LIST & 0xffff) || XPDROPS_TYPE_BUTTONS.has(child) || field ||
+    child === XPDROPS_SAVE_CHILD || child === XPDROPS_CANCEL_CHILD;
+  if (!known) return false;
+  // A click on the screen closes a count prompt it opened, client-side; live sends nothing for it.
+  dropXpDropsPrompt(player);
+  if (field) return xpDropsFieldClick(player, field, action);
+  if (action !== 1) return false;
+  if (child === (XPDROPS_SKILL_LIST & 0xffff)) return chooseXpDropsSetupSkill(player, event.slot);
+  if (XPDROPS_TYPE_BUTTONS.has(child)) return chooseXpDropsType(player, XPDROPS_TYPE_BUTTONS.get(child));
+  if (child === XPDROPS_SAVE_CHILD) return saveXpDropsGoal(player);
+  if (!xpDropsSelection(player)) return false;
+  resetXpDropsWorking(player); // Cancel: nothing saved changes
+  return true;
+}
+
+/** Closed by any route: a late answer to its prompt must not write into a closed screen. */
+function endXpDropsSetup({ player, interfaceId }) {
+  if (interfaceId !== XPDROPS_SETUP_INTERFACE_ID) return;
+  dropXpDropsPrompt(player);
+}
+
+/** The run and quick-prayer orbs, which close the setup screen as a world action does on live. */
+const XPDROPS_CLOSING_ORB_COMPONENTS = ["orbs:runbutton", "orbs_osm:runbutton", "orbs:prayerbutton", "orbs_osm:prayerbutton"];
+let xpDropsClosingOrbs = null;
+const MAIN_INVENTORY_GROUP = 149;
+const LEGACY_INVENTORY_WIDGET = 3214; // the browser client's inventory container id
+
+function closeXpDropsSetup(player) {
+  if (isXpDropsSetupOpen(player)) player.getPacketSender().sendInterfaceRemoval();
+}
+
+/**
+ * Live closes the setup screen on the run orb, the quick-prayer orb and an inventory item moved
+ * (tested by the user in RuneLite); tab stones, chat tabs, the compass and the world map orb leave it.
+ * Scoped to this screen so other interfaces keep their own rules.
+ */
+function closeXpDropsSetupOnAction({ player, packet }) {
+  if (!player || !packet || !isXpDropsSetupOpen(player)) return;
+  if (packet.type === "widget_drag") {
+    const source = packet.sourceWidgetId;
+    if (source === LEGACY_INVENTORY_WIDGET || source >>> 16 === MAIN_INVENTORY_GROUP) closeXpDropsSetup(player);
+    return;
+  }
+  xpDropsClosingOrbs ??= new Set(XPDROPS_CLOSING_ORB_COMPONENTS
+    .map((name) => CacheDefinitions.getComponentId(name)).filter(Number.isInteger));
+  if (xpDropsClosingOrbs.has(packet.widgetId) && (packet.buttonNum ?? packet.opId ?? 1) === 1) closeXpDropsSetup(player);
 }
 
 function settingVarpTick() {
@@ -1280,8 +1569,7 @@ function clickXpDrops({ player, opId, action }) {
   const op = opId ?? action;
   const sender = player.getPacketSender();
   if (op === 2) {
-    sender.sendSubInterface(MAIN_MODAL_UID, XPDROPS_SETUP_INTERFACE_ID, 0);
-    enableXpDropsSetupRows(player);
+    openXpDropsSetup(player);
   } else if (op === 1) {
     const enabled = player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) !== true;
     player.setAttribute(XPDROPS_ENABLED_ATTRIBUTE, enabled);
@@ -1317,8 +1605,10 @@ module.exports = {
     api.onPlayerLogin(restoreXpDropsSetup);
     api.onCustomEvent("player:varp-transmit", handleSettingsVarpTransmit);
     api.onInterfaceActionButton([...XPDROPS_SETUP_DROPDOWNS.keys()], chooseXpDropsSetupRow);
-    api.onInterfaceActionClick(chooseXpDropsSetupSkill);
-    api.onInterfaceActionClick(xpDropsTrackerFieldClick);
+    api.onInterfaceActionClick(xpDropsSetupClick);
+    api.onCustomEvent("player:widget-action", closeXpDropsSetupOnAction);
+    api.onCustomEvent("player:inventory-move", ({ player }) => closeXpDropsSetup(player));
+    api.onCustomEvent("player:run-toggled", ({ player }) => closeXpDropsSetup(player));
     api.onInterfaceActionButton([...VOLUME_SLIDER_VARPS.keys()], releaseVolumeSlider);
     api.onInterfaceActionButton([...VOLUME_MUTE_BUTTONS.keys()], toggleMute);
     api.onPlayerLogin(enableVolumeSlidersLater);
@@ -1329,6 +1619,8 @@ module.exports = {
       api.persistAttribute(keybindAttribute(tab.varbit), tab.defaultKey);
     }
     api.persistAttribute(keybindAttribute(ESC_CLOSES_VARBIT), 1);
+
+    api.onInterfaceActionButton(SideTabOptions.stones(SETTINGS_SIDE_TAB), settingsStoneOption);
 
     // "All Settings" button in the settings side panel, and its close button.
     api.onInterfaceActionButton(ALL_SETTINGS_SIDE_BUTTON, ({ player }) => openAllSettings(player));
@@ -1351,7 +1643,10 @@ module.exports = {
     api.onInterfaceActionButton(ALL_SETTINGS_CATEGORIES_CLICKZONE, clickCategory);
     api.onInterfaceActionButton(ALL_SETTINGS_SEARCH_BAR, startSettingsSearch);
     api.onInterfaceActionButton(QUEST_LIST_SETTINGS_BUTTON, openQuestSettings);
-    api.onCustomEvent("interface:closed", endSettingsSearch);
+    api.onCustomEvent("interface:closed", (event) => {
+      endSettingsSearch(event);
+      endXpDropsSetup(event);
+    });
     api.onCustomEvent("settings:set", setSettingValue);
     api.onCustomEvent("settings:setting-clicked", resetVolumeSliders);
     api.onCustomEvent("settings:setting-clicked", resetMinimenuSpacing);
@@ -1410,8 +1705,8 @@ module.exports = {
       syncGameframeVarbit(player);
     });
 
-    api.registerCommand("keybinds", ({ player }) => openKeybindings(player), undefined, "Open keybindings");
-    api.registerCommand("settings", ({ player }) => openAllSettings(player), undefined, "Open settings");
+    api.registerCommand("keybinds", ({ player }) => openKeybindings(player), api.core.PlayerRights.NONE, "Open keybindings");
+    api.registerCommand("settings", ({ player }) => openAllSettings(player), api.core.PlayerRights.NONE, "Open settings");
 
     api.log("registered");
   },

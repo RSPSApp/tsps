@@ -4,6 +4,7 @@
  * The five saved story stages remain compatible with existing characters; the
  * cache receives OSRS's separate main, recruitment, reward and emote varbits.
  */
+const { landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 
@@ -52,6 +53,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const REWARD_PENDING_ATTRIBUTE = "below-ice-mountain:reward-pending";
   const STORY_SCENE_ATTRIBUTE = "below-ice-mountain:scene";
   const TRAINING_ATTRIBUTE = "below-ice-mountain:training";
+  // Templated instances sit at tile 8192 and beyond.
+  const FIRST_INSTANCE_X = 8192;
   const FADE_TARGET_UID = (161 << 16) | 1;
   const FADE_GROUP = 174;
   const FADE_SCRIPT = 948;
@@ -354,11 +357,21 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sender.sendVarbit(FLEX_VARBIT, attrFlag(player, FLEX_UNLOCKED_ATTRIBUTE) || attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) > 0 ? 1 : 0);
     sender.sendVarbit(WORKOUT_VARBIT, Math.max(0, attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) - 1));
     sender.sendVarbit(REWARD_VARBIT, stage >= STAGE_COMPLETE ? 1 : 0);
-    sender.sendVarbit(RAMARNO_MOVED_VARBIT, attrFlag(player, MET_RAMARNO_ATTRIBUTE));
+    // Finished without the flag (a save from before it, a completed-by-staff quest): he still stands at his forge. While the reward
+    // is up he waits at the entrance, and goes once he has said so (rsprox 226/01636 t2253-t2285).
+    const atForge = stage >= STAGE_COMPLETE && !attrFlag(player, REWARD_PENDING_ATTRIBUTE) ? 1 : 0;
+    sender.sendVarbit(RAMARNO_MOVED_VARBIT, Math.max(atForge, attrFlag(player, MET_RAMARNO_ATTRIBUTE)));
   }
 
   function attrFlag(player, attribute) {
     return Number(player.getAttribute(attribute)) || 0;
+  }
+
+  /** Wiki (Update: Leagues IV - Post-Launch): the Flex emote unlocks with the Desert in Trailblazer Reloaded. */
+  function desertUnlocked({ player, league, area }) {
+    if (league !== 4 || area !== 6) return;
+    setFlag(player, FLEX_UNLOCKED_ATTRIBUTE, true);
+    syncVariables(player);
   }
 
   function setFlag(player, attribute, on = true) {
@@ -682,7 +695,23 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const variant = selectAtlasVariant(player);
     if (!variant) return false;
     event.handled = true;
-    return startTranscript(api, player, ATLAS_NPC_ID, quest.isComplete(player) ? ATLAS_PAGE : PAGE, variant);
+    if (quest.isComplete(player)) return startTranscript(api, player, ATLAS_NPC_ID, ATLAS_PAGE, variant);
+    return startTranscript(api, player, ATLAS_NPC_ID, PAGE, variant, ATLAS_REPEAT_VARIANTS.has(variant) ? atlasRepeatSteps : undefined);
+  }
+
+  // The second and later mid-quest workouts' "Yes" only says "same as above"; on this shared quest page the generic
+  // resolution found Willow's quest-offer "Yes". "Above" is the first repeat's paid "Yes" (coin check, then training).
+  const ATLAS_REPEAT_VARIANTS = new Set([
+    "checkal-the-strongman-talking-to-atlas-again-after-second-training-session",
+    "checkal-the-strongman-subsequent-training-sessions",
+  ]);
+
+  function atlasRepeatSteps(steps) {
+    const first = require("../QuestRuntime").loadTranscripts(api)[PAGE]
+      .variants["checkal-the-strongman-talking-to-atlas-again-after-first-training-session"];
+    const paid = first.find((step) => step.type === "choice")?.options.find((option) => option.text === "Yes")?.steps;
+    return steps.map((step) => step.type !== "choice" ? step : { ...step, options: step.options.map((option) =>
+      option.text === "Yes" && paid ? { ...option, steps: paid } : option) });
   }
 
   function handleStageChanged({ player, key }) {
@@ -879,8 +908,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const start = player.getLocation().clone(), end = scene.sourceTile(x, y);
     const dx = end.getX() - start.getX(), dy = end.getY() - start.getY();
     const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-    TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(start,
-      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)));
+    TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(start,
+      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)), player));
   }
 
   function sceneWalk(actor, scene, path) {
@@ -1022,8 +1051,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
       pauseSceneAction(event, ENTRANCE_VARIANT, 1);
     } else if (stepId === "RDp8vn") {
       // 2043: a one-tile step over the tripwire (exact move, 20 to 50 cycles); 2046 next line.
-      TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
-        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)));
+      TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
+        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)), player));
       pauseSceneAction(event, ENTRANCE_VARIANT, 3);
     } else if (stepId === "9cN7I_") {
       const burntof = scene.crew?.[0];
@@ -1107,9 +1136,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       const start = player.getLocation().clone();
       const dx = tile.getX() - start.getX(), dy = tile.getY() - start.getY();
       const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-      TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(
+      TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(
         start, new Location(dx, dy, 0), 0, ticks * 30, direction, 824
-      )));
+      )), player));
     }
     if (event.camera) {
       const [x, y, height, rate, rate2] = event.camera;
@@ -2115,18 +2144,26 @@ module.exports = function registerBelowIceMountainQuest(api) {
   function syncBootstrap({ player }) { syncVariables(player); }
 
   function handleLogin({ player }) {
+    // Logged out with the reward up: its talk at the entrance does not come again.
+    // He has gone to his forge by then, so a finished save talks to him there as one who has met him.
+    if (quest.isComplete(player)) {
+      setFlag(player, REWARD_PENDING_ATTRIBUTE, false);
+      if (!attrFlag(player, MET_RAMARNO_ATTRIBUTE)) setFlag(player, MET_RAMARNO_ATTRIBUTE, true);
+    }
     syncVariables(player);
+    // Saved in one of the quest's private copies: someone who died in it is back at their respawn instead.
+    const inCopy = player.getLocation().getX() >= FIRST_INSTANCE_X;
     if (attrFlag(player, STORY_SCENE_ATTRIBUTE) && quest.getStage(player) < STAGE_GUARDIAN) {
-      moveTo(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
+      if (inCopy) moveTo(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
       player.setAttribute(STORY_SCENE_ATTRIBUTE, 0);
     }
     if (attrFlag(player, TRAINING_ATTRIBUTE)) {
       player.setAttribute(TRAINING_ATTRIBUTE, 0);
       player.getMovementQueue().setBlockMovement(false);
       player.setUntargetable(false);
-      moveTo(player, { x: 3075, y: 3440 });
+      if (inCopy) moveTo(player, { x: 3075, y: 3440 });
     }
-    if (quest.getStage(player) === STAGE_GUARDIAN || quest.getStage(player) === STAGE_GUARDIAN_DEAD) {
+    if (inCopy && (quest.getStage(player) === STAGE_GUARDIAN || quest.getStage(player) === STAGE_GUARDIAN_DEAD)) {
       enterArena(player);
       if (quest.getStage(player) === STAGE_GUARDIAN) spawnGuardian(player)?.getCombat?.().attack(player);
     }
@@ -2187,13 +2224,14 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.persistAttribute(MAIN_PROGRESS_ATTRIBUTE, 0);
   api.persistAttribute(CHECKAL_PROMPT_ATTRIBUTE, 0);
   api.persistAttribute(REWARD_PENDING_ATTRIBUTE, 0);
-  api.persistAttribute(TRAINING_ATTRIBUTE, 0);
-  api.persistAttribute(STORY_SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(TRAINING_ATTRIBUTE, 0, { boundToPlace: true });
+  api.persistAttribute(STORY_SCENE_ATTRIBUTE, 0, { boundToPlace: true });
   api.onNpcInteraction("Willow", { "Talk-to": handleWillowTalk });
   api.onNpcInteraction("Atlas", { "Talk-to": handleAtlasTalk });
   api.onCustomEvent("player:emote", handleFlex);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("player:bootstrap-complete", syncBootstrap);
+  api.onCustomEvent("league:area-unlocked", desertUnlocked);
   api.onCustomEvent("interface:closed", handleRewardClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handlePlayerLogout);
@@ -2206,6 +2244,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Willow's bag", { Investigate: handleWillowsBag });
+  api.onCustomEvent("below-ice-mountain:knows-sandwich", (request) => { if (knowsSandwich(request.player)) request.known = true; });
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
   api.onItemOnNpc(handleItemOnCrew);

@@ -27,7 +27,7 @@
  * stew exchange are absent from the transcript dump.
  */
 module.exports = function registerEadgarsRuseQuest(api) {
-  const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Item, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const {
     registerQuest,
     refreshQuestList,
@@ -47,6 +47,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const PARROTY_PETE_NPC_ID = NpcIdentifiers.PARROTY_PETE; // 4769
   const THISTLE_NPC_ID = NpcIdentifiers.THISTLE; // 4767
   const PARROT_NPC_ID = NpcIdentifiers.PARROT; // 1827, rack transcript chathead
+  const PARROT_CHATHEAD_NPC_ID = NpcIdentifiers.PARROT_3; // 3853, the cache Parrot with a chathead
+  const FAKE_MAN_CHATHEAD_NPC_ID = NpcIdentifiers.FAKE_MAN; // 4770, the cache Fake Man with a chathead
+  /** Conversations whose typed "Parrot" / "Fake man" lines borrow those chatheads. */
+  const PARROT_SPEAKER_NPC_IDS = new Set([EADGAR_NPC_ID, BURNTMEAT_NPC_ID, PARROTY_PETE_NPC_ID, PARROT_NPC_ID]);
+  const FAKE_MAN_SPEAKER_NPC_IDS = new Set([EADGAR_NPC_ID, BURNTMEAT_NPC_ID]);
   const GUARD_NPC_IDS = new Set([
     NpcIdentifiers.GUARD_52, // 4148
     NpcIdentifiers.GUARD_53,
@@ -152,7 +157,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const RECEIVE_FAKE_MAN_ACTION_ID = "a4owKo";
   const GIVE_FAKE_MAN_ACTION_ID = "3_aBrf";
   const RECEIVE_BURNT_MEAT_ACTION_ID = "fQ3BHD";
-  const LOST_FAKE_MAN_CONDITION_ID = "1b0ym-";
+  /** "No. I lost it.": Eadgar hands over another. */
+  const REPLACE_FAKE_MAN_ACTION_ID = "EraMq9";
 
   const SUPPLIES_ATTRIBUTE = "quest.eadgars_ruse.supplies";
   const PETE_ATTRIBUTE = "quest.eadgars_ruse.pete";
@@ -699,8 +705,16 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleDialogueLine(event) {
     if (typeof event.text !== "string") return;
+    const speaker = event.step?.speaker;
+    if (speaker === "Parrot" && PARROT_SPEAKER_NPC_IDS.has(event.npcId)) event.speakerId = PARROT_CHATHEAD_NPC_ID;
+    else if (speaker === "Fake man" && FAKE_MAN_SPEAKER_NPC_IDS.has(event.npcId)) event.speakerId = FAKE_MAN_CHATHEAD_NPC_ID;
     if (event.npcId === EADGAR_NPC_ID) return handleEadgarLine(event);
     if (event.npcId === BURNTMEAT_NPC_ID) return handleBurntmeatLine(event);
+  }
+
+  /** Wiki transcript, on both of Eadgar's hand-overs: "Drops to ground with full inventory". */
+  function giveFakeMan(player) {
+    if (!held(player, FAKE_MAN)) player.getInventory().forceAdd(player, new Item(FAKE_MAN, 1));
   }
 
   function handleAction(event) {
@@ -730,8 +744,13 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
     if (stepId === RECEIVE_FAKE_MAN_ACTION_ID) {
       player.getInventory().deleteNumber(DRUNK_PARROT, 1);
-      if (!held(player, FAKE_MAN)) player.getInventory().adds(FAKE_MAN, 1);
+      giveFakeMan(player);
       if (quest.getStage(player) < STAGE_GOT_FAKE_MAN) quest.setStage(player, STAGE_GOT_FAKE_MAN);
+      event.handled = true;
+      return;
+    }
+    if (stepId === REPLACE_FAKE_MAN_ACTION_ID) {
+      giveFakeMan(player);
       event.handled = true;
       return;
     }
@@ -745,11 +764,6 @@ module.exports = function registerEadgarsRuseQuest(api) {
       if (quest.getStage(player) < STAGE_GOT_BURNT_MEAT) quest.setStage(player, STAGE_GOT_BURNT_MEAT);
       event.handled = true;
     }
-  }
-
-  function handleCondition({ player, npcId, stepId }) {
-    if (npcId !== EADGAR_NPC_ID || stepId !== LOST_FAKE_MAN_CONDITION_ID) return;
-    if (!held(player, FAKE_MAN)) player.getInventory().adds(FAKE_MAN, 1);
   }
 
   function handleChoice({ player, npcId, option }) {
@@ -1097,7 +1111,6 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", guardGoutweedOption);

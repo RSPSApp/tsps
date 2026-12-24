@@ -1,5 +1,7 @@
 /**
- * The Phantom Muspah's spikes (docs/phantom-muspah.md), as captured:
+ * The Phantom Muspah's spikes, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - A spike is warned of (spot 2335), rises two ticks later (loc muspah_spike_pre, spot 2324) and
  *   stands a tick after that (muspah_spike) until the fight ends. A player on the tile as it rises
  *   is knocked to a free tile beside it (seq 1114, an exact move), hit, and the Muspah heals 75% of
@@ -24,6 +26,7 @@
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 const LOC_SHAPE = 10;
 const CARDINAL = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -250,6 +253,7 @@ class SpikeField {
       this.stuckKnock = this.fight.tick;
     }
     const dealt = Hits.damage(player, Common.randomInt(knock.minDamage, knock.maxDamage));
+    if (dealt > 0) Achievements.avoidable(this.fight, "spike");
     this.fight.spikeHealed(Math.floor(dealt * knock.heal));
   }
 

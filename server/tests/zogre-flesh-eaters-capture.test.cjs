@@ -296,6 +296,39 @@ test("the skeleton: a smoke puff, the zombie a tick later with its line and 503 
   assert.ok(messages(f).includes("You find nothing on the corpse."), "tick 495");
 });
 
+test("the backpack goes only as its things come: a closed first box loses nothing (as recorded)", async (t) => {
+  const f = actor(t, { at: [2437, 9459, 2], stage: S.BARRICADE });
+  const pack = f.player.getInventory();
+  pack.add(new h.core.Item(I.RUINED_BACKPACK, 1), false);
+  const open = () => f.connection.dispatch([{ type: "inventory_action", slot: pack.getItems().findIndex((item) => item?.getId() === I.RUINED_BACKPACK), itemId: I.RUINED_BACKPACK, widgetId: 149 << 16, option: "Open" }]);
+  h.ticks(f, 3);
+  await open();
+  h.tick(f);
+  await until(f, "Just before you open");
+  assert.equal(pack.contains(I.RUINED_BACKPACK), true);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(pack.contains(I.RUINED_BACKPACK), true);
+  await open();
+  await until(f, "Just before you open");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  for (const id of [I.DRAGON_INN_TANKARD, I.KNIFE, I.ROTTEN_FOOD]) assert.equal(pack.contains(id), true);
+  assert.equal(pack.contains(I.RUINED_BACKPACK), false);
+});
+
+test("a full pack keeps the backpack closed instead of losing it", async (t) => {
+  const f = actor(t, { at: [2437, 9459, 2], stage: S.BARRICADE });
+  const pack = f.player.getInventory();
+  pack.add(new h.core.Item(I.RUINED_BACKPACK, 1), false);
+  pack.add(new h.core.Item(I.LOBSTER, pack.getFreeSlots()), false);
+  h.ticks(f, 3);
+  await f.connection.dispatch([{ type: "inventory_action", slot: 0, itemId: I.RUINED_BACKPACK, widgetId: 149 << 16, option: "Open" }]);
+  h.tick(f);
+  assert.ok(f.messages.some((m) => m.text.startsWith("You don't have enough room")));
+  assert.equal(pack.contains(I.RUINED_BACKPACK), true);
+  assert.equal(pack.contains(I.DRAGON_INN_TANKARD), false);
+});
+
 test("the coffin lid: the box, two held grunts 3 ticks apart, then the failure (Strength drained) or 488 = 3 (ticks 591-664)", async (t) => {
   const random = Math.random;
   t.after(() => { Math.random = random; });
@@ -593,6 +626,20 @@ test("Sithik refuses taking his placed tea before, during and after the quest", 
     assert.equal(h.shown(f)?.text,"Hey! What do you think you're doing? Leave my tea alone!");
     assert.equal(stage(f),value);
   }
+});
+
+// Capture 930040 (rev 242, members world) ticks 1133-1134: Take on the tea from (2592,3103) turns the player to the
+// tea's tile and Sithik's head plays chatang2.
+test("Sithik's tea refusal faces the tea and uses his angry head (capture 930040 tick 1134)", (t) => {
+  const f = actor(t, {at:[2592,3103,1], stage:S.SITHIK});
+  const ground = h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(I.CUP_OF_TEA_8,1), new h.core.Location(2593,3103,1));
+  t.after(() => h.core.ItemOnGroundManager.deregister(ground));
+  h.core.ItemOnGroundManager.pickup(f.player,ground);
+  assert.equal(h.shown(f)?.text,"Hey! What do you think you're doing? Leave my tea alone!");
+  assert.equal(f.player.getDialogueManager().getCurrent().expression, 615);
+  const face = f.player.getPositionToFace();
+  assert.deepEqual([face?.getX(), face?.getY(), face?.getZ()], [2593,3103,1]);
+  assert.equal(count(f,I.CUP_OF_TEA_8),0);
 });
 
 test("Sithik refuses a real Telegrab cast before runes, XP or the tea are consumed", (t) => {

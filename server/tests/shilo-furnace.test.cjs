@@ -204,8 +204,10 @@ test("Coffer: Empty coffer withdraws it all, or says it is already empty", () =>
   assert.equal(coffer(p), 0);
   assert.equal(p.coins, 8600);
   assert.deepEqual(p.messages, ["You withdraw 8,600 coins."]);
+  assert.equal(prompts.at(-1).title, "Furnace coffer: 0 coins", "the menu comes back (Wiki Transcript:Yohnus)");
   emptyCoffer(p);
   assert.equal(p.messages[1], "It's already empty.");
+  assert.equal(prompts.length, 2, "the menu comes back after It's already empty.");
 });
 
 test("Coffer after the elite diary: deposits are struck out (recording 3030)", () => {
@@ -216,6 +218,7 @@ test("Coffer after the elite diary: deposits are struck out (recording 3030)", (
   choose(prompts[0], "<str>Deposit coins</str>");
   assert.equal(coffer(p), 0);
   assert.deepEqual(p.messages, ["You have earned the Elite Karamja reward, so you no longer need to pay to use this furnace."]);
+  assert.equal(prompts.length, 2, "the menu comes back after the refusal (Wiki Transcript:Yohnus)");
 });
 
 test("item-on-object handlers registered with `before` run ahead of the others", () => {

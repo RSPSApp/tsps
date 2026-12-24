@@ -203,9 +203,10 @@ function checkAchievements(player) {
     if (trigger.kind === "ca-tier") {
       const query = { player, tier: trigger.tier, unlocked: false };
       Common.api.emitCustomEvent("combat-achievements:tier", query);
-      reached = query.unlocked === true;
+      reached = (trigger.all ? query.allTasksDone : query.unlocked) === true;
     } else if (trigger.kind === "ca-count") {
-      reached = (trigger.type === "speed" ? summary.speed : summary.completed) >= trigger.count;
+      const completed = trigger.tier ? summary.tiers?.[trigger.tier] : trigger.type === "speed" ? summary.speed : summary.completed;
+      reached = completed >= trigger.count;
     } else if (trigger.kind === "ca-points") {
       reached = (summary.points ?? 0) >= trigger.points;
     } else if (trigger.kind === "ca-bosses") {
@@ -301,7 +302,7 @@ function conditionalKill(trigger) {
     || (trigger.solo === true && trigger.credited !== true) || trigger.window !== undefined;
 }
 
-/** NPC -> Map(player -> the last hit the player landed on it; its killing blow at death). */
+/** NPC -> WeakMap(player -> the last hit the player landed on it; its killing blow at death). */
 const lastHits = new WeakMap();
 /** The NPCs that have damaged a player this life (a `noDamage` kill must not have). */
 const hurtPlayers = new WeakSet();
@@ -370,7 +371,7 @@ function combatHitResolved({ attacker, target, hit }) {
   if (attacker.isPlayer?.() && target.isNpc?.()) {
     const player = attacker.getAsPlayer();
     let byPlayer = lastHits.get(target);
-    if (!byPlayer) lastHits.set(target, (byPlayer = new Map()));
+    if (!byPlayer) lastHits.set(target, (byPlayer = new WeakMap()));
     byPlayer.set(player, blowOf(player, hit, target));
   } else if (attacker.isNpc?.() && target.isPlayer?.() && Number(hit?.getTotalDamage?.() ?? 0) > 0) {
     hurtPlayers.add(attacker);
@@ -380,7 +381,7 @@ function combatHitResolved({ attacker, target, hit }) {
 /** Whether a blow satisfies a conditional kill's conditions (and the death event, for solo). */
 function blowSatisfies(task, blow, event, player) {
   const trigger = task.trigger;
-  if (!blow) return trigger.noDamage === true && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
+  if (!blow) return trigger.noDamage === true && !hurtPlayers.has(event.npc) && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
   const weapons = trigger.weapons ?? trigger.weapon;
   if (weapons !== undefined && !weapons.map(Number).includes(blow.weapon)) return false;
   const spells = trigger.spells ?? trigger.spell;
@@ -416,12 +417,23 @@ function creditConditional(player, type, name, npcId, at, event) {
       if (ticks.length >= (Number(task.trigger.window.count) || Number(task.trigger.count) || 1)) { deleteWindow(player, task.id); reached.push(task); }
       continue;
     }
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
+}
+
+/** Completes each task, then drops its kills: one its locked area refuses (Complete) keeps them, at its count. */
+function completeAndClear(player, type, tasks) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...killsOf(player) };
+    delete kept[task.id];
+    player.setAttribute(Common.KILLS_ATTRIBUTE, kept);
+  }
 }
 
 function windowOf(player, taskId, ticks) {
@@ -449,12 +461,13 @@ function creditAnyWith(player, type, npc, at) {
     if (task.trigger.without && wearsAny(player, task.trigger.without)) continue;
     if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
     if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
 }
 
 /** `kill-any-one { npcs, count }`: one of the group reaching the count (its own kills, not the total). */
@@ -520,7 +533,8 @@ function credit(player, type, name, source, amount, tile = null, solo = false) {
 
 function tileOf(entity) {
   const location = entity?.getLocation?.();
-  return location ? { x: location.getX(), y: location.getY() } : null;
+  if (!location) return null;
+  return Common.sourceTile(entity, location.getX(), location.getY(), location.getZ?.() ?? 0);
 }
 
 /**
@@ -532,7 +546,7 @@ function inArea(task, type, tile) {
   if (!tile) return false;
   if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: tile.x, y: tile.y, league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, orBase: true, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
 }
@@ -628,7 +642,9 @@ function npcDeath(event) {
   const player = event?.killer;
   if (!player?.isPlayer?.() && !player?.getPacketSender) return;
   const type = Common.leagueOf(player);
-  const at = event.location ? { x: Number(event.location.x ?? event.location.getX?.()), y: Number(event.location.y ?? event.location.getY?.()) } : tileOf(event.npc);
+  const at = event.location
+    ? Common.sourceTile(player, Number(event.location.x ?? event.location.getX?.()), Number(event.location.y ?? event.location.getY?.()), Number(event.location.z ?? event.location.getZ?.() ?? 0))
+    : tileOf(event.npc);
   if (type === null) return;
   const name = npcName(event.npc);
   // An Ironman (every league character, by default) gets no credit for a kill anyone else damaged.
@@ -677,6 +693,20 @@ function login({ player, league }) {
   checkKillEachLeft(player);
 }
 
+/**
+ * An area unlocked: the state sweeps again, so a quest, diary, Combat Achievement or level task its
+ * area refused (Complete's locked-area rule) completes now, not at the next login. The area list is
+ * saved before `league:area-unlocked`. Kill-each progress is left alone: the player has not moved.
+ */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkLevels(player);
+  checkExperience(player);
+  checkDiaries(player);
+  checkAchievements(player);
+  checkQuests(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, {});
   api.onNpcDeath(npcDeath);
@@ -693,6 +723,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

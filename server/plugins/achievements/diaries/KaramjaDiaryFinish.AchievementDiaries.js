@@ -75,8 +75,28 @@ function sailed({ player, destination }) {
   if (destination === "port-khazard") complete(player, TASK.ladyOfWaves);
 }
 
+/**
+ * The crossbow shortcut is both grapples: the first lands on the island in the river and gives nothing, the second
+ * on the far shore gives the task (rsprox 227/1858 ticks 21219 and 21236-21239, going south). The landings are
+ * 3142 and 3136 for the north channel, 3133 and 3127 for the south (agility-shortcuts.json, "Strong Tree (Karamja)").
+ */
+const STRONG_TREE_LANDINGS = new Map([[3136, "north"], [3133, "south"]]);
+const STRONG_TREE_FAR_SHORES = { north: 3127, south: 3142 };
+/** By player on the island: the shore they left, so grappling back to it is not a crossing. */
+const strongTreeFrom = new WeakMap();
+
+function strongTreeGrappled(player) {
+  const y = player.getLocation().getY();
+  if (STRONG_TREE_LANDINGS.has(y)) {
+    strongTreeFrom.set(player, STRONG_TREE_LANDINGS.get(y));
+    return;
+  }
+  if (y === STRONG_TREE_FAR_SHORES[strongTreeFrom.get(player)]) complete(player, TASK.crossbow);
+  strongTreeFrom.delete(player);
+}
+
 function obstacle({ player, shortcut, method }) {
-  if (shortcut === "Strong Tree (Karamja)" && method === "grapple") complete(player, TASK.crossbow);
+  if (shortcut === "Strong Tree (Karamja)" && method === "grapple") strongTreeGrappled(player);
   if (shortcut === "Stepping stones (Western Brimhaven Dungeon)") complete(player, TASK.steppingStones);
 }
 

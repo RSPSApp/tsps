@@ -11,6 +11,7 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { World } = require('../dist/game/World');
 const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const C = require('../plugins/skills/hunter/Context.Hunter');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
@@ -44,7 +45,7 @@ function actor(t) {
   return p;
 }
 
-const tick = () => { H.tick++; C.processActions(); Traps.process(); };
+const tick = () => { H.tick++; SkillingTimer.step('hunter'); C.processActions(); Traps.process(); };
 const SNARE = () => core.ItemIdentifiers.BIRD_SNARE;
 const held = p => p.getInventory().getAmount(SNARE());
 const floor = at => World.getItems().filter(item => !item.isPendingRemoval() && item.getItem().getId() === SNARE()

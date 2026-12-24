@@ -54,8 +54,10 @@ module.exports = function createDesertTreasureICommon(api) {
     });
   }
 
+  /** The atmosphere slot is shared with the Chill snow overlay: closing the fade drops that too, so the chill is told to send it again. */
   function closeFade(player) {
     player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    api.emitCustomEvent?.("chill:overlay-closed", { player });
   }
 
   const inZone = (location, zone) => !!location && location.getX() >= zone.minX && location.getX() <= zone.maxX

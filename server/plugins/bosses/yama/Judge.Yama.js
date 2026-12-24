@@ -26,6 +26,7 @@ const Flares = require("./Flares.Yama");
 const Hazards = require("./Hazards.Yama");
 const Attacks = require("./Attacks.Yama");
 const Domain = require("./Domain.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
@@ -41,6 +42,8 @@ const JUMP_REACH = 3;
  * `slide` passes any other angle (a diagonal) through as the raw client angle.
  */
 const CARDINAL_INDEX = { 1024: 0, 1536: 1, 0: 2, 512: 3 };
+/** The Judge's count on the tick after the landing, when it casts first (captured). */
+const FIRST_CAST_TICK = 2;
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
@@ -113,12 +116,13 @@ function begin(fight) {
     fight.hideHud();
     fall(fight, transition.landTicks - transition.fallTicks, () => {
       player.getPacketSender().sendVarbit(transition.phaseVarbit, 1);
+      CombatAchievements.exiled(fight);
       player.moveTo(fight.session.tile(transition.landing));
       player.setPositionToFace(fight.session.tile([transition.landing[0], transition.landing[1] + 5, 0]));
       spawnJudge(fight);
     }, transition.fadeTicks - transition.fallTicks, transition.landHold);
   });
-  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, surges: [], onPlatform: false, jumpTick: -1 };
+  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, nextCast: FIRST_CAST_TICK, surges: [], onPlatform: false, jumpTick: -1 };
 }
 
 function spawnJudge(fight) {
@@ -140,8 +144,7 @@ function spawnJudge(fight) {
 /**
  * The Judge's turn, in two parts. `process` is the fight's own tick (before the players act): its count and the surges' walk.
  * `cast` runs once the player has acted (the domain's area process), so that what it decides reads where the player is
- * at the end of this tick, as live does (captured: 8 of 9 casts are a fireball exactly when the player has reached the platform
- * that tick, so a tick-perfect crossing gets the first fireball on arrival, not a surge and a fireball a tick later).
+ * at the end of this tick, as live does (captured: a cast is a fireball exactly when the player ends its tick on the platform, 84 of 84).
  */
 function process(fight) {
   const state = fight.judge;
@@ -150,22 +153,28 @@ function process(fight) {
   moveSurges(fight);
 }
 
+/**
+ * One clock for both kinds of cast (captured: 84 of 84 casts in 10 Judge phases): the first a tick after the landing,
+ * the next 4 ticks after a surge cast and 5 after a fireball, its kind chosen by where the player ends the tick it is
+ * due on (the platform from y `platformY`). A challenger who goes back onto the stones gets surges on that clock, and
+ * fireballs again once back on the platform (940001:2242: fireballs at 29, then surges at 34, 38 and 42, a fireball at 46).
+ */
 function cast(fight) {
   const state = fight.judge;
   if (!state?.npc || fight.state !== "judge" || !state.tick) return;
   const { judge } = Common.data;
   const [, py] = fight.session.worldTile(fight.player.getLocation());
   state.onPlatform = py >= judge.platformY;
-  if (!state.onPlatform) {
-    // Captured: the first cast a tick after the landing, then every 4.
-    if (state.tick > 1 && (state.tick - 2) % judge.surge.everyTicks === 0) sendSurges(fight);
-  } else {
-    state.platformTicks = (state.platformTicks ?? -1) + 1;
-    const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
-    if (state.platformTicks % fireballEveryTicks === 0) {
+  if (state.tick >= (state.nextCast ?? FIRST_CAST_TICK)) {
+    if (!state.onPlatform) {
+      sendSurges(fight);
+      state.nextCast = state.tick + judge.surge.everyTicks;
+    } else {
+      const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
       fireball(fight);
       // A contract's second fireball follows a tick later, at where the challenger is then.
       for (let extra = 1; extra < fireballs; extra++) fight.at(extra, () => fight.state === "judge" && fireball(fight, false));
+      state.nextCast = state.tick + fireballEveryTicks;
     }
   }
   // Where the player ended this tick: what the next fireball aims at (captured: the tile they stood on the tick before).
@@ -220,7 +229,7 @@ function sendSurges(fight) {
 function surgeHit(fight, surge) {
   surge.hit = true;
   const { player } = fight;
-  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit));
+  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit), { source: "fire" });
   player.performGraphicInSlot(2, Hits.graphic(Common.data.judge.surge.spot, { height: Common.data.judge.surge.spotHeight }));
   player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
 }
@@ -274,7 +283,10 @@ function fireball(fight, counted = true) {
   fight.at(spec.hitTicks, () => {
     if (!state.npc?.isRegistered()) return;
     const [px, py] = session.worldTile(player.getLocation());
-    if (px === tx && py === ty) Hits.damage(player, Hits.randomInt(...spec.damage));
+    if (px === tx && py === ty) {
+      Hits.damage(player, Hits.randomInt(...spec.damage), { source: "fire" });
+      player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
+    }
     const [jx, jy] = session.worldTile(state.npc.getLocation());
     if (tx >= jx && tx < jx + 3 && ty >= jy && ty < jy + 3) {
       const { HitDamage, HitMask } = Common.core;
@@ -292,25 +304,59 @@ function judgeHitRoll(roll) {
   roll.forceMaxHit = true;
 }
 
-function judgeHitModify({ npc, hit }) {
-  const fight = npc?.__yamaJudge;
-  if (!fight?.judge) return;
+/** Two protection prayers at once: Missiles always, with Melee or Magic (Wiki). */
+function praysAgainst(prayers, type) {
   const { CombatType } = Common.core;
-  const type = hit?.getCombatType?.();
-  if (!hit?.getAttacker?.()?.isPlayer?.()) return;
-  const prayers = fight.judge.prayers;
-  const blocked = type === CombatType.RANGED
+  return type === CombatType.RANGED
     || (type === CombatType.MELEE && prayers === "meleeRanged")
     || (type === CombatType.MAGIC && prayers === "rangedMagic");
-  if (blocked) {
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage?.();
-  }
-  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : prayers;
-  if (next !== prayers) {
-    fight.judge.prayers = next;
-    npc.setHeadIcon(Common.data.judge.icons[next]);
-  }
+}
+
+/**
+ * "combat:attack-started": a melee or magic attack turns its prayer as it is made, not as it lands (940001: cast and icon 6
+ * at 322, 54 lands 325; slash and icon 7 at 327, 59 lands 328), so the next attack meets the new prayer even with the first
+ * still in the air. The style is the attack's own: a hit that comes with it, as Frostweaver's spear with a cast, turns
+ * nothing (ours: no recording has one).
+ */
+function judgeAttacked({ attacker, target, method }) {
+  const judge = target?.__yamaJudge?.judge;
+  if (!judge || !attacker?.isPlayer?.()) return;
+  const { CombatType, World } = Common.core;
+  const type = method.type();
+  judge.attack = { at: World.getProcessCycle(), type };
+  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : judge.prayers;
+  if (next === judge.prayers) return;
+  judge.turned = { at: World.getProcessCycle(), from: judge.prayers };
+  judge.prayers = next;
+  target.setHeadIcon(Common.data.judge.icons[next]);
+}
+
+/**
+ * onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. Every hit of one attack meets the prayer
+ * the attack began with. Prayer penetration, a league's or Grid Master's, lets its share through: 60% of the hit in 3347,
+ * 3386 and 3389 (casts at 131 and 132 pay for 152 and 68 before either lands: about 109 with the magic mastery's 40% for the
+ * wait, then with its 5% for one tick and times 0.6). An attack that gets through this way is not in the wrong style for
+ * Back so soon? (3285: the kill at 5618 earns it with nothing but a bow on both Judges, 37 to 43 a hit under icon 7).
+ */
+function judgeImmune(event) {
+  const fight = event.npc?.__yamaJudge;
+  const judge = fight?.judge;
+  if (!judge || !event.attacker?.isPlayer?.()) return;
+  const now = Common.core.World.getProcessCycle();
+  const met = judge.turned?.at === now ? judge.turned.from : judge.prayers;
+  if (!praysAgainst(met, event.combatType)) return;
+  const status = event.hit.isStatusDamage?.();
+  if (!status && penetrates(event)) return;
+  event.immune = true;
+  // Only the attack's own hits: one in another style that comes with it, as Frostweaver's spear, is no choice of style.
+  if (!status && judge.attack?.at === now && judge.attack.type === event.combatType) CombatAchievements.wrongStyle(fight);
+}
+
+/** "combat:npc-prayer-penetration": whether some of this hit goes through the prayer; whoever answers cuts it. */
+function penetrates({ npc, hit, combatType, attacker }) {
+  const request = { attacker, target: npc, hit, combatType, share: 0 };
+  Common.api.emitCustomEvent("combat:npc-prayer-penetration", request);
+  return request.share > 0;
 }
 
 // ------------------------------------------------------------------ the stones
@@ -397,16 +443,28 @@ function onJudgeDeath(event) {
       sender.sendVarbit(Common.data.varbits.busy, 1);
       sender.sendVarbit(transition.damageVarbit, 0);
       sender.sendVarbit(transition.phaseVarbit, 0);
+      CombatAchievements.returned(fight);
       fight.yama?.moveTo(fight.session.tile(transition.yamaReturn));
     });
     fight.at(judge.returnTicks + 1, () => {
       fall(fight, 3, () => {
-        player.moveTo(fight.session.tile(transition.returnTo));
-        player.setPositionToFace(fight.session.tile([transition.returnTo[0], transition.returnTo[1] - 5, 0]));
+        const [x, y] = returnTile();
+        player.moveTo(fight.session.tile([x, y, 0]));
+        player.setPositionToFace(fight.session.tile([x, y - 5, 0]));
         fight.nextPhase();
       }, 0, transition.returnHold);
     });
   });
+}
+
+/**
+ * Where the player lands in front of the throne: a random tile within `returnSpread` of `returnTo` on each axis
+ * (captured: 10 of 10 returns within 1 of (1503, 10086), 7 different tiles; 940001:567, 940002:688).
+ */
+function returnTile() {
+  const { returnTo: [x, y], returnSpread: spread = 0 } = Common.data.transition;
+  const offset = () => Math.floor(Math.random() * (2 * spread + 1)) - spread;
+  return [x + offset(), y + offset()];
 }
 
 /** The Judge's attacks are its own turn (process); the combat engine gives it none. */
@@ -467,11 +525,12 @@ function attachJudge(api) {
   api.onObjectInteraction("Stone", { Jump: jump });
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
-  api.onNpcHitModify(judgeHitModify);
+  api.onNpcImmune(Common.data.judge.npc, judgeImmune);
+  api.onCustomEvent("combat:attack-started", judgeAttacked);
   api.onCanAttack(surgeCanAttack);
   api.onCombatHitRoll(surgeHitRoll);
   api.onNpcHitModify(surgeDoused);
   api.onNpcBeforeDeath(onJudgeDeath);
 }
 
-module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, JUMP_REACH };
+module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, returnTile, JUMP_REACH };

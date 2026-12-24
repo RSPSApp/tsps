@@ -11,9 +11,9 @@
  * packs at 125%. The capture's stock was that plus the casket's runes, falling by one every 50 ticks (small casket: fire
  * 88 + 20 - 4 = 104 at t504, 103 at t543, 85 at t1459, never under 20); here the casket's runes are added to the
  * stock above its base and the engine's restock lowers them again. Law rune: "currently costs 300 coins" (value 240 at
- * 125%). Ours: the casket's random contents (the captures have two samples), the discount on "Buy all" (the offers were
- * 890 for 208 elemental runes and 33156 for the 266 others, which is 86% and 76% of the shop prices; the discount
- * here is a random 75-86%), the surplus being added when the player looks at the runes, and the shops (their
+ * 125%). Ours: the spread of a casket's contents and of the "Buy all" discount. Five
+ * recorded caskets (3170, 1003246): 9 to 88 of each elemental rune, 10 to 48 of each other one, offered at 86%, 87% and
+ * 74% (small) and 76% and 82% (large) of the shop prices, the surplus being added when the player looks at the runes, and the shops (their
  * purchases and surplus) starting over at logout.
  */
 
@@ -51,15 +51,15 @@ function priceTable() {
   return table;
 }
 
-/** A casket's contents: ours, a random amount of each of its runes. */
+/** A casket's contents: some of each of its runes, within the recorded counts (the even spread is ours). */
 function contents(kind) {
   const ids = kind === "small" ? SMALL_RUNES : LARGE_RUNES;
   const out = new Map();
-  for (const id of ids) out.set(id, kind === "small" ? 10 + Math.floor(Math.random() * 90) : 15 + Math.floor(Math.random() * 40));
+  for (const id of ids) out.set(id, kind === "small" ? 9 + Math.floor(Math.random() * 80) : 10 + Math.floor(Math.random() * 39));
   return out;
 }
-/** Ours: 75-86% of the shop prices (the two captured offers were 86% and 76%). */
-const discount = () => 0.75 + Math.random() * 0.11;
+/** 73-87% of the shop prices: the recorded offers' range (the even spread is ours). */
+const discount = () => 0.73 + Math.random() * 0.14;
 function offer(items, rate) {
   const prices = priceTable();
   let total = 0;

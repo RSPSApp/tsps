@@ -14,6 +14,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const dialogues = require('../data/definitions/npc-dialogues.json');
 const dialogueIndex = require('../data/definitions/npc-dialogue-index.json');
 const core = PluginManager.getCoreApi();
@@ -103,8 +104,9 @@ function makePlayer() {
     setBlockMovement: value => { held = value; holds++; log.push(['blockMovement', value]); },
     getBlockMovementGeneration: () => holds,
     isMovementBlocked: () => held,
+    didMovePreviousCycle: () => true, // walked up to whatever is clicked
   };
-  return {
+  return freeToAct({
     attrs, items, bankItems, messages, moves, log, drops, xp, varbits, chat,
     setFull(value) { full = value; },
     setThieving(value) { thieving = value; },
@@ -133,7 +135,8 @@ function makePlayer() {
     performGraphic: graphic => log.push(['graphic', graphic.getId()]),
     sendMessage: text => messages.push(text),
     isRegistered: () => true,
-  };
+    isDyingReturn: () => false,
+  });
 }
 
 function harness() {
@@ -185,7 +188,7 @@ const agreeDelivery = (h, player) => {
   line.before?.();
 };
 const castTeleport = (h, player) =>
-  h.emit('npc-dialogue:action', { player, npcId: CROMPERTY, stepId: 'bCwZ9I', handled: false });
+  h.emit('npc-dialogue:action', { player, startedOn: player.getLocation(), npcId: CROMPERTY, stepId: 'bCwZ9I', handled: false });
 
 test('fresh stage 0 starts on the canonical Kangai page and mirrors varp 200', () => {
   const h = harness();
@@ -199,10 +202,8 @@ test('fresh stage 0 starts on the canonical Kangai page and mirrors varp 200', (
 
   const start = () => h.emit('npc-dialogue:hook',
     { player: p, npcId: core.NpcIdentifiers.KANGAI_MAU, hook: 'quest:tribal-totem:start' });
-  p.setThieving(20);
-  start();
-  assert.equal(h.quest.getStage(p), 0, 'the start still needs 21 Thieving');
-  p.setThieving(21);
+  // Wiki: 21 Thieving is {{Questreqstart|no}}; only the stairs trap needs it.
+  p.setThieving(1);
   start();
   assert.equal(h.quest.getStage(p), 1);
   assert.equal(wire(p), 1);

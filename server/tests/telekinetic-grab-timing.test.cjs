@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/telekinetic-grab-timing.test.cjs
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const path = require('node:path');
+const { before, test } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -14,6 +15,9 @@ const { Sounds } = require('../dist/game/Sounds');
 const { MagicSpellbook } = require('../dist/game/model/MagicSpellbook');
 const { World } = require('../dist/game/World');
 const { PluginManager } = require('../dist/plugins/PluginManager');
+
+// The spell reads an item's ground options from the cache.
+before(() => require('../dist/game/cache/CachePipeline').CachePipeline.initialize(path.resolve(__dirname, '..')));
 
 // The item used to land in the pack on the cast tick, before the projectile reached it.
 test('Telekinetic Grab takes the item when its projectile lands, not on the cast', (t) => {
@@ -246,4 +250,42 @@ test("the landing graphic stands on a table at height 100, and on the floor at 2
     // wild_table_inactive (30171, inactive) under the fake wine of Zamorak: recorded at 20 (rsprox 233/00458.txt, 233/00459.txt).
     assert.deepEqual(land(3018, 10353), [144, 90, 20], "an inactive table");
     assert.deepEqual(land(2931, 3515), [144, 90, 20], "the floor beside the turned table");
+});
+
+// A dead caster cannot resolve a pending utility cast: a grab still in flight when its caster dies or logs out.
+test('a Telekinetic Grab in flight takes nothing for a caster who has since died or logged out', (t) => {
+    const listener = new MagicOnItemPacketListener();
+    const item = { getId: () => 995, clone: () => ({ id: 995 }) };
+    const groundItem = { getItem: () => item, getPickupItem: () => item, getPosition: () => new Location(3205, 3200, 0) };
+    const tasks = [];
+    t.mock.method(TaskManager, 'submit', (task) => tasks.push(task));
+    t.mock.method(Projectile.prototype, 'sendProjectile', () => {});
+    t.mock.method(Sounds, 'sendSound', () => {});
+    t.mock.method(CombatRange, 'withinApproachDistance', () => true);
+    for (const name of ['hasRunes', 'canReceiveGroundItem']) t.mock.method(listener, name, () => true);
+    t.mock.method(listener, 'runeCosts', () => []);
+    t.mock.method(listener, 'consumeRunes', () => {});
+    t.mock.method(listener, 'findVisibleGroundItem', () => groundItem);
+    const takenBy = [];
+    t.mock.method(ItemOnGroundManager, 'transferToInventory', (player) => { takenBy.push(player); return 1; });
+    const sender = new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : () => sender) });
+    const caster = (state) => ({
+        getHitpoints: () => state.hitpoints, isRegistered: () => state.registered,
+        getLocation: () => new Location(3200, 3200, 0), getSpellbook: () => MagicSpellbook.NORMAL,
+        getClickDelay: () => ({ elapsedTime: () => true, reset() {} }),
+        getSkillManager: () => ({ getCurrentLevel: () => 99, stopSkillable() {}, addExperiences: () => { state.xp++; } }),
+        getInventory: () => ({ addItem() {}, full() {} }),
+        getPacketSender: () => sender, getPrivateArea: () => null,
+        setPositionToFace() {}, performAnimation() {}, performGraphic() {}, sendMessage() {},
+    });
+    for (const [what, end] of [['died', (state) => { state.hitpoints = 0; }], ['logged out', (state) => { state.registered = false; }]]) {
+        const state = { hitpoints: 10, registered: true, xp: 0 };
+        const player = caster(state);
+        listener.castGroundItem(player, 995, 3205, 3200, 1168);
+        assert.equal(tasks.length, 1, `${what}: the grab is in flight`);
+        end(state);
+        tasks.shift().execute();
+        assert.equal(takenBy.includes(player), false, `${what}: nothing is taken`);
+        assert.equal(state.xp, 0, `${what}: no experience`);
+    }
 });

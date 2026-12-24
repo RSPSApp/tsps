@@ -195,7 +195,7 @@ test("the ledger table: a crate in both hands at the cargo port, then delivered 
   }
   assert.equal(common.heldCrate(player), undefined);
   assert.ok(player.log.includes("xp 78"));
-  assert.ok(player.log.includes("message You have finished the <col=0090bc>Port Sarim jewellery delivery</col> port task."));
+  assert.ok(player.log.includes("message You have finished the <col=0090bc>Port Sarim jewellery delivery</col> port task and been given <col=0090bc>1 x Tiny port coin bag</col> as payment."));
   assert.deepEqual(player.inventory.map((item) => item.getId()), [common.DATA.coinBags[0]], "a tiny coin bag");
   assert.equal(common.slots(player)[0], null);
   assert.ok(player.log.includes("sendConfig 5207=1") && player.log.includes("sendVarbit 19591=1"));

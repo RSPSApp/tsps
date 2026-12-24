@@ -72,6 +72,7 @@ Continue-trek before the event is done: "You have not succeeded at this event ye
 
 - **Ghasts** are hidden (`templetrek_ghast_invis_*`): every 8 ticks next to the player one either "An attacking ghast just misses you." or turns a food into rotten food with "You feel something attacking your backpack, and smell a terrible stench." (both captured); next to the follower it hits it. A filled druid pouch used on one makes it `templetrek_ghast_vis_*`, attackable, and it turns on the player.
 - **Juvinates** are tier 2 vampyres: they take no damage unless the player wields a silver weapon or fires silver bolts, and half damage from other weapons with Efaritay's aid worn (see docs/vampyre-tiers.md).
+- A juvinate held by the Retainer special attack (a Rod of Ivandis or an Ivandis, blisterwood or hallowed flail) stands still, attacks nobody and is left out of the fight until the hold ends. Guthix balance used on a held one kills it, cures it or turns it feral, with the same odds as in Burgh de Rott (docs/vampyre-juveniles.md): a cured or killed one counts as a kill, worth the route's kill points, and the cured human (Benjamin, Liam, Miala or Verak) hands over its reward in the room; a feral one is fought and counts when it dies.
 - **Swamp snakes** leave a body (`templetrek_snake_dead`, "Skin" with a knife for 2-5 swamp snake hides), or just bones if the follower hurt them (Wiki).
 - **Nail beasts** drop big bones, 2-3 nail beast nails, a long bone at 1/400 and a curved bone at 1/5012.5 (Wiki); the Wiki dump has no table for them.
 - **Shades** drop their remains from the dump's tables.
@@ -104,4 +105,4 @@ A hard follower's trek completes the Morytania hard diary task.
 - Followers' combat beyond what the captures show, and their deaths: "Your companion has been killed. You have failed to escort them to safety." is ours.
 - The herb and ore reward messages ("You gain Grimy tarromin x 10 and Grimy toadflax x 5."), the bridge's "You'll need some logs or a plank to fix the bridge.", the river's "You find a knife in the backpack.", "You need a knife to cut a vine from the tree.", "You need three short vines to make a long vine.", the snake's "You need a knife to skin the snake.".
 - Abidor's Defence boost (3 + level / 10, at most 12), the event chances and weights, the outfit drop rate, Return-to-Burgh / Return-to-Paterdomus at the hub (ends the trek at its start).
-- Juvinates being cured, the held/angry juvinates, the campsite and the bog.
+- The campsite and the bog.

@@ -25,7 +25,7 @@ before(async () => {
 function mobile(id, player = false, at = [3222, 3218, 0]) {
   let location = new core.Location(...at);
   const graphics = [], animations = [];
-  let resets = 0;
+  let resets = 0, registered = true, hitpoints = 100;
   const value = {
     isPlayer: () => player,
     isNpc: () => !player,
@@ -39,6 +39,9 @@ function mobile(id, player = false, at = [3222, 3218, 0]) {
     performAnimation: (animation) => animations.push(animation.getId()),
     getCombat: () => ({ reset: () => { resets++; } }),
     getAttribute: () => false,
+    isRegistered: () => registered,
+    getHitpoints: () => hitpoints,
+    die: () => { hitpoints = 0; },
     graphics,
     animations,
     resets: () => resets,
@@ -63,20 +66,52 @@ test("an accurate hit rolls the demon self-teleport before the player teleport",
   assert.equal(player.position()[2], 0, "the landing stays on the same plane");
 });
 
-test("a successful demon roll teleports it and suppresses the later player roll", (t) => {
-  const player = mobile(0, true), demon = mobile(415);
+// rsprox 231/03023 (world 367, normal world): hitsplat t6277, seq and spotanim t6278, move t6279, and 11 more.
+test("the demon self-teleport plays abyssal_teleport with its spotanim a tick after the hit, then moves a tick later with the spotanim again", (t) => {
+  const player = mobile(0, true), demon = mobile(415, false, [3225, 3218, 0]);
   const rolls = [0, 0];
   const bounds = [];
   t.mock.method(core.RegionManager, "canMove", () => true);
   t.mock.method(core.Misc, "getRandom", (max) => { bounds.push(max); return rolls.shift(); });
+  const seq = core.CacheDefinitions.getSeqId("abyssal_teleport");
+  const spotanim = core.CacheDefinitions.getSpotanimId("abyssal_demon_teleport");
+  assert.deepEqual([seq, spotanim], [1535, 409]);
 
   anchoring._test.onHitResolved({ attacker: player, target: demon, hit: { isAccurate: () => true } });
 
-  assert.deepEqual(bounds, [5, 7], "only the demon roll and its choice of the eight tiles are drawn");
-  assert.equal(demon.graphics[0], 409);
-  assert.equal(demon.animations[0], 2309);
+  assert.deepEqual([demon.animations, demon.graphics], [[], []], "nothing plays on the hitsplat's tick");
+  assert.deepEqual(demon.position(), [3225, 3218, 0]);
+  assert.deepEqual(bounds, [5], "the player roll is suppressed");
+
+  core.TaskManager.process();
+
+  assert.deepEqual(demon.animations, [seq], "abyssal_teleport, not the abyssal_demon_teleport hit reaction");
+  assert.deepEqual(demon.graphics, [spotanim]);
+  assert.deepEqual(demon.position(), [3225, 3218, 0], "the demon has not moved yet");
+
+  core.TaskManager.process();
+
+  assert.deepEqual(demon.graphics, [spotanim, spotanim], "the spotanim plays again with the move");
+  assert.deepEqual(demon.animations, [seq]);
   assert.equal(chebyshev(demon.position(), player.position()), 1, "the demon lands next to the player");
+  assert.deepEqual(bounds, [5, 7], "only the demon roll and its choice of the eight tiles are drawn");
   assert.deepEqual(player.position(), [3222, 3218, 0]);
+});
+
+test("a demon that dies before either step neither animates nor moves from then on", (t) => {
+  t.mock.method(core.RegionManager, "canMove", () => true);
+  t.mock.method(core.Misc, "getRandom", () => 0);
+  for (const diesAfter of [0, 1]) {
+    const player = mobile(0, true), demon = mobile(415, false, [3225, 3218, 0]);
+    anchoring._test.onHitResolved({ attacker: player, target: demon, hit: { isAccurate: () => true } });
+    for (let tick = 0; tick < 3; tick++) {
+      if (tick === diesAfter) demon.die();
+      core.TaskManager.process();
+    }
+    assert.deepEqual(demon.position(), [3225, 3218, 0], `died after ${diesAfter} ticks`);
+    assert.equal(demon.graphics.length, diesAfter, "only the steps before death played");
+    assert.equal(demon.animations.length, diesAfter);
+  }
 });
 
 test("an unlocked player remains in place but the demon self-teleport roll still happens", (t) => {

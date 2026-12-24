@@ -195,9 +195,16 @@ export class Bank extends ItemContainer {
     public static readonly WORN_SLOT_LAST_CHILD = 78;
     public static readonly WORN_SLOT_BANK_OP = 2;
     public static readonly WORN_SLOT_EXAMINE_OP = 10;
-    /** bankmain:incinerator_target (0x36), a drop target that destroys the dragged bank stack. */
+    /** bankmain:incinerator_target (0x36), the drop target: dropping a bank stack on it burns nothing; the client then shows incinerator_confirm. */
     public static readonly INCINERATOR_CHILD = 54;
-    /** `{ player, item, tab, slot, handled }`: a bank stack dropped on the incinerator. */
+    /**
+     * bankmain:incinerator_confirm (0x37): the client shows it itself once a stack is dropped on the
+     * incinerator, and its op 1 (sub = display slot + 1, obj = the stack) is the confirmation. Live
+     * (rsprox_transcripts/232/03219.txt ticks 12202 and 12218): the drag gets no reply, the confirm
+     * click empties the slot. The bank opens it for subs 1-1410 (rev 243, 243/923846.txt line 3028).
+     */
+    public static readonly INCINERATOR_CONFIRM_CHILD = 55;
+    /** `{ player, item, tab, slot, handled }`: a bank stack confirmed on the incinerator. */
     public static readonly INCINERATE_EVENT = "bank:incinerate";
     /** Drops on the empty space after tab N's items report item-grid slot 1428 + N. */
     public static readonly TAB_DROP_SLOT_OFFSET = 1410 + 9 * 2;
@@ -311,11 +318,20 @@ export class Bank extends ItemContainer {
     /** A full bank accepts reserved placeholders or live stacks with matching metadata. */
     public canTake(item: Item): boolean {
         if (this.getFreeSlots() > 0) return true;
-        const id = ItemDefinition.forId(item.getId()).unNote();
-        const meta = JSON.stringify(item.getMeta() ?? null);
+        const id = ItemDefinition.unnotedId(item.getId());
+        const meta = JSON.stringify(item.clone().toPlainForm().getMeta() ?? null);
         return this.items.some((held) => held != null && (
             (held.getId() === id && (held.getAmount() === 0 || JSON.stringify(held.getMeta() ?? null) === meta))
             || (held.getAmount() === 0 && Bank.sharesPlaceholder(held.getId(), id))));
+    }
+
+    /** Whichever way it comes in, a fresh item is banked as its plain form. */
+    public add(item: Item, refresh: boolean = true): ItemContainer {
+        return super.add(item.toPlainForm(), refresh);
+    }
+
+    public getAddableAmount(item: Item): number {
+        return super.getAddableAmount(item.clone().toPlainForm());
     }
 
     public isEmpty(): boolean {
@@ -730,9 +746,9 @@ export class Bank extends ItemContainer {
         if (tab !== undefined && (tab < 0 || tab > 9)) return true;
 
         if (targetGroup === Bank.MAIN_INTERFACE_ID && targetChild === Bank.INCINERATOR_CHILD) {
-            // The incinerator destroys bank stacks only. A dragged inventory item must not fall
-            // through to the deposit branch and disappear into the bank instead.
-            if (fromBank) Bank.incinerateDragged(player, drag.sourceSlot, drag.sourceItemId);
+            // Live, the drop only shows the client's own confirm button (INCINERATOR_CONFIRM_CHILD):
+            // nothing burns until that is clicked. A dragged inventory item must not fall through to
+            // the deposit branch and disappear into the bank instead.
             return true;
         }
 
@@ -758,8 +774,8 @@ export class Bank extends ItemContainer {
         return true;
     }
 
-    /** Publishes the bank stack a drag released on the incinerator for the destroy confirmation. */
-    private static incinerateDragged(player: Player, clientSlot: number, itemId: number): void {
+    /** Publishes the bank stack the incinerator's confirm button names, for DestroyItem to burn. */
+    private static incinerate(player: Player, clientSlot: number, itemId: number): void {
         let entry: { tab: number; slot: number; item: Item } | undefined;
         if (player.isSearchingBank()) {
             // Search results are their own display list, not the bank layout: find the actual
@@ -806,7 +822,7 @@ export class Bank extends ItemContainer {
         const item = player.getInventory().getItems()[slot];
         if (!item || item.getId() < 0 || item.getId() !== itemId) return;
         if (getPluginManager().emitCanBankItem(player, item) === false) return;
-        const unnoted = item.getDefinition().unNote();
+        const unnoted = ItemDefinition.unnotedId(itemId);
         let target = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((index) => player.getBank(index).contains(unnoted));
         if (target === undefined) {
             target = tab === undefined ? Bank.getTabForItem(player, itemId) : Bank.dropTab(player, tab);
@@ -1123,6 +1139,11 @@ export class Bank extends ItemContainer {
         }
 
         if (packet.groupId !== Bank.MAIN_INTERFACE_ID) return false;
+        if (packet.childId === Bank.INCINERATOR_CONFIRM_CHILD) {
+            const { slot, itemId } = packet;
+            if (packet.buttonNum === 1 && slot != null && slot >= 1 && itemId != null) Bank.incinerate(player, slot - 1, itemId);
+            return true;
+        }
         if (packet.childId >= Bank.WORN_SLOT_FIRST_CHILD && packet.childId <= Bank.WORN_SLOT_LAST_CHILD) {
             Bank.wornSlotAction(player, packet.childId, packet.buttonNum);
             return true;
@@ -1378,18 +1399,19 @@ export class Bank extends ItemContainer {
     }
 
     /**
-     * Reconfigures our bank tabs
-     *
-     * @param player
+     * Closes the gaps emptied tabs leave: the tabs that hold something move down in order, however many emptied at
+     * once (Remove placeholders, a cleared filler). The client draws one new-tab button at the first empty tab and
+     * getTabCount stops there, so a gap would hide the tabs after it.
      */
     public static reconfigureTabs(player: Player): boolean {
-        let updateRequired = false;
-        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX - 1; k++) {
-            if (this.isEmpty(player.getBank(k)) || updateRequired) {
-                player.setBank(k, player.getBank(k + 1));
-                player.setBank(k + 1, new Bank(player));
-                updateRequired = true;
+        let next = 1;
+        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX; k++) {
+            if (this.isEmpty(player.getBank(k))) continue;
+            if (k !== next) {
+                player.setBank(next, player.getBank(k));
+                player.setBank(k, new Bank(player));
             }
+            next++;
         }
 
         // Check if we're in a tab that's empty
@@ -1427,9 +1449,7 @@ export class Bank extends ItemContainer {
      * @return
      */
     public static getTabForItem(player: Player, itemID: number): number {
-        if (ItemDefinition.forId(itemID).isNoted()) {
-            itemID = ItemDefinition.forId(itemID).unNote();
-        }
+        itemID = ItemDefinition.unnotedId(itemID);
         for (let k = 0; k < this.TOTAL_BANK_TABS; k++) {
             if (k === this.BANK_SEARCH_TAB_INDEX) {
                 continue;
@@ -1465,6 +1485,15 @@ export class Bank extends ItemContainer {
             }
         }
         return 0;
+    }
+
+    /**
+     * Whether content may put things in the player's bank for them, a reward chest's Bank-all or what the inventory has
+     * no room for: as at a deposit box, a Bank PIN not yet entered doesn't matter, but an Ultimate Ironman has no bank.
+     * One who may not is told, and what was meant for the bank must stay where it is or go to the ground.
+     */
+    public static takesDeliveries(player: Player): boolean {
+        return getPluginManager().emitCanBank(player, "deposit-box") !== false;
     }
 
     /** Whether the bank holds at least `item`'s amount of its id (a note's item), in every tab together. */
@@ -1545,6 +1574,7 @@ export class Bank extends ItemContainer {
             // drag a tab to reorder. The official client only allows what is enabled here.
             .sendInterfaceFlagsRange((Bank.MAIN_INTERFACE_ID << 16) | Bank.TABS_CHILD,
                 Bank.TAB_BUTTON_SLOT_OFFSET, Bank.TAB_BUTTON_SLOT_OFFSET + 9, Bank.TAB_BUTTON_FLAGS)
+            .sendInterfaceFlagsRange((Bank.MAIN_INTERFACE_ID << 16) | Bank.INCINERATOR_CONFIRM_CHILD, 1, Bank.MAX_SLOTS, 1 << 1)
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | 3, 0, 27, 3278846)
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD, 0, 27, Bank.SIDE_WORN_FLAGS)
             .sendVarbit(12393, 1)
@@ -1558,6 +1588,7 @@ export class Bank extends ItemContainer {
         if (opening) {
             Sounds.sendSound(this.getPlayer(), Sound.CONTAINER_OPEN);
             getPluginManager().emitCustomEvent(Bank.OPENED_EVENT, { player });
+            player.settleFacingOnInteractingNpc();
         }
 
         return this;

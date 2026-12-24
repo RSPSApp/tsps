@@ -7,9 +7,12 @@
 //   bowl_water and plant_cure (20261111T230428, ticks 12, 168, 17) with sound 2401.
 // - "You empty the bucket of compost/supercompost/ultracompost.", no sound: bucket_compost (3030), bucket_supercompost
 //   and bucket_ultracompost (20261111T230428, ticks 172, 175).
+// - "You remove the burnt pie from the pie dish.", no sound, on "Empty Dish" (op2): burnt_pie
+//   (rsprox.com 59b9a591b952437e98783e98c154aecb, tick 432).
 // - Pot of cornflour (chickenquest_pot_cornflour) asks first: chatmenu "Are you sure you want to empty that pot?"
 //   Yes|No. No closes it; Yes closes it, sends "You empty the contents of the pot on the floor." as a game message
 //   with no sound, and the empty pot goes to the first free slot (20261111T230428, ticks 156-164).
+// - Bucket of bloodwood sap: ours, as a bucket of milk. I found no recording of it on rsprox.net or rsprox.com.
 // Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
 
 const BUCKET_FLOOR_MESSAGE = "You empty the contents of the bucket on the floor.";
@@ -20,12 +23,13 @@ const LIQUID_EMPTY_SOUND = 2401; // synth "liquid": milk, slime, jug, bowl and v
 const POT_FLOUR_EMPTY_SOUND = 2584;
 const CORNFLOUR_CONFIRM_TITLE = "Are you sure you want to empty that pot?";
 
-/** Item name -> what Empty leaves and says. */
+/** Item name -> what Empty (or the item's own `option`) leaves and says. */
 const EMPTYABLE_CONTAINERS = [
   { name: "Bucket of water", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: BUCKET_WATER_EMPTY_SOUND },
   { name: "Bucket of sand", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: BUCKET_SAND_EMPTY_SOUND },
   { name: "Bucket of milk", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Bucket of slime", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Bucket of bloodwood sap", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Compost", empty: "bucket_empty", message: "You empty the bucket of compost." },
   { name: "Supercompost", empty: "bucket_empty", message: "You empty the bucket of supercompost." },
   { name: "Ultracompost", empty: "bucket_empty", message: "You empty the bucket of ultracompost." },
@@ -35,6 +39,7 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Plant cure", empty: "vial_empty", message: "You empty the contents of the vial on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Burnt pie", option: "Empty Dish", empty: "piedish", message: "You remove the burnt pie from the pie dish." },
 ];
 const CONTAINERS_BY_NAME = new Map(EMPTYABLE_CONTAINERS.map((container) => [container.name, container]));
 
@@ -74,11 +79,11 @@ function confirmEmptyCornflour(player, itemId) {
 
 module.exports = {
   name: "EmptyContainers",
-  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure: leaves the empty container and sends the captured message and sound.",
+  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure, and Empty Dish on a burnt pie: leaves the empty container and sends the captured message and sound.",
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
-    for (const { name } of EMPTYABLE_CONTAINERS) pluginApi.onItemAction(name, { Empty: emptyContainer });
+    for (const { name, option = "Empty" } of EMPTYABLE_CONTAINERS) pluginApi.onItemAction(name, { [option]: emptyContainer });
     pluginApi.onItemAction("Pot of cornflour", { Empty: emptyCornflour });
   },
 };

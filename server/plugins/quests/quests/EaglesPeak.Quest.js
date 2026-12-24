@@ -17,6 +17,7 @@
 module.exports = function registerEaglesPeakQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const ArriveDelay = require("../../objects/ArriveDelay");
   const state = require("../eaglespeak/State.EaglesPeak")(api);
   const TEXT = require("../eaglespeak/Text.EaglesPeak");
   const { buildJournal } = require("../eaglespeak/Journal.EaglesPeak");
@@ -60,11 +61,24 @@ module.exports = function registerEaglesPeakQuest(api) {
     }));
   }
 
+  /**
+   * A room's winch, lever, feeder or rock acts after live's arrive delay (ArriveDelay.js; docs/quests/eagles-peak/README.md).
+   * One a tick: a second click the same tick is not a second op.
+   */
+  const lastOp = new WeakMap();
+  function afterArrival(player, action) {
+    const cycle = api.core.World.getProcessCycle();
+    if (lastOp.get(player) === cycle) return;
+    lastOp.set(player, cycle);
+    ArriveDelay.afterArrival(api.core, player, action);
+  }
+  ArriveDelay.ignoreInputWhenDue(api);
+
   function play(player, variant, npcId = state.NPC.NICKOLAUS_NORMAL, npc = null, page = PAGE) {
     return startTranscript(api, player, npcId, page, variant, undefined, npc);
   }
 
-  const ep = { api, core: api.core, state, TEXT, PAGE, Scenes, sceneEnds, mesbox, animate, spotanim, sound, later, play, questStartMessage,
+  const ep = { api, core: api.core, state, TEXT, PAGE, Scenes, sceneEnds, mesbox, animate, spotanim, sound, later, afterArrival, play, questStartMessage,
     get quest() { return state.quest; } };
 
   const Npcs = require("../eaglespeak/Npcs.EaglesPeak")(api, ep);

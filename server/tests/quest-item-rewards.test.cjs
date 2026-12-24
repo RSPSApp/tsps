@@ -144,9 +144,15 @@ test('delayed completion scrolls resolve each player’s own reward icon', (t) =
   const second = createPlayer();
   first.setAttribute('test:reward-icon', REWARD_ITEM);
   second.setAttribute('test:reward-icon', STACKABLE_REWARD);
+  let firstBoxOpen = true;
+  let secondBoxOpen = true;
+  first.getDialogueManager = () => ({ isActive: () => firstBoxOpen });
+  second.getDialogueManager = () => ({ isActive: () => secondBoxOpen });
   quest.complete(first);
   quest.complete(second);
   assert.equal(pending.length, 2, 'both scrolls wait until the hand-in has finished');
+  firstBoxOpen = false;
+  secondBoxOpen = false;
   for (const task of pending) task.callback();
   assert.deepEqual(first.messages.filter(entry => Array.isArray(entry) && entry[0] === 'item').map(entry => entry[2]), [REWARD_ITEM]);
   assert.deepEqual(second.messages.filter(entry => Array.isArray(entry) && entry[0] === 'item').map(entry => entry[2]), [STACKABLE_REWARD]);

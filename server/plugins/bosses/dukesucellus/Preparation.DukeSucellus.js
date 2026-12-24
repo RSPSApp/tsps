@@ -384,7 +384,7 @@ function feed(event) {
     return true;
   inventory.deleteNumber(item, 1);
   animate(event.player, 'human_pickuptable_walkmerge');
-  sound(event.player, 7249, 30);
+  Common.fed(event.player, session.boss);
   const damage = result.meter - session.meter;
   session.meter = result.meter;
   const splat = new Common.core.HitDamage(damage, Common.core.HitMask.GREEN).setSplatTypes(Common.data.meters.poisonSplat, Common.data.meters.poisonSplat);

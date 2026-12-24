@@ -3,6 +3,7 @@
  * (plugins/skills/data/cooking.json, by cache gameval), the level and cape checks, message and
  * varbit helpers, and a keyed step runner a click or walk cancels. See docs/cooking.md.
  */
+const { scheduledTicks } = require("../SkillActions");
 const DATA = require("../data/cooking.json");
 
 let api = null;
@@ -56,6 +57,8 @@ function index() {
       linesByUsed: row.linesByUsed === undefined ? undefined
         : new Map(Object.entries(row.linesByUsed).map(([name, lines]) => [obj(name), lines])),
       tools: (row.tools ?? []).map(tool),
+      wornTools: (row.wornTools ?? []).map(obj),
+      failed: row.failed === undefined ? undefined : { ...row.failed, productId: obj(row.failed.product) },
       xp: row.xp ?? 0,
       timing: row.timing ?? [1, 2],
       // The loop a production relic batches ("skills:actions-per-cycle"): pies and pizzas are their own.
@@ -240,9 +243,23 @@ function run(player, step) {
   })());
 }
 
+/**
+ * Does `step()` again every `ticks` (on the skill's configured tick rate) until it returns false; a walk or a click
+ * stops it. `firstWait` is the wait before the first one, when it is not the usual one.
+ */
+function repeat(player, ticks, step, firstWait) {
+  const interval = () => scheduledTicks(api, player, core.Skill.COOKING, ticks);
+  let wait = firstWait ?? interval();
+  run(player, () => {
+    if (--wait > 0) return true;
+    wait = interval();
+    return step();
+  });
+}
+
 module.exports = {
   init, gameval, cookables, sinewFor, recipeWith, recipesMatching, recipeForProduct, doughData, wineData, successChance, level, hasFiremaking, refuseFiremaking, actionsPerCycle, wearsCookingCape, withArticle,
-  spam, mesbox, sendVarbit, knives, addXp, run,
+  spam, mesbox, sendVarbit, knives, addXp, run, repeat,
   get api() { return api; },
   get core() { return core; },
 };

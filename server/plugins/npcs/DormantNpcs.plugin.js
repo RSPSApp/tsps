@@ -10,7 +10,8 @@
  * - "picked": Zanaris' zygomites stand as Fungi until a player picks one (rsprox captures,
  *   docs/dormant-npcs.md): the tick after arriving the player plays the pick animation, and
  *   on the next tick the cap leaps out as the zygomite, which can't be attacked until it has
- *   risen.
+ *   risen. Fossil Island's and the Stalker Den's Ancient Fungi play their rise (family.capRise)
+ *   while still a cap, then turn into the zygomite, which fights at once.
  * Woken, it rises as its awake form, with that form's hitpoints, standing still and not
  * attacking until the rise is over, then attacks whoever woke it. Out of combat for a while it
  * walks back to where it lay, sinks and is dormant again, healed.
@@ -38,7 +39,7 @@ const watched = new Set();
 const awake = new Map();
 /** Dormant "attacked" NPCs a player attacked this tick -> that player; they rise on the next. */
 const struck = new Map();
-/** Picked caps, not yet risen -> { player, at (where they picked), wait (ticks to the pick), ticks (then to the rise) }. */
+/** Picked caps, not yet risen -> { player, at (where they picked), wait (ticks to the pick), ticks (then to the rise), leaping (its capRise is playing) }. */
 const picking = new Map();
 
 const squareKey = (location) => `${location.getX() >> 6},${location.getY() >> 6},${location.getZ()}`;
@@ -109,14 +110,16 @@ function wake(npc, player) {
   npc.setNpcTransformationId(awakeId);
   npc.setMaxHitpoints(definition.getHitpoints());
   npc.setHitpoints(definition.getHitpoints());
-  npc.performAnimation(new core.Animation(family.revealAnim));
+  if (family.revealAnim != null) npc.performAnimation(new core.Animation(family.revealAnim));
   if (family.revealSound != null) player.getPacketSender?.().sendSound(family.revealSound, 1, 0);
   // It stays put while it rises: walking (to a side tile, say) would cut the rise short.
   npc.getMovementQueue().reset();
   npc.getMovementQueue().setBlockMovement(true);
-  awake.set(npc, {
+  const state = {
     family, awakeId, idle: 0, hiding: 0, rising: family.revealTicks, target: player, wokenBy: player,
-  });
+  };
+  awake.set(npc, state);
+  if (state.rising === 0) risen(npc, state);
 }
 
 /**
@@ -140,7 +143,8 @@ function pick({ player, npc }) {
 
 /**
  * The pick plays once its delay is over, then the cap rises for its picker, if they are still
- * there to fight. Ours: a picker who has walked off by then doesn't pick.
+ * there to fight. Ours: a picker who has walked off by then doesn't pick. A family with a
+ * capRise shows it on the cap first, and turns into its awake form once that is over.
  */
 function pickTick(npc, state) {
   if (state.wait > 0) {
@@ -155,6 +159,15 @@ function pickTick(npc, state) {
     return;
   }
   if (--state.ticks > 0) return;
+  const capRise = dormantIds.get(npc.getId())?.family.capRise;
+  if (capRise && !state.leaping && npc.isRegistered()) {
+    state.leaping = true;
+    state.ticks = capRise.ticks;
+    npc.performAnimation(new core.Animation(capRise.anim));
+    npc.performGraphic(core.Graphic.delayed(capRise.graphic, capRise.graphicDelay));
+    state.player.getPacketSender().sendSound(capRise.sound, 1, 0);
+    return;
+  }
   picking.delete(npc);
   if (!npc.isRegistered() || npc.getHitpoints() <= 0 || awake.has(npc) || !canBeWokenBy(state.player)) return;
   wake(npc, state.player);
@@ -163,11 +176,6 @@ function pickTick(npc, state) {
 /** Whether the NPC is dormant now and only a player's attack wakes it. */
 function liesUntilAttacked(npc) {
   return !awake.has(npc) && dormantIds.get(npc.getId())?.family.trigger === "attacked";
-}
-
-/** A superior Shadow Wyrm lies burrowed where it spawned until its player attacks it. */
-function superiorEngages(event) {
-  if (liesUntilAttacked(event.superior)) event.attacks = false;
 }
 
 /**
@@ -331,7 +339,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "DormantNpcs",
-  description: "Makes disguised crabs, wyrms and Zanaris' zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them.",
+  description: "Makes disguised crabs, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them.",
   members: true,
   register(pluginApi) {
     pluginApi.persistAttribute(ROCK_CRAB_KILLS_ATTRIBUTE);
@@ -342,10 +350,9 @@ module.exports = {
     pluginApi.onPlayerDisconnect(forget);
     pluginApi.onNpcDeath(killed);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
-    pluginApi.onCustomEvent("slayer:superior-engages", superiorEngages);
     pluginApi.onCustomEvent("combat:hit-queued", hit);
     pluginApi.onCanAttack(onAttack);
-    pluginApi.onNpcInteraction("Fungi", { Pick: pick });
+    for (const cap of ["Fungi", "Ancient Fungi"]) pluginApi.onNpcInteraction(cap, { Pick: pick });
   },
   _test: { start, track, tick, wake, sleep, killed, onAttack, hit, pick, inTaskArea, watched, awake, picking, struck, crabSquares, dormantIds },
 };

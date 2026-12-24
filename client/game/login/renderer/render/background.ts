@@ -3,6 +3,7 @@ import { getTitleBackgroundLayout } from "../layout/geometry";
 
 export function drawTitleBackgroundToCtx(host: LoginRendererHost, ctx: RenderContext) {
 
+        if (host.loginAppearancePending) return;
         const image = host.customTitleBackgroundImage ?? host.titleBackgroundImage;
         if (!image) return;
 

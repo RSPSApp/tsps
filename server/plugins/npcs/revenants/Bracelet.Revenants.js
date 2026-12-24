@@ -6,6 +6,7 @@
  */
 const { ITEMS } = require("./Data.Revenants");
 const Revenants = require("./Common.Revenants");
+const BankCharges = require("../../items/BankCharges");
 
 const MAX_CHARGES = 16_000;
 const DISMANTLE_ETHER = 250;
@@ -152,18 +153,43 @@ function emptyForDeathDrop(item) {
   return amount;
 }
 
-/** A charged bracelet drops uncharged, with its ether beside it (Wiki: always lost on death). */
+/**
+ * A charged bracelet, always lost (Wiki). A player's kill drops it uncharged with its ether beside it (Wiki); any other
+ * death loses it whole (rsprox 234/3276, ticks 6350-6354: back from Death still charged), with what else it loses
+ * (`extraDrops`): to a retrieval service or the grave, or the floor where there is neither, outside an instance.
+ */
 function braceletDeathDrop(event) {
   const id = event.item?.getId?.();
   if (id !== ITEMS.BRACELET_CHARGED || !event.shouldDropItems) return;
-  const { core } = Revenants;
-  const ether = emptyForDeathDrop(event.item);
-  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.lootOwner).
-  const owner = event.killer?.isPlayer?.() ? core.PlayerDeathTask.lootOwner(event.player, event.killer.getAsPlayer()) : event.player;
-  core.ItemOnGroundManager.registerLocation(owner, new core.Item(ITEMS.BRACELET_UNCHARGED, 1), event.location);
-  if (ether > 0) core.ItemOnGroundManager.registerLocation(owner, new core.Item(ITEMS.ETHER, ether), event.location);
   event.handled = true;
+  const { core } = Revenants;
+  const killer = event.killer?.isPlayer?.() ? event.killer.getAsPlayer() : null;
+  if (!core.PlayerDeathTask.costsAsPvp(event.player, killer)) {
+    event.extraDrops.push(event.item);
+    return;
+  }
+  const ether = emptyForDeathDrop(event.item);
+  const drops = [new core.Item(ITEMS.BRACELET_UNCHARGED, 1)];
+  if (ether > 0) drops.push(new core.Item(ITEMS.ETHER, ether));
+  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.dropLoot).
+  for (const drop of drops) core.PlayerDeathTask.dropLoot({ ...event, killer }, drop);
 }
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what braceletDeathDrop drops for a killer. */
+function answerLostToPvpKiller(query) {
+  if (query.item.getId() === ITEMS.BRACELET_CHARGED) query.lost = true;
+}
+
+/** The bank's Configure-Charges (docs/bank-configure-charges.md). */
+const BANK_CHARGES = {
+  group: 4347, attribute: "bank-charges:bracelet-of-ethereum", max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  read: charges,
+  write(item, amount, player) {
+    const before = charges(item);
+    setCharges(item, amount);
+    charged(player, item, before);
+  },
+};
 
 let pluginApi = null;
 
@@ -172,14 +198,17 @@ module.exports = function attachBracelet(api) {
   api.persistAttribute(ABSORB_ATTRIBUTE);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum", chargeWithEther);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum (uncharged)", chargeWithEther);
+  // Worn, both bracelets offer "Check" and "Toggle absorption" (no hyphen, unlike the inventory's).
   api.onItemAction("Bracelet of ethereum", {
-    Check: check, "Toggle-absorption": toggleAbsorption, Uncharge: uncharge,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Uncharge: uncharge,
   });
   api.onItemAction("Bracelet of ethereum (uncharged)", {
-    "Toggle-absorption": toggleAbsorption, Dismantle: dismantle,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Dismantle: dismantle,
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+  BankCharges.register(api, BANK_CHARGES);
 };
 
 Object.assign(module.exports, {

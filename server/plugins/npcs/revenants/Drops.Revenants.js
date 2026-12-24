@@ -111,7 +111,13 @@ function pick(random, rows, total, weightOf) {
 }
 
 /**
- * Rolls one kill. `combat` is the revenant's combat level. Returns [{ itemId, amount, noted }]
+ * Whether an amulet of avarice notes this roll: all but the secondary supply roll and the uniques
+ * (Wiki: Amulet of avarice). The Revenant maledictus' loot follows the same rule.
+ */
+const avariceNotes = (drop) => drop.rollGroup !== "secondary" && drop.rollGroup !== "unique";
+
+/**
+ * Rolls one kill. `combat` is the revenant's combat level. Returns [{ itemId, amount, noted, rollGroup? }]
  * with the ether first. A killer who already owns a looting bag gets no second one.
  */
 function rollDrops({ npcId, combat, skulled = false, onTask = false, ownsLootingBag = false, random = Math.random, boost = () => 1 }) {
@@ -126,7 +132,7 @@ function rollDrops({ npcId, combat, skulled = false, onTask = false, ownsLooting
   const uniqueTotal = UNIQUES.reduce((sum, row) => sum + uniqueWeight(row), 0);
   if (random() * uniqueOdds * 5 < uniqueTotal) {
     const [itemId] = pick(random, UNIQUES, uniqueTotal, uniqueWeight);
-    drops.push({ itemId, amount: 1 });
+    drops.push({ itemId, amount: 1, rollGroup: "unique" });
   }
 
   // Of A slots the artefact table has one, widened by its boosted rows' share.
@@ -150,7 +156,7 @@ function rollDrops({ npcId, combat, skulled = false, onTask = false, ownsLooting
 
   if (random() * (250 - combat) < 100) {
     const [itemId, , min, max] = pick(random, BLIGHTED, 100, (row) => row[1]);
-    drops.push({ itemId, amount: between(random, min, max) });
+    drops.push({ itemId, amount: between(random, min, max), rollGroup: "secondary" });
   }
 
   const bagOdds = combat < 10 ? 15 : combat > 50 ? 3 : Math.floor(150 / combat);
@@ -160,4 +166,4 @@ function rollDrops({ npcId, combat, skulled = false, onTask = false, ownsLooting
   return drops;
 }
 
-module.exports = { rollDrops, thresholds, UNIQUES, ARTEFACTS, MAIN, BLIGHTED, MAIN_TOTAL };
+module.exports = { rollDrops, avariceNotes, thresholds, UNIQUES, ARTEFACTS, MAIN, BLIGHTED, MAIN_TOTAL };

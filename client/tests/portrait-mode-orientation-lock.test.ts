@@ -54,7 +54,9 @@ function orientationMock(deferLock: boolean) {
 
 void (async () => {
     const { useSafariLandscapeLock } = await import("../game/useSafariLandscapeLock");
-    const { setPortraitModeEnabled } = await import("../game/plugins/portraitmode/PortraitLayout");
+    const { setPortraitModeEnabled, isPortraitModeEnabled } = await import("../game/plugins/portraitmode/PortraitLayout");
+    assert.equal(isPortraitModeEnabled(), true, "upright play starts enabled before the client loads");
+    setPortraitModeEnabled(false);
 
     function Lock(): null {
         useSafariLandscapeLock(true);

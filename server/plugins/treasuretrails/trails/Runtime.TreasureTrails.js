@@ -6,7 +6,9 @@ const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
-const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = require("./Tiers.TreasureTrails");
+const Mage = require("./Mage.TreasureTrails");
+const Tiers = require("./Tiers.TreasureTrails");
+const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
@@ -18,6 +20,14 @@ const EMOTE_RADIUS = 3;
 const MUSIC_RADIUS = 5;
 const URI_STANDARD = "standard-dialogue";
 const URI_REFUSAL = "speaking-with-another-player-s-uri-or-with-incorrect-attire";
+// The two locs that ask a question speak through the NPC heads their ordinary talk uses (MonkeyMadnessI.Quest.js,
+// world/SpiritTrees.plugin.js): `after` once that quest is complete.
+const LOC_SPEAKERS = {
+  cluehelper_anagram_hard_king_awowogei: { npc: "mm_awowogei_cutscene", after: { quest: "monkey_madness_ii", npc: "mm2_awowogei" } },
+  cluehelper_cryptic_hard_ent: { npc: "treevillage_spirittree" },
+};
+// A master clue whose task Sherlock has not set yet (rsprox 1034 tick 1404, 1035 tick 363).
+const SHOW_SHERLOCK = "Show this to Sherlock.";
 let api;
 let core;
 const URI_TRANSFORM_HARD_CLUES = 300;
@@ -66,7 +76,15 @@ function loadCatalogue(tier) {
   loaded.parts = loaded.steps.filter(step => isPart(loaded, step) && partRollable(step));
   loaded.hotcold = loaded.steps.filter(step => step.family === "hotcold");
   loaded.rollable = loaded.steps.filter(step => rollable(loaded, step));
+  // A kill step has no tile: the league rule reads where its NPCs spawn (LeagueAreas stepOpen).
+  for (const step of loaded.steps) if (step.target === "kill") step.sites = spawnSites(step.npcIds);
   return loaded;
+}
+
+/** The world-spawn tiles (npc-spawns.json) of any of `npcIds`. */
+function spawnSites(npcIds) {
+  const ids = new Set(npcIds);
+  return NPC_SPAWNS.filter(entry => ids.has(entry.id ?? core.NpcIdentifiers[entry.key])).map(entry => ({ x: entry.x, y: entry.y }));
 }
 
 let spawned = null;
@@ -105,6 +123,29 @@ function isThreePart(catalogue, step) {
   return catalogue.oneItem && step.family === "skillchallenge" && step.target === "none";
 }
 
+/**
+ * The Wiki's seven kinds of master step ("Treasure Trails/Full guide/Master"): anagram, coordinate, emote,
+ * Sherlock's skill challenge, Falo the Bard, hot/cold (which starts at Jorral) and the three-part cryptic.
+ */
+function kindOf(catalogue, step) {
+  if (step.falo) return "falo";
+  if (isThreePart(catalogue, step)) return "cryptic";
+  if (MASTER_PARTS.hotColdStarters.includes(step.key)) return "hotcold";
+  return step.family;
+}
+
+/**
+ * The next step, among those the player may be given. A `kindFirst` tier rolls the kind and then one of its
+ * steps; the others roll all their steps alike, which is ours: their live weights aren't published.
+ */
+function rollStep(tier, player, random) {
+  const catalogue = data(tier);
+  const steps = League.openSteps(player, catalogue.rollable);
+  if (!tier.kindFirst) return pick(steps, random);
+  const kind = pick([...new Set(steps.map(step => kindOf(catalogue, step)))], random);
+  return pick(steps.filter(step => kindOf(catalogue, step) === kind), random);
+}
+
 /** Every master cryptic but Falo's, Jorral's and Watson's is a part of a three-part step. */
 function isPart(catalogue, step) {
   return catalogue.oneItem && step.family === "cryptic" && !step.falo && !MASTER_PARTS.hotColdStarters.includes(step.key);
@@ -136,7 +177,7 @@ function stepState(tier, step, random = Math.random, player = null) {
   // Parts the player's unlocked areas allow come first; with fewer than three, every offered part is kept.
   const offered = data(tier).parts.filter(part => partOffered(player, part));
   const unlocked = League.unlockedAreas(player);
-  const allowed = offered.filter(part => League.open(player, part.location, unlocked));
+  const allowed = offered.filter(part => League.stepOpen(player, part, unlocked));
   const pool = allowed.length >= 3 ? allowed : offered, parts = [];
   while (parts.length < 3) parts.push(pool.splice(Math.floor(random() * pool.length), 1)[0].row);
   return { parts, found: [false, false, false] };
@@ -191,7 +232,7 @@ function stateOf(player, slot, random = Math.random) {
     return trails(player).find(trail => trail.state.token === current?.token && trail.state.revision === current?.revision) ?? null;
   if (validState(tier, item, current)) {
     const kept = { tier, item, slot, state: current, step: data(tier).byRow.get(current.row) };
-    if (!player || League.open(player, kept.step.location, League.unlockedAreas(player))) return kept;
+    if (!player || League.stepOpen(player, kept.step)) return kept;
     // A step in an area the player has since lost is rolled again; the progress is kept.
     const { state, step } = rerollLocked(tier, current, random, player);
     const replacement = stepItem(tier, step, state);
@@ -200,11 +241,12 @@ function stateOf(player, slot, random = Math.random) {
     return { tier, item: replacement, slot, state, step };
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const step = rollStep(tier, player, random);
   const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
   inventory.refreshItems();
+  Tiers.trailStarted(api, player, tier.name);
   return { tier, item: replacement, slot, state, step };
 }
 
@@ -272,11 +314,15 @@ function read(event) {
   if ([step.challenge?.itemId, step.skill?.itemId].includes(item.getId())) {
     // A shared scroll (elite) stands for many rows: its own trail says which question or task.
     const meta = item.getMetaValue(metaKey(tier));
-    const own = trails(event.player).find(trail => trail.state.token === meta?.token)?.step ?? step;
+    const trail = trails(event.player).find(entry => entry.state.token === meta?.token);
+    const own = trail?.step ?? step;
+    const onScroll = own.challenge?.onScroll && item.getId() === own.challenge.itemId;
+    if (onScroll && meta?.solved) { Dialogue.mesbox(event.player, Dialogue.ALREADY_SOLVED); return true; }
     const text = item.getId() === own.skill?.itemId ? data(tier).tasks.get(meta?.task)?.text : own.challenge?.question;
     const group = data(tier).textInterface;
     sender.sendInterface(group);
     sender.sendString(text ?? "", (group << 16) | 2);
+    if (onScroll && trail && challengeSlot(event.player, trail) === event.slot) answerOnScroll(event.player, trail);
     return true;
   }
   const trail = stateOf(event.player, event.slot);
@@ -287,8 +333,20 @@ function read(event) {
   }
   const group = data(trail.tier).textInterface;
   sender.sendInterface(group);
-  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : clueText(trail.step), (group << 16) | 2);
+  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : isMasterTask(trail) ? masterTaskText(trail) :
+    clueText(trail.step), (group << 16) | 2);
   return true;
+}
+
+/** A master clue that is one of Sherlock's tasks (elite carries its task on a scroll of its own). */
+function isMasterTask(trail) {
+  return trail.step.family === "skillchallenge" && !isThreePart(data(trail.tier), trail.step);
+}
+
+/** Its task shows once Sherlock has set it, struck through once done (rsprox 1034 ticks 1404, 1422, 1806; 1035 ticks 363, 381, 486). */
+function masterTaskText({ step, state }) {
+  if (state.taskDone === true) return `<str>${step.text}</str>`;
+  return state.assigned === true ? step.text : SHOW_SHERLOCK;
 }
 
 /** A three-part step reads its three cryptics, each struck through once found (live captures). */
@@ -309,7 +367,7 @@ function checkSteps(event) {
   const tier = tierOfItem(item.getId());
   // A challenge scroll counts its clue's steps; without its clue, the copy it was handed with.
   const completed = stateOf(event.player, event.slot)?.state.completed ?? item.getMetaValue(metaKey(tier))?.completed ?? 0;
-  event.player.sendMessage(`You have completed ${completed} steps on this ${tier.name} clue scroll.`);
+  event.player.sendMessage(Tiers.stepsLine(completed, tier.name));
   return true;
 }
 
@@ -330,8 +388,8 @@ function dismissUri(player) {
 
 /** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
 function rerollLocked(tier, current, random, player) {
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
+  const step = rollStep(tier, player, random);
   return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
 }
 
@@ -341,8 +399,8 @@ function nextItem(trail, random = Math.random, player = null) {
   if (completed >= trail.state.length) return { casket: true, item: new core.Item(data(trail.tier).casket, 1) };
   // A step's own progress (a fight, a puzzle, master's done task, Falo's song, a hot/cold target
   // and a three-part step's parts) ends with it.
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
-  const step = pick(League.openSteps(player, data(trail.tier).rollable), random);
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
+  const step = rollStep(trail.tier, player, random);
   return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
 }
 
@@ -383,6 +441,7 @@ function advance(player, snapshot, random = Math.random, said = {}, show = true,
   if (!mergeCasket) inventory.setItem(trail.slot, received);
   inventory.refreshItems();
   if (show) Dialogue.itemBox(player, received.getId(), words);
+  Tiers.stepDone(api, player, trail.tier.name, trail.state.completed + 1, casket);
   return true;
 }
 
@@ -424,13 +483,10 @@ function talk(event) {
     else handOutPuzzle(player, npc, npcId, trail);
     return;
   }
-  if (trail.step.challenge?.itemId != null) {
-    if (holdsChallenge(player, trail)) askAnswer(player, npc, npcId, trail);
-    else handOutChallenge(player, npc, npcId, trail);
-    return;
-  }
-  const steps = Dialogue.transcript(player, npc, npcId, `treasure-trails-${trail.tier.name}`);
-  const said = Dialogue.lines(steps, Math.random, npcName(npcId));
+  if (trail.step.challenge?.itemId != null) { question(player, npc, npcId, trail); return; }
+  const steps = Dialogue.firstTalkTranscript(player, npc, npcId, trail.tier.name);
+  let said = Dialogue.lines(steps, Math.random, npcName(npcId));
+  if (!said.length) said = Dialogue.rewardSpeech(steps, trail.state.completed + 1 >= trail.state.length);
   // The talk began beside the NPC; a wandering NPC (Elder Torgan) may step away during it.
   Dialogue.play(player, npcId, said.length ? said : [{ npc: "Well done, you've found me!" }], () => advance(player, trail, Math.random,
     { clue: Dialogue.message(steps) ?? `${npcName(npcId)} has given you another clue scroll!`, casket: Dialogue.message(steps, true) ?? "You've obtained a casket!" }));
@@ -464,49 +520,129 @@ function npcName(npcId) {
   return core.CacheDefinitions.getNpc(npcId)?.name ?? "";
 }
 
+/**
+ * The words of a question for an NPC whose own aren't written down: the ones most transcripts of the tier share. The
+ * recordings of Captain Tobias and Charlie the Tramp have medium's "I have a question for you." and "Correct!".
+ */
+const QUESTION_WORDS = {
+  medium: { first: [{ npc: "I have a question for you." }], right: "Correct!", wrong: "No, try again." },
+  hard: { first: [{ npc: "Ah! Here you go!" }, { player: "What?" }, { npc: "I need you to answer this for me." }],
+    right: "Spot on!", wrong: "How can that be? Go check again!" },
+};
+
+/** The step's challenge scroll: handed out, then its answer asked for. */
+function question(player, npc, npcId, trail) {
+  if (trail.step.challenge.onScroll) scrollChallenge(player, npc, npcId, trail);
+  else if (holdsChallenge(player, trail)) askAnswer(player, npc, npcId, trail);
+  else handOutChallenge(player, npc, npcId, trail);
+}
+
 /** The challenge is carried alongside its clue; it does not count as another trail step. */
 function handOutChallenge(player, npc, npcId, trail) {
-  const steps = Dialogue.transcript(player, npc, npcId, `treasure-trails-${trail.tier.name}`);
-  Dialogue.play(player, npcId, Dialogue.lines(steps, Math.random, npcName(npcId)), () => {
-    const current = stillHeld(player, trail);
-    // The talk began beside the NPC; a wandering NPC (the flax keeper) may have stepped away since.
-    if (!current || holdsChallenge(player, current)) return;
-    const inventory = player.getInventory();
-    const slot = inventory.getItems().findIndex(item => !item || item.getAmount() <= 0);
-    if (slot < 0) { player.sendMessage("You need a free inventory space to receive a challenge scroll."); return; }
-    const scroll = new core.Item(current.step.challenge.itemId, 1).setMetaValue(metaKey(current.tier), { ...current.state });
-    inventory.setItem(slot, scroll);
-    inventory.refreshItems();
-    Dialogue.itemBox(player, scroll.getId(), Dialogue.message(steps) ?? `${npcName(npcId)} has given you a challenge scroll!`);
+  const steps = Dialogue.firstTalkTranscript(player, npc, npcId, trail.tier.name);
+  const said = Dialogue.lines(steps, Math.random, npcName(npcId));
+  Dialogue.play(player, npcId, said.length ? said : QUESTION_WORDS[trail.tier.name].first, () => {
+    const scroll = giveChallenge(player, trail);
+    if (scroll) Dialogue.itemBox(player, scroll.getId(), Dialogue.message(steps) ?? `${npcName(npcId)} has given you a challenge scroll!`);
   });
+}
+
+/** Puts the challenge scroll beside its clue; null when it is held already or there is no room. */
+function giveChallenge(player, trail) {
+  const current = stillHeld(player, trail);
+  // The talk began beside the NPC; a wandering NPC (the flax keeper) may have stepped away since.
+  if (!current || holdsChallenge(player, current)) return null;
+  const inventory = player.getInventory();
+  const slot = inventory.getItems().findIndex(item => !item || item.getAmount() <= 0);
+  if (slot < 0) { player.sendMessage("You need a free inventory space to receive a challenge scroll."); return null; }
+  const scroll = new core.Item(current.step.challenge.itemId, 1).setMetaValue(metaKey(current.tier), { ...current.state });
+  inventory.setItem(slot, scroll);
+  inventory.refreshItems();
+  return scroll;
+}
+
+/**
+ * Elite (rsprox 571 ticks 2062-2069, 91, 1768, 1862): the scroll comes with the NPC's line and no item box, is
+ * answered by reading it, and brings the next clue once the player talks to the NPC again.
+ */
+function scrollChallenge(player, npc, npcId, trail) {
+  const scroll = player.getInventory().getItems()[challengeSlot(player, trail)];
+  if (scroll?.getMetaValue(metaKey(trail.tier))?.solved !== true) {
+    if (!scroll && !giveChallenge(player, trail)) return;
+    const [asked] = Dialogue.speech(Dialogue.firstTalkTranscript(player, npc, npcId, trail.tier.name));
+    Dialogue.play(player, npcId, [asked ?? { npc: "Answer this, please." }]);
+    return;
+  }
+  const said = Dialogue.speech(Dialogue.answeredTranscript(player, npc, npcId));
+  Dialogue.play(player, npcId, said.length ? said : [{ npc: "Well done." }], () => {
+    const latest = stillHeld(player, trail);
+    const held = latest && player.getInventory().getItems()[challengeSlot(player, latest)];
+    if (held?.getMetaValue(metaKey(latest.tier))?.solved !== true) return;
+    advance(player, latest, Math.random, { clue: "You've been given a new clue!" });
+  });
+}
+
+/** Asks for the answer over the open scroll. A wrong one costs nothing (Wiki): it is asked again. */
+function answerOnScroll(player, trail) {
+  player.setEnteredAmountAction({ acceptsZero: true, execute: amount => {
+    const current = stillHeld(player, trail);
+    const scroll = current && player.getInventory().getItems()[challengeSlot(player, current)];
+    if (!scroll) return;
+    if (!isAnswer(player, current.step.challenge, amount)) { answerOnScroll(player, current); return; }
+    scroll.setMetaValue(metaKey(current.tier), { ...scroll.getMetaValue(metaKey(current.tier)), solved: true });
+    player.getInventory().refreshItems();
+    player.getPacketSender().sendInterfaceRemoval();
+    Dialogue.mesbox(player, Dialogue.SOLVED);
+  } });
+  player.getPacketSender().sendEnterAmountPrompt("Please answer the question:");
+}
+
+/** Whether `amount` answers the question. The zoo gains an animal with Eagles' Peak (Wiki, challenge scroll guide: 51, not 50). */
+function isAnswer(player, challenge, amount) {
+  let answer = challenge.answer;
+  if (challenge.laterAnswer != null) {
+    const quest = { player, key: "eagles_peak", complete: null };
+    api.emitCustomEvent("quest:is-complete", quest);
+    if (quest.complete === true) answer = challenge.laterAnswer;
+  }
+  return Number(amount) === Number(answer);
 }
 
 /**
  * A puzzle box remains linked to the held clue, like its question challenge. Master's NPCs hand
  * over a puzzle or a light box (the cache's "puzzle_or_light"); the Wiki doesn't say how one is
- * chosen, so it is even. Each master image has its own box item.
+ * chosen, so it is even. Each master image has its own box item, and each hard box its own image. A hard box comes with the NPC's last
+ * line and master's with the item box after it (every handover in the rsprox recordings).
  */
 function handOutPuzzle(player, npc, npcId, trail, random = Math.random) {
   const steps = Dialogue.transcript(player, npc, npcId, `treasure-trails-${trail.tier.name}`);
-  Dialogue.play(player, npcId, Dialogue.speech(steps), () => {
+  const give = () => {
     const current = stillHeld(player, trail);
-    if (!current || boxSlot(player, current) >= 0) return;
+    if (!current || boxSlot(player, current) >= 0) return null;
     const inventory = player.getInventory(), slot = inventory.getItems().findIndex(item => !item || item.getAmount() <= 0);
     const light = current.step.light?.itemId != null && (current.step.puzzle?.itemId == null || random() < 0.5);
     const kind = light ? "light box" : "puzzle box";
-    if (slot < 0) { player.sendMessage(`You need a free inventory space to receive a ${kind}.`); return; }
+    if (slot < 0) return () => player.sendMessage(`You need a free inventory space to receive a ${kind}.`);
     let box;
     if (light) box = new core.Item(current.step.light.itemId, 1).setMetaValue(metaKey(current.tier), { ...current.state, solved: false });
     else {
-      const image = pick(current.tier.puzzleImages, random);
+      const image = current.step.puzzle.image ?? pick(current.tier.puzzleImages, random);
       const itemId = current.tier.puzzleBoxes ? core.CacheDefinitions.getObjId(current.tier.puzzleBoxes[image]) : current.step.puzzle.itemId;
       box = new core.Item(itemId, 1).setMetaValue(metaKey(current.tier), { ...current.state, image, solved: false });
     }
     inventory.setItem(slot, box);
     player.getInventory().refreshItems();
     // Master's NPCs (live captures): "Wingstone hands you a light puzzle box." or "… a puzzlebox!", with the box shown.
-    if (current.step.light) Dialogue.itemBox(player, box.getId(), `${npcName(npcId)} hands you a ${light ? "light puzzle box." : "puzzlebox!"}`);
-    else player.sendMessage(Dialogue.message(steps) ?? `${npcName(npcId)} has given you a ${kind}!`);
+    const words = current.step.light ? `${npcName(npcId)} hands you a ${light ? "light puzzle box." : "puzzlebox!"}` :
+      Dialogue.message(steps) ?? `${npcName(npcId)} has given you a ${kind}!`;
+    return () => Dialogue.itemBox(player, box.getId(), words);
+  };
+  const spoken = Dialogue.speech(steps);
+  if (trail.step.light) { Dialogue.play(player, npcId, spoken, () => give()?.()); return; }
+  const last = spoken.splice(-1);
+  Dialogue.play(player, npcId, spoken, () => {
+    const show = give();
+    Dialogue.play(player, npcId, last, () => show?.());
   });
 }
 
@@ -538,7 +674,8 @@ function askAnswer(player, npc, npcId, trail) {
   const prompt = Dialogue.lines(steps, Math.random, npcName(npcId));
   const ask = prompt.find(line => line.npc)?.npc ?? "Please enter the answer to the question.";
   Dialogue.play(player, npcId, prompt.length ? prompt : [{ npc: ask }], () => {
-    player.setEnteredAmountAction({ execute: amount => answered(player, npc, npcId, trail, steps, amount) });
+    // Charlie the Tramp's answer is 0.
+    player.setEnteredAmountAction({ acceptsZero: true, execute: amount => answered(player, npc, npcId, trail, steps, amount) });
     player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
   });
 }
@@ -546,14 +683,14 @@ function askAnswer(player, npc, npcId, trail) {
 function answered(player, npc, npcId, trail, steps, amount) {
   const current = stillHeld(player, trail);
   if (!current || !holdsChallenge(player, current)) return;
-  if (Number(amount) !== Number(current.step.challenge.answer)) {
+  if (!isAnswer(player, current.step.challenge, amount)) {
     const wrong = Dialogue.lines(Dialogue.wrongBranch(steps), Math.random, npcName(npcId));
-    Dialogue.play(player, npcId, wrong.length ? wrong : [{ npc: "Wrong! Try again." }]);
+    Dialogue.play(player, npcId, wrong.length ? wrong : [{ npc: QUESTION_WORDS[current.tier.name].wrong }]);
     return;
   }
   const correct = Dialogue.correctBranch(steps);
   const said = Dialogue.lines(correct, Math.random, npcName(npcId));
-  Dialogue.play(player, npcId, said.length ? said : [{ npc: "Correct." }], () => {
+  Dialogue.play(player, npcId, said.length ? said : [{ npc: QUESTION_WORDS[current.tier.name].right }], () => {
     const latest = stillHeld(player, current);
     if (!latest || !holdsChallenge(player, latest)) return;
     const casket = latest.state.completed + 1 >= latest.state.length;
@@ -592,6 +729,14 @@ function searchLocMatches(event, step, states) {
   return !!name && step.locIds.some(id => core.CacheDefinitions.getObject(id)?.name === name);
 }
 
+/** The NPC whose head and transcript a loc that asks a question speaks with. */
+function locSpeaker(player, step) {
+  const { npc, after } = LOC_SPEAKERS[step.key];
+  const quest = { player, key: after?.quest, complete: null };
+  if (after) api.emitCustomEvent("quest:is-complete", quest);
+  return core.CacheDefinitions.getNpcId(quest.complete === true ? after.npc : npc);
+}
+
 function search(event) {
   if (event.handled) return;
   const { player, objectId } = event;
@@ -601,6 +746,13 @@ function search(event) {
   const trail = here.find(entry => searchLocMatches(event, entry.step, states));
   if (!trail) return;
   const inventory = player.getInventory();
+  if (trail.step.challenge?.itemId != null) {
+    // The spirit tree's Travel and Last-destination are not talk.
+    if (String(event.option).toLowerCase() !== "talk-to") return;
+    event.handled = true;
+    question(player, null, locSpeaker(player, trail.step), trail);
+    return;
+  }
   event.handled = true;
   // The exact locked-note wording is not in the cache; its helper supplies the key's source.
   if (trail.step.target === "key" && !inventory.getItems().some(item => item && item.getId() === trail.step.keyItem)) {
@@ -646,7 +798,7 @@ function dig(event) {
   playDig(core, player);
   // Wiki coordinates guide: the dig summons the step's wizard, who must be beaten before digging again.
   if (trail.step.encounter && trail.state.defeated !== true) {
-    if (!liveEncounter(player, trail)) summon(player, trail);
+    if (!encounterOn(player, trail)) summon(player, trail);
     return;
   }
   advance(player, trail, Math.random, { clue: trail.tier.digClueMessage });
@@ -657,6 +809,16 @@ const alive = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered
 function liveEncounter(player, trail) {
   const active = encounters.get(player);
   return active && active.token === trail.state.token && active.npcs.some(alive) ? active : null;
+}
+
+// Out of hitpoints but still in the world: the kill counts once its death ends (encounterDied).
+const dying = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered()) && npc.getHitpoints() <= 0;
+
+/** A fight a new dig or emote leaves alone: one of it dying, or alive, and for a Brassican Mage still after the player (ours). */
+function encounterOn(player, trail) {
+  const active = encounters.get(player);
+  if (!active || active.token !== trail.state.token) return null;
+  return active.npcs.some(npc => dying(npc) || alive(npc) && (!active.mage || Mage.fights(npc, player))) ? active : null;
 }
 
 function freeTiles(player) {
@@ -676,27 +838,35 @@ function freeTile(player) {
  */
 function summon(player, trail) {
   dismissEncounter(player);
-  const spots = freeTiles(player);
+  // A Brassican Mage appears further off, without the wizards' puff and arrow, and leaves by itself (Mage.TreasureTrails.js).
+  const mage = trail.step.encounter.npcIds.every(Mage.isMage);
+  const away = mage ? Mage.spawnTile(player, api.getRegionManager()) : null;
+  const spots = away ? [away] : freeTiles(player);
   if (!spots.length) return null;
   const npcs = trail.step.encounter.npcIds.map((id, index) => {
     const spot = spots[index % spots.length];
     const npc = api.spawnNpc({ id, x: spot.getX(), y: spot.getY(), z: spot.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
     // Wiki and recordings: each calls out its line as it appears.
     if (npc) {
-      Wizards.shout(npc, id);
-      Wizards.closeIn(npc, id);
-      appear(player, spot, trail.step.family !== "emote");
+      if (mage) Mage.shout(npc);
+      else {
+        Wizards.shout(npc, id);
+        Wizards.closeIn(npc, id);
+        appear(player, spot, trail.step.family !== "emote");
+      }
     }
     return npc;
   }).filter(Boolean);
   if (!npcs.length) return null;
-  const hinted = trail.step.family !== "emote";
+  const hinted = trail.step.family !== "emote" && !mage;
   sendClueHelperNpc(player, npcs[0]);
   if (hinted) {
     sendVarbit(player, HINT_ARROW_VARBIT, HINT_ARROW_NPC);
     player.getPacketSender().clearHintArrow().sendEntityHint(npcs[0]);
   }
-  encounters.set(player, { npcs, token: trail.state.token, hinted });
+  const active = { npcs, token: trail.state.token, hinted, mage };
+  encounters.set(player, active);
+  if (mage) Mage.follow(npcs[0], player, () => encounters.get(player) === active && npcs.some(alive), () => dismissEncounter(player));
   for (const npc of npcs) {
     encounterOwners.set(npc, player);
     npc.getCombat?.().attack(player);
@@ -723,6 +893,8 @@ function sendVarbit(player, name, value) {
 
 /** The fight is over: the arrow varbit and the clue-helper NPC varp go back as on the death tick. */
 function resetEncounterVars(player, active, clearNpc = true) {
+  // A dead or departed Brassican Mage stays in the varp until the next trail NPC (rsprox 1034 ticks 3744-3764, 3931 ticks 3947-4092).
+  if (active.mage) return;
   if (active.hinted) sendVarbit(player, HINT_ARROW_VARBIT, 0);
   if (clearNpc) sendVarp(player, CLUEHELPER_NPC_VARP, -1);
 }
@@ -773,7 +945,7 @@ function wearing(player, requirement) {
 
 function emoteReady(player, step) {
   return step.family === "emote" && distance(location(player), step.location) <= EMOTE_RADIUS &&
-    (step.equipment.every(requirement => wearing(player, requirement)) || (step.equipment.length > 0 && requirementWaived(player, "emote")));
+    (Catalogue.outfitsOf(step).some(outfit => outfit.every(requirement => wearing(player, requirement))) || (step.equipment.length > 0 && requirementWaived(player, "emote")));
 }
 
 function emote({ player, slot }) {
@@ -787,8 +959,9 @@ function emote({ player, slot }) {
   const trail = startedTrails(player).find(entry => entry.step.family === "emote" && entry.step.emotes[0] === slot && emoteReady(player, entry.step));
   if (!trail) return;
   // Wiki "Double agent": hard steps send the agent first, unless the emote is the trail's first step.
-  if (trail.step.encounter && trail.state.defeated !== true && trail.state.completed > 0) {
-    if (!liveEncounter(player, trail)) { dismissUri(player); summon(player, trail); }
+  // Master sends it on the first step too (Tiers.TreasureTrails.js).
+  if (trail.step.encounter && trail.state.defeated !== true && (trail.state.completed > 0 || trail.tier.agentOnFirstStep === true)) {
+    if (!encounterOn(player, trail)) { dismissUri(player); summon(player, trail); }
     return;
   }
   spawnUri(player, trail);
@@ -895,6 +1068,7 @@ module.exports = function attachTreasureTrails(pluginApi) {
   Dialogue.attach(api);
   for (const tier of TIERS) api.onItemAction(`Clue scroll (${tier.name})`, readActions());
   for (const tier of TIERS) api.onItemAction(`Challenge scroll (${tier.name})`, { Read: read, "Check steps": checkSteps, "Check completion": checkCompletion });
+  api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { startedTrails(player); });
   api.onCustomEvent("npc-drops:add", keyDrop);
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);
@@ -911,5 +1085,5 @@ module.exports = function attachTreasureTrails(pluginApi) {
 };
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
-  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });
+  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
+  songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

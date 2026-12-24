@@ -65,7 +65,7 @@ function fixture(alpha = true, capacity = 8) {
         },
     };
     const actors: any = Object.create(WebGPUActors.prototype);
-    Object.assign(actors, { stats: { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0 }, npcBounds: new Map(), renderer: { osrsClient: client }, dynamicNpcLoader: loader,
+    Object.assign(actors, { stats: { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0 }, npcPoseMetrics: new Map(), renderer: { osrsClient: client }, dynamicNpcLoader: loader,
         geometry: cache,
         writer: new ActorDataWriter(), pipelines: new Map([["npc", [{}, {}]]]),
         actorEntry: () => 0 });
@@ -82,6 +82,27 @@ function fixture(alpha = true, capacity = 8) {
         setSequence: (id: number) => { sequence = id; }, setFrame: (id: number) => { frame = id; },
         builds: () => builds, uploads: () => uploads };
 }
+
+test("both renderers read NPC snow visibility from the fade byte beside the footprint", () => {
+    const f = fixture();
+    const { WebGLOsrsRenderer } = require("../render/WebGLOsrsRenderer");
+    const contact = { bottom: 0, height: 100, width: 20, length: 20 };
+    for (const fade of [0, 254, 255]) {
+        f.client.npcEcs.getTransparency = () => fade;
+        const state = f.pack();
+        const row = state.npcByEcsId.get(5);
+        const data = f.actors.writer.data;
+        assert.equal(data[row * 8 + 6], (25 << 8) | fade);
+        const visible = fade < 255;
+        for (const entry of [...state.opaque, ...state.alpha]) {
+            assert.equal(entry.npcEcsId, visible ? 5 : undefined);
+        }
+        const npcs = new Map();
+        WebGLOsrsRenderer.prototype.submitSnowNpc.call(
+            { actorRenderData: data, frameSnowActors: { npcs }, getNpcModelYOffset: () => 0 }, 5, row, contact);
+        assert.equal(npcs.has(5), visible);
+    }
+});
 
 test("changing model processing cancels a pending worker pose and draws synchronously in the same frame", async () => {
     const f = fixture();
@@ -319,38 +340,4 @@ test("actor updates keep simulation ahead of packing and preserve an unknown sha
     assert.deepEqual(order, ["projectiles", "gfx", "animations", "tiles", "bindings"]);
     actors.update(2, null);
     assert.equal(actors.shadow, null, "a renderer without shadows may use camera-only culling");
-});
-
-test("HD prepares the current actor shadow frustum once and preserves cached world shadow refreshes", () => {
-    const { createHdWebGPUExtension } = require("../game/plugins/hd/webgpu/HdWebGPU");
-    const device = { limits: { maxTextureDimension2D: 8192 },
-        createTexture: () => ({ createView: () => ({}) }), createBuffer: () => ({}),
-        createSampler: () => ({}), queue: { writeTexture() {} } };
-    const extension = createHdWebGPUExtension(() => true, () => ({
-        shadowMode: "DETAILED", shadowResolution: 2048, textureResolution: "RES_128", anisotropicFilteringLevel: 0,
-    }), { device, textureIdIndexMap: new Map() });
-    extension.updateShadowBindings();
-    let updates = 0, worlds = 0, actors = 0, copies = 0;
-    extension.update = () => {
-        updates++;
-        extension.shadowFrustum.setPlanes(mat4.ortho(mat4.create(), updates * 10, updates * 10 + 5, -5, 5, -5, 5));
-        return updates !== 2;
-    };
-    const renderer = { drawWorldDepth: (_pass: unknown, shadow: Frustum) => {
-        worlds++; assert.equal(shadow, extension.shadowFrustum);
-    }, drawActorDepth: () => actors++ };
-    const encoder = { beginRenderPass: () => ({ end() {} }), copyTextureToTexture: () => copies++ };
-    const current = extension.prepareActorVisibility(renderer);
-    assert.equal(current, extension.shadowFrustum);
-    assert.equal(current.intersectsBox([[11, 0, 0], [12, 1, 1]]), true);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 1, "drawing must reuse the visibility preparation's matrix");
-    extension.prepareActorVisibility(renderer);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 2);
-    assert.equal(worlds, 1, "the cached world shadow does not refresh on steady frames");
-    assert.equal(actors, 2); assert.equal(copies, 2);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 3, "direct extension callers still prepare their own frame");
-    assert.equal(worlds, 2); assert.equal(actors, 3);
 });

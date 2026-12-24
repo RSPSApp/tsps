@@ -1,163 +1,259 @@
 // Run after `yarn build`: node --test tests/set-skill-level.test.cjs
+//
+// SetSkillLevel and SkillGuide on the Skills tab (interface 320), through the real PluginManager
+// hooks, a real Player and the IF_BUTTON handler (InterfaceActionClickOpcode). On PvP worlds
+// (presets enabled) a stat the player may set keeps the level prompt on its left click (op 2,
+// as since #418), and its ops are relabelled so the hover text matches: "Set <skill> level" first,
+// then View guide as op 3. Elsewhere the stat keeps the cache's ops and View guide is the left
+// click. The client's hover text and left click are a component's first non-blank op (#779 item 9).
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
-
-const { Server } = require("../dist/Server");
-Server.installProductionPathResolver();
-
-const { Skill } = require("../dist/game/model/Skill");
+const path = require("node:path");
+const { test, before } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/pvp-mode-on.cjs");
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { PlayerRights } = require("../dist/game/model/rights/PlayerRights");
+const { InterfaceActionClickOpcode } = require("../dist/net/packet/impl/InterfaceActionClickOpcode");
+const { MOBILE_CLIENT_ATTRIBUTE } = require("../dist/net/protocol/ClientProtocol");
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
+const SkillGuide = require("../plugins/interface/SkillGuide.plugin");
 
-Presets.register({
-  persistAttribute() {},
-  registerCustomInterface() {},
-  onCanBankItem() {},
-  onInterfaceActionButton() {},
+const STATS = 320;
+const GUIDE_GROUPS = new Set([860, 214]);
+/** The cache's stat events (ops 1 and 2) with op 3's, the moved View guide. */
+const STAT_EVENTS = 0b1110;
+const WELCOME_PLAY_BUTTON = (378 << 16) | 72;
+const COMBAT_STATS = [1, 2, 3, 4, 5, 6, 9];
+
+let core;
+let next = 4100;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PluginManager.getCoreApi();
 });
 
-// SkillGuide offers each Skills tab click as skills:stat-clicked before opening the guide.
-let claimHandler;
-require("../plugins/interface/SetSkillLevel.plugin").register({
-  onCustomEvent(name, handler) {
-    if (name === "skills:stat-clicked") claimHandler = handler;
-  },
-});
+const stat = (childId) => (STATS << 16) | childId;
 
-function player({ rights = 0, gear = [] } = {}) {
-  let enteredAmount = null;
-  const state = { prompts: [], messages: [], levels: [] };
-  return {
-    ...state,
-    getRights: () => ({ getId: () => rights }),
-    sendMessage: (message) => state.messages.push(message),
-    getPacketSender: () => ({
-      sendInterfaceRemoval() {},
-      sendEnterAmountPrompt: (title) => state.prompts.push(title),
-    }),
-    setEnteredAmountAction: (action) => { enteredAmount = action; },
-    getEnteredAmountAction: () => enteredAmount,
-    getEquipment: () => ({ getItems: () => gear }),
-    getCombat: () => ({ getTarget: () => null, getAttacker: () => null }),
-    getLocation: () => undefined,
-    busy: () => false,
-    getSkillManager: () => ({ setLevel: (skill, level) => state.levels.push([skill, level]) }),
+/** A real player at Lumbridge, recording the Skills tab ops, prompts and mounts sent to it. */
+function actor(t, { rights = PlayerRights.NONE, mobile = false } = {}) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
   };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(next++);
+  player.setUsername("setlevel" + player.getIndex());
+  player.setRegistered(true);
+  player.setLocation(new core.Location(3222, 3218, 0));
+  player.needsPlacement = false;
+  player.setRights(rights);
+  if (mobile) player.setAttribute(MOBILE_CLIENT_ATTRIBUTE, true);
+  const out = player.getPacketSender();
+  const sent = { ops: new Map(), flags: new Map(), prompts: [], guides: [], messages: [] };
+  const actions = out.sendInterfaceActions.bind(out);
+  t.mock.method(out, "sendInterfaceActions", (uid, ops, ...rest) => {
+    if (uid >>> 16 === STATS) sent.ops.set(uid, [...ops]);
+    return actions(uid, ops, ...rest);
+  });
+  const flags = out.sendInterfaceFlags.bind(out);
+  t.mock.method(out, "sendInterfaceFlags", (uid, value) => {
+    if (uid >>> 16 === STATS) sent.flags.set(uid, value);
+    return flags(uid, value);
+  });
+  const prompt = out.sendEnterAmountPrompt.bind(out);
+  t.mock.method(out, "sendEnterAmountPrompt", (title, ...rest) => {
+    sent.prompts.push(title);
+    return prompt(title, ...rest);
+  });
+  const mount = out.sendSubInterface.bind(out);
+  t.mock.method(out, "sendSubInterface", (target, group, ...rest) => {
+    if (GUIDE_GROUPS.has(group)) sent.guides.push(group);
+    return mount(target, group, ...rest);
+  });
+  t.mock.method(out, "sendMessage", (message) => {
+    sent.messages.push(message);
+    return out;
+  });
+  t.after(() => player.setRegistered(false));
+  return { player, sent };
 }
 
-function click(player, childId) {
-  const offer = { player, childId, handled: false };
-  claimHandler(offer);
-  return offer;
+/** What the client shows for a stat: the ops the server sent, or else the ones script 393 draws. */
+function opsOf(account, childId) {
+  return account.sent.ops.get(stat(childId)) ?? SkillGuide.statOps(core, account.player, childId);
 }
 
-const nonCombatSkills = [
-  [7, Skill.RUNECRAFTING], [8, Skill.CONSTRUCTION], [10, Skill.AGILITY],
-  [11, Skill.HERBLORE], [12, Skill.THIEVING], [13, Skill.CRAFTING],
-  [14, Skill.FLETCHING], [15, Skill.SLAYER], [16, Skill.HUNTER],
-  [17, Skill.MINING], [18, Skill.SMITHING], [19, Skill.FISHING],
-  [20, Skill.COOKING], [21, Skill.FIREMAKING], [22, Skill.WOODCUTTING],
-  [23, Skill.FARMING],
-];
+/** The hover text and the left click: the first op with a label, and its number. */
+function leftClick(account, childId) {
+  const ops = opsOf(account, childId);
+  const index = ops.findIndex((label) => label);
+  return { op: index + 1, label: ops[index].replace(/<\/?col[^>]*>/g, "") };
+}
 
-test("a regular player on a preset world gets the level prompt for a combat skill", () => {
-  assert.equal(Presets.isEnabled(), true);
-  const regular = player();
-  const event = click(regular, 1);
+/** The op labelled `label` (colour tags dropped), as the right-click menu offers it. */
+function opNamed(account, childId, label) {
+  const index = opsOf(account, childId).findIndex((op) => op.replace(/<\/?col[^>]*>/g, "") === label);
+  assert.notEqual(index, -1, `no "${label}" on stat ${childId}`);
+  return index + 1;
+}
 
-  assert.equal(event.handled, true);
-  assert.deepEqual(regular.prompts, ["Set Attack Level (1-99)"]);
-  assert.deepEqual(regular.messages, []);
+/** The IF_BUTTON packet for `op` on a component, as the client sends it. */
+function press(account, childId, op, groupId = STATS) {
+  return InterfaceActionClickOpcode.handle(account.player, (groupId << 16) | childId, op, { groupId, childId, opId: op });
+}
 
-  regular.getEnteredAmountAction().execute(99);
-  assert.deepEqual(regular.levels, [[Skill.ATTACK, 99]]);
+/** Lets the login and play-button hooks' queued sends run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+async function login(account) {
+  PluginManager.emitPlayerLogin({ player: account.player, username: account.player.getUsername(), isNewAccount: false });
+  await settle();
+}
+
+test("PvP world, regular player: Attack's hover says Set level, the left click prompts, View guide opens the guide", async (t) => {
+  assert.equal(Presets.isEnabled(), true, "the Presets plugin is registered");
+  const regular = actor(t);
+  await login(regular);
+
+  assert.deepEqual(leftClick(regular, 1), { op: 2, label: "Set Attack level" });
+  assert.deepEqual(opsOf(regular, 1), ["", "Set <col=ff981f>Attack</col> level", "View <col=ff981f>Attack</col> guide"]);
+  assert.equal(regular.sent.flags.get(stat(1)), STAT_EVENTS);
+
+  assert.equal(press(regular, 1, leftClick(regular, 1).op), true);
+  assert.deepEqual(regular.sent.prompts, ["Set Attack Level (1-99)"]);
+  assert.deepEqual(regular.sent.guides, []);
+  regular.player.getEnteredAmountAction().execute(40);
+  assert.equal(regular.player.getSkillManager().getMaxLevel(core.Skill.ATTACK), 40);
+
+  assert.equal(press(regular, 1, opNamed(regular, 1, "View Attack guide")), true);
+  assert.equal(regular.sent.guides.length, 1, "View guide opens the guide");
+  assert.deepEqual(regular.sent.prompts, ["Set Attack Level (1-99)"], "and no second prompt");
 });
 
-test("hitpoints uses the 10-99 range", () => {
-  const regular = player();
-  click(regular, 9);
-  assert.deepEqual(regular.prompts, ["Set Hitpoints Level (10-99)"]);
+test("PvP world, regular player: only the combat stats are relabelled; Cooking's left click is still View guide", async (t) => {
+  const regular = actor(t);
+  await login(regular);
 
-  regular.getEnteredAmountAction().execute(5);
-  assert.deepEqual(regular.levels, []);
-  assert.deepEqual(regular.messages, ["Invalid level. Please enter a level from 10 to 99."]);
+  assert.deepEqual([...regular.sent.ops.keys()].sort((a, b) => a - b), COMBAT_STATS.map(stat));
+  assert.deepEqual(leftClick(regular, 9), { op: 2, label: "Set Hitpoints level" });
+  assert.deepEqual(leftClick(regular, 20), { op: 2, label: "View Cooking guide" });
+  assert.equal(press(regular, 20, 2), true);
+  assert.equal(regular.sent.guides.length, 1);
+  assert.deepEqual(regular.sent.prompts, []);
 });
 
-test("only developers can set non-combat skills, and only with presets on", (t) => {
-  for (const enabled of [true, false]) {
-    t.mock.method(Presets, "isEnabled", () => enabled);
-    for (const rights of [0, 1, 2, 3, 4]) {
-      for (const [childId, skill] of nonCombatSkills) {
-        const account = player({ rights });
-        const claimed = enabled && rights === 4;
-        assert.equal(click(account, childId).handled, claimed);
-        if (claimed) {
-          assert.deepEqual(account.prompts, [`Set ${skill.getName()} Level (1-99)`]);
-          account.getEnteredAmountAction().execute(99);
-          assert.deepEqual(account.levels, [[skill, 99]]);
-        } else {
-          assert.deepEqual(account.prompts, []);
-          assert.equal(account.getEnteredAmountAction(), null);
-          assert.deepEqual(account.levels, []);
-        }
-      }
-    }
-    t.mock.restoreAll();
-  }
+test("PvP world, developer: every stat's hover says Set level, named as the cache names it", async (t) => {
+  const developer = actor(t, { rights: PlayerRights.DEVELOPER });
+  await login(developer);
+
+  assert.equal(developer.sent.ops.size, 24);
+  assert.deepEqual(leftClick(developer, 20), { op: 2, label: "Set Cooking level" });
+  assert.deepEqual(leftClick(developer, 7), { op: 2, label: "Set Runecraft level" });
+  assert.deepEqual(leftClick(developer, 24), { op: 2, label: "Set Sailing level" });
+  assert.equal(developer.sent.flags.get(stat(20)), STAT_EVENTS);
+
+  assert.equal(press(developer, 20, 2), true);
+  assert.deepEqual(developer.sent.prompts, ["Set Cooking Level (1-99)"]);
+  assert.equal(press(developer, 20, opNamed(developer, 20, "View Cooking guide")), true);
+  assert.equal(developer.sent.guides.length, 1);
 });
 
-test("a pending skilling prompt cannot outlive developer permission", () => {
-  const developer = player({ rights: 4 });
-  click(developer, 8);
-  developer.getRights = () => ({ getId: () => 3 });
-  developer.getEnteredAmountAction().execute(99);
-  assert.deepEqual(developer.levels, []);
-  assert.deepEqual(developer.messages, ["Only Developers can set non-combat skill levels."]);
-});
-
-test("developer skilling levels stay within 1-99 and ignore non-skill buttons", () => {
-  const developer = player({ rights: 4 });
-  click(developer, 8);
-  for (const level of [0, -1, 100, 1.5, NaN, Infinity]) {
-    developer.getEnteredAmountAction().execute(level);
-  }
-  assert.deepEqual(developer.levels, []);
-  developer.getEnteredAmountAction().execute(1);
-  assert.deepEqual(developer.levels, [[Skill.CONSTRUCTION, 1]]);
-  for (const childId of [0, 25, -1]) {
-    assert.equal(click(developer, childId).handled, false);
-  }
-  // Component 24 is Sailing, the skills tab's 24th skill.
-  assert.equal(click(developer, 24).handled, true);
-  developer.getEnteredAmountAction().execute(50);
-  assert.deepEqual(developer.levels.at(-1), [Skill.SAILING, 50]);
-  const claimed = { player: developer, childId: 8, handled: true };
-  claimHandler(claimed);
-  assert.deepEqual(developer.prompts.slice(-1), ["Set Sailing Level (1-99)"], "an offer already claimed is left alone");
-});
-
-test("with presets off the click is left to the skill guide, and an open prompt rechecks presets", (t) => {
-  const regular = player();
-  click(regular, 1);
+test("normal world: nothing is relabelled, the hover and left click are View guide, and it opens the guide", async (t) => {
   t.mock.method(Presets, "isEnabled", () => false);
-  regular.getEnteredAmountAction().execute(99);
-  assert.deepEqual(regular.levels, []);
-  assert.deepEqual(regular.messages, ["Setting skill levels requires enabled presets."]);
-  for (const rights of [0, 4]) {
-    const account = player({ rights });
-    assert.equal(click(account, 1).handled, false);
-    assert.deepEqual(account.prompts, []);
-    assert.deepEqual(account.messages, []);
+  for (const rights of [PlayerRights.NONE, PlayerRights.DEVELOPER]) {
+    const account = actor(t, { rights });
+    await login(account);
+    press(account, 60, 1, 161);
+    assert.equal(account.sent.ops.size, 0);
+    assert.equal(account.sent.flags.size, 0);
+    for (const childId of [1, 20]) {
+      const { op, label } = leftClick(account, childId);
+      assert.equal(op, 2);
+      assert.match(label, /^View (Attack|Cooking) guide$/);
+      assert.equal(press(account, childId, op), true);
+    }
+    assert.equal(account.sent.guides.length, 2);
+    assert.deepEqual(account.sent.prompts, []);
+    assert.deepEqual(account.sent.messages, []);
   }
 });
 
-test("gear blocks a regular player but not a developer", () => {
-  const geared = player({ gear: [{ getId: () => 4151 }] });
-  click(geared, 1);
-  assert.deepEqual(geared.prompts, []);
-  assert.deepEqual(geared.messages, ["You must remove all of your gear to set stats."]);
+test("op 1 keeps the cache's Toggle XP where script 393 shows it (mobile), above Set level", async (t) => {
+  const mobile = actor(t, { mobile: true });
+  await login(mobile);
+  assert.deepEqual(opsOf(mobile, 2), [
+    "Toggle <col=ff981f>Strength</col> XP",
+    "Set <col=ff981f>Strength</col> level",
+    "View <col=ff981f>Strength</col> guide",
+  ]);
+});
 
-  const developer = player({ rights: 4, gear: [{ getId: () => 4151 }] });
-  const event = click(developer, 1);
-  assert.equal(event.handled, true);
-  assert.deepEqual(developer.prompts, ["Set Attack Level (1-99)"]);
+test("the labels are sent after the login's gameframe, the Welcome Screen, a remounted Skills tab and a Skills tab click", async (t) => {
+  const early = actor(t);
+  PluginManager.emitPlayerLogin({ player: early.player, username: early.player.getUsername(), isNewAccount: false });
+  assert.equal(early.sent.ops.size, 0, "not before the login's gameframe");
+  await settle();
+  assert.equal(early.sent.ops.size, COMBAT_STATS.length);
+
+  const played = actor(t);
+  press(played, WELCOME_PLAY_BUTTON & 0xffff, 1, WELCOME_PLAY_BUTTON >>> 16);
+  await settle();
+  assert.equal(played.sent.ops.size, COMBAT_STATS.length);
+
+  const remounted = actor(t);
+  PluginManager.emitCustomEvent("gameframe:tab-mounted", { player: remounted.player, group: 216 });
+  await settle();
+  assert.equal(remounted.sent.ops.size, 0, "another tab's remount leaves the stats alone");
+  PluginManager.emitCustomEvent("gameframe:tab-mounted", { player: remounted.player, group: STATS });
+  await settle();
+  assert.equal(remounted.sent.ops.size, COMBAT_STATS.length);
+
+  // The Skills tab button on each gameframe: script 393 may have run again since.
+  for (const [groupId, childId] of [[161, 60], [548, 65], [164, 53]]) {
+    const opened = actor(t);
+    press(opened, childId, 1, groupId);
+    assert.equal(opened.sent.ops.size, COMBAT_STATS.length, `${groupId}:${childId}`);
+  }
+});
+
+test("hitpoints uses the 10-99 range", (t) => {
+  const regular = actor(t);
+  press(regular, 9, 2);
+  assert.deepEqual(regular.sent.prompts, ["Set Hitpoints Level (10-99)"]);
+  regular.player.getEnteredAmountAction().execute(5);
+  assert.deepEqual(regular.sent.messages, ["Invalid level. Please enter a level from 10 to 99."]);
+});
+
+test("gear blocks a regular player's Set level but not a developer's", (t) => {
+  const geared = actor(t);
+  geared.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(4151, 1));
+  assert.equal(press(geared, 1, 2), true);
+  assert.deepEqual(geared.sent.prompts, []);
+  assert.deepEqual(geared.sent.messages, ["You must remove all of your gear to set stats."]);
+  assert.deepEqual(geared.sent.guides, []);
+
+  const developer = actor(t, { rights: PlayerRights.DEVELOPER });
+  developer.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(4151, 1));
+  press(developer, 1, 2);
+  assert.deepEqual(developer.sent.prompts, ["Set Attack Level (1-99)"]);
+});
+
+test("a pending skilling prompt cannot outlive developer permission, and an open prompt rechecks presets", (t) => {
+  const developer = actor(t, { rights: PlayerRights.DEVELOPER });
+  press(developer, 8, 2);
+  developer.player.setRights(PlayerRights.ADMINISTRATOR);
+  developer.player.getEnteredAmountAction().execute(99);
+  assert.equal(developer.player.getSkillManager().getMaxLevel(core.Skill.CONSTRUCTION) < 99, true);
+  assert.deepEqual(developer.sent.messages, ["Only Developers can set non-combat skill levels."]);
+
+  const regular = actor(t);
+  press(regular, 1, 2);
+  t.mock.method(Presets, "isEnabled", () => false);
+  regular.player.getEnteredAmountAction().execute(99);
+  assert.deepEqual(regular.sent.messages, ["Setting skill levels requires enabled presets."]);
 });

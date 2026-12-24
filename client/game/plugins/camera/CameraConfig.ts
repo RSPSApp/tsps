@@ -45,6 +45,12 @@ export const CameraConfig = ConfigGroup(
             range: { min: OUTER_LIMIT_MIN, max: OUTER_LIMIT_MAX },
             default: 0,
         }),
+        relaxCameraPitch: ConfigItem({
+            name: "Expand pitch limit",
+            description: "Tilt the camera down to the horizon or up to a directly overhead view.",
+            position: 3,
+            default: false,
+        }),
         controlFunction: ConfigItem<ControlFunctionValue>({
             name: "Control function",
             description: "Configures the zoom function when control is pressed.",

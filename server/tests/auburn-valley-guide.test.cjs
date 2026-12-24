@@ -65,6 +65,7 @@ function spoken(player) {
 function talk(player, npcId, location) {
   player.getDialogueManager().reset();
   const npc = core.NPC.create(npcId, location);
+  npc.setRegistered(true);
   const clickType = npc.getDefinition().getActions().indexOf("Talk-to") + 1;
   assert.ok(clickType > 0, `${npc.getDefinition().getName()} has Talk-to`);
   PluginManager.emitNpcInteraction({ player, npc, npcId, definition: npc.getDefinition(), clickType, handled: false });
@@ -90,6 +91,7 @@ for (const [name, end] of Object.entries(ENDS)) {
 
   test(`Talk-to and "Yes." at the ${name} end does too`, (t) => {
     const player = actor(t);
+    player.setLocation(new core.Location(...end.stand, 0));
     talk(player, 14529, new core.Location(...end.stand, 0));
     assert.ok(pending(player), "Follow the guide?");
     answer(player, 1);
@@ -97,3 +99,8 @@ for (const [name, end] of Object.entries(ENDS)) {
     assert.deepEqual(at(player), end.to);
   });
 }
+
+test("one guide stands at each end (rsprox 237/01098, 01105, 01108, 01140)", () => {
+  const spawns = require("../data/definitions/npc-spawns.json").filter((spawn) => spawn.id === 14529);
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[1360, 3309], [1487, 3231]]);
+});

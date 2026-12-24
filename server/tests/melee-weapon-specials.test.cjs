@@ -29,6 +29,7 @@ function load(file, overrides) {
     core: overrides ? { ...core, ...overrides } : core,
     registerCombatSpecial: CombatSpecial.register,
     emitCustomEvent,
+    onCustomEvent: (name, listener) => listeners.set(name, [...(listeners.get(name) ?? []), listener]),
     onCombatHitDamage: (handler) => hitDamageHooks.push(handler),
   });
 }
@@ -342,6 +343,8 @@ test("the infernal axe burns a third of its logs for half Firemaking XP and spen
     core: { ...core, ItemIdentifiers },
     emitCustomEvent: (_name, request) => { request.xp = 100; },
     onItemAction: (name, handlers) => actions.set(name, handlers),
+    onItemOnItem() {},
+    persistAttribute() {},
   });
   const axe = {
     id: ItemIdentifiers.INFERNAL_AXE,
@@ -361,6 +364,9 @@ test("the infernal axe burns a third of its logs for half Firemaking XP and spen
     performGraphic: (graphic) => graphics.push([graphic.id, graphic.height]),
     getPacketSender: () => ({ sendSoundEffect: (id) => sounds.push(id) }),
     sendMessage: (text) => messages.push(text),
+    attributes: new Map(),
+    getAttribute(key) { return this.attributes.get(key); },
+    setAttribute(key, value) { this.attributes.set(key, value); },
   };
   const random = Math.random;
   try {
@@ -565,6 +571,29 @@ test("Blood Sacrifice heals 15% of the target's max Hitpoints, capped at 25 on N
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
   };
   assert.deepEqual(run(player).healed, [14], "floor(99 * 0.15)");
+});
+
+test("Blood Sacrifice no longer affects a player who teleported or left an instance, even beside the attacker (Wiki)", () => {
+  const ags = special("ancient_godsword").getCombatMethod();
+  const run = (moves) => {
+    tasks.length = 0;
+    const said = [], healed = [], pending = [];
+    const attacker = {
+      isPlayer: () => true, isRegistered: () => true, getHitpoints: () => 99, calculateDistance: () => 1, heal: (amount) => healed.push(amount),
+    };
+    const target = {
+      isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; }, getSkillManager: () => ({ getMaxLevel: () => 99 }),
+      isRegistered: () => true, getHitpoints: () => 99, performGraphic() {},
+      sendMessage: (line) => said.push(line),
+      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
+    };
+    ags.handleAfterHitEffects(hit(target, 30, true, attacker));
+    if (moves) emitCustomEvent("teleport:landed", { player: target });
+    tasks[0].execute();
+    return { last: said.at(-1), healed: healed.length, damage: pending.length };
+  };
+  assert.deepEqual(run(true), { last: "You have escaped the blood sacrifice.", healed: 0, damage: 0 });
+  assert.deepEqual(run(false), { last: "You have been sacrificed.", healed: 1, damage: 1 });
 });
 
 test("Blood Sacrifice heals only the damage it does to a target with fewer than 25 Hitpoints left (Wiki)", () => {

@@ -15,11 +15,11 @@ Ticks count from the player's arrival at the patch.
 
 | Action | Tick 0 | Later | Lines |
 | --- | --- | --- | --- |
-| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed | none; no rake: "You need a rake to weed a farming patch." |
+| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed for 4 XP; with a full inventory the weed is lost and raking goes on (recorded 2026-12-17, two allotments) | none, full inventory included; no rake: "You need a rake to weed a farming patch." |
 | Plant a seed | `farming_seed_dibbing` (2291), bare-handed `farming_seed_dibbing_nodib` (10721), sound 2432, seeds removed | +3: patch, XP, line | spam "You plant a tarromin seed in the herb patch.", "You plant 3 potato seeds in the allotment.", "You plant a Bittercap mushroom spore in the bittercap mushroom patch." |
-| Plant a sapling | `human_dig` (830), sound 1470 | +1: sapling for an empty pot, patch, XP, line | spam "You plant the yew sapling in the tree patch.", "the magic tree sapling", "the palm tree sapling in the fruit tree patch.", hardwood: "You plant the plantpot in the hardwood tree patch.", "You plant the Spirit Tree sapling." |
+| Plant a sapling | `human_dig` (830), sound 1470 | +1: sapling for an empty pot (`plantpot_empty`, 5350; rsprox local 1001562, rev 241), patch, XP, line | spam "You plant the yew sapling in the tree patch.", "the magic tree sapling", "the palm tree sapling in the fruit tree patch.", hardwood: "You plant the plantpot in the hardwood tree patch.", "You plant the Spirit Tree sapling." |
 | Compost | `farming_pour_water` (2283), sound 2427 | +2: bucket emptied, patch, XP, line | game "You treat the tree patch with ultracompost." (the patch's name, the compost's name) |
-| Fill a plant pot | `farming_trowel_shortdig` (11121) | +2: filled pot | "You can only fill a plantpot from an empty farming patch.", "This patch needs weeding first." |
+| Fill a plant pot (the Empty plant pot, 5350: Wiki) | `farming_trowel_shortdig` (11121) | +2: filled pot | "You can only fill a plantpot from an empty farming patch.", "This patch needs weeding first." |
 | Inspect | | | game "This is a fruit tree patch. The soil has been treated with ultracompost. The patch has Palm tree growing in it and is at state 3/6." Empty: "The patch is empty and weeded." / "The patch needs weeding." Grown: "The patch (Crystal tree) is fully grown." Protected: a second line, "A nearby gardener is looking after this patch for you." |
 | Check health | | | spam "You examine the tree for signs of disease and find that it is in perfect health." ("the Spirit Tree", "the Calquat Tree", "the potato cactus"), then the Hespori seed roll |
 | Dig up | confirm "Are you sure you want to dig up this patch?" / "Yes, I want to clear it for new crops." / "No, I want to leave it as it is." | `human_dig` + 1470 at 0 and +3, cleared at +5 | spam "You start digging the farming patch..." then "You have successfully cleared this patch for new crops."; stumps: "You start digging up the (fruit) tree stump." / "You dig up the (fruit) tree stump."; a stump that regrows mid-dig ends the dig at +5 with the animation reset and gamemessage "You are too late - the tree has already regrown.", the tree kept (rsprox.net local 1000118 tick 358; fruit trees ours); no spade: "You need a spade to clear a farming patch." |
@@ -92,6 +92,28 @@ Other sources (sink, gold sink, pump and drain, pump and tub) are not captured: 
   https://youtu.be/vC6WvpjA9UM). Ours: a click on the tick between a scoop and its bucket keeps that
   bucket's tick, so clicking every tick is also one bucket per two ticks.
 
+## Charcoal furnaces
+
+`farming/Charcoal.Farming.js`: the two furnaces on Hosidius' beach (locs 14837 and 14838) make juniper charcoal. From the Wiki
+([Charcoal furnace](https://oldschool.runescape.wiki/w/Charcoal_furnace?oldid=15201190)): up to 60 juniper logs, 600 coins for Smoggy
+and a tinderbox to light them, 50 charcoal a log. A burn starts at 1% and gains 1% on each of the player's 10-minute farming ticks,
+the allotments' clock and speed, so 99 ticks, online or not. A world or league that speeds up crops speeds it up too.
+
+- **State:** the persisted attribute `charcoal-furnaces` holds `{ logs }` a filled furnace, plus `percent`, `nextAt` and `period` while it
+  burns, plus `percent` 100 when it is done.
+- **Varbits:** the furnaces draw on 4771 and 4772 (`farming_transmit_a`, `_b`), as many patches do. 0 is empty, 1 filled, 2 to 101 burning
+  and 102 to 127 done (cache multiloc table), so a burn's value is taken to be its percentage plus 2, and 2
+  itself (0%) is never shown. The Hosidius allotments are within 64 tiles, so
+  `syncNearby` looks the furnaces up with the patches and shows the nearest user of each varbit.
+- **Words:** no recording shows a furnace. Check, and a use that cannot work, show the Wiki's examine of the state; Smoggy's fee line is
+  his transcript's; his Astral Contact answer with nothing in the burners is recording 1698's.
+- **Start:** the Wiki page says a burn starts at 1%; a player on its talk page read 0% right after lighting one. This follows the page.
+- **Ours:** the log count or percentage after the examine, one use putting in every log that fits, the fee taken when the furnace is lit
+  and without asking, no animation, sound or XP, and Smoggy's answers to an Astral Contact while
+  something burns or is done (the Check text) or lies unlit (his recorded line).
+
+`node --test tests/charcoal-dynamite.test.cjs`.
+
 ## Bottomless compost bucket (rsprox captures, local recordings 1001537, 1001562, 1001663, 1001664, 1001928)
 
 - **Pour** on a patch: seq 8197 (`farming_pour_water_bottomlessbucket`) and sound 2427 at once; two ticks
@@ -118,7 +140,10 @@ Other sources (sink, gold sink, pump and drain, pump and tub) are not captured: 
 
 ## Gardeners
 
-Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-to opens the gardener's menu
+Pay makes the protection offer below straight away. An option that names a direction, such as "Pay (north)", is about
+that patch only (the [Wiki](https://oldschool.runescape.wiki/w/Dantaera): she "will only look after the north and south
+patch"), matched as in the "which one" question below. A gardener's patches are the ones within reach of the tile where
+they belong, wherever they have wandered. Talk-to opens the gardener's menu
 (`Gardeners.Farming.js`), and Trade opens the Farming Supplies shop.
 
 - **Talk-to** (rsprox captures: Elstan local 1001683 tick 9331 and 1002189 tick 1506, Dantaera, Lyra): "Select an
@@ -138,7 +163,11 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
       sir/madam.
     - **Whose patches:** a Farming Guild gardener whose Pay option names its patch ("Pay (Redwood tree)") looks after
       that patch type only. Any other patch belongs to the nearest gardener who could look after it, so Alan, Nikkie,
-      Taylor, Alexandra and each Fossil Island squirrel keep to their own.
+      Taylor, Alexandra and each Fossil Island squirrel keep to their own. A gardener reaches patches within 10 tiles,
+      except Alan, who looks after the Guild's allotments, cactus and bush only and reaches 15 tiles (the cactus is
+      13 tiles from his spawn, the southern allotment 11; Wiki, Alan (Farming Guild)). His question is "I might -
+      which patch were you thinking of?" with "The Cactus Patch|The Northern Allotment Patch|The Southern Allotment
+      Patch|The Bush Patch" (Transcript:Alan (Farming Guild)).
     - **Wiki answers** (Transcript:Kragen, Transcript:Fayeth): "No, that's too much." and an empty inventory give
       "Well, I'm not wasting my time for free.", after "I'm afraid I don't have any (enough) of those at the
       moment." when the player has none (or not enough). Other states have their own lines:
@@ -151,6 +180,7 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
   - A tree gardener whose tree has grown asks "Would you chop my tree down for me?" (Wiki, Transcript:Fayeth), which
     leads into Pay's felling offer. A gardener that has both a grown tree and a patch to protect asks both, as
     Alexandra's Wiki menu does.
+  - A gardener whose page asks in other words keeps them: Chet's is "Would you look after my coral for me?" (below).
   - The advice is a random tip from the gardener's Wiki transcript, then the menu again.
   - Selling: the gardener says "That depends on whether I have it to sell. What is it that you're looking for?" and
     the Continue opens the Farming Supplies shop (Fayeth 1000149 tick 1863, Garth 03030 tick 4108). Since 25
@@ -163,11 +193,40 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
 - **Protection:** "Pay 25 coconuts?" (Yes./No./Yes, and don't ask again.), then spam "You pay the gardener 25 coconuts to protect the patch." and the gardener's "That'll do nicely, sir. Leave it with me - I'll make sure that patch grows for you." Without the payment the gardener says "I want 25 coconuts for that."
 - **Other answers:** "That patch is already fully grown! I don't know what you want me to do with it!" and, with no sapling in a tree patch, "You don't have a sapling planted in that patch. Plant one and I might agree to look after it for you."
 
+### The Coral Nurseries
+
+Two coral patches (58711 at 3294,8860 and 58710 at 3299,8860, plane 1) under the Great Conch's eastern dock, with Chet, the
+farmer who looks after both, and a diving Tool Leprechaun ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries),
+[Chet](https://oldschool.runescape.wiki/w/Chet)). The steps are in
+[loc-teleports.md](loc-teleports.md#crossings-with-no-recording-of-their-own); the rules here are in
+`server/plugins/quests/troubledtortugans/Nurseries.TroubledTortugans.js`.
+
+- **Before Troubled Tortugans is done** Chet only talks, and a click on either patch (or anything used on it) gets "Leave
+  the coral nurseries alone please.". Finishing the quest opens the patches.
+- **His first talk after the quest** is a one-off greeting, then his menu. It sets varbit 18334
+  (`conch_coral_patches_unlocked`), which turns him (multinpc 15061) from 15062 into 15063, the farmer with Pay (east), Pay
+  (west) and Trade. That the talk sets it is ours: in RSProx 235/3456 it is still 0 for the 184 ticks recorded after the
+  quest is finished.
+- **His menu** is the gardeners' with his own words (Transcript:Chet): "Would you look after my coral for me?", "I suppose.
+  Which nursery were you thinking of?", "The eastern nursery.|The western nursery." and, for one with nothing in it, "You
+  haven't put any frags in that nursery yet. ...". He gives no advice. The rest of the protection talk is the other
+  gardeners' (his transcript has none), and Trade opens the same Farming Supplies.
+- **Walking only:** the player cannot run anywhere down there, whatever they wear.
+- **Where they stand:** Chet's tile and his two tiles of wandering are the Wiki's map. The leprechaun, "just north of the two
+  coral patches", has no map: 3294,8863 is read off the Wiki's picture of the nurseries.
+- **The coral reef** west of the patches has a [Medallion fragment](medallion-of-the-deep.md).
+- **Not done:** what happens to a player who takes the diving gear off down there (no source says).
+
 ## Hespori (recording 3282)
 
 - **Harvest a grown Hespori:** a tick later game "The Hespori doesn't take kindly to your attempt to harvest it.", sound 4059, the player is moved to (1246, 10085) in front of the patch, and the fight starts.
 - **Entangle:** game `<col=ef1020>The Hespori entangles you in some vines!</col>` with spotanim `hespori_vine_impact` (tick 557).
+- **Flowers alive:** the Hespori can still be attacked: each attack is a 0 with no damage XP and "The Hespori is currently immune to your attacks." (268 times over 3282, 910496, 910501 and 910522; "The hespori" in the quest, 1695 and 101). A shot in flight as they wake lands in full (3282 ticks 233 -> 235). Thralls do nothing until they are dead (Wiki: the flowers "keep it invulnerable"). The next set (three in all, at the start and at 66% and 33% health, Wiki) wakes with a hit on the Hespori once every flower of the last one is dead.
 - **Kill:** about 4 ticks after `hespori_death`, game "Your Hespori kill count is: <col=ff0000>N</col>." (varp `total_hespori_kills`, counted through Combat Achievements), then "Fight duration: <col=ff0000>m:ss</col> (new personal best)" or "Fight duration: <col=ff0000>m:ss</col>. Personal best: m:ss"; a tie is not a new best (tick 481). Nothing else is said. Ten kills, harvest line to kill-count line: 50 ticks "0:29", 47 "0:28" (twice), 63 "0:37" (twice), 54 "0:32", 65 "0:38", 51 "0:30", 56 "0:33", 60 "0:35", so ours prints `floor((ticks * 600 - 1) / 1000)` seconds.
+- **Combat Achievements** (`HesporiAchievements.Farming.js`, from the tasks' Wiki pages; no recording has one, so no failure line is sent). They are for the Farming Guild's Hespori, not the quest's or the Echo:
+  - Hesporisn't: the last hit of a special attack kills it, or a shot whose bolt's enchantment went off. A spell cast by hand with the special armed isn't one, and the Ancient Warriors' weapons don't count. An Arkan blade's last hit is its burn.
+  - Weed Whacker: a set of four flowers dead within 5 seconds (8 ticks) of the first one's death. It finishes as the fourth dies.
+  - Plant-Based Diet: no prayer point lost between the start of the fight and its last hitpoint, even one restored at once, except what a thrall costs.
 - **Clear after the fight:** spam "You start digging the farming patch...", `human_dig` + 1470 at 0 and +3, then at +5 the loot and spam "You have successfully cleared this patch for new crops.". No spade: "You need a spade to clear a farming patch."; fewer than two free slots: message box "You need at least two free spaces in your inventory to clear this patch."
 
 ## Seed box (rsprox captures 960, 966, 982, 1022, 1029, 3883, 3906, 4222, 4293, 4295)

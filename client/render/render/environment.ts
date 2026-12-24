@@ -37,16 +37,19 @@ export function environmentRegionAt(host: EnvironmentHost, tileX: number, tileY:
     return ((x >> 6) << 8) | (y >> 6);
 }
 
-type EnvironmentLookupHost = EnvironmentHost & {
+interface EnvironmentViewHost {
     getPlayerRawPlane?(): number;
+    osrsClient?: { getCameraTargetPosition?(): { level: number } | undefined };
+}
+
+type EnvironmentLookupHost = EnvironmentHost & EnvironmentViewHost & {
     osrsClient?: NonNullable<HdSkyAreaHost["osrsClient"]> & {
-        getCameraTargetPosition?(): { level: number } | undefined;
         clientPlugins?: { hdSettings?(): Readonly<HdSeasonOptions & HdSkyAreaOptions> | undefined };
     };
 };
 
 /** The view coordinates can follow another actor while the local player is on a different floor. */
-export function environmentViewPlane(host: Pick<EnvironmentLookupHost, "osrsClient" | "getPlayerRawPlane">): number {
+export function environmentViewPlane(host: EnvironmentViewHost): number {
     return host.osrsClient?.getCameraTargetPosition?.()?.level ?? host.getPlayerRawPlane?.() ?? 0;
 }
 

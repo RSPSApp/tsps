@@ -71,7 +71,7 @@ test("harvesting the kelda hops with a full inventory leaves them on the patch",
   quest.setStage(p, 6);
   p.setAttribute("quest.forgettable_tale.farming", 8);
   const inv = fillInventory(p);
-  const patchId = core.ObjectIdentifiers.KELDA_HOPS;
+  const patchId = core.ObjectIdentifiers.KELDA_HOPS_5; // the grown hops, the only ones with Harvest
   const harvest = () => PM.emitObjectInteraction({ player: p, object: { getId: () => patchId, getLocation: () => p.getLocation() },
     objectId: patchId, definition: { getActions: () => ["Harvest"], getName: () => "Kelda hops" }, clickType: 1,
     location: p.getLocation(), handled: false });

@@ -27,6 +27,8 @@ before(() => {
     core,
     persistAttribute() {},
     onCustomEvent() {},
+    onNpcDialogueVariant() {},
+    onNpcDialogueCondition() {},
     onObjectClick: (ids, click, handler) => { for (const k of key(ids, click)) hooks.objects.set(k, handler); },
     onNpcClick: (ids, click, handler) => { for (const k of key(ids, click)) hooks.npcs.set(k, handler); },
     onItemAction: (name, actions) => { hooks.items[name] = actions; },
@@ -341,6 +343,7 @@ test('the end: at 50 left the warning and stability 5; at 0 the volcano erupts a
   assert.equal(game.stability, 5);
   ticks(50);
   assert.ok(p.hp <= 0, 'killed by the eruption');
+  assert.ok(p.messages.includes("The volcano is erupting! It's collapsing in!"), 'recorded 227/910571 tick 4832');
 });
 
 test('stability 0: "The mine has become too unstable! It’s collapsing in!" then death', () => {
@@ -830,5 +833,107 @@ test('the boulder: no more chips once the pickaxe is gone', () => {
     assert.equal(chips(), 1, 'nothing more without a pickaxe');
   } finally {
     Math.random = random;
+  }
+});
+
+test('water: one more throw, then the last throw takes the vessel in the same tick (recording 227/910574 ticks 6158 and 6230)', () => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  ticks(51);
+  p.moveTo(game.area.at([3816, 10194, 1]));
+  p.__vmFacing = [0, 1];
+  p.setAttribute('volcanic-mine:throws', 2);
+  p.sounds.length = 0;
+  assert.equal(p.inventory.getAmount(21539), 1, 'the vessel from the entrance');
+  hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+  assert.equal(p.messages.at(-1), 'Your vessel has enough water for one more throw.');
+  assert.equal(p.inventory.getAmount(21539), 1, 'the vessel stays for the last throw');
+  hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+  assert.equal(p.messages.at(-1), 'Your vessel is now empty, so you throw it away.', 'with the last throw, not the one after');
+  assert.equal(p.inventory.getAmount(21539), 0, 'the vessel is gone in that tick');
+  assert.equal(p.getAttribute('volcanic-mine:throws'), 0);
+  assert.deepEqual(p.sounds, [2412, 2412], 'synth 2412 on each throw');
+});
+
+test('Pay 3,000: the recorded line and no dialogue (recording 227/910570 tick 260)', () => {
+  const p = fakePlayer();
+  p.inventory.adds(21555, 3100);
+  hooks.npcs.get('7776:3')({ player: p });
+  const boxesBefore = p.boxes.length;
+  hooks.prompts.at(-1).args[3]();
+  assert.equal(p.getAttribute(Common.data.attributes.permanent), true);
+  assert.equal(p.messages.at(-1), 'You can now enter the Volcanic mine. Pete will not ask you for payment again.');
+  assert.equal(p.boxes.length, boxesBefore, 'Pete says nothing more');
+});
+
+test('Pay once the entry is paid: "You\'ve already paid up!..." and nothing taken (recording 227/910571, 910574, 910587)', () => {
+  for (const attribute of [Common.data.attributes.permanent, Common.data.attributes.paid]) {
+    const p = fakePlayer();
+    p.inventory.adds(21555, 3100);
+    p.setAttribute(attribute, true);
+    const prompts = hooks.prompts.length;
+    hooks.npcs.get('7776:3')({ player: p });
+    assert.equal(hooks.prompts.length, prompts, 'no payment menu');
+    assert.deepEqual(lines(p.boxes.at(-1)), ["You've already paid up! You can head right on in. Better you than me..."]);
+    assert.equal(p.inventory.getAmount(21555), 3100, 'nothing taken');
+  }
+});
+
+test('a payment menu opened before the entry was paid takes nothing once it is', () => {
+  const p = fakePlayer();
+  p.inventory.adds(21555, 3100);
+  hooks.npcs.get('7776:3')({ player: p });
+  const options = hooks.prompts.at(-1).args;
+  p.setAttribute(Common.data.attributes.permanent, true);
+  options[3]();
+  assert.equal(p.inventory.getAmount(21555), 3100, 'the 3,000 option takes nothing');
+  p.setAttribute(Common.data.attributes.paid, true);
+  options[1]();
+  assert.equal(p.inventory.getAmount(21555), 3100, 'the 30 option takes nothing');
+});
+
+test('the upgraded vessel says its count at every multiple of five, then one, then goes (recording 227/910587)', () => {
+  const p = fakePlayer();
+  p.setAttribute('volcanic-mine:larger-vessel', true);
+  enter(p);
+  const game = Game.gameOf(p);
+  ticks(51);
+  const counts = [];
+  for (let thrown = 1; thrown <= 72; thrown++) {
+    p.moveTo(game.area.at([3816, 10194, 1]));
+    p.__vmFacing = [0, 1];
+    game.lava?.clear();
+    const said = p.messages.length;
+    hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+    for (const line of p.messages.slice(said)) {
+      const left = line.match(/^Your vessel has enough water for (\w+) more throws?\.$/)?.[1];
+      if (left) counts.push(left);
+    }
+    assert.equal(p.inventory.getAmount(21539), thrown < 72 ? 1 : 0, `throw ${thrown}`);
+  }
+  assert.deepEqual(counts, ['70', '65', '60', '55', '50', '45', '40', '35', '30', '25', '20', '15', '10', '5', 'one']);
+  assert.equal(p.messages.at(-1), 'Your vessel is now empty, so you throw it away.');
+});
+
+test('water: a vessel holds less the more players there are as the volcano awakens (recordings 227/1858, 910571, 910574, 910587)', () => {
+  // Players inside -> throws, normal and upgraded, as recorded (null: no recording with that many).
+  const recorded = [[1, 36, null], [2, 36, null], [3, null, 70], [5, 34, null], [9, 32, null], [11, 31, 61], [13, 30, null], [15, 28, null], [17, null, 54], [20, null, 51]];
+  for (const [count, normal, upgraded] of recorded) {
+    Game.current?.end();
+    Game.reset();
+    const players = Array.from({ length: count }, () => fakePlayer());
+    players.at(-1).setAttribute('volcanic-mine:larger-vessel', true);
+    for (const p of players) enter(p);
+    const game = Game.gameOf(players[0]);
+    assert.equal(game.players.size, count);
+    ticks(51);
+    const throws = (p) => p.getAttribute('volcanic-mine:throws');
+    if (normal !== null && count > 1) assert.equal(throws(players[0]), normal, `${count} players`);
+    if (upgraded !== null) assert.equal(throws(players.at(-1)), upgraded, `${count} players, upgraded`);
+    if (count < 3) continue;
+    const before = throws(players[1]);
+    game.remove(players[0]);
+    ticks(5);
+    assert.equal(throws(players[1]), before, 'a player leaving later changes nothing');
   }
 });

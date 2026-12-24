@@ -11,7 +11,6 @@ import { Item } from "../Item";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PlayerRights } from "../rights/PlayerRights";
-import { hasGlobalWorldTag } from "../../definition/WorldDefinition";
 
 /** Varbit busy: set while a teleport tablet works (OSRS capture). */
 const BUSY_VARBIT = 12393;
@@ -40,6 +39,12 @@ class TeleportTask extends Task {
     }
 
     execute(): void {
+        // The dead stay where they fell, as on a lever or an obelisk's pad: the death goes by that tile.
+        if (this.player.isFinishingDeath?.()) {
+            this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+            this.stop();
+            return;
+        }
         if (this.teleportTick === this.teleportType.getStartTick() - 2) {
             if (this.teleportType.getMiddleAnim()) {
                 this.player.performAnimation(this.teleportType.getMiddleAnim());
@@ -85,6 +90,10 @@ class TeleportTask extends Task {
     private release(): void {
         if (this.released) return;
         this.released = true;
+        if (this.player.isFinishingDeath?.()) {
+            this.player.setTeleporting(false); // The death holds the player now, until the respawn.
+            return;
+        }
         this.player.getMovementQueue().setBlockMovement(false).reset();
         this.player.getClickDelay().reset(0);
         this.player.setUntargetable(false);
@@ -227,8 +236,7 @@ export class TeleportHandler {
             return false;
         }
 
-        if (Wilderness.isIn(player) && player.getWildernessLevel() > wildernessLevelLimit && player.getRights() !== PlayerRights.DEVELOPER &&
-            !(player.isPlayerBot() && hasGlobalWorldTag("pvp"))) {
+        if (Wilderness.isIn(player) && player.getWildernessLevel() > wildernessLevelLimit && player.getRights() !== PlayerRights.DEVELOPER) {
             player.sendMessage(`You must be below level ${wildernessLevelLimit} of Wilderness to use teleportation.`);
             return false;
         }

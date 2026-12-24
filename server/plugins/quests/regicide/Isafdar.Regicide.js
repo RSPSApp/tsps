@@ -39,7 +39,9 @@
  * well's exit if the server restarted meanwhile); the Arandar gate's and the forest's refusals (the old
  * plugin's words); the second log balance's ends.
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 
 const TILE = Object.freeze({
   WELL_LANDING: [2343, 9622, 0], // t1031
@@ -127,7 +129,7 @@ function register(api, common, talk) {
     });
     common.later(player, 2, () => {
       common.busy(player, true);
-      common.moveTo(player, TILE.WELL_LANDING);
+      if (!died(player)) common.moveTo(player, TILE.WELL_LANDING);
     });
     common.later(player, 3, () => {
       common.minimap(player, false);
@@ -176,7 +178,7 @@ function register(api, common, talk) {
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
   function meetIdris(player, anywhere = false) {
-    if (stage(player) !== STAGE.STARTED || elves.has(player)) return;
+    if (stage(player) !== STAGE.STARTED || elves.has(player) || player.isDyingReturn?.() || player.getHitpoints() <= 0) return;
     const at = player.getLocation();
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
@@ -185,6 +187,8 @@ function register(api, common, talk) {
     common.walkNpc(idris, [at.getX(), at.getY() + 1]);
     common.later(player, 2, () => {
       if (elves.get(player)?.idris !== idris || stage(player) !== STAGE.STARTED) return;
+      // Died or teleported in the wait: the scene is dropped, and coming back to the exit starts it again.
+      if (!common.present(player, idris)) return removeElves(player);
       idris.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
     });
@@ -247,7 +251,8 @@ function register(api, common, talk) {
       out.idris = null;
     });
     common.later(player, 5, () => {
-      if (stage(player) !== STAGE.STARTED) return;
+      if (stage(player) !== STAGE.STARTED || elves.get(player) !== out) return;
+      if (!common.present(player, morvran ?? essyllt)) return removeElves(player);
       for (const npc of [essyllt, morvran]) npc?.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.MORVRAN, talk.V.ELVES, morvran, (list) => {
         const index = list.findIndex((step) => step.id === talk.STEP.IDRIS_KILLED);
@@ -431,6 +436,7 @@ function register(api, common, talk) {
         { sound: SOUND.jump, delay: 20 },
         { wait: 2 },
         { msg: "You safely jump across." },
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "jump" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }
@@ -534,6 +540,8 @@ function register(api, common, talk) {
       common.run(player, [
         { walk: path },
         { msg: "You manage to skillfully pass the trap." },
+        // 237/01103 t1152: the league's "Cross a Trap in Isafdar" is awarded with this message.
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "pass" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }
@@ -615,7 +623,7 @@ function register(api, common, talk) {
     const { player, objectId, location } = event;
     const log = LOG_BALANCES[objectId];
     if (!log || location.y !== log.y) return false;
-    if (agility(player) < 45) {
+    if (agility(player) < 45 && !agilityWaived(api.core, player)) {
       common.message(player, "You need an Agility level of 45 to cross this log balance.");
       return true;
     }

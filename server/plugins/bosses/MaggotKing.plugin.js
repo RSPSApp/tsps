@@ -7,6 +7,7 @@ const Fight = require("./maggotking/Fight.MaggotKing");
 const Eggs = require("./maggotking/Eggs.MaggotKing");
 const Resupply = require("./maggotking/Resupply.MaggotKing");
 const Rewards = require("./maggotking/Rewards.MaggotKing");
+const Supplies = require("./maggotking/Supplies.MaggotKing");
 
 function describeEncounters({ npcIds }) {
   npcIds.add(Common.core().NpcIdentifiers.MAGGOT_KING);
@@ -25,5 +26,6 @@ module.exports = {
     Eggs.attach(api);
     Resupply.attach(api);
     Rewards.attach(api);
+    Supplies.attach(api);
   },
 };

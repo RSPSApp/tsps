@@ -123,8 +123,14 @@ const SAFE_TIMER_HEADBAR = Object.freeze({ id: 78, fill: 0, endFill: 30, cycles:
 const SAFE_TIMER_TICKS = 7;
 const WALK_MIN_STEPS = 2;
 const WALK_MAX_STEPS = 6;
-/** First attack comes a few ticks after the spawn animations. */
+/** Entry to the titans picking a target. */
 const ARM_TICKS = 4;
+/** Eldric appears 2 ticks after Branda (captured: 40 of 40 spawns). */
+const ELDRIC_SPAWN_DELAY_TICKS = 2;
+/** Each titan opens the same way, counted from its own spawn: it steps to the back of its side on
+ * ticks 5 and 6 and casts on tick 8 (captured: every opening), so it never stomps first. */
+const OPENING_WALK_TICKS = 5;
+const OPENING_ATTACK_TICKS = 8;
 /** Minions attack about every 4 ticks (Wiki). */
 const MINION_SPEED_TICKS = 4;
 const MINION_HITPOINTS = 40;
@@ -140,12 +146,23 @@ const MINION_SPAWN_TICKS = 2;
 /** The blast fires 6 ticks after the charge; pulses (and their grids) land +1/+3/+5. */
 const BLAST_FIRE_TICKS = 6;
 const BLAST_PULSE_OFFSETS = Object.freeze([1, 3, 5]);
+/** Teleport to landing (captured: 55 of 55). */
+const TELEPORT_LAND_TICKS = 2;
+/** A titan done waiting out its last attack is walking to its next spot; the earliest it teleports. */
+const TELEPORT_WALKING_TICKS = 10;
+/** The 35% (or the partner's death) to a walking titan's teleport. */
+const TELEPORT_REACTION_TICKS = 2;
 /** Blast to blast: 22, 29 or 36 ticks (one to three other attacks between; 5/11/6 captured),
- * the first 10 ticks after the teleport. */
+ * the first 10 ticks after the last titan's teleport, with no attack before it. */
 const BLAST_INTERVALS = Object.freeze([22, 29, 29, 36]);
 const FIRST_BLAST_TICKS = 10;
 /** The arena the blast covers (and the safe tile sits in), authored. */
 const BLAST_AREA = Object.freeze({ minX: 2909, maxX: 2913, minY: 9564, maxY: 9570 });
+/** The safe tile's rows with both titans up: the middle three (captured: 43 of 43 blasts), so 2 tiles
+ * from reaching one titan or 3 from both (Wiki: Royal Titans/Strategies). */
+const BLAST_SAFE_ROWS = Object.freeze([9566, 9567, 9568]);
+/** Charge to a titan's next attack: none while the blast charges and pulses (captured: 92 of 93). */
+const BLAST_RECOVERY_TICKS = 14;
 /** Elemental trios: a column of three at a random lane x, fire at the north end, ice at the
  * south (first tile's y range, captured); static, against the titan's footprint. */
 const TRIO_START_Y = Object.freeze({
@@ -154,20 +171,30 @@ const TRIO_START_Y = Object.freeze({
 });
 
 const MELEE_MAX = 26;
+/**
+ * With one titan down, the survivor's stomp through Protect from Melee: "up to 10 hitpoints of
+ * prayer-piercing damage" (Wiki, Royal Titans/Strategies, Phase 2). Unprotected it is the full stomp.
+ */
+const PIERCE_MAX = 10;
 const WALL_MAX = 12;
-const BLAST_MAX = 26;
-/** Small explode damage (1-12 captured); exact max is an estimate (docs assumption 6). */
-const EXPLODE_MAX = 12;
+/** Each pulse of the Elemental Blast: up to 30 (Wiki); 15 at least (rsprox 3398, 3402). */
+const BLAST_MIN = 15;
+const BLAST_MAX = 30;
+/** An elemental's explosion: 3 to 10 on a normal world (rsprox 231/911269, 52 of them; 2283). The Wiki says 8-10. */
+const EXPLODE_MIN = 3;
+const EXPLODE_MAX = 10;
 /** Ranged accuracy x6 while the titan is out of melee distance (Wiki). */
 const RANGED_ACCURACY_MULTIPLIER = 6;
 /** Elemental spell hit chance = magic accuracy bonus + 30, min 30% (Wiki). */
 const ELEMENTAL_HIT_BONUS = 30;
 const ELEMENTAL_HIT_MIN = 30;
 
-/** Claim-anchored corpse schedule, ticks after the corpse click (captured +3/+5, +23/+26,
- * +28/+31, +31/+34 across the two fights). */
-const CLAIM_MESSAGE_TICKS = 4;
-const CLAIM_LOOT_TICKS = 5;
+/** Claim-anchored corpse schedule, ticks after the claim (ours: the click reaching the corpse, when the claim
+ * animation plays). The loot (drop line, collection log line, loot sound) and the reinvigorate message come two ticks
+ * after the animation in all 46 recorded claims (228/02283 t1828-t1830, 235/03398, 235/03402); the later steps were
+ * captured from the click, walking included (+23/+26, +28/+31, +31/+34 across the two fights). */
+const CLAIM_MESSAGE_TICKS = 2;
+const CLAIM_LOOT_TICKS = 2;
 const CLAIM_DEATH_TICKS = 24;
 const CLAIM_REMOVE_TICKS = 29;
 const CLAIM_SPAWN_TICKS = 32;
@@ -274,7 +301,13 @@ const ENCOUNTER_ATTRIBUTE = "royal-titans:encounter";
 const ARMED_AT_ATTRIBUTE = "royal-titans:armed-at";
 const ATTACKS_ATTRIBUTE = "royal-titans:attacks";
 const DYING_ATTRIBUTE = "royal-titans:dying";
+/** Landed on its static tile. */
 const TELEPORTED_ATTRIBUTE = "royal-titans:teleported";
+/** The cycle a titan teleports, once the fight has turned; and the one it lands. */
+const TELEPORT_AT_ATTRIBUTE = "royal-titans:teleport-at";
+const LAND_AT_ATTRIBUTE = "royal-titans:land-at";
+/** The cycle of a titan's last attack (its spawn before the first). */
+const ATTACKED_AT_ATTRIBUTE = "royal-titans:attacked-at";
 const FUSE_AT_ATTRIBUTE = "royal-titans:fuse-at";
 const ROW_ATTRIBUTE = "royal-titans:row";
 const MINION_ATTRIBUTE = "royal-titans:minion";
@@ -335,8 +368,49 @@ function init(pluginApi) {
   core = pluginApi.core;
 }
 
-/** Runs `action` `ticks` ticks from now (at least one). */
-function later(ticks, action) {
+let HitMethod = null;
+/** The titans' and elementals' scripted hits: melee-typed, with no hits of their own. */
+function hitMethod() {
+  if (!HitMethod) {
+    const { CombatMethod, CombatType } = core;
+    HitMethod = new (class extends CombatMethod {
+      type() {
+        return CombatType.MELEE;
+      }
+      hits() {
+        return [];
+      }
+    })();
+  }
+  return HitMethod;
+}
+
+/**
+ * Damage the fight deals to a player, as `attacker`'s own hit through the hit queue, so what answers
+ * an NPC's hit answers it (Demonic Pacts' Thorns and shield reflect, as they answer Sol Heredit's).
+ * The attacker is what made it: the stomping or landing titan, the titan whose element the wall or
+ * the blast tile is. The damage is already decided and typeless: no
+ * accuracy roll, no protection prayer. A 0 still lands as a hit (live shows a blocked stomp as a
+ * 0 hitsplat). With no attacker, or the attacker gone (a wall outliving its titan; an exploding
+ * elemental, removed the same tick), it is plain damage, as before: the combat code drops the hits
+ * of an attacker that is dead or no longer in the world.
+ */
+function hitPlayer(attacker, player, damage) {
+  const amount = Math.max(0, Math.floor(damage));
+  if (attacker && attacker.isRegistered?.() !== false && attacker.getHitpoints?.() > 0) {
+    const hit = new core.PendingHit(attacker, player, hitMethod(), {
+      delay: 0, rollAccuracy: false, damage: amount, bypassProtectionPrayer: true,
+      experience: false, handleAfterHitEffects: false,
+    });
+    player.getCombat().getHitQueue().addPendingHit(hit, core.World.getProcessCycle());
+    return hit;
+  }
+  if (amount > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED).markAttack()]);
+  return null;
+}
+
+/** Runs `action` `ticks` ticks from now (at least one). It pays `owed`, if given: their logout waits for it (Task.owes). */
+function later(ticks, action, owed = null) {
   const { Task, TaskManager } = core;
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -345,6 +419,9 @@ function later(ticks, action) {
     execute() {
       this.stop();
       action();
+    }
+    owes(player) {
+      return player === owed;
     }
   })());
 }
@@ -419,10 +496,12 @@ module.exports = {
   BRANDA_SPAWN, ELDRIC_SPAWN, BRANDA_FACE, ELDRIC_FACE, BRANDA_STATIC, ELDRIC_STATIC, ARENA_ENTRY, OUTSIDE_LANDING,
   
   ATTACK_SPEED_TICKS, MOBILE_MIX, ADVANCE_CHANCE, STAY_AFTER_STOMP_CHANCE, FACE_ACROSS_TILES,
-  SAFE_TIMER_NPC_ID, SAFE_TIMER_HEADBAR, SAFE_TIMER_TICKS, STATIC_MELEE_CHANCE, WALK_DELAY_TICKS, WALK_MIN_STEPS, WALK_MAX_STEPS, ARM_TICKS, MINION_SPEED_TICKS, MINION_HITPOINTS, MINION_MAX,
+  SAFE_TIMER_NPC_ID, SAFE_TIMER_HEADBAR, SAFE_TIMER_TICKS, STATIC_MELEE_CHANCE, WALK_DELAY_TICKS, WALK_MIN_STEPS, WALK_MAX_STEPS, ARM_TICKS,
+  ELDRIC_SPAWN_DELAY_TICKS, OPENING_WALK_TICKS, OPENING_ATTACK_TICKS,
+  TELEPORT_LAND_TICKS, TELEPORT_WALKING_TICKS, TELEPORT_REACTION_TICKS, MINION_SPEED_TICKS, MINION_HITPOINTS, MINION_MAX,
   MINION_FUSE_TICKS, ROW_LIFETIME_TICKS, ROW_SPAWN_TICKS, MINION_SPAWN_TICKS,
-  BLAST_FIRE_TICKS, BLAST_PULSE_OFFSETS, BLAST_INTERVALS, FIRST_BLAST_TICKS, BLAST_AREA, TRIO_START_Y,
-  MELEE_MAX, WALL_MAX, BLAST_MAX, EXPLODE_MAX,
+  BLAST_FIRE_TICKS, BLAST_PULSE_OFFSETS, BLAST_INTERVALS, FIRST_BLAST_TICKS, BLAST_AREA, BLAST_SAFE_ROWS, BLAST_RECOVERY_TICKS, TRIO_START_Y,
+  MELEE_MAX, PIERCE_MAX, WALL_MAX, BLAST_MIN, BLAST_MAX, EXPLODE_MIN, EXPLODE_MAX,
   RANGED_ACCURACY_MULTIPLIER, ELEMENTAL_HIT_BONUS, ELEMENTAL_HIT_MIN, 
   CLAIM_MESSAGE_TICKS, CLAIM_LOOT_TICKS, CLAIM_DEATH_TICKS, CLAIM_REMOVE_TICKS, CLAIM_SPAWN_TICKS,
   TOTAL_KILLS_VARP, ENTER_WARNING_VARBIT,
@@ -436,11 +515,12 @@ module.exports = {
   MENU_TITLE, MENU_OPTIONS,
   TELEPORT_SHOUTS, BLAST_CHARGE_SHOUTS, BLAST_FIRE_SHOUTS, FLAVOR_SHOUTS,
   ENCOUNTER_ATTRIBUTE, ARMED_AT_ATTRIBUTE, ATTACKS_ATTRIBUTE, DYING_ATTRIBUTE, TELEPORTED_ATTRIBUTE,
+  TELEPORT_AT_ATTRIBUTE, LAND_AT_ATTRIBUTE, ATTACKED_AT_ATTRIBUTE,
   FUSE_AT_ATTRIBUTE, ROW_ATTRIBUTE, MINION_ATTRIBUTE, BLAST_AT_ATTRIBUTE,
   DAMAGE_DEALT_ATTRIBUTE,
   KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, STREAK_ATTRIBUTE, STREAK_FAILED_ATTRIBUTE,
   isLiveTitan, isCorpse, isMinion, isRowHitbox, isTitanNpc,
   animationsFor, minionKind, edgeDistance, tileKey, randomBetween, pick, shoutFor, formatTicks,
-  init, later, alive, fighting, tileOf, sessionOfNpc, nearestPlayer,
+  init, later, alive, fighting, tileOf, sessionOfNpc, nearestPlayer, hitPlayer,
   _test: { edgeDistance, tileKey, formatTicks, isTitanNpc },
 };

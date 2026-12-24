@@ -67,7 +67,7 @@ function stomp(npc, players) {
   npc.performAnimation(new Animation(STOMP.anim));
   for (const player of victims) {
     player.sendMessage("You get trampled under the Beast's massive legs.");
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Shared.randomInclusive(STOMP.min, STOMP.max), HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Shared.randomInclusive(STOMP.min, STOMP.max), HitMask.RED).markAttack()]);
   }
 }
 
@@ -123,8 +123,7 @@ function onHit({ npc, hit }) {
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
   if (halved(attacker, hit.getCombatType())) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() / 2));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(0.5);
   }
   const damage = Math.min(hit.getTotalDamage(), npc.getHitpoints());
   const state = stateOf(npc);

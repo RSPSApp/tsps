@@ -16,12 +16,13 @@
  * from cycle 51 to 46 + 10 a tile, angle 16, progress 64, heights 92 to 60; slayer_tots_impact
  * (1253, height 92) with area sound 1460 on the target, both delayed to the projectile's end. The
  * hit lands on the projectile's arrival. Check: "Your Trident of the seas has N charges."; every
- * 100 charges a cast leaves: "Your Trident of the seas has N charges left.". The swamp trident is
- * not captured; it casts the same way with toxic_tots_casting / _projectile / _impact (665, 1040,
- * 1042).
+ * 100 charges a cast leaves: "Your Trident of the seas has N charges left.". The swamp trident casts
+ * the same way with toxic_tots_casting / _projectile / _impact (665, 1040, 1042) and writes its name
+ * "Trident of the Swamp" (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7165, t8694-t8702).
  */
 
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor } = require("./PoweredStaff");
+const BankCharges = require("./BankCharges");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 const TRIDENT_CHARGE_META_KEY = "trident-charges";
 const TRIDENT_MAX_CHARGES = 2500;
@@ -43,8 +44,8 @@ const IMPACT_HEIGHT = 92;
 const SPLASH_HEIGHT = 124;
 const PROJECTILE = { START: 51, BASE: 46, PER_TILE: 10, START_HEIGHT: 92, END_HEIGHT: 60, ANGLE: 16, PROGRESS: 64 };
 
-const SEAS_LOOK = { name: "Trident of the seas", casting: 1251, projectile: 1252, impact: 1253 }; // slayer_tots_*
-const SWAMP_LOOK = { name: "Trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
+const SEAS_LOOK = { name: "Trident of the seas", called: "the trident of the seas", casting: 1251, projectile: 1252, impact: 1253 }; // slayer_tots_*
+const SWAMP_LOOK = { name: "Trident of the Swamp", called: "the trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
 
 let core = null;
 let api = null;
@@ -166,21 +167,10 @@ function chargeUsed(recipe) {
   };
 }
 
-/** Wiki: built-in charges work in safe minigames, but not dangerous PvP. */
-function canAttack(player, target) {
-  if (target?.isPlayer?.() && (core.Wilderness.isIn(player) || core.Wilderness.isIn(target))) {
-    const context = { attacker: player, target, safe: false };
-    api.emitCustomEvent("combat:safe-pvp", context);
-    if (context.safe === true) return true;
-    player.sendMessage("You can't use your trident's built-in spell in dangerous PvP.");
-    return false;
-  }
-  return true;
-}
-
 function staffConfig(recipe) {
   return {
     name: recipe.look.name,
+    called: recipe.look.called,
     chargesKey: TRIDENT_CHARGE_META_KEY,
     maxCharges: recipe.maxCharges,
     pairs: recipe.pairs,
@@ -188,9 +178,8 @@ function staffConfig(recipe) {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     levelRequired: recipe.levelRequired,
-    canAttack,
     spell: look(recipe),
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact: impact(recipe),
     onHitLanded: recipe.venom ? venom : undefined,
     chargeUsed: chargeUsed(recipe),
@@ -301,11 +290,17 @@ function chargeTrident(player, tridentItem, tridentSlot, recipe) {
   return true;
 }
 
-/** rsprox: "Your Trident of the seas has N charges." */
+/**
+ * rsprox: "Your Trident of the seas has N charges."; an empty one goes by its item's name, "Your Uncharged
+ * toxic trident has no charges." (rsprox.com c3e724855b63454b9477ec92b5ecc275 t6011).
+ */
 function sendChargeStatus({ player, item: tridentItem }) {
   const recipe = recipeForTridentId(tridentItem?.getId?.());
   if (!recipe) return false;
-  player.sendMessage(`Your ${recipe.look.name} has ${getCharges(tridentItem).toLocaleString("en-US")} charges.`);
+  const charges = getCharges(tridentItem);
+  player.sendMessage(charges > 0
+    ? `Your ${recipe.look.name} has ${charges.toLocaleString("en-US")} charges.`
+    : `Your ${tridentItem.getDefinition().getName()} has no charges.`);
   return true;
 }
 
@@ -462,6 +457,18 @@ function enhance(event) {
   api.emitCustomEvent("trident:enhanced", { player, itemId });
 }
 
+/** What a charge of each trident costs, from the bank (docs/bank-configure-charges.md). */
+const BANK_CHARGES = [
+  ["seas", 4326, TRIDENT_MAX_CHARGES, ["COINS", COINS_PER_CHARGE]],
+  ["seas-e", 4327, ENHANCED_MAX_CHARGES, ["COINS", COINS_PER_CHARGE]],
+  ["swamp", 4330, TRIDENT_MAX_CHARGES, ["ZULRAHS_SCALES", 1]],
+  ["swamp-e", 4331, ENHANCED_MAX_CHARGES, ["ZULRAHS_SCALES", 1]],
+].map(([name, group, max, own]) => ({
+  group, attribute: `bank-charges:trident-${name}`, max,
+  materials: [["DEATH_RUNE", 1], ["CHAOS_RUNE", 1], ["FIRE_RUNE", FIRE_RUNES_PER_CHARGE], own],
+  read: getCharges, write: setCharges,
+}));
+
 module.exports = {
   name: "Trident",
   description: "Adds the tridents of the seas and the swamp, with charging, uncharging, powered-staff casting and the swamp trident's chance to venom.",
@@ -489,6 +496,7 @@ module.exports = {
     initialize(pluginApi);
     pluginApi.onItemOnNpc(enhance);
     pluginApi.onItemOnItem(chargeWithResources, { noted: false });
+    BankCharges.register(pluginApi, BANK_CHARGES);
     for (const name of [
       "Trident of the Seas", "Trident of the Seas (full)", "Trident of the Seas (o)", "Trident of the Seas (full) (o)",
       "Trident of the Seas (e)", "Trident of the Seas (e) (o)",

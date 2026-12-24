@@ -26,7 +26,7 @@ Agree these before touching an account. They stop most time loss.
 - **Natural means normal.** Ordinary travel (teleports, boats/gliders, walking) and ordinary
   supplies, gear, skills and prerequisites are fine when declared. Mandatory ladders, doors,
   dungeons, puzzles, boat boarding/landing and scene handoffs must be played normally.
-  `run_plan` setup's `location` (or `::tele`) only places the actor before the baseline; once quest progress begins, travel with
+  `bot_plan op run` setup's `location` (or `::tele`) only places the actor before the baseline; once quest progress begins, travel with
   `travel_to` or a real teleport (spell, tablet, jewellery), never the command.
 - **Cheats are a scalpel, not the route.** Use them only after the real encounter/phase has
   started, and never to skip a mandatory threshold, scene, dialogue chain or the final step.
@@ -198,7 +198,7 @@ the MCP endpoint is stateless and every call names the player.
 | Goal | Tool and arguments |
 | --- | --- |
 | Find the player | `login` (with `setup` to start in place), `logout`, `disconnect`, `list_players` |
-| Starting state | `run_plan { players: [player], setup }`: location, skills, items, worn items, bank, quests, varbits in one checked call (testing.md) |
+| Starting state | `bot_plan { op: "run", players: [player], setup }`: location, skills, items, worn items, bank, quests, varbits in one checked call (testing.md) |
 | State snapshot | `observe { player, radius, varbits, varps, widgets }` |
 | Read dialogue | `dialogue`; advance `dialogue_continue`; answer `dialogue_choose` |
 | Talk / attack NPC | `interact { target, option }` or `npc_option { index, option }` |
@@ -216,7 +216,7 @@ Verified schema limits: `radius` 1-32 (default 15), `maxTicks` 1-50, `varbits`/`
 ids, `widgets` up to 100 packed ids, `ticks` 1-50. Do not guess property names; read
 `listTools` once and cache the shape in your own notes.
 
-Supply ordinary items, skills and prerequisites with one `run_plan { players: [player], setup }` (for
+Supply ordinary items, skills and prerequisites with one `bot_plan { op: "run", players: [player], setup }` (for
 example `{"inventory":[["Iron bar",1]],"skills":{"smithing":20},"quests":{"Rune Mysteries":"complete"}}`),
 and say so in the run's declaration. `command { player, text: "item 2351 1", ticks: 1 }` also works
 (it grants developer rights for that call and restores them); never public chat.
@@ -740,6 +740,27 @@ Dialogue condition handlers also compete: the first boolean wins. Test foreign c
 through the real plugin dispatch order, including an earlier quest with similar prose.
 An unscoped Sins of the Father requirements check answered Mori's Ascent conditions before
 Ascent's correct handler could run. Testing the owning handler alone missed that failure.
+
+`tests/dialogue-conditions-answered.test.cjs` asks the loaded plugins every condition on the pages NPCs
+play, for a new player, one with every quest done and three part-way. A condition nothing answers counts
+as true when no condition beside it does, and an option it guards is always shown. The test names it: answer
+it from the plugin that owns the content, list its step in `plugins/npcs/data/dialogue-common-conditions.json` when its
+wording alone settles it (a completed quest or diary tier, a number of coins) and a talk in game takes and gives what
+the branch says, or add it to `tests/data/dialogue-conditions-unanswered.json` under a
+reason, with how many steps of the page ask it. Take an entry off the list once it is answered or its page
+no longer has it; the test fails until you do. It checks that there is an answer, not that the answer is
+right, and it leaves out event and activity pages (`"activation": "explicit"`).
+
+The reasons are `refused` (the talk always takes the other branch), `own` (Talk-to is a plugin's own conversation),
+`scene` (a part of the page a plugin starts), and for what the condition is about `quest` (quest, diary or activity
+progress), `items`, `skill`, `chat` (what was said before), `account` (world or account) and `state` (anything else in
+the world). After a dialogue re-fetch, `UPDATE_DIALOGUE_CONDITIONS=1 node --test tests/dialogue-conditions-answered.test.cjs`
+rewrites the list: entries keep their reason and answered ones go. It prints what it added and removed, per page with
+the first conditions named. Every added condition is filed under `unsorted`, whatever its page or wording, and the ordinary
+run fails while anything is `unsorted`. A condition that used to be answered and now is not is what a broken handler
+looks like (with the Dialogue Handouts plugin's answer switched off the update added 80 conditions on a long run of
+pages, and with one wording renamed in the dialogue data it added 2), so check whether a handler broke before you file
+them, and file each under its reason only when it is really new.
 
 ## Report template
 

@@ -29,6 +29,8 @@ const OFFSET = {
   trim: 26,
   hotspotData: 27, // hotspot n's extra data: +27 + n
 };
+/** `sailing_boat_N_sail_pattern`, outside the block: + slot (cache script 9498). */
+const SAIL_PATTERN = 13313;
 const STORED_HP = 19458; // + slot
 const STORED_MAX_HP = 19463; // + slot
 const NO_PREVIOUS_PORT = 255;
@@ -91,6 +93,7 @@ function slotVarbits(slot, boat) {
   for (let word = 0; word < 3; word++) set(OFFSET.name + word, boat?.name?.[word] ?? 0);
   const tiers = boat ? partTiers(boat) : {};
   for (const part of ["keel", "hull", "sail", "steering", "trim", "flag", "brazier"]) set(OFFSET[part], tiers[part] ?? 0);
+  values.set(SAIL_PATTERN + slot, tiers.sailPattern ?? 0);
   set(OFFSET.teleportFocus, boat && type ? teleportFocusOf(boat) : 0);
   const facilities = boat && type ? facilitiesOf(boat) : [];
   for (let hotspot = 0; hotspot < MAX_HOTSPOTS; hotspot++) values.set(hotspotVarbit(slot, hotspot), facilities[hotspot] ?? 0);

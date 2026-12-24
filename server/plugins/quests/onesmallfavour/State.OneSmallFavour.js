@@ -85,9 +85,13 @@ const STAGE = Object.freeze({
 const VARP_STAGE = 416;
 const VARP_MULTI = 417;
 const MULTI_ATTRIBUTE = "one-small-favour:multi";
-/** 2: live stage values. Saves without it hold the stages 1-42 this plugin used before (one-time migration). */
+/**
+ * 2: live stage values. Saves without it hold the stages 1-42 this plugin used before (one-time migration).
+ * 3: version 2's migration counted a finished save's lamps as both used, rubbed or not; a version 2 save gets them back.
+ */
 const SAVE_VERSION_ATTRIBUTE = "one-small-favour:save-version";
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
+const LIVE_STAGES_SAVE_VERSION = 2;
 
 const BIT = Object.freeze({
   BOUGHT_TOPAZ_1: 0,
@@ -114,7 +118,7 @@ const GEM_X = { jade: 2554, "red topaz": 2551, opal: 2548, sapphire: 2545 };
 const LIGHT_ROWS = [2974, 2969];
 const LIGHTS = LIGHT_ROWS.flatMap((y, row) => GEMS.map((gem, column) => ({ index: row * 4 + column, gem, x: GEM_X[gem], y })));
 
-function createState(api, quest) {
+function createState(api, quest, { lampsOwned = () => 0 } = {}) {
   const getStage = (player) => quest().getStage(player);
 
   function multi(player) {
@@ -206,12 +210,25 @@ function createState(api, quest) {
   }
 
   /**
+   * The lamps a save that finished on the old plugin (285) has used. It gave both lamps at 285 and a rubbed lamp was
+   * used up, so the lamps the save still owns (carried or banked) are the ones not yet rubbed.
+   */
+  function legacyLampsUsed(player) {
+    return 2 - Math.min(2, Math.max(0, Number(lampsOwned(player)) || 0));
+  }
+
+  const withLampsUsed = (value, used) => (value & ~(3 << BIT.LAMPS_USED)) | (used << BIT.LAMPS_USED);
+
+  /**
    * Once per save: a save from before the live values holds the old stage; map it and the old attributes
-   * (searched and fixed lights, vane progress, the Slagilith and gang kills) to the live stage and varp 417.
+   * (searched and fixed lights, vane progress, the Slagilith and gang kills, the finished quest's unrubbed lamps) to
+   * the live stage and varp 417.
    */
   function migrate(player) {
-    if ((Number(player.getAttribute(SAVE_VERSION_ATTRIBUTE)) || 0) >= SAVE_VERSION) return false;
+    const version = Number(player.getAttribute(SAVE_VERSION_ATTRIBUTE)) || 0;
+    if (version >= SAVE_VERSION) return false;
     player.setAttribute(SAVE_VERSION_ATTRIBUTE, SAVE_VERSION);
+    if (version === LIVE_STAGES_SAVE_VERSION) return repairLamps(player);
     const old = getStage(player);
     if (old <= 0) return false;
     let stage = old >= STAGE.COMPLETE ? STAGE.COMPLETE : LEGACY_STAGES[old] ?? STAGE.STARTED;
@@ -239,10 +256,26 @@ function createState(api, quest) {
       stage = [STAGE.GANG, STAGE.GANG_ONE, STAGE.GANG_TWO, STAGE.GANG_THREE][kills];
     }
     for (const key of Object.values(LEGACY)) player.setAttribute(key, undefined);
-    player.setAttribute(MULTI_ATTRIBUTE, impliedMulti(stage, value));
+    let migrated = impliedMulti(stage, value);
+    if (stage >= STAGE.COMPLETE) migrated = withLampsUsed(migrated, legacyLampsUsed(player));
+    player.setAttribute(MULTI_ATTRIBUTE, migrated);
     // Straight to the attribute: the migration is not a quest event (no stage-changed listeners).
     player.setAttribute(`quest.${quest().key}.stage`, stage);
     player.getPacketSender().sendConfig(VARP_STAGE, stage);
+    sync(player);
+    return true;
+  }
+
+  /**
+   * A save version 2 already moved: a finished save holds "both lamps used" whatever it owns. Its unrubbed lamps can't
+   * be told from a lamp picked up again after both were rubbed (dropped at 280, given back by Yanni), so every lamp it
+   * owns counts as unrubbed; lamps it no longer owns (dropped, or stored outside the inventory and banks) stay used.
+   */
+  function repairLamps(player) {
+    if (getStage(player) < STAGE.COMPLETE || field(player, BIT.LAMPS_USED, 2) < 2) return false;
+    const used = legacyLampsUsed(player);
+    if (used >= 2) return false;
+    player.setAttribute(MULTI_ATTRIBUTE, withLampsUsed(multi(player), used));
     sync(player);
     return true;
   }

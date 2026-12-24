@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const GodWars = require("../godwars/Common.GodWars");
+const { died } = require("../../world/Landing");
 
 /** The Frozen Door unsealed for good with the frozen key. */
 const UNLOCKED_ATTRIBUTE = "nex:frozen-door-unlocked";
@@ -153,30 +154,26 @@ function strike(npc, player, style, maxHit, delay, { prayed = null, landed = nul
   const { PendingHit, CombatFactory, World } = core;
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: true });
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
-  const rolled = hit.getHits().map((part) => part.getDamage());
   const land = () => {
     if (!player.isRegistered() || player.getHitpoints() <= 0) return;
     const factor = prayed ? prayed(protectedStyle(player)) : 1;
-    let total = 0;
-    hit.getHits().forEach((part, index) => {
-      part.setDamage(Math.floor(rolled[index] * factor));
-      total += part.getDamage();
-    });
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
     player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
-    landed?.(total, hit.isAccurate());
+    landed?.(hit.getTotalDamage(), hit.isAccurate());
   };
   if (delay <= 0) land();
   else later(delay, land);
   return hit;
 }
 
-/** Damage no prayer or armour stops (Wrath, the darkness, a shattered prison). */
-function damage(target, amount) {
+/** Damage no prayer or armour stops (Wrath, the darkness, a shattered prison). `own`: the player's own blow turned back on them. */
+function damage(target, amount, { own = false } = {}) {
   const { HitDamage, HitMask } = core;
   if (!target || target.getHitpoints() <= 0) return;
   const value = Math.max(0, Math.floor(amount));
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  const hit = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  if (!own) hit.markAttack();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 const HEAL_SPLAT = { mine: 6, others: 6 };
@@ -220,7 +217,7 @@ function fadeMove(player, location) {
   fade([0, 255, 0, 0, 50]);
   later(2, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(location);
+    if (!died(player)) player.moveTo(location);
     fade([0, 0, 0, 255, 50]);
   });
 }
@@ -260,10 +257,65 @@ function isIronman(player) {
   return query.mode !== "none";
 }
 
+/**
+ * Who to pay for a kill `player` was at: themselves while they are in the world (a leaving player is held there until
+ * they are paid, Fight's `owes`), the same character logged in again if they left and came back, otherwise their
+ * last object, who has left the world (`away`).
+ */
+function payee(player) {
+  if (player.hasLeftWorld?.() !== true) return player;
+  const online = core.World?.getPlayerByName?.(player.getUsername());
+  return online && online.hasLeftWorld?.() !== true && online.getProfile?.() === player.getProfile?.() ? online : player;
+}
+
+/** Whether a payee has left the world: their last save is made, so what they are owed goes to it offline. */
+const away = (player) => player.hasLeftWorld?.() === true;
+
+/**
+ * Writes `update(attributes)` into the save of a payee who has left the world, the offline route (PlayerPersistence
+ * .updateOffline): it edits their newest save and refuses while they are online, so nothing newer is overwritten.
+ */
+function updateAway(player, update, reason) {
+  const persistence = core.GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = player.getUsername();
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, (save) => { save.attributes = update({ ...(save.attributes ?? {}) }); }, reason, player.getProfile?.()))
+    .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
+}
+
+/**
+ * Whether a player still in the world is on their way out of it: queued for removal (a lost connection, a kick, a
+ * server update) and only held there until what is owed to them is settled (Player.heldByRewards).
+ */
+const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.()?.includes(player) === true;
+
+/** Where a player's save puts them in the open world: where they stand, or outside Death's Office for one who is in there. */
+function savedTile(player) {
+  const query = { player, tile: null };
+  api.emitCustomEvent("deaths-office:outside", query);
+  return query.tile ?? player.getLocation().clone();
+}
+
+/**
+ * Where a payee's loot lands, { where, area }. Inside the boss's instance `area` (`inside`), on the tile `here` in it.
+ * Otherwise where they can pick it up, as the instance can't be entered again and goes when it empties: on their tile
+ * where they now stand, in their own area if any. One who has left the world finds it where they logged out; one held
+ * on their way out finds it where they will be saved, in the open world: `logoutTile` if they are leaving from inside
+ * (where the area puts a player logging out), else where they stand. Neither the Wiki nor any recording covers this.
+ */
+function lootSpot(player, area, { inside, here, logoutTile }) {
+  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : savedTile(player), area: null };
+  if (inside) return { where: here, area };
+  const own = away(player) ? null : player.getPrivateArea?.() ?? null;
+  if (own && own !== area && !own.isDestroyed?.()) return { where: player.getLocation().clone(), area: own };
+  return { where: savedTile(player), area: null };
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, count, inBox, graphic, animation, sounds, areaSound, tileGraphic,
   projectile, landsIn, styleMethod, protectedStyle, strike, damage, healNpc, say, statement, distanceToBody,
-  fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
+  payee, away, leaving, updateAway, lootSpot, fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
   UNLOCKED_ATTRIBUTE, KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, RECLAIM_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, INSTANCE_ATTRIBUTE,
   get api() { return api; },

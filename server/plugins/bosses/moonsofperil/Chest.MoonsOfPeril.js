@@ -14,6 +14,7 @@
  * Eyatlalli (Wiki): an undamaged Moon armour piece used on her is sacrificed for a 1/50 chance at
  * any of the twelve pieces (no duplicate protection); sulphurous essence gives 50 Runecraft xp each.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Scoreboard = require("./Scoreboard.MoonsOfPeril");
 
@@ -121,6 +122,7 @@ function claim({ player, objectId, object }) {
   }
   for (const moon of moons) Common.setDead(player, moon, false);
   count(player);
+  CombatAchievements.chestOpened(player, moons);
   const loot = roll(player, moons);
   const tracked = [];
   for (const entry of loot) {
@@ -157,12 +159,21 @@ function count(player) {
   }
 }
 
-/** pmoon_reward over pmoon_rewardinv, as captured. */
+/**
+ * pmoon_reward over pmoon_rewardinv, as captured. The chest shows open (chest_sun01_open01) for
+ * `openTicks`, then closed again, whether or not the reward window is still up (data `chest`).
+ */
 function open(player, object) {
   const spec = chest();
   const sender = player.getPacketSender();
   if (object?.getLocation) {
-    Common.addLoc(player, Common.personalLoc(spec.openLoc, object.getLocation(), object.getType?.() ?? 10, object.getFace?.() ?? 0));
+    const where = object.getLocation();
+    const shape = object.getType?.() ?? 10;
+    const rotation = object.getFace?.() ?? 0;
+    Common.addLoc(player, Common.personalLoc(spec.openLoc, where, shape, rotation));
+    Common.later(spec.openTicks, () => {
+      if (player.isRegistered?.() !== false) Common.addLoc(player, Common.personalLoc(spec.loc, where, shape, rotation));
+    });
   }
   Common.sound(player, spec.openSound);
   refresh(player);
@@ -251,7 +262,8 @@ function bankFor(player, id) {
 }
 
 function bankAll({ player }) {
-  const { Item } = Common.core;
+  const { Item, Bank } = Common.core;
+  if (!Bank.takesDeliveries(player)) return true;
   const items = contents(player);
   for (const entry of items) {
     const bank = bankFor(player, unnoted(entry.id));

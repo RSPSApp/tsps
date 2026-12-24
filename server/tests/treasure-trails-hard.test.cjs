@@ -73,8 +73,8 @@ function fixture() {
     return event;
   };
   const digHere = () => { const event = { player, itemId: I.SPADE, option: "Dig", allow: true }; Runtime.dig(event); return event.allow; };
-  /** A click on a piece of the sliding-puzzle interface, as every handler registered on it sees it. */
-  const press = slot => { for (const fn of buttons.get(C.getComponentId("trail_slidepuzzle:pieces")) ?? []) fn({ player, slot }); };
+  /** A click on a piece of the sliding-puzzle interface: as in the plugin manager, the first handler that doesn't answer false ends it. */
+  const press = slot => { for (const fn of buttons.get(C.getComponentId("trail_slidepuzzle:pieces")) ?? []) if (fn({ player, slot }) !== false) break; };
   return { api, press, player, items, worn, skills, attributes, actions, sent, spawned, place, talk, digHere,
     die: () => { for (const fn of deaths) fn({ player }); },
     event: (slot = 0) => ({ player, slot, item: items[slot], itemId: items[slot]?.getId() }),
@@ -107,7 +107,9 @@ test("every hard step is a distinct cache clue item with its fight, puzzle box o
   for (const step of data.steps.filter(entry => entry.encounter)) fights[`${step.family}:${step.encounter.npcIds[0]}`] = (fights[`${step.family}:${step.encounter.npcIds[0]}`] ?? 0) + 1;
   assert.deepEqual(fights, { "coordinate:2955": 32, "coordinate:2954": 21, "emote:1778": 14, "emote:1777": 3 });
   const boxes = data.steps.filter(step => step.puzzle);
-  assert.equal(boxes.length, 10);
+  const boxed = family => boxes.filter(step => step.family === family).length;
+  assert.deepEqual([boxed("anagram"), boxed("cipher"), boxed("cryptic"), boxes.length], [5, 5, 13, 23]);
+  assert.ok(boxes.every(step => !step.challenge));
   for (const step of boxes) {
     assert.equal(core.ItemDefinition.forId(step.puzzle.itemId).getName(), "Puzzle box (hard)", step.key);
     assert.equal(data.byItem.get(step.puzzle.itemId), step);
@@ -174,6 +176,29 @@ test("every puzzle-box NPC hands over the box, refuses it unsolved and gives the
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.state().solved, undefined, `${step.key} the next step starts unsolved`);
   }
+});
+
+test("clicks solve the box on the interface, not the first box in the inventory (issue 8558)", () => {
+  const f = fixture();
+  const [first, second] = steps().filter(entry => entry.puzzle);
+  f.place(first, { slot: 0 });
+  f.talk(first.npcIds[0]); f.finish();
+  f.place(second, { slot: 10 });
+  f.talk(second.npcIds[0]); f.finish();
+  const boxes = f.items.flatMap((item, slot) => item && C.getItem(item.getId())?.name === "Puzzle box (hard)" ? [slot] : []);
+  assert.equal(boxes.length, 2);
+  const [, later] = boxes;
+  const key = Runtime.metaKey(HARD);
+  f.actions.get("Puzzle box (hard)").Open({ player: f.player, slot: later });
+  const session = Puzzle.boards().get(f.player);
+  assert.equal(session.token, f.items[later].getMetaValue(key).token, "the opened box owns the board");
+  session.board.splice(0, 25, ...Puzzle.solvedBoard());
+  Puzzle.slide(session.board, 23);
+  f.sent.length = 0;
+  f.press(24);
+  assert.equal(f.items[later].getMetaValue(key).solved, true, "the opened box is solved");
+  assert.notEqual(f.items[boxes[0]].getMetaValue(key).solved, true, "the other box is untouched");
+  assert.ok(f.sent.some(([name, inv]) => name === "sendInventory" && inv === C.getInventoryId("trail_puzzleinv")), "the board is resent");
 });
 
 test("Brambickle speaks his own puzzle-box transcript, with the player's name", () => {

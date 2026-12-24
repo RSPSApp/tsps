@@ -19,6 +19,10 @@ export function lockingQuest(player: Player, book: MagicSpellbook): { key: strin
     if (PluginManager.getPluginConfig<boolean>("quests:equipment-requirements", true) === false) return null;
     const quest = SPELLBOOK_QUESTS.get(book);
     if (!quest) return null;
+    // A relic that opens every book whatever the quest (Raging Echoes' Grimoire): `magic:spellbook-unlocked` { player, book, unlocked }.
+    const open = { player, book, unlocked: false };
+    PluginManager.emitCustomEvent("magic:spellbook-unlocked", open);
+    if (open.unlocked === true) return null;
     const query = { player, key: quest.key, complete: false };
     PluginManager.emitCustomEvent("quest:is-complete", query);
     return query.complete === true ? null : quest;

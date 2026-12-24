@@ -1,0 +1,219 @@
+# Pete Kayer's Challenges
+
+The safe, solo PvP tutorial in the Ferox Enclave
+([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
+the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, Special Attacks, and the
+rewards. Gear Switching, Taste Vengeance and the two fights are not, so nothing in the game completes the final
+challenge or hands out vouchers yet.
+
+Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
+the reviewer of #9101; they are not on rsprox.net). So do 22 on rsprox.com, found by his cache name. None of them shows
+his menu or a challenge, so that behaviour is the Wiki's and the cache's (revision 243), and the lines marked "ours" are
+placeholders for a recording's.
+
+## Pete in the enclave
+
+`Conversation.PeteKayer.js`, on the Wiki's words (Transcript:Pete Kayer, in `npc-dialogues.json`). He says who he is
+once, kept in the cache's own varbit `pvptut_tutor_intro_chat_complete`; after that Talk-to goes straight to his
+options. Asking to be taught, or for more challenges, opens his menu. Asked to prove his skills, he kills Bowman67
+(16578), who appears for that player alone. Every 20 to 34 ticks he calls out one of four lines to passers-by, the
+same one twice running if it falls so. Fourteen recordings on rsprox.com have two or more calls in a row, 26 waits in
+all: from 20 ticks (cb8fc6dc@804-824) to 34 (8cb176f8@5500-5534), 27 on average. The general chatter (`NpcChatter`) knows
+three of the four lines, so `npc-chatter.json` leaves him to this file.
+
+Information > "How am I doing for rewards?" hands over what finished challenges left, noted, at a total level of 750,
+and says what came. What doesn't fit waits. Reclaim-items always finds him holding nothing, because a challenge
+gives everything back as it ends.
+
+Deadman worlds refuse Pete (Wiki: "The challenges are not accessible on Deadman Mode worlds") with his own line and
+message box.
+
+## The menu
+
+Pete (16576, at 3139,3630 beside his crate) opens interface 970 on Challenges, or from what he says. The client draws all of it:
+the pages, ticks and padlocks come from the completion varbits. The server answers one button,
+`tutorial_btn_start`, whose sub is the challenge's index in enum 6013. The server repeats the client's
+padlock rule, and Start on a challenge that isn't built does nothing. During combat with another player Start is refused with
+"You can't do that while you're under attack!" (ours; `server/plugins/combat/EnteringInCombat.js`).
+
+## A challenge
+
+`server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
+arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
+December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
+ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
+attack styles, energy, timers, poison and unused Vengeance are held by
+`minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
+challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
+(`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
+prayer levels and shows the scoreboard (972) from it. The scoreboard is mounted in `overlay_hud`, like the other
+minigames' overlays: `pvp_icons` is as wide as the window, which puts it behind the minimap.
+
+Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
+copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
+arena leaves with them, also from its ground; what a challenge hands out does not, not even from an open Guide
+prices window. The Grand Exchange, shops, presets and `::rares` stay shut in a challenge (live has none of them
+inside), and nothing in one can be alched. No bank, deposit box or other deposit opens in one, and nobody can trade with a player in one (ours: live has neither inside).
+
+A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
+the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
+bank when the inventory has no room.
+
+What Pete and the opponents say is Transcript:Pete Kayer's Challenges, in the data file (`Talk.PeteKayer.js`). A
+challenge waits while something is being said in the chat box, until it is read or walked away from; a round of Combo
+Eating that has begun does not. The lines the page marks as overhead are marked so in the data too: one that opens a
+talk is said over the speaker's head as the chat box opens, one that ends it once the chat box is closed. A partner
+calls over a player who keeps away.
+
+## Prayer Protection
+
+`Prayer.PeteKayer.js`. The partner is seven NPCs (16611-16617), one a weapon. It changes into another one,
+then attacks. A protection prayer against the right style takes 40% off, as the client's page says, and
+counts. Seven complete the challenge (Wiki: they needn't be in a row), on every visit; he then speeds up, and
+the scoreboard counts a score and keeps the best. He attacks only a player standing beside him; stepping away
+puts an attack off, and it comes with the same weapon on the way back. The player's
+hitpoints and prayer points are filled each tick (Wiki: "Your health never depletes").
+
+He says how each attack went, with words of their own for the Voidwaker and the granite maul. Once the seven are done,
+talking to him ends the challenge. The first completion gives 20 blighted super restores.
+
+## Power of Freezes
+
+`Freeze.PeteKayer.js`, on the row's own kit and the Ancient spellbook. The kit's runes are the cache's copies
+(`fake_deathrune` and the rest), which a challenge's spells take in place of real ones. The words are the Wiki's
+(Transcript:Pete Kayer's Challenges); a stage waits until Pete is heard out or walked away from.
+
+| Stage | Partners | Ends with |
+| --- | --- | --- |
+| 1 | one | a stay under him while he is frozen |
+| 2 | one, who plants seeds to step east or west while frozen | a count of three, spoken by Pete, frozen and out of his sight |
+| 3 | two, both with seeds | the same, with both frozen |
+
+The partners only use ranged, and Protect from Missiles takes 40% off, as Pete tells the player to use it. They can't be
+beaten: their hitpoints fill each tick. A freeze ends more than ten tiles away, and no seed goes on flowers already
+there. One Ice Barrage can catch both partners, as in multicombat, because Pete says to draw them together and freeze
+them both. A player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
+completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
+
+## Combo Eating
+
+`Combo.PeteKayer.js`. The kit is the client's own (enum 6008): nine rows of shark, Saradomin brew and
+karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink begins a stage;
+Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
+out the same way. Each stage is a list of ticks in the data file.
+
+| Stage | Opponents | Survived by |
+| --- | --- | --- |
+| 1 | Blink: godsword, then its special into a granite maul special | shark and karambwan |
+| 2 | Dave's elder maul, then Daryl's dragon dagger special | shark, brew and karambwan |
+| 3 | the same, a tick faster | the same |
+| 4 | two dark bows, then dragon claws and Dharok's, then two dark bows | the same, on the Wiki's ticks |
+
+Stage 4 is the Wiki's table, tick for tick and hit for hit. Eating as it says leaves 5 hitpoints after each
+pair, with the server's own food. After stage 4, Pete's Talk-to offers the extended challenge or the way out. It begins
+at once, where the player stands, and counts attacks survived: Kinetic Katara's Fire Surge, with Combo Cameron's whip
+and granite maul now and then. A player who falls in it asks him again.
+
+A stage that would kill the player starts over instead; nobody dies in any challenge. Brews don't lift
+hitpoints over 99 here, and the row's level 1 Prayer rules out overhead prayers (both from the client's page).
+The first completion gives 100 blighted manta rays and 50 blighted karambwans. The kit stays behind, and so
+do the fuller brews its doses pour into.
+
+## Special Attacks
+
+`Special.PeteKayer.js`. Stage 1 has the row's own kit, an Armadyl godsword and a granite maul. After it the player
+carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch (see Not done).
+Special energy costs nothing here.
+
+| Stage | Opponents | Ends with |
+| --- | --- | --- |
+| 1 | Blink | the godsword's special, then the granite maul's within 3 ticks; later than that he is back to full |
+| 2 | Dave, Double Decimation Daryl, Xx I DBOW I xX, Kinetic Katara and I D CLAW U | each struck by a special he has no prayer up against |
+| 3 | Kevin | the same, five times; they needn't be in a row |
+
+From stage 2 an opponent prays against the weapon the player holds, by what its special deals: melee, ranged, or
+magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
+the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
+monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
+nothing else does. Nobody here strikes the player, but one who does reach 0 hitpoints is filled up and goes on,
+since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
+dropped or used up some of it.
+
+Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
+Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past a prayer he had
+up, and keeps the best. Talking to Pete offers more of it or the way out. A player who has completed the challenge can
+ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
+restores.
+
+## The kits
+
+A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
+gives a copy the special attack, ammunition and potion of the item it copies. Last Man Standing and these challenges
+both register them, so either works in a world without the other. A special that asks which weapon is held
+(`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special works with the copies as well. A
+weapon the special itself names stays itself, as an ornamented one with a look of its own does. The noxious halberd's
+needs poison or venom, which nothing in the challenges gives.
+
+## Rewards
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| Ancient fabric (`pvptut_fabric`) | Used on an imbued Saradomin, Zamorak or Guthix cape: the imbued ancient cape. On their Deadman versions: the Deadman one. For good | `server/plugins/items/data/ornament-kits.json` |
+| Fabric on an imbued god max cape | The imbued ancient max cape and hood, for good; it needs the matching hood | `fabric` in `server/plugins/items/data/skillcapes.json`, `MaxCape.SkillCapes.js` |
+| Imbued ancient cape on a max cape and hood | The same pair; a knife takes it apart | `combined` in `skillcapes.json` |
+| Pete's vouchers (`pvptut_reward_voucher`) | Used on Justine: a Last Man Standing point each, the whole stack at once (ours) | `server/plugins/minigames/lms/Rewards.LastManStanding.js` |
+| Justine's tradeable rewards | Sold after a Last Man Standing win or the final challenge | the same file |
+| Pete's crate (loc 62533, at 3138,3633) | Loot gives an ancient fabric after the final challenge, at a total level of 750 | `server/plugins/minigames/PeteKayersChallenges.plugin.js` |
+
+The imbued capes, ancient ones included, need 75 Magic to wear, the cache's own requirement (params 434 and
+436), and the ancient max cape and hood 99 in everything, as the other god max capes do
+(`server/data/definitions/item-gameplay.json`).
+
+The final challenge's completion is the cache's own varbit, `pvptut_boss_expert_complete` (16248). The
+client's `br_reward_shop_*` scripts show the tradeable rewards on varp 262 (wins) above 0 or that varbit
+at 1; Justine and the crate read the same varbit on the server.
+
+## Ours
+
+- Where the player, the partner and Pete stand in the yard.
+- Prayer Protection's timing (an attack every 4 ticks, 3 once the seven are done, the weapon shown 2 ticks
+  before), its hits' sizes,
+  and an unprotected attack setting the score back to 0. The numbers are in
+  `server/plugins/minigames/data/pete-kayers-challenges.json`.
+- Power of Freezes' numbers: how long the stay and the count last (a tick a number), the partners' hits, speed and
+  places, a seed every 4 ticks to a random side, and that they can't be beaten. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
+  Talk-to repeats what a stage asks for.
+- Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
+  stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, which tick each call falls on,
+  and Pete's praise every 5 attacks survived.
+- How often Pete and the partners call out in a challenge, and what Talk-to does in the middle of a stage.
+- That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
+  last two partners stay to be heard.
+- Bowman67's place, and the ticks and hits he falls to.
+- Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
+  stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
+  way to the list in stage 2.
+- Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
+  straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
+- What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
+- That the supplies are noted, the line when there is no room for them, and no teleporting out.
+- "You apply the ancient fabric." and the crate's four lines.
+- The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
+- The crate gives a fabric on every Loot; the Wiki sets no limit.
+
+## Not done
+
+- Gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+  crate's Load-out also opens.
+- The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
+  cache has a locked imbued ancient cape (34637) but no locked max cape.
+- Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
+- The players practising around the arena in Special Attacks, whom Pete says to mimic. The Wiki has a page for each, and
+  all six have the option Hide: Daniel (16619) and Rowenna (16620) fight each other with an Armadyl godsword and two
+  granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
+  dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
+  dragon dagger special on each other.
+- Vengeance in Special Attacks' extended training, against Larry (16986) and Joe (16987): the update of 25 November 2026
+  added both. The rune pouch in the client's list of weapons waits for it, as nothing else there takes runes.
+- Kinetic Katara's Stop option in the extended challenge: no source says what it does.
+- The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

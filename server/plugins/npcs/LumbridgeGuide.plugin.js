@@ -1,6 +1,6 @@
 module.exports = {
   name: "LumbridgeGuide",
-  description: "Picks the Lumbridge Guide's dialogue depending on whether the player has lost their Amulet of the Eye.",
+  description: "Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery.",
   register(api) {
     require("./lumbridgeguide/Dialogue.LumbridgeGuide")(api);
   },

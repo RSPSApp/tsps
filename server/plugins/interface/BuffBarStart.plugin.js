@@ -8,7 +8,12 @@
 // - the Sire stun (3091): the client stamps its own clock and draws 30 seconds from it, whatever the value.
 // A value of 0 hides the buff (except the Sire stun, which runs out by itself).
 // Live starts poison and venom at each hit, with that tick's map_clock, 30 ticks apart, and sends no clear at a
-// cure. Ours: the freeze, Staff of the dead and Sire stun starts, which live has not been recorded sending.
+// cure. Live starts a player's ice barrage freeze with its end tick, map_clock + 32 (normal-world rsprox
+// 242/911931 t2223, 243/922282 t385, 241/911664 t15645), and sends no clear when it thaws. Ours: the clear at a
+// thaw, and the Staff of the dead and Sire stun starts, which live has not been recorded sending. An NPC's freeze
+// gets no start: the Lunar Isle Suqahs' ice barrages sent none (241/911550 t8739 and 29 more, 241/911554 t1578
+// and 5 more, 243/930045 t4470), and ours treats every NPC freeze (the Ice Troll King, Mage Arena followers,
+// sea-charting trolls) the same way.
 const BUFF_BAR_START_SCRIPT = 5931;
 const SIRE_STUN_STRUCT = 3091;
 const FREEZE_STRUCT = 3092;
@@ -23,15 +28,25 @@ const { POWER_OF_DEATH_ATTRIBUTE } = require("../combat/specials/PowerOfDeath.Sp
 let core = null;
 /** The last value sent per player: [freeze, Staff of the dead, poison or venom]. */
 const sentValues = new WeakMap();
+/** Players whose current freeze an NPC caused: the bar is not started for it. */
+const npcFreezes = new WeakSet();
 
 function startBuff(player, struct, value) {
   player.getPacketSender().sendClientScript(BUFF_BAR_START_SCRIPT, struct, value);
 }
 
-/** The tick the freeze ends on, or 0 when not frozen. */
+/** The tick the freeze ends on, or 0 when not frozen or when an NPC caused the freeze. */
 function freezeEnd(player, now) {
   const ticks = Math.max(0, Number(player.getTimers?.()?.getTicks?.(core.TimerKey.FREEZE) ?? 0));
-  return ticks > 0 ? now + ticks : 0;
+  if (ticks <= 0) npcFreezes.delete(player);
+  return ticks > 0 && !npcFreezes.has(player) ? now + ticks : 0;
+}
+
+/** Each new freeze says whether an NPC caused it (a freeze cannot land on one still running). */
+function onFrozen({ target, source }) {
+  if (!target?.isPlayer?.()) return;
+  if (source?.isNpc?.() === true) npcFreezes.add(target);
+  else npcFreezes.delete(target);
 }
 
 /** The tick the Staff of the dead special started on, or 0 when it is not running. */
@@ -97,6 +112,7 @@ function register(api) {
   api.onPlayerProcess(onProcess);
   api.onPlayerLogout(onLogout);
   api.onCustomEvent("abyssal-sire:stunned", onSireStunned);
+  api.onCustomEvent("combat:frozen", onFrozen);
 }
 
 module.exports = {

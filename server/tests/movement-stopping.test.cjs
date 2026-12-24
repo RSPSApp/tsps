@@ -239,6 +239,44 @@ test('the NPC-only step policy never runs for a player sharing that area', t => 
   assert.ok(f.writes.length > 0, 'real player movement reaches the session write transport');
 });
 
+test('a stepWhileHeld step waits out external movement and is walked once it ends, hold still on', t => {
+  const f = stepActor(t, undefined, { player: true });
+  const target = f.start.transform(1, 0);
+  assert.equal(f.queue.canWalkTo(target), true);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.stepWhileHeld(1, 0), true);
+  f.queue.setExternalMovement(true);
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(f.start), 'no step while external movement runs');
+  now += 1000;
+  assert.equal(f.queue.hasPendingWork(), true, 'the held step is still pending');
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(target), 'the held step is walked after the external movement');
+  assert.equal(f.queue.isStepHeld(), true);
+});
+
+test('free movement input cannot walk a player whose steps are held (stepWhileHeld: no click moves the player between steps)', t => {
+  const FreeMovement = require('../plugins/world/FreeMovement.plugin');
+  let input;
+  FreeMovement.register({ core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => { if (name === 'player:movement-input') input = handler; },
+    onPlayerProcess() {}, onPlayerLogout() {},
+  });
+  const f = stepActor(t, undefined, { player: true });
+  let clock = performance.now();
+  t.mock.method(performance, 'now', () => clock);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.isStepHeld(), true);
+  for (let seq = 0; seq < 10; seq++) {
+    clock += 600;
+    input({ player: f.mobile, packet: { seq, dx: 32767, dy: 0, rotation: 512, duration: 40, active: true } });
+    f.queue.process();
+  }
+  assert.ok(f.mobile.getLocation().equals(f.start), 'a held player stays on the tile');
+});
+
 test('the inherited neutral area policy preserves ordinary and scripted queued NPC walking', t => {
   for (const scripted of [false, true]) {
     const f = stepActor(t);
@@ -333,4 +371,24 @@ test('a real non-sheep NPC consumes distant retreat segments and recovers its un
   assert.ok(npc.getLocation().getDistance(home) <= 3);
   assert.ok(npc.getSpawnPosition().equals(home));
   assert.equal(npc.getMovementCoordinator().getRadius(), 3);
+});
+
+
+test('manual combat casts replace a running route; a later pre-cast movement click cancels the interaction', () => {
+  const core=PluginManager.getCoreApi();
+  for(const spell of [core.CombatSpells.BIND,core.CombatSpells.FIRE_SURGE,core.CombatSpells.ICE_BARRAGE]) {
+    const p=new Player(null);p.getSession=()=>({sendClientPacket:()=>true});
+    p.setLocation(new Location(3200,3200,0));
+    const target=new NPC(1,new Location(3203,3200,0));
+    p.getMovementQueue().requestWalk(new Location(3208,3200),true);
+    assert.ok(p.getMovementQueue().size()>0);
+    p.getCombat().castSpellOn(target,spell);
+    assert.equal(p.getMovementQueue().size(),0,'cast selection replaces the old run');
+    assert.equal(p.getCombat().getTarget(),target);
+    assert.equal(p.getCombat().getCastSpell(),spell);
+    const connection=new ClientConnection({isOpen:()=>true,send:()=>true,onData(){},onError(){},onClose(){}});
+    connection.player=p;connection.walk(3208,3200,0,true);
+    assert.equal(p.getCombat().getTarget(),null,'movement before commitment still cancels the pending action');
+    assert.ok(p.getMovementQueue().size()>0);
+  }
 });

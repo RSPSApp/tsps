@@ -1,6 +1,6 @@
 "use strict";
 
-// The account changes every tool shares: the agent MCP's run_plan setup (a plan's player setup), the staff ::commands, a bot
+// The account changes every tool shares: the agent MCP's bot_plan op run setup (a plan's player setup), the staff ::commands, a bot
 // script's sdk.admin, scenario tests and bot deployments all change a player through these, and
 // the account setup format (Setup.AccountSetup.js) is these in one checked object.
 //
@@ -175,7 +175,7 @@ function wear(player, id, amount = 1, slot = core().ItemDefinition.forId(id).get
  */
 function loadKit(player, kit) {
   const presets = require("../../modes/pvp/Presets.PvpMode");
-  const { gameData } = require("../../player-sdk/Data.PlayerSdk");
+  const { gameData } = require("../../player-sdk/data/Data.PlayerSdk");
   const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
   const preset = presets.presetFromKit({ ...kit, autocastSpellId });
   player.setAttribute(presets.CURRENT_PRESET_ATTRIBUTE, preset);
@@ -214,6 +214,7 @@ function setQuestStage(player, quest, stage) {
 
 function setSpellbook(player, book) {
   player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
 }
 
 function setHitpoints(player, value) {
@@ -236,13 +237,13 @@ function setSpecialEnergy(player, value) {
 
 function setRunning(player, on) {
   player.setRunning(on);
-  player.getPacketSender().sendConfig?.(require("../../player-sdk/Messages.PlayerSdk").VARP_RUN, on ? 1 : 0);
+  player.getPacketSender().sendConfig?.(require("../../player-sdk/client/write/Messages.PlayerSdk").VARP_RUN, on ? 1 : 0);
   player.getPacketSender().sendRunStatus?.();
 }
 
 function setAutoRetaliate(player, on) {
   player.setAutoRetaliate(on);
-  player.getPacketSender().sendConfig?.(require("../../player-sdk/Messages.PlayerSdk").VARP_AUTO_RETALIATE, on ? 0 : 1);
+  player.getPacketSender().sendConfig?.(require("../../player-sdk/client/write/Messages.PlayerSdk").VARP_AUTO_RETALIATE, on ? 0 : 1);
 }
 
 /** "white" or "red" for a 20-minute skull, false for none. */

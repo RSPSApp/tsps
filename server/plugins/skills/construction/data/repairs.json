@@ -1,0 +1,70 @@
+{
+  "source": "Wiki Broken arrow 15221215, Broken staff 15432808, Rusty sword 15391363 (POH repair), Damaged armour 15394947, Broken armour 15221226 (Jagex's success charts and drop rates); Transcript:Armour stand 15403481 (the lines); rsprox 2601 rev 229 (the bench's arrow: seq 3654, sound 2104, 'mesbox' with the result)",
+  "finds": {
+    "Broken arrow": {
+      "skill": "FLETCHING", "low": 180, "high": 240, "experience": 8, "bench": true,
+      "fail": "You accidentally break the arrow beyond repair.",
+      "results": [
+        [884, 57, "You repair the arrow and find it is an iron arrow."],
+        [882, 24, "You repair the arrow and find it is a bronze arrow."],
+        [886, 10, "You repair the arrow and find it is a steel arrow."],
+        [53, 5, "You repair the arrow and find it is a headless arrow."],
+        [888, 4, "You repair the arrow and find it is a mithril arrow."]
+      ]
+    },
+    "Broken staff": {
+      "skill": "CRAFTING", "low": 150, "high": 240, "experience": 14.5, "bench": true,
+      "fail": "You accidentally break the staff beyond repair.",
+      "results": [
+        [1379, 57, "You repair the staff and find it is an ordinary staff."],
+        [1389, 26, "You repair the staff and find it is a magic staff."],
+        [1383, 5, "You repair the staff and find it is a staff of water."],
+        [1381, 4, "You repair the staff and find it is a staff of air."],
+        [1385, 4, "You repair the staff and find it is a staff of earth."],
+        [1387, 4, "You repair the staff and find it is a staff of fire."]
+      ]
+    },
+    "Rusty sword": {
+      "skill": "SMITHING", "low": 100, "high": 240, "experience": 25, "bench": false,
+      "fail": "You accidentally break the sword.",
+      "results": [
+        [1293, 37, "You remove the dust to reveal a long sword."],
+        [1279, 20, "You remove the dust to reveal an iron sword."],
+        [1277, 17, "You remove the dust to reveal a bronze sword."],
+        [1291, 7, "You remove the dust to reveal a bronze long sword."],
+        [1281, 6, "You remove the dust to reveal a steel sword."],
+        [1295, 4, "You remove the dust to reveal a steel long sword."],
+        [1299, 4, "You remove the dust to reveal a mithril long sword."],
+        [1283, 3, "You remove the dust to reveal a black sword."],
+        [1297, 2, "You remove the dust to reveal a black longsword."]
+      ]
+    },
+    "Damaged armour": {
+      "skill": "SMITHING", "low": 75, "high": 240, "experience": 25, "bench": false,
+      "fail": "You accidentally break the armour beyond repair.",
+      "results": [
+        [1115, 57, "You repair the armour and find it is an iron platemail body."],
+        [1117, 24, "You repair the armour and find it is a bronze platemail body."],
+        [1119, 10, "You repair the armour and find it is a steel platemail body."],
+        [1125, 5, "You repair the armour and find it is a black platemail body."],
+        [1121, 4, "You repair the armour and find it is a mithril platemail body."]
+      ]
+    },
+    "Broken armour": {
+      "skill": "SMITHING", "low": 70, "high": 240, "experience": 25, "bench": false,
+      "fail": "You accidentally break the armour beyond repair.",
+      "results": [
+        [1067, 57, "You repair the armour and find it is a pair of iron platemail legs."],
+        [1081, 57, "You repair the armour and find it is an iron platemail skirt."],
+        [1075, 24, "You repair the armour and find it is a pair of bronze platemail legs."],
+        [1087, 24, "You repair the armour and find it is a bronze platemail skirt."],
+        [1069, 10, "You repair the armour and find it is a pair of steel platemail legs."],
+        [1083, 10, "You repair the armour and find it is a steel platemail skirt."],
+        [1077, 5, "You repair the armour and find it is a pair of black platemail legs."],
+        [1089, 5, "You repair the armour and find it is a black platemail skirt."],
+        [1071, 4, "You repair the armour and find it is a pair of mithril platemail legs."],
+        [1085, 4, "You repair the armour and find it is a mithril platemail skirt."]
+      ]
+    }
+  }
+}

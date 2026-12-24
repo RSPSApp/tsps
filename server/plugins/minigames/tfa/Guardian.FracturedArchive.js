@@ -8,8 +8,7 @@
  * - Touch: "Begin the challenge?" Yes./No. "Challenge started: Archive Guardian.", music 887,
  *   npc_archive_guardian_spawn01 with its graphic, the exit's ops gone; five ticks later it is
  *   tfa_guardian (16659) and the four batteries are active. Its shield, the batteries and its
- *   health (twice the shield) scale with the party: 550/180/1,100 for two up to 1,260/400/2,520
- *   for five.
+ *   health scale with the party (SHIELD, BATTERY and HEALTH below).
  * - Flying, it acts every 5 ticks: a ranged attack (range_attack01, projectile 4201 per target,
  *   landing four ticks later with 4200), and every fifth a special that grows two mushrooms per
  *   player, one beside them and one three tiles off. A mushroom ripens three ticks later
@@ -25,8 +24,8 @@
  *   full shield.
  * - Enraged (below a third): in the air with no ranged attacks; every 20 ticks a special, five
  *   ticks later enraged_phase01 with "The Archive Guardian focuses intently on you!", ten ticks
- *   later 43 damage on that player, through prayer. A battery about four tiles from where it
- *   lands takes the blast instead (a hit of its full hitpoints, guthixian_battery_despawn, a
+ *   later 43 damage on that player (duo), shared by whoever stands in the beam (Wiki). A
+ *   battery about four tiles from where it lands takes the blast instead (a hit of its full hitpoints, guthixian_battery_despawn, a
  *   camera shake, the destroyed battery), the player takes 20, and four ticks later the
  *   Guardian loses 40% of its shield. The second battery grounds it at once, taking the rest of
  *   the shield and as much again from its health. On the ground for good, its special, a dive
@@ -113,17 +112,30 @@ const DAMAGE = {
   /** A battery's overflow, or a full charge on the ground, takes at most this share of its health (Wiki). */
   BATTERY_HEALTH_SHARE: 0.15,
   POISON: 10,
+  /**
+   * The beam's total for each player still fighting, split between everyone it hits (beam). An estimate:
+   * the Wiki (The Fractured Archive/Strategies, Archive Guardian) has it shared but gives no total. Captured: 43 on the
+   * target of a duo, with neither their prayer nor whether they shared it known; 43 a player assumes they shared it and
+   * reduced nothing. It does not fit the Wiki's "fatal attack when two or more players are present" and "99+": alone in
+   * it, the target of a duo takes 86. Shared under Protect from Magic, the 43 would mean about 64 a player.
+   */
   BEAM: 43,
+  /** Protect from Magic, or a wall in the way, each let two thirds through, multiplied (Wiki). */
+  BEAM_REDUCED: 2 / 3,
   BEAM_ABSORBED: 20,
 };
+/** How far from the beam's middle line a player's tile still shares it, in tiles (estimate: a tile-wide beam). */
+const BEAM_HALF_WIDTH = 0.5;
 
+/** Hitpoints by party size (Wiki, Archive Guardian 15435392): the shield and the health pool on the ground. */
+const SHIELD = { 2: 550, 3: 800, 4: 1030, 5: 1260, 6: 1490, 7: 1720, 8: 1950 };
+const HEALTH = { 2: 1100, 3: 1600, 4: 2060, 5: 2520, 6: 2980, 7: 3440, 8: 3910 };
 /**
- * Hitpoints by party size (captured with 2-5 players): the shield, the batteries, and the
- * health pool on the ground, always twice the shield. A battery's break takes 40% of the shield.
- * Solo and duo got 10% more after release (Wiki: 610 for two); the duo battery follows (estimate).
+ * The batteries: 150 (cache), 45% more for three and another 42 points per further player (Wiki, Inert Guardian
+ * 15429564, quoting Mod Ash). Rounded to tens, as that growth gives all but two of the raid's other figures (estimate).
  */
-const SHIELD = { 2: 610, 3: 800, 4: 1030, 5: 1260 };
-const BATTERY = { 2: 200, 3: 250, 4: 330, 5: 400 };
+const BATTERY = { 2: 150, 3: 220, 4: 280, 5: 340, 6: 410, 7: 470, 8: 530 };
+/** What a battery's break takes of the shield. */
 const BATTERY_SHARE = 0.4;
 const SWOOP_FROM = 7;
 const SWOOP_LAND = 3;
@@ -157,7 +169,7 @@ class GuardianRoom extends Raid.Room {
     const { npc, loc } = Shared.ids();
     this.phase = PHASE.INERT;
     this.maxShield = this.scaled(SHIELD);
-    this.maxHealth = this.maxShield * 2;
+    this.maxHealth = this.scaled(HEALTH);
     this.health = this.maxHealth;
     this.landings = 0;
     this.enraged = false;
@@ -190,7 +202,7 @@ class GuardianRoom extends Raid.Room {
     this.phase = PHASE.WAKING;
     // Scaled for the party that touched it (Room.start fixed the size).
     this.maxShield = this.scaled(SHIELD);
-    this.maxHealth = this.maxShield * 2;
+    this.maxHealth = this.scaled(HEALTH);
     this.health = this.maxHealth;
     this.setExitOps(false);
     this.guardian.performGraphic(Shared.gfx(Shared.id("spotanim", "GUARDIAN_SPAWN")));
@@ -578,10 +590,17 @@ class GuardianRoom extends Raid.Room {
     this.guardian.performAnimation(new Animation(Shared.id("seq", "GUARDIAN_ENRAGED")));
     this.guardian.performGraphicInSlot(2, Shared.gfx(Shared.id("spotanim", "ENRAGED")));
     target.sendMessage(FOCUS_MESSAGE);
+    // Everyone is told whom it is after (Wiki), so they can share the beam.
+    for (const player of this.fighters()) {
+      if (player !== target) player.sendMessage(FOCUS_MESSAGE.replace("on you!", `on ${Shared.displayName(target)}!`));
+    }
     this.later(TIME.BEAM_AFTER_FOCUS, () => this.beam(target));
   }
 
-  /** The beam lands where the player stands; a live battery close by takes it instead. */
+  /**
+   * The beam lands where the player stands; a live battery close by takes it instead. Otherwise it is split evenly
+   * between the target and everyone on their tile or in the line of fire, each reducing their own share (Wiki).
+   */
   beam(target) {
     if (!this.fighters().includes(target) || (this.phase !== PHASE.FLYING && !this.final)) return;
     const at = target.getLocation();
@@ -591,12 +610,40 @@ class GuardianRoom extends Raid.Room {
     const activeId = Shared.id("npc", "BATTERY_ACTIVE");
     const battery = this.batteries.find((npc) => npc.getId() === activeId && !npc.__tfaDestroyed && Shared.distanceTo(npc, at) <= BATTERY_REACH);
     if (!battery) {
-      Shared.damage(target, DAMAGE.BEAM);
+      const fighters = this.fighters();
+      const hit = fighters.filter((player) => player === target || this.inBeam(player, at));
+      const share = (DAMAGE.BEAM * fighters.length) / hit.length;
+      for (const player of hit) Shared.damage(player, Math.floor(share * this.beamReduction(player) + 1e-9));
       return;
     }
     Shared.damage(target, DAMAGE.BEAM_ABSORBED);
     // The beam fills it at once (captured: a hit of its full hitpoints); its death breaks it.
     Shared.damage(battery, battery.getHitpoints(), "YELLOW");
+  }
+
+  /** On the target's tile, or in the line from its middle through that tile and on past it. */
+  inBeam(player, at) {
+    const tile = player.getLocation();
+    if (tile.getX() === at.getX() && tile.getY() === at.getY()) return true;
+    const from = this.guardian.getLocation();
+    const middle = (this.guardian.getSize() - 1) / 2;
+    const beamX = at.getX() - from.getX() - middle;
+    const beamY = at.getY() - from.getY() - middle;
+    const length = Math.hypot(beamX, beamY);
+    // Straight down on a target under its middle: only their tile.
+    if (length === 0) return false;
+    const x = tile.getX() - from.getX() - middle;
+    const y = tile.getY() - from.getY() - middle;
+    return x * beamX + y * beamY > 0 && Math.abs(x * beamY - y * beamX) / length <= BEAM_HALF_WIDTH;
+  }
+
+  /** What a player's prayer and cover let through of their share of the beam. */
+  beamReduction(player) {
+    const { RegionManager } = Shared.core();
+    const size = this.guardian.getSize();
+    const open = RegionManager.withProjectileActors([this.guardian, player], () =>
+      RegionManager.canProjectileAttackBounds(this.guardian.getLocation(), player.getLocation(), size, size, 1, 1, this.area));
+    return (Shared.isProtected(player, "magic") ? DAMAGE.BEAM_REDUCED : 1) * (open ? 1 : DAMAGE.BEAM_REDUCED);
   }
 
   destroyBattery(battery) {
@@ -749,12 +796,22 @@ function touchGuardian(event) {
   return true;
 }
 
+/**
+ * "combat:npc-poison": its attacks never poison, though its definition calls it poisonous; only its mushrooms do
+ * (Wiki, Archive Guardian 15435392: "Yes (Mushrooms)"), which burst() applies itself.
+ */
+function attackPoison(event) {
+  const room = event.target?.isPlayer?.() ? Raid.raidOf(event.target)?.room : null;
+  if (room instanceof GuardianRoom && event.attacker === room.guardian) event.handled = true;
+}
+
 const HUB_DATA = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "fractured-archive.json"), "utf8")).hub;
 
 module.exports = function registerGuardian(api) {
   Shared.bind(api);
   Raid.registerRoom("GUARDIAN", GuardianRoom);
   api.onNpcInteraction("<col=00ffff>Inert Guardian</col>", { Touch: touchGuardian });
+  api.onCustomEvent("combat:npc-poison", attackPoison);
 };
 
-Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, BATTERY });
+Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, HEALTH, BATTERY });

@@ -226,7 +226,7 @@ for (const [casterX, end] of [[3206, 86], [3205, 76]]) {
     assert.equal(method.canAttack(player, npc), true);
     const hit = method.hits(player, npc)[0];
     assert.deepEqual(caster.sounds(), [encodeSound(1460, { x: 3200, y: 3200, level: 0, loops: 1, delay: end, radius: 10, attenuation: 0 })]);
-    assert.equal(hit.getDelay(), Math.ceil(end / 30), 'the hit lands with the projectile');
+    assert.equal(hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit), Math.ceil(end / 30), 'the hitsplat shows with the projectile');
   });
 }
 

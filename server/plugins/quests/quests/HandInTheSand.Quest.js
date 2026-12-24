@@ -26,15 +26,17 @@
  * This quest claims the bell only on its Quest Helper bell steps and hands the
  * shared entry point over to Zogre while Zogre still needs it (the bell for
  * its evidence conversation, Zavistic for its evidence hand-in).
- * Bert's daily sand is ArdougneBertSandDiary, including the opt-out. The Elite
- * Ardougne automatic drop-off is not done: the login line was not captured. The Wizards'
+ * Bert's daily sand and his options for it are ArdougneBertSandDiary. The Wizards'
  * Guild shop unlock is not reproduced. Whether the door must be open for the lens is
  * not checked (Ours: the lens is always used from the doorway tile).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { talkMaySetOff } = require("../../world/LastClick");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
 
   const PAGE = "The Hand in the Sand";
@@ -130,6 +132,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const LANTERN_LENS = ItemIdentifiers.LANTERN_LENS;
   const EARTH_RUNE = ItemIdentifiers.EARTH_RUNE;
   const BUCKET_OF_SAND = ItemIdentifiers.BUCKET_OF_SAND;
+  const COINS = ItemIdentifiers.COINS;
 
   const SANDYS_DESK = ObjectIdentifiers.SANDYS_DESK; // 10805
   const SANDYS_COFFEE_MUG = ObjectIdentifiers.SANDYS_COFFEE_MUG; // 10807
@@ -194,6 +197,12 @@ module.exports = function registerHandInTheSandQuest(api) {
   const SCROLL_EXCHANGE_MESSAGE = "FaLLxx";
   const BETTY_TELEPORT_ACTION = "AkVFLg";
   const BETTY_VIAL_MESSAGE = "sB80ti";
+  /**
+   * Betty's standard dialogue after the quest, "Could I buy some more pink dye?": rsprox 226/01698.txt t2792 and
+   * 230/02884.txt t7411 (normal worlds) take 20 coins and give the dye (6955) as the objectbox opens with it.
+   */
+  const PINK_DYE_SALE_MESSAGE = "cbITuD";
+  const PINK_DYE_PRICE = 20;
   const LENS_COUNTER_MESSAGE = "qbH1_c";
   const SERUM_SAND_MESSAGE = "UUCsu7";
   const NEW_SERUM_MESSAGE = "zSmspN";
@@ -227,6 +236,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     [SCROLL_EXCHANGE_MESSAGE, MAGICAL_ORB],
     [LENS_MADE_MESSAGE, ROSE_TINTED_LENS],
     [BETTY_VIAL_MESSAGE, VIAL],
+    [PINK_DYE_SALE_MESSAGE, PINK_DYE],
     [LENS_COUNTER_MESSAGE, TRUTH_SERUM],
     [SERUM_SAND_MESSAGE, SAND],
     [NEW_SERUM_MESSAGE, TRUTH_SERUM],
@@ -328,6 +338,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   const distractionRolls = new WeakMap();
   /** The sandpit scene each player is in, with its Bert. */
   const cutscenes = new Map();
+  /** Back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
+  const awaitingZavistic = new WeakSet();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -725,6 +737,13 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     const value = String(text).toLowerCase().replace(/[‘’]/g, "'");
     const has = (itemId) => held(player, itemId);
+    const coins = player.getInventory().getAmount(COINS);
+    // Her standard page's "Could I buy some more pink dye?" (Transcript:Betty: "After The Hand in the Sand:").
+    if (npcId === BETTY_NPC_ID && value.includes("after the hand in the sand")) return quest.getStage(player) >= STAGE_COMPLETE;
+    if (value.includes("has 20 coins and open inventory space")) {
+      return coins >= PINK_DYE_PRICE && freeSlots(player) >= 1;
+    }
+    if (value.includes("doesn't have 20 coins")) return coins < PINK_DYE_PRICE;
     if (value.includes("inventory space")) return freeSlots(player) < 1;
     if (value.includes("speaking to zavistic rarve via the bell")) return atTheBell.has(player);
     if (value.includes("speaking to zavistic rarve inside the guild")) return !atTheBell.has(player);
@@ -772,14 +791,7 @@ module.exports = function registerHandInTheSandQuest(api) {
         !has(BUCKET_OF_SAND)
       );
     }
-    if (value.includes("elite ardougne diary")) return eliteArdougne(player);
     return null;
-  }
-
-  function eliteArdougne(player) {
-    const request = { player, diary: "ardougne", tier: "elite", complete: false };
-    api.emitCustomEvent("diary:is-complete", request);
-    return request.complete === true;
   }
 
   /** One roll per pickpocket attempt, read by both of the page's outcome conditions. */
@@ -896,6 +908,25 @@ module.exports = function registerHandInTheSandQuest(api) {
       setCounter(player, true);
       return;
     }
+    if (stepId === PINK_DYE_SALE_MESSAGE) {
+      const inventory = player.getInventory();
+      // Her standard page offers the dye only once the quest is done (answerCondition hides the option before then);
+      // should the sale still be reached there before completion, nothing is sold. Ethically Acquired Antiquities'
+      // Betty pages play the same sale (branch JcQibM) on their own terms, so they are left alone.
+      // A quest page arrives with its variant (EAA: "clues-in-port-sarim-talking-to-betty..."); her own page has none.
+      const variant = event.playing?.variant;
+      const standardPage = !variant || variant === "standard-dialogue";
+      const preQuest = standardPage && quest.getStage(player) < STAGE_COMPLETE;
+      // The page checked both a step earlier; without them now there is no sale and no box.
+      if (preQuest || inventory.getAmount(COINS) < PINK_DYE_PRICE || freeSlots(player) < 1) {
+        event.handled = true;
+        event.box = undefined;
+        return;
+      }
+      inventory.deleteNumber(COINS, PINK_DYE_PRICE);
+      inventory.adds(PINK_DYE, 1);
+      return;
+    }
     if (stepId === LENS_COUNTER_MESSAGE) {
       if (held(player, ROSE_TINTED_LENS) && serumLevel(player) === SERUM_LENS) {
         player.getInventory().deleteNumber(ROSE_TINTED_LENS, 1);
@@ -1010,6 +1041,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
 
     if (event.action === "teleport" && stepId === BETTY_TELEPORT_ACTION) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       teleportToBetty(player);
       return;
@@ -1180,6 +1212,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     });
     Scenes.later(player, TELEPORT_LAND_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       player.moveTo(new Location(...BETTYS_SHOP));
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     });
@@ -1211,7 +1244,6 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (cutscenes.get(player) !== state) return;
       state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: BELL_RETURN });
       Scenes.controls(player, true, true);
-      if (state.leaveOnOpen) return leaveSandpit(player);
       player.getPacketSender().sendJingle(CUTSCENE_JINGLE, 0);
       Scenes.later(state.scene, CUTSCENE.BERT_TICKS - CUTSCENE.ENTER_TICKS, () => {
         state.bert = Scenes.actor(state.scene, BERT_SANDPIT_NPC_ID, CUTSCENE_BERT, null, { direction: api.core.Direction.SOUTH.id });
@@ -1224,12 +1256,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   /** From the second box's continue (t8625): the fade at 8633, back at the bell with Zavistic beside it at 8635. */
   function leaveSandpit(player) {
     const state = cutscenes.get(player);
-    if (!state || state.leaving) return;
-    if (!state.scene) {
-      // Still fading in: leave as soon as the copy of the sandpit is open.
-      state.leaveOnOpen = true;
-      return;
-    }
+    if (!state?.scene || state.leaving) return;
     state.leaving = true;
     Scenes.later(player, CUTSCENE.FADE_OUT_AFTER_SECOND_BOX, () => Scenes.fade(player, true));
     Scenes.later(player, CUTSCENE.RETURN_AFTER_SECOND_BOX, () => {
@@ -1239,15 +1266,9 @@ module.exports = function registerHandInTheSandQuest(api) {
       bell.summon(player, ZAVISTIC_AFTER_CUTSCENE, api.core.Direction.SOUTH_WEST.id);
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
+      awaitingZavistic.add(player);
+      Scenes.later(player, CUTSCENE.LINE_AFTER_SECOND_BOX - CUTSCENE.RETURN_AFTER_SECOND_BOX, () => awaitingZavistic.delete(player));
     });
-  }
-
-  /**
-   * Ours: a chat closed (Esc) during the sandpit cutscene would never reach the second box's continue, so the
-   * scene leaves as that continue does: the fade, back at the bell, the step to play again by ringing it.
-   */
-  function closeInSandpit({ player }) {
-    if (player && cutscenes.has(player)) leaveSandpit(player);
   }
 
   function sceneEnded(player, scene, logout) {
@@ -1260,6 +1281,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleLogout({ player }) {
     const state = cutscenes.get(player);
     if (state && !state.scene) cutscenes.delete(player);
+    awaitingZavistic.delete(player);
   }
 
   // ==========================================================================
@@ -1526,7 +1548,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
-  api.onCustomEvent("interface:close", closeInSandpit);
+  // The sandpit is left from its second box's continue.
+  holdSceneClicks(api, (player) => cutscenes.has(player) || awaitingZavistic.has(player));
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncAuxiliaries);
 };

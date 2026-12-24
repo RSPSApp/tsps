@@ -31,8 +31,8 @@ recording is silent. Runs are listed newest first.
   tile south of the player (ticks 741-745). One per player: the "Wait!" talk (tick 768) adds none
   (issue #7650).
 - **fixed** The Black Knight Titan followed the player off his tile. He never moves (Wiki; idle on
-  2791,4722 through the recorded fight) and respawns 5 ticks after removal (Wiki respawn 5; the
-  recording removes him at tick 2390 and adds him at 2394, a gap of 4). His tile has the cache's
+  2791,4722 through the recorded fight) and respawns 4 ticks after removal (the recording removes
+  him at tick 2390 and adds him at 2394; it beats the Wiki's respawn 5). His tile has the cache's
   blocked map flag, so it stays impassable while he is dead, and every crossing needs a kill until
   Percival is king (Wiki) (issue #7650).
 - **open** Merlin's lines at stage 9 without the Grail are not in the recording; the transcript's are

@@ -111,7 +111,7 @@ module.exports = {
   config: {
     "quests:equipment-requirements": {
       type: "boolean", label: "Quest equipment and spellbook requirements", default: true,
-      help: "Require quest completion for equipment and spellbook access (including the Arceuus spells that need A Kingdom Divided and the Lunar spells that need Dream Mentor), and boss kills for ancient rings. Turn off to remove these restrictions. Player bots bypass equipment requirements.",
+      help: "Require quest completion, or the part of a quest, diary tier or training an item needs, for equipment and spellbook access (including the Arceuus spells that need A Kingdom Divided and the Lunar spells that need Dream Mentor), and boss kills for ancient rings. Turn off to remove these restrictions. Player bots bypass equipment requirements.",
     },
   },
   QUESTS,
@@ -120,6 +120,7 @@ module.exports = {
     require("./Equipment.Quests")(api);
     require("./Shops.Quests")(api);
     require("./QuestRuntime").registerQuestWidgets(api);
+    require("./QuestScenes").init(api.core);
     require("./ChatheadAnimations.QuestRuntime")(api);
     for (const quest of questsForWorld(api.core)) {
       const questApi = api.withProfileLabel?.(`Quests/${quest}`) ?? api;

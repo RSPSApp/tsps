@@ -20,7 +20,7 @@ const PHOSANI_DEATHS_ATTRIBUTE = "nightmare:phosani-deaths";
 const SKIP_WARNING_ATTRIBUTE = "nightmare:skip-warning";
 const PHOSANI_SKIP_WARNING_ATTRIBUTE = "nightmare:phosani-skip-warning";
 const SKIP_LEAVE_WARNING_ATTRIBUTE = "nightmare:skip-leave-warning";
-/** What Shura or Sister Senga hold from a death in the dream: { holder, items: [[id, amount]] }. */
+/** What Shura or Sister Senga hold from a death in the dream: { holder, items, paid } (Retrieval.Nightmare). */
 const HELD_ITEMS_ATTRIBUTE = "nightmare:held-items";
 /** Sister Senga's introduction has been heard. */
 const PHOSANI_INTRO_ATTRIBUTE = "nightmare:phosani-intro";
@@ -157,11 +157,25 @@ function strike(npc, player, style, maxHit, delay, { accurate = false, prayed = 
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
   const factor = prayed ? prayed(style, protectedStyle(player)) : 1;
   if (factor !== 1) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
   return hit;
+}
+
+/**
+ * Takes an object out of the fight: the server forgets it, and the client is shown the cache's
+ * invisible loc in its place (same tile, shape and rotation), which is what live does when the
+ * flowers wither and when a spore bursts (rsprox 1757 4092, 4642). A bare `deregister(object, false)`
+ * leaves the object on every screen for the rest of the dream.
+ */
+function clearObject(fight, object) {
+  const { GameObject, ObjectManager } = core;
+  const at = object.getLocation();
+  const cleared = new GameObject(data.cleared.loc, at, object.getType(), object.getFace(), fight.dream.area);
+  ObjectManager.deregister(object, false);
+  ObjectManager.register(cleared, true);
+  return cleared;
 }
 
 /** Damage no prayer or armour stops (claws, flowers, a blast, a parasite bursting out). */
@@ -171,7 +185,7 @@ function damage(target, amount, fight = null, allowedForPerfect = false) {
   if (fight?.phosani && !allowedForPerfect) {
     require("./CombatAchievements.Nightmare").damageTaken(fight, target, value);
   }
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 function heal(target, amount) {
@@ -190,9 +204,64 @@ function formatTicks(ticks) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/**
+ * Who to pay for a kill `player` was at: themselves while they are in the world (a leaving player is held there until
+ * they are paid, Fight's `owes`), the same character logged in again if they left and came back, otherwise their
+ * last object, who has left the world (`away`).
+ */
+function payee(player) {
+  if (player.hasLeftWorld?.() !== true) return player;
+  const online = core.World?.getPlayerByName?.(player.getUsername());
+  return online && online.hasLeftWorld?.() !== true && online.getProfile?.() === player.getProfile?.() ? online : player;
+}
+
+/** Whether a payee has left the world: their last save is made, so what they are owed goes to it offline. */
+const away = (player) => player.hasLeftWorld?.() === true;
+
+/**
+ * Writes `update(attributes)` into the save of a payee who has left the world, the offline route (PlayerPersistence
+ * .updateOffline): it edits their newest save and refuses while they are online, so nothing newer is overwritten.
+ */
+function updateAway(player, update, reason) {
+  const persistence = core.GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = player.getUsername();
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, (save) => { save.attributes = update({ ...(save.attributes ?? {}) }); }, reason, player.getProfile?.()))
+    .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
+}
+
+/**
+ * Whether a player still in the world is on their way out of it: queued for removal (a lost connection, a kick, a
+ * server update) and only held there until what is owed to them is settled (Player.heldByRewards).
+ */
+const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.()?.includes(player) === true;
+
+/** Where a player's save puts them in the open world: where they stand, or outside Death's Office for one who is in there. */
+function savedTile(player) {
+  const query = { player, tile: null };
+  api.emitCustomEvent("deaths-office:outside", query);
+  return query.tile ?? player.getLocation().clone();
+}
+
+/**
+ * Where a payee's loot lands, { where, area }. Inside the boss's instance `area` (`inside`), on the tile `here` in it.
+ * Otherwise where they can pick it up, as the instance can't be entered again and goes when it empties: on their tile
+ * where they now stand, in their own area if any. One who has left the world finds it where they logged out; one held
+ * on their way out finds it where they will be saved, in the open world: `logoutTile` if they are leaving from inside
+ * (where the area puts a player logging out), else where they stand. Neither the Wiki nor any recording covers this.
+ */
+function lootSpot(player, area, { inside, here, logoutTile }) {
+  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : savedTile(player), area: null };
+  if (inside) return { where: here, area };
+  const own = away(player) ? null : player.getPrivateArea?.() ?? null;
+  if (own && own !== area && !own.isDestroyed?.()) return { where: player.getLocation().clone(), area: own };
+  return { where: savedTile(player), area: null };
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks,
+  payee, away, leaving, updateAway, lootSpot, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

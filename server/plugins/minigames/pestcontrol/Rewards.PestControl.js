@@ -123,7 +123,7 @@ function refusal(player, reward) {
     // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
     const claim = { player, minigame: "pest-control", allow: true };
     pluginApi.emitCustomEvent("minigame:xp-reward", claim);
-    if (!claim.allow) return "You can't claim experience rewards on this character.";
+    if (!claim.allow) return claim.message ?? "You can't claim experience rewards on this character.";
     if (core.PluginManager.emitCanGainExperience(player, skill, xp, true).allow === false)
       return "You can't gain experience in that skill right now.";
   } else if (reward.skill && skills.getCurrentLevel(Skill[reward.skill]) < SKILL_LEVEL) {

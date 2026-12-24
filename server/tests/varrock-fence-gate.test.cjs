@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/varrock-fence-gate.test.cjs
 //
 // The fence gate east of Varrock by the quetzal platform (vm_fencegate_l/_r, 24560/24561, at
-// 3296,3428-3429). rsprox captures 232/3228 ticks 561-568, 642-644 and 931-937, 232/3227 tick
-// 4504 and 232/3231 tick 288: Open swaps both leaves for vm_fencing_invisible_wall (24562) in the
+// 3296,3428-3429). rsprox captures 232/3228 ticks 561-568, 642-644 and 931-937, 232/3227 ticks
+// 4502-4516 and 232/3231 ticks 286-294: Open swaps both leaves for vm_fencing_invisible_wall (24562) in the
 // doorway and swings them west (24561 at 3295,3429 and 24560 at 3294,3429, rotation 1), the player
 // walks across on the next tick, and the closed gate is back two ticks after it opened. No synth
 // is sent for the gate (the only sound in the windows is the patrol wheelbarrow's sound_area 3670).

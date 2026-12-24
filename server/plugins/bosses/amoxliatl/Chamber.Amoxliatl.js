@@ -7,6 +7,7 @@
  * out - ends it; a player saved inside comes back outside the door, and a death there leaves its
  * grave outside the door too (Wiki: "a grave outside the instance").
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Amoxliatl");
 
 const CHUNK = 8;
@@ -29,6 +30,11 @@ function areaClass() {
 
     getName() {
       return "Amoxliatl's chamber";
+    }
+
+    /** Her own chamber's copy: league tasks judge its tiles as map square 5446's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
     }
 
     /** As captured: the multiway indicator comes on with the move in. */
@@ -220,6 +226,7 @@ function enterChamber(player, echoToken = null) {
   player.getMovementQueue().reset();
   Common.travel(player, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     if (echoToken && (!validateEcho(player, echoToken) || !questComplete(player) || !player.getLocation().equals(origin) || player.getHitpoints() <= 0)) { session.end(); return; }
     const { arrival, arrivalFace, music, spawn } = Common.data;
     session.area.enter(player);
@@ -268,6 +275,7 @@ function questFight(request) {
   request.handled = true;
   Common.travel(request.player, () => {
     if (session.ended) return;
+    if (died(request.player)) return session.end();
     session.area.enter(request.player);
     const { music, spawn } = Common.data;
     request.player.moveTo(session.tile([1371, 4511, 0]));
@@ -287,7 +295,7 @@ function leave(player) {
 
 function leaveChamber(player) {
   player.getMovementQueue().reset();
-  Common.travel(player, () => leave(player));
+  Common.travel(player, () => !died(player) && leave(player));
 }
 
 /** Exit asks first. */
@@ -323,7 +331,7 @@ function graveOutside(request) {
 }
 
 function attachChamber(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onCustomEvent('amoxliatl:quest-fight', questFight);
@@ -335,4 +343,4 @@ function attachChamber(api) {
   api.onObjectInteraction("Ice blockage", { Exit: exit, "Quick-exit": quickExit });
 }
 
-module.exports = { attachChamber, sessionOf, leave };
+module.exports = { attachChamber, sessionOf, leave, _test: { get AreaClass() { return areaClass(); } } };

@@ -1,12 +1,13 @@
 "use strict";
 
-const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Location, Skill, ItemIdentifiers,
+const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, ForceMovement, GameObject, Item, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const { actionExperience } = require("../SkillActions");
 const ConstructionCore = require("./Core.Construction");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
+const { refuseHandDrops } = require("../../items/HandDrops");
 const EstateAgent = require("./EstateAgent.Construction");
 const Servants = require("./Servants.Construction");
 const Estate = require("./Estate.Construction");
@@ -33,34 +34,47 @@ const CombatRoom = require("./CombatRoom.Construction");
 const Dungeon = require("./Dungeon.Construction");
 const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
+const QuestList = require("./QuestList.Construction");
+const Fireplaces = require("./Fireplaces.Construction");
+const Beehive = require("./Beehive.Construction");
 const Decorations = require("./Decorations.Construction");
+const GoblinDecorations = require("./GoblinDecorations.Construction");
+const Ornaments = require("./Ornaments.Construction");
+const Heraldry = require("./Heraldry.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
 const Topiary = require("./Topiary.Construction");
+const Pumpkin = require("./Pumpkin.Construction");
 const TipJar = require("./TipJar.Construction");
 const Bookcase = require("./Bookcase.Construction");
 const Scrying = require("./Scrying.Construction");
 const CapeHanger = require("./CapeHanger.Construction");
+const LeagueHall = require("./LeagueHall.Construction");
 const Trophies = require("./Trophies.Construction");
 const MahoganyHomes = require("./MahoganyHomes.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const MaxHouse = require("./MaxHouse.Construction");
 const Nexus = require("./Nexus.Construction");
 const ClockworkToys = require("./ClockworkToys.Construction");
+const DropWarning = require("./DropWarning.Construction");
 
 const HAMMER_ID = ItemIdentifiers.HAMMER;
 const HAMMERS = [HAMMER_ID, ItemIdentifiers.IMCANDO_HAMMER, ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_];
 const SAW_ID = ItemIdentifiers.SAW;
 const TINDERBOX_ID = ItemIdentifiers.TINDERBOX;
-// Wiki (Nails): with several kinds carried, the higher tier goes first.
-const NAIL_IDS = [ItemIdentifiers.DRAGON_NAILS, ItemIdentifiers.RUNE_NAILS, ItemIdentifiers.ADAMANTITE_NAILS,
-  ItemIdentifiers.MITHRIL_NAILS, ItemIdentifiers.BLACK_NAILS, ItemIdentifiers.STEEL_NAILS,
-  ItemIdentifiers.IRON_NAILS, ItemIdentifiers.BRONZE_NAILS];
+const NAIL_IDS = ConstructionCore.nailIds(ItemIdentifiers);
 // The workshop's tool stores, in upgrade order.
 const TOOL_STORES = ["TOOL_STORE_1", "TOOL_STORE_2", "TOOL_STORE_3", "TOOL_STORE_4", "TOOL_STORE_5"];
 const BUILD_ANIMATION = Ids.seq("human_poh_build");
 const BUILD_SOUND = 938;
+// Spaces where the part clicked decides the build animation, over the piece's own: the combat ring's wall parts
+// (poh_gr_1_wall_*; its floor parts play human_poh_build_floor, rsprox 2770, 2772 and 2773) and the halls' stair spaces, where
+// a rug plays human_poh_build (252 tick 790 and 2620 tick 13504; no recording places one from the hall's rug spaces).
+const PART_ANIMATIONS = new Map([
+  ...Array.from({ length: 11 }, (_, i) => [15277 + i, Ids.seq("human_poh_build_wall")]),
+  ...[15380, 15381, 15390, 15391].map(id => [id, BUILD_ANIMATION]),
+]);
 // poh_portal_op: Yanille's portal once the Ardougne diary has changed it.
 const DIARY_PORTAL_ID = Ids.loc("poh_portal_op");
 const YANILLE_HOUSE_LOCATION_ID = 6;
@@ -116,10 +130,10 @@ const ADVERT_WARNING_TICKS = 100;
 // Expand the named furniture groups used by parlour hotspot menus.
 const FURNITURE_GROUPS = {
   PARLOUR_CHAIRS: ["CRUDE_WOODEN_CHAIR", "WOODEN_CHAIR", "ROCKING_CHAIR", "OAK_CHAIR", "OAK_ARMCHAIR", "TEAK_ARMCHAIR", "MAHOGANY_ARMCHAIR"],
-  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG"],
+  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "LEAGUE_RUG"],
   BOOKCASES: ["WOODEN_BOOKCASE", "OAK_BOOKCASE", "MAHOGANY_BOOKCASE"],
   FIREPLACES: ["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"],
-  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS"],
+  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS", "LEAGUE_CURTAINS"],
   // Dungeon spaces, in the house viewer's order (cache table 111/112).
   GUARDS: ["SKELETON_GUARD", "GUARD_DOG", "HOBGOBLIN", "BABY_RED_DRAGON", "HUGE_SPIDER", "TROLL_GUARD", "HELLHOUND"],
   DUNGEON_TRAPS: ["SPIKE_TRAP", "MAN_TRAP", "TANGLE_VINE", "MARBLE_TRAP", "TELEPORT_TRAP"],
@@ -127,8 +141,8 @@ const FURNITURE_GROUPS = {
   DUNGEON_LIGHTINGS: ["CANDLES", "TORCH", "SKULL_TORCH"],
   DUNGEON_DECORATIONS: ["DECORATIVE_BLOOD", "DECORATIVE_PIPE", "HANGING_SKELETON"],
   // The hall and dungeon stair spaces take a rug or a staircase (cache hotspot row stair_hotspot).
-  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE"],
-  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE"],
+  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
 };
 
 const HOUSE_OPTIONS_INTERFACE = Ids.iface("poh_options");
@@ -173,6 +187,8 @@ const lastVisited = new WeakMap();
 /** A teleport on its way to a group mate's house (Teleport to House's Group options): player -> owner. */
 const groupVisits = new WeakMap();
 const pendingFurnitureMenus = new WeakMap();
+/** House to the nail tasks of the pieces being hammered in there, by space. */
+const hammeringIn = new WeakMap();
 
 function defaultHouse() {
   return require("./StorageState.Construction").defaultHouse();
@@ -185,6 +201,7 @@ function houseStateFor(player) {
     const movedStarter = moveLegacyStarterHouse(house);
     const addedBuildingMode = typeof house.defaultBuildingMode !== "boolean";
     if (addedBuildingMode) house.defaultBuildingMode = false;
+    ThroneRoom.stripSavedPits(house);
     if (addedBuildingMode || movedStarter) player.setAttribute(HOUSE_ATTRIBUTE, house);
     return house;
   }
@@ -221,6 +238,7 @@ function releaseHouse(player, restoreLocation) {
   const owned = activeHouses.get(player);
   if (houseFor(player)) exitHouse(player);
   if (owned) {
+    ThroneRoom.released(owned);
     for (const guest of owned.getPlayers().slice()) exitHouse(guest);
     owned.destroy();
     activeHouses.delete(player);
@@ -310,6 +328,10 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
   syncHouseOptions(player);
   syncKickOption(player);
+  GoblinDecorations.onHouseEnter(player, house);
+  if (house?.owner === player) Ornaments.syncVarbits(house);
+  LeagueHall.onHouseEnter(player, house);
+  SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
     api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_HARD_POH_TASK });
@@ -441,15 +463,58 @@ function groupMateHouse(player, owner) {
 }
 
 /**
+ * The privacy refusal is chat type 4 (rsprox `type=engine`): rsprox.net 2567 ticks 309, 327, 355,
+ * 476 and 495, and 2579 tick 1015. The other visit refusals stay ordinary game messages.
+ */
+function refuseVisit(player, refusal) {
+  if (refusal === VISIT_OFFLINE) {
+    player.getPacketSender().sendTypedMessage(4, refusal);
+    return;
+  }
+  Menu.refuse(player, refusal);
+}
+
+/** The owner's current world session, or null once that login has ended. */
+function liveOwner(owner) {
+  if (!owner?.getUsername) return null;
+  return World.getPlayerByName(owner.getUsername()) === owner ? owner : null;
+}
+
+/**
+ * The owner's house for a guest. An owner who is online need not be inside: Friend's house
+ * loads it (rsprox.net 2568 ticks 1784-1785, name `07 corey`, and 2822 ticks 435-436, name
+ * `grianndn`; neither recording shows the host in the house). A wrong portal still needs the
+ * save, so the house is opened only when the visit can proceed.
+ */
+function houseForVisit(player, owner, location) {
+  owner = liveOwner(owner);
+  if (!owner) return null;
+  const loaded = activeHouses.get(owner);
+  if (loaded && !loaded.isDestroyed()) return loaded;
+  if (!owner.getRelations().canReceivePrivateMessageFrom(player)) return null;
+  if (owner !== player && isIronman(player) && !groupMateHouse(player, owner)) return null;
+  const save = houseStateFor(owner);
+  if (save.owned === false) return null;
+  if (location != null && Estate.houseLocation(save).id !== location) return null;
+  return openHouse(owner);
+}
+
+/**
  * Why `player` can't visit `owner`'s house (at portal `location`, when given), or null.
- * Ours: the line for an owner who is online but not at home in that town.
+ * A house in another town answers "Their house is in <town>." (rsprox.net 272 tick 28,
+ * "Their house is in Rellekka."; 1579 tick 996, "Their house is in Prifddinas.").
+ * Ours: an owner who does not own a house, with no captured line for that visit.
  */
 function visitRefusal(player, owner, house, location) {
+  owner = liveOwner(owner);
   if (!owner || !owner.getRelations().canReceivePrivateMessageFrom(player)) return VISIT_OFFLINE;
   if (owner !== player && isIronman(player) && !groupMateHouse(player, owner)) return Menu.messageBox(IRONMAN_VISIT);
-  if (!house || house.isDestroyed() || (location != null && Estate.houseLocation(house.save).id !== location)) {
-    return "That house is unavailable or its owner is not accepting guests.";
+  const save = house && !house.isDestroyed() ? house.save : houseStateFor(owner);
+  if (save.owned === false) return "That house is unavailable or its owner is not accepting guests.";
+  if (location != null && Estate.houseLocation(save).id !== location) {
+    return `Their house is in ${Estate.houseLocation(save).name}.`;
   }
+  if (!house || house.isDestroyed()) return "That house is unavailable or its owner is not accepting guests.";
   if (owner === player) return null;
   if (house.buildingMode) return `${owner.getDisplayName()} is in building mode at the moment.`;
   // Ours: "her" for a female owner.
@@ -470,20 +535,21 @@ function canVisitHouse(player, house) {
 function visitHouse(player, name, location = nearbyHouseLocation(player), diaryEntryContext = null, { loading = false } = {}) {
   const owner = World.getPlayerByName(String(name ?? "").trim().replace(/_/g, " "));
   if (owner === player) { enterAtPortal(player, false, location, diaryEntryContext); return; }
-  const house = owner && activeHouses.get(owner);
+  const house = houseForVisit(player, owner, location);
   const refusal = visitRefusal(player, owner, house, location);
-  if (refusal) { Menu.refuse(player, refusal); return; }
+  if (refusal) { refuseVisit(player, refusal); return; }
   if (houseFor(player) === house) return;
   if (!loading) { arriveAsGuest(player, owner, house); return; }
   if (loadingHouses.has(player)) return;
   showHouseLoading(player, { jingle: house.save });
   loadHouse(player, {
     1: () => {
-      // The owner may have left, locked up or gone into building mode since.
-      const current = activeHouses.get(owner);
-      const late = visitRefusal(player, owner, current, location);
-      if (late) { hideHouseLoading(player); Menu.refuse(player, late); return; }
-      arriveAsGuest(player, owner, current);
+      // The owner may have left, locked up, gone into building mode, or logged out since.
+      const currentOwner = liveOwner(owner);
+      const current = houseForVisit(player, currentOwner, location);
+      const late = visitRefusal(player, currentOwner, current, location);
+      if (late) { hideHouseLoading(player); refuseVisit(player, late); return; }
+      arriveAsGuest(player, currentOwner, current);
     },
     2: () => hideHouseLoading(player),
   });
@@ -496,6 +562,7 @@ function arriveAsGuest(player, owner, house) {
   api.emitCustomEvent("combat:clear-burn", { target: player });
   lastVisited.set(player, owner.getUsername());
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
+  LeagueHall.onHouseEnter(player, house);
 }
 
 /** Friend's house: Ironmen are refused at once (a Group Ironman may still name a group member); anyone else names the host. */
@@ -518,7 +585,6 @@ function expelGuests(player) {
   const guests = house.getPlayers().filter(guest => guest !== player);
   for (const guest of guests) {
     exitHouse(guest);
-    guest.sendMessage("The house owner has expelled you.");
   }
   if (!guests.length) player.sendMessage("No guests were found in your house.");
   else if (guests.length === 1) player.sendMessage("Attempted to expel one guest.");
@@ -774,16 +840,27 @@ function toggleCreative({ player }) {
  */
 function furnitureLevel(player, buildable) {
   const level = constructionLevel(player);
-  if (buildable?.tool === "watering-can" || (buildable && GardenPlants.isGardenPlant(buildable))) return level;
+  if (buildable && GardenPlants.needsWater(buildable)) return level;
   const request = { player, buildable, boost: 0 };
   api.emitCustomEvent("construction:level-boost", request);
   return level + Math.max(0, Number(request.boost) || 0);
 }
 
-/** Saves the owner's house after furniture changed in place (no rebuild). */
-function saveHouse(house) {
+/**
+ * Saves the owner's house after furniture changed in place (no rebuild). `visitor`: who put coins in it or took them,
+ * stored in the same write.
+ */
+function saveHouse(house, visitor = house.owner) {
   house.owner.setAttribute(HOUSE_ATTRIBUTE, house.save);
-  api.emitCustomEvent("persistence:save", { player: house.owner, reason: "construction" });
+  const who = visitor === house.owner ? { player: house.owner } : { players: [house.owner, visitor] };
+  api.emitCustomEvent("persistence:save", { ...who, reason: "construction" });
+}
+/** Whether the owner and a visitor can both be saved. Asked before coins go between them: if not, none do, as in a trade. */
+function canSaveBoth(house, visitor) {
+  if (visitor === house.owner) return true;
+  const saving = { players: [house.owner, visitor], allowed: true };
+  api.emitCustomEvent("persistence:can-save", saving);
+  return saving.allowed;
 }
 function rebuildHouse(player, house) {
   player.setAttribute(HOUSE_ATTRIBUTE, house.save);
@@ -988,6 +1065,7 @@ function removeRoomPrompt(player, house, target, onNo = () => {}, onRemoved = ()
     const currentProblem = house.canRemoveRoom(target);
     if (currentProblem) return Menu.refuse(player, currentProblem);
     house.removeRoom(target);
+    returnLeagueFurniture(player, room);
     api.emitCustomEvent("construction:room-removed", { player, house, room });
     player.sendMessage("Room deleted!");
     rebuildRooms(player, house, onRemoved);
@@ -1065,7 +1143,6 @@ function kickGuest(event) {
   if (!house || house.isDestroyed() || house.owner !== event.player || event.target === event.player
     || houseFor(event.target) !== house || !house.getPlayers().includes(event.target)) return;
   exitHouse(event.target);
-  event.target.sendMessage("The house owner has expelled you.");
 }
 
 function syncHouseOptions(player) {
@@ -1103,10 +1180,19 @@ function isSeated(player) {
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
+}
+
 function toggleBuildingMode(player, house, on) {
   if (house.buildingMode === on) return;
   closeHouseOptions(player);
-  if (isSeated(player)) { player.sendMessage("You cannot enter or leave building mode while sitting down."); return; }
+  if (isSeated(player)) {
+    player.sendMessage("You cannot enter or leave building mode while sitting down.");
+    getUpFromChair(player);
+    return;
+  }
   enterHouse(player, on, null, "options");
 }
 
@@ -1170,7 +1256,7 @@ function houseTeleportArrival({ player, name, option }) {
  */
 function groupHouse(request) {
   const { player, owner } = request;
-  const refusal = owner === player ? "That's your own house." : visitRefusal(player, owner, owner && activeHouses.get(owner), null);
+  const refusal = owner === player ? "That's your own house." : visitRefusal(player, owner, houseForVisit(player, owner, null), null);
   if (refusal) {
     request.refused = true;
     Menu.refuse(player, refusal);
@@ -1183,9 +1269,9 @@ function groupHouse(request) {
 
 /** The group teleport has landed: in as a guest, if the house is still open to them. */
 function groupHouseArrival(player) {
-  const owner = groupVisits.get(player);
+  const owner = liveOwner(groupVisits.get(player));
   groupVisits.delete(player);
-  const house = owner && activeHouses.get(owner);
+  const house = houseForVisit(player, owner, null);
   const late = visitRefusal(player, owner, house, null);
   if (late) Menu.refuse(player, late);
   else arriveAsGuest(player, owner, house);
@@ -1211,11 +1297,15 @@ function houseTablet(request) {
 /** The house's own spirit trees: the Spirit tree and the Spiritual fairy tree (superior garden). */
 const SPIRIT_TREE_KEYS = new Set(["SPIRIT_TREE", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-const isSpiritTree = (furniture) => SPIRIT_TREE_KEYS.has(furniture?.buildableKey ?? furniture);
+/** The house's own fairy rings: the Fairy ring and the Spiritual fairy tree (superior garden). */
+const FAIRY_RING_KEYS = new Set(["FAIRY_RING", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-function hasSpiritTree(save) {
-  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isSpiritTree)
-    || Object.values(room.furnitureByLocation ?? {}).some(isSpiritTree)));
+const isOneOf = (keys) => (furniture) => keys.has(furniture?.buildableKey ?? furniture);
+
+/** Whether a saved house has any of the furniture `keys` built. */
+function hasBuilt(save, keys) {
+  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isOneOf(keys))
+    || Object.values(room.furnitureByLocation ?? {}).some(isOneOf(keys))));
 }
 
 /**
@@ -1229,17 +1319,22 @@ function spiritTreeHouse(request) {
   request.owns = save.owned !== false;
   if (!request.owns) return;
   request.location = Estate.houseLocation(save).name;
-  request.built = hasSpiritTree(save);
+  request.built = hasBuilt(save, SPIRIT_TREE_KEYS);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. */
-function spiritTreeLanding(house) {
-  const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
+/** The tile beside one of the house's `keys`: east of its footprint, `row` tiles up from its south row. A spade turn does not move the footprint. */
+function landingBeside(house, keys, row = 0) {
+  const entry = house.furnitureEntries().find(({ furniture, room }) => isOneOf(keys)(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;
   const definition = api.core.CacheDefinitions.getObject(house.furnitureObjectId(entry.room, entry.furniture));
   const width = (entry.face & 1) ? definition?.sizeY ?? 1 : definition?.sizeX ?? 1;
-  return new api.core.Location(entry.location.getX() + width, entry.location.getY(), entry.location.getZ());
+  return new api.core.Location(entry.location.getX() + width, entry.location.getY() + row, entry.location.getZ());
 }
+
+const spiritTreeLanding = (house) => landingBeside(house, SPIRIT_TREE_KEYS);
+
+/** Beside the fairy ring, on its north row (rsprox 230/02879 tick 6487: 1965,5700 by the ring at 1963,5699). */
+const fairyRingLanding = (house) => landingBeside(house, FAIRY_RING_KEYS, 1);
 
 /**
  * "construction:spirit-tree-travel" { player }: a spirit tree's trip into the house.
@@ -1249,8 +1344,33 @@ function spiritTreeTravel(request) {
   const { player } = request ?? {};
   if (!player) return;
   const saved = houseStateFor(player);
-  if (saved.owned === false || !hasSpiritTree(saved)) return;
+  if (saved.owned === false || !hasBuilt(saved, SPIRIT_TREE_KEYS)) return;
   teleportIntoHouse(player, saved.defaultBuildingMode, spiritTreeLanding);
+}
+
+/**
+ * "construction:fairy-ring" { player, owns, location, region, built, exit, landing }: the house for the fairy
+ * rings' code DIQ. `location` and `region` name its portal's town, `built` is whether a fairy ring stands in it,
+ * `exit` its portal, and `landing` the tile beside its ring while the player is in that house.
+ */
+function fairyRingHouse(request) {
+  if (!request?.player) return;
+  const save = houseStateFor(request.player);
+  request.owns = save.owned !== false;
+  if (!request.owns) return;
+  const { name, region } = Estate.houseLocation(save);
+  Object.assign(request, { location: name, region, built: hasBuilt(save, FAIRY_RING_KEYS), exit: Estate.houseExit(save) });
+  const house = houseFor(request.player);
+  if (house?.owner === request.player) request.landing = fairyRingLanding(house);
+}
+
+/** "construction:fairy-ring-travel" { player }: code DIQ's trip into the house, as a house teleport's, to beside its ring. */
+function fairyRingTravel(request) {
+  const { player } = request ?? {};
+  if (!player) return;
+  const saved = houseStateFor(player);
+  if (saved.owned === false || !hasBuilt(saved, FAIRY_RING_KEYS)) return;
+  teleportIntoHouse(player, saved.defaultBuildingMode, fairyRingLanding);
 }
 
 /**
@@ -1442,8 +1562,8 @@ function getBuildMaterials(player, house, target, buildable) {
     if (player.getSkillManager().getCurrentLevel(skill) < requirement.level)
       return `You need ${skill === Skill.RUNECRAFTING ? "Runecraft" : skill.getName()} level ${requirement.level} to build that.`;
   }
-  // Natural teleports use a filled watering can instead (Wiki: Teleport space).
-  if (!creative && buildable.tool !== "watering-can" && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
+  // Garden plants, themes and natural teleports use a filled watering can instead (Wiki: Formal garden; Theme space; Teleport space).
+  if (!creative && !GardenPlants.needsOnlyWater(buildable) && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
   // A flatpack is made away from any hotspot: no furniture there to upgrade.
   const existing = target ? house.getFurnitureAtTarget(target)?.buildableKey : undefined;
   const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;
@@ -1455,6 +1575,12 @@ function getBuildMaterials(player, house, target, buildable) {
     return "That can only be built if the hotspot is empty.";
   }
   if (target && previous && existing !== previous) return "That can only be built by upgrading the previous piece of furniture.";
+  // Wiki (Portal nexus, Amulet space): "Only one of each amulet can be mounted." A `onePerRoom` piece already
+  // standing on another hotspot of the room shows as unavailable. Ours: the line (no recording of the refusal).
+  if (target && buildable.onePerRoom && Object.values(house.getRoom(target.position)?.furnitureByLocation ?? {})
+    .some(furniture => furniture.buildableKey === buildable.key && furniture.hotspotKey !== target.hotspotKey)) {
+    return "You can only mount one of those in this room.";
+  }
   if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;
@@ -1539,19 +1665,25 @@ function hammer(player, animationId = BUILD_ANIMATION, sound = true) {
  * rsprox captures (poh_furniture_creation:contents, rev 226-239): a piece without nails takes its
  * materials and gives its XP on the pick, and shows a tick later. With nails, nothing goes on the
  * pick; each tick after it hammers in one nail (see hammerNails), and the last nail takes the rest
- * and gives the XP. No build sentence.
+ * and gives the XP. No build sentence. Ours: a pick for a space whose nails are still going in does nothing,
+ * so they aren't used twice for one piece.
  */
 function buildFurniture(player, house, target, buildable) {
   if (houseFor(player) !== house || !isBuildingMode(player)) return;
+  const { plane, x, y } = target.position, space = `${plane}:${x}:${y}:${target.hotspotKey}`;
+  const nailing = hammeringIn.get(house) ?? new Map();
+  if (nailing.get(space)?.isRunning()) return;
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
-  if (!GardenPlants.animate(player, buildable)) hammer(player, buildable.buildAnimationId, buildable.buildSound !== false);
-  if (nailsOf(buildable) === 0 || isCreative(player)) return completeFurniture(player, house, target, buildable, materials);
-  hammerNails(player, buildable, {
+  const nailed = nailsOf(buildable) > 0 && !isCreative(player);
+  if (!GardenPlants.animate(player, buildable)) hammer(player, nailed ? BUILD_ANIMATION : PART_ANIMATIONS.get(target.sourceObjectId) ?? buildable.buildAnimationId, buildable.buildSound !== false);
+  if (!nailed) return completeFurniture(player, house, target, buildable, materials);
+  nailing.set(space, hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
     complete: (rest) => completeFurniture(player, house, target, buildable, rest),
-  });
+  }));
+  hammeringIn.set(house, nailing);
 }
 
 function nailsOf(buildable) {
@@ -1560,16 +1692,17 @@ function nailsOf(buildable) {
 
 /**
  * Hammers a piece's nails in, one a tick from the tick after the pick: "You use a nail." (spam), the
- * best nails first (Wiki: Nails), the build animation each time and the hammer sound on every
- * second nail and on the last. A workbench's last nail (`lastNail: false`) is silent and has no
- * animation of its own: the workbench takes over from it. Once the last nail is in, `rest` checks
- * the other materials again and `complete` uses them. Nails also bend in live OSRS, at a rate neither
- * the captures nor the Wiki give, so they don't here.
+ * best nails first (Wiki: Nails), human_poh_build each time and the hammer sound on every second
+ * nail and on the last. The last nail plays the piece's own build animation (rsprox: torn curtains
+ * 258, wooden shelves 268, cat basket 265, shuttered window 2851). A workbench's last nail
+ * (`lastNail: false`) is silent and has no animation of its own: the workbench takes over from it.
+ * Once the last nail is in, `rest` checks the other materials again and `complete` uses them. Nails
+ * also bend in live OSRS, at a rate neither the captures nor the Wiki give, so they don't here. Returns the task.
  */
-function hammerNails(player, buildable, { building, rest, complete, lastNail = true }) {
+function hammerNails(player, buildable, { building, rest, complete, lastNail = true, nailAnimation = BUILD_ANIMATION }) {
   const nails = nailsOf(buildable);
   let used = 0;
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (!player.isRegistered() || !building()) return this.stop();
@@ -1583,7 +1716,8 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       used++;
       const last = used >= nails;
       if (!last || lastNail) {
-        if (buildable.buildAnimationId >= 0) player.performAnimation(new Animation(buildable.buildAnimationId));
+        const animation = last ? buildable.buildAnimationId : nailAnimation;
+        if (animation >= 0) player.performAnimation(new Animation(animation));
         if (used % 2 === 0 || last) player.getPacketSender().sendSound(BUILD_SOUND, 0, 0);
       }
       if (!last) return;
@@ -1592,12 +1726,14 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       if (!(materials instanceof Map)) return Menu.refuse(player, materials);
       complete(materials);
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  return task;
 }
 
 function completeFurniture(player, house, target, buildable, materials) {
   if (target && isCreative(player)) return placeFurniture(player, house, target, buildable);
-  useMaterials(player, buildable, materials);
+  if (!buildable.keepsMaterials) useMaterials(player, buildable, materials);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION,
     actionExperience(api, player, "CONSTRUCTION", null, CarpenterOutfit.withBonus(player, buildable.experience)));
   // Wiki (Spirit tree (Construction), Spirit tree & fairy ring): a planted spirit tree gives Farming experience too.
@@ -1615,7 +1751,9 @@ function completeFurniture(player, house, target, buildable, materials) {
 
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
-  house.setFurniture(target, buildable);
+  house.setFurniture(target, buildable, isCreative(player));
+  GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
+  Ornaments.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
@@ -1716,6 +1854,31 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
+/** What removing a piece gives back: the Greenman statue's materials, or a League rug/curtains item. */
+function returnedMaterials(furniture) {
+  // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
+  if (furniture?.free) return [];
+  const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
+  // Wiki (Raging echoes rug/curtains (Construction)): Remove returns only the League item.
+  if (buildable?.returnsItem) {
+    const material = buildable.materials.find((entry) => entry.itemId === buildable.requiresItem);
+    return material ? [material] : [];
+  }
+  return buildable?.returnsMaterials ? buildable.materials : [];
+}
+
+/** A deleted room gives back one League rug or curtains item per hotspot that was built with one. */
+function returnLeagueFurniture(player, room) {
+  const returned = new Set();
+  for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
+    const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
+    if (!buildable?.returnsItem || furniture.free || returned.has(furniture.hotspotKey)) continue;
+    returned.add(furniture.hotspotKey);
+    // ponytail: forceAdd, as a League scroll is returned; no live case to copy for a full inventory.
+    player.getInventory().forceAdd(player, new Item(buildable.requiresItem, 1));
+  }
+}
+
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */
 function removeFurniturePrompt(player, house, location, objectId, type) {
   const problem = house.canRemoveFurniture(location, objectId, type);
@@ -1728,8 +1891,16 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
     const currentProblem = house.canRemoveFurniture(location, objectId, type);
     if (currentProblem) return Menu.refuse(player, currentProblem);
+    // rsprox.net 254 (rev 229): a tip jar with money in it refuses after the Yes, not before the question.
+    const tips = house.tipJarProblem(house.getFurnitureAt(location, objectId, type));
+    if (tips) return Menu.refuse(player, tips);
+    const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
+    const amount = returned.reduce((total, material) => total + material.amount, 0);
+    // Ours: no recording or Wiki line for removing one with a full inventory.
+    if (player.getInventory().getFreeSlots() < amount) return player.sendMessage("You don't have enough inventory space.");
     const furniture = house.removeFurniture(location, objectId, type);
     if (!furniture) return;
+    for (const material of returned) player.getInventory().adds(material.itemId, material.amount);
     player.performAnimation(new Animation(REMOVE_ANIMATION));
     rebuildHouse(player, house);
     api.emitCustomEvent("construction:furniture-removed", { player, house, furniture });
@@ -1749,7 +1920,8 @@ function onObject(event) {
 }
 
 function onItemOnObject(event) {
-  if (Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
+  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event) || LeagueHall.useItem(event)) return true;
+  if (Fireplaces.useItemOnFireplace(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1760,6 +1932,7 @@ function handleFurnitureAction(event) {
   if (!house) return;
   const action = event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase();
   if (action === "sit-on" && sitOnChair(event)) { event.handled = true; return; }
+  if ((action === "remove" || action === "revert") && Ornaments.takeOff(event)) { event.handled = true; return; }
   if (action === "remove") { if (tryRemoveFurniture(event)) event.handled = true; return; }
   if (action === "upgrade") {
     if (!isBuildingMode(event.player)) { event.player.sendMessage("Only the owner can upgrade furniture in building mode."); event.handled = true; return; }
@@ -1769,25 +1942,53 @@ function handleFurnitureAction(event) {
     return;
   }
   if (Servants.useServantFurniture(event) || Portals.useHousePortal(event)
+    || (action === "read" && QuestList.readQuestList(event))
+    || (action === "light" && Fireplaces.lightHouseFireplace(event))
+    || (action === "release-bees" && Beehive.releaseBees(event))
     || (["light", "re-light"].includes(action ?? "") && Altars.lightHouseBurner(event))
     || (["preen", "haircut", "shave"].includes(action ?? "") && Bedroom.useHouseMirror(event, action))
     || (action === "change-clothes" && Bedroom.useHouseWardrobe(event))
     || (action === "play" && Altars.playHouseInstrument(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
-    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))) event.handled = true;
+    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))
+    || LeagueHall.useFurniture(event)) event.handled = true;
 }
 
 // Cache-native ready poses for the seven parlour chairs, in furniture-menu order.
 const CHAIR_READY_ANIMATIONS = Array.from({ length: 7 }, (_, index) => Ids.seq(`chair_sit_ready_chair${index + 1}`));
+const CHAIR_DIAGONAL_READY_ANIMATIONS = [
+  "chair_ready_diagonal_chair1", "chair_ready_diagonal_chair2", "chair_ready_diagonal_rocking_chair3",
+  "chair_ready_diagonal_chair4", "chair_ready_diagonal_chair5", "chair_ready_diagonal_chair6", "chair_ready_diagonal_chair7",
+].map(name => Ids.seq(name));
+const CHAIR_INVISIBLE = Array.from({ length: 7 }, (_, index) => Ids.loc(`poh_invisible_chair${index + 1}`));
 // Thrones sit like chairs, with their own ready poses (chair_sit_ready_throne_1..7, captures).
 const THRONES = ["OAK_THRONE", "TEAK_THRONE", "MAHOGANY_THRONE", "GILDED_THRONE", "SKELETON_THRONE", "CRYSTAL_THRONE", "DEMONIC_THRONE"];
 const THRONE_READY_ANIMATIONS = THRONES.map((_, index) => Ids.seq(`chair_sit_ready_throne_${index + 1}`));
+const THRONE_INVISIBLE = THRONES.map((_, index) => Ids.loc(`poh_invisible_throne_${index + 1}`));
 const DINING_BENCHES = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"];
 const BENCH_READY_ANIMATIONS = DINING_BENCHES.map((_, index) => Ids.seq(`chair_sit_ready_diningchairs_${index + 1}`));
+const DINING_INVISIBLE = DINING_BENCHES.map((_, index) => Ids.loc(`poh_invisible_diningchair${index + 1}`));
+const DINING_INACTIVE = DINING_BENCHES.map((_, index) => Ids.loc(`poh_diningchairs_${index + 1}_inactive`));
+const THRONE_BENCHES = ["CARVED_TEAK_BENCH_2", "MAHOGANY_BENCH_2", "GILDED_BENCH_2"];
+// rsprox.net 2860: carved teak, mahogany and gilded throne-room benches use dining ready poses 5-7.
+const THRONE_BENCH_READY = [4, 5, 6].map(index => BENCH_READY_ANIMATIONS[index]);
+const THRONE_BENCH_INVISIBLE = [1, 2, 3].map(n => Ids.loc(`poh_invisible_throneroom_bench_${n}`));
+const GARDEN_BENCHES = ["TEAK_GARDEN_BENCH", "GNOME_BENCH", "MARBLE_BENCH", "OBSIDIAN_BENCH"];
+const GARDEN_BENCH_LOCS = [
+  ["poh_garden_bench_teak_left", "poh_garden_bench_teak_right"],
+  ["poh_garden_bench_gnome_left", "poh_garden_bench_gnome_right"],
+  ["poh_garden_bench_marble_left", "poh_garden_bench_marble_right"],
+  ["poh_garden_bench_obsidian_left", "poh_garden_bench_obsidian_right"],
+];
 const CHAIR_SIT_ANIMATION = Ids.seq("chair_sit");
-// A half-turn takes 32 client cycles; allow two server ticks before sitting.
-const CHAIR_TURN_TICKS = 2;
+const CHAIR_SIT_DIAGONAL_ANIMATION = Ids.seq("chair_sit_diagonal_right");
+const CHAIR_GET_UP_ANIMATION = Ids.seq("chair_get_up");
+const CHAIR_GET_UP_DIAGONAL_ANIMATION = Ids.seq("chair_get_up_diagonal_right");
+const HEAVY_BONESACKS = new Set([
+  ItemIdentifiers.HEAVY_BONESACK, ItemIdentifiers.HEAVY_BONESACK_2,
+  ItemIdentifiers.HEAVY_BONESACK_OPEN_, ItemIdentifiers.HEAVY_BONESACK_OPEN__2,
+]);
 const seatedPlayers = new WeakMap();
 
 function isSeatedForDinner(player) {
@@ -1796,88 +1997,255 @@ function isSeatedForDinner(player) {
     && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.location);
 }
 
-function chairFront(object) {
-  const [dx, dy] = (object.getType() === 11
-    ? [[-1, -1], [-1, 1], [1, 1], [1, -1]]
-    : [[0, -1], [-1, 0], [0, 1], [1, 0]])[object.getFace() & 3];
+/** A loc rotation turns an offset clockwise: rotation 0's south is rotation 1's west. */
+function rotateClockwise(face, [dx, dy]) {
+  for (let turn = 0; turn < (face & 3); turn++) [dx, dy] = [dy, -dx];
+  return [dx, dy];
+}
+
+function seatKind(furniture, object) {
+  if (!furniture) return null;
+  const parlour = FURNITURE_GROUPS.PARLOUR_CHAIRS.indexOf(furniture.buildableKey);
+  if (parlour >= 0) {
+    const diagonal = object.getType() === 11;
+    const rocking = furniture.buildableKey === "ROCKING_CHAIR";
+    return {
+      family: "parlour", diagonal, ready: diagonal ? CHAIR_DIAGONAL_READY_ANIMATIONS[parlour]
+        : rocking ? Ids.seq("chair_sit_ready_rocking_chair3") : CHAIR_READY_ANIMATIONS[parlour],
+      invisible: CHAIR_INVISIBLE[parlour], sit: diagonal ? CHAIR_SIT_DIAGONAL_ANIMATION : CHAIR_SIT_ANIMATION,
+      getUp: diagonal ? CHAIR_GET_UP_DIAGONAL_ANIMATION : CHAIR_GET_UP_ANIMATION,
+    };
+  }
+  const dining = DINING_BENCHES.indexOf(furniture.buildableKey);
+  if (dining >= 0) return { family: "dining", dining, ready: BENCH_READY_ANIMATIONS[dining], invisible: DINING_INVISIBLE[dining],
+    inactive: DINING_INACTIVE[dining], sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const throne = THRONES.indexOf(furniture.buildableKey);
+  if (throne >= 0) return { family: "throne", ready: THRONE_READY_ANIMATIONS[throne], invisible: THRONE_INVISIBLE[throne],
+    sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const throneBench = THRONE_BENCHES.indexOf(furniture.buildableKey);
+  if (throneBench >= 0) return { family: "throne-bench", ready: THRONE_BENCH_READY[throneBench], invisible: THRONE_BENCH_INVISIBLE[throneBench],
+    sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const garden = GARDEN_BENCHES.indexOf(furniture.buildableKey);
+  if (garden >= 0) {
+    const side = object.getId() === Ids.loc(GARDEN_BENCH_LOCS[garden][1]) ? "right" : "left";
+    const wood = garden === 0 ? "teak" : garden === 1 ? "gnome" : garden === 2 ? "marble" : "obsidian";
+    return { family: "garden", ready: Ids.seq(`chair_sit_ready_garden_bench_${wood}_${side}`),
+      invisible: Ids.loc(`poh_invisible_garden_bench_${wood}_${side}`),
+      sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  }
+  return null;
+}
+
+/** The seat a loc is where the player is, or null: a house's furniture, or a room that names its own (seatKind: the clan halls). */
+function seatAt(player, location, objectId, object) {
+  const area = player.getPrivateArea();
+  const house = area?.seatKind ? area : houseFor(player);
+  const furniture = house?.getFurnitureAt(location, objectId, object.getType());
+  const kind = area?.seatKind ? area.seatKind(object) : seatKind(furniture, object);
+  return furniture && kind ? { house, furniture, kind } : null;
+}
+
+/**
+ * Where the player sits down from. Rsprox prints POH tiles in template space but exactmove deltas
+ * in world space, so these come from the world deltas: every seat is sat on from the tile south of
+ * it at rotation 0, a dining bench from its north-east diagonal (rsprox.net 257 ticks 114, 526 and
+ * 701; 275 tick 7086; 2860 ticks 4132, 5130, 5229 and 6304; 4276 tick 200; 2884 tick 15069).
+ * A seat pushed up to its table (`fromBehind`) is sat on from the tile behind it.
+ */
+function chairFront(object, kind) {
+  const [dx, dy] = rotateClockwise(object.getFace(), kind.family === "dining" ? [1, 1] : kind.fromBehind ? [0, 1] : [0, -1]);
   return object.getLocation().transform(dx, dy);
 }
 
+function diningSideTile(object) {
+  const [dx, dy] = rotateClockwise(object.getFace(), [0, 1]);
+  return object.getLocation().transform(dx, dy);
+}
+
+function chairGetUpTile(object, kind, front) {
+  if (!kind.diagonal) return front;
+  // A corner chair stands the player up one tile beside its front (rsprox.net 257 ticks 464 and 3560).
+  const [dx, dy] = rotateClockwise(object.getFace(), [-1, -1]);
+  return object.getLocation().transform(dx, dy);
+}
+
+function showHouseLoc(house, object) {
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObject(object);
+}
+
+function hideHouseLoc(house, object) {
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectRemoval(object);
+}
+
+function drawnSeat(seat) {
+  if (!seat.house.furnitureObjects) return seat.object; // a loc of the map itself
+  return seat.house.furnitureObjects.find(object =>
+    object.getId() === seat.objectId && object.getLocation().equals(seat.location) && object.getType() === seat.type) ?? null;
+}
+
+/** Overlay locs stay off the house object list, as the workbench stool does. */
+function overlayLoc(id, location, type, face) {
+  return new GameObject(id, location.clone(), type, face, null);
+}
+
+function swapSeatLoc(seat, id) {
+  const drawn = drawnSeat(seat);
+  if (!drawn) return;
+  seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
+  showHouseLoc(seat.house, seat.overlay);
+}
+
+function restoreSeatLoc(seat) {
+  const drawn = drawnSeat(seat);
+  if (drawn) showHouseLoc(seat.house, drawn);
+  if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+}
+
+/** Live exactmove angle is the seat face times 512 (257 ticks 114 and 526, 275 tick 7086, 2860 tick 3712). */
+function exactMoveDirection(face) {
+  const angle = (face & 3) * 512;
+  // PlayerSession remaps direction 0 to angle 1024. Face 0's live angle is 0, which that table stores at index 2.
+  return angle === 0 ? 2 : angle;
+}
+
+function glide(player, from, to, delay1, delay2, face, animation) {
+  player.setForceMovement(new ForceMovement(from.clone(), new Location(to.x - from.x, to.y - from.y, 0), delay1, delay2, exactMoveDirection(face), animation));
+}
+
 function routeHouseChair(event) {
-  standFromChair(event.player);
+  if (seatedPlayers.get(event.player)?.sitting) getUpFromChair(event.player);
+  else if (!seatedPlayers.get(event.player)?.gettingUp) standFromChair(event.player);
   if (event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase() !== "sit-on") return;
-  const furniture = houseFor(event.player)?.getFurnitureAt(event.object.getLocation(), event.objectId, event.object.getType());
-  if (furniture && (FURNITURE_GROUPS.PARLOUR_CHAIRS.includes(furniture.buildableKey) || DINING_BENCHES.includes(furniture.buildableKey))) event.destination = chairFront(event.object);
+  const found = seatAt(event.player, event.object.getLocation(), event.objectId, event.object);
+  if (found) event.destination = chairFront(event.object, found.kind);
+}
+
+/** A walk click while seated stands the player up, then the walk continues from that tile. */
+function walkFromChair(event) {
+  if (seatedPlayers.get(event.player)?.sitting) getUpFromChair(event.player);
 }
 
 function standFromChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat) return;
   seatedPlayers.delete(player);
-  const character = player;
-  if (character.getSkillAnimation() === seat.ready) {
-    character.setSkillAnimation(seat.previousAnimation);
-    character.getUpdateFlag().flag(Flag.APPEARANCE);
+  player.setForceMovement(null);
+  restoreSeatLoc(seat);
+  if (player.getSkillAnimation() === seat.ready) {
+    player.setSkillAnimation(seat.previousAnimation);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
   }
-  const animation = character.getAnimation()?.getId();
-  if (animation === CHAIR_SIT_ANIMATION || animation === seat.ready) character.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  const animation = player.getAnimation()?.getId();
+  if (animation === seat.sit || animation === seat.ready) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+}
+
+/**
+ * rsprox.net 275 tick 11475: a refused building-mode toggle gets a seated player
+ * up in the same tick (chair_get_up, back onto the tile they sat down from).
+ */
+function getUpFromChair(player) {
+  const seat = seatedPlayers.get(player);
+  if (!seat?.sitting || player.getPrivateArea() !== seat.house || !player.getLocation().equals(seat.location)) return;
+  const from = seat.location.clone();
+  const dest = seat.getUpTile.clone();
+  seatedPlayers.delete(player);
+  player.setSkillAnimation(seat.previousAnimation);
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
+  player.moveTo(dest);
+  player.performAnimation(new Animation(seat.getUp));
+  glide(player, from, dest, 0, 25, seat.face, seat.getUp);
+  // Dining: live keeps the bench hidden and draws the inactive half on the get-up tick
+  // (rsprox.net 275 ticks 7168-7169). Other seats restore the loc on this tick (257 tick 584).
+  if (seat.diningSide) showHouseLoc(seat.house, seat.diningSide);
+  else restoreSeatLoc(seat);
+  seat.restoreCycle = World.getProcessCycle() + 1;
+  seatedPlayers.set(player, { ...seat, sitting: false, gettingUp: true });
+}
+
+function wearingHeavyBonesack(player) {
+  const cape = player.getEquipment()?.get?.(1);
+  return HEAVY_BONESACKS.has(cape?.getId?.() ?? cape?.id);
 }
 
 function sitOnChair({ player, object, objectId, location }) {
-  const house = houseFor(player);
+  const found = seatAt(player, location, objectId, object);
+  if (!found) return false;
+  const { house, furniture, kind } = found;
   const type = object.getType();
-  const furniture = house?.getFurnitureAt(location, objectId, type);
-  const index = furniture ? FURNITURE_GROUPS.PARLOUR_CHAIRS.indexOf(furniture.buildableKey) : -1;
-  const bench = furniture ? DINING_BENCHES.indexOf(furniture.buildableKey) : -1;
-  const throne = furniture ? THRONES.indexOf(furniture.buildableKey) : -1;
-  if (!house || !furniture || (index < 0 && bench < 0 && throne < 0)) return false;
-  const seatLocation = new Location(location.x, location.y, location.z);
-  const front = chairFront(object);
-  // ObjectActionPacketListener routes first; never seat a distant or stale click.
-  if (!player.getLocation().equals(front)) return true;
-  if (seatedPlayers.get(player)?.furniture === furniture) return true;
-  if (house.getPlayers().some(other => {
-    const seat = seatedPlayers.get(other);
-    return other !== player && seat?.furniture === furniture
-      && other.getLocation().equals(seat.sitting ? seat.location : seat.front);
-  })) {
-    player.sendMessage("Someone is already sitting there.");
+  // Sit-on while already on this seat gets up (routeHouseChair); do not sit straight back down.
+  if (seatedPlayers.get(player)?.gettingUp && seatedPlayers.get(player)?.furniture === furniture) return true;
+  if (wearingHeavyBonesack(player) && (kind.family === "dining" || kind.family === "throne-bench" || kind.family === "garden")) {
+    player.sendMessage("You cannot sit down while wearing that heavy bonesack.");
     return true;
   }
-  standFromChair(player);
-  // chairFront already rotates the player for diagonal chairs. Their alternate
-  // idle sequences contain another body turn, so keep the unrotated pose.
-  const ready = throne >= 0 ? THRONE_READY_ANIMATIONS[throne] : bench >= 0 ? BENCH_READY_ANIMATIONS[bench] : CHAIR_READY_ANIMATIONS[index];
-  seatedPlayers.set(player, { house, location: seatLocation, objectId, type, furniture, ready, front,
-    sitCycle: World.getProcessCycle() + CHAIR_TURN_TICKS, sitting: false,
-    previousAnimation: player.getSkillAnimation() ?? 0 });
-  player.setPositionToFace(front.transform(front.x - seatLocation.x, front.y - seatLocation.y));
-  player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  const seatLocation = new Location(location.x, location.y, location.z);
+  const front = chairFront(object, kind);
+  // ObjectActionPacketListener routes first; never seat a distant or stale click.
+  if (!player.getLocation().equals(front)) return true;
+  if (seatedPlayers.get(player)?.furniture === furniture && seatedPlayers.get(player)?.location.equals(seatLocation)) return true;
+  if (house.getPlayers().some(other => {
+    const seat = seatedPlayers.get(other);
+    return other !== player && seat?.sitting && seat.location.equals(seatLocation);
+  })) {
+    player.sendMessage("Someone is already sitting there!");
+    return true;
+  }
+  if (seatedPlayers.get(player)?.sitting) getUpFromChair(player);
+  else standFromChair(player);
+  const face = object.getFace() & 3;
+  const getUpTile = chairGetUpTile(object, kind, front);
+  const seat = { house, object, location: seatLocation, objectId, type, face, furniture, kind, ready: kind.ready, front, getUpTile,
+    sit: kind.sit, getUp: kind.getUp, sitting: true, settled: false,
+    settleCycle: World.getProcessCycle() + 1, previousAnimation: player.getSkillAnimation() ?? 0,
+    diningSide: kind.family === "dining" ? overlayLoc(kind.inactive, diningSideTile(object), 10, face) : null };
+  seatedPlayers.set(player, seat);
+  player.moveTo(seatLocation);
+  const [aheadX, aheadY] = rotateClockwise(face, [0, -1]);
+  player.setPositionToFace(kind.fromBehind ? seatLocation.transform(aheadX, aheadY) : front);
+  player.getUpdateFlag().flag(Flag.FACE_POSITION);
+  player.performAnimation(new Animation(kind.sit, 17));
+  glide(player, front, seatLocation, 17, 30, face, kind.sit);
+  if (kind.family === "dining") {
+    swapSeatLoc(seat, kind.invisible);
+    if (seat.diningSide) showHouseLoc(house, seat.diningSide);
+  }
   return true;
 }
 
 function processChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat) return;
+  if (seat.gettingUp) {
+    // Keep the get-up exactmove until the next tick's update has sent it.
+    if (World.getProcessCycle() >= seat.restoreCycle) {
+      player.setForceMovement(null);
+      restoreSeatLoc(seat);
+      seatedPlayers.delete(player);
+    }
+    return;
+  }
   const animation = player.getAnimation()?.getId();
   if (player.getPrivateArea() !== seat.house || seat.house.isDestroyed()
-    || !player.getLocation().equals(seat.sitting ? seat.location : seat.front)
+    || !player.getLocation().equals(seat.location)
     || seat.house.getFurnitureAt(seat.location, seat.objectId, seat.type) !== seat.furniture
-    || (animation != null && animation !== CHAIR_SIT_ANIMATION && animation !== seat.ready
-      && (seat.sitting || animation !== Animation.DEFAULT_RESET_ANIMATION.getId()))) {
+    || (animation != null && animation !== seat.sit && animation !== seat.ready)) {
     standFromChair(player);
     return;
   }
-  if (!seat.sitting && World.getProcessCycle() >= seat.sitCycle) {
-    seat.sitting = true;
-    player.moveTo(seat.location);
-    player.setPositionToFace(seat.front);
-    player.getUpdateFlag().flag(Flag.FACE_POSITION);
+  // Area processing runs on the sit tick before the player update, so the exactmove
+  // has to stay until the next tick (rsprox.net 257 tick 114 / 526).
+  if (!seat.settled && World.getProcessCycle() >= seat.settleCycle) {
+    player.setForceMovement(null);
+    seat.settled = true;
     player.setSkillAnimation(seat.ready);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
-    // Facing already includes shape 11's 45-degree turn. The diagonal entry
-    // sequence turns the body again, so use the forward-facing sit transition.
-    player.performAnimation(new Animation(CHAIR_SIT_ANIMATION));
+    player.performAnimation(new Animation(seat.ready));
+    if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
+    if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  } else if (seat.settled) {
+    player.setForceMovement(null);
+    if (seat.overlay) showHouseLoc(seat.house, seat.overlay);
+    else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
   }
 }
 
@@ -2010,17 +2378,32 @@ function enterBuildingHouse(event, walked = walkedToPortal(event)) {
   const diaryEntryContext = yanilleHouseEntryContext(objectId, location, sourceLocation, object);
   return enterAtPortal(player, true, nearbyHouseLocation(player, objectId), diaryEntryContext, walked);
 }
+/** The active house the player is in, where a death is safe, or null. */
+function houseOfDeath(player) {
+  const house = houseFor(player);
+  return house && !house.isDestroyed() && house.getPlayers().includes(player) ? house : null;
+}
+
+/** The Items Kept on Death screen's message in a house, one's own or another's (rsprox 2530, 2770, 2843). */
+function deathNotice(notice) {
+  if (!houseOfDeath(notice.player)) return;
+  notice.place = "You're in a <col=ff0000>player-owned house</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items except the items you would lose on leaving the house via the portal.";
+}
+
 /**
  * Wiki, Player-owned house: deaths anywhere in an active house keep items,
  * restore stats and leave by its portal, including player kills on PvP worlds.
  * CombatRings' earlier hook retains its separate in-house defeat behavior.
+ * Every "player:died" observer still hears it, as a safe death in the house: a Hardcore group loses
+ * a life there (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
  */
 function safeHouseDeath(event) {
   const { player } = event;
-  const house = houseFor(player);
-  if (event.preventDeath || !house || house.isDestroyed() || !house.getPlayers().includes(player)) return;
+  const house = houseOfDeath(player);
+  if (event.preventDeath || !house) return;
   event.preventDeath = true;
   const combat = player.getCombat();
+  const killer = combat.getKiller?.(true) ?? null;
   combat.reset();
   combat.setUnderAttack(null);
   combat.getHitQueue().clear();
@@ -2029,6 +2412,7 @@ function safeHouseDeath(event) {
   World.getPlayers().forEach(other => { if (other !== player) other.getCombat().removeDamager(player); });
   player.setFollowing(null);
   player.resetAttributes();
+  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
   exitHouse(player);
 }
 
@@ -2057,7 +2441,19 @@ function loginHouse({ player }) {
     player.sendMessage("Returned from your house after the instance closed.");
   }
 }
-function logoutHouse({ player }) { standFromChair(player); endAdvert(player); releaseHouse(player, true); }
+/** rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 1255, rev 242, world 330: a mesbox, then the guest leaves. */
+const HOUSE_OWNER_LOGGED_OUT = "The house owner has logged out.";
+
+function logoutHouse({ player }) {
+  standFromChair(player);
+  endAdvert(player);
+  const owned = activeHouses.get(player);
+  const guests = owned ? owned.getPlayers().filter((guest) => guest !== player) : [];
+  releaseHouse(player, true);
+  // Live sends the mesbox, then rebuilds the guest outside (tick 1255). exitHouse closes the
+  // chatbox, so the box is opened after the guest is out; otherwise leaving would dismiss it.
+  for (const guest of guests) Menu.refuse(guest, Menu.messageBox(HOUSE_OWNER_LOGGED_OUT));
+}
 /** Per tick, for players inside a house only (PlayerHouseInstance.process). */
 function processOccupant(player, house) {
   processChair(player);
@@ -2067,16 +2463,28 @@ function processOccupant(player, house) {
   Altars.expireHouseBurners(house);
   CombatRoom.tendDummies(house);
   Dungeon.processOccupant(player, house);
+  CombatRings.processOccupant(player, house);
+  Beehive.processOccupant(player, house);
 }
 
-/** PlayerHouseInstance.postLeave, after the player is out of the house. */
+/**
+ * PlayerHouseInstance.postLeave, after the player is out of the house, by any way. Leaving cures poison and venom
+ * (Wiki, Poison: those without a cure "can simply exit a player-owned house"; Venom: "Leaving a Player-owned house
+ * also cures venom").
+ */
 function leftHouse(player, house) {
+  player.setPoisonDamage(0);
+  player.setVenomed(false);
   standFromChair(player);
   Workbench.standUp(player);
   syncKickOption(player);
   GamesRoom.leftGamesRoom(player, house);
   CombatRings.leftCombatRoom(player);
+  Dungeon.leftHouse(player);
+  ThroneRoom.leftHouse(player, house);
   Tea.leftWithTea(player);
+  Fireplaces.leftHouse(house);
+  Beehive.leftHouse(house);
 }
 
 // Kourend and Varlamore house locations need a visit first (Estate agent check).
@@ -2101,10 +2509,31 @@ function refuseHouseVengeance(event) {
   event.disabled = true;
 }
 
+/**
+ * Why the player can't drop an item where they are in a house, or null.
+ * - Building mode: "You cannot drop items while in building mode.", the item stays and no sound plays (rsprox.net 254
+ *   ticks 17-18, 246 tick 949 and eleven more, rev 229). A pet too (Wiki: Pet).
+ * - On a chair or bench (Wiki: Ava's device) or a workbench's stool ("the player cannot drop items while sitting", Wiki:
+ *   Wooden workbench); a throne is taken to be the same. No capture shows it, so the line is ours, after building
+ *   mode's and its toggle's "... while sitting down." (rsprox.net 275 tick 11475).
+ */
+function dropRefusal(player) {
+  if (isBuildingMode(player)) return "You cannot drop items while in building mode.";
+  const onChair = isSeated(player) && seatedPlayers.get(player).sitting; // not while still turning round in front of it
+  return onChair || Workbench.isSeated(player) ? "You cannot drop items while sitting down." : null;
+}
+
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
-const furnitureObjectIds = [...new Set(Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)))];
 
 function attach(api) {
+  // Read at attach, not at load: Instance.Construction requires this module, so when it is loaded first its
+  // exports are still empty while this file runs.
+  const furnitureObjectIds = [...new Set([
+    ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
+    ...Object.values(Instance.CURTAIN_WALL_DECO),
+    ...Heraldry.locIds(),
+    ...LeagueHall.locIds(),
+  ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
   Menu.attachMenus(api);
@@ -2123,21 +2552,26 @@ function attach(api) {
   ThroneRoom.attachThroneRoom(api);
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
+  GoblinDecorations.attachGoblinDecorations(api);
+  Ornaments.attach(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);
   Topiary.attachTopiary(api);
+  Pumpkin.attachPumpkin(api);
   TipJar.attachTipJar(api);
   Bookcase.attachBookcase(api);
   Storage.attachStorage(api);
   BossLair.attachBossLair(api);
   Scrying.attachScrying(api);
   CapeHanger.attachCapeHanger(api);
+  LeagueHall.attachLeagueHall(api);
   Trophies.attachTrophies(api);
   MahoganyHomes.attachMahoganyHomes(api);
   CarpenterOutfit.attachCarpenterOutfit(api);
   Nexus.attachNexus(api);
   ClockworkToys.attachClockworkToys(api);
+  DropWarning.attachDropWarning(api);
   api.persistAttribute(HOUSE_ATTRIBUTE, defaultHouse());
   api.onObjectFirstClick(HOUSE_PORTAL_IDS, openPortalMenu);
   api.onObjectSecondClick(HOUSE_PORTAL_IDS, enterNormalHouse);
@@ -2167,6 +2601,7 @@ function attach(api) {
   api.onObjectFifthClick(hotspotIds, onObject);
   api.onObjectInteraction(handleFurnitureAction);
   api.onObjectRoute(routeHouseChair);
+  api.onWalkRoute(walkFromChair);
   api.onObjectRoute(notePortalClick);
   api.onItemOnObject(handleHouseItem, { noted: false });
   api.onInterfaceActionClick(handleHouseInterface);
@@ -2178,16 +2613,23 @@ function attach(api) {
   api.onCustomEvent("construction:house-tablet", houseTablet);
   api.onCustomEvent("construction:group-house", groupHouse);
   api.onCustomEvent("construction:owns-house", ownsHouse);
+  // "poh:owner" { player, owner }: whose house `player` stands in (the League hall's scroll).
+  api.onCustomEvent("poh:owner", (query) => { query.owner = houseFor(query.player)?.owner ?? query.owner; });
   api.onCustomEvent("construction:grant-house", grantHouse);
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
+  api.onCustomEvent("construction:fairy-ring", fairyRingHouse);
+  api.onCustomEvent("construction:fairy-ring-travel", fairyRingTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
+  refuseHandDrops(api, dropRefusal);
   api.onPlayerBeforeDeath(safeHouseDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);
   api.onPlayerDisconnect(logoutHouse);
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });

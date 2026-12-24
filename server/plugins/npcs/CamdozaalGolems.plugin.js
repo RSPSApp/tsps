@@ -135,6 +135,9 @@ function createArea() {
   const [minX, minY, maxX, maxY, z] = CAMDOZAAL_BOUNDS;
   return new (class CamdozaalGolemArea extends Area {
     constructor() { super([new Boundary(minX, maxX, minY, maxY, z)]); }
+    /** An awakened golem rises in four ticks. */
+    runsEveryTurnForBots() { return true; }
+
     process(actor) {
       if (!actor?.isPlayer?.()) return;
       const player = actor.getAsPlayer();

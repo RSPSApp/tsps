@@ -11,10 +11,8 @@
  * is hidden, and 4 ticks later she comes up at another spot with mole_burrow_up.
  * That spot becomes her home until she dies: the burrow spots lie far outside her wander
  * radius, and measured from her lair spawn she would count as away and walk back there.
- * Her death restores the lair spawn, so she respawns where she always has. From her first
- * burrow she also keeps her damage ("combat:no-regen"), added when NPCs here still healed 10% a
- * tick (she came up at 64 and was back to 200 before a player reached her). A respawn is a new
- * NPC, so the flag ends with her life.
+ * Her death restores the lair spawn, so she respawns where she always has. Burrowing does not
+ * stop her regenerating: she heals 1 hitpoint every 100 ticks (Wiki, User:Orion/Regen: Giant Mole).
  *
  * Entering: standing on a Falador Park mole hill (loc 12202, one walkable tile) and digging
  * with a spade drops the player into the lair 2 ticks later at (1752, 5237) with a spam line, as
@@ -67,6 +65,7 @@
  */
 
 const Darkness = require("../world/Darkness.plugin");
+const { died } = require("../world/Landing");
 
 /** cws_warning_3 (568): "This area is very dark. Do not extinquish your light source!" */
 const MOLE_LAIR_WARNING = 3;
@@ -211,7 +210,7 @@ function digIn(core, player, ticks) {
   task.execute = () => {
     task.stop();
     diggingIn.delete(player);
-    if (player.isRegistered?.() === false) return;
+    if (player.isRegistered?.() === false || died(player)) return;
     player.moveTo(new Location(MOLE_LAIR_ENTRANCE.x, MOLE_LAIR_ENTRANCE.y, 0));
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, DROPPED_IN_MESSAGE);
   };
@@ -276,12 +275,9 @@ function instanceClass({ PrivateArea, Boundary }) {
       return "Mole Hole";
     }
 
+    // Attacking in the dark here is refused by Darkness's onCanAttack, which reads the tile, not the area.
     process(mobile) {
       if (mobile.isPlayer?.()) Darkness.processDarknessAt(mobile.getAsPlayer());
-    }
-
-    canAttack(attacker) {
-      return Darkness.canAttackInDarknessAt(attacker);
     }
 
     /** Leaving, teleporting, dying or logging out ends the instance with its Mole. */
@@ -432,7 +428,6 @@ function startBurrow(core, npc) {
   const token = {};
   npc.setAttribute(BURIED_ATTRIBUTE, token);
   npc.setAttribute(BURROWS_ATTRIBUTE, (npc.getAttribute(BURROWS_ATTRIBUTE) ?? 0) + 1);
-  npc.setFlag("combat:no-regen");
   npc.getCombat().reset();
   npc.getMovementQueue().reset();
   npc.setUntargetable(true);

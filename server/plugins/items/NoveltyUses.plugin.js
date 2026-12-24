@@ -9,7 +9,8 @@
  *   the blisterwood tree's own line). The Wiki's fully grown Farming Guild redwood line is not done. The Draynor
  *   guard's tree answers for itself.
  * - A Clueless scroll read: "You attempt to make out the text, but it makes no sense whatsoever." (Wiki: Clueless scroll).
- * - Purple sweets used on a ghast are eaten by it (ours: the Wiki gives no line).
+ * - Purple sweets used on a ghast: nothing happens (rsprox 237/01149 tick 2130, "Nothing interesting happens.", the
+ *   generic answer). The ghast-sweets league task is awarded when a ghast rots the sweets, by NatureSpirit.
  * Each emits "novelty:used" { player, use }.
  */
 const LIGHT = 13256; // Saradomin's light
@@ -17,7 +18,6 @@ const LIGHT_ATTRIBUTE = "saradomins-light:consumed";
 const LIGHT_VARBIT = 4733; // GODWARS_SARADOMIN_LIGHT
 const LIGHT_EFFECT_SCRIPT = 1068; // saradomin_light_effect
 const LIGHT_SUBMIT_SOUND = 1306;
-const PURPLE_SWEETS = [4561, 10476];
 
 const ASK = "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and "
   + "enlighten your vision. If you submit, it will help you see through the darkness of Zamorak's evil.";
@@ -126,18 +126,9 @@ function readCluelessScroll({ player }) {
   player.sendMessage("You attempt to make out the text, but it makes no sense whatsoever.");
 }
 
-function onNpc(event) {
-  const { player, itemId } = event;
-  if (!PURPLE_SWEETS.includes(itemId) || event.definition?.getName?.() !== "Ghast") return;
-  event.handled = true;
-  player.getInventory().deleteNumber(itemId, 1);
-  player.sendMessage("The ghast gobbles up your sweet.");
-  used(player, "ghast-fed");
-}
-
 module.exports = {
   name: "NoveltyUses",
-  description: "Consuming Saradomin's light, a gold ring in the Volcanic Forge, a herring on the Grand Tree and sweets for a ghast.",
+  description: "Consuming Saradomin's light, a gold ring in the Volcanic Forge and a herring on the Grand Tree.",
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
@@ -148,7 +139,6 @@ module.exports = {
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
     api.onItemOnObject(herringOnTree, { noted: false });
     api.onItemAction("Clueless scroll", { Read: readCluelessScroll });
-    api.onItemOnNpc(onNpc);
     api.onNpcDialogueCondition(pontsCondition);
   },
 };

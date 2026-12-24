@@ -26,7 +26,9 @@ the quest green in the list, and King's Ransom and Swan Song startable, only the
 gives back a lamp that was dropped and not used; a lamp in the bank still counts as owned. The
 Wiki says he does; the wording is ours (the finish's box). Only two lamps ever pay: past two, a
 lamp's Rub refuses with our own message and keeps the lamp. Saves from
-the earlier plugin's numbering are migrated on login (`one-small-favour:save-version`).
+the earlier plugin's numbering are migrated on login (`one-small-favour:save-version`). A save that
+finished on it (285) counts the lamps it still owns, carried or banked, as unrubbed; save version 3
+gives a version 2 save, which counted both as used, the lamps it still owns back.
 
 | Stage | Set by | Tick |
 | --- | --- | --- |
@@ -66,7 +68,6 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   counting, as the Wiki's Seers' Village requirements say. The refusal messages are ours.
 
 **Not covered.**
-- The quest-rating interface (983) live opens after the scroll. No quest in tsps opens it.
 - The Wiki's stepwise herb-tea mixes (items 4464 onward). Guthix rest is made in one step from
   a cup of hot water holding all three herbs, as the capture did.
 
@@ -95,6 +96,9 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - **fixed** The Slagilith stayed until it died or the player logged out. It now goes five minutes
   after it rises (Wiki: "The Slagilith will disappear within 5 minutes after it is summoned."; the
   exact five minutes are ours); another cast brings a new one.
+- **fixed** (#8752) After Big Chompy Bird Hunting, Rantz shows as 14794 (multinpc 1470, varp 293 at 65), which the
+  quest didn't list: he asked the favour, but agreeing left the quest at 110 and Gnormadium kept his everyday talk.
+  The recording's Rantz is 14794 too, and agreeing sets 115 (t4359).
 - **open** The rock pile woken by the first cast is shared by everyone; logging out mid-wake is
   handled in code but has no test and was not probed in game.
 - **open** A herbal tincture dropped and replaced by the Apothecary can be picked up again, so the
@@ -114,5 +118,5 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   Three recovery paths (tincture, iron oxide, weather report) worked.
 - **Found and fixed:** the Guthix rest, the vane search and Captain Shanks above; the three
   scenes were then filmed (sculpture pan, light switch, Petra's release).
-- **Not checked:** the quest-rating interface and gems crushing while cut. Petra's walk and the
+- **Not checked:** gems crushing while cut. Petra's walk and the
   talks after completion with Horvik, Phantuwti and Bleemadge were checked afterwards.

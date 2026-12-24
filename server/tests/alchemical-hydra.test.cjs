@@ -130,6 +130,8 @@ test('issue 6284: it attacks from range but walks in until the player is within 
   const lair = new Lair.Lair(owner);
   const npc = lair.spawnHydra();
   try {
+    // RSProx 1000473 line 4371 sends headbar 20 on the first hit.
+    assert.deepEqual(npc.getHealthBar(), { id: 20, width: 120 });
     assert.equal(npc.getAttribute(EngineCombat.CLOSE_IN_DISTANCE_ATTRIBUTE), 4, 'it closes in to 4');
     const method = new (Combat.combatClass())();
     // Its footprint is x 1364-1369: from the door, 8 off, it already attacks (rsprox 1000143 t245).
@@ -680,7 +682,7 @@ test('the door: in a tile on its own row, jammed while the Hydra lives, out a ti
   }
 });
 
-test('the kill: its fight stops, it stays 2 more ticks, then the fight duration and the count; a task kill is worth 1,320 Slayer xp', (t) => {
+test('the kill: its fight stops, the fight duration and the count with it; a task kill is worth 1,320 Slayer xp', (t) => {
   let cycle = 1000;
   t.mock.method(core.World, 'getProcessCycle', () => cycle);
   const npc = fakeHydra(0);
@@ -688,13 +690,12 @@ test('the kill: its fight stops, it stays 2 more ticks, then the fight duration 
   fight.counted('ranged');
   const attrs = new Map();
   const player = { isPlayer: () => true, isRegistered: () => true, messages: [], sendMessage(m) { this.messages.push(m); }, getAttribute: (k) => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v) };
-  cycle = 1098;
+  npc.__hydraFirstAttack = fight.firstAttackTick; // kept by beforeDeath
+  cycle = 1100;
   const event = { npc, killer: player };
   Kills.hydraDeath(event);
   assert.equal(fight.stopped, true);
-  assert.deepEqual(event.remains, { ticks: 2 }, 'the engine gives it 1 + 7 death ticks; 2 more make 10');
-  assert.deepEqual(player.messages, [], 'not until it is taken away');
-  flush();
+  assert.equal(event.remains, undefined, 'nothing of it stays on');
   assert.deepEqual(player.messages, [
     'Fight duration: <col=ff0000>1:00</col> (new personal best).',
     'Your Alchemical Hydra kill count is: <col=ff0000>1</col>.',
@@ -718,10 +719,8 @@ test('its death: removed 10 ticks after the killing hit, the death task waiting 
   tasks = [];
   Kills.beforeDeath({ npc, preventDeath: false });
   flush(); // the dead form now, whose own death ticks are 2
-  const event = { npc, killer: null };
-  Kills.hydraDeath(event);
-  // The death task: 1 tick + the enraged form's 7; the remains make it 10 (rsprox 1000471 t10027-10037).
-  assert.equal(1 + NpcDefinition.forId(Common.ids.npcs.enraged).getDeathTicks() + event.remains.ticks, 10);
+  // The death task: 1 tick + the enraged form's 9 (rsprox 1000471 t10027-10037).
+  assert.equal(1 + NpcDefinition.forId(Common.ids.npcs.enraged).getDeathTicks(), 10);
   tasks = [];
 });
 

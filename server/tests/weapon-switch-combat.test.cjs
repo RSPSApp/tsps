@@ -122,6 +122,30 @@ test("dragon knives to a Voidwaker special: the switch ends the fight, the speci
   ], "the knives throw once, and nothing swings after the switch");
 });
 
+for (const [gap, pressCycle, presses, homes] of [[1, 1006, 1, true], [1, 1007, 1, false], [3, 1003, 1, false], [1, 1003, 2, false]]) {
+  test(`Quick Smash after a knife throw: gap ${gap}, ${presses} bar click(s) at +${pressCycle - 1001}`, async (t) => {
+    const attacker = fighter(t, "maulknifer", 3100);
+    const victim = fighter(t, "maulvictim", 3100 + gap);
+    wieldNow(attacker.p, "dragon_knife", 100);
+    const maul = CacheDefinitions.getObjId("granite_maul");
+    attacker.p.getInventory().add(new core.Item(maul, 1), false);
+    attacker.p.setSpecialPercentage(100);
+    const attacks = await fight(t, attacker, victim, pressCycle - 1000, async (cycle) => {
+      if (cycle === 1002) await attacker.connection.dispatch([wieldPacket(attacker.p, maul)]);
+      if (cycle === pressCycle) {
+        const bar = { type: "widget_action", groupId: 593, childId: 57, widgetId: (593 << 16) | 57, buttonNum: 1 };
+        await attacker.connection.dispatch(Array(presses).fill(bar));
+      }
+    });
+    assert.deepEqual(attacks, [
+      { cycle: 1001, weapon: "Dragon knife", special: false },
+      ...(homes ? [{ cycle: pressCycle, weapon: "Granite maul", special: true }] : []),
+    ]);
+    assert.equal(attacker.p.getSpecialPercentage(), homes ? 40 : 100);
+    assert.equal(attacker.p.getCombat().getTarget() === victim.p, homes);
+  });
+}
+
 test("a maple shortbow to dragon claws at range: the claws never swing after the switch", async (t) => {
   const attacker = fighter(t, "kobowman", 3110);
   const victim = fighter(t, "kotarget", 3114);
@@ -235,4 +259,25 @@ test("a monster taking the weapon off does not end the attack", async (t) => {
   assert.equal(attacks.length >= 2, true, "the player keeps attacking after the strip");
   assert.equal(attacks[0]?.weapon, "Maple shortbow");
   assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight never dropped");
+});
+
+test("the current weapon's special bar fires on the next swing without another attack click", async (t) => {
+  const attacker = fighter(t, "kosameweapon", 3100);
+  const victim = fighter(t, "kosametarget", 3101);
+  wieldNow(attacker.p, "voidwaker");
+  attacker.p.setAutoRetaliate(true);
+
+  const attacks = await fight(t, attacker, victim, 6, async (cycle) => {
+    if (cycle !== 1002) return;
+    await attacker.connection.dispatch([{
+      type: "widget_action", widgetId: (593 << 16) | 57,
+      groupId: 593, childId: 57, buttonNum: 1, itemId: -1, slot: -1,
+    }]);
+  });
+
+  assert.deepEqual(attacks, [
+    { cycle: 1001, weapon: "Voidwaker", special: false },
+    { cycle: 1005, weapon: "Voidwaker", special: true },
+  ]);
+  assert.equal(attacker.p.getSpecialPercentage(), 50);
 });

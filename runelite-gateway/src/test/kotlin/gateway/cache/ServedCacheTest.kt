@@ -8,8 +8,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import java.awt.image.BufferedImage
+import java.util.Base64
 
-/** The served cache follows what tsps's /api/league-content says, read again at each refresh. */
+/** The served cache follows what tsps's /api/league-content and /api/definition-archives say, read again at each refresh. */
 class ServedCacheTest {
     private val cache = TestCache.cache
     private val plain = ClientCache(cache)
@@ -70,6 +71,32 @@ class ServedCacheTest {
     }
 
     @Test
+    fun `league content and archived definitions are read separately, so one failing doesn't hold back the other`() {
+        val nextLoc = cache.table(CONFIG_ARCHIVE).groups.getValue(LOC_GROUP).files.last() + 1
+        val loc = byteArrayOf(2, 'T'.code.toByte(), 0, 0)
+        val archivedLoc = """{"files":[{"kind":"loc","id":$nextLoc,"dataBase64":"${Base64.getEncoder().encodeToString(loc)}"}]}"""
+        var body: String? = payload(10)
+        var archived: String? = null
+        val served = ServedCache(cache, archives = { archived }) { body }
+        assertEquals(mapOf(1 to 10), EnumDefinition.decode(points(served.refresh())).entries, "archives unreachable: the league is served")
+        body = null
+        archived = archivedLoc
+        val both = served.refresh()
+        assertArrayEquals(loc, configFile(both, LOC_GROUP, nextLoc), "tsps's league content unreachable: the event's loc is served")
+        assertEquals(mapOf(1 to 10), EnumDefinition.decode(points(both)).entries, "and the league it last served stays")
+        archived = "{"
+        body = payload(20)
+        val league = served.refresh()
+        assertEquals(mapOf(1 to 20), EnumDefinition.decode(points(league)).entries, "archives unreadable: the league's change is served")
+        assertArrayEquals(loc, configFile(league, LOC_GROUP, nextLoc), "and the archived loc it last served stays")
+        body = "{"
+        archived = """{"files":[]}"""
+        val ended = served.refresh()
+        assertNull(configFile(ended, LOC_GROUP, nextLoc), "league content unreadable: the event's end is served")
+        assertEquals(mapOf(1 to 20), EnumDefinition.decode(points(ended)).entries)
+    }
+
+    @Test
     fun `a body's league and datasets`() {
         val (league, content) = ServedCache.parse(payload(10))
         assertEquals(5, league)
@@ -107,13 +134,16 @@ class ServedCacheTest {
             """{"key":"enumOverrides","rows":[{"enumId":$POINTS_ENUM,"valueType":"i","defaultValue":0,"entries":[[1,$points]]}]},""" +
             """{"key":"dbRowOverrides","rows":[]}]}"""
 
-    private fun points(client: ClientCache): ByteArray {
+    private fun points(client: ClientCache): ByteArray = requireNotNull(configFile(client, ENUM_GROUP, POINTS_ENUM))
+
+    private fun configFile(client: ClientCache, group: Int, file: Int): ByteArray? {
         val index = ReferenceTable.decode(Container.decompress(client.container(DiskStore.MASTER_ARCHIVE, CONFIG_ARCHIVE)!!))
-        return GroupFiles.split(Container.decompress(client.container(CONFIG_ARCHIVE, ENUM_GROUP)!!), index.groups.getValue(ENUM_GROUP).files).getValue(POINTS_ENUM)
+        return GroupFiles.split(Container.decompress(client.container(CONFIG_ARCHIVE, group)!!), index.groups.getValue(group).files)[file]
     }
 
     private companion object {
         const val CONFIG_ARCHIVE = 2
+        const val LOC_GROUP = 6
         const val ENUM_GROUP = 8
         const val POINTS_ENUM = 2671
         const val SPRITES_ARCHIVE = 8

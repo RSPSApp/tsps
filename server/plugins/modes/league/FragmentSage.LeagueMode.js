@@ -33,7 +33,7 @@ function itemName(itemId) {
 /**
  * Whether the character holds the item anywhere: inventory, worn, banked (not a placeholder), in
  * its grave or Death's Office (`gravestones:state`), or kept by an item-retrieval NPC after a
- * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Voice of Yama, ...).
+ * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Nightmare's Shura, ...).
  */
 function holds(player, itemId) {
   const containers = [player.getInventory(), player.getEquipment()];
@@ -143,13 +143,12 @@ function goToWaystone(player, place) {
 }
 
 /** A paged chatbox menu of the waystones; "More..." shows the next page, the last page leads back to the first. */
-function waystoneMenu(player, from = 0) {
-  const places = effects().waystone.places;
+function waystoneMenu(player, from = 0, places = effects().waystone.places) {
   const room = PAGE_SIZE - 1;
   const page = places.slice(from, from + room);
   const options = page.flatMap((place) => [place.name, () => goToWaystone(player, place)]);
   const next = from + room < places.length ? from + room : 0;
-  options.push(data.messages.waystoneMore, () => waystoneMenu(player, next));
+  if (places.length > room) options.push(data.messages.waystoneMore, () => waystoneMenu(player, next, places));
   Common.api.sendMultiChatboxPrompt(player, data.messages.waystoneChoose, ...options);
 }
 
@@ -169,4 +168,5 @@ module.exports = function attach(api) {
 };
 
 module.exports.recallAllowed = recallAllowed;
+module.exports.waystoneMenu = waystoneMenu;
 module.exports._test = { grantItems, holds, rememberTeleport, teleportBack, checkMemory, goToWaystone, waystoneMenu, RECALL_ATTRIBUTE };

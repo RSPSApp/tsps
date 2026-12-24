@@ -1,0 +1,361 @@
+{
+  "$comment": "Pete Kayer's Challenges (docs/pete-kayers-challenges.md). Names are the cache's; each challenge's title, stat changes and items are read from its pvp_tutorial row. `ours` lists what no source gives.",
+  "table": "pvp_tutorial",
+  "menuEnum": 6013,
+  "activeVarp": "pvptut_active_tutorial",
+  "exit": [3139, 3629],
+  "arena": { "chunk": [328, 736], "size": [8, 8], "player": [2660, 5927], "opponent": [2660, 5930], "pete": [2657, 5932] },
+  "arenaPete": "pvptut_tutor_instance",
+  "claimTotalLevel": 750,
+  "noRoomMessage": "You don't have enough inventory space.",
+  "outside": {
+    "npc": "pvptut_tutor",
+    "callEvery": [20, 34],
+    "show": {
+      "npc": "pvptut_npc_to_kill_1",
+      "victim": [3139, 3628],
+      "ticks": 6,
+      "strikes": [
+        { "at": 2, "anim": 7045, "hits": [41] },
+        { "at": 3, "anim": 1667, "spot": 340, "hits": [32, 32] }
+      ]
+    }
+  },
+  "invite": { "text": "When you're ready, stand next to me!", "everyTicks": 12 },
+  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count"],
+  "challenges": {
+    "pvptut_prayer": {
+      "complete": "pvptut_prayer_complete",
+      "claimed": "pvptut_prayer_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_freeze": {
+      "complete": "pvptut_freeze_complete",
+      "claimed": "pvptut_freeze_rewards_claimed",
+      "rewards": [["blighted_sack_icebarrage", 100], ["blighted_sack_entangle", 100]]
+    },
+    "pvptut_combo_eating": {
+      "complete": "pvptut_combo_eating_complete",
+      "claimed": "pvptut_combo_eating_rewards_claimed",
+      "rewards": [["blighted_mantaray", 100], ["blighted_karambwan", 50]]
+    },
+    "pvptut_special_attack": {
+      "complete": "pvptut_special_attack_complete",
+      "claimed": "pvptut_special_attack_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    }
+  },
+  "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
+    "count": ["pvptut_prayer_complete", "pvptut_freeze_complete", "pvptut_special_attack_complete", "pvptut_gear_switch_complete", "pvptut_combo_eating_complete", "pvptut_vengeance_complete"] },
+  "prayer": {
+    "goal": 7,
+    "everyTicks": 4,
+    "fasterTicks": 3,
+    "warningTicks": 2,
+    "talk": [
+      ["pvptut_tutor_instance", "Greetings! In this scenario, you'll practice switching prayers in response to your opponent switching equipment. This is a vital skill out in the wilds!"],
+      ["pvptut_tutor_instance", "However, unlike monsters, in a real fight against another hunter, your protection prayers will only reduce damage by 40%."],
+      ["pvptut_tutor_instance", "Still, that is often enough to save your skin. When you're ready, step up to your partner and he will attack!"],
+      ["pvptut_tutor_instance", "Oh and don't worry about getting hurt. You're perfectly safe here."],
+      ["pvptut_tutor_instance", "En garde!"]
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Excellent show! You've skilfully protected against all the sets in this scenario and completed the challenge!"],
+      ["pvptut_tutor_instance", "Your partner will now speed up, so feel free to keep practicing, then speak to me when you're ready to call it a day."]
+    ],
+    "wonAgain": [
+      ["pvptut_tutor_instance", "Once again, you've skilfully protected against all the sets in this scenario!"],
+      ["pvptut_tutor_instance", "Your partner will now speed up, so feel free to keep practicing, then speak to me when you're ready to call it a day."]
+    ],
+    "overhead": { "missed": "Not quite!", "blocked": "Well done!" },
+    "attacks": [
+      { "npc": "pvptut_prayer_npc_ags_spec", "style": "MELEE", "maxHit": 60, "anim": 7644, "spot": 1211 },
+      { "npc": "pvptut_prayer_npc_voidwaker", "style": "MAGIC", "maxHit": 60, "anim": 11275, "spot": 2834, "impact": 2363,
+        "missed": "Ah-ha, this one's not what it seems!", "blocked": "Well spotted!" },
+      { "npc": "pvptut_prayer_npc_gmaul_spec", "style": "MELEE", "maxHit": 50, "anim": 1667, "spot": 340, "spotHeight": 96,
+        "missed": "Ah yes, the granite maul has a rather speedy special attack!" },
+      { "npc": "pvptut_prayer_npc_dclaws_spec", "style": "MELEE", "maxHit": 55, "anim": 7514, "spot": 1171 },
+      { "npc": "pvptut_prayer_npc_crossbow", "style": "RANGED", "maxHit": 45, "anim": 7552, "projectile": 27 },
+      { "npc": "pvptut_prayer_npc_ranged_dbow_spec", "style": "RANGED", "maxHit": 60, "anim": 426, "projectile": 1099 },
+      { "npc": "pvptut_prayer_npc_spell", "style": "MAGIC", "maxHit": 30, "anim": 1979, "impact": 369 }
+    ]
+  },
+  "combo": {
+    "kitEnum": 6008,
+    "crate": "pvptut_combo_eating_supply_crate",
+    "partner": "pvptut_combo_eating_npc_agsmaul_spec",
+    "restTicks": 8,
+    "back": [
+      ["pvptut_tutor_instance", "Back again are we? Well, stand in front of your opponent and eat a shark and karambwan once you get hurt!"]
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Well done, you've proven you're a master at eating. If you'd like an extended combo eating challenge, just ask!"],
+      ["pvptut_tutor_instance", "Come talk to me.", "overhead"]
+    ],
+    "ask": { "extended": "Let me try the extended challenge!", "leave": "Let me leave." },
+    "cast": {
+      "pvptut_combo_eating_npc_wizard": [2662, 5931],
+      "pvptut_combo_eating_npc_harm_orb_spec": [2663, 5929],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2658, 5927],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2662, 5927]
+    },
+    "stages": [
+      { "ends": 10,
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this scenario, you'll master combo eating."],
+          ["pvptut_tutor_instance", "What is combo eating? It's just eating multiple pieces of food, fast."],
+          ["pvptut_tutor_instance", "Your sole job will be to survive! It sounds easy, but let's put you to the test."],
+          ["pvptut_tutor_instance", "Some food can be eaten much faster than others. For example, karambwan. When your opponent hits you, eat a shark and then a karambwan quickly, in that order!"],
+          ["pvptut_tutor_instance", "Stand next to your opponent when you are ready."]
+        ],
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 12 },
+        { "at": 3, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7045, "hits": [45], "pete": "Eat now!" },
+        { "at": 5, "pete": "Shark-Karam, in that order, as soon as you get hit!" },
+        { "at": 9, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7644, "spot": 1211, "hits": [55, 32] }
+      ] },
+      { "ends": 7,
+        "talk": [
+          ["pvptut_tutor_instance", "Great job.", "overhead"],
+          ["pvptut_tutor_instance", "This next stage will test your timing and speed!"]
+        ],
+        "again": "It's tight timing, but you'll get it down!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 9 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70], "pete": "Eat now!" },
+        { "at": 5, "pete": "Shark-Brew-Karam, as soon as the first attack hurts you!" },
+        { "at": 6, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34] }
+      ] },
+      { "ends": 6,
+        "talk": [
+          ["pvptut_tutor_instance", "Let's make sure that wasn't a fluke..."]
+        ],
+        "again": "Let's make sure it wasn't a fluke!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 8 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70], "pete": "Eat now!" },
+        { "at": 5, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34], "pete": "Shark-Brew-Karam, it's all about timing!" }
+      ] },
+      { "ends": 28, "survivedAt": [6, 17, 28],
+        "talk": [
+          ["pvptut_tutor_instance", "You're doing well.", "overhead"],
+          ["pvptut_tutor_instance", "Well done! Now make sure you keep eating after you survive the first attack!"]
+        ],
+        "againMessage": "Opening the supply crate will give you more food in the same spots in your inventory!",
+        "again": "Shark-Brew-Karam! You must try eat it in one go!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 30 },
+        { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1" },
+        { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 4, "impact": 1100, "hits": [42, 42], "pete": "Eat now and keep eating!" },
+        { "at": 5, "impact": 1100, "hits": [32, 32] },
+        { "at": 12, "npc": "pvptut_combo_eating_npc_dclaws_spec" },
+        { "at": 12, "npc": "pvptut_combo_eating_npc_dharoks_spec" },
+        { "at": 15, "npc": "pvptut_combo_eating_npc_dclaws_spec", "anim": 7514, "spot": 1171, "hits": [16, 32] },
+        { "at": 16, "hits": [8, 7] },
+        { "at": 16, "npc": "pvptut_combo_eating_npc_dharoks_spec", "anim": 2067, "hits": [79] },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 26, "impact": 1100, "hits": [42, 42], "pete": "Eat now!" },
+        { "at": 27, "impact": 1100, "hits": [32, 32], "pete": "Shark-Brew-Karam, there's no time to waste!" }
+      ] }
+    ],
+    "extended": {
+      "firstAt": 4,
+      "everyTicks": 4,
+      "extraEvery": 5,
+      "starts": "Keep your health high!",
+      "cheers": ["Impressive.", "It's all about consistency!"],
+      "cheerEvery": 5,
+      "beaten": { "pete": "Eat three food in one go, or you will fall behind!", "attacker": "F" },
+      "staysTicks": 3,
+      "opening": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 32000 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_harm_orb_spec" },
+        { "at": 2, "npc": "pvptut_whip_maul_combo_spec" }
+      ],
+      "attack": { "npc": "pvptut_combo_eating_npc_harm_orb_spec", "anim": 7855, "spot": 1464, "spotHeight": 92, "projectile": 1465, "impact": 1466, "hits": [50] },
+      "extra": [
+        { "npc": "pvptut_whip_maul_combo_spec", "anim": 1658, "hits": [15] },
+        { "npc": "pvptut_whip_maul_combo_spec", "anim": 1667, "spot": 340, "spotHeight": 96, "hits": [15] }
+      ]
+    }
+  },
+  "freeze": {
+    "partner": "pvptut_freeze_npc",
+    "flower": "FLOWERS_12",
+    "hideTicks": 3,
+    "attack": { "style": "RANGED", "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
+    "seedEveryTicks": 4,
+    "stages": [
+      {
+        "partners": [[2660, 5930]],
+        "under": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this challenge, you'll learn how to use freeze spells to either escape from your opponent, or to stop them escaping themselves. I've equipped you with the magic gear you'll need."],
+          ["pvptut_tutor_instance", "Use an ice spell to freeze your partner, then run underneath him and stay there long enough to complete the first challenge."],
+          ["pvptut_tutor_instance", "Your partner will fight back with ranged attacks, so make sure to pray correctly to reduce the damage you take."]
+        ],
+        "fallen": "Don't give up! Freeze your partner, then move underneath him!"
+      },
+      {
+        "partners": [[2660, 5931]],
+        "seeds": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! From now on, your partner may use mithril or adamant seeds to move east or west if he's frozen."],
+          ["pvptut_tutor_instance", "For your second challenge, you'll learn a safer escape technique: freeze your partner, then run behind the tree and stay out of his line of sight."],
+          ["pvptut_tutor_instance", "Be sure to use prayers to reduce the damage you take while making your escape. If you lose all your health, you'll have to restart this challenge."]
+        ],
+        "fallen": "Remember to freeze him, then run behind a tree!"
+      },
+      {
+        "partners": [[2658, 5931], [2662, 5932]],
+        "seeds": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent work! Only one challenge remains."],
+          ["pvptut_tutor_instance", "You'll be facing two opponents this time, so protect yourself from their ranged attacks while using the tree to draw them together."],
+          ["pvptut_tutor_instance", "When the moment is right, freeze them both, take cover behind the tree and stay out of their line of sight to complete the challenge!"]
+        ],
+        "fallen": "Don't give up! Freeze your partners then run behind a tree!"
+      }
+    ],
+    "staysTicks": 5,
+    "won": [
+      ["pvptut_freeze_npc", "No... You escaped us!", "overhead"],
+      ["pvptut_freeze_npc", "We have failed.", "overhead"],
+      ["pvptut_tutor_instance", "Congratulations! You have completed the challenge!"],
+      ["pvptut_tutor_instance", "Come and talk to me if you'd like to replay the final challenge or leave."]
+    ],
+    "again": {
+      "replay": "Let me replay the final challenge!",
+      "leave": "Let me leave."
+    },
+    "overhead": {
+      "notFrozen": "You need to freeze your partner first, then move under him.",
+      "frozen": "Your partner is frozen! Quickly, move under him!",
+      "count": ["Good! 3...", "That's it! 2...", "Almost there! 1..."],
+      "planted": "You can't stop me!",
+      "planting": "He's using seeds to move while frozen!",
+      "onFlowers": "He can't plant seeds where flowers are already growing!",
+      "unfrozen": "I'm unfrozen!",
+      "tooFar": "Moving too far away will remove my freeze!"
+    },
+    "tooFarMessage": "<col=ef1020>Moving further than ten tiles away from your opponent will remove their freeze.</col>"
+  },
+  "special": {
+    "kitEnum": 6015,
+    "leftOut": ["br_rune_replacement"],
+    "stack": 10000,
+    "combo": ["br_ags", "br_granite_maul"],
+    "comboTicks": 3,
+    "boastEvery": 12,
+    "downTicks": 3,
+    "stages": [
+      {
+        "foes": [["pvptut_sa_npc_partner_1", [2660, 5930]]],
+        "talk": [
+          ["pvptut_tutor_instance", "Welcome! Here you will learn about a few special attacks and how to use them effectively."],
+          ["pvptut_tutor_instance", "We will combine two special attacks into a deadly combination. You'll notice you have an Armadyl godsword and a granite maul."],
+          ["pvptut_tutor_instance", "The granite maul special attack has no delay, so it can be used instantly after using the Armadyl godsword."],
+          ["pvptut_tutor_instance", "Blink here thinks he's unbeatable. Use the Armadyl godsword special attack, quickly switch to the granite maul, then use its special attack. That will show him."]
+        ],
+        "hint": "Use the Armadyl godsword special attack straight into the granite maul special attack!"
+      },
+      {
+        "foes": [
+          ["pvptut_sa_npc_partner_2", [2656, 5930]],
+          ["pvptut_sa_npc_partner_3", [2658, 5931]],
+          ["pvptut_sa_npc_partner_4", [2660, 5932]],
+          ["pvptut_sa_npc_partner_5", [2662, 5931]],
+          ["pvptut_sa_npc_partner_6", [2664, 5930]]
+        ],
+        "reaction": 2,
+        "talk": [
+          ["pvptut_tutor_instance", "Very impressive! It's time to do a different form of special attack now."],
+          ["pvptut_tutor_instance", "Opponents can use prayers to stop your weapons from harming them too much."],
+          ["pvptut_tutor_instance", "If you can change your weapon and special attack at the same time, they will struggle to change their prayers in time."],
+          ["pvptut_tutor_instance", "I've asked five friends to let you practice on them. Change your weapon and special attack each of them in one go to do some damage!"]
+        ],
+        "hint": "Change weapon and special attack the five opponents without them praying correctly!"
+      },
+      {
+        "foes": [["pvptut_sa_npc_partner_7", [2660, 5930]]],
+        "reaction": 1,
+        "goal": 5,
+        "talk": [
+          ["pvptut_tutor_instance", "Now faster!", "overhead"],
+          ["pvptut_tutor_instance", "Swiftly done. Time for your final special attack challenge..."],
+          ["pvptut_tutor_instance", "Do what you just did, but faster. I've brought in a more speedy foe."]
+        ],
+        "caught": ["Nicely done! 1/5.", "Nicely done! 2/5.", "Nicely done! 3/5.", "Good hit! 4/5."]
+      }
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Amazing! Your opponent couldn't see the weapon until it was too late."],
+      ["pvptut_tutor_instance", "Feel free to practice with various weapons or try to mimic what you can see around you!"],
+      [null, "<col=ef1020>You've completed the Special Attack challenge! You can continue to practice against your sparring partner, with or without movement and prayers, if you wish.</col>", "message"]
+    ],
+    "practice": {
+      "partner": "Kevin",
+      "roam": { "everyTicks": 4, "tiles": 3 },
+      "ask": {
+        "explain": "Can you explain the scenario?",
+        "training": "Can I start the extended training?",
+        "stay": "I'd like to keep practising.",
+        "leave": "Let me leave."
+      },
+      "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
+      "notYet": "Finish Pete's challenge first.",
+      "starts": "Your sparring partner starts to defend himself.",
+      "stops": "Your sparring partner stops defending himself.",
+      "prayers": ["Your sparring partner will use prayers.", "Your sparring partner won't use prayers."],
+      "movement": ["Your sparring partner will move around.", "Your sparring partner will stand still."]
+    },
+    "overhead": {
+      "boast": "You can't kill me!",
+      "tooSlow": "Not fast enough!",
+      "beaten": "Noooo!",
+      "farewells": [
+        "Gf",
+        "Good fight",
+        "I tick eat th ose",
+        "Impressive",
+        "My goodness",
+        "Noooo",
+        "Noooooo",
+        "Pleae"
+      ],
+      "notSpecial": "You need to use your special attack to overcome their prayer! Try again.",
+      "seen": "He saw your weapon before the attack! Try again."
+    }
+  },
+  "ours": [
+    "outside.show's tile, ticks and hits, and noRoomMessage",
+    "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
+    "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks and the side he steps to (random), where the partners stand, that they can't be beaten, and full prayer points for each stage",
+    "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words",
+    "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
+    "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
+    "the endless mode's score goes back to 0 on an attack that isn't protected against",
+    "combo.stages 1 to 3: the Wiki gives the attackers, their order and what has to be eaten; the hits are sized so exactly that food survives (5 hitpoints left, as the Wiki's own stage 4 leaves), and the ticks are ours",
+    "combo.cast: where the opponents stand; the hand-to-hand ones take a free tile beside the player",
+    "combo.extended: the Wiki gives the attackers and that anything short of three foods at a time falls behind; the hits, their speed and how often Combo Cameron joins are ours (three foods every 3 ticks last for good, two don't)",
+    "a stage of combo ends with full hitpoints and a full kit, and the next waits at least combo.restTicks",
+    "'eligible for rewards' in Transcript:Pete Kayer is read as the Wiki's total level of 750 and supplies not yet claimed",
+    "which tick each of Pete's calls in combo.stages falls on, combo.extended.cheerEvery and staysTicks (how long the opponents stay once they have won), and invite.everyTicks",
+    "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
+    "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
+    "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
+    "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
+    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
+    "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
+    "special.practice.ask: the Wiki says that a player who has completed the challenge can go straight to the extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
+    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
+  ]
+}

@@ -8,6 +8,7 @@ const Common = require("./Common.LeagueAreaUnlocks");
 
 const DEMONIC_PACTS = 6;
 const STEEL_RANK = 3;
+const MITHRIL_RANK = 4;
 const INTRODUCED_ATTRIBUTE = "league:yama-introduced";
 const TRANSCRIPT = "Yama";
 const VARIANTS = {
@@ -47,19 +48,22 @@ function talkAgain({ player, npc, npcId }) {
   });
   if (!greetings?.options?.length) return false;
 
-  // The transcript's "above" refers to the shared introduction menu. Keep each
-  // greeting's line, removing the jump that the random runner would resolve as
-  // another alternative's speech. Then play the existing menu and its branches.
-  const greeting = {
-    ...greetings,
-    options: greetings.options.map(option => ({
-      ...option, steps: option.steps.filter(step => step.type !== "jump"),
-    })),
-  };
+  // The transcript's "above" ({{tact|above}}) refers to the shared introduction menu, and only
+  // the last alternative of each rank's list carries it (Wiki: Transcript:Yama); the others end
+  // after their line. Swap that jump, which the random runner would resolve as another
+  // alternative's speech, for the existing menu and its branches.
   request.variant = { page: TRANSCRIPT, variant: VARIANTS.initial };
   request.select = steps => {
     const menu = steps.find(step => step.type === "choice");
-    return menu ? [greeting, menu] : [];
+    if (!menu) return [];
+    return [{
+      ...greetings,
+      options: greetings.options.map(option => {
+        const continues = option.steps.some(step => step.type === "jump");
+        const lines = option.steps.filter(step => step.type !== "jump");
+        return { ...option, steps: continues ? [...lines, menu] : lines };
+      }),
+    }];
   };
   dialogueApi.emitCustomEvent("npc-dialogue:start", request);
   return request.handled;
@@ -84,14 +88,15 @@ function finishIntroduction(event) {
 
 function dialogueCondition(event) {
   if (!isIntroduction(event)) return null;
-  // The transcript records the greeting variants by rank, but does not establish
-  // the exact predicates for these introductory asides. Use ranked vs unranked.
+  // The transcript names the ranks each aside was seen at, not its exact predicate: ranked vs
+  // unranked, and Mithril or higher for the Goodbye line (Iron and Steel say nothing more).
   switch (event.text) {
     case "Unknown condition - seen when unranked":
       return rankOf(event.player) === 0;
     case "Unknown condition - seen at Iron, Steel, Mithril, Rune, and Dragon rank":
-    case "Unknown condition - seen at Mithril, Rune, and Dragon rank":
       return rankOf(event.player) > 0;
+    case "Unknown condition - seen at Mithril, Rune, and Dragon rank":
+      return rankOf(event.player) >= MITHRIL_RANK;
     default:
       return null;
   }

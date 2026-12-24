@@ -176,6 +176,8 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
     2: { tiers: [202, 254, 223, 253, 31], medium: 50, total: 115770 },
+    // Shattered Relics, from the offline Wiki (/Tasks): Beginner 61 + Easy 158 are tier 1 at 5 points, then 25 / 50 / 125 / 250.
+    3: { tiers: [219, 314, 330, 336, 61], medium: 25, total: 82695 },
     4: { tiers: [269, 390, 385, 390, 46], medium: 40, total: 145490 },
     5: { tiers: [224, 536, 437, 345, 47], medium: 30, total: 141080 },
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).
@@ -224,6 +226,9 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
       if (league.eraCache) {
         // The league's own cache (league-tasks-era-cache.test.cjs pins what it corrected).
         assert.equal(task.categorySource, "era", task.id);
+      } else if (type === "3") {
+        // Shattered Relics' own list has no cache; the cache's rows are another league's.
+        assert.equal(task.categorySource, "rule", task.id);
       } else {
         const cached = cacheRows.get(task.name.toLowerCase());
         assert.equal(task.categorySource, cached ? "cache" : "rule", task.id);
@@ -354,6 +359,24 @@ test("View Tasks opens the list with the captured events; the dropdowns set and 
   assert.equal(league.sent.varbits.get(11692), 13);
 });
 
+test("Raging Echoes prints the points line after the task line; other leagues do not (rsprox 100 tick 642)", () => {
+  worldLeague = 5;
+  const echo = character("echopoints");
+  worldLeague = 4;
+  kill(echo, "Goblin");
+  emit("league:complete-task", { player: echo, id: "achieve-your-first-level-up" });
+  const messages = echo.sent.messages;
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(messages.filter((text) => /^Congratulations, you've completed/.test(text)).length, 2);
+  assert.equal(messages.filter((text) => /League Points/.test(text)).length, 1, "one line for the tick's tasks");
+  assert.match(messages.at(-2), /^Congratulations, you've completed an? \w+ task: /);
+  assert.match(messages.at(-1), /^You have earned <col=(\w+)>(\d+)<\/col> League Points\. You now have <col=\1>\2<\/col> League Points in total\.$/);
+  const reloaded = character("reloadedpoints");
+  kill(reloaded, "Goblin");
+  assert.match(reloaded.sent.messages.at(-1), /^Congratulations/);
+});
+
 test("a kill awards its task once: the completion bit first, then the points, then the captured message", () => {
   const league = character("slayer");
   const index = indexOf("defeat-a-goblin");
@@ -387,21 +410,25 @@ test("a kill awards its task once: the completion bit first, then the points, th
   assert.deepEqual(league.getAttribute("league:task-kills"), before, "a kill no task accepts counts for nothing");
 });
 
-test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility, Hitpoints and Runecraft do not count (#7100)", () => {
+test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility counts, Hitpoints and Runecraft do not (#7100)", () => {
   worldLeague = 6;
   const pacts = character("firstlevels");
+  const runecrafter = character("firstfive");
+  const chopper = character("firstchop");
   worldLeague = 4;
-  // Recorded difference: live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility,
-  // and the Pacts cache text doesn't exclude it either. The Wiki's task list does, and the Wiki is followed.
-  levelUp(pacts, Skill.AGILITY, 12);
-  assert.ok(completed(pacts).includes("achieve-your-first-level-up"), "Agility counts for the first level-up");
+  // Live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility level-ups with no
+  // other skill qualifying, and the Pacts cache text doesn't exclude Agility; the Wiki's task list does (the overlay wins).
   levelUp(pacts, Skill.HITPOINTS, 12);
-  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Agility and Hitpoints are excluded");
-  levelUp(pacts, Skill.RUNECRAFTING, 7);
-  assert.ok(!completed(pacts).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
-  levelUp(pacts, Skill.WOODCUTTING, 22);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Hitpoints is excluded");
+  levelUp(runecrafter, Skill.RUNECRAFTING, 7);
+  assert.ok(!completed(runecrafter).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
+  levelUp(pacts, Skill.AGILITY, 12);
+  for (const id of ["achieve-your-first-level-up", "achieve-your-first-level-5", "achieve-your-first-level-10"]) {
+    assert.ok(completed(pacts).includes(id), `Agility 1 -> 12 completes ${id}`);
+  }
+  levelUp(chopper, Skill.WOODCUTTING, 22);
   for (const id of ["achieve-your-first-level-5", "achieve-your-first-level-10", "achieve-your-first-level-20"]) {
-    assert.ok(completed(pacts).includes(id), `1 -> 22 in one drop completes ${id}`);
+    assert.ok(completed(chopper).includes(id), `1 -> 22 in one drop completes ${id}`);
   }
 });
 
@@ -975,6 +1002,154 @@ test("a kill reported as \"Hueycoatl, The\" credits the tasks named \"The Hueyco
   assert.equal(league.getAttribute("league:task-kills")["defeat-hueycoatl-50-times"], 1);
 });
 
+/** Answers `league:area-at` from the areas plugin's real map while `body` runs. */
+function withRealAreaMap(body) {
+  const Common = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  Common.init(api);
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const areaAt = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = Regions.areaAt(query.league, query.x, query.y); }];
+  try {
+    return body(Regions);
+  } finally {
+    if (areaAt) custom["league:area-at"] = areaAt; else delete custom["league:area-at"];
+  }
+}
+
+/** A stub plugin api for a boss unit's own module: the real core, every registration a no-op. */
+const unitApi = () => new Proxy({ core }, { get: (target, key) => target[key] ?? (() => {}) });
+
+test("a Hueycoatl kill in a private fight (an instance of the Varlamore arena) credits the Varlamore-area tasks, as in the public fight", () => {
+  const ids = ["1-hueycoatl-kill", "50-hueycoatl-kills", "150-hueycoatl-kills"];
+  const RE = catalog.leagues["5"].tasks;
+  for (const id of ids) assert.equal(RE.find((task) => task.id === id).trigger.area, 21, id);
+  const Area = require("../plugins/bosses/hueycoatl/Area.Hueycoatl");
+  Area.attach(unitApi());
+  withRealAreaMap(() => {
+    const instance = new Area._test.InstanceArea(); // the real private fight's copy of the arena
+    assert.equal(instance.countsAsSourceMap(), true);
+    worldLeague = 5;
+    const publicFight = character("hueypublic");
+    const privateFight = character("hueyprivate");
+    worldLeague = 4;
+    publicFight.setLocation(new core.Location(1528, 3284, 0));
+    privateFight.setArea(instance);
+    privateFight.setLocation(instance.tile(32, 20, 0)); // the copy of 1528,3284
+    assert.ok(privateFight.getLocation().getX() >= 8192, "an instance tile");
+    for (const player of [publicFight, privateFight]) {
+      creditedKill(player, "Hueycoatl, The");
+      hooks.onNpcDeath({ killer: player, npc: npc("Hueycoatl, The"), npcId: 0, location: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } });
+    }
+    for (const player of [publicFight, privateFight]) {
+      assert.ok(completed(player).includes("1-hueycoatl-kill"), `${player.getUsername()} 1 kill`);
+      assert.ok((player.getAttribute("league:task-kills")["50-hueycoatl-kills"] ?? 0) >= 1, `${player.getUsername()} counts toward 50`);
+    }
+    assert.deepEqual(privateFight.getAttribute("league:task-kills"), publicFight.getAttribute("league:task-kills"));
+    // An opted-in instance copying somewhere else gets that map's area, not Varlamore.
+    class OptedIn extends core.TemplatedInstanceArea {
+      countsAsSourceMap() { return true; }
+    }
+    const elsewhere = new OptedIn(1, 1);
+    elsewhere.setChunk(0, 0, 0, { sourceChunkX: 356, sourceChunkY: 400, sourcePlane: 0, rotation: 0 }); // Karamja-side square, 2848,3200
+    worldLeague = 5;
+    const other = character("hueyother");
+    worldLeague = 4;
+    other.setArea(elsewhere);
+    other.setLocation(elsewhere.tile(0, 0, 0));
+    creditedKill(other, "Hueycoatl, The");
+    assert.ok(!completed(other).includes("1-hueycoatl-kill"), "the copied square is not Varlamore");
+    // A turned chunk: the tile maps back through the rotation.
+    const { sourceTile } = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+    const turned = new OptedIn(1, 1);
+    turned.setChunk(0, 0, 0, { sourceChunkX: 191, sourceChunkY: 410, sourcePlane: 0, rotation: 1 });
+    const [rx, ry] = core.rotateChunkTile(3, 5, 1);
+    assert.deepEqual(sourceTile({ getPrivateArea: () => turned }, turned.getBaseX() + rx, turned.getBaseY() + ry, 0), { x: 191 * 8 + 3, y: 410 * 8 + 5 });
+    // An instance that does not opt in keeps its own tiles, whatever it copies.
+    const plain = new core.TemplatedInstanceArea(1, 1);
+    plain.setChunk(0, 0, 0, { sourceChunkX: 191, sourceChunkY: 410, sourcePlane: 0, rotation: 0 });
+    const at = plain.tile(3, 5, 0);
+    assert.deepEqual(sourceTile({ getPrivateArea: () => plain }, at.getX(), at.getY(), 0), { x: at.getX(), y: at.getY() });
+  });
+});
+
+test("an Amoxliatl kill in her chamber (the private copy of map square 5446) credits the Varlamore-area kill tasks", () => {
+  const RE = catalog.leagues["5"].tasks;
+  const DP = catalog.leagues["6"].tasks;
+  for (const id of ["1-amoxliatl-kill", "50-amoxliatl-kills", "150-amoxliatl-kills"]) assert.equal(RE.find((task) => task.id === id).trigger.area, 21, id);
+  assert.equal(DP.find((task) => task.id === "defeat-amoxliatl-1-time").trigger.area, 21);
+  const AmoxCommon = require("../plugins/bosses/amoxliatl/Common.Amoxliatl");
+  AmoxCommon.init(unitApi());
+  const Chamber = require("../plugins/bosses/amoxliatl/Chamber.Amoxliatl");
+  withRealAreaMap((Regions) => {
+    // The square she is fought in, in every league that offers Varlamore.
+    for (const league of [5, 6]) assert.equal(Regions.areaAt(league, 1362, 4510), 21, `league ${league}`);
+    const { sourceChunkX, sourceChunkY, chunks } = AmoxCommon.data.instance;
+    const chamber = () => {
+      // As Chamber.Amoxliatl's Session builds it.
+      const area = new Chamber._test.AreaClass();
+      area.copySquare(chunks, sourceChunkX, sourceChunkY, 0, 0, 0, 0, 0);
+      return area;
+    };
+    const [spawnX, spawnY] = AmoxCommon.data.spawn.tile;
+    const fights = [];
+    for (const league of [5, 6]) {
+      worldLeague = league;
+      const player = character(`amox${league}`);
+      worldLeague = 4;
+      const area = chamber();
+      player.setArea(area);
+      player.setLocation(area.tile(spawnX - sourceChunkX * 8, spawnY - sourceChunkY * 8, 0));
+      assert.ok(player.getLocation().getX() >= 8192, "an instance tile");
+      creditedKill(player, "Amoxliatl");
+      hooks.onNpcDeath({ killer: player, npc: npc("Amoxliatl"), npcId: 0, location: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } });
+      fights.push(player);
+    }
+    const [echoes, pacts] = fights;
+    assert.ok(completed(echoes).includes("1-amoxliatl-kill"), "Raging Echoes: 1 Amoxliatl Kill");
+    assert.ok((echoes.getAttribute("league:task-kills")?.["50-amoxliatl-kills"] ?? 0) >= 1, "counts toward 50");
+    assert.ok(completed(pacts).includes("defeat-amoxliatl-1-time"), "Demonic Pacts: Defeat Amoxliatl 1 Time");
+  });
+});
+
+test("a Nightmare Zone dream (a copy of the King Black Dragon's lair) is not the Wilderness: the Wilderness equip tasks stay open there", () => {
+  const nmz = require("../plugins/minigames/data/nightmare-zone.json");
+  const DP = catalog.leagues["6"].tasks;
+  assert.deepEqual(DP.find((task) => task.id === "equip-a-pair-of-dragon-boots-in-the-wilderness").trigger, { kind: "equip", items: ["Dragon boots"], area: 11 });
+  withRealAreaMap((Regions) => {
+    const [startX, startY] = nmz.arena.start;
+    assert.equal(Regions.areaAt(6, startX, startY), 11, "the template's own square is the Wilderness");
+    // As Dream.NightmareZone builds it: the arena's chunks, unturned, and no countsAsSourceMap.
+    const dream = new core.TemplatedInstanceArea(nmz.arena.size[0], nmz.arena.size[1]);
+    for (let x = 0; x < nmz.arena.size[0]; x++) for (let y = 0; y < nmz.arena.size[1]; y++) dream.setChunk(0, x, y, { sourceChunkX: nmz.arena.chunk[0] + x, sourceChunkY: nmz.arena.chunk[1] + y, sourcePlane: 0, rotation: 0 });
+    worldLeague = 6;
+    const dreamer = character("nmzdreamer");
+    const wildy = character("nmzwildy");
+    worldLeague = 4;
+    dreamer.setArea(dream);
+    dreamer.setLocation(dream.tile(startX - nmz.arena.chunk[0] * 8, startY - nmz.arena.chunk[1] * 8, 0));
+    wildy.setLocation(new core.Location(startX, startY, 0));
+    for (const player of [dreamer, wildy]) {
+      player.getEquipment = () => ({ getItems: () => [{ getId: () => itemId("Dragon boots") }] });
+      emit("equipment:changed", { player });
+    }
+    assert.ok(completed(wildy).includes("equip-a-pair-of-dragon-boots-in-the-wilderness"), "the real Wilderness tile counts");
+    assert.ok(!completed(dreamer).includes("equip-a-pair-of-dragon-boots-in-the-wilderness"), "the dream does not");
+  });
+});
+
+test("Demonic Pacts: the Wiki's item variants count (black (g)/(t), avernic treads, boots) and a magic totem is a redwood one too", () => {
+  worldLeague = 6;
+  const doer = character("variants");
+  worldLeague = 4;
+  doer.getEquipment = () => ({ getItems: () => ["Black platelegs (g)", "Avernic treads (max)"].map((name) => ({ getId: () => itemId(name) })) });
+  emit("equipment:changed", { player: doer });
+  assert.ok(completed(doer).includes("equip-some-black-armour"));
+  assert.ok(completed(doer).includes("equip-some-ranger-boots"));
+  emit("vale-totems:decorated", { player: doer, wood: "magic" });
+  assert.ok(completed(doer).includes("fully-decorate-a-redwood-totem-in-the-auburn-valley"));
+  assert.ok(completed(doer).includes("fully-decorate-a-magic-totem-in-the-auburn-valley"));
+});
+
 test("a kill reported a few ticks after its death (Araxxor's corpse) still counts once; two deaths still count twice", (t) => {
   let cycle = 50000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
@@ -1074,6 +1249,71 @@ test("a quest trigger fires on quest:completed by name and is caught up at login
   assert.deepEqual(completed(shearer), ["complete-sheep-shearer"]);
 });
 
+test("a task of an area the character has not unlocked does not complete, wherever the deed was (the Wiki's rule)", () => {
+  // "Completing a task requires its respective area to be unlocked" (Demonic_Pacts_League/Tasks):
+  // the reported bug was "Catch a Snowy Knight" (Fremennik) completing with Fremennik locked.
+  const league = character("locked-areas");
+  const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request.completed; };
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    assert.equal(complete("catch-a-snowy-knight"), false, "Fremennik locked");
+    assert.equal(complete("1-sarachnis-kill"), false, "Kourend & Kebos (enum 10, region 20) locked");
+    assert.equal(complete("reach-total-level-100"), true, "a General task is open");
+    assert.ok(!completed(league).includes("catch-a-snowy-knight"));
+    unlocked = [1, 2, 8, 20];
+    assert.equal(complete("catch-a-snowy-knight"), true, "Fremennik unlocked");
+    assert.equal(complete("1-sarachnis-kill"), true, "Kourend unlocked");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a quest task refused while its area was locked completes when the area is unlocked, without a relog", () => {
+  // Trailblazer Reloaded's Death to the Dorgeshuun "Can be done without Asgarnia unlocked"; its task needs Asgarnia.
+  const league = character("unlock-sweep");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    completedQuests.add("Death to the Dorgeshuun");
+    for (const handler of custom["quest:completed"]) handler({ player: league, key: "death-to-the-dorgeshuun", quest: { name: "Death to the Dorgeshuun" } });
+    assert.ok(!completed(league).includes("complete-death-to-the-dorgeshuun"), "Asgarnia locked");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    assert.ok(completed(league).includes("complete-death-to-the-dorgeshuun"), "the unlock completes it");
+  } finally {
+    completedQuests.delete("Death to the Dorgeshuun");
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a count task reaching its count while its area is locked keeps its progress: one deed after the unlock completes it", () => {
+  const league = character("locked-count");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  const make = (amount) => { for (const handler of custom["skills:produced"]) handler({ player: league, itemId: 12625, amount }); };
+  const progress = () => (league.getAttribute("league:task-progress") ?? {})["make-20-stamina-potions"];
+  try {
+    make(19);
+    assert.equal(progress(), 19);
+    make(1);
+    assert.ok(!completed(league).includes("make-20-stamina-potions"), "Asgarnia locked");
+    assert.equal(progress(), 20, "the refused 20th keeps the count");
+    make(5);
+    assert.equal(progress(), 20, "capped at the count");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    make(1);
+    assert.ok(completed(league).includes("make-20-stamina-potions"), "one potion after the unlock");
+    assert.equal(progress(), undefined, "the completed task's progress is dropped");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {
   const league = character("completer");
   const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request; };
@@ -1136,7 +1376,13 @@ test("the trigger overlay's NPC ids and names and item names exist in the cache"
   const npcs = new Set(), items = new Set();
   const counts = CacheDefinitions.getCounts();
   for (let id = 0; id < counts.npcs; id++) { const name = CacheDefinitions.getNpc(id)?.name; if (name) npcs.add(name.toLowerCase()); }
-  for (let id = 0; id < counts.items; id++) { const name = CacheDefinitions.getItem(id)?.name; if (name) items.add(name.toLowerCase()); }
+  for (let id = 0; id < counts.items; id++) {
+    const name = CacheDefinitions.getItem(id)?.name;
+    if (!name) continue;
+    items.add(name.toLowerCase());
+    // A potion or a piece of jewellery with charges is named without its dose or charge ("Attack potion" for "Attack potion(4)"), as the catalog's own triggers name them.
+    items.add(name.toLowerCase().replace(/\s*\(\d+\)$/, ""));
+  }
   for (const [type, entries] of Object.entries(overlay)) {
     if (type === "$comment") continue;
     for (const [id, trigger] of Object.entries(entries)) {
@@ -1259,6 +1505,23 @@ function demonicPacts(name) {
   }
 }
 
+function trailblazer(name) {
+  worldLeague = 2;
+  try {
+    return character(name);
+  } finally {
+    worldLeague = 4;
+  }
+}
+
+test("Trailblazer tasks hear what Infernal Gathering's tools burn, smelt and cook", () => {
+  const player = trailblazer("infernal-tasks");
+  emit("league:log-burnt", { player, itemId: itemId("Oak logs"), amount: 1, tasks: true });
+  emit("items:made", { player, itemId: itemId("Steel bar"), amount: 1 });
+  emit("items:made", { player, itemId: itemId("Shrimps"), amount: 1 });
+  for (const id of ["burn-some-oak-logs", "smelt-a-steel-bar", "cook-a-shrimp"]) assert.ok(completed(player).includes(id), id);
+});
+
 test("Defeat the Royal Titans solo: a fight no one else joins credits the solo task (#6561)", () => {
   const RoyalTitans = require("../plugins/bosses/royaltitans/CombatAchievements.RoyalTitans");
   RoyalTitans.attach(api);
@@ -1376,7 +1639,7 @@ test("a shared group-boss kill still credits an Ironman (Wiki, Ironman Mode)", (
 });
 
 test("Create an Amulet of Blood Fury: the shard-on-fury creation completes it in every league (#6854)", () => {
-  for (const [league, make] of [["4", (name) => character(name)], ["6", demonicPacts]]) {
+  for (const [league, make] of [["2", trailblazer], ["4", (name) => character(name)], ["6", demonicPacts]]) {
     assert.ok(catalog.leagues[league].tasks.some((entry) => entry.id === "create-an-amulet-of-blood-fury"), `league ${league} has the task`);
     const maker = make(`blood-fury-${league}`);
     // Making an Amulet of fury (Crafting) is not the blood fury.
@@ -1660,5 +1923,42 @@ test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro c
   for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {
     assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
     assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
+  }
+});
+
+test("Obtain a Cake from a Nest is a Raging Echoes deed on a swapped cake from the Aldarin nest", () => {
+  const row = require("../plugins/modes/data/league-task-triggers.json")["5"]["obtain-a-cake-from-a-nest"];
+  assert.deepEqual(row, { kind: "deed", event: "aldarin-nest:retrieved", where: { itemId: 1891, swapped: true }, count: 1 });
+});
+
+// Update:Christmas 2020: opening the Task List grants Trailblazer's 250-point boon.
+test("opening the Task List completes the Trailblazer Boon", () => {
+  const previous = worldLeague;
+  worldLeague = 2;
+  try {
+    const player = character("trailblazer-boon");
+    assert.equal(completed(player).includes("trailblazer-boon"), false);
+    const [group, child] = require("../plugins/modes/leaguetasks/Common.LeagueTasks").data.interface.openButton;
+    hooks[`button:${uid(group, child)}`]({ player });
+    assert.equal(completed(player).includes("trailblazer-boon"), true);
+  } finally {
+    worldLeague = previous;
+  }
+});
+
+test("Trailblazer Reloaded's full prospector outfit takes golden and ordinary pieces mixed (6 December 2023 changes)", () => {
+  const miner = character("goldprospector");
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3]; query.unlocked = [1, 2, 3]; }];
+  try {
+    const wear = (...names) => {
+      miner.getEquipment = () => ({ getItems: () => names.map((name) => ({ getId: () => itemId(name) })) });
+      emit("equipment:changed", { player: miner });
+      return completed(miner).includes("equip-a-full-prospector-outfit");
+    };
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs"), false, "a piece short");
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs", "Prospector boots"), true);
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
   }
 });

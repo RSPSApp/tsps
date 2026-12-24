@@ -26,6 +26,11 @@
  * "Do you want to take a potato?" Yes./No. Yes gives one potato with "You take a potato.",
  * human_pickuptable and synth 2582, or with a full inventory only "You do not have enough free
  * space to take a potato." They never run out. The banana crate beside them is Pirate's Treasure's.
+ * The raw chicken crate (chicken_crate, "Crates") is the same (the same recording, ticks 7498-7505).
+ *
+ * Crates that hold something (docs/scenery-search.md): what the player lacks comes out of them (`gives` in
+ * data/crate-search.json) and Ape Atoll's ask first (`stock`), as its denture and mould crates do in recordings.
+ * Armadyl's Eyrie has the crossbow and the grapple that the pillar back takes (searchEyrieCrate, rsprox 234/00801).
  *
  * Plain crates and boxes (rsprox captures, 46 locs in about 50 recordings, revisions 227-242; the
  * Wiki quotes no line for them): "Crate" and "Crates" locs answer "You search the crate but find
@@ -33,6 +38,11 @@
  * (most recordings: one tick after the last step). The locs whose
  * recordings say something else (Falador, Varrock, the elid_ crates, the Wizards' Tower message
  * boxes, and the empty case of a few unhandled quest-area crates) are named in data/crate-search.json; docs/scenery-search.md lists the recording ids.
+ * Grim Tales' basement boxes (grim_basement_crate_many, rsprox 233/03246 ticks 1702-2209, 43 searches):
+ * 27 found nothing; 16 found an item, added with "You find <item> in the bottom of one of the boxes!" on
+ * the handler tick, no animation or sound: an old cabbage 5, a sewing needle 4, sewing thread 3, leather
+ * gloves 2, leather boots 2. Ours: those counts as the weights (the Wiki gives no rates); a find with no
+ * room for it gives the empty line (the recording never had a full inventory).
  * Ours: a "Box" loc, or a haystack's empty search, keeps "You search the <name>, but find nothing
  * of interest." (no capture of either).
  *
@@ -47,6 +57,7 @@
  * first. Loaded after Quests so a quest's own crate or box search claims its objects first.
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
+const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
 
 const NEEDLE_CHANCE = 0.1;
 const PRICK_CHANCE = 0.02;
@@ -72,10 +83,17 @@ const CRATE_SEARCH = require("./data/crate-search.json");
 
 /** Ticks from the "lot of" line to the take question (rsprox 233/00465 ticks 7315-7319, 7398-7404). */
 const PRODUCE_PROMPT_TICKS = 4;
+/** Ape Atoll's, from "You search the crate." (rsprox.com, rev 243, 317dacf489ae4a2db13f59e894d3a491@2123-2130, 2174-2182). */
+const STOCK_PROMPT_TICKS = 3;
 const PRODUCE_CRATES = [
   { loc: "potato_crate", item: "potato", one: "potato", many: "potatoes" },
   { loc: "cabbage_crate", item: "cabbage", one: "cabbage", many: "cabbages" },
+  { loc: "chicken_crate", item: "raw_chicken", one: "raw chicken", many: "raw chickens" },
 ];
+
+const EYRIE_BOTH = "Inside the crate you find a bronze crossbow and a<br>grappling hook.";
+const EYRIE_CROSSBOW = "You notice a bronze crossbow in the crate, which you add to the stuff in your backpack.";
+const EYRIE_GRAPPLE = "You notice a grappling hook in the crate, which you add to the stuff in your backpack.";
 
 let core;
 let pluginApi;
@@ -93,23 +111,110 @@ function searchedEmpty(event) {
   const own = Object.entries(CRATE_SEARCH.byLoc).find(([loc]) => locId(loc) === event.objectId)?.[1];
   const text = own?.text ?? CRATE_SEARCH.byName[name];
   if (!text) return searchedNothing(event);
+  if (own?.finds && foundInBoxes(event.player, own.finds)) return;
   if (own?.mesbox) return mesbox(event.player, text);
   event.player.sendMessage(text);
 }
 
-function produceCrateFor(objectId) {
-  return PRODUCE_CRATES.find((crate) => locId(crate.loc) === objectId);
+/**
+ * One roll of a crate's weighted finds table: an item goes into the inventory with its line, and
+ * true; the empty roll, or a find with no room for it (ours: no capture of a full inventory), false.
+ */
+function foundInBoxes(player, finds) {
+  const total = finds.nothing + finds.items.reduce((sum, find) => sum + find.weight, 0);
+  let roll = Math.random() * total - finds.nothing;
+  if (roll < 0) return false;
+  const find = finds.items.find((entry) => (roll -= entry.weight) < 0) ?? finds.items[finds.items.length - 1];
+  const id = core.CacheDefinitions.getObjId(find.obj);
+  const inventory = player.getInventory();
+  if (id === null || id === undefined || inventory.fullBoolean(id)) return false;
+  inventory.adds(id, 1);
+  player.sendMessage(finds.text.replace("{item}", find.item));
+  return true;
+}
+
+/** The crates that never run out and ask first: Wydin's, and Ape Atoll's with a question of their own. */
+function stockCrateFor(objectId) {
+  return [...PRODUCE_CRATES, ...CRATE_SEARCH.stock].find((crate) => locId(crate.loc) === objectId);
 }
 
 function searchCrate(event) {
-  const crate = produceCrateFor(event.objectId);
-  if (!crate) return searchedEmpty(event);
-  const { player } = event;
-  player.sendMessage(`There are a lot of ${crate.many} in the crate.`);
-  core.TaskManager.submit(new ProduceSearch(player, crate, event.location));
+  const { player, objectId, location } = event;
+  const crate = stockCrateFor(objectId);
+  if (crate) {
+    player.sendMessage(crate.many ? `There are a lot of ${crate.many} in the crate.` : "You search the crate.");
+    core.TaskManager.submit(new ProduceSearch(player, crate, location));
+    return;
+  }
+  if (objectId === locId("godwars_crate")) return searchEyrieCrate(event);
+  const rows = CRATE_SEARCH.gives.filter((row) => locId(row.loc) === objectId
+    && (!row.tile || (row.tile[0] === location.x && row.tile[1] === location.y)) && questAllows(player, row.quest));
+  if (!rows.length) return searchedEmpty(event);
+  takeFromCrate(player, rows.find((row) => !alreadyHas(player, row)), rows[rows.length - 1]);
 }
 
-/** Still beside the crate and alive: a death in the four ticks (poison) moves them to the respawn. */
+function questAllows(player, quest) {
+  if (!quest) return true;
+  const [key, state] = quest;
+  const request = { player, key, [state === "started" ? "started" : "complete"]: false };
+  pluginApi.emitCustomEvent(state === "started" ? "quest:is-started" : "quest:is-complete", request);
+  return (request.started ?? request.complete) === true;
+}
+
+function alreadyHas(player, { item, or, has }) {
+  const ids = [item, or].filter(Boolean).map((name) => core.CacheDefinitions.getObjId(name));
+  if (has === "carried") return ids.some((id) => player.getInventory().contains(id));
+  return has === "owned" && ids.some((id) => ownsAnywhere(pluginApi, player, id));
+}
+
+/** Gives the row's item, or without one (`row` undefined) says what `last` says to a player who has them all. */
+function takeFromCrate(player, row, last) {
+  if (!row) return sayFromCrate(player, last.again, last.item);
+  if (!addItems(player, [row.item])) return;
+  sayFromCrate(player, row.found, row.item);
+}
+
+/** Game messages, or a box with the item's picture and its sound (the monkey's: rsprox 237/01149 tick 8291). */
+function sayFromCrate(player, line, item) {
+  if (line.sound) player.getPacketSender().sendSoundEffect(line.sound, 1, 0, 255);
+  if (line.box) return itemBox(player, line.box, core.CacheDefinitions.getObjId(item));
+  for (const text of line) player.sendMessage(text);
+}
+
+/** Adds one of each, or none and the full inventory's line when they don't all fit (ours: no recording or Wiki line). */
+function addItems(player, items) {
+  const inventory = player.getInventory();
+  const ids = items.map((item) => core.CacheDefinitions.getObjId(item));
+  const joinsStack = (id) => core.ItemDefinition.forId(id).isStackable() && inventory.contains(id);
+  if (inventory.getFreeSlots() < ids.filter((id) => !joinsStack(id)).length) {
+    inventory.full();
+    return false;
+  }
+  for (const id of ids) inventory.adds(id, 1);
+  return true;
+}
+
+/**
+ * Armadyl's Eyrie: a bronze crossbow for a player with no crossbow, and a mith grapple for one with no grapple, carried or
+ * worn (rsprox 234/00801 ticks 3233-3235 without either; Wiki, oldid=15022918, and its transcript, oldid=14836883).
+ */
+function searchEyrieCrate({ player }) {
+  const carried = [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()];
+  const grappleId = core.CacheDefinitions.getObjId("xbows_grapple_tip_bolt_mithril_rope");
+  const crossbow = !carried.some((item) => isCrossbow(item.getDefinition()));
+  const grapple = !carried.some((item) => item.getId() === grappleId);
+  if (!crossbow && !grapple) return void mesbox(player, CRATE_SEARCH.byLoc.godwars_crate.text);
+  const items = [crossbow && "xbows_crossbow_bronze", grapple && "xbows_grapple_tip_bolt_mithril_rope"].filter(Boolean);
+  if (!addItems(player, items)) return;
+  itemBox(player, !grapple ? EYRIE_CROSSBOW : !crossbow ? EYRIE_GRAPPLE : EYRIE_BOTH, core.CacheDefinitions.getObjId(items[0]));
+}
+
+/** What the Eyrie's pillar takes for one: a wielded weapon named a crossbow (not a stock, a string or a note). */
+function isCrossbow(definition) {
+  return /crossbow/i.test(definition.getName()) && definition.getEquipmentType()?.getSlot() === core.Equipment.WEAPON_SLOT && !definition.isNoted();
+}
+
+/** Still beside the crate and alive: a death in those ticks (poison) moves them to the respawn. */
 function besideCrate(player, tile) {
   const at = player.getLocation();
   return !player.isDyingReturn() && at.getZ() === tile.z
@@ -117,16 +222,17 @@ function besideCrate(player, tile) {
 }
 
 /**
- * The four ticks before the question hold the player still: a walk click is ignored (rsprox
+ * The ticks before the question hold the player still: a walk click is ignored (rsprox
  * 233/00465: move_gameclick on tick 7318, the question on 7319 with the player still on 3011,3204).
+ * Ape Atoll's crates set live's busy varbit (12393) for them (c083e0bca0444119b7e065a14d8b64d3@2286-2294).
  * A click on the crate with the question open closes it and starts again (tick 7333); one during
- * the four ticks is ignored, like the walk click (unrecorded). Keyed to the player's index; stopping
+ * those ticks is ignored, like the walk click (unrecorded). Keyed to the player's index; stopping
  * it any way gives back the hold, unless another system took or released one since.
  * Built in register, once core (and its Task) is known.
  */
 const produceSearchClass = (Task) => class ProduceSearch extends Task {
   constructor(player, crate, tile) {
-    super(PRODUCE_PROMPT_TICKS, player.getIndex(), false);
+    super(crate.ask ? STOCK_PROMPT_TICKS : PRODUCE_PROMPT_TICKS, player.getIndex(), false);
     this.player = player;
     this.crate = crate;
     this.tile = tile;
@@ -151,7 +257,22 @@ let ProduceSearch;
 
 function askToTake(player, crate, tile) {
   if (!player.isRegistered() || !besideCrate(player, tile)) return;
+  if (crate.ask) return askInItemBox(player, crate, tile);
   pluginApi.sendMultiChatboxPrompt(player, `Do you want to take a ${crate.one}?`, "Yes.", () => takeProduce(player, crate, tile), "No.", () => {});
+}
+
+/** The question in the item's box, with live's No and Yes buttons in it; a Yes gives the item with its sound and no line. */
+function askInItemBox(player, crate, tile) {
+  const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue, CacheDefinitions } = core;
+  const manager = player.getDialogueManager();
+  manager.startDialogues(new DialogueChainBuilder().add(
+    new ItemStatementDialogue(0, CacheDefinitions.getObjId(crate.item), crate.ask, ["No", "Yes"], (slot) => {
+      manager.advance();
+      if (slot === 0 && crate.no) mesbox(player, crate.no);
+      if (slot === 1 && besideCrate(player, tile) && addItems(player, [crate.item])) core.Sounds.sendSound(player, core.Sound.PICK_UP_ITEM);
+    }),
+    new EndDialogue(1),
+  ));
 }
 
 function takeProduce(player, crate, tile) {
@@ -203,6 +324,11 @@ function mesbox(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
+function itemBox(player, text, itemId) {
+  const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text), new EndDialogue(1)));
+}
+
 function searchMudMound({ player }) {
   const { ItemIdentifiers, DialogueChainBuilder, DoubleItemStatementDialogue } = core;
   const inventory = player.getInventory();
@@ -242,7 +368,7 @@ function searchSacks({ objectId, player }) {
 
 module.exports = {
   name: "ScenerySearch",
-  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, Wydin's potato and cabbage crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade.",
+  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, crates that hold something (Armadyl's Eyrie, Land's End, Ape Atoll and others), Wydin's potato, cabbage and raw chicken crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade.",
   dependsOn: ["Quests"],
   register(api) {
     core = api.core;
@@ -253,7 +379,7 @@ module.exports = {
     api.onObjectInteraction("Hay bale", { Search: searchHay });
     api.onObjectInteraction("Hay bales", { Search: searchHay });
     api.onObjectInteraction("Crate", { Search: searchCrate });
-    api.onObjectInteraction("Crates", { Search: searchedEmpty });
+    api.onObjectInteraction("Crates", { Search: searchCrate });
     api.onObjectInteraction("Box", { Search: searchedNothing });
     api.onObjectInteraction("Boxes", { Search: searchedEmpty });
     api.onObjectInteraction("Mud mound", { Search: searchMudMound });

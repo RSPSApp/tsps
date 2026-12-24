@@ -58,7 +58,7 @@ function harness(questModule, completedQuests = new Set()) {
     removeNpc: (npc) => removed.push(npc),
     getItemOnGroundManager: () => ({
       registerLocation: (...args) => { ground.push(args); return args; },
-      getGroundItemById: (id) => ground.find((args) => args[1].getId() === id) ?? null,
+      ownedBy: (username) => ground.filter((args) => args[0].getUsername() === username).map((args) => ({ getItem: () => args[1] })),
     }),
   }, {
     get(target, key) {
@@ -103,7 +103,8 @@ function harness(questModule, completedQuests = new Set()) {
       setAttribute: (key, value) => attributes.set(key, value),
       getUsername: () => 'Tester', getDisplayName: () => 'Tester',
       getInventory: () => inventory,
-      getBank: () => ({ getAmount: (id) => bankItems.get(id) ?? 0 }),
+      getEquipment: () => ({ getAmount: () => 0 }),
+      getBanks: () => [{ getAmount: (id) => bankItems.get(id) ?? 0 }],
       getPacketSender: () => sender,
       getDialogueManager: () => ({ startDialogues: noop, reset: noop }),
       getLocation: () => location,
@@ -451,6 +452,25 @@ test('Royal Trouble: Sigrid replays the heavy-box hand-in only with the earned b
   assert.equal(p.items.get(I.COINS), 20000, 'repeat talk after the hand-in cannot pay again');
 });
 
+test('Royal Trouble: the investigation goes in the recorded order (rsprox 227/00091), Sigrid before any report', () => {
+  const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania']));
+  const p = h.player();
+  p.manager = new DialogueManager(p);
+  p.getDialogueManager = () => p.manager;
+  h.quest.setStage(p, 20);
+  const sent = () => [2141, 2143, 2142, 2144].map((id) => p.varbits.get(id) ?? 0); // misc, its citizens, etc, its citizens
+  const talk = (npcId, name) => { playRealTalk(h, p, npcId, name); return sent(); };
+
+  assert.deepEqual(talk(N.KING_VARGAS, 'King Vargas'), [10, 0, 0, 0]);
+  assert.equal(h.variant(N.QUEEN_SIGRID, p), null, 'nothing to ask her about yet');
+  assert.deepEqual(talk(N.GARDENER_GUNNHILD, 'Gardener Gunnhild'), [10, 1, 0, 0]);
+  assert.deepEqual(talk(N.QUEEN_SIGRID, 'Queen Sigrid'), [10, 1, 10, 0]);
+  assert.deepEqual(talk(N.MATILDA, 'Matilda'), [10, 1, 10, 1]);
+  assert.deepEqual(talk(N.KING_VARGAS, 'King Vargas'), [20, 1, 10, 1]);
+  assert.deepEqual(talk(5448, 'Advisor Ghrim'), [30, 1, 10, 1], 'Ghrim names the sailor');
+  p.items.set(I.HEAVY_BOX, 1);
+  assert.match(h.variant(N.QUEEN_SIGRID, p).variant, /with-the-heavy-box$/, 'the box needs no second talk with her');
+});
 test('Royal Trouble: post-quest Ghrim, workers and dungeon guard use canonical variants', () => {
   const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania']));
   const p = h.player();
@@ -501,7 +521,7 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   h.variant(N.GARDENER_GUNNHILD, p);
   assert.equal(p.varbits.get(2143), 1);
   h.action(p, N.KING_VARGAS, 'z94pTN');
-  assert.equal(p.varbits.get(2141), 20);
+  assert.equal(p.varbits.get(2141), 10, 'an early report to Vargas is optional');
 
   h.variant(N.QUEEN_SIGRID, p);
   h.choice(p, N.QUEEN_SIGRID, "Of course, it's my duty.");
@@ -513,8 +533,12 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   assert.equal(p.varbits.get(2142), 20);
 
   h.action(p, N.KING_VARGAS, 'clSfQu');
-  assert.equal(p.varbits.get(2141), 30);
+  assert.equal(p.varbits.get(2141), 20);
   assert.match(h.variant(N.ADVISOR_GHRIM, p).variant, /to-the-dungeon-with-you-talking-to-advisor-ghrim$/);
+  const namesSailor = h.line(p, N.ADVISOR_GHRIM, 'The sailor who brought you here from the mainland would be the first to see any suspicious visitors.');
+  assert.equal(p.varbits.get(2141), 20, 'not before the line is continued');
+  namesSailor.after();
+  assert.equal(p.varbits.get(2141), 30);
   h.choice(p, N.SAILOR, "I'm looking for a sailor...");
   assert.equal(p.varbits.get(2141), 40);
   h.action(p, N.KING_VARGAS, 'YeaEfW');
@@ -595,7 +619,7 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   assert.equal(p.getLocation().getY(), 10268, 'the scene teleports the player onto the path');
   assert.equal(p.cameras.at(-1)[0], 'reset');
   h.object(p, O.CREVICE_13);
-  assert.equal(p.getLocation().getY(), 10263, 'leaving moves back to the path');
+  assert.equal(p.getLocation().getY(), 10259, 'leaving leads out to the caves');
 
   // Kids, snake, heavy box.
   const kidEvent = { player: p, npcId: N.ARMOD, clickType: 1, definition: { getActions: () => ['Talk-to'] } };

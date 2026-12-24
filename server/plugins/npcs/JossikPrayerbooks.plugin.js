@@ -101,10 +101,16 @@ function chooseBook(event) {
   const bit = 1 << index;
   const [damaged, full] = BOOKS[index];
   const inventory = player.getInventory();
-  if (!(completed & bit) && owns(player, damaged)) { refresh(player); return true; }
+  if (!(completed & bit) && owns(player, damaged)) {
+    // rsprox 930073 ticks 2561 and 2728 (rev 243).
+    player.sendMessage("You already have an incomplete copy of that book.");
+    refresh(player);
+    return true;
+  }
   const fee = unlocked & bit ? 0 : PRICE;
   if (inventory.getAmount(api.core.ItemIdentifiers.COINS) < fee) {
-    player.sendMessage("You need 5,000 coins to unlock this book.");
+    // rsprox 930073 ticks 2555-2560 (rev 243).
+    player.sendMessage("Jossik charges 5,000 coins for the books that he salvages.");
     refresh(player);
     return true;
   }

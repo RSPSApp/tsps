@@ -60,6 +60,8 @@ function loadGraphic(entry, animations, models, root, CacheDefinitions) {
     if (!Number.isInteger(seqId) || seqId < 0 || seqId > 0xfffe || (!custom && !CacheDefinitions.hasDefinition("seq", seqId))) {
       fail(`${what}: unknown animation ${JSON.stringify(entry.animation)}`);
     }
+    // A sampled animation moves its own model's vertices, so a graphic's model cannot play it.
+    if (!custom && CacheDefinitions.hasSampledAnimation?.(seqId)) fail(`${what}: animation ${seqId} is a sampled animation, which plays only on its own model`);
     ops = setOp(ops, 2, u16(seqId));
   }
   row.data = encodeOps(ops).toString("base64");

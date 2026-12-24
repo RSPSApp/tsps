@@ -58,6 +58,11 @@ function createPlayer(name, index) {
         return () => { status = PlayerStatus.NONE; interfaceId = -1; return sender; };
       }
       if (key === "sendString") return (text, uid) => { texts.set(uid, text); return sender; };
+      // The request line goes out through the sender, as the real one encodes it (the client mirror records it there).
+      if (key === "sendRequestMessage") return (chatType, message, from, fromIndex) => {
+        packets.push(require("../dist/net/protocol/ClientProtocol").encodeChatMessage("trade", message, from, "", fromIndex, chatType));
+        return sender;
+      };
       return () => sender;
     },
   });
@@ -157,7 +162,7 @@ test("closing either trade screen cancels both offers by every interface-close r
   let closed;
   require("../plugins/interface/Trading.plugin").register({
     core: { TradeState: require("../dist/game/content/Trading").TradeState },
-    onCustomEvent: (name, handler) => { assert.equal(name, "interface:closed"); closed = handler; },
+    onCustomEvent: (name, handler) => { if (name === "interface:closed") closed = handler; },
   });
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
     if (name === "interface:closed") closed(event);
@@ -171,7 +176,7 @@ test("closing either trade screen cancels both offers by every interface-close r
       }
       for (const player of [alice, bob]) {
         const sender = new PacketSender(player);
-        sender.getVarbit = () => 0; // no cache here: the accept trade delay (205) is off
+        sender.getVarbit = (id) => (id === 13130 ? 1 : 0); // no cache here: a new account's settings, no accept trade delay
         player.getPacketSender = () => sender;
       }
       alice.getPacketSender()[route](alice.getInterfaceId());
@@ -193,7 +198,7 @@ test("closing either trade screen cancels both offers by every interface-close r
   for (const player of [alice, bob]) {
     const sender = new PacketSender(player);
     sender.sendString = () => sender;
-    sender.getVarbit = () => 0;
+    sender.getVarbit = (id) => (id === 13130 ? 1 : 0);
     player.getPacketSender = () => sender;
   }
   closed({ player: alice, interfaceId: 231 });
@@ -372,6 +377,57 @@ test("completing a trade saves both players with the items already exchanged", (
   assert.deepEqual(saves.sort(), [["alice", 0, 200], ["bob", 3, 300]]);
 });
 
+test("a completed trade is one save for both players", () => {
+  const { alice, bob } = startTrade();
+  const saves = [];
+  const previous = GameConstants.PLAYER_PERSISTENCE;
+  GameConstants.PLAYER_PERSISTENCE = {
+    save: () => assert.fail("not one at a time"),
+    saveTogether: (players, reason) => saves.push([reason, ...players.map((player) => [player.getUsername(), count(player, LOBSTER), count(player, COINS)])]),
+  };
+  try {
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+    alice.getTrading().getButtonDelay().stop();
+    bob.getTrading().getButtonDelay().stop();
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+  } finally {
+    GameConstants.PLAYER_PERSISTENCE = previous;
+  }
+  assert.deepEqual(saves, [["trade", ["bob", 3, 300], ["alice", 0, 200]]]);
+});
+
+for (const unsaved of ["alice", "bob"]) {
+  test(`a trade with a player who can't be saved (${unsaved}) is called off and both keep their items`, (t) => {
+    t.mock.method(console, "error", () => {});
+    const { alice, bob } = startTrade();
+    const saves = [];
+    const previous = GameConstants.PLAYER_PERSISTENCE;
+    GameConstants.PLAYER_PERSISTENCE = {
+      save: (player) => saves.push(player.getUsername()),
+      checkSave: (player) => { if (player.getUsername() === unsaved) throw new Error("refused"); },
+    };
+    try {
+      alice.getTrading().acceptTrade();
+      bob.getTrading().acceptTrade();
+      alice.getTrading().getButtonDelay().stop();
+      bob.getTrading().getButtonDelay().stop();
+      alice.getTrading().acceptTrade();
+      bob.getTrading().acceptTrade();
+    } finally {
+      GameConstants.PLAYER_PERSISTENCE = previous;
+    }
+    assert.deepEqual(saves, []);
+    for (const [player, lobsters, coins] of [[alice, 3, 0], [bob, 0, 500]]) {
+      assert.deepEqual([count(player, LOBSTER), count(player, COINS)], [lobsters, coins]);
+      assert.equal(player.getTrading().getContainer().getValidItems().length, 0);
+      assert.equal(player.getStatus(), PlayerStatus.NONE);
+      assert.ok(player.messages.includes("The trade could not be completed. Your items were returned."));
+    }
+  });
+}
+
 test("a completed trade tells plugins what each player received and gave", () => {
   const { alice, bob } = startTrade();
   const events = [];
@@ -504,6 +560,7 @@ test('native trades preserve confirmation, settle once and still cancel through 
     player.setNeedsPlacement(false);
     // The inventory tab, as login mounts it: a trade must leave it alone.
     player.getPacketSender().sendSubInterface(INVENTORY_TAB, 149, 1);
+    player.getPacketSender().sendVarbit(13130, 1); // trade_delay_disabled, as login sends a new account
     const connection = new ClientConnection(channel); connection.player = player;
     test.after(() => { core.TaskManager.cancelTasks(player); player.setRegistered(false); session.flushPackets(); });
     return { player, session, connection, frames };
@@ -753,7 +810,94 @@ test("a slot filled between the two accepts refuses the trade instead of deletin
   assert.equal(count(bob, LOBSTER), 0, "nothing given into too little room");
   assert.equal(alice.getTrading().getContainer().getAmount(LOBSTER), 3, "the lobsters are still on offer, not deleted");
   assert.ok(bob.messages.includes("Trade cannot be accepted, you don't have enough free inventory space."));
-  assert.deepEqual(alice.messages.slice(-3), ["", "@or3@bob will not be able to hold that item.", "@or3@They have 2 free inventory slots."],
-    "the partner gets the first screen's three lines");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."],
+    "the partner gets the first screen's lines");
   assert.equal(count(alice, COINS), 0, "and Alice did not receive Bob's side either");
+});
+
+test("the first accept checks both players' room, so neither can accept while one lacks it (#773)", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const { alice, bob } = startTrade();
+  // Bob has 2 free slots for Alice's 3 lobsters; Alice has room for Bob's coins.
+  for (let i = bob.getInventory().getFreeSlots(); i > 2; i--) bob.getInventory().adds(LOGS, 1);
+  const states = () => [alice.getTrading().getState(), bob.getTrading().getState()];
+
+  bob.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "Bob, short of room, can't accept");
+  assert.equal(bob.messages.at(-1), "Trade cannot be accepted, you don't have enough free inventory space.");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."]);
+  for (const line of [...alice.messages, ...bob.messages]) {
+    assert.ok(line !== "" && !/@[a-z0-9]{3}@/.test(line), `no blank line or 317 colour tag: ${JSON.stringify(line)}`);
+  }
+
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "nor can Alice, so nothing is left half-accepted");
+
+  offer(bob, LOGS, 1); // a third free slot
+  bob.getTrading().acceptTrade();
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.CONFIRM_SCREEN, TradeState.CONFIRM_SCREEN], "with room, the trade goes on");
+});
+
+test("crossed requests open one trade session, and a repeated request changes nothing", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const alice = createPlayer("alice", 1);
+  const bob = createPlayer("bob", 2);
+  alice.getInventory().adds(LOBSTER, 3);
+  // Both click Trade on each other in one tick: the second request answers the first.
+  alice.getTrading().requestTrade(bob);
+  bob.getTrading().requestTrade(alice);
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  assert.equal(alice.getTrading().getInteract(), bob);
+  assert.equal(bob.getTrading().getInteract(), alice);
+  offer(alice, LOBSTER, 2);
+  // Further requests from either side, as a late or repeated click: refused, the open session kept.
+  alice.getTrading().requestTrade(bob);
+  bob.getTrading().requestTrade(alice);
+  for (const player of [alice, bob]) {
+    assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+    assert.ok(player.messages.includes("You cannot do that right now."));
+  }
+  assert.equal(alice.getTrading().getContainer().getAmount(LOBSTER), 2, "the offer survives");
+  assert.equal(count(alice, LOBSTER), 1);
+});
+
+test("changing an offer after an accept makes both players accept again", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const { alice, bob } = startTrade();
+  alice.getTrading().acceptTrade();
+  assert.equal(alice.getTrading().getState(), TradeState.ACCEPTED_TRADE_SCREEN);
+  // Bob adds to his offer after Alice accepted: both are back on the unaccepted first screen.
+  offer(bob, COINS, 50);
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  alice.getTrading().getButtonDelay().stop();
+  bob.getTrading().acceptTrade();
+  assert.equal(bob.getTrading().getState(), TradeState.ACCEPTED_TRADE_SCREEN);
+  assert.equal(alice.getTrading().getState(), TradeState.TRADE_SCREEN, "Alice's earlier accept no longer counts");
+  alice.getTrading().acceptTrade();
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.CONFIRM_SCREEN);
+  assert.equal(bob.getTrading().getContainer().getAmount(COINS), 250, "the confirm screen has the changed offer");
+});
+
+test("answering a request its sender has since replaced opens no trade", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const alice = createPlayer("alice", 1);
+  const bob = createPlayer("bob", 2);
+  const carol = createPlayer("carol", 3);
+  // Alice asks Bob, then asks Carol instead, so her request to Bob is stale.
+  alice.getTrading().requestTrade(bob);
+  alice.getTrading().request_delay.stop();
+  alice.getTrading().requestTrade(carol);
+  assert.equal(alice.getTrading().getInteract(), carol);
+  // Bob answers the old request: Alice is sent his request, and no trade opens.
+  const sentToAlice = alice.packets.length;
+  bob.getTrading().requestTrade(alice);
+  assert.ok(alice.packets.length > sentToAlice, "Bob's answer reaches Alice as a request");
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.REQUESTED_TRADE);
+  assert.notEqual(alice.getStatus(), PlayerStatus.TRADING);
+  // Carol answers the current request: that trade opens, without Bob.
+  carol.getTrading().requestTrade(alice);
+  for (const player of [alice, carol]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  assert.equal(alice.getTrading().getInteract(), carol);
+  assert.equal(bob.getTrading().getState(), TradeState.REQUESTED_TRADE, "Bob's request is still only a request");
 });

@@ -98,7 +98,7 @@ function offerHouseBones(event) {
 }
 
 // Chapel instruments: Play on the windchimes, bells or organ in the musical space (rsprox.net
-// rec 2849, rev 229, every click in building mode, which doesn't refuse it). The player plays
+// rec 2849, rev 230, every click in building mode, which doesn't refuse it). The player plays
 // their sequence; the windchimes and bells play their loc anim and a synth, the organ a 25.86 s
 // jingle that each click restarts. No message, interface or delay. The synth is a plain
 // synth_sound, so only the player who plays hears it; the loc anim is shown to everyone in the

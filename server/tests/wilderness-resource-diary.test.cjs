@@ -70,7 +70,8 @@ function actor(t, at = INSIDE) {
   p.setRegistered(true);
   p.setLocation(new core.Location(at[0], at[1], 0));
   p.needsPlacement = false;
-  t.mock.method(p.getPacketSender(), "sendMessage", () => p.getPacketSender());
+  p.messages = [];
+  t.mock.method(p.getPacketSender(), "sendMessage", (message) => { p.messages.push(String(message)); return p.getPacketSender(); });
   t.after(() => {
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
@@ -111,8 +112,12 @@ test("Dark crab: fished and then cooked inside the area credits the elite task",
   const p = actor(t);
   fished(p, I.RAW_DARK_CRAB);
   assert.equal(done(p, CRAB), false, "fishing alone");
+  assert.deepEqual(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+    "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+  ]);
   cooked(p, I.DARK_CRAB);
   assert.equal(done(p, CRAB), true);
+  assert.equal(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
 });
 
 test("Dark crab: cooking first, either step outside the area, a raw crab, another fish or another dish credit nothing", (t) => {
@@ -150,8 +155,12 @@ test("Magic logs: cut and then burnt inside the area credits the elite task", (t
   const p = actor(t);
   cut(p, I.MAGIC_LOGS);
   assert.equal(done(p, LOGS), false, "cutting alone");
+  assert.deepEqual(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+    "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+  ]);
   burned(p, I.MAGIC_LOGS);
   assert.equal(done(p, LOGS), true);
+  assert.equal(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
 });
 
 test("Magic logs: burning first, other logs, a felled log that gave nothing, or the wrong place credit nothing", (t) => {

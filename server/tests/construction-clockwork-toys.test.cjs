@@ -77,10 +77,10 @@ function ownerInHouse(t, buildingMode = false) {
   return { ...owner, house };
 }
 
-function click(player, itemId, option) {
+function click(player, itemId, option, releaseClick = 5) {
   const slot = player.getInventory().getSlotForItemId(itemId);
   assert.ok(slot >= 0, `holds ${itemId}`);
-  const event = { player, interfaceId: 149, item: player.getInventory().getItems()[slot], itemId, slot, clickType: option === "Release" ? 5 : 1, option, handled: false };
+  const event = { player, interfaceId: 149, item: player.getInventory().getItems()[slot], itemId, slot, clickType: option === "Release" ? releaseClick : 1, option, handled: false };
   return PM.emitItemAction(event), event;
 }
 
@@ -212,4 +212,27 @@ test("A toy whose NPC vanishes mid-walk goes back to its owner", (t) => {
   entry.task.execute();
   assert.equal(Toys.released.has(npc), false);
   assert.equal(player.getInventory().getAmount(id.poh_toy_soldier_unwound), 1);
+});
+
+test("Cold War's clockwork suit winds and is released like a toy, and catching it pays 3 Agility XP", (t) => {
+  // Recording 2598, ticks 7948-7963.
+  const { player, seen } = newPlayer(t, "suitmaker");
+  player.moveTo(new core.Location(3222, 3222, 0));
+  const unwound = C.getObjId("peng_suit_unwound"), wound = C.getObjId("peng_suit_wound");
+  player.getInventory().adds(995, 1); // the suit is not in the first slot
+  player.getInventory().adds(unwound, 1);
+  assert.equal(click(player, unwound, "Wind").handled, true);
+  assert.equal(seen.messages.at(-1), "You wind up the penguin suit.");
+  assert.equal(seen.sounds.at(-1), 989);
+  assert.equal(player.getInventory().getSlotForItemId(wound), 1, "in the same slot");
+  assert.equal(click(player, wound, "Release", 4).handled, true);
+  assert.equal(player.getInventory().getAmount(wound), 0);
+  const [npc] = onlyToy(player);
+  assert.equal(npc.getId(), 9256);
+  assert.equal(npc.getCurrentDefinition(player).getActions()[0], "Pick-up");
+  const xp = () => player.getSkillManager().getExperience(core.Skill.AGILITY);
+  const before = xp();
+  assert.equal(npcOption(player, npc, 1).handled, true);
+  assert.equal(player.getInventory().getAmount(unwound), 1);
+  assert.ok(xp() > before);
 });

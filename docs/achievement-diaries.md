@@ -9,7 +9,8 @@ The diary framework lives in `server/plugins/achievements/diaries/`, and its dat
 
 Gameplay integrations are added per action through `diary:task`. `Actions.AchievementDiaries.js`
 handles successful Varrock tea thefts, Lumbridge pickpockets and Draynor sewer Zombie kills;
-Runecrafting credits Sedridor's essence-mine teleport on its final travel tick.
+Runecrafting credits the essence-mine teleports of Sedridor, Aubury, Wizard Cromperty and Brimstail as
+they are cast (rsprox 95, 70, 911540 and 923339).
 `WesternProvincesDiary.AchievementDiaries.js` credits the Western Provinces tasks from the successful
 actions other plugins emit. Other content plugins also emit task completions directly; the
 catalogue alone does not wire an action.
@@ -59,6 +60,10 @@ The rsprox captures cover opening every diary, completing ten Ardougne easy task
 OSRS also sets one bit per task in a varp (Ardougne: 1196/1197). No cache script reads those bits, so progress is kept server-side and the varps aren't sent.
 
 **The tier's last task:** 3 ticks later, the tier's complete varbit is set (Karamja's legacy easy to hard tiers use the value 2), and a message box says "Congratulations! You have completed all of the easy tasks in the Ardougne area. Speak to Two-pints at the Flying Horse Inn in Ardougne to claim your reward."
+
+**Karamja's easy to hard tiers** finish their own way (rsprox 1102: ticks 16679-16680; 73: 2907-2908): the last task prints nothing on its own tick. On the next, "You have completed all of the easy tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward." comes in place of "Well done!", with the complete varbit and the box. The elite tier finishes like the other diaries' tiers, and its box says "Speak to Jackie the Fruit" (910377).
+
+**Task stage progress:** an accepted intermediate step of a multi-stage task sends, on that tick, `<col=0040ff>Achievement Diary Stage Task - Current stage: x.</col>`, where `x` is the 1-based stage or count just reached; the step that completes the task sends only the completion line. Rsprox captures show this for the Fremennik tiara (102: ticks 5758, 5772), oak logs (102: 5922), snape grass (1710: 8432, 8436, 8440, 8445), Desert clay and potato cactus (1788: 7489-7498, 7707-7717), rock crabs (70: 3078-3205), adamantite (1851: 19546-19607), Dagannoth Kings (86: 22014, 22059), Stronghold emotes (1723: 10218, 10220, 10222), the Lumbridge amulet (1843: 4665, 4669), the pottery bowl (1757: 8430), Lumbridge oak (95: 4364) and Morytania mahogany (1846: 10997). Normal-world recordings (world flags 1) confirm the same line at revisions 241-243: 1003225 (rev 243) shows Wilderness eggs 1-4 then completion with no collected-count line; 1003168 (243) shows flax 1-4 then completion and workshop elementals 1-3 then completion; 1003101 (243) shows Desert clay 1-4 then completion; 1001450 (241) shows the Lumbridge oak chop at stage 1; 1001562, 1003054, 1003116 and 1003222 (241-243) show Kharedst's memoirs stages, with 1003116 and 1003222 starting at stage 2 from persisted city progress. The Wiki lists the Fremennik God Wars generals task as the exception with no stage update message. Karamja's counted steps (bananas, seaweed and palm leaves) use the older `Well done! A Karamja task has been updated.` line instead (rsprox 73, 1102 and 1710 capture bananas and seaweed).
 
 **The task list** opens when a row of the diary tab (259:2, slot = the diary's index in cache enum 595) is clicked. The server:
 1. sets `pagepos` (varp 334) to the line count and `busy` (12393) to 1;
@@ -112,6 +117,28 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
 - **Upgrading:** a lower tier's item the player owns is turned into the new tier's item in the inventory or worn slot, and only the lamp is added. A copy in the bank is removed and the new item goes in the inventory with the lamp. Recordings 102, 1843, 1844, 1850 and 1857 (rev 227) show the bank case; 787 (rev 234) shows the carried case.
 - **Reclaiming:** the transcript's "<NPC> gives you another …" line hands back the highest claimed tier's item only while the player owns none of it in the inventory, worn or bank. Otherwise the NPC says "You don't need another … right now."
 
+## Areas that ask for a diary
+
+- **Mining Guild amethyst cave** (Elite Falador): Belona gives access in her dialogue, see [mining.md](mining.md)
+  (`server/plugins/areas/MiningGuild.plugin.js`).
+- **Red chinchompa hunting ground** (hard Western Provinces, completed; the reward need not be claimed): the cave in the
+  south-west of the Feldip Hills, 2525,2893. The Hunting expert tells everyone else "Sorry, but only those who've
+  completed the hard set of the Western Provinces tasks may enter my private hunting ground." (Wiki transcript). Leaving
+  asks for nothing. No recording goes through this cave, so the landing tiles in front of each cave object, and going
+  through without an animation, are ours (`server/plugins/areas/RedChinchompaHuntingGround.plugin.js`).
+- **Shilo Village's underground gem mine** (Medium Karamja): the ladder at 2825,2998 shows once the tier's reward is
+  claimed. The cache binds it to `atjun_med_reward` (varbit 3598), which live sets as the reward is handed over (rsprox
+  787 tick 1527, 1858 tick 21354), so finishing the tasks alone doesn't show it. The climb is rsprox 3030's, see
+  [loc-teleports.md](loc-teleports.md#gates). The ladder up asks for nothing.
+- **The Temple of Marimbo Dungeon's room with the monkey skull** (hard Western Provinces, completed; the reward need not
+  be claimed, [Wiki](https://oldschool.runescape.wiki/w/Temple_of_Marimbo_Dungeon)): the bamboo door at 2777,9195 lets
+  the player walk through and shuts two ticks later. Leaving asks for nothing. No recording has this door, and the Wiki
+  gives no line for a player without the diary, so these are ours: "You need to complete the hard tier of the Western
+  Provinces achievement diary to use this door." (worded like the Falador shortcut's recorded line), and the open leaf,
+  sound 38 and ticks of Marim's warehouse door (`server/plugins/areas/TempleOfMarimbo.plugin.js`).
+
+Tests: `server/tests/diary-area-gates.test.cjs` and `server/tests/diary-area-entrances.test.cjs`.
+
 ## Fremennik noted drops
 
 From the Wiki ([Dagannoth bones](https://oldschool.runescape.wiki/w/Dagannoth_bones), [Aviansie](https://oldschool.runescape.wiki/w/Aviansie), [Thorodin](https://oldschool.runescape.wiki/w/Thorodin)); no capture covers them. `server/plugins/achievements/diaries/NotedDrops.FremennikDiary.js` marks the rolled drops on `npc-drops:roll`:
@@ -140,6 +167,29 @@ Once every diary tier is complete, Twiggy O'Korn's Talk-to conversation offers t
 
 The owned-cape route covers a cape in inventory or bank. With only a worn cape, the server uses the completed-diary conversation; the exact retail variant for that case is unknown. The words come from the imported Wiki transcript; the transaction checks and stale-confirmation message are server behavior. Exact live packet timing has not been verified.
 
+The cape's own options are in `CapeOptions.AchievementDiaries.js`. Teleport, carried or worn, opens the menu interface (187, "Select a destination") listing the diary masters below in this order; the client numbers them 1–9 and A–G, the keyboard shortcuts the Wiki gives. Teleport's submenu entries, carried or worn, go straight to one; the cache labels them by region. Each teleport is the standard cast, refused deeper than level 20 Wilderness, and lands on a random free tile of the 3×3 around the tile below: the Wiki maps each landing area as that 3×3, and where an area is irregular (Two-pints, Jarr, Pirate Jackie the Fruit, Kaleb Paramaya, Toby) the tiles it leaves out are exactly the 3×3's blocked ones. Using the cape needs every diary complete. Trim needs every quest (the `quest-cape:can-use` answer Twiggy's sale uses) and Untrim needs nothing; both change the cape where it is, carried or worn. A cape on the house cape hanger teleports through the same menu.
+
+| Submenu entry | Menu entry | Landing area centre |
+| --- | --- | --- |
+| Ardougne | 1. Two-pints | 2574, 3324, 0 |
+| Desert | 2. Jarr | 3300, 3121, 0 |
+| Falador | 3. Sir Rebral | 2977, 3345, 0 |
+| Fremennik | 4. Thorodin | 2659, 3627, 0 |
+| Kandarin | 5. Flax keeper (in place of The 'Wedge') | 2744, 3444, 0 |
+| Karamja | 6. Pirate Jackie the Fruit | 2810, 3191, 0 |
+| Karamja (Shilo) | 7. Kaleb Paramaya | 2861, 2995, 1 |
+| Karamja (Jungle) | 8. Jungle forester | 2795, 2945, 0 |
+| Karamja (Mor Ul Rek) | 9. TzHaar-Mej | 2455, 5133, 0 |
+| Kourend & Kebos | A. Elise | 1647, 3666, 0 |
+| Lumbridge & Draynor | B. Mikasi (the landing is nearer the Lumbridge Guide) | 3239, 3220, 0 |
+| Morytania | C. Le-sabrè | 3465, 3477, 0 |
+| Varrock | D. Toby | 3224, 3414, 0 |
+| Wilderness | E. Lesser Fanatic | 3122, 3516, 0 |
+| Western Provinces | F. Elder Gnome child | 2467, 3459, 0 |
+| Twiggy O'Korn | G. Twiggy O'Korn | 3097, 3226, 0 |
+
+Sources: [Achievement diary cape](https://oldschool.runescape.wiki/w/Achievement_diary_cape) (revision 15432057) for the list, its order and the landing areas; the cache for the options and submenu labels. No rsprox capture shows the cape's menu, a teleport with it, or Trim and Untrim.
+
 ## Lamps and the xpreward interface
 
 Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat you wish to be advanced!" interface (xpreward, 240), through `server/plugins/interface/XpReward.plugin.js` and the `xpreward:open` event. As captured rubbing a genie's lamp:
@@ -153,10 +203,14 @@ Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat y
 ## Unverified
 
 - **The NPC locations in the tier-complete box and the reminder.** Only Ardougne ("Two-pints at the Flying Horse Inn in Ardougne") and the Karamja, Morytania and Western reminders are captured; the rest follow the Wiki's description of where the NPC stands.
+- **The diary cape's menu and teleports.** No capture shows them. The title copies the max cape's captured teleport menu; the entries, their order and the landing areas follow the Wiki; the cast, the Wilderness limit, the diary requirement to teleport and the quest requirement to trim follow this server's other capes.
 - **Server-written messages, not dialogue transcript lines:**
   - "You need 2 free inventory spaces to claim your reward."
   - "You can no longer claim this reward."
   - "You don't need another … right now."
   - "You don't have enough inventory space."
   - the diary lamps' message box, "You have been awarded … XP!" (the genie lamp's is captured).
+  - "You need to complete every Achievement Diary before using your Achievement diary cape."
+  - "You need to complete every quest before trimming your Achievement diary cape."
 - **The task message's area name for the other diaries:** "… in the Kourend & Kebos area."
+- **Stage numbers without a capture:** multi-stage tasks not listed above use the count or sequential step just reached (e.g. sharks 1-9, the Resource Area rune scimitar 1-4, and the Ardougne elite manta and crossbow steps); the Wiki gives the GWD generals exception. Varrock elite's rune darts counts tips + darts, so one bar's ten tips is stage 10; live may print a step number instead (unrecorded).

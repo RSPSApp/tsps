@@ -53,9 +53,12 @@ function isBloodSpell(spell) {
 /**
  * What a Blood spell's hit heals the caster, from a magic:hit-effects(-applied) event:
  * the base quarter (with the Ancient effect multiplier) rounded down, then the bloodbark scale.
+ * The base is the damage the spell would have done (`event.damage`, CombatSpell.wouldHaveDealt),
+ * not the damage left after the target's health cut it (Wiki, Blood spells), as the spell's own heal is.
  */
 function bloodSpellHeal(event) {
-  const base = Math.floor(event.hit.getTotalDamage() * (BLOOD_HEAL * (event.effectMultiplier ?? 1)));
+  const damage = event.damage ?? event.hit.getTotalDamage();
+  const base = Math.floor(damage * (BLOOD_HEAL * (event.effectMultiplier ?? 1)));
   const pieces = registered ? bloodbarkPieces(asPlayer(event.attacker)) : 0;
   return Math.floor((base * (BASE_PERCENT + PERCENT_PER_PIECE * pieces)) / BASE_PERCENT);
 }

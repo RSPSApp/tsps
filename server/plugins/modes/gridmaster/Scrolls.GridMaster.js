@@ -114,7 +114,7 @@ function select(event) {
 /** The third pick, asked for first: "Yes!" binds the three skills, "No." shows the menu again with the first two. */
 function confirmBind(player, scroll, picked, skills) {
   const { DialogueChainBuilder, OptionDialogue } = Common.core;
-  const confirm = new OptionDialogue(1, {
+  const confirm = new OptionDialogue(0, {
     executeOption: (option) => {
       player.getPacketSender().sendInterfaceRemoval();
       if (Number(option) === 1) bind(player, scroll, skills);

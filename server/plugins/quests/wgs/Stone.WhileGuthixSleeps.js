@@ -1,5 +1,5 @@
 /** Wiki's Balance Elemental and quest demon encounters, with a checkpoint between them. */
-module.exports=function registerStone({api,stage,advance,play,replace,hit}){
+module.exports=function registerStone({api,stage,advance,play,replace,strike}){
  const {PrivateArea,Boundary,Location,Skill,Animation,Graphic,HitDamage,HitMask,CombatType,PrayerHandler,RegionManager,World}=api.core;
  const BALANCE=13528,INTRO=13530,MOVARIO=13569,DARVE=13571,LUCIEN=13526,IDRIA=13582,GUARDIAN=13577,DEMONS=[13601,13602];
  const STONE=53823,PLINTH=53826,STYLES=[CombatType.MELEE,CombatType.RANGED,CombatType.MAGIC];
@@ -31,7 +31,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,hit}){
    if(hp<550&&!this.protection.length||hp<200&&this.protection.length===1||this.prayerDamage>=80){this.prayerDamage=0;protect(this,this.lastStyle);}
    for(const attack of this.pending.filter(a=>a.tick<=this.ticks)){
     if(!m.getPrayerActive()[PRAYERS[attack.style]]){
-     hit(m,random(0,attack.special?89:40));
+     strike(m,random(0,attack.special?89:40));
      if(attack.special){const skills=m.getSkillManager();for(const s of COMBAT_SKILLS.filter(s=>s!==Skill.HITPOINTS))skills.setCurrentLevel(s,Math.max(1,Math.floor(skills.getCurrentLevel(s)/2)),true);m.sendMessage('The Balance Elemental drains your stats and Prayer!');}
     }
     if(attack.changeAfter){const old=this.style,choices=[0,1,2].filter(s=>s!==old&&!m.getPrayerActive()[PRAYERS[s]]);this.style=choices[random(0,choices.length-1)];this.boss.performAnimation(new Animation(TRANSITIONS[old][this.style]));this.boss.forceChat(['Air!','Fire!','Water!'][this.style]);}
@@ -68,10 +68,10 @@ module.exports=function registerStone({api,stage,advance,play,replace,hit}){
    if(a.ticks%8===0)n.getCombat().getHitQueue().addPendingDamage([new HitDamage(4,HitMask.RED)]);
    if(a.ticks>=s.switchAt){const choices=[0,1,2].filter(i=>!p.getPrayerActive()[PRAYERS[i]]);s.style=choices[random(0,choices.length-1)];s.switchAt=a.ticks+27;}
    if(a.ticks<s.nextAttack||!sight(a,n))continue;s.nextAttack=a.ticks+6;
-   n.performAnimation(new Animation([11392,11389,11388][s.style]));hit(p,p.getPrayerActive()[PRAYERS[s.style]]?0:random(0,31));
+   n.performAnimation(new Animation([11392,11389,11388][s.style]));strike(p,p.getPrayerActive()[PRAYERS[s.style]]?0:random(0,31));
    if(a.ticks%48<6){const tile=p.getLocation().clone();api.core.CombatFactory.freeze(p,2);n.performAnimation(new Animation(11387));a.flame={tile,tick:a.ticks+4};}
   }
-  if(a.flame&&a.ticks>=a.flame.tick){if(p.getLocation().equals(a.flame.tile))hit(p,random(15,31));a.flame=null;}
+  if(a.flame&&a.ticks>=a.flame.tick){if(p.getLocation().equals(a.flame.tile))strike(p,random(15,31));a.flame=null;}
   if(a.demons.every(n=>!alive(n))){advance(p,880);p.getCombat().reset();a.idria.forceChat('That was astounding!');p.sendMessage('Both tormented demons have been defeated. Speak to Idria.');}
  }
  function modify({npc,hit:h}){
@@ -80,7 +80,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,hit}){
   const s=demonStates.get(npc);if(!s)return;if(s.prayer===style)h.setTotalDamage(0);else{
    // Quest demons retain their shield; the Stone's boost supplies the damage.
    const weapon=weaponName(p),spell=p.getCombat().getCastSpell()??p.getCombat().getSelectedSpell();
-   if(!DEMONBANE.includes(weapon)&&!weapon.startsWith('abyssal')&&!BANE_SPELLS.includes(spell))h.setTotalDamage(Math.floor(h.getTotalDamage()*0.8));s.damage+=h.getTotalDamage();if(s.damage>=150){s.damage=0;s.prayer=style;npc.setHeadIcon(style);}
+   if(!DEMONBANE.includes(weapon)&&!weapon.startsWith('abyssal')&&!BANE_SPELLS.includes(spell))h.multiplyRolls(0.8);s.damage+=h.getTotalDamage();if(s.damage>=150){s.damage=0;s.prayer=style;npc.setHeadIcon(style);}
   }
  }
  function death({npc}){const p=npc.getOwner?.(),a=p&&sessions.get(p);if(a&&npc===a.boss){advance(p,820);afterBalance(a);p.sendMessage('The Balance Elemental falls. Touch the Stone of Jas.');}}

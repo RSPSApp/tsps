@@ -37,7 +37,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
   const itemActions = new Map();
   const groundHandlers = [];
   const conditionAnswerHandlers = [];
-  const zoneHandlers = [];
   const objects = [];
   const dropped = [];
   const spawned = [];
@@ -67,6 +66,8 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
       },
     },
     RegionManager: { blocked: () => false },
+    // At once: the cast and its ticks are tests/brother-tranquility.test.cjs's.
+    TeleportHandler: { teleport: (traveller, to) => traveller.moveTo(to) },
   };
 
   const api = new Proxy({
@@ -104,7 +105,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
         && payload.rescue === 'pirate-pete' && piratePeteRescueComplete) payload.complete = true;
       for (const handler of custom.get(name) ?? []) handler(payload);
     },
-    onZoneEnter(_zone, handler) { zoneHandlers.push(handler); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
@@ -196,9 +196,13 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     getUsername: () => 'qh728-q052',
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
+    getHitpoints: () => 99,
+    isDyingReturn: () => false,
+    isTeleportingReturn: () => false,
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require('./free-to-act.cjs')(player);
 
   const objectEvent = (objectId, action, at) => {
     const tile = at ?? location;
@@ -228,7 +232,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     return event;
   };
   const action = (stepId, npcId = core.NpcIdentifiers.BROTHER_TRANQUILITY) => {
-    const event = { player, npcId, stepId, handled: false };
+    const event = { player, startedOn: location, npcId, stepId, handled: false };
     for (const handler of custom.get('npc-dialogue:action') ?? []) handler(event);
     return event;
   };
@@ -294,7 +298,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     stage, put, equip, setLocation, inventory,
     loginAs: (target) => { for (const handler of loginHandlers) handler({ player: target }); },
     logoutAs: (target) => { for (const handler of logoutHandlers) handler({ player: target }); },
-    zoneEnter: () => { for (const handler of zoneHandlers) handler({ player }); },
     playerLogin: () => {
       for (const handler of loginHandlers) handler({ player });
       runtime.sendQuestVarps({ player });
@@ -332,17 +335,14 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.put(I.BRONZE_NAILS, 38);
   h.equip(E.HEAD_SLOT, I.FISHBOWL_HELMET);
   h.equip(E.CAPE_SLOT, I.DIVING_APPARATUS);
-  h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3796, 2845, 0));
-  h.dispatchObject(O.STATUE_77, 'Climb-down', new core.Location(3796, 2845, 0));
+  h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3795, 2844, 0));
+  h.dispatchObject(O.STATUE_77, 'Climb-down', new core.Location(3795, 2844, 0));
   assert.equal(h.player.getLocation().getZ(), 0, 'the dive teleports to the tunnel entrance');
-  h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3785, 9254, 0));
+  h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3829, 9254, 1));
   assert.equal(h.transcripts.at(-1).variant, 'starting-off-exploring-the-island-before-investigating-the-statue-interacting-with-the-stairs-while-underwater');
   h.condition('ifiDXn');
   assert.equal(h.inventory.getAmount(I.PLANK), 4);
-  const climbToSecretRoom = h.ladder(O.STAIRS_102, 'Climb', new core.Location(3785, 9254, 0));
-  assert.equal(climbToSecretRoom.handled, true, 'the named ladder hook owns the fixed stairs click');
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3818, 2844, 0], 'the repaired stairs take the player back to the secret-room entrance');
+  // The climb and the ladder to the library: great-brain-robbery-map-objects.test.cjs.
   h.dispatchObject(O.PEEPHOLE, 'Peer-through', new core.Location(3817, 2844, 0));
   h.condition('MRxv-w');
   assert.equal(h.quest.getStage(h.player), 2);
@@ -403,10 +403,8 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.condition('VDkh8H');
   assert.equal(h.quest.getStage(h.player), 11);
   h.put(I.WOODEN_CAT, 10);
-  for (let i = 0; i < 10; i++) {
-    h.itemOnObject(I.WOODEN_CAT, O.CRATE_199, new core.Location(3550, 3554, 2));
-    if (i === 9) h.condition('1WI7yE');
-  }
+  h.itemOnObject(I.WOODEN_CAT, O.CRATE_199, new core.Location(3550, 3554, 2));
+  h.condition('1WI7yE');
   assert.equal(h.quest.getStage(h.player), 12);
   assert.equal(h.inventory.getAmount(I.WOODEN_CAT), 0);
   assert.equal(h.itemAction('Wolf whistle', I.WOLF_WHISTLE, 'Blow'), true);
@@ -428,7 +426,6 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.npc(N.DR_FENKENSTRAIN, 'Talk-to');
   assert.equal(h.transcripts.at(-1).variant, 'talking-to-dr-fenkenstrain-at-harmony-island');
   h.setLocation(3791, 2873, 0);
-  h.dispatchObject(O.LOCKER_5, 'Open', new core.Location(3791, 2873, 0));
   h.dispatchObject(O.LOCKER_6, 'Search', new core.Location(3791, 2873, 0));
   h.condition('zfNp3_');
   h.action('5iPKK_');
@@ -437,16 +434,20 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.ground(I.KEG);
   h.condition('NlnahY');
   h.action('I3miMQ');
-  assert.equal(h.inventory.getAmount(I.KEG), 1);
+  assert.deepEqual([h.inventory.getAmount(I.KEG_2), h.inventory.getAmount(I.KEG)], [1, 0], 'the deck keg gives the one to carry');
   h.put(I.TINDERBOX, 1);
   h.setLocation(3805, 2844, 0);
   assert.equal(h.doorToggle(22119).handled, true, 'the monastery entrance stays shut before the blast');
-  h.itemOnItem(I.FUSE_2, I.KEG);
+  h.itemOnItem(I.FUSE_2, I.KEG_2);
   assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-lighting-the-fuse');
+  assert.equal(h.answer('tX9fK6'), true, 'the keg goes on the door before the fuse');
+  h.itemOnObject(I.KEG_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.FUSE_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.TINDERBOX, 22492, new core.Location(3803, 2844, 0));
   assert.equal(h.answer('tX9fK6'), false);
   assert.equal(h.answer('CnQmqi'), false);
-  h.condition('QgHr_7');
   h.action('LvauA0');
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
   assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');
@@ -456,7 +457,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.playerLogin();
   assert.equal(h.varbits.get(3393), 5, 'login restores the blasted entrance transform');
   assert.equal(h.inventory.getAmount(I.FUSE_2), 0);
-  assert.equal(h.inventory.getAmount(I.KEG), 0);
+  assert.equal(h.inventory.getAmount(I.KEG_2), 0);
 
   h.setLocation(3815, 2843, 0);
   for (let i = 0; i < 4; i++) {
@@ -480,18 +481,15 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.setLocation(3786, 2824, 0);
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.quest.getStage(h.player), 18);
-  h.zoneEnter();
-  const migor = h.spawned.find((npc) => npc.id === N.MI_GOR && !npc.removed);
-  assert.ok(migor, 'Mi-Gor is spawned at stage 18');
+  // Mi-Gor in the player's own monastery: story-varbits-great-brain-robbery.test.cjs.
   h.npc(N.MI_GOR, 'Confront', new core.Location(3813, 2844, 0));
   h.action('ib-nyK');
-  assert.ok(migor.removed, 'confronting Mi-Gor removes him');
   assert.ok(h.spawned.some((npc) => npc.id === N.BARRELCHEST && !npc.removed), 'Barrelchest is spawned');
   h.setLocation(3815, 2844, 0);
   h.death(N.BARRELCHEST);
   assert.equal(h.quest.getStage(h.player), 19);
   const anchor = h.dropped.at(-1).item;
-  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR);
+  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR_2, 'the Barrelchest drops the broken anchor (brain_broken_anchor), as #8070 made it');
   h.setLocation(3786, 2824, 0);
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.quest.getStage(h.player), 20);
@@ -507,7 +505,8 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.transcripts.at(-1).variant, 'post-quest-dialogue-talking-to-brother-tranquility');
   h.action('F6MVz8');
-  assert.equal(h.player.getLocation().getX(), 3681);
+  core.TaskManager.process();
+  assert.equal(h.player.getLocation().getX(), 3678, 'rsprox 3030 tick 5297');
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1);
 });
@@ -645,21 +644,18 @@ test('Rufus replaces a lost shipping order before the doctor is sent', () => {
 });
 
 test('relog restores the crate transform the saved stage expects', () => {
-  const O = core.ObjectIdentifiers;
-  const crateIds = [O.CRATE_202, O.CRATE_198, O.CRATE_199, O.CRATE_200, O.CRATE_228];
   for (const [stage, expected] of [
-    [10, O.CRATE_198],
-    [11, O.CRATE_199],
-    [12, O.CRATE_200],
-    [13, O.CRATE_228],
-    [14, null],
+    [10, 2],
+    [11, 3],
+    [12, 4],
+    [13, 5],
+    [14, 0],
   ]) {
     const h = setup();
     h.stage(stage);
+    h.varbits.clear();
     h.playerLogin();
-    const present = crateIds.filter((id) => h.objects.some((object) => object.getId() === id));
-    if (expected === null) assert.deepEqual(present, [], `stage ${stage} relog leaves no crate behind`);
-    else assert.deepEqual(present, [expected], `stage ${stage} relog restores crate ${expected}`);
+    assert.equal(h.varbits.get(3390), expected, `brain_crate at stage ${stage}`);
   }
 });
 
@@ -683,22 +679,23 @@ test('quest map objects are isolated when players log in at different saved stag
   h.loginAs(otherPlayer);
 
   const owned = (player, id) => h.objects.some((object) => object.getOwner() === player && object.getId() === id);
-  assert.equal(owned(h.player, O.STATUE_77), true, "the completed player's pulled statue remains theirs");
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'the fresh player receives their own unpulled statue');
-  assert.equal(owned(h.player, O.STAIRS_102), true, 'the repaired stairs stay with the first player');
-  assert.equal(owned(otherPlayer, O.STAIRS_101), true, 'the second player sees broken stairs');
+  assert.equal(owned(h.player, O.PEEPHOLE), true);
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true);
+  // The statue and the stairs are the map's own multilocs.
+  for (const id of [O.STATUE_76, O.STATUE_77, O.STAIRS_101, O.STAIRS_102]) {
+    assert.equal(h.objects.some((object) => object.getId() === id), false);
+  }
   assert.equal(owned(h.player, O.CRATE_202), false, 'the shipped crate stays absent for the first player');
   // Issue 7020: no crate hotspot before Rufus hands over the crate parts (stage 9).
   assert.equal(owned(otherPlayer, O.CRATE_202), false, 'the fresh player has no crate on the tower yet');
 
   h.logoutAs(h.player);
-  assert.equal(owned(h.player, O.STATUE_77), false, 'logout removes the first player’s owned scenery');
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'logout preserves the other player’s scenery');
+  assert.equal(owned(h.player, O.PEEPHOLE), false, 'logout removes the first player’s owned scenery');
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true, 'logout preserves the other player’s scenery');
   h.loginAs(h.player);
-  assert.equal(owned(h.player, O.STATUE_77), true, 'relogin reconstructs the saved statue form');
-  assert.equal(owned(h.player, O.STAIRS_102), true, 'relogin reconstructs the repaired stairs');
+  assert.equal(owned(h.player, O.PEEPHOLE), true, 'relogin reconstructs the peephole');
   assert.equal(owned(h.player, O.CRATE_202), false, 'relogin leaves the completed shipment absent');
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'relogin leaves the other player unchanged');
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true, 'relogin leaves the other player unchanged');
 });
 
 test('early and shared-NPC interactions are not claimed by this quest', () => {

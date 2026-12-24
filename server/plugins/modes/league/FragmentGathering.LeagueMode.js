@@ -3,7 +3,8 @@
  * Personal Banker sets (data/league-shattered.json `gatheringEffects`; Wiki /Fragments). Each
  * fragment works with the number its equipped level gives in the cache (Fragments.equippedValue),
  * each set with its tier (Fragments.setTier). They hear the gathering skills' own events:
- * `storage:gather` and `storage:room` (Mining, Woodcutting, Fishing), `farming:pick` and
+ * `storage:gather` and `storage:room` (Mining, Woodcutting, Fishing), `league:minigame-gather`
+ * (Tempoross and aerial fishing), `farming:pick` and
  * `farming:plant-rules`, `mining:deplete-rock`, `woodcutting:nest-chance` / `nest-drop`,
  * `fishing:success`, `hunter:rewards` and `treasure-trails:vessel-chance`.
  */
@@ -109,7 +110,7 @@ function gather(request) {
   if (!Number.isSafeInteger(amount) || amount <= 0 || skill === undefined) return;
   const times = resources(player, skill);
   let change = changed(player, skill, itemId);
-  const toBank = banks(player, skill);
+  const toBank = !request.noBank && banks(player, skill);
   if (times === 1 && !change && !toBank) return;
   const left = Math.max(0, amount - (Number(request.stored) || 0));
   const extra = amount * (times - 1);
@@ -132,8 +133,12 @@ function gather(request) {
   const skills = player.getSkillManager();
   if (extra > 0 && request.xp > 0) skills.addExperiences(skill, (request.xp * extra) / amount);
   if (change?.xp > 0) skills.addExperiences(change.skill, change.xp * pieces);
-  // Burnt logs are lit logs to the other fragments (Hot On The Trail, Wiki).
-  if (change?.burnt) for (let piece = 0; piece < pieces; piece++) Common.api.emitCustomEvent("league:log-burnt", { player, itemId });
+  // Burnt logs are lit logs to the burn tasks and the other fragments (Hot On The Trail, Wiki).
+  if (change?.burnt) for (let piece = 0; piece < pieces; piece++) Common.api.emitCustomEvent("league:log-burnt", { player, itemId, tasks: true });
+  // Chef's Catch's fish count for the Cooking tasks (Wiki), as a cooked batch does.
+  if (change?.skill === core().Skill.COOKING) {
+    Common.api.emitCustomEvent("league:food-cooked", { player, itemId: change.itemId, amount: pieces, skill: change.skill, kind: "hotfoot" });
+  }
 }
 
 /** `storage:room`: with every resource of Personal Banker's skills banked, a full inventory keeps gathering. */
@@ -244,9 +249,12 @@ function chinchompas(request) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("storage:gather", gather);
+  // Minigame fishing (Tempoross, aerial), which no other storage listener hears.
+  api.onCustomEvent("league:minigame-gather", gather);
   api.onCustomEvent("storage:room", room);
   api.onCustomEvent("farming:pick", pick);
   api.onCustomEvent("farming:plant-rules", planting);
+  api.onCustomEvent("farming:sow-pot", planting);
   api.onCustomEvent("mining:deplete-rock", keepRock);
   api.onCustomEvent("woodcutting:nest-chance", nestChance);
   api.onCustomEvent("woodcutting:nest-drop", nestDrop);

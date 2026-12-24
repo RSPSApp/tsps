@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: Asked to combine the bomber cap and gnome goggles while one of them is worn, Auguste says \"I can't combine them if you are wearing them.\" (Wiki transcript). Before, he said \"There you go!\" and nothing was combined. Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

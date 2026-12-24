@@ -338,6 +338,204 @@ test('with two teased, a creature that leapt this pit gives way to one that has 
   assert.equal(second.npc.isVisible(), false);
 });
 
+test('the trap trick: a second creature jumped over the pit while the first still crosses falls in too, and each is dismantled (Wiki: Pitfall)', t => {
+  const { p, sent } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  const at = jump(p, true);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], SOUTH);
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  assert.equal(trap.state, 'closing', 'the first larupia is still walking over the pit');
+  const again = jump(p, true);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], NORTH, 'the player jumps the pit again');
+  tick(at + 11 - H.tick);
+  assert.equal(trap.state, 'caught');
+  assert.equal(varbit(p), 4, 'the first catch fills the pit');
+  tick(again + 11 - H.tick);
+  assert.deepEqual(second.seen.animations.at(-1), [again + 8, 5234], 'the second larupia falls in too');
+  assert.deepEqual([second.npc.getLocation().getX(), second.npc.getLocation().getY()], [PIT.x, PIT.y]);
+  assert.equal(varbit(p), 4, 'the pit still shows full');
+  assert.equal(trap.extra?.npc, core.NpcIdentifiers.SPINED_LARUPIA, 'the pit holds the second catch');
+  tick(200);
+  assert.ok(H.traps.has(trap), 'a trap-trick pit does not decay (Wiki: Pitfall, Trivia)');
+  const raw = () => p.getInventory().getAmount(core.ItemIdentifiers.RAW_LARUPIA);
+  p.setLocation(new core.Location(...NORTH, 0));
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  assert.equal(raw(), 1, 'the first catch');
+  assert.ok(H.traps.has(trap), 'the pit stays for the second catch');
+  assert.equal(varbit(p), 4);
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  assert.equal(raw(), 2, 'the second catch');
+  assert.ok(!H.traps.has(trap));
+  assert.equal(varbit(p), 0, 'dismantled');
+  assert.equal(sent.messages.filter(m => m.includes('Wait until')).length, 0);
+});
+
+test('the trap trick closes once the first creature has fallen: a later jump is refused', t => {
+  const { p } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  const at = jump(p, true);
+  tick(at + 8 - H.tick);
+  assert.equal(varbit(p), 2, 'the first larupia has fallen');
+  const second = larupia(t, [2543, 2906]);
+  tease(p, second.npc);
+  jump(p, true);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], SOUTH, 'no jump over a collapsing pit');
+  tick(10);
+  assert.equal(trap.extra, undefined);
+  assert.equal(second.npc.isVisible(), true);
+});
+
+test('the trap trick: the pit cannot be dismantled while the second creature is still crossing', t => {
+  const { p, sent } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  const at = jump(p, true);
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  const again = jump(p, true);
+  tick(at + 11 - H.tick);
+  assert.equal(trap.state, 'caught');
+  assert.ok(again + 11 > H.tick, 'the second larupia has not filled the pit yet');
+  Traps.dismantle({ player: p, object: pit });
+  tick(1);
+  assert.ok(sent.messages.includes('Wait until the creature has finished investigating your trap.'));
+  assert.ok(H.traps.has(trap));
+});
+
+test('the trap trick: a second creature that has fallen keeps its catch when its NPC goes (an NPC reload)', t => {
+  const { p, sent } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  jump(p, true);
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  const again = jump(p, true);
+  tick(again + 9 - H.tick);
+  assert.equal(trap.state, 'caught', 'the first catch fills the pit');
+  assert.deepEqual(second.seen.animations.at(-1), [again + 8, 5234], 'the second larupia has fallen');
+  second.npc.setRegistered(false);
+  tick(150);
+  assert.ok(H.traps.has(trap), 'the pit does not collapse with both catches');
+  assert.ok(!trap.trick);
+  assert.equal(trap.extra?.npc, core.NpcIdentifiers.SPINED_LARUPIA, 'the pit holds the second catch');
+  const raw = () => p.getInventory().getAmount(core.ItemIdentifiers.RAW_LARUPIA);
+  p.setLocation(new core.Location(...NORTH, 0));
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  assert.equal(raw(), 2, 'both catches');
+  assert.ok(!H.traps.has(trap));
+  assert.equal(sent.messages.filter(m => m.includes('Wait until')).length, 0);
+});
+
+test('the trap trick: a second creature that fills the pit before the first (on a detour) keeps the pit from decaying', t => {
+  const { p } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  // A wall on its diagonal: the first larupia takes the long way round (route's axis-only detour).
+  first.npc.setLocation(new core.Location(2547, 2913, 0));
+  const canMove = core.RegionManager.canMove;
+  core.RegionManager.canMove = (x, y, nx, ny, ...rest) => (x !== nx && y !== ny ? false : canMove.call(core.RegionManager, x, y, nx, ny, ...rest));
+  let at;
+  try { at = jump(p, true); } finally { core.RegionManager.canMove = canMove; }
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  const again = jump(p, true);
+  tick(again + 11 - H.tick);
+  assert.equal(trap.state, 'closing', 'the first larupia is still on its detour');
+  assert.equal(trap.extra?.npc, core.NpcIdentifiers.SPINED_LARUPIA, 'the second catch is held');
+  const third = larupia(t, [2543, 2911]);
+  tick(1);
+  tease(p, third.npc);
+  assert.ok(H.reserved.has(third.npc), 'a third larupia teased');
+  jump(p, true);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], NORTH, 'no third creature over the pit');
+  tick(at + 30 - H.tick);
+  assert.equal(trap.state, 'caught', 'the first catch fills the pit');
+  tick(200);
+  assert.ok(H.traps.has(trap), 'a trap-trick pit does not decay (Wiki: Pitfall, Trivia)');
+  const raw = () => p.getInventory().getAmount(core.ItemIdentifiers.RAW_LARUPIA);
+  p.setLocation(new core.Location(...NORTH, 0));
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  assert.equal(raw(), 2, 'both catches');
+  assert.ok(!H.traps.has(trap));
+});
+
+test('the trap trick: the held second catch fills the pit when the first creature goes before it falls', t => {
+  const { p } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  first.npc.setLocation(new core.Location(2547, 2913, 0));
+  const canMove = core.RegionManager.canMove;
+  core.RegionManager.canMove = (x, y, nx, ny, ...rest) => (x !== nx && y !== ny ? false : canMove.call(core.RegionManager, x, y, nx, ny, ...rest));
+  try { jump(p, true); } finally { core.RegionManager.canMove = canMove; }
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  const again = jump(p, true);
+  tick(again + 11 - H.tick);
+  assert.equal(trap.state, 'closing', 'the first larupia is still on its detour');
+  assert.equal(trap.extra?.npc, core.NpcIdentifiers.SPINED_LARUPIA, 'the second catch is held');
+  first.npc.setRegistered(false);
+  tick(1);
+  assert.equal(trap.state, 'caught', 'the pit shows full for the held catch');
+  assert.equal(trap.creature?.npc, core.NpcIdentifiers.SPINED_LARUPIA);
+  assert.equal(trap.extra, null, 'no hidden second catch left');
+  assert.ok(varbit(p) === 3 || varbit(p) === 4, 'the full pit varbit');
+  assert.ok(Number.isFinite(trap.expires), 'a full pit with one catch keeps its timer');
+  const raw = () => p.getInventory().getAmount(core.ItemIdentifiers.RAW_LARUPIA);
+  p.setLocation(new core.Location(...NORTH, 0));
+  Traps.dismantle({ player: p, object: pit });
+  tick(2);
+  assert.equal(raw(), 1, 'the held catch');
+  assert.ok(!H.traps.has(trap), 'one Dismantle empties the pit');
+});
+
+test('the trap trick: a second creature unregistered right after its fill is not held twice', t => {
+  const { p } = hunter(t, NORTH);
+  const trap = layPit(p);
+  const first = larupia(t, [2543, 2911]);
+  tease(p, first.npc);
+  jump(p, true);
+  const second = larupia(t, [2543, 2906]);
+  tick(1);
+  tease(p, second.npc);
+  const again = jump(p, true);
+  tick(again + 11 - H.tick);
+  assert.equal(trap.state, 'caught');
+  assert.equal(trap.extra?.npc, core.NpcIdentifiers.SPINED_LARUPIA, 'the second catch is held');
+  const raw = () => p.getInventory().getAmount(core.ItemIdentifiers.RAW_LARUPIA);
+  p.setLocation(new core.Location(...NORTH, 0));
+  // The 1-tick Dismantle completes before the creatures move on the next tick, as its NPC goes.
+  Traps.dismantle({ player: p, object: pit });
+  second.npc.setRegistered(false);
+  tick(1);
+  assert.equal(raw(), 1);
+  assert.equal(trap.extra, null, 'the held catch was moved to the pit, not held again');
+  for (let i = 0; i < 3; i++) { Traps.dismantle({ player: p, object: pit }); tick(2); }
+  assert.equal(raw(), 2, 'two creatures, two catches');
+  assert.ok(!H.traps.has(trap));
+});
+
 test('the catch schedule follows the captured distances', () => {
   assert.deepEqual(Pitfalls.catchSchedule(2), [5, 6]);
   assert.deepEqual(Pitfalls.catchSchedule(3), [3, 5, 6]);

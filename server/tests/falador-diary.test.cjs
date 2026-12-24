@@ -29,6 +29,7 @@ const IMPLEMENTED = new Set([
 
 function player({ x = 2965, y = 3378, z = 0, items = ~0, equipment = {}, attributes = {}, bank = [] } = {}) {
   const attrs = new Map(Object.entries(attributes));
+  const messages = [];
   const sender = new Proxy({}, { get: () => () => sender });
   const inventoryItems = new Map();
   const inventory = {
@@ -43,9 +44,10 @@ function player({ x = 2965, y = 3378, z = 0, items = ~0, equipment = {}, attribu
     isRegistered: () => true,
     getHitpoints: () => 10,
     getLocation: () => new core.Location(x, y, z),
+    messages,
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
-    sendMessage() {},
+    sendMessage(message) { messages.push(String(message)); },
     getPacketSender: () => sender,
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
     getInventory: () => inventory,
@@ -161,7 +163,11 @@ test("NPC deaths credit only the right NPC in its own area and only for a player
   assert.deepEqual(run("death", { killer: { isPlayer: () => false }, npc: npc("Duck", 2990, 3380) }), []);
   assert.deepEqual(run("death", { killer: p, npc: npc("Mogre", 2982, 3113) }), ["kill-a-mogre-at-mudskipper-point"]);
   assert.deepEqual(run("death", { killer: p, npc: npc("Skeletal Wyvern", 3025, 9543) }), ["kill-a-skeletal-wyvern-in-the-asgarnia-ice-dunge"]);
-  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2903, 9780) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2908, 9905) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2909, 9905) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  // Taverley Dungeon's blue dragons are not under the Heroes' Guild (spawns 2897,9796 and 2903,9780).
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2897, 9796) }), []);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2903, 9780) }), []);
   assert.deepEqual(run("death", { killer: p, npc: npc("Giant Mole", 1759, 5189) }), ["kill-the-giant-mole-beneath-falador-park"]);
   assert.deepEqual(run("death", { killer: p, npc: npc("Giant Mole", 2990, 3380) }), []);
 });
@@ -181,22 +187,43 @@ test("skilling credit requires the right produced item and location", () => {
 
 test("runecrafting needs the simultaneous threshold, not any craft", () => {
   const p = player();
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 70, amountPerEssence: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 69, amountPerEssence: 2 }), []);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 9 }), ["craft-252-air-runes-simultaneously-from-essence"]);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 8 }), []);
+  const source = "altar";
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 70, amountPerEssence: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 69, amountPerEssence: 2 }), []);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 556, rolls: 28, amountPerEssence: 9 }), ["craft-252-air-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 556, rolls: 28, amountPerEssence: 8 }), []);
   // The Raiments of the Eye's bonus runes count toward the total (Wiki: Raiments of the Eye).
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 69, amountPerEssence: 2, bonusRunes: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 69, amountPerEssence: 2, bonusRunes: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+});
+
+test("mind and air runes bound from guardian essence in the Guardians of the Rift do not count", () => {
+  // As Altars.GuardiansOfTheRift.js reports a craft: no source.
+  const p = player();
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 28, amountPerEssence: 5 }), []);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 9 }), []);
 });
 
 test("willow needs both a chop and a burn in Taverley", () => {
   const p = player({ x: 2930, y: 3430 });
   assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), []);
   assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519 }), []);
+  assert.deepEqual(p.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), ["chop-and-burn-some-willow-logs-in-taverley"]);
+  assert.equal(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
   const elsewhere = player({ x: 2965, y: 3378 });
   assert.deepEqual(run("custom:woodcutting:success", { player: elsewhere, logId: 1519 }), []);
   assert.deepEqual(run("custom:firemaking:success", { player: elsewhere, itemId: 1519 }), []);
+});
+
+test("a willow grown in the Taverley tree patch does not count; a wild one there does", () => {
+  const patch = require("../plugins/skills/data/farming-data.json").patches.find(({ id }) => id === 8388);
+  const p = player({ x: 2934, y: 3437 });
+  assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519, location: new core.Location(patch.x, patch.y, patch.z) }), []);
+  assert.deepEqual(p.messages, [], "no stage message for a player-grown willow");
+  assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), []);
+  // Wild willow 10819 by the lake.
+  assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519, location: new core.Location(2929, 3405, 0) }), []);
+  assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), ["chop-and-burn-some-willow-logs-in-taverley"]);
 });
 
 test("teleports, telegrab, thieving and agility credit their real success event", () => {
@@ -236,12 +263,17 @@ test("altar, helmet and cape-emote credit require the full equipment and the rig
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43 }), ["perform-a-skillcape-or-quest-cape-emote-at-the-t"]);
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 2 }), slot: 43 }), []);
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 1 }), []);
+  // The Max cape's emote does not count (Wiki: Max cape; Falador Diary elite task 4); a skillcape's does.
+  assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43, sequence: 7121 }), []);
+  assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43, sequence: 4977 }), ["perform-a-skillcape-or-quest-cape-emote-at-the-t"]);
 });
 
 test("zone entry tasks check the guild helmet and credit the rat pits", () => {
   const helmet = { [core.Equipment.HEAD_SLOT]: { getId: () => 12013 } };
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3048, 9755), ["enter-the-mining-guild-wearing-a-prospector-helm"]);
   assert.deepEqual(zoneEnter(player(), 3048, 9755), []);
+  // Down the ladder from Falador, as well as through the Dwarven Mine door.
+  assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3021, 9739), ["enter-the-mining-guild-wearing-a-prospector-helm"]);
   assert.deepEqual(zoneEnter(player(), 2860, 3546), ["enter-the-warriors-guild"]);
   // Wiki (Rat Pits): the pit is underground; walking the street over it is no visit.
   assert.deepEqual(zoneEnter(player(), 3018, 3232), []);
@@ -286,12 +318,14 @@ test("a full inventory cannot claim security-book progress", () => {
 
 test("outside guild doors cannot award entry tasks", () => {
   const helmet = { [core.Equipment.HEAD_SLOT]: { getId: () => 12013 } };
+  // The Dwarven Mine side of the guild's door at 3046,9756. Inside it the whole cave is the guild, up to and past
+  // the members' doors at 3019,9732 and 3043,9729.
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3046, 9757), []);
   assert.deepEqual(zoneEnter(player(), 2877, 3546), []);
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3046, 9756), [plugin._test.TASK.miningGuild]);
   assert.deepEqual(zoneEnter(player(), 2876, 3546), [plugin._test.TASK.warriorsGuild]);
   for (const [x, y] of [[3019, 9732], [3043, 9729]]) {
-    assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y + 1), []);
+    assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y + 1), [plugin._test.TASK.miningGuild]);
     assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y), [plugin._test.TASK.miningGuild]);
   }
 });
@@ -365,4 +399,34 @@ test("Climb-down on the Port Sarim manhole lands in the Rat Pits and credits the
   const { p, tile } = climb(ladder.getDefinition().getName(), "Climb-up", ladder, [2962, 9650]);
   assert.deepEqual(tile, [3018, 3233, 0]);
   assert.deepEqual(zoneEnter(p, ...tile), []);
+});
+
+test("real Blue dragon deaths reach the Falador diary only from the Heroes' Guild basement", () => {
+  const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  new NpcDefinitionLoader().load();
+  core.ObjectDefinition.init();
+  const tasks = [];
+  const realApi = PluginManager.createApi("FaladorDiaryBlueDragonTest");
+  realApi.onCustomEvent("diary:task", (event) => { if (event.diary === "falador") tasks.push(event.task); });
+  plugin.register(realApi);
+
+  const player = new Player(null, new core.Location(2908, 9905, 0));
+  player.setIndex(9010);
+  player.setUsername("falador-blue-dragon-test");
+  player.setRegistered(true);
+  player.setNeedsPlacement(false);
+  player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+  player.setHitpoints(10);
+
+  // Both use the real NPC definition and the engine's death event.
+  const kill = (x, y) => {
+    const dragon = core.NPC.create(267, new core.Location(x, y, 0));
+    PluginManager.emitNpcDeath({ killer: player, npc: dragon, npcId: dragon.getId(), location: { x, y, z: 0 } });
+  };
+  kill(2908, 9905);
+  assert.deepEqual(tasks, ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  tasks.length = 0;
+  kill(2897, 9796);
+  assert.deepEqual(tasks, [], "Taverley Dungeon's blue dragon does not count");
 });

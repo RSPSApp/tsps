@@ -35,6 +35,7 @@ import { updateFollowCamera } from "../render/webgpu/camera";
     assert.equal(stepPitchPressure(57600, 32768, 1), 57600 - 310);
     assert.equal(stepPitchPressure(40000, 40000, 5), 40000);
     assert.equal(followPitchFloor(150, 200 * 256), 200);
+    assert.equal(followPitchFloor(0, 200 * 256, undefined, true), 72, "expanded pitch keeps terrain lift");
     assert.equal(followPitchFloor(250, 200 * 256), 250, "a steeper pitch is the player's own");
     assert.equal(followPitchFloor(150, 32768, 40), 168, "an active pitch shake raises it too");
 }

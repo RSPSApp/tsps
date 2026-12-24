@@ -8,11 +8,13 @@
  *   eats it a tick after its box (human_eat) and speaks 5 ticks after it; the marinated bones: he eats them
  *   with jingle 188 as the box is continued, retches (human_wretch) 2 ticks later and speaks after 9.
  * - The vessel for Tiadeche: "Tinsay studies it..." as its box is continued, then 4 ticks later the
- *   manual's box, with the manual and tbwt_tiadeche 4 -> 5.
+ *   manual's box, with the manual and tbwt_tiadeche 4 -> 5. He takes none from a player who has a
+ *   manual, nor once Tiadeche has his (ours).
  */
 module.exports = function attachTinsay(api, t) {
   const { STAGE, NPC, ITEM, KEY, TINSAY, TIADECHE } = t;
   const { Skill } = api.core;
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const IDS = new Set(NPC.TINSAY);
 
   const PAUSE_MESSAGE = "y3Vbh-";
@@ -68,7 +70,7 @@ module.exports = function attachTinsay(api, t) {
   const BONES_JINGLE = 188;
   const STUDY_TICKS = 4;
   const STUDIES = "Tinsay studies it for a moment then quickly sketches some crafting instructions.";
-  /** Vessels handed over whose manual has not come yet: player -> gives it. */
+  /** Vessels handed over whose manual has not come yet: player -> the exchange. */
   const manualDue = new WeakMap();
 
   const VARIANT = {
@@ -131,8 +133,12 @@ module.exports = function attachTinsay(api, t) {
     if (VESSEL_BOXES.has(stepId)) {
       const itemId = VESSEL_BOXES.get(stepId);
       if (!t.handsIn(event, itemId)) return;
+      if (!wantsVessel(player)) {
+        event.handled = event.end = true;
+        return;
+      }
       t.take(player, itemId);
-      manualDue.set(player, t.exchange(event, () => giveManual(player), () => t.give(player, itemId)));
+      manualDue.set(player, t.exchange(event, () => giveManual(player, itemId), () => t.give(player, itemId)));
       event.box = { items: [itemId], pauseTicks: STUDY_TICKS };
       event.after = () => player.sendMessage(STUDIES);
       return;
@@ -187,7 +193,7 @@ module.exports = function attachTinsay(api, t) {
         return;
       case MANUAL_BOX:
         // The manual and varp 321 4 -> 5 come as its box shows (local 1001562 tick 7761).
-        if (manualDue.get(player)?.()) event.box = { items: [ITEM.CRAFTING_MANUAL] };
+        if (manualDue.get(player)?.settle()) event.box = { items: [ITEM.CRAFTING_MANUAL] };
         else event.handled = event.end = true;
         manualDue.delete(player);
         return;
@@ -212,8 +218,16 @@ module.exports = function attachTinsay(api, t) {
     }
   }
 
-  function giveManual(player) {
-    t.give(player, ITEM.CRAFTING_MANUAL);
+  /** From Tiadeche's request until the manual is his, and only for a player with no manual, none anywhere and none being written. */
+  function wantsVessel(player) {
+    const tiadeche = t.state(player, KEY.TIADECHE);
+    return tiadeche >= TIADECHE.ASKED_MANUAL && tiadeche < TIADECHE.DONE && t.stage(player) < STAGE.COMPLETE
+      && !manualDue.get(player)?.open() && !ownsAnywhere(api, player, ITEM.CRAFTING_MANUAL);
+  }
+
+  /** For `vessel`, which comes back should the player have got hold of a manual in the meantime. */
+  function giveManual(player, vessel) {
+    t.give(player, ownsAnywhere(api, player, ITEM.CRAFTING_MANUAL) ? vessel : ITEM.CRAFTING_MANUAL);
     if (t.state(player, KEY.TIADECHE) >= TIADECHE.ASKED_MANUAL) t.raise(player, KEY.TIADECHE, TIADECHE.HAS_MANUAL);
   }
 
@@ -234,9 +248,9 @@ module.exports = function attachTinsay(api, t) {
     const value = progress(player);
     const conditionsOnly = (steps) => steps.filter((step) => step?.type === "condition");
     if (itemId === ITEM.VESSEL || itemId === ITEM.LOADED_VESSEL) {
+      if (value >= TINSAY.DONE && !wantsVessel(player)) return;
       t.lastUsedItem.set(player, itemId);
       if (value >= TINSAY.DONE) {
-        if (t.state(player, KEY.TIADECHE) < TIADECHE.ASKED_MANUAL) return;
         t.play(player, npcId, VARIANT.LATER, conditionsOnly, npc);
       } else {
         t.play(player, npcId, VARIANT.FIRST, conditionsOnly, npc);

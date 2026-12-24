@@ -186,8 +186,8 @@ module.exports = function createState(api) {
     else pending.delete(player);
   }
   /**
-   * A hand-in exchanged for something a pause later: `give()` as its box comes (the returned function, false when it is too
-   * late), or as soon as the talk is closed before that. A player moved, teleporting or dead gets `back()`, what was handed in.
+   * A hand-in exchanged for something a pause later: `give()` as its box comes (`settle()`, false when it is too late;
+   * `open()` until then), or as soon as the talk is closed before that. A player moved, teleporting or dead gets `back()`, what was handed in.
    */
   t.exchange = (event, give, back) => {
     const { player } = event;
@@ -200,10 +200,13 @@ module.exports = function createState(api) {
       else settle(player, entry);
     });
     watch();
-    return () => {
-      if (entry.done || !going()) return false;
-      settle(player, entry);
-      return true;
+    return {
+      open: () => !entry.done,
+      settle() {
+        if (entry.done || !going()) return false;
+        settle(player, entry);
+        return true;
+      },
     };
   };
   /** Holds the talk for `ticks` (an action's `event.wait`). Closed meanwhile, or its player gone, it is over. */

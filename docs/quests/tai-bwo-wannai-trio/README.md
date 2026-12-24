@@ -139,6 +139,17 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   poisons spears (Karambwan paste); cooked-paste bones explode for 2 damage (Pasty jogre bones); a tinderbox's
   failed light retries (Burnt jogre bones), on Firemaking's lighting chance.
 
+## One manual, one vessel
+
+Ours: no public recording tries for a second one.
+
+- Tinsay writes a manual for a vessel only between Tiadeche's request and the manual's hand-over, and only for a player who has
+  none: pack, bank, grave and their own on the ground all count. Otherwise the vessel stays with the player, and a lost manual
+  can be written again.
+- "Actually, I've lost my Karambwan vessel." is on Lubufu's menu only for a player with no vessel in the pack, noted or not, the
+  bank or a grave. One on the ground doesn't count: each recorded replacement is asked for just after dropping the old one
+  (fbeb42e0 t5949-5982, ec55f06b t1144-1152, 8c29c761 t17270-17279).
+
 ## Left half-way
 
 Ours, as no recording leaves a scene: every hand-in, hand-out and pause can be walked away from, closed with Escape, left by

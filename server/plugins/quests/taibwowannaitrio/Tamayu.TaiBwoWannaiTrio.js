@@ -114,7 +114,7 @@ module.exports = function attachTamayu(api, t) {
   const BIRDS = [[PELICAN, 2530, 4578], [CORMORANT, 2547, 4580], [PELICAN, 2550, 4577]];
   const BIRD_RADIUS = 5;
   const SEAWEED_TILES = [[2529, 4583], [2542, 4582], [2512, 4591], [2555, 4545], [2556, 4574]];
-  /** Monkeys handed over whose skin and bones have not come yet: player -> gives them. */
+  /** Monkeys handed over whose skin and bones have not come yet: player -> the exchange. */
   const skinDue = new WeakMap();
   const returnTiles = new WeakMap();
   /** The held entry of the talk a watched hunt plays in the middle of. */
@@ -245,7 +245,7 @@ module.exports = function attachTamayu(api, t) {
       return;
     }
     if (SKIN_BOXES.has(stepId)) {
-      const given = skinDue.get(player)?.();
+      const given = skinDue.get(player)?.settle();
       skinDue.delete(player);
       t.lastUsedItem.delete(player);
       if (given) event.box = { items: [ITEM.MONKEY_SKIN] };

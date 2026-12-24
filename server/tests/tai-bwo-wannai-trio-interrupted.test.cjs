@@ -373,6 +373,97 @@ test("the manual is his, but the player left before \"I will meet you in the vil
   assert.equal(stage(f), 4);
 });
 
+// ------------------------------------------------------------------ one manual, one vessel
+
+const NOTED_VESSEL = 3158, NOTED_BAITED = 3160;
+/** Puts one of the player's where it says. */
+const PUT = {
+  "in the pack": (f, id) => f.player.getInventory().add(new h.core.Item(id, 1), false),
+  "in the bank": (f, id) => f.player.getBank(2).add(new h.core.Item(id, 1), false),
+  "on the ground": (f, id) => h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(id, 1), f.player.getLocation().clone(), null),
+};
+const banked = (f, id) => f.player.getBank(2).getAmount(id);
+
+for (const [where, put] of Object.entries(PUT)) for (const vessel of [VESSEL, BAITED]) test(`Tinsay writes no second manual: one ${where}, and ${vessel === BAITED ? "a baited" : "an empty"} vessel`, async (t) => {
+  const f = begin(t, { npc: TINSAY, items: [vessel], attributes: { tinsay: 7, tiadeche: 5 } });
+  put(f, MANUAL);
+  await start(f, {}, vessel);
+  await finish(f);
+  assert.deepEqual([owned(f, vessel), owned(f, MANUAL) + banked(f, MANUAL), state(f, "tiadeche"), f.said.length], [1, 1, 5, 0]);
+});
+
+for (const [when, values] of [
+  ["once Tiadeche has the manual", { stage: 3, attributes: { tinsay: 7, tiadeche: 6 } }],
+  ["with all three on their way", { stage: 4, attributes: { tinsay: 7, tiadeche: 6, tamayu: 4 } }],
+  ["after the quest", { stage: 6, attributes: { tinsay: 8, tiadeche: 7, tamayu: 5 } }],
+]) test(`Tinsay takes no vessel for a manual of no use: ${when}`, async (t) => {
+  for (const vessel of [VESSEL, BAITED]) {
+    const f = begin(t, { npc: TINSAY, items: [vessel], ...values });
+    await start(f, {}, vessel);
+    await finish(f);
+    assert.deepEqual([owned(f, vessel), owned(f, MANUAL), f.said.length], [1, 0, 0]);
+  }
+});
+
+test("Tinsay writes another manual for one lost, and only one: a second vessel used while he studies the first stays with the player", async (t) => {
+  for (let wait = 0; wait < 6; wait++) {
+    const f = begin(t, { npc: TINSAY, items: [VESSEL, BAITED], attributes: { tinsay: 7, tiadeche: 5 } });
+    await start(f, {}, VESSEL);
+    for (let i = 0; i < 20 && h.shown(f)?.text !== "You hand over the Karambwan vessel to Tinsay."; i++) await step(f);
+    await h.continueLine(f);
+    h.ticks(f, wait);
+    await start(f, {}, BAITED);
+    await finish(f);
+    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL)], [0, 1, 1], `${wait} ticks on`);
+  }
+});
+
+for (const ending of ["continued", "walked away from"]) test(`Tinsay: a second vessel used, and its lines continued, in one turn while he studies the first, then ${ending}: one manual`, async (t) => {
+  for (let wait = 0; wait < 4; wait++) {
+    const f = begin(t, { npc: TINSAY, items: [VESSEL, BAITED], attributes: { tinsay: 7, tiadeche: 4 } });
+    await start(f, {}, VESSEL);
+    for (let i = 0; i < 20 && h.shown(f)?.text !== "You hand over the Karambwan vessel to Tinsay."; i++) await step(f);
+    const go = (group, child) => ({ type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: -1 });
+    await send(f, go(193, 0));
+    h.ticks(f, wait);
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === BAITED);
+    await f.connection.dispatch([
+      { type: "item_on_npc", targetIndex: f.partner.getIndex(), itemId: BAITED, slot, widgetId: 149 << 16 }, go(217, 5), go(231, 5), go(193, 0),
+    ]);
+    if (ending === "walked away from") await move(f, -1, 0);
+    await finish(f);
+    h.ticks(f, 10);
+    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL), state(f, "tiadeche")], [0, 1, 1, 5], `${wait} ticks on`);
+  }
+});
+
+const LOST = "Actually, I've lost my Karambwan vessel.";
+async function lubufusMenu(t, prepare) {
+  const f = begin(t, { npc: LUBUFU, attributes: { lubufu: 31 } });
+  prepare(f);
+  await start(f, {}, null);
+  await h.continueLine(f);
+  return [f, h.shown(f).text.split("|")];
+}
+for (const [name, id] of [["an empty vessel", VESSEL], ["a baited vessel", BAITED], ["a noted vessel", NOTED_VESSEL], ["a noted baited vessel", NOTED_BAITED]]) test(`Lubufu replaces no vessel the player still has: ${name}`, async (t) => {
+  for (const place of ["in the pack", ...(id === VESSEL || id === BAITED ? ["in the bank"] : [])]) {
+    const [, options] = await lubufusMenu(t, (f) => PUT[place](f, id));
+    assert.deepEqual(options, ["I'm fine thanks.", "I've been catching a whole load of Karambwan!", "Awful!"], place);
+  }
+});
+
+test("Lubufu replaces a vessel just dropped, as recorded (fbeb42e0 t5949-5982, ec55f06b t1144, 8c29c761 t17270), and none picked up again before his box", async (t) => {
+  for (const back of [false, true]) {
+    const [f, options] = await lubufusMenu(t, (g) => PUT["on the ground"](g, VESSEL));
+    assert.ok(options.includes(LOST));
+    f.queue = [LOST, "... a shark ate it!"];
+    for (let i = 0; i < 30 && h.shown(f)?.text !== "In the meantime, you can practise with this."; i++) await step(f);
+    if (back) PUT["in the pack"](f, VESSEL);
+    await finish(f);
+    assert.equal(pack(f, VESSEL), 1);
+  }
+});
+
 // ------------------------------------------------------------------ the items' own timers
 
 const [TINDERBOX, JOGRE_BONES, BURNT_BONES] = [590, 3125, 3127];

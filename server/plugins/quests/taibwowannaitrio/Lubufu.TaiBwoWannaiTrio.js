@@ -17,8 +17,9 @@
  */
 module.exports = function attachLubufu(api, t) {
   const { NPC, ITEM, KEY, LUBUFU } = t;
-  const { Skill } = api.core;
+  const { Skill, ItemIdentifiers: I } = api.core;
   const { startTranscript } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const BAIT_OFFER = "3QGeFs"; // "If the player has asked Lubufu what he does with his Karambwan:"
   const FEWER_THAN_THREE = "NHjou8";
@@ -32,12 +33,14 @@ module.exports = function attachLubufu(api, t) {
   const TEACHES = "L44AG6";
   const VESSEL_BOX = "MHOQ_w";
   const VESSEL_REWARD = "SwVHKY";
+  const LOST_VESSEL = "Actually, I've lost my Karambwan vessel.";
   const REPLACEMENT_BOX = "_L3Q5c";
   const REPLACEMENT = "Pl7-5H";
   const FLOATED_AWAY = "... it floated away!";
   const OTHER_EXCUSES = new Set(["... a shark ate it!", "... a Karambwan stole it!"]);
   const THINK_EMOTE = 857; // emote_think
   const WANTED = 20;
+  const VESSELS = [ITEM.VESSEL, ITEM.LOADED_VESSEL, I.KARAMBWAN_VESSEL_2, I.KARAMBWAN_VESSEL_4]; // 3157, 3159 and their notes
   /** Transcript:Lubufu, the page he has outside the quest. */
   const KEEP_OFF = ["Lubufu", "standard-dialogue-before-tai-bwo-wannai-trio-interacting-with-his-fishing-spot"];
   const SPOT_CLOSED = "Lubufu won't let you fish here any more."; // ours
@@ -150,10 +153,19 @@ module.exports = function attachLubufu(api, t) {
     return [question, answer, { ...answer, text: LAST_WORDS.DO }];
   }
 
+  /**
+   * Whether the player has a vessel to fish with, empty or baited, noted too. One on the ground doesn't count: every
+   * recorded replacement is asked for with the old one just dropped (fbeb42e0 t5949, ec55f06b t1144, 8c29c761 t17270).
+   */
+  const hasVessel = (player) => VESSELS.some((id) => ownsAnywhere(api, player, id, { ground: false }));
+  const namedKarambwan = (player) => t.state(player, KEY.KARAMBWAN_NAMED) || progress(player) >= LUBUFU.HEARD_KARAMBWAN;
+
+  /** What the player can't ask yet, or has no need to (no public recording talks to him with the vessel in the pack). */
   function menu(event) {
-    if (event.npcId !== NPC.LUBUFU || !event.options.some((option) => option?.text === TALK_ABOUT_KARAMBWAN)) return;
-    if (t.state(event.player, KEY.KARAMBWAN_NAMED) || progress(event.player) >= LUBUFU.HEARD_KARAMBWAN) return;
-    event.options = event.options.filter((option) => option?.text !== TALK_ABOUT_KARAMBWAN);
+    const { player, npcId, options } = event;
+    if (npcId !== NPC.LUBUFU) return;
+    const leftOut = (text) => (text === TALK_ABOUT_KARAMBWAN && !namedKarambwan(player)) || (text === LOST_VESSEL && hasVessel(player));
+    if (options.some((option) => leftOut(option?.text))) event.options = options.filter((option) => !leftOut(option?.text));
   }
 
   function choice(event) {
@@ -212,6 +224,10 @@ module.exports = function attachLubufu(api, t) {
       return;
     }
     if (stepId === REPLACEMENT_BOX) {
+      if (hasVessel(player)) {
+        event.handled = event.end = true;
+        return;
+      }
       t.give(player, ITEM.VESSEL);
       event.box = { items: [ITEM.VESSEL] };
       return;

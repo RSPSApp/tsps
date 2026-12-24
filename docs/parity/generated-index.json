@@ -1050,7 +1050,7 @@
       }
     },
     "Quests/Pandemonium": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Pandemonium",
         "revid": 15432059,
@@ -1058,7 +1058,7 @@
         "latestChangeDate": "2025-11-26"
       },
       "publicArchive": {
-        "query": "text:Pandemonium",
+        "query": "varbit:18314 OR text:Pandemonium",
         "totalHits": 34,
         "qualifyingHits": 25,
         "newestQualifyingId": "4251",

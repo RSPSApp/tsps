@@ -424,17 +424,24 @@ test("the present box opens behind a fade: the letter goes with the code, the pr
   assert.ok(Actors.get("presentsBox").getCurrentDefinition(f.player));
 });
 
-test("the dust sparkles over a minion that goes two ticks later, and the last takes the dust along", async t => {
+test("the dust fells a minion among stars, which goes two ticks later, and the last takes the dust along", async t => {
   const f = fixture(t, { stage: STAGE.INVASION, decorations: 15, delivered: 7, briefed: true });
   f.player.getInventory().addItem(new core.Item(id("xmas26_magic_dust"), 1));
   const sparkle = core.CacheDefinitions.getSpotanimId("gublinch_snow_spell");
+  // pyrefiend_death, spider_update_death and horror_crab_hide; the player's own is human_pickpocket.
+  const falls = { icefiend: 1580, spider: 5329, crab: 1314 }, SPRINKLE = 881, moves = [];
+  t.mock.method(f.player, "performAnimation", animation => moves.push(["player", animation.getId()]));
+  t.mock.method(f.player.getPacketSender(), "sendNpcAnimationSpecific", (npc, animation) => moves.push([Actors.role(npc), animation.getId()]));
   for (const [index, role] of ["icefiend", "spider", "crab"].entries()) {
     const npc = Actors.get(role), graphics = [];
+    moves.length = 0;
     t.mock.method(npc, "performGraphic", graphic => graphics.push(graphic.getId()));
+    t.mock.method(npc, "performAnimation", () => assert.fail("the minion falls for this player alone"));
     put(f, "xmas26_magic_dust", role);
-    assert.deepEqual(graphics, [], "the minion still speaks");
+    assert.deepEqual([graphics, moves], [[], []], "the minion still speaks");
     await next(f);
     assert.deepEqual(graphics, [sparkle]);
+    assert.deepEqual(moves, [["player", SPRINKLE], [role, falls[role]]]);
     put(f, "xmas26_magic_dust", role);
     const w = watch(t, f);
     let gone = false;

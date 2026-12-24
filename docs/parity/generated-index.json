@@ -1410,7 +1410,7 @@
       }
     },
     "Quests/The Ascent of Arceuus": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Ascent_of_Arceuus",
         "revid": 15366179,
@@ -1418,8 +1418,8 @@
         "latestChangeDate": "2024-01-10"
       },
       "publicArchive": {
-        "query": "text:The Ascent of Arceuus",
-        "totalHits": 2,
+        "query": "varp:2071 OR varbit:7856 OR npc:7208 OR npc:8514 OR npc:8624 OR npc:8625 OR loc:34602 OR text:The Ascent of Arceuus",
+        "totalHits": 5,
         "qualifyingHits": 2,
         "newestQualifyingId": "727",
         "newestQualifyingDate": "2025-09-19",

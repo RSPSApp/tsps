@@ -3596,9 +3596,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   // rsprox 239/04288: 18 as Ivan asks where to start, 20 after Roy, 22 entering the manor, 24 with it cleared, 26 as Ivan departs,
   // 28 with the journal in hand, 30 once read, 32 when the monks are to be cleared out and 34 as that fight begins.
   // 36 with the monks dead, 38 as the search for the writings starts, 40 with the six books placed, 42 with the writings in
-  // hand, 44 once read and 46 on the way to the tomb.
+  // hand, 44 once read and 46 back in the mausoleum before choosing how to reach the tomb.
   function derivedSlepeNativeStage(story) {
-    if (story.tombRouteStarted) return 46;
+    if (story.returnedToMausoleum || story.tombRouteStarted) return 46;
     if (story.writingsRead) return 44;
     if (story.writingsGiven) return 42;
     if (story.booksPlaced) return 40;
@@ -6374,6 +6374,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       event.box = { items: [ItemIdentifiers.IVANDIS_WRITINGS] };
       player.setAttribute(SLEPE_STORY_ATTRIBUTE,
         { ...player.getAttribute(SLEPE_STORY_ATTRIBUTE), writingsGiven: true });
+      return;
+    }
+    if (event.kind === "message" && event.stepId === "iMhd0L" && stage(player) === STAGE.SLEPE) {
+      const story = slepeStory(player);
+      if (story.writingsRead && !story.returnedToMausoleum) {
+        player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, returnedToMausoleum: true });
+        syncSlepeNativeStage(player);
+      }
       return;
     }
     if (event.stepId === "y37Yph" && stage(player) === STAGE.SLEPE &&

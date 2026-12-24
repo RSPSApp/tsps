@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-24, branch fix/quests-ogre-boat-still: the ogre boats (6260, 6261) stand still at their docks (rsprox 243/970140 ticks 1208-1234 and 1406-1453), so the Karamja one can be boarded from the beach. Verified by server/tests/ogre-boat-still.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-spawns.json",
+    "server/tests/ogre-boat-still.test.cjs"
+  ]
+}

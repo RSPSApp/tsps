@@ -1201,12 +1201,14 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     // Basement access is a quest reward, so the completed quest keeps it.
-    if (stage < STAGE_REPORTED) return;
+    if (stage < STAGE_DISGUISE) return;
     event.handled = true;
     if (!wearingFullMournerGear(player)) {
       player.sendMessage("You need to be wearing the full mourner disguise to enter the headquarters.");
       return;
     }
+    // The mended disguise is enough: showing it to Arianwyn first is optional (Wiki, Quest Helper).
+    advance(player, STAGE_REPORTED);
     player.moveTo(new Location(HQ_BASEMENT.x, HQ_BASEMENT.y, HQ_BASEMENT.z));
   }
 

@@ -116,7 +116,7 @@ function titanDied(event) {
   if (npc === session.branda) session.brandaDown = true;
   else session.eldricDown = true;
   if (!session.brandaDown || !session.eldricDown) {
-    // The partner fights on alone from its static tile (captured: it teleports at once).
+    // The partner fights on alone from its static tile (captured: it teleports on its next turn).
     const survivor = npc === session.branda ? session.eldric : session.branda;
     if (survivor) require("./Specials.RoyalTitans").teleportTitans(survivor);
     return;

@@ -2195,7 +2195,14 @@
     "Hi, Merlin. I was wondering, can I change my respawn point back to Camelot?": 555,
     "Yes, I'm sure.": 567,
     "Hi, Merlin. I was wondering, can I change my respawn point back to Lumbridge?": 555,
-    "Sure!": 567
+    "Sure!": 567,
+    "Hi, Rat!": 567,
+    "So, do you have any more jobs for me to do?": 554,
+    "Any time, Rat!": 567,
+    "Right, well, I better see what's down there, then.": 567,
+    "Aren't you going to go inside?": 554,
+    "Okay, then. I'm going in to have a look!": 588,
+    "Have you any extra stock of battlestaffs I can buy?": 554
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -4121,7 +4128,10 @@
     "Take it to a wizard named Surok Magis who resides in the Varrock Palace Library. I'll see about some sort of reward for your work when I get myself sorted out here.": 591,
     "Ah, [player name]! You've returned!": 567,
     "A letter for me? Let me see.": 554,
-    "Well, [player name], how did it go?": 554
+    "Well, [player name], how did it go?": 554,
+    "Ah! [player name]! You did a fine service for us. You might make a good member of the VPSG one day, with a little training and a bit more muscle!": 569,
+    "At the moment, no. Things seem pretty quiet. However, I have heard a rumour about something strange going on in...hmm, no, I think we can handle this one for now.": 591,
+    "But, who knows? We may need your assistance again soon. Thank you, [player name].": 568
   },
   "Surok Magis": {
     "Hah! Come for my Aphro-Dizzy-Yak spell! Want someone to fall madly in love with you, eh? Not surprised with a face like that, to be honest!": 616,
@@ -4156,9 +4166,12 @@
     "I am a Dagon'hai! I run from nothing. My spell has been completed and it is time for you to meet your end, [player name]! The king is now under my control!": 616
   },
   "Anna Jones": {
-    "You did it! Oh, well done! How exciting!": 567
+    "You did it! Oh, well done! How exciting!": 567,
+    "You opened the tunnel; well done!": 567,
+    "I'd better not. My orders were to open up the entrance and wait for Surok to arrive. When he gets here, we'll go in together. He promised me a lot of gold for this job!": 613
   },
   "Zaff": {
+    "For you, my friend, maybe. Take a look in the barrel in the corner.": 593,
     "Would you like to buy or sell some staffs? Or is there something else you need?": 568,
     "Listen carefully. For the spell to succeed, the king must be made very weak. If his mind is controlled, you will need to fight him until he is all but dead.": 569,
     "Then and ONLY then, use your ring to summon me. I will teleport to you and cast the spell that will cure the king.": 569,

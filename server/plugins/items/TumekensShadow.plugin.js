@@ -3,12 +3,12 @@
 /**
  * Tumeken's shadow (https://oldschool.runescape.wiki/w/Tumeken%27s_shadow).
  *
- * A powered staff with a built-in spell that can't cast others: max hit floor(Magic / 3) + 1,
+ * A powered staff with a built-in spell: max hit floor(Magic / 3) + 1,
  * an attack every 5 ticks from 8 tiles (10 on Longrange), one charge a cast. Its styles are the
  * powered staff's (cache weapon category 24). Its passive triples the magic attack and magic
- * damage bonuses of the worn gear (damage capped at 100%), quadruples them inside the Tombs of
- * Amascut, and it can't be used against other players. Casting gives the usual damage-based
- * Magic experience.
+ * damage bonuses of the worn gear (damage capped at 100%) and quadruples them inside the Tombs of
+ * Amascut. It works on other players only where powered staves do (PoweredStaff.js), and on them the
+ * passive multiplies nothing. Casting gives the usual damage-based Magic experience.
  *
  * Charged with two soul runes and five chaos runes a charge, up to 20,000; aether runes can stand
  * in for soul runes. Uncharging returns every rune paid but the aether runes (Wiki).
@@ -124,12 +124,26 @@ function defineShadow() {
   });
 }
 
-/** The passive: worn magic attack and damage x3 (x4 in the tombs), damage capped at 100%. */
-function shadowBonuses({ player, bonuses }) {
-  if (!wieldsShadow(player, true)) return;
+/**
+ * Wiki (Tumeken's shadow, revision 15411592): where the staff can be used against players, "the multiplier does not
+ * apply for balancing reasons".
+ */
+const passiveWorksOn = (target) => target?.isPlayer?.() !== true;
+
+/**
+ * The passive: worn magic attack and damage x3 (x4 in the tombs), damage capped at 100%. It stays in the worn totals,
+ * which have no target, and is left out of a hit on a player.
+ */
+function shadowBonuses({ player, bonuses, target }) {
+  if (!passiveWorksOn(target) || !wieldsShadow(player, true)) return;
   const multiplier = inTombs(player) ? 4 : 3;
   bonuses[MAGIC_ATTACK] *= multiplier;
   bonuses[MAGIC_DAMAGE] = Math.min(MAX_MAGIC_DAMAGE, bonuses[MAGIC_DAMAGE] * multiplier);
+}
+
+/** Whether a hit on `target` counts other bonuses than the worn totals. */
+function shadowBonusesDiffer(player, target) {
+  return !passiveWorksOn(target) && wieldsShadow(player, true);
 }
 
 // ------------------------------------------------------------------ charges
@@ -254,14 +268,14 @@ function unchargeShadow({ player, item }) {
 
 module.exports = {
   name: "TumekensShadow",
-  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames.",
+  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames, without that boost.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
     staff = defineShadow();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", staff.fillCharges);
-    pluginApi.registerBonusProvider({ apply: shadowBonuses });
+    pluginApi.registerBonusProvider({ apply: shadowBonuses, differsAgainst: shadowBonusesDiffer });
     for (const rune of ["Soul rune", "Aether rune", "Chaos rune"]) {
       pluginApi.onItemOnItem(rune, "Tumeken's shadow", chargeShadow);
       pluginApi.onItemOnItem(rune, "Tumeken's shadow (uncharged)", chargeShadow);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: Surok says \"Now I am ready to use the spell to create all the gold...\" after \"Go on, then!\" too, not only after \"Is it a BIG secret?\" (rsprox.com 3250b988 tick 15872, 38f9b57f tick 745). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

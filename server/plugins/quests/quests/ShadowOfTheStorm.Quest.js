@@ -22,10 +22,12 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerShadowOfTheStormQuest(api) {
   const {
+    ActionDialogue,
     Animation,
     CombatMethod,
     CombatType,
     CountdownTask,
+    DialogueChainBuilder,
     Flag,
     Graphic,
     GraphicHeight,
@@ -457,6 +459,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const wizardNpcs = new WeakMap();
   /** player -> their Agrith-Naar. */
   const demonNpcs = new WeakMap();
+  /** player -> the talk that holds the escort's message box. */
+  const escortBoxes = new WeakMap();
   /** player -> incantation words picked this run. */
   const ritualPicks = new WeakMap();
   const ritualViewDistances = new WeakMap();
@@ -796,7 +800,13 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   function startEscort(player) {
     if (quest.getStage(player) !== STAGE_INFILTRATE) return;
     setStage(player, STAGE_IN_GROUP);
-    StatementDialogue.send(player, "Evil Dave escorts you into the demonic throne room.", false);
+    // A talk of its own, held until Dave's "Master!" (rev 243, db1de8c7 at 13132-13169): the talk at the portal ends on
+    // this tick, and closes a box that no talk holds.
+    const box = new ActionDialogue(0, {
+      execute: () => StatementDialogue.send(player, "Evil Dave escorts you into the demonic throne room.", false),
+    }, true);
+    escortBoxes.set(player, box);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
     Scenes.fade(player, true, 15);
     Scenes.later(player, 1, () => {
       Scenes.place(player, ESCORT_ENTRY);
@@ -1028,6 +1038,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   /** A scene that ended without a successor leaves no owner-only cast or demon behind. */
   function handleSceneEnd(player, scene) {
     if (!scene?.name?.startsWith("shadow-")) return;
+    // Without a continue line, the escort's box would stay up for one taken out of the room.
+    const box = escortBoxes.get(player);
+    escortBoxes.delete(player);
+    if (box && player.getDialogueManager().getCurrent() === box) player.getPacketSender().sendInterfaceRemoval();
     Scenes.later(player, 1, () => {
       if (player.isRegistered?.() === false) return;
       if (Scenes.get(player)) return;

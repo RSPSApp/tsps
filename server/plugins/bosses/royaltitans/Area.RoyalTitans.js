@@ -16,6 +16,8 @@
 const Shared = require("./Shared.RoyalTitans");
 const Hud = require("./Hud.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
+/** Looked up when used: Specials looks this module up too. */
+const Specials = () => require("./Specials.RoyalTitans");
 const { died } = require("../../world/Landing");
 
 const SCOREBOARD_INTERFACE = 909;
@@ -177,23 +179,30 @@ function spawnTitan(session, id, tile, faceTile, anim) {
   npc.performAnimation(new core.Animation(anim));
   npc.setPositionToFace(arenaLocation(area, faceTile));
   npc.setAttribute(Shared.ENCOUNTER_ATTRIBUTE, session);
-  npc.setAttribute(Shared.ARMED_AT_ATTRIBUTE, core.World.getProcessCycle() + Shared.ARM_TICKS);
   npc.setAttribute(Shared.ATTACKS_ATTRIBUTE, 0);
-  area.add(npc);
-  core.World.getAddNPCQueue().push(npc);
+  // One tick for the world to take it in; Specials.openTitan counts from there.
+  Specials().openTitan(npc, core.World.getProcessCycle() + 1);
   return npc;
 }
 
-/** Both titans spawn together on their captured tiles and facings. */
+/** Puts a spawned titan in the arena. */
+function enterTitan(session, npc) {
+  if (npc.isRegistered() || core.World.getAddNPCQueue().includes(npc)) return;
+  session.area.add(npc);
+  core.World.getAddNPCQueue().push(npc);
+}
+
+/** Branda appears, then Eldric 2 ticks later (Specials.openFight), on their captured tiles and facings. */
 function spawnEncounter(session) {
   if (session.area.isDestroyed()) return;
-  require("./Specials.RoyalTitans").clearStaticLocs(session);
+  Specials().clearStaticLocs(session);
   session.branda = spawnTitan(session, Shared.BRANDA_ID, Shared.BRANDA_SPAWN, Shared.BRANDA_FACE, Shared.BRANDA_ANIMATIONS.spawn);
   session.eldric = spawnTitan(session, Shared.ELDRIC_ID, Shared.ELDRIC_SPAWN, Shared.ELDRIC_FACE, Shared.ELDRIC_ANIMATIONS.spawn);
   Object.assign(session, {
     spawnedAt: core.World.getProcessCycle(), over: false, teleported: false, claimedBy: null, claims: null,
-    brandaDown: false, eldricDown: false, respawnAt: 0, corpses: [],
+    brandaDown: false, eldricDown: false, respawnAt: 0, corpses: [], eldricAt: null, blastUntil: 0,
   });
+  enterTitan(session, session.branda);
   for (const player of session.players) {
     CombatAchievements.spawned(player, session);
     Hud.showFor(player, session);
@@ -367,11 +376,13 @@ function startFight(player) {
   confirmEntry(player, () => crawlInto(createSession(player), player));
 }
 
-/** Join is open while both titans are fresh: above 450 HP and not yet teleported. */
+/** Join is open while both titans are fresh: above 450 HP, before the 35% teleports. */
 function joinable(session) {
   if (!session.branda && !session.eldric) return true;
+  if (session.teleported === true || session.over === true) return false;
+  // Eldric may still be on his way in.
   return [session.branda, session.eldric].every((npc) =>
-    alive(npc) && npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true
+    (alive(npc) || (npc === session.eldric && Specials().entering(session)))
     && npc.getHitpoints() >= Shared.JOIN_MIN_HITPOINTS);
 }
 
@@ -509,6 +520,6 @@ function attach(pluginApi) {
 }
 
 module.exports = {
-  attach, sessions, world, sessionOfPlayer, spawnEncounter,
-  _test: { joinable, sessions, keepGiantsoul },
+  attach, sessions, world, sessionOfPlayer, spawnEncounter, enterTitan,
+  _test: { joinable, sessions, keepGiantsoul, createSession, placeInArena },
 };

@@ -245,6 +245,7 @@ module.exports = function registerSongOfTheElves(api) {
     "npc:west:priest": 9079, "npc:east:estate agent": 9080,
     "npc:east:eastern baker": 9081,
   };
+  const RESISTANCE_NEEDED = 80;
   const FIRE_SUPPORT = { "y9pqh3": 8, "Nn3EkA": 8, "AWdFbp": 8 };
   const STAGE = { NOT_STARTED: 0, STARTED: 10, COMPLETE: 200 };
   const IORWERTH_CAMP_TELEPORT_IDS = new Set([
@@ -967,7 +968,7 @@ module.exports = function registerSongOfTheElves(api) {
       player.getPacketSender().sendVarbit(9016, 26);
     }
     if (FIRE_SUPPORT[event.stepId] && currentChapter(player) === 4 && wearingMourner(player)) {
-      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`);
+      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`, event);
     }
     if (event.kind === "message") {
       const itemByMessage = {
@@ -2043,15 +2044,27 @@ module.exports = function registerSongOfTheElves(api) {
     return Number(player.getAttribute(RESISTANCE_MEMBERS)) || 0;
   }
 
-  function addResistanceSupport(player, amount, key) {
+  function addResistanceSupport(player, amount, key, dialogue) {
     const completed = new Set(String(player.getAttribute(INCITEMENTS) ?? "").split(",").filter(Boolean));
     if (completed.has(key)) return;
     completed.add(key);
     player.setAttribute(INCITEMENTS, [...completed].join(","));
-    player.setAttribute(RESISTANCE_MEMBERS, Math.min(80, resistanceSupport(player) + amount));
+    const before = resistanceSupport(player);
+    const members = Math.min(RESISTANCE_NEEDED, before + amount);
+    player.setAttribute(RESISTANCE_MEMBERS, members);
     syncResistanceProgress(player);
-    if (resistanceSupport(player) >= 80 && currentChapter(player) === 4) {
-      player.sendMessage("The resistance has recruited 80 people. Report back to Elena.");
+    if (before >= RESISTANCE_NEEDED || currentChapter(player) !== 4) return;
+    // rsprox 236/911323 ticks 2500 and 2517: the count with each recruit, and sote on to 42 with the last.
+    if (members >= RESISTANCE_NEEDED) player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+    const missing = RESISTANCE_NEEDED - members;
+    player.sendMessage(`<col=dc143c>${amount} new people have been recruited into the Ardougne Resistance.<br><col=dc143c>The Ardougne Resistance now has ${
+      missing > 0 ? `${members} members. ${missing} more members are needed.` : `the required ${RESISTANCE_NEEDED} members.`}`);
+    if (missing === 0) {
+      const variant = "causing-an-insurrection-once-enough-people-have-been-recruited";
+      if (!dialogue) return startTranscript(api, player, 0, PAGE, variant);
+      const reminder = loadTranscripts(api)[PAGE].variants[variant];
+      // Keep the fire message and the following conversation without triggering its reward again.
+      dialogue.steps = dialogue.kind === "message" ? [{ type: "message", text: dialogue.text }, ...reminder] : reminder;
     }
   }
 
@@ -2093,7 +2106,7 @@ module.exports = function registerSongOfTheElves(api) {
     const amount = CITIZEN_SUPPORT[name];
     if (!amount) return;
     const citizen = ["Aemad", "Kortan"].includes(name) ? "general-store" : name.toLowerCase();
-    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`);
+    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`, event);
   }
 
   function disguiseCondition(event) {
@@ -3965,7 +3978,7 @@ module.exports = function registerSongOfTheElves(api) {
       return progress === 22 && player?.getInventory?.()?.getAmount?.(ItemIdentifiers.CLEAR_LIQUID) > 0 ? 24 : progress;
     }
     if (value === 40) return player?.getAttribute(RESISTANCE_BRIEFING) === true ? 32 : 28;
-    if (value === 50) return 40;
+    if (value === 50) return player && resistanceSupport(player) >= RESISTANCE_NEEDED ? 42 : 40;
     if (value === 60) return Number(player?.getAttribute(WEST_BATTLE_KILLS)) >= 10 ? 45 : 44;
     if (value === 70) return player?.getAttribute(BATTLE_AREA)?.battle === "east" ? 48 : 46;
     if (value === 80) return [50,52,54][Number(player?.getAttribute(KING_SCENE_PROGRESS)) || 0];

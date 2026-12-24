@@ -2724,7 +2724,7 @@
       }
     },
     "Quests/What Lies Below": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/What_Lies_Below",
         "revid": 15433913,
@@ -2732,12 +2732,12 @@
         "latestChangeDate": "2022-11-09"
       },
       "publicArchive": {
-        "query": "text:What Lies Below",
-        "totalHits": 3,
-        "qualifyingHits": 2,
-        "newestQualifyingId": "1695",
-        "newestQualifyingDate": "2024-10-30",
-        "newestQualifyingRevision": 226,
+        "query": "varp:992 OR varbit:9654 OR text:What Lies Below",
+        "totalHits": 8,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3226",
+        "newestQualifyingDate": "2025-09-04",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },

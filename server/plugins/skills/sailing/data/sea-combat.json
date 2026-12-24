@@ -1,6 +1,6 @@
 {
   "_sources": {
-    "cannonballs": "OSRS Wiki, each cannonball's page: Ranged accuracy and strength (the cache's sailing_combat_facility_ammunition table, 165, keeps only the ids); projectiles are the cache's sailing_cannonball_travel_* spotanims",
+    "cannonballs": "OSRS Wiki, each cannonball's page: Ranged accuracy and strength (the cache's sailing_combat_facility_ammunition table, 165, keeps only the ids); projectiles are the cache's sailing_cannonball_travel_* spotanims. A chainshot or incendiary cannonball deals the damage of the plain one it is made `of` (Wiki), whose accuracy, strength and tier it takes; its type and `effect` are table 165's (ammunition_type 0 and 1) and its projectile vfx_sailing_cannon01_small01_<effect>01_<metal>_proj01. The dragon ones can't be obtained; the Wiki presumes the same of them",
     "creatures": "Cache npc ids (sailing_<name> and sailing_<name>_dead, whose op1 is Harvest). Attack sounds from rsprox recordings (the osprey and tern from the user's captures, rays, frigatebird, mogre and dolphin from rsprox.net); sharks attack silently there. Death sounds, animations and aggression are the NPC definitions' (data/definitions). impactHeight: the cannon impact's height on the creature (rsprox: osprey 210, tern 264, bull shark 20), the rest by kind. reach: how close a creature comes to the hull to attack (ours: birds swoop from about four tiles, as the osprey in the capture, the veiled kraken, in no recording, from six, the rest beside the hull). shot: a kraken's magic attack, fired from further off (Creatures.SeaCombat.js): its cast graphic and area sound (the projectile is its definition's, npc-combat-defs.json), from rsprox recordings (948 and 944, and a contributor's own); the veiled kraken attacks with Crush (Wiki), so it has none. bountyXp: Wiki, Bounty tasks (one value per creature; the cache leaves port_task xp_reward empty)."
   },
   "cannonballs": [
@@ -11,7 +11,21 @@
     { "type": 5, "item": 21728, "name": "granite cannonball", "accuracy": 30, "strength": 125, "projectile": 3490 },
     { "type": 6, "item": 31912, "name": "adamant cannonball", "accuracy": 50, "strength": 157, "projectile": 3492 },
     { "type": 7, "item": 31914, "name": "rune cannonball", "accuracy": 64, "strength": 201, "projectile": 3493 },
-    { "type": 8, "item": 31916, "name": "dragon cannonball", "accuracy": 80, "strength": 270, "projectile": 3494 }
+    { "type": 8, "item": 31916, "name": "dragon cannonball", "accuracy": 80, "strength": 270, "projectile": 3494 },
+    { "type": 9, "item": 31932, "name": "bronze incendiary cannonball", "of": 1, "effect": "incendiary", "projectile": 3768 },
+    { "type": 10, "item": 31934, "name": "iron incendiary cannonball", "of": 2, "effect": "incendiary", "projectile": 3769 },
+    { "type": 11, "item": 31936, "name": "steel incendiary cannonball", "of": 3, "effect": "incendiary", "projectile": 3770 },
+    { "type": 12, "item": 31938, "name": "mithril incendiary cannonball", "of": 4, "effect": "incendiary", "projectile": 3771 },
+    { "type": 13, "item": 31940, "name": "adamant incendiary cannonball", "of": 6, "effect": "incendiary", "projectile": 3772 },
+    { "type": 14, "item": 31942, "name": "rune incendiary cannonball", "of": 7, "effect": "incendiary", "projectile": 3773 },
+    { "type": 15, "item": 31944, "name": "dragon incendiary cannonball", "of": 8, "effect": "incendiary", "projectile": 3774 },
+    { "type": 16, "item": 31918, "name": "bronze chainshot cannonball", "of": 1, "effect": "chainshot", "projectile": 3775 },
+    { "type": 17, "item": 31920, "name": "iron chainshot cannonball", "of": 2, "effect": "chainshot", "projectile": 3776 },
+    { "type": 18, "item": 31922, "name": "steel chainshot cannonball", "of": 3, "effect": "chainshot", "projectile": 3777 },
+    { "type": 19, "item": 31924, "name": "mithril chainshot cannonball", "of": 4, "effect": "chainshot", "projectile": 3778 },
+    { "type": 20, "item": 31926, "name": "adamant chainshot cannonball", "of": 6, "effect": "chainshot", "projectile": 3779 },
+    { "type": 21, "item": 31928, "name": "rune chainshot cannonball", "of": 7, "effect": "chainshot", "projectile": 3780 },
+    { "type": 22, "item": 31930, "name": "dragon chainshot cannonball", "of": 8, "effect": "chainshot", "projectile": 3781 }
   ],
   "creatures": [
     { "npc": 15175, "dead": 15176, "name": "Drink troll queen", "reach": 6, "impactHeight": 20 },

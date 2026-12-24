@@ -347,7 +347,8 @@ const FISH = Object.freeze({
   PARK_JADE: new Fish({ id: ItemIds.JADE, ...parkFind("a jade") }),
   PARK_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
-  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
+  // Its line is the Wiki's (Transcript:Loop half of key (moon key)). keychests/LoopHalf finds the rest of Varlamore's.
+  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a key half"), message: () => "You find a key half!", xp: 0 }),
 
   // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
   // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
@@ -1156,7 +1157,14 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) break;
+    if (!hasRoom(player, fish)) {
+      // Wiki (Loop half of key (moon key)): with a full inventory it falls at the player's feet.
+      if (fish === FISH.PARK_LOOP_HALF) {
+        player.getInventory().forceAdd(player, new Item(fish.id, 1));
+        spam(player, fish.message(1));
+      }
+      break;
+    }
     const amount = fish.amount(player);
     const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;

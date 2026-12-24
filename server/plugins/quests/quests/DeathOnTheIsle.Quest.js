@@ -153,6 +153,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   // ==========================================================================
 
   const STAGE_VARBIT = 11210; // doti
+  // holding_inventory_location: 5 while the Head Butler holds the player's things (1106 t6102-7067, 1695 t6039-7019).
+  const VARBIT_HOLDING_INVENTORY = 14283;
+  const HELD_BY_BUTLER = 5;
   const VARBIT_FINAL_FIGHT = 11258; // doti_final_fight, varp 4402 bits 25-27
   const VARBIT_MET_XOCOTLA = 11211;
   const VARBIT_MET_COZYAC = 11212;
@@ -556,6 +559,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function ownGear(player) { return !!player.getAttribute(GEAR_ATTRIBUTE); }
+  function sendHeld(player) { player.getPacketSender().sendVarbit(VARBIT_HOLDING_INVENTORY, ownGear(player) ? HELD_BY_BUTLER : 0); }
 
   /** Save both containers, including slots and item metadata, before swapping the held gear. */
   function swapGear(player, outgoing, incoming, defaults) {
@@ -568,6 +572,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     equipment.setItems(saved.equipment.map(([id, amount, meta]) => new Item(id, amount, meta)));
     player.setAttribute(incoming, null);
     inventory.refreshItems(); equipment.refreshItems();
+    sendHeld(player);
     return true;
   }
 
@@ -625,6 +630,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     for (const [name, varbit] of Object.entries(FLAG_BITS)) {
       if (varbit) sender.sendVarbit(varbit, hasFlag(player, name) ? 1 : 0);
     }
+    sendHeld(player);
     sender.sendVarbit(VARBIT_MASK_ASSIGNMENT, maskAssignment(player));
     sender.sendVarbit(VARBIT_FINAL_FIGHT, Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0);
     if (quest.isComplete(player)) {

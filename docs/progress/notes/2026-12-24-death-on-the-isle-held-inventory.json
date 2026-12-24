@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-24, branch fix/death-on-the-isle-held-inventory: The Head Butler's hold on the player's things now shows to the client: holding_inventory_location (varbit 14283) is 5 from entering Villa Lucens until they are handed back, and after a login, as recorded in RSProx 1106 and 1695. Verified by server/tests/p2p-varlamore-group-2-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js",
+    "server/tests/p2p-varlamore-group-2-parity.test.cjs"
+  ]
+}

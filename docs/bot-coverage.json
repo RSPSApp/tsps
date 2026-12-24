@@ -55,14 +55,38 @@
       "covers": [
         "Bosses/Chaos Elemental"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit killed it three times or more and fought on."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8, learner 0 of 8 (too weak a kit). Melee kits."
     },
     {
       "id": "chaos-fanatic",
       "covers": [
         "Bosses/Chaos Fanatic"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit killed it three times or more and fought on."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8, learner 1 of 8 (it runs out of food). Melee kits."
     },
     {
       "id": "corporeal-beast",
@@ -83,7 +107,19 @@
       "covers": [
         "Bosses/Crazy archaeologist"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit killed it, ran low, walked back to Edgeville to restock."
+      },
+      "notes": "Expert 10 of 10, average 6 of 8, learner 0 of 8: the split books land two ticks after they are thrown and it reacts in two to five. Melee kits."
     },
     {
       "id": "dagannoth-kings",
@@ -167,7 +203,19 @@
       "covers": [
         "Bosses/King Black Dragon"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit killed it three times or more and fought on."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8, learner 6 of 8. The shared lair only: the script does not pay for the private one. Melee kits with an anti-dragon shield."
     },
     {
       "id": "kraken",
@@ -237,7 +285,19 @@
       "covers": [
         "Bosses/Scorpia"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit killed it, ran low, walked back to Edgeville to restock."
+      },
+      "notes": "Expert 10 of 10, average 6 of 8, learner 0 of 8 (too weak a kit). It carries food for one or two kills a trip. Melee kits."
     },
     {
       "id": "scurrius",
@@ -250,13 +310,14 @@
         "server/plugins/bots/plans/default/default-boss_fighter.json"
       ],
       "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
         "server/tests/boss-fighter-script.test.cjs"
       ],
       "live": {
         "date": "2026-12-24",
         "result": "On a local server, plan bots on the expert, average and learner kits fought in the private and public lairs. The expert got its kill, left by the sewage water and went back in; a bot killed in the lair was restored by its plan and returned."
       },
-      "notes": "Melee kits only."
+      "notes": "Won of seeded fights: expert 10 of 10, average 8 of 8, learner 5 of 8. Kills a trip: about 14 to 22, 6 to 8 and 1 to 2. Melee kits only."
     },
     {
       "id": "shellbane-gryphon",

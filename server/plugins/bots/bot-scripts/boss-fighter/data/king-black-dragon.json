@@ -1,0 +1,23 @@
+{
+  "id": "king-black-dragon",
+  "name": "the King Black Dragon",
+  "npc": "King Black Dragon",
+  "size": 5,
+  "minions": [],
+  "restingStyle": "melee",
+  "safeHitpoints": 45,
+  "dragonfire": true,
+  "lair": { "minX": 2240, "maxX": 2303, "minY": 4672, "maxY": 4735, "z": 0 },
+  "floor": { "minX": 2240, "maxX": 2303, "minY": 4672, "maxY": 4735 },
+  "centre": { "x": 2271, "y": 4689 },
+  "projectiles": {},
+  "fallingGraphics": {},
+  "entrance": {
+    "tile": { "x": 3067, "y": 10254, "z": 0 },
+    "object": "Lever",
+    "options": { "public": "Pull" }
+  },
+  "exit": { "object": "Lever", "option": "Pull" },
+  "bank": { "x": 3094, "y": 3492, "z": 0 },
+  "alwaysLoot": ["Dragon bones", "Black dragonhide", "Kbd heads"]
+}

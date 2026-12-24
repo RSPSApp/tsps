@@ -9,40 +9,76 @@ const Fight = require("./boss-fighter/Fight.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const { LEVEL_IDS, skillOf } = require("./boss-fighter/Skill.BotScripts");
 
-const BOSSES = Object.freeze({ scurrius: require("./boss-fighter/data/scurrius.json") });
+const BOSSES = Object.freeze(Object.fromEntries([
+  require("./boss-fighter/data/scurrius.json"),
+  require("./boss-fighter/data/chaos-fanatic.json"),
+  require("./boss-fighter/data/crazy-archaeologist.json"),
+  require("./boss-fighter/data/chaos-elemental.json"),
+  require("./boss-fighter/data/king-black-dragon.json"),
+  require("./boss-fighter/data/scorpia.json"),
+].map((boss) => [boss.id, boss])));
 
 const ENTER_TRIES = 8;
+/** A bank and a boss can be the whole Wilderness apart. */
+const TRAVEL_TICKS = 2000;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
 
 const near = (at, tile, tiles) => at.z === tile.z && Math.max(Math.abs(at.x - tile.x), Math.abs(at.y - tile.y)) <= tiles;
 const wornNames = (sdk) => sdk.client.read.getEquipment().map((item) => item.name);
 
-function noteDeath(ctx) {
-  ctx.state.deaths += 1;
-  ctx.state.diedAt = ctx.sdk.client.read.tick();
-  ctx.log(`Died (${ctx.state.deaths})`);
+function noteDeath({ sdk, state, log }) {
+  if (state.diedAt !== null) return;
+  state.deaths += 1;
+  state.diedAt = sdk.client.read.tick();
+  log(`Died (${state.deaths})`);
 }
 
-async function walkTo(sdk, tile, tolerance, what) {
-  const walked = await sdk.client.actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z });
-  if (!walked.success) throw new Error(`Could not reach ${what}: ${walked.message}`);
+/** What a player keeps an eye on wherever it is: dying, poison and hitpoints. The fight has its own (Fight.turn). */
+function lookAfter(ctx) {
+  const { sdk, params } = ctx;
+  const me = sdk.client.read.getPlayer();
+  if (me.hitpoints <= 0) noteDeath(ctx);
+  else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
 }
 
-/** Goes in by the lair's entrance, answering its question. */
-async function enter({ sdk, params, state, log }, boss) {
+/** Walks there, looking after itself on the way. A death ends the walk: the task after it is "after a death". */
+async function walkTo(ctx, tile, tolerance, what) {
+  const { actions } = ctx.sdk.client;
+  let walked = null;
+  const walk = actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z, timeoutTicks: TRAVEL_TICKS }).then(
+    (result) => { walked = result; },
+    (error) => { walked = { success: false, message: error.message }; },
+  );
+  while (!walked) {
+    lookAfter(ctx);
+    await actions.waitForTicks(1);
+  }
+  await walk;
+  if (!walked.success && ctx.state.diedAt === null) throw new Error(`Could not reach ${what}: ${walked.message}`);
+}
+
+/** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
+async function enter(ctx, boss) {
+  const { sdk, params, state, log } = ctx;
   const { read, write, actions } = sdk.client;
   const { entrance } = boss;
-  const option = entrance.options[params.lair];
+  if (!entrance.object) {
+    await walkTo(ctx, entrance.inside, 1, boss.name);
+    return undefined;
+  }
+  const option = entrance.options[Fight.lairOf(boss, params)];
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     const way = read.findNearbyLoc(entrance.object, { option });
-    if (!way) throw new Error(`No ${entrance.object} to go in by here`);
-    write.interactLoc(way.x, way.y, way.id, option);
+    // A lever someone just pulled has no options until it is up again.
+    if (way) write.interactLoc(way.x, way.y, way.id, option);
     for (let waited = 0; waited < 10; waited++) {
       await actions.waitForTicks(1);
+      lookAfter(ctx);
+      if (state.diedAt !== null) return undefined;
       if (Fight.inLair(sdk, boss)) {
         state.visit = Fight.newVisit();
-        return;
+        return undefined;
       }
       if (read.getDialog()?.options?.includes(entrance.confirm)) write.clickDialog(read.getDialog().options.indexOf(entrance.confirm));
     }
@@ -60,7 +96,7 @@ const bossFighter = {
   members: true,
   params: {
     boss: { type: "choice", label: "Boss", choices: Object.keys(BOSSES), default: "scurrius" },
-    lair: { type: "choice", label: "Lair", choices: ["private", "public"], default: "private" },
+    lair: { type: "choice", label: "Lair (private only where the boss has one)", choices: ["private", "public"], default: "private" },
     skill: { type: "choice", label: "Skill", choices: [...LEVEL_IDS], default: "average" },
     reactionTicks: { type: "number", label: "Slowest reaction in ticks; empty for the skill's", min: 0, max: 10 },
     mistakePercent: { type: "number", label: "Chance (percent) it misses a cue; empty for the skill's", min: 0, max: 100 },
@@ -98,6 +134,7 @@ const bossFighter = {
       when: (ctx) => Fight.inLair(ctx.sdk, bossOf(ctx)),
       async run(ctx) {
         ctx.state.visit ??= Fight.newVisit();
+        if (ctx.sdk.client.read.getPlayer().hitpoints <= 0) noteDeath(ctx);
         Fight.turn(ctx, bossOf(ctx), skillOf(ctx.params));
         await ctx.sdk.client.actions.waitForTicks(1);
       },
@@ -109,9 +146,11 @@ const bossFighter = {
         const { leaving } = ctx.state.visit;
         ctx.state.visit = null;
         Fight.rest(ctx);
-        if (!leaving) noteDeath(ctx);
-        else if (leaving === "kills done" || !ctx.params.restock) return "stop";
-        else ctx.state.needsRestock = true;
+        // A lair with a way out is only left by it or by dying; in the open the player can also stray.
+        if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
+        if (!leaving || ctx.state.diedAt !== null) return undefined;
+        if (leaving === "kills done" || !ctx.params.restock) return "stop";
+        ctx.state.needsRestock = true;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },
@@ -140,7 +179,8 @@ const bossFighter = {
       when: ({ state }) => state.needsRestock,
       async run(ctx) {
         const { sdk, state, log } = ctx;
-        await walkTo(sdk, bossOf(ctx).bank, 4, "the bank");
+        await walkTo(ctx, bossOf(ctx).bank, 4, "the bank");
+        if (state.diedAt !== null) return undefined;
         const short = await Supplies.restock(sdk, state.packed);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
         if (Supplies.foodCount(sdk) < ctx.params.minFood) {
@@ -154,7 +194,7 @@ const bossFighter = {
     {
       name: "travel",
       when: (ctx) => !near(ctx.sdk.client.read.getPlayer(), bossOf(ctx).entrance.tile, 4),
-      run: (ctx) => walkTo(ctx.sdk, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
+      run: (ctx) => walkTo(ctx, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
     },
     { name: "go in", run: (ctx) => enter(ctx, bossOf(ctx)) },
   ],

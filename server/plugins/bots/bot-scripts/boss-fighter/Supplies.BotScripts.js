@@ -4,6 +4,8 @@
 // them, and the bank run that puts back what it set out with. The trip's list is what the player carried when
 // the script started; the script never gives itself anything.
 
+const Gear = require("../pvp-fighter/Gear.BotScripts");
+
 const FULL_DOSE = "(4)";
 const BOOSTS = Object.freeze({
   melee: { skill: "strength", potions: ["Super combat potion", "Super strength", "Combat potion", "Strength potion"] },
@@ -13,6 +15,12 @@ const BOOSTS = Object.freeze({
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
 /** Drinks a boost again once the level is this close to the unboosted one. */
 const BOOST_LEFT = 3;
+/** The varp the client colours the health orb by: above 0 while poisoned. */
+const POISON_VARP = 102;
+const CURES = Object.freeze(["Antipoison", "Superantipoison", "Antidote+", "Antidote++", "Sanfew serum"]);
+/** Dragonfire potions and how many ticks a dose lasts (Wiki), the strongest first. */
+const ANTIFIRES = Object.freeze([["Extended super antifire", 600], ["Super antifire", 300], ["Super antifire potion", 300], ["Extended antifire", 1200], ["Antifire potion", 600]]);
+const ANTIFIRE_MARGIN = 10;
 const RESTORE_AT_RATIO = 0.3;
 
 const self = (sdk) => sdk.client.read.self();
@@ -56,6 +64,34 @@ function boost(sdk, style) {
   return drink(sdk, wanted.potions);
 }
 
+/**
+ * Keeps the dragonfire potion it carries working: a dose when the last one it drank is about to run out (the client
+ * has no timer of its own for a player to read, so the script counts, as a player does). True when it clicked.
+ */
+function antifire(sdk, memory, tick) {
+  if (tick < (memory.antifireUntil ?? -Infinity)) return false;
+  for (const [potion, ticks] of ANTIFIRES) {
+    if (!drink(sdk, [potion])) continue;
+    memory.antifireUntil = tick + ticks - ANTIFIRE_MARGIN;
+    return true;
+  }
+  return false;
+}
+
+/** Drinks a cure while the health orb shows poison; true when it clicked. */
+const curePoison = (sdk) => sdk.client.read.getVarp(POISON_VARP) > 0 && drink(sdk, CURES);
+
+/** Puts back on what was knocked out of its hands or off its body; true when it clicked. */
+function wearAgain(sdk, names) {
+  const read = sdk.client.read;
+  const worn = new Set(read.getEquipment().map((item) => item.name));
+  const missing = names.filter((name) => !worn.has(name));
+  if (!missing.length) return false;
+  const item = read.getInventory().find((held) => missing.includes(held.name));
+  if (!item) return false;
+  return Gear.equip(sdk, item.id);
+}
+
 /** Drops an empty vial it is left with; true when it clicked. */
 function dropVial(sdk) {
   const vial = sdk.client.read.getInventory().find((item) => item.name === "Vial");
@@ -96,4 +132,4 @@ async function restock(sdk, list) {
   return short;
 }
 
-module.exports = { foodCount, eat, dropVial, restorePrayer, boost, packed, restock, bankName };
+module.exports = { foodCount, eat, curePoison, antifire, wearAgain, dropVial, restorePrayer, boost, packed, restock, bankName };

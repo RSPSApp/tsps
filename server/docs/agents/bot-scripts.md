@@ -553,18 +553,24 @@ fight, loot, leave when supplies run low, restock at a bank, go back. It packs a
 runs on your own player with your own gear; a new bot's kit and bank come from `plans/default/default-boss_fighter.json`.
 
 - **A boss is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: its name, size and minions, the lair's bounds, the way in
-  and out, the bank, what each projectile means (`style`, `landsAfter` ticks), which tile graphics are about to land
-  (`fallingGraphics`), and the style to protect from between them (`restingStyle`). Take ids and ticks from the boss's captures.
+  and out, the bank, what each projectile means (`style` for one thrown at the player; `area` for one thrown at a tile, how far it
+  bursts; `landsAfter` ticks where that is not its flight time), which tile graphics are about to land (`fallingGraphics`),
+  and the style to protect from between them (`restingStyle`). `healers` are fought first, `dragonfire` keeps an antifire up,
+  and `centre` is where to wait when the boss comes up out of view. A boss in the open has `entrance.inside` in place of an
+  object, and no `exit`. Take ids and ticks from the boss's captures.
   A new boss is a new table first. Add code, as a general rule the table switches on, only for a mechanic the table cannot say.
 - **Skill** (`learner`, `average`, `expert`) is how late it notices a cue, how often it misses one and when it eats
   (`Skill.BotScripts.js`). `reactionTicks` and `mistakePercent` replace the level's own.
 - **Files**: `Cues` (what it saw coming, prayer and dodging, pure functions), `Fight` (one tick), `Supplies` (food, potions, the bank).
 - **After a death** it waits for its worn gear to come back (a new bot's plan restores it) and stops if it does not: it does not
   fetch a grave.
+- **Held in single-way combat** by something else, it kills that first, when the game says it is already under attack.
+- **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
 - **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
 - **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by
   `node scripts/check-bot-coverage.mjs`. A boss counts once its expert kit wins at least 8 of 10 seeded headless fights
-  (`tests/helpers/seeded-fights.cjs`) and it was seen to work on a running server.
+  (`tests/helpers/seeded-fights.cjs`, which loads the NPC definitions and everything the spawn table places around the boss; a
+  plain scenario does neither, and its bosses are far too easy) and it was seen to work on a running server.
 
 ## When to extend the SDK (and which part)
 

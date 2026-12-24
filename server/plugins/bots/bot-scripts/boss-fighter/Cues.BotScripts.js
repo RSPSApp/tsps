@@ -18,6 +18,16 @@ function noticedAt(tick, skill, random) {
 
 const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined || projectile.target.index === myIndex;
 
+/** The ticks a projectile flies: the table's, else as long as the client draws it (30 client cycles a tick). */
+const flightTicks = (projectile, cue) => cue.landsAfter ?? Math.max(1, Math.ceil(projectile.speed / 30));
+
+/** The tiles within `radius` of one, as the memory's keys. */
+function tilesAround({ x, y }, radius) {
+  const tiles = new Set();
+  for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) tiles.add(`${x + dx},${y + dy}`);
+  return tiles;
+}
+
 /** Adds what the client shows now to the memory and forgets what has landed. */
 function remember(memory, boss, { tick, myIndex, projectiles, graphics }, skill, random = Math.random) {
   const firstSight = (key) => {
@@ -25,20 +35,29 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics }, skill,
     memory.seen.set(key, tick);
     return true;
   };
+  // What falls in one tick falls together: the player sees the whole shower or misses it.
+  const showers = new Map();
+  const falls = (seenTick, landsAfter, tiles) => {
+    const key = `${seenTick}+${landsAfter}`;
+    if (!showers.has(key)) showers.set(key, { landsAt: seenTick + landsAfter, noticedAt: noticedAt(tick, skill, random), tiles: new Set() });
+    for (const tile of tiles) showers.get(key).tiles.add(tile);
+  };
   for (const projectile of projectiles) {
     const attack = boss.projectiles[projectile.id];
-    if (!attack || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}`)) continue;
-    memory.attacks.push({ style: attack.style, landsAt: projectile.tick + attack.landsAfter, noticedAt: noticedAt(tick, skill, random) });
+    // Thrown at a tile (`area`: how far it bursts): step out of it. Thrown at a player: protect from it.
+    if (attack && projectile.target?.index === undefined && attack.area !== undefined) {
+      if (firstSight(`p${projectile.id}@${projectile.tick}:${projectile.to.x},${projectile.to.y}`)) {
+        falls(projectile.tick, flightTicks(projectile, attack), tilesAround(projectile.to, attack.area));
+      }
+      continue;
+    }
+    if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}`)) continue;
+    memory.attacks.push({ style: attack.style, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, skill, random) });
   }
-  // Graphics of one tick fall together: the player sees the whole shower or misses it.
-  const showers = new Map();
   for (const graphic of graphics) {
     const fall = boss.fallingGraphics[graphic.id];
     if (!fall || !firstSight(`g${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) continue;
-    if (!showers.has(graphic.tick)) {
-      showers.set(graphic.tick, { landsAt: graphic.tick + fall.landsAfter, noticedAt: noticedAt(tick, skill, random), tiles: new Set() });
-    }
-    showers.get(graphic.tick).tiles.add(`${graphic.x},${graphic.y}`);
+    falls(graphic.tick, fall.landsAfter, tilesAround(graphic, fall.area ?? 0));
   }
   memory.falling.push(...showers.values());
   memory.attacks = memory.attacks.filter((attack) => attack.landsAt >= tick);
@@ -60,6 +79,15 @@ function landsOnIn(memory, tile, tick) {
     .filter((shower) => shower.noticedAt <= tick && shower.tiles.has(`${tile.x},${tile.y}`))
     .map((shower) => shower.landsAt - tick);
   return landings.length ? Math.min(...landings) : null;
+}
+
+/** Whether something the player noticed is still to land within `radius` tiles: no moment to walk up to the boss. */
+function landsNear(memory, tile, tick, radius) {
+  return memory.falling.some((shower) => shower.noticedAt <= tick && shower.landsAt >= tick
+    && [...shower.tiles].some((key) => {
+      const [x, y] = key.split(",").map(Number);
+      return Math.max(Math.abs(x - tile.x), Math.abs(y - tile.y)) <= radius;
+    }));
 }
 
 /** Tiles between a tile and a body of `size` with its south-west corner on `corner` (0: under it). */
@@ -102,4 +130,4 @@ function dodgeTile(memory, boss, { tick, me, corner, reach, blocked }) {
   return best.tile;
 }
 
-module.exports = { newMemory, remember, incomingStyle, landsOnIn, dodgeTile, inReach, distanceTo, LAST_MOMENT_TICKS };
+module.exports = { newMemory, remember, incomingStyle, landsOnIn, landsNear, dodgeTile, inReach, distanceTo, LAST_MOMENT_TICKS };

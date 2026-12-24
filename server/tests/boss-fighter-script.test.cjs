@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario: world } = require("./helpers/scenario.cjs");
-const { loadNpcDefinitions, seededFights } = require("./helpers/seeded-fights.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
@@ -93,6 +93,25 @@ test("skill: a plan's reaction and mistakes replace the level's, zero included",
   assert.deepEqual(skillOf({ skill: "learner" }).reactionTicks, [2, 5]);
 });
 
+test("cues: a projectile thrown at a tile is stepped out of, over the area it bursts; its flight times the landing", () => {
+  const boss = { ...scurrius, projectiles: { 9: { area: 1 } } };
+  const memory = Cues.newMemory();
+  Cues.remember(memory, boss, seen(100, [{ id: 9, tick: 100, speed: 80, to: { x: 3296, y: 9867 } }]), SHARP, never);
+  assert.equal(memory.attacks.length, 0);
+  assert.equal(Cues.landsOnIn(memory, { x: 3297, y: 9868 }, 100), 3, "80 client cycles are 3 ticks");
+  assert.equal(Cues.landsOnIn(memory, { x: 3298, y: 9867 }, 100), null);
+  assert.equal(Cues.landsNear(memory, { x: 3299, y: 9867 }, 101, 2), true);
+  assert.equal(Cues.landsNear(memory, { x: 3299, y: 9867 }, 104, 2), false, "it has landed");
+});
+
+test("leaving: a boss up again at full health is no reason to stay", () => {
+  const low = { looting: false, hurt: false, food: 1, minFood: 4, enoughKills: false };
+  assert.equal(reasonToLeave({ ...low, fighting: true }), null);
+  assert.equal(reasonToLeave({ ...low, fighting: false }), "supplies are low");
+  assert.equal(reasonToLeave({ ...low, fighting: true, enoughKills: true }), "kills done");
+  assert.equal(reasonToLeave({ ...low, enoughKills: true, looting: true }), null);
+});
+
 test("restocking: a part-used potion comes back as a full one", () => {
   const sdk = { client: { read: { getBankItems: () => [{ name: "Prayer potion(4)" }, { name: "Shark" }] } } };
   assert.equal(Supplies.bankName(sdk, "Prayer potion(2)"), "Prayer potion(4)");
@@ -132,11 +151,6 @@ test("scurrius, private: a non-bot expert gets its kills and walks out alive wit
   assert.equal(inLair(s.sdk.client.read.getPlayer()), false);
   await s.ticks(2);
   assert.deepEqual(s.sdk.client.read.getActivePrayers(), []);
-});
-
-test("scurrius: the expert kit wins at least 8 of 10 seeded fights", async (t) => {
-  const { won, lines } = await seededFights(t, { params: { boss: "scurrius" }, setup: { at: AT_THE_BARS, ...kitFor("expert") } });
-  assert.ok(won >= 8, `won ${won} of 10\n${lines.join("\n")}`);
 });
 
 test("scurrius, public: gets a kill in the shared lair", async (t) => {

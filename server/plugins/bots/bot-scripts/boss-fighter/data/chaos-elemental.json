@@ -1,0 +1,20 @@
+{
+  "id": "chaos-elemental",
+  "name": "the Chaos Elemental",
+  "npc": "Chaos Elemental",
+  "size": 3,
+  "minions": [],
+  "restingStyle": "magic",
+  "safeHitpoints": 45,
+  "lair": { "minX": 3238, "maxX": 3286, "minY": 3908, "maxY": 3950, "z": 0 },
+  "floor": { "minX": 3238, "maxX": 3286, "minY": 3908, "maxY": 3950 },
+  "centre": { "x": 3261, "y": 3921 },
+  "projectiles": {},
+  "fallingGraphics": {},
+  "entrance": {
+    "tile": { "x": 3240, "y": 3905, "z": 0 },
+    "inside": { "x": 3261, "y": 3918, "z": 0 }
+  },
+  "bank": { "x": 3094, "y": 3492, "z": 0 },
+  "alwaysLoot": ["Dragon 2h sword", "Dragon pickaxe"]
+}

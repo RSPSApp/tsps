@@ -1,0 +1,23 @@
+{
+  "id": "scorpia",
+  "name": "Scorpia",
+  "npc": "Scorpia",
+  "size": 5,
+  "minions": [],
+  "healers": ["Scorpia's guardian"],
+  "restingStyle": "ranged",
+  "safeHitpoints": 40,
+  "lair": { "minX": 3216, "maxX": 3248, "minY": 10328, "maxY": 10356, "z": 0 },
+  "floor": { "minX": 3216, "maxX": 3248, "minY": 10328, "maxY": 10356 },
+  "centre": { "x": 3233, "y": 10338 },
+  "projectiles": {},
+  "fallingGraphics": {},
+  "entrance": {
+    "tile": { "x": 3232, "y": 3938, "z": 0 },
+    "object": "Cavern",
+    "options": { "public": "Enter" }
+  },
+  "exit": { "object": "Crevice", "option": "Use" },
+  "bank": { "x": 3094, "y": 3492, "z": 0 },
+  "alwaysLoot": ["Odium shard 3", "Malediction shard 3"]
+}

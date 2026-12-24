@@ -131,6 +131,7 @@ function killPair(session) {
   session.killId = (session.killId ?? 0) + 1;
   session.claims = null;
   session.claimedBy = null;
+  session.left = new Set(); // the fight is over: whoever left it may come in for the next
   // Whoever comes in from here on had no part in the kill; someone logged out inside comes back to theirs.
   session.eligible = new Set(session.players.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
   session.corpses = [session.branda, session.eldric].filter(Boolean);

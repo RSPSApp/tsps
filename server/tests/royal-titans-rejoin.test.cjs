@@ -1,8 +1,10 @@
 // Run after `yarn build`: node --test tests/royal-titans-rejoin.test.cjs
 // Wiki (Royal Titans, Mechanics): "Players who die or leave in the middle of the fight will be unable to re-join the
-// fight." rsprox 235/03402: a friend out of the fight at t1126 gets the critical-stage box after the entrance's warning
-// (t1141, t1170), comes in beside the corpses at t1185, isn't worthy of their loot (t1197) and fights the next pair.
-// A logout keeps the place, and the fight stays the starter's through theirs, so friends can still join it by their name.
+// fight." rsprox 235/03402 (a Grid Master world): the player who started the fight leaves it at t1126 with one titan down,
+// asks by their partner's name and gets the critical-stage box after the entrance's warning (t1141, t1170). They come in
+// beside the corpses at t1185, aren't worthy of their loot (t1197) and fight the next pair. At t2429 they leave a pair
+// nobody has hurt yet and are back with it at t2452. That "the middle" begins with the first damage is ours.
+// A logout keeps the place, and friends can still join by the name of whoever came back like that.
 // Real engine: every plugin loaded, real logins and logouts through the connection, clicks as the client sends them.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -104,6 +106,7 @@ async function atTheDoor(t, size) {
     PM.emitCustomEvent("account:skip-onboarding", { player });
     player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
     player.setAttribute("royal-titans:skip-warning", true);
+    player.setAutoRetaliate(false); // only the tests hurt the titans
     for (const other of party) if (other.player !== player) player.getRelations().addFriend(Misc.stringToLongBigInt(other.name));
     player.moveTo(new core.Location(DOOR.x, DOOR.y, 0));
   }
@@ -180,6 +183,13 @@ function killBoth(fight, { player }) {
   assert.equal(fight.over, true, "both are down");
 }
 
+/** The first damage to a titan: the fight is in its middle, and still open to newcomers. */
+function hurt(fight) {
+  fight.branda.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(10, core.HitMask.RED)]);
+  ticks(3);
+  assert.equal(fight.branda.getHitpoints(), Shared.MAX_HITPOINTS - 10);
+}
+
 /** Every way out of the fight but its end. */
 const WAYS_OUT = {
   "by Quick-escape": async (client) => {
@@ -198,6 +208,7 @@ for (const [way, out] of Object.entries(WAYS_OUT)) {
     const fight = await start(owner);
     assert.deepEqual(await join(friend, owner.name), []);
     assert.equal(fightOf(friend), fight);
+    if (way !== "by dying") hurt(fight); // a death counts from the start
     await out(friend);
     assert.equal(fightOf(friend), null, "out of the fight");
     assert.ok(friend.player.getHitpoints() > 0, "up again");
@@ -214,6 +225,7 @@ test("the refusal follows the warning; with both titans down a leaver comes in, 
   const [owner, friend] = await atTheDoor(t, 2);
   const fight = await start(owner);
   await join(friend, owner.name);
+  hurt(fight);
   await WAYS_OUT["by a teleport"](friend);
   friend.player.setAttribute("royal-titans:skip-warning", false);
   assert.deepEqual(await join(friend, owner.name), []);
@@ -232,6 +244,10 @@ test("the refusal follows the warning; with both titans down a leaver comes in, 
   for (let i = 0; i < 400 && !nextPair(); i++) ticks(1);
   assert.equal(nextPair(), true, "a new pair is up");
   assert.equal(inside(friend), true);
+  await WAYS_OUT["by a teleport"](friend);
+  assert.deepEqual(await join(friend, owner.name), []);
+  await agree(friend);
+  assert.equal(fightOf(friend), fight, "back with the pair nobody has hurt");
   killBoth(fight, friend);
   assert.equal(loot(friend), false, "their own kill");
 });
@@ -248,12 +264,13 @@ test("a member logged out as the titans go down still has a share", async (t) =>
   assert.equal(loot(friend), false);
 });
 
-test("the fight stays the starter's through a relog: a friend who was never in it can join by their name", async (t) => {
+test("the starter logs out and comes back: a friend who was never in the fight can join by their name", async (t) => {
   const [first, friend, other] = await atTheDoor(t, 3);
   const fight = await start(first);
   await join(friend, first.name);
   const owner = await relog(first);
   assert.equal(fightOf(owner), fight, "back in the fight");
+  hurt(fight);
   await WAYS_OUT["by Quick-escape"](friend);
   assert.deepEqual(await join(friend, owner.name), [CRITICAL], "told to wait");
   assert.deepEqual(await join(other, owner.name), []);
@@ -264,6 +281,7 @@ test("a member who logs out in the fight and comes back hasn't left it", async (
   const [owner, first] = await atTheDoor(t, 2);
   const fight = await start(owner);
   await join(first, owner.name);
+  hurt(fight);
   const friend = await relog(first);
   assert.equal(fightOf(friend), fight);
   assert.equal(inside(friend), true);
@@ -286,12 +304,36 @@ test("the owner's relog while a friend is at the entrance's question doesn't tur
   assert.equal(fightOf(other), fight);
 });
 
-test("the starter who left can't come back in through the friend still fighting", async (t) => {
-  const [owner, friend] = await atTheDoor(t, 2);
+test("the starter who left asks by the name of the friend who fights on, and so can others", async (t) => {
+  const [owner, friend, other] = await atTheDoor(t, 3);
   const fight = await start(owner);
   await join(friend, owner.name);
   await WAYS_OUT["by Quick-escape"](owner);
   assert.equal(fightOf(friend), fight, "the friend fights on");
-  assert.deepEqual(await join(owner, friend.name), [NO_FIGHT]);
-  assert.equal(fightOf(owner), null);
+  assert.deepEqual(await join(owner, friend.name), []);
+  assert.equal(fightOf(owner), fight, "back before anyone hurt a titan");
+
+  hurt(fight);
+  await WAYS_OUT["by Quick-escape"](owner);
+  assert.deepEqual(await join(owner, friend.name), [CRITICAL]);
+  assert.deepEqual(await join(other, friend.name), []);
+  assert.equal(fightOf(other), fight);
+  await WAYS_OUT["by a teleport"](other);
+
+  killBoth(fight, friend);
+  assert.deepEqual(await join(owner, friend.name), []);
+  assert.equal(fightOf(owner), fight, "in beside the corpses");
+  assert.equal(loot(owner), true, "not worthy");
+  await WAYS_OUT["by a teleport"](friend);
+  assert.deepEqual(await join(friend, owner.name), []);
+  assert.equal(loot(friend), false, "out and back doesn't cost them their share");
+});
+
+test("nobody can be joined by the name of a player who has left", async (t) => {
+  const [owner, friend, other] = await atTheDoor(t, 3);
+  const fight = await start(owner);
+  await join(friend, owner.name);
+  await WAYS_OUT["by a teleport"](owner);
+  assert.deepEqual(await join(other, owner.name), [NO_FIGHT]);
+  assert.equal(fight.players.length, 1);
 });

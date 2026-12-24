@@ -177,20 +177,49 @@ test("a second click on the door while it holds the player does nothing", async 
   }
 });
 
-test("a weapon wielded between the kick-off and the swimming goes back to the pack", async (t) => {
-  const d = await diver(t, [2975, 9515, 1], { equipment: ["Rune scimitar"], skills: { attack: 40 } });
-  const { Equipment, ItemIdentifiers } = d.core;
-  d.player.setAttribute(FLOOR, true);
-  await d.send(PEN_DOOR);
-  while (!d.anims.some(([, id]) => id === 3417) && d.tick < 20) await d.step();
-  const slot = d.player.getInventory().getSlotForItemId(ItemIdentifiers.RUNE_SCIMITAR);
-  assert.ok(slot >= 0, "the kick-off put it in the pack");
-  d.player.getInventory().setItem(slot, new d.core.Item(-1, 0));
-  d.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new d.core.Item(ItemIdentifiers.RUNE_SCIMITAR, 1));
-  await d.step(2);
-  assert.equal(d.player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), -1);
-  assert.equal(d.player.getInventory().getAmount(ItemIdentifiers.RUNE_SCIMITAR), 1);
-  assert.deepEqual(d.state(), swimming(KICK_OFF_CLOSED));
+test("nothing is wielded from the pen door until the next landing, whichever tick it is clicked on", async (t) => {
+  for (let at = 0; at <= 7; at++) {
+    const d = await diver(t, [2975, 9515, 1], { equipment: ["Rune scimitar"], inventory: ["Rune kiteshield"], skills: { attack: 40, defence: 40 } });
+    const { Equipment, ItemIdentifiers } = d.core;
+    const { RUNE_SCIMITAR, RUNE_KITESHIELD } = ItemIdentifiers;
+    const worn = (slot) => d.player.getEquipment().getItems()[slot].getId();
+    const wield = async (id) => {
+      const slot = d.player.getInventory().getSlotForItemId(id);
+      if (slot >= 0) await d.send({ type: "inventory_action", slot, itemId: id, widgetId: 3214, option: "Wield" });
+    };
+    d.player.setAttribute(FLOOR, true);
+    await wield(RUNE_KITESHIELD);
+    await d.step();
+    assert.equal(worn(Equipment.SHIELD_SLOT), RUNE_KITESHIELD, "control: the sea bed lets the player wield");
+    await d.send(PEN_DOOR);
+    while (d.player.getLocation().getY() >= 9515) await d.step();
+    await d.step(at);
+    await wield(RUNE_SCIMITAR);
+    await wield(RUNE_KITESHIELD);
+    await d.step(8);
+    assert.deepEqual([worn(Equipment.WEAPON_SLOT), worn(Equipment.SHIELD_SLOT)], [-1, -1], `clicked at +${at}`);
+    assert.equal(d.player.getInventory().getAmount(RUNE_SCIMITAR), 1);
+    assert.equal(d.player.getInventory().getAmount(RUNE_KITESHIELD), 1);
+    assert.deepEqual(d.state(), swimming(KICK_OFF_CLOSED), `clicked at +${at}`);
+    d.player.setAttribute(ROCKS, 5);
+    await d.send(PEN_DOOR);
+    await d.step(14);
+    await wield(RUNE_SCIMITAR);
+    await d.step(2);
+    assert.equal(worn(Equipment.WEAPON_SLOT), RUNE_SCIMITAR, "wielded again on the sea bed");
+  }
+});
+
+test("the kick-off is three ticks from the cave and two from the pen (ticks 1045-1048, 1298-1300)", async (t) => {
+  for (const [at, door, ticks] of [[[2950, 9520, 1], CAVE_OUT, 3], [[2975, 9515, 1], PEN_DOOR, 2]]) {
+    const d = await diver(t, at);
+    d.player.setAttribute(FLOOR, true);
+    await d.send(door);
+    while (!d.player.getMovementQueue().isMovementBlocked() && d.tick < 40) await d.step();
+    const opened = d.tick;
+    await d.step(6);
+    assert.equal(d.anims.find(([, id]) => id === 3417)[0] - opened, ticks);
+  }
 });
 
 for (const [name, leave] of [

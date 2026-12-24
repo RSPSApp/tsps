@@ -1588,6 +1588,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     PIRATE_DOOR_HOLDS.set(player, hold);
     PirateBoat.later(player, ticks, () => { if (PIRATE_DOOR_HOLDS.get(player) === hold) releaseAtDoor(player); });
   }
+  /** Ours: nothing is worn under a door's hold or while swimming, though the inventory tab closes only as the swimming starts. */
+  function refuseWearingAtSea(event) {
+    if (atSeaBedDoor(event.player) || Swimming.swimming(event.player)) event.allow = false;
+  }
   function releaseAtDoor(player) {
     const hold = PIRATE_DOOR_HOLDS.get(player);
     if (hold === undefined) return;
@@ -1595,12 +1599,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const queue = player.getMovementQueue();
     if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
   }
-  /** `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). */
+  /**
+   * `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). The
+   * kick-off is three ticks before that at both (1048, 1300).
+   */
   function kickOff(player, message, held) {
     setPirateFloor(player, false);
     holdAtDoor(player, held);
     const move = PIRATE_FLOOR_MOVES.get(player);
-    PirateBoat.later(player, 3, () => {
+    PirateBoat.later(player, held - 3, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
@@ -1608,7 +1615,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // Ticks 1049, 1301: swimming a tick after the kick-off.
       PirateBoat.later(player, 1, () => {
         if (!pirateFloorMoveCurrent(player, move)) return;
-        swimUnequip(player); // the worn and inventory tabs were open until now
         Swimming.swim(player, { kickOff: true });
       });
     });
@@ -5801,6 +5807,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
+  api.onCanEquip(refuseWearingAtSea);
   api.onPlayerMapSquareChange(handlePirateSquareChange);
   api.onCustomEvent("gameframe:ready", handlePirateLogin);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);

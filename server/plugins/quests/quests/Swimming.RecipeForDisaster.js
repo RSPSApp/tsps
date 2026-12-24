@@ -60,5 +60,5 @@ module.exports = function createSwimming(api) {
     setStance(player, false);
   }
 
-  return { swim, land, openTabs, leave, active: (player) => divers.has(player) };
+  return { swim, land, openTabs, leave, active: (player) => divers.has(player), swimming: (player) => divers.get(player)?.length > 0 };
 };

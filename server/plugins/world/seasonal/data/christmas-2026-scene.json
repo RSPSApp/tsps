@@ -33,7 +33,11 @@
     }
   },
   "pause": { "ticks": { "minimap": 1, "step": 2, "after": 4 } },
-  "dust": { "sparkle": "gublinch_snow_spell" },
+  "dust": {
+    "sparkle": "gublinch_snow_spell",
+    "gesture": "human_pickpocket",
+    "going": { "icefiend": "pyrefiend_death", "spider": "spider_update_death", "crab": "horror_crab_hide" }
+  },
   "moo": { "text": "Moo!", "ticks": 15 },
   "supplies": {
     "respawn": 100,

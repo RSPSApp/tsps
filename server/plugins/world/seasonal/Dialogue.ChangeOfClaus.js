@@ -9,7 +9,7 @@ const Rewards = require("./Rewards.ChangeOfClaus");
 const Cutscene = require("./Cutscene.ChangeOfClaus");
 const Pause = require("./Pause.ChangeOfClaus");
 const EventEnding = require("./EventEnding");
-const { rewards: EVENT, dust: { sparkle: SPARKLE } } = require("./data/christmas-2026-scene.json");
+const { rewards: EVENT, dust: DUSTING } = require("./data/christmas-2026-scene.json");
 const PAGE = "2026 Christmas event";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
 const { STAGE, CHILDREN, MINION_ROLES, LETTER, DUST } = Progress;
@@ -240,10 +240,17 @@ function effect(api, event, current) {
   if (text === "Here, take these...") return { before: () => Rewards.claimTradeables(api, player) };
   return {};
 }
-/** The dust sparkles over the minion, which is gone two ticks later; the last one takes what is left of the dust with it. */
+/**
+ * The player sprinkles the dust over the minion, which goes down among the stars and is gone two ticks later. The stars and
+ * the fall are this player's only, as it is still there for everyone else. The last minion takes the rest of the dust along.
+ */
 function sprinkle(api, player, { npc, minion }) {
-  const { CacheDefinitions, Graphic } = api.core;
-  if (npc?.isRegistered()) npc.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(SPARKLE)));
+  const { Animation, CacheDefinitions, Graphic } = api.core;
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(DUSTING.gesture)));
+  if (npc?.isRegistered()) {
+    player.getPacketSender().sendNpcSpotAnimationSpecific(npc, new Graphic(CacheDefinitions.getSpotanimId(DUSTING.sparkle)))
+      .sendNpcAnimationSpecific(npc, new Animation(CacheDefinitions.getSeqId(DUSTING.going[MINION_ROLES[minion]])));
+  }
   Pause.wait(player, { step: () => {
     Progress.dust(api, player, minion);
     if (Progress.read(player).stage === STAGE.RETREAT) Progress.takeAll(api, player, DUST);

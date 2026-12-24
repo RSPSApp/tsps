@@ -424,23 +424,35 @@ test("the present box opens behind a fade: the letter goes with the code, the pr
   assert.ok(Actors.get("presentsBox").getCurrentDefinition(f.player));
 });
 
-test("the dust sparkles over a minion that goes two ticks later, and the last takes the dust along", async t => {
+test("the dust fells a minion among stars, which goes two ticks later, and the last takes the dust along", async t => {
   const f = fixture(t, { stage: STAGE.INVASION, decorations: 15, delivered: 7, briefed: true });
   f.player.getInventory().addItem(new core.Item(id("xmas26_magic_dust"), 1));
   const sparkle = core.CacheDefinitions.getSpotanimId("gublinch_snow_spell");
+  // pyrefiend_death, spider_update_death and horror_crab_hide; the player's own is human_pickpocket.
+  const falls = { icefiend: 1580, spider: 5329, crab: 1314 }, SPRINKLE = 881, moves = [], sender = f.player.getPacketSender();
+  t.mock.method(f.player, "performAnimation", animation => moves.push(["player", animation.getId()]));
+  t.mock.method(sender, "sendNpcSpotAnimationSpecific", (npc, graphic) => { moves.push([Actors.role(npc), "stars " + graphic.getId()]); return sender; });
+  t.mock.method(sender, "sendNpcAnimationSpecific", (npc, animation) => { moves.push([Actors.role(npc), animation.getId()]); return sender; });
+  // Somebody else at the same step, whose minions all stay.
+  const other = fixture(t, { stage: STAGE.INVASION, decorations: 15, delivered: 7, briefed: true });
+  for (const method of ["sendNpcSpotAnimationSpecific", "sendNpcAnimationSpecific"]) t.mock.method(other.player.getPacketSender(), method, () => assert.fail("the dust is not theirs"));
+  const theirs = npc => { const { animation, graphics } = other.player.getSession().createNpcView(npc); return { animation, graphics }; };
   for (const [index, role] of ["icefiend", "spider", "crab"].entries()) {
-    const npc = Actors.get(role), graphics = [];
-    t.mock.method(npc, "performGraphic", graphic => graphics.push(graphic.getId()));
+    const npc = Actors.get(role), before = theirs(npc);
+    moves.length = 0;
     put(f, "xmas26_magic_dust", role);
-    assert.deepEqual(graphics, [], "the minion still speaks");
+    assert.deepEqual(moves, [], "the minion still speaks");
     await next(f);
-    assert.deepEqual(graphics, [sparkle]);
+    const played = [["player", SPRINKLE], [role, "stars " + sparkle], [role, falls[role]]];
+    assert.deepEqual(moves, played);
     put(f, "xmas26_magic_dust", role);
     const w = watch(t, f);
     let gone = false;
     w.run(4, () => { if (!gone && !npc.getCurrentDefinition(f.player)) { gone = true; w.note("gone " + holds(f, "xmas26_magic_dust")); } });
     assert.deepEqual(w.seen.sort(), index < 2 ? ["2 gone 1"] : ["2 From the distance you hear shouting.", "2 gone 0"]);
-    assert.deepEqual(graphics, [sparkle], "a second pinch meanwhile does nothing");
+    assert.deepEqual(moves, played, "a second pinch meanwhile does nothing");
+    assert.deepEqual(theirs(npc), before, "nobody else sees any of it");
+    assert.ok(npc.getCurrentDefinition(other.player), "and it still stands there for them");
   }
   await converse(f);
   assert.equal(state(f).stage, STAGE.RETREAT);

@@ -52,7 +52,7 @@ it, so an event that closes and opens again continues where the player was.
   and the scroll. "What the videos show" below lists each; they are read off the picture, so a tick or a tile can be one out.
 - **Wiki pages** of the event, its NPCs, scenery and items: the other tiles, the lock's word,
   what each item does, the 24-hour rule and the reward list. The
-  [jingle](https://oldschool.runescape.wiki/w/A_Merry_Christmas) the Wiki names for the Christmas events of 2022 to 2025.
+  [jingle](https://oldschool.runescape.wiki/w/A_Merry_Christmas_(Christmas_2022)) the Wiki names for the Christmas events of 2022 to 2025.
 
 ## Assets
 
@@ -92,11 +92,17 @@ T is the tick of the click, or of the box before it closing. All of it is in `ch
   box's lock takes the word whether or not the player has read it.
 - **Opening the present box:** the letter leaves the inventory and the screen fades at T, it comes back at T+2 with
   Anti-Santa beside the box, and the presents come with their message at T+4. The minimap stays.
-- **The dust:** the minion speaks; as its line closes, small stars play on it (spot animation 1249,
-  `gublinch_snow_spell`), and it is gone two ticks later. After the last, "From the distance you hear shouting." opens on
+- **The dust:** the minion turns to the player and speaks, standing still; as its line closes, small stars play on it (spot animation 1249,
+  `gublinch_snow_spell`), it goes down, and it is gone two ticks later. The icefiend sinks into the ground
+  (`pyrefiend_death`, 1580), the spider turns over (`spider_update_death`, 5329) and the crab pulls itself into its shell
+  (`horror_crab_hide`, 1314). Each was compared with the videos frame by frame. After the last, "From the distance you hear shouting." opens on
   that same tick and the dust leaves the inventory.
+  The stars and the fall go to the player who used the dust alone, as the minion is still there for everyone else. Their own
+  gesture is seen by others, like any player's.
 - **Anti-Santa's tiles:** (3219,3422) decorating, (3234,3433) by the present box, (3238,3411) in Angela's house,
-  (3216,3426) when he explains the dust, and the palace again after the retreat.
+  (3216,3426) when he explains the dust, and the palace again after the retreat. For that last talk the
+  [event's page](https://oldschool.runescape.wiki/w/2026_Christmas_event) says he is "in the town square"; two of the
+  videos show him by the palace, north of the fountain, and we follow them.
 - **The invasion:** three shots over 30 ticks, an icefiend, four spiders and three crabs. The two cuts, the third shot's
   glide, each minion's path and where it starts are in the data.
 - **The lines:** "You've started the Christmas event", the received items, last year's four when they were still locked,
@@ -110,8 +116,14 @@ in `christmas-2026-scene.json` or named in the module that uses it.
 
 - **The dust's stars** play at the minion's own height. The effect's public recordings are of other content, on the
   ground at height 100.
-- **Using the dust:** the videos show the player making a throwing movement and each minion moving as its line opens and
-  as it goes. Neither was matched to an animation of the cache, so none is played.
+- **Using the dust:** the videos show the player lean towards the minion with one arm out, twice over about 1.7 seconds,
+  with empty hands. No sequence name in the cache fits, so we play the nearest by looks, `human_pickpocket` (881, 1.8
+  seconds). Compared with it in our client: 385, 721, 897, 1633, 1649, 2009, 2281, 2295, 2332, 3705, 5300, 6291, 9457,
+  10721 and 13436. The next nearest is 2295 (`farming_ingredient_sprinkle`), which stays bent all the way.
+- **Setting up a box** plays no animation: in the video the player walks up and stands there until the screen is dark.
+- **No sound** goes with the dust or the invasion. In other content live sends 3295 with these stars
+  (`plugins/items/holidaytoys/Snow.HolidayToys.js`). A computer comparison didn't find it in the audio of the two videos that show
+  the dust, but both have someone talking over it, so it may be there on live.
 - **The invasion:** where the player waits meanwhile (3266,3428, unseen, a pet left outside), the view distance of 20 that
   keeps the cast in sight, and one spider's route once it has left the picture.
 - **Leaving during a fade or the dust's two ticks** (a logout, a death, the event closing) does the step at once. The

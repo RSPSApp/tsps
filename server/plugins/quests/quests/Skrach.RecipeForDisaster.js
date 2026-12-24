@@ -55,6 +55,7 @@ module.exports = function createSkrach(api, rfd) {
   const SPIT_ROAST_VARBIT = 1770;
   const BUSY_VARBIT = 12393;
   const HINT_ARROW_VARBIT = 14192;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
   const JUBBLY = NpcIdentifiers.JUBBLY_BIRD; // 4863
   const DEAD_JUBBLY = NpcIdentifiers.JUBBLY_BIRD_2; // 4864, op4 Pluck
   const BAIT = NpcIdentifiers.BALLOON_TOAD; // 4860
@@ -382,9 +383,13 @@ module.exports = function createSkrach(api, rfd) {
   /**
    * The boat comes over (capture ticks 1011-1043), from the chompy coming off the spit: at +2 90, the box without a
    * continue, the fade out, jingle 115 and sound 2731; at +4 the player at 2761,3082 and the boat (4859) out at sea;
-   * at +7 the fade in and the swimming sound; at +8 the camera; the boat ashore by +18 (the box gone at +17); at +20
-   * 100 and Bugs's line without a continue as the boat turns back; at +25 the fade out, the player back at the fire
-   * and the real boat; at +29 the fade in and Bugs's last line, whose continue gives everything back.
+   * at +7 the fade in and the swimming sound, 16 times over; at +8 the camera; the boat ashore by +18 (the box gone
+   * at +17); at +20 100 and Bugs's line without a continue, and the tick after the boat turns back; at +25 the fade
+   * out, the player back at the fire and the real boat; at +29 the fade in and Bugs's last line, whose continue gives
+   * everything back.
+   *
+   * The boat comes in as teleports with the jump flag clear (ticks 1021-1029), which clients walk it over: it swims
+   * (its walk animation, 100_jubbly_swimming). A plain moveTo drops and re-adds it, so it jumped from spot to spot.
    */
   function boatScene(player) {
     busy(player, true);
@@ -402,19 +407,25 @@ module.exports = function createSkrach(api, rfd) {
       Scenes.controls(player, true, true);
       Scenes.place(player, [2761, 3082, 0]);
       const boat = scene.boat = Scenes.actor(scene, NpcIdentifiers.OGRE_BOAT_2, [2744, 3084, 0], [2761, 3082]);
+      // 5x5, it lies partly over the beach, where collision would hold it when it turns back.
+      boat?.setFlag(IGNORE_CLIPPING_FLAG, true);
       Scenes.walk(boat, [2746, 3084, 0]);
       later(player, 3, () => {
         Scenes.fade(player, false);
-        sender(player).sendSound(998, 255, 0);
+        sender(player).sendSoundEffect(998, 16, 0, 255);
       });
       later(player, 4, () => Scenes.camera(player, [2765, 3081, 350], [2750, 3084, 200], { rate: 100, rate2: 100 }));
       [[6, [2748, 3084]], [8, [2750, 3084]], [10, [2752, 3084]], [12, [2754, 3082]], [14, [2754, 3080]]]
-        .forEach(([ticks, [x, y]]) => later(player, ticks, () => boat?.isRegistered() && boat.moveTo(new Location(x, y, 0))));
+        .forEach(([ticks, [x, y]]) => later(player, ticks, () => boat?.isRegistered() && boat.teleportInView(new Location(x, y, 0))));
       later(player, 13, () => sender(player).sendInterfaceRemoval());
       later(player, 16, () => {
         setProgress(player, 100);
         new NpcDialogue(0, NpcIdentifiers.OGRE_BOAT, "Hey there...we's could smell da Chompy from ages back...it smells lish!", "Bugs", 589)
           .sendHeld(player);
+      });
+      // Two west along the shore, then out to sea: steps on ticks 1032-1035, from the tick after the line.
+      later(player, 17, () => {
+        Scenes.walk(boat, [2752, 3080, 0]);
         Scenes.walk(boat, [2750, 3082, 0]);
       });
       later(player, 21, () => {

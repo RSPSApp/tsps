@@ -33,8 +33,8 @@
  *   (items lost on death) is an area trigger that a "No" answer cancels by
  *   teleporting the player back out; the abomination and Ranis fights are
  *   owner-only NPCs at the canonical tiles rather than instanced copies.
- * - The Ver Sinhaza roof route is wired as click-to-teleport between the vent,
- *   roof and jump-off obstacle tiles; the steam vents do not damage.
+ * - The Ver Sinhaza roof route is wired as click-to-teleport, each obstacle to its
+ *   own landing (ROOF_LANDINGS); the steam vents do not damage.
  * - Ranis cannot change appearance mid-fight: he keeps his combat form, turns
  *   invulnerable while his vyrewatch are alive, and the enrage phase is only
  *   gated by the final pair dying (the cache's faster enrage form has no
@@ -239,6 +239,23 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const ROOF_JUMP_ID = 32553; // Roof, Jump-off
   const ROOF_UP_ID = 32554; // Roof, Climb-up
   const ROOF_DOWN_ID = 32555; // Roof, Climb-down
+  const ROOF_LOC_IDS = new Set([VENT_ID, ROOF_JUMP_ID, ROOF_UP_ID, ROOF_DOWN_ID]);
+  // Where each obstacle of the theatre roof leads, by its own tile: a vent or ledge onto that tile a floor up or down, the
+  // ridge (3661-3664 at 3237, floor 3) past the edge climbed. The tiles are the cache map's walkable ones and lie in Quest
+  // Helper's zones for the route; the player's own tile a floor away can be a blocked one. UNVERIFIED (no recording).
+  const ROOF_LANDINGS = Object.freeze({
+    "3642,3207,1": { x: 3643, y: 3207, z: 0 }, // off the rubble's wall
+    "3644,3214,1": { x: 3644, y: 3214, z: 2 }, // first vent, up
+    "3644,3213,2": { x: 3644, y: 3213, z: 1 }, // and back off
+    "3644,3225,2": { x: 3644, y: 3225, z: 1 }, // off the roof, northwards
+    "3644,3224,1": { x: 3644, y: 3224, z: 2 }, // and back up
+    "3641,3235,1": { x: 3641, y: 3235, z: 2 }, // second vent, up
+    "3640,3235,2": { x: 3640, y: 3235, z: 1 }, // and back off
+    "3660,3237,2": { x: 3661, y: 3237, z: 3 }, // onto the ridge from the west
+    "3665,3237,3": { x: 3666, y: 3237, z: 2 }, // and off it to the east, by the window
+    "3665,3237,2": { x: 3664, y: 3237, z: 3 }, // the way back, onto the ridge
+    "3660,3237,3": { x: 3659, y: 3237, z: 2 }, // and off it to the west
+  });
   const FOUNTAIN_OP_ID = 32557; // Broken Fountain, Inspect
   const FOUNTAIN_MULTI_ID = 32651; // null -> 32557/32558 by the stage varbit
   const SERAFINA_BED_ID = 32559; // Bed, Search
@@ -1444,6 +1461,17 @@ module.exports = function registerTasteOfHopeQuest(api) {
     startTranscript(api, player, HARPERT_CONTENT_NPC_ID, PAGE, "vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank-after-paying-harpert");
   }
 
+  /** The roof route's vents and ledges (see ROOF_LANDINGS). */
+  function climbRoof(event) {
+    const { player, objectId, location } = event;
+    if (event.clickType !== 1 || !location || !ROOF_LOC_IDS.has(objectId)) return false;
+    const landing = ROOF_LANDINGS[`${location.x},${location.y},${location.z}`];
+    if (!landing) return false;
+    event.handled = true;
+    teleport(player, landing);
+    return true;
+  }
+
   function lookThroughWindow(event) {
     const { player } = event;
     event.handled = true;
@@ -1489,30 +1517,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
       climbWall(event);
       return;
     }
-    if (objectId === VENT_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.min(3, location.getZ() + 1) });
-      return;
-    }
-    if (objectId === ROOF_JUMP_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.max(0, location.getZ() - 1) });
-      return;
-    }
-    if (objectId === ROOF_UP_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.min(3, location.getZ() + 1) });
-      return;
-    }
-    if (objectId === ROOF_DOWN_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.max(0, location.getZ() - 1) });
-      return;
-    }
+    if (climbRoof(event)) return;
     if (objectId === SERAFINA_DOOR_ID) {
       openSerafinaDoor(event);
       return;

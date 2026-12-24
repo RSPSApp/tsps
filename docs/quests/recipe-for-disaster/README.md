@@ -90,6 +90,12 @@ Review fixes on `0e11b15c25` (17 December 2026):
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
 
+Boat scene and bellows, 24 December 2026 (issue #8310):
+- **The boat swims in:** at ticks 1021 to 1029 the boat (4859) moves two tiles every second tick, as NPC teleports with the jump flag clear, which clients walk it over in its walk animation (`100_jubbly_swimming`). Ours were plain moves, which drop the NPC for a tick and add it back, so Fycie and Bugs jumped from spot to spot. The swimming sound (998) plays 16 times over (tick 1018); ours played once. The boat leaves two tiles west along the shore, then out to sea (1032-1035); ours stayed where it was, held by the beach's collision under its 5x5 footprint.
+- **Ogre bellows:** Suck fills one pair at a time (ticks 488, 495 and 500); see "Bellows on the bubbles" in the [Big Chompy Bird Hunting notes](../big-chompy-bird-hunting/README.md).
+
+Tests: `rfd-skrach-hunt`, `swamp-bubbles`.
+
 ## Defeating the Culinaromancer parity — 17 December 2026
 
 Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).

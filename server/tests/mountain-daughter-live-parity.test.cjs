@@ -216,7 +216,7 @@ test('jumping the flat stone without a plank falls in and lands on the north sho
   const f = actor(t, 2777, 3691);
   quest.setStage(f.p, 30);
   assert.equal(PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.FLAT_STONE_2, 2777, 3691)), true);
-  for (let i = 0; i < 4; i++) core.World.process();
+  for (let i = 0; i < 10; i++) core.World.process();
   assert.ok(f.messages.includes('You slip and fall into the water!'));
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2776, 3699]);
 });

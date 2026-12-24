@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-24, branch fix/8310-rfd-skrach (issue #8310): Fycie and Bugs swim their boat in during the Karamja beach scene instead of jumping from spot to spot, with the swimming sound looped as recorded, and Suck on swamp bubbles fills ogre bellows one pair at a time. From the live recording RFD-SkrachUglogwee; verified by server/tests/rfd-skrach-hunt.test.cjs and server/tests/swamp-bubbles.test.cjs. The pause between two pairs is ours. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/SwampBubbles.plugin.js",
+    "server/plugins/quests/quests/Skrach.RecipeForDisaster.js",
+    "server/tests/rfd-skrach-hunt.test.cjs",
+    "server/tests/swamp-bubbles.test.cjs"
+  ]
+}

@@ -14,8 +14,8 @@
  * 0 not started, 2 started/Bolren again, 4 Golrie asked, 6 storeroom entered,
  * 8/10/12 monolith puzzle, 14 Bolrie's diary read, 16 machine ready, 18 machine
  * activated (Dumpling revealed), 20 evil creature killed, 22 told to find
- * Longramble, 24 Gianne gave the coordinates, 26 Longramble found, 28 traded with
- * Longramble, 30/32/34/36 spirit tree conversations, 38 Incomitatus healed,
+ * Longramble, 24 Gianne gave the coordinates, 26 Longramble found, 28 heard
+ * Longramble out, 30/32/34/36 spirit tree conversations, 38 Incomitatus healed,
  * 40 tree thanked, 42 sewers entered, 44 warped depths reached, 46 terrorbirds
  * defeated, 48 final cutscene watched, 50 complete after Hazelmere's last words.
  * Sibling varbits are set alongside:
@@ -106,7 +106,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STAGE_SENT_FOR_LONGRAMBLE = 22;
   const STAGE_HAS_COORDINATES = 24;
   const STAGE_LONGRAMBLE_MET = 26;
-  const STAGE_LONGRAMBLE_TRADED = 28;
+  const STAGE_LONGRAMBLE_HEARD = 28;
   const STAGE_TREE_READY = 34;
   const STAGE_TREE_HEALED = 36;
   const STAGE_TREE_CHIMED = 38;
@@ -167,8 +167,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [ItemIdentifiers.MAGIC_LAMP_MAGIC_, { skill: Skill.MAGIC, amount: 5000, label: "Magic" }],
   ]);
 
-  const DYING_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_24; // 49592
-  const HEALTHY_SPIRIT_TREE_OBJECT_ID = ObjectIdentifiers.SPIRIT_TREE_27; // 49595
+  // The map's own tree, 49598 at 2338,3110: each client draws it dying (49592) or healed (49594, 49595) from varbit 15288,
+  // so one player's healing never shows for another (rsprox 243/970523 tick 5655).
+  const SPIRIT_TREE_OBJECT_IDS = new Set([
+    49598, ObjectIdentifiers.SPIRIT_TREE_24, ObjectIdentifiers.SPIRIT_TREE_26, ObjectIdentifiers.SPIRIT_TREE_27, // 49592, 49594, 49595
+  ]);
   // Map raw loc 49910 transforms on varbit 15289: 0 -> 49610 Inspect, 1 -> 49611 Sing-crystal.
   const SINGING_BOWL_PARENT_OBJECT_ID = 49910;
   const WOOD_CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_230; // 49612
@@ -224,6 +227,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const FINAL_READY_ACTION_IDS = new Set(["05g2kM", "5N6PuB"]);
   const TREE_CHIME_ACTION_ID = "QJ5K9p";
   const TOADS_GIVE_STEP_ID = "fVX5us";
+  const LONGRAMBLE_HEARD_LINES = ["Hmm, I'd better have a look myself", "Hello again. Where did you say that outlet was?"];
   const CAKE_RECEIVE_STEP_ID = "HDplvK";
   const LAMPS_MULTIPLE_MESSAGE_ID = "HCknfU";
   const LAMP_SINGLE_MESSAGE_ID = "dydZII";
@@ -295,8 +299,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
-  const SPIRIT_TREE_TILE = new Location(2339, 3111, 0);
-  const LONGRAMBLE_TILE = new Location(2340, 3094, 0);
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
   // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
@@ -330,20 +332,16 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Owner-scoped NPCs must exist as soon as their stage/area is reached, not only after a
   // relog: each zone ensures the NPCs it gates.
   const VILLAGE_ZONE = { minX: 2530, maxX: 2560, minY: 3155, maxY: 3185, levels: [0] };
-  const LONGRAMBLE_ZONE = { minX: 2320, maxX: 2360, minY: 3080, maxY: 3120, levels: [0] };
   const STOREROOM_ZONE = { minX: 2770, maxX: 2805, minY: 4235, maxY: 4275, levels: [0] };
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
 
   let quest;
-  let treeObject = null;
-  let treeHealed = false;
   let gateUnlocked = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
-  const longrambleByPlayer = new Map();
   const Scenes = createQuestScenes(api);
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
@@ -444,23 +442,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const object = new GameObject(objectId, location.clone(), type, face, null);
     ObjectManager.register(object, true);
     return object;
-  }
-
-  function ensureTree() {
-    if (treeObject) return;
-    const id = treeHealed ? HEALTHY_SPIRIT_TREE_OBJECT_ID : DYING_SPIRIT_TREE_OBJECT_ID;
-    treeObject = ensureObject(id, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function replaceTree() {
-    if (treeObject) ObjectManager.deregister(treeObject, true);
-    treeObject = null;
-    treeHealed = true;
-    treeObject = ensureObject(HEALTHY_SPIRIT_TREE_OBJECT_ID, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function ensureQuestObjects() {
-    ensureTree();
   }
 
   function syncVarbits(player) {
@@ -738,7 +719,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (npcId === GIANNE_JNR_NPC_ID && choice.includes(GIANNE_LONGRAMBLE_CHOICE)) {
       if (quest.getStage(player) === STAGE_SENT_FOR_LONGRAMBLE) quest.setStage(player, STAGE_HAS_COORDINATES);
-      ensureLongramble(player);
     }
   }
 
@@ -759,11 +739,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       sendVarbit(player, VARBIT_LONGRAMBLE_DONE, 1);
       return;
     }
+    // The talk itself sends the player on (rsprox 243/970523 tick 5373, 226/01694 tick 3782); the toads' legs are optional. The
+    // second line is for players who had the talk before this moved them on.
+    if (npcId === LONGRAMBLE_NPC_ID && LONGRAMBLE_HEARD_LINES.some((line) => text.startsWith(line))) {
+      if (quest.getStage(player) === STAGE_LONGRAMBLE_MET) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
+      return;
+    }
+    // rsprox 243/970523 tick 5700: advance when the tree speaks after Hazelmere, not when the dialogue is built.
+    if (npcId === HAZELMERE_NPC_ID && text.startsWith("Tree whisperer, the Anima Mundi cries out")) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+      };
+      return;
+    }
     if (npcId === KING_BOLREN_NPC_ID && text.startsWith("Thank you for dealing with that")) {
       if (quest.getStage(player) === STAGE_CREATURE_KILLED) quest.setStage(player, STAGE_SENT_FOR_LONGRAMBLE);
       setBit(player, BIT_BOLREN_DONE);
       sendVarbit(player, VARBIT_KING_BOLREN_DONE, 1);
-      ensureLongramble(player);
     }
   }
 
@@ -778,7 +770,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       if (!held(player, TANGLED_TOADS_LEGS_ITEM_ID)) return;
       player.getInventory().deleteNumber(TANGLED_TOADS_LEGS_ITEM_ID, 1);
       setBit(player, BIT_LONGRAMBLE_TRADED);
-      if (quest.getStage(player) < STAGE_LONGRAMBLE_TRADED) quest.setStage(player, STAGE_LONGRAMBLE_TRADED);
+      if (quest.getStage(player) < STAGE_LONGRAMBLE_HEARD) quest.setStage(player, STAGE_LONGRAMBLE_HEARD);
       sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, 1);
       api.emitCustomEvent("npc-errand:done", { player, errand: "longramble-fed" });
       return;
@@ -844,7 +836,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function healTree(player) {
     playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (!treeHealed) replaceTree();
     if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
     setBit(player, BIT_TREE_HEALED);
     ensureBirds(player);
@@ -852,17 +843,16 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function handleTreeTalk(event) {
     const { player, objectId } = event;
-    if (objectId === HEALTHY_SPIRIT_TREE_OBJECT_ID) {
-      if (quest.getStage(player) === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
+    if (!SPIRIT_TREE_OBJECT_IDS.has(objectId)) return false;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_TREE_CHIMED) {
+      if (stage === STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_THANKED);
       return false;
     }
-    if (objectId !== DYING_SPIRIT_TREE_OBJECT_ID) return false;
-    const stage = quest.getStage(player);
     if (stage < STAGE_LONGRAMBLE_MET) {
       player.sendMessage("The tree doesn't look very well, or talkative.");
       return true;
     }
-    if (stage >= STAGE_TREE_HEALED) return false;
     if (!hasBit(player, BIT_TREE_SPOKEN)) {
       setBit(player, BIT_TREE_SPOKEN);
       // rsprox 243/970523 ticks 5489-5637: 32 and 34 within the first talk, 36 in the second.
@@ -1165,8 +1155,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       makeChime(player);
       return;
     }
-    if (objectId === DYING_SPIRIT_TREE_OBJECT_ID) {
+    if (SPIRIT_TREE_OBJECT_IDS.has(objectId)) {
       if (itemId !== CRYSTAL_CHIME_ITEM_ID) return;
+      event.handled = true;
       useChimeOnTree(player);
       return;
     }
@@ -1548,20 +1539,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Warped depths
   // ==========================================================================
 
-  function ensureLongramble(player) {
-    if (longrambleByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: LONGRAMBLE_NPC_ID,
-      x: LONGRAMBLE_TILE.x,
-      y: LONGRAMBLE_TILE.y,
-      z: LONGRAMBLE_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) longrambleByPlayer.set(player, npc);
-  }
-
   /** The player's own still-alive bird for `index`, tagged on spawn (adopt after a relog). */
   function findOwnedBird(player, index) {
     const world = api.getWorld?.();
@@ -1723,19 +1700,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       birdsByPlayer.delete(player);
       for (const entry of birds) api.removeNpc(entry.npc);
     }
-    const longramble = longrambleByPlayer.get(player);
-    if (longramble) {
-      longrambleByPlayer.delete(player);
-      api.removeNpc(longramble);
-    }
   }
 
   function handleVillageZone({ player }) {
     if (quest.getStage(player) < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
-  }
-
-  function handleLongrambleZone({ player }) {
-    if (quest.getStage(player) >= STAGE_SENT_FOR_LONGRAMBLE) ensureLongramble(player);
   }
 
   function handleStoreroomZone({ player }) {
@@ -1789,8 +1757,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
     if (hasBit(player, BIT_GATE)) removeStrongroomGate();
-    if (stage >= STAGE_TREE_CHIMED) treeHealed = true;
-    ensureQuestObjects();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
@@ -1798,7 +1764,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       revealCreature(player);
     }
     if (stage >= STAGE_GOLRIE_TOLD && stage < STAGE_MACHINE_ACTIVATED && stage >= STAGE_STOREROOM) ensureMonoliths(player);
-    if (stage >= STAGE_SENT_FOR_LONGRAMBLE) ensureLongramble(player);
     if (stage >= STAGE_TREE_CHIMED && stage < STAGE_BIRDS_DEAD) ensureBirds(player);
   }
 
@@ -1877,7 +1842,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.registerArea(new StoreroomMonolithArea());
   api.onZoneEnter(VILLAGE_ZONE, handleVillageZone);
-  api.onZoneEnter(LONGRAMBLE_ZONE, handleLongrambleZone);
   api.onZoneEnter(STOREROOM_ZONE, handleStoreroomZone);
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);

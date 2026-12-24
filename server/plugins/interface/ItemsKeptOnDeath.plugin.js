@@ -112,6 +112,19 @@ function neverKept(item, settings) {
   return query.neverKept === true;
 }
 
+/** Whether a grave takes this unprotected item after a PvP death (the Gravestones plugin's `gravestones:makes-grave`). */
+function toGrave(player, item, settings) {
+  const query = { player, item, playerKill: true, byPlayer: settings.byPlayer !== false, makesGrave: false };
+  pluginApi.emitCustomEvent("gravestones:makes-grave", query);
+  return query.makesGrave === true;
+}
+
+/** Whether a PvP death takes this part of an item that comes apart: an imbue scroll and, without a grave, an untradeable kit stay. */
+function losesPart(player, part, settings) {
+  return part.isPlayerTradeable() || part.isLostOnDeath() || lostToPvpKiller(part, settings)
+    || toGrave(player, part, settings) || core.PluginManager.emitShouldKeepItemOnDeath(player, part) === false;
+}
+
 /**
  * An untradeable a PvP death takes for the killer: one that comes apart, its main part with the rest (an upgraded
  * Nightmare staff; a bonecrusher necklace's untradeable bonecrusher goes to the grave), or what its plugin says
@@ -193,9 +206,7 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
 
     let makesGrave = grave.makesGrave;
     if (settings.playerKill && !protectedItems.has(item)) {
-      const itemGrave = { player, item, playerKill: true, byPlayer: settings.byPlayer !== false, makesGrave: false };
-      pluginApi.emitCustomEvent("gravestones:makes-grave", itemGrave);
-      makesGrave = itemGrave.makesGrave;
+      makesGrave = toGrave(player, item, settings);
     }
     // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
     const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
@@ -220,13 +231,12 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
     const broken = breakCost(item, settings);
     let cost = 0;
     if (broken != null || (parts.length > 0 && state.itemId !== KEPT_ITEM_STATE)) {
-      // The repair, and the parts that go: of an item that stays or breaks the tradeable ones (Void with its kit costs
-      // both). Coins beside a repair are that same cost (activated Bounty Hunter armour).
-      const stays = broken != null || state.itemId === DOWNGRADED_ITEM_STATE || state.itemId === KIT_LOST_ITEM_STATE;
+      // The repair, which stands for the main part, and the parts that go. Coins beside a repair are that same cost
+      // (activated Bounty Hunter armour).
       cost = (broken ?? 0) * item.getAmount();
-      for (const part of parts) {
+      for (const part of broken != null ? parts.slice(1) : parts) {
         const counted = broken != null && part.getDefinition().getName() === "Coins";
-        if (!counted && (!stays || part.isPlayerTradeable())) cost += riskValue(part) * part.getAmount();
+        if (!counted && losesPart(player, part, settings)) cost += riskValue(part) * part.getAmount();
       }
     } else if (state.itemId !== KEPT_ITEM_STATE) {
       cost = riskValue(item) * item.getAmount();

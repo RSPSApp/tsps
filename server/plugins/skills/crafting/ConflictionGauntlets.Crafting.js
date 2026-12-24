@@ -6,8 +6,8 @@
  * rsprox 3342 (revision 235, a Grid Master world) shows it whole: outside a bank, with the tears still in the bank, a box
  * says a bank is needed (t4617), so the bank is asked for first; in one, a box lists the three items (t4698, and t4739
  * for the tears used on the bracelet). With all three, a box asks, a menu asks again (t4774, t4777), and Yes plays the
- * making: the line and the gauntlets in a box with no "Click here to continue" (t4779). The items go, the gauntlets come
- * in the bracelet's slot, the experience is paid and the box gets its continue 27 ticks later (t4806). On normal worlds
+ * making: the line and the gauntlets in a box with no "Click here to continue" (t4779). The items go, the gauntlets come,
+ * the experience is paid and the box gets its continue 27 ticks later (t4806). On normal worlds
  * other players were recorded playing the same animation and graphic (rsprox.com, revision 243,
  * 3a0817ac7f864494a2bfc39b89700f0c@2389).
  *
@@ -15,8 +15,11 @@
  * - how far from a bank still counts: the shared `league:near-bank`, eight tiles;
  * - the words for too low a level, and that they come after the items are asked for;
  * - that tears used on the cloth answer like the other two pairs;
- * - that the player can't act during the 27 ticks (the recorded one didn't try), and that a death, a logout or a move by
- *   something else in them ends the making with nothing taken and nothing made;
+ * - that the gauntlets come in the bracelet's slot: in rsprox 3342 that was also the first free one;
+ * - the 27 ticks, in which no recorded player did anything: clicks on the world and the pack are dropped and no hit is
+ *   answered, while prayers, worn gear and windows still work;
+ * - that a death, a logout, a move by something else, or an item no longer in the pack on the last tick leaves everything
+ *   as it was, with nothing taken and nothing made;
  * - preset copies (PvP presets) are refused, as in the rest of Crafting.
  */
 const ObstacleRunner = require("../agility/ObstacleRunner.Agility");
@@ -33,6 +36,8 @@ const MAKING_TICKS = 27;
 /** human_craft_confliction and spotanim_confliction_craft, on the tick of the Yes. */
 const MAKING_SEQ = 12403;
 const MAKING_SPOTANIM = 3369;
+/** The combat code's flag for a player who doesn't fight back. */
+const NO_RETALIATE_FLAG = "combat:no-retaliate";
 
 // The line breaks are live's (rsprox 3342), except in the level text.
 const TEXT = Object.freeze({
@@ -113,7 +118,7 @@ function finish(player) {
   show(player, new ItemStatementDialogue(0, I.CONFLICTION_GAUNTLETS, TEXT.made));
 }
 
-/** The 27 ticks: the player stands still, their clicks are dropped, and the items are theirs until the last tick. */
+/** The 27 ticks: the player stands still, clicks on the world and the pack are dropped, and the items stay until the last. */
 function make(player) {
   if (!ready(player)) return;
   const { ActionDialogue, ItemIdentifiers: I, ItemStatementDialogue } = Shared.getCore();
@@ -123,6 +128,7 @@ function make(player) {
   }, true);
   show(player, held);
   player.getCombat().holdFullStall(false);
+  player.setFlag(NO_RETALIATE_FLAG, true);
   ObstacleRunner.run({ player }, [
     { anim: MAKING_SEQ },
     { gfx: MAKING_SPOTANIM },
@@ -132,6 +138,7 @@ function make(player) {
     keepAnimation: true,
     onFinish: () => {
       player.getCombat().releaseFullStall();
+      player.setFlag(NO_RETALIATE_FLAG, false);
       // Cut short: the box has no continue, so it would stay.
       if (manager.getCurrent() !== held) return;
       manager.reset();
@@ -143,8 +150,11 @@ function make(player) {
 function use({ player, usedItemId, usedWithItemId }) {
   const ids = materials().map(([id]) => id);
   if (!Shared.isMembersWorld() || !ids.includes(usedItemId) || !ids.includes(usedWithItemId)) return false;
-  if (ObstacleRunner.isBusy(player) || !ready(player)) return true;
-  const { OptionDialogue } = Shared.getCore();
+  if (ObstacleRunner.isBusy(player)) return true;
+  const { OptionDialogue, TaskManager } = Shared.getCore();
+  // A new action ends the one running: a fletching loop, say, goes on behind an open box.
+  TaskManager.cancelTasks(player.getIndex());
+  if (!ready(player)) return true;
   show(player, box(TEXT.question), new OptionDialogue(1, {
     executeOption(option) {
       player.getDialogueManager().reset();

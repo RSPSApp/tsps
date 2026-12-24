@@ -271,11 +271,65 @@ test("a death, a logout or a move by something else ends it on any tick: nothing
       assert.equal(s.group(), ITEM_BOX);
       end(s);
       assert.deepEqual([s.slots(), s.xp.length, name === "death" ? held(s.p) : busy(s.p)], [untouched(), 0, false], `${name} ${after} ticks in`);
+      assert.equal(s.p.hasFlag("combat:no-retaliate"), false, `${name} ${after} ticks in: fights back again`);
       assert.equal(s.group(), -1, `${name} ${after} ticks in: the box with no continue goes`);
       for (let n = 0; n <= MAKING_TICKS; n++) s.turn();
       assert.equal(s.pack.getAmount(I.CONFLICTION_GAUNTLETS), 0, `${name} ${after} ticks in`);
     }
   }
+});
+
+test("a stack of logs being cut stops at the use, before the box", async (t) => {
+  const s = crafter(t);
+  const [KNIFE, LOGS] = [0, 1];
+  s.pack.setItem(KNIFE, new core.Item(I.KNIFE, 1));
+  for (let n = 0; n < 10; n++) s.pack.setItem(LOGS + n, new core.Item(I.LOGS, 1));
+  s.p.getSkillManager().setMaxLevel(core.Skill.FLETCHING, 99, false).setCurrentLevel(core.Skill.FLETCHING, 99, false);
+  await s.use(KNIFE, LOGS);
+  await s.send({ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 });
+  while (s.pack.getAmount(I.LOGS) === 10 && s.now() < 12) s.turn();
+  const left = s.pack.getAmount(I.LOGS);
+  assert.ok(left > 0 && left < 10, `the cutting runs (${left} left)`);
+  s.xp.length = 0;
+  await s.begin();
+  const animations = s.plays.length;
+  for (let n = 0; n < MAKING_TICKS; n++) s.turn();
+  assert.equal(s.idAt(BRACELET_SLOT), I.CONFLICTION_GAUNTLETS);
+  assert.deepEqual([s.pack.getAmount(I.LOGS), s.plays.length, s.xp.map(([, skill]) => skill)], [left, animations, ["Crafting", "Smithing"]]);
+});
+
+test("a hit during the making isn't answered, and is again afterwards", async (t) => {
+  const s = crafter(t);
+  s.p.setAutoRetaliate(true);
+  const guard = core.NPC.create(core.NpcIdentifiers.GUARD, new core.Location(BANK[0] + 1, BANK[1], 0));
+  core.World.getNpcs().add(guard);
+  guard.setRegistered(true);
+  t.after(() => core.World.getNpcs().remove(guard));
+  /** Whether the player turns on the guard for a hit landing now. */
+  const answers = () => {
+    core.CombatFactory.handleRetaliation(guard, s.p);
+    s.turn();
+    const target = s.p.getCombat().getTarget();
+    s.p.getCombat().setTarget(null);
+    return target === guard;
+  };
+  assert.equal(answers(), true, "before it");
+  await s.begin();
+  for (let n = 1; n < MAKING_TICKS; n++) assert.equal(answers(), false, `${n} ticks in`);
+  s.turn();
+  assert.equal(s.idAt(BRACELET_SLOT), I.CONFLICTION_GAUNTLETS);
+  assert.equal(answers(), true, "after it");
+});
+
+test("the bracelet gone from the pack on the last tick: nothing taken, nothing made", async (t) => {
+  const s = crafter(t);
+  await s.begin();
+  for (let n = 1; n < MAKING_TICKS; n++) s.turn();
+  s.pack.setItem(BRACELET_SLOT, new core.Item(-1, 0));
+  s.turn();
+  assert.deepEqual(s.slots(), [[-1, 0], [I.DEMON_TEAR, 12739], [I.MOKHAIOTL_CLOTH, 1]]);
+  said(s, DOUBLE_BOX, TEXT.items);
+  assert.equal(busy(s.p), false);
 });
 
 test("two players make theirs side by side", async (t) => {

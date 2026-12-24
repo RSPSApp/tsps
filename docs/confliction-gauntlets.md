@@ -24,18 +24,24 @@ The rest is [rsprox 3342](https://rsprox.net/database), revision 235, on a Grid 
 | 4774 | Cloth on the bracelet with all three: a box asks, with the cloth and the bracelet beside it. |
 | 4777 | After the continue, a menu: "Do you wish to make a pair of confliction gauntlets?" "Yes." "No." |
 | 4779 | Yes: `human_craft_confliction` (12403), `spotanim_confliction_craft` (3369), and a box with the gauntlets and no continue: "You carefully craft a pair of confliction gauntlets." |
-| 4806 | 27 ticks later the three items go, the gauntlets come in the bracelet's slot, the experience is paid, and the same box comes with its continue. |
+| 4806 | 27 ticks later the three items go, the gauntlets come in slot 15 (the bracelet's, and also the first free one), the experience is paid, and the same box comes with its continue. |
 
 On normal worlds, other players play the same animation and graphic on one tick (rsprox.com, revision 243,
-`3a0817ac7f864494a2bfc39b89700f0c@2389`; twelve more there and rsprox 3168 and 3236), but no box can be seen for them.
+`3a0817ac7f864494a2bfc39b89700f0c@2389`, and twelve more there; rsprox 3168 tick 50 and 3236 tick 6264, revision 232,
+world 367), but no box can be seen for them. The thirteen on rsprox.com stood at the Grand Exchange, and none of them did
+anything before tick 28; two were out of sight by then.
 
 Ours:
 
 - A bank within eight tiles counts: the shared `league:near-bank` query, as for the Necklace of rupture.
 - The words for too low a level, and that they come after the items are asked for.
 - Tears used on the cloth answer like the other two pairs.
-- During the 27 ticks the player stands still and their clicks are dropped. The recorded player made none.
-- A death, a logout or a move by something else in those ticks ends it with nothing taken and nothing made.
+- The gauntlets come in the bracelet's slot.
+- Starting it ends what the player was doing, such as cutting a stack of logs.
+- During the 27 ticks clicks on the world and the pack are dropped, and the player doesn't fight back. Prayers, worn gear
+  and windows still answer.
+- A death, a logout or a move by something else in those ticks ends it with nothing taken and nothing made. So does an item
+  that has left the pack by the last tick, into a trade for example.
 - Preset copies (PvP presets) are refused, as in the rest of Crafting.
 
 The ornamented bracelet doesn't work: the Wiki's recipe names the plain one only.

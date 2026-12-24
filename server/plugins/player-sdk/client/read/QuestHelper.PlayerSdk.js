@@ -90,7 +90,7 @@ class SdkReadQuestHelper {
       hintArrowNpcIndex: view.hint?.kind === "npc" ? view.hint.index : -1, // the arrow the client was last sent, as its own hint arrow
       varps: { ...view.widgets.vars.varps }, varbits: { ...view.widgets.vars.varbits }, varbitDefinitions: {}, questStates: {},
       inventory: items(this.getInventory()), equipment: items(this.getEquipment()),
-      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z, ...(looks ? { gender: looks.gender } : {}) },
+      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z, ...(looks ? { gender: looks.gender, combatLevel: looks.combatLevel } : {}) },
       skills,
       npcs: npcs.map((npc) => ({
         index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.shownId, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,

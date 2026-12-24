@@ -388,3 +388,110 @@ test("a click elsewhere never has the menu's components looked up", async (t) =>
   await dragOnto(f, INVENTORY << 16, 0, INVENTORY << 16, 1);
   assert.equal(lookedUp, once);
 });
+
+const saved = (f) => JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes))[Loadouts._test.SAVED];
+const drawn = (f, tab) => [all(f, tab), Object.keys(wornSlots).map((name) => Number(worn(f, tab, name)))];
+const twice = async (f, packet) => {
+  await f.c.dispatch([packet, { ...packet }]);
+  f.c.processTurnPackets();
+};
+const clickOn = (uid, slot, buttonNum = 1) => ({ type: "widget_action", widgetId: uid, groupId: uid >> 16, childId: uid & 0xffff, buttonNum, slot, itemId: -1 });
+const dragOf = (sourceWidgetId, sourceSlot, targetWidgetId, targetSlot) =>
+  ({ type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId: -1, targetWidgetId, targetSlot, targetItemId: -1 });
+
+test("the same click twice in a tick is two clicks, and a second one on what is gone is none", async (t) => {
+  const f = opened(t);
+  const [bag, menu] = [component(EXPERT, "inventory"), component(EXPERT, "menu")];
+  const before = all(f, EXPERT);
+  await twice(f, clickOn(bag, 4));
+  assert.deepEqual(all(f, EXPERT), before.with(4, -1), "only that one is discarded");
+  await press(f, bag, 9);
+  await twice(f, clickOn(menu, value(EXPERT, "br_anglerfish")));
+  assert.deepEqual([4, 9].map((slot) => carried(f, EXPERT, slot)), [id("br_anglerfish"), id("br_anglerfish")]);
+  const full = all(f, EXPERT);
+  await twice(f, dragOf(bag, 0, bag, 1));
+  assert.deepEqual(all(f, EXPERT), full, "there and back");
+  await twice(f, clickOn(component(EXPERT, "slot0"), 1));
+  assert.equal(varbit(f, "pvptut_loadout_a_worn_hat"), 0);
+  await twice(f, dragOf(menu, value(EXPERT, "br_torva_helm"), component(EXPERT, "slot0"), 1));
+  assert.equal(worn(f, EXPERT, "hat"), id("br_torva_helm"));
+  assert.deepEqual(all(f, EXPERT), full, "none of it went into the inventory");
+  Menu.open(f.p);
+  await twice(f, clickOn(D().getComponentId(Menu.LOADOUT_BUTTON), 1));
+  assert.deepEqual([isOpen(f), varbit(f, "pvptut_loadout_default_tab")], [true, 1]);
+  await send(f, { type: "move", worldX: BESIDE_PETE[0], worldY: BESIDE_PETE[1] - 2, modifierFlags: 0 });
+  assert.equal(isOpen(f), false, "a walk closes it");
+  const kept = drawn(f, EXPERT);
+  await twice(f, clickOn(bag, 0));
+  assert.deepEqual(drawn(f, EXPERT), kept);
+});
+
+const CHANGED = 6;
+const LEFT_AT = {
+  "with it open beside Pete": (f) => Loadouts.open(f.p, 2),
+  "with it open in a challenge": (f) => {
+    Session.start(f.p, Common.row(Combo.NAME), Combo.begin);
+    Loadouts.open(f.p, 2);
+  },
+};
+const LEFT_BY = {
+  "a logout": (f) => f.p.onLogout(),
+  "being moved elsewhere": (f) => { f.p.moveTo(new core.Location(3222, 3218, 0)); core.AreaManager.process(f.p); },
+  "the end of a challenge": (f) => { Session.end(f.p); },
+  "another challenge": (f) => { Session.end(f.p); Session.start(f.p, Common.row(Combo.NAME), Combo.begin); },
+};
+for (const [state, begin] of Object.entries(LEFT_AT)) {
+  test(`left ${state}, what was changed is kept, and the next challenge hands it out`, async (t) => {
+    for (const [way, leave] of Object.entries(LEFT_BY)) {
+      const f = actor(t);
+      begin(f);
+      await press(f, component(COMBO, "inventory"), CHANGED);
+      const expected = drawn(f, COMBO);
+      assert.equal(varbit(f, "pvptut_loadout_c_inv_06"), 0);
+      leave(f);
+      const g = actor(t);
+      PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+      Session.end(g.p);
+      Loadouts.open(g.p, 2);
+      assert.deepEqual(drawn(g, COMBO), expected, `${way}: ${state}`);
+      assert.deepEqual(drawn(g, EXPERT), drawn(opened(t), EXPERT), `${way}: the other tabs`);
+      g.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+      assert.ok(Session.start(g.p, Common.row(Combo.NAME), Combo.begin), `${way}: another challenge`);
+      assert.equal(g.inv.getItems()[CHANGED]?.getId() > 0, false, `${way}: handed out as changed`);
+      Session.end(g.p);
+    }
+  });
+}
+
+test("the first and last thing of every list fits every slot it can go in, and comes back from a save", async (t) => {
+  const f = opened(t);
+  for (const tab of [EXPERT, INTERMEDIATE, COMBO]) {
+    const last = Math.max(...list(tab).keys());
+    const [bag, menu] = [component(tab, "inventory"), component(tab, "menu")];
+    for (const edge of [1, last]) {
+      for (let slot = 0; slot < 28; slot++) await press(f, bag, slot);
+      for (let slot = 0; slot < 28; slot++) await press(f, menu, edge);
+      assert.deepEqual(all(f, tab), Array(28).fill(Number(list(tab).get(edge))), `${tab.name}: ${edge}`);
+    }
+    for (const [name, slot] of Object.entries(wornSlots)) {
+      const wearable = [...list(tab)].filter(([, item]) => D().getItem(Number(item))?.params?.get(1564) === slot).map(([place]) => place);
+      for (const edge of new Set([Math.min(...wearable), Math.max(...wearable)].filter(Number.isFinite))) {
+        await dragOnto(f, menu, edge, component(tab, `slot${slot}`), 1);
+        assert.equal(worn(f, tab, name), list(tab).get(edge), `${tab.name}: ${name} ${edge}`);
+      }
+    }
+    const before = drawn(f, tab);
+    for (const outside of [-1, 28, 65535]) {
+      await press(f, bag, outside);
+      await dragOnto(f, bag, 0, bag, outside);
+      await dragOnto(f, bag, outside, bag, 0);
+    }
+    for (const outside of [-1, 0, last + 1, 65535]) await press(f, menu, outside);
+    assert.deepEqual(drawn(f, tab), before, `${tab.name}: nothing outside the list or the slots does anything`);
+    assert.equal(saved(f)[tab.name].inventory.length, 28);
+    const g = actor(t);
+    PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+    Loadouts.open(g.p);
+    assert.deepEqual(drawn(g, tab), before, `${tab.name}: after a save`);
+  }
+});

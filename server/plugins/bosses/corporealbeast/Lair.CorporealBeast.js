@@ -9,10 +9,13 @@
  * a tick later; inside, the Corp overlay (interface 13) opens, and it closes on death.
  * Wiki: the lair is multi-combat and outside the Wilderness; the cave can't be entered while
  * in combat; pets can't be taken into the lair.
+ * The cave counts as long as logging out does: rsprox 837 (rev 234, a Grid Master world) refuses it through
+ * 15 ticks after a wilderness ent's hit (t257 to t272, "You cannot enter the cave whilst in combat.") and lets
+ * the player in on the 16th (t273).
  * Cache: the cave (678, 3201 3679); in each copy of the lair the exit (679, 2963 4382 / 4254)
  * and the passage (677, 2971 4382 / 4254, 3 tiles wide, Go-through and Peek); script 693
  * shows varbit 999 as "Damage: N".
- * Offline_Scape: where the cave and the exit put you, and the messages for combat, followers
+ * Offline_Scape: where the cave and the exit put you, and the messages for followers
  * and the exit's warning (not in the capture or the Wiki). Peek's line is captured (peekText).
  */
 
@@ -34,8 +37,8 @@ function playersInRoom() {
 function enterCave({ player, objectId }) {
   if (objectId !== Shared.OBJECT.CAVE) return false;
   const { CombatFactory } = Shared.core();
-  if (CombatFactory.inCombat(player)) {
-    player.sendMessage("You cannot enter the cave while in combat.");
+  if (CombatFactory.inCombat(player) || player.inLogoutCombat()) {
+    player.sendMessage("You cannot enter the cave whilst in combat.");
     return true;
   }
   player.moveTo(Shared.loc(Shared.shifted(Shared.CAVE_ARRIVAL, Shared.roomFor(player))));

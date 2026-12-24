@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Recipe for Disaster",
-  "note": "2026-12-24, branch fix/8302-rfd-lumbridge-guide (#8302): in Traiborn's egg quiz the player turns to the person hatching from the egg, and back to Traiborn with the question, on the ticks of the user's rev 243 recording RFD-LumbridgeGuide (636, 657). Whichever council member is freed last, Aris now restarts time; six of the eight had her count \"0 council members left\" instead (Wiki: the cutscene follows the last council member; RFD-KingAwowogei 4532-4632). Verified by server/tests/rfd-lumbridge-guide.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/rfd-lumbridge-guide.test.cjs"
-  ]
-}

@@ -648,7 +648,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GemstoneCrab` | GemstoneCrab | bosses | yes | The Gemstone Crab world boss in the Tlati Rainforest: a ten-minute timer that burrows between three mines and leaves a shell to mine for gems. (members only) |
 | `GiantLairs` | GiantLairs | bosses | yes | Obor and Bryophyta: their key-locked lairs, fights, chests and giant bones. |
 | `GiantMole` | GiantMole | bosses | yes | The Giant Mole in the Falador Mole Hole: melee only, burrowing to fixed resurface spots between 5% and 50% hitpoints. (members only) |
-| `GodWars` | GodWars | bosses | yes | God Wars Dungeon: the dungeon and its essence, camp crossings, the generals' shared or private chambers, and the generals' and bodyguards' fights. (members only) |
+| `GodWars` | GodWars | bosses | yes | God Wars Dungeon: the dungeon and its essence, camp crossings, the generals' shared or private chambers, and the generals' and bodyguards' fights; the Wilderness God Wars Dungeon's followers attack on sight. (members only) |
 | `GrotesqueGuardians` | GrotesqueGuardians | bosses | yes | Dusk and Dawn on the Slayer Tower roof: the key, bell and exit, the four-phase fight, the kill and the magical chest that keeps a death's items. (members only) |
 | `Hueycoatl` | Hueycoatl | bosses | yes | The Hueycoatl in the Darkfrost, Varlamore: a public or private fight with five body segments, Rain Fire, pillars, the half-health shield and a final phase. (members only) |
 | `IceTrollKing` | IceTrollKing | bosses | yes | The Ice Troll King (The Fremennik Isles): melee, a freezing Magic attack, thrown rocks and the knockback special. (members only) |
@@ -1306,7 +1306,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Gravestones` | Gravestones | world | yes | A PvM death leaves a gravestone only you can see for 15 minutes, then items go to Death's Office. Can be turned off for the older drop behaviour. |
 | `GroundItemsEditor` | GroundItemsEditor | world | yes | Loads ground item placements saved by the map editor. |
 | `HalloweenEvents` | HalloweenEvents | world | yes | The 2025 Halloween Spook-a-thon Decoration Contest, with its dialogue and spooky chair items, running only in its calendar window. |
-| `HolidayRewards` | HolidayRewards | world | yes | Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, and his Redeem-code prompt. |
+| `HolidayRewards` | HolidayRewards | world | yes | Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, his Redeem-code prompt and banana hat, and Gilbert's rainbow items. |
 | `IntelligenceGathering` | IntelligenceGathering | world | yes | Intelligence Gathering: the information board, Captain Ginea's hand-in and the timed gang meetings with a boss and gangsters. (members only) |
 | `KeldagrimMinecarts` | KeldagrimMinecarts | world | yes | Keldagrim minecarts: conductors sell tickets, with rides between Keldagrim, Ice Mountain, White Wolf Mountain and the Grand Exchange. (members only) |
 | `LadyOfTheWaves` | LadyOfTheWaves | world | yes | Captain Shanks on the Lady of the Waves sells a ship ticket after Shilo Village and sails you to Port Khazard or Port Sarim. (members only) |

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Gnome gliders",
-  "note": "2026-12-23, branch fix/transport-deaths-2: a player who dies during a flight stays where they fell. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/Landing.js",
-    "server/plugins/world/GnomeGliders.plugin.js",
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

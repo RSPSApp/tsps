@@ -696,6 +696,7 @@ export class Player extends Mobile {
         const shouldProcessArea =
             !isBot ||
             this.botRule("fullSpeed") ||
+            this.getArea()?.runsEveryTurnForBots?.() === true ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);

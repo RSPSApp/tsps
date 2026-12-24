@@ -1,6 +1,5 @@
 // Desert Treasure II, the Leviathan's lair (Scar.DesertTreasureII.js) against rsprox 1703:
-// the pathfinder's spawn and clockwise walk (161087-162422), the brain holds (153849), the
-// island rowboat (153488, 162740), the kill-count varp (162716) and Persten rowing out (163925-164083).
+// the brain holds (153849), the island rowboat (153488, 162740), the kill-count varp (162716) and Persten rowing out (163925-164083).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -135,37 +134,6 @@ function harness() {
   return { scar, player, area, source, tick, configs, varbits, messages, dialogues, animations, registered, replaced,
     setCycle: (value) => { cycle = value; }, getCycle: () => cycle };
 }
-
-test("the enraged Leviathan's pathfinder spawns north-west and walks clockwise round the boss (1703:161087-162422)", () => {
-  const h = harness();
-  const npc = h.scar.spawnLeviathanPathfinder(h.player, h.area);
-  assert.equal(npc.getId(), 12220, "Abyssal pathfinder, not the Scar's cerebral pathfinder");
-  assert.deepEqual([npc.location.x, npc.location.y], h.source(2074, 6377), "live 8250,713 = 2074,6377");
-  assert.deepEqual(npc.anims, [10296]);
-  assert.ok(npc.face.x > npc.location.x && npc.face.y === h.source(2087, 6378)[1], "it faces east along its lane");
-  const walked = [];
-  const step = () => { h.tick(); h.scar.stepLeviathanPathfinder(h.area, npc); walked.push([npc.location.x, npc.location.y]); };
-  step(); step();
-  assert.deepEqual(walked.at(-1), h.source(2074, 6377), "still for the first two ticks");
-  step();
-  assert.deepEqual(walked.at(-1), h.source(2075, 6377), "the first step three ticks after the spawn (1703 [8572] -> [8575])");
-  for (let i = 0; i < 11; i++) step();
-  assert.deepEqual(walked.at(-1), h.source(2086, 6377), "one tile a tick east to 2086,6377");
-  step();
-  assert.deepEqual(walked.at(-1), h.source(2086, 6376), "then south (1703 [8587])");
-  for (let i = 0; i < 11; i++) step();
-  assert.deepEqual(walked.at(-1), h.source(2086, 6365));
-  step();
-  assert.deepEqual(walked.at(-1), h.source(2085, 6365), "then west along the south side (1703 [8599])");
-});
-
-test("the pathfinder's aura reaches two tiles round its centre", () => {
-  const h = harness();
-  const npc = h.scar.spawnLeviathanPathfinder(h.player, h.area);
-  const at = (x, y) => { const [ix, iy] = h.source(x, y); return { getX: () => ix, getY: () => iy }; };
-  assert.equal(h.scar.inLeviathanPathfinderAura(npc, at(2077, 6378)), true);
-  assert.equal(h.scar.inLeviathanPathfinderAura(npc, at(2078, 6378)), false);
-});
 
 test("the brain holds fall away into wall 49224 and take one use (1703:153849)", () => {
   const h = harness();

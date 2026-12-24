@@ -152,6 +152,18 @@ test("Talk-to on the zoo Larry still opens Cold War's conversation", async (t) =
   await f.until(() => MultiChatboxPrompt.getPending(f.player) || f.player.getDialogueManager().getCurrent(), "Larry's conversation");
 });
 
+test("Larry at the Rellekka boat talks of My Arm to a player who has asked My Arm along, not before or after", async (t) => {
+  const FRIENDS = "quest.making_friends_with_my_arm.stage";
+  const asked = async (stage) => {
+    const f = character(t, { stage: 135, at: [2707, 3733, 0], attributes: { [FRIENDS]: stage } });
+    f.talk(core.NpcIdentifiers.LARRY_2);
+    await f.until(() => MultiChatboxPrompt.getPending(f.player) || f.player.getDialogueManager().getCurrent()?.getOptions, "Larry's menu");
+    const options = MultiChatboxPrompt.getPending(f.player)?.options ?? f.player.getDialogueManager().getCurrent().getOptions();
+    return options.some((option) => (option.text ?? option) === "Can I transport My Arm in your boat?");
+  };
+  assert.deepEqual([await asked(5), await asked(10), await asked(20), await asked(200)], [false, true, true, false]);
+});
+
 test("whatever the player says about the patrol, Larry goes on to his plan", async (t) => {
   // State.ColdWar.js: OBSERVED 15, PLAN 20. "That's crazy!" is the answer Quest Helper gives.
   for (const answer of ["That's crazy!", "It did seem rather suspicious."]) {

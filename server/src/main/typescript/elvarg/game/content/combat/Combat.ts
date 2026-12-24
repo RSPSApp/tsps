@@ -102,6 +102,8 @@ export class Combat {
     private autoRetaliating = false;
     private attacker: Mobile | null = null;
     private dyingOpponent: Mobile | null = null;
+    /** Cycle a monster's PJ hold on this character last ran out by itself, -1 when never. */
+    private monsterHoldExpiredCycle = -1;
     /** Cycle of the last hit an attacker landed on this character, -1 when combat was cleared. */
     private lastAttackedCycle = -1;
     /** Cycle of the last hit a player landed on this character (any damage, splashes included), -1 when never. */
@@ -418,7 +420,10 @@ export class Combat {
             const timerMs = this.attacker.isNpc() || this.character.isNpc()
                 ? Combat.PJ_TIMER_MS
                 : Combat.pvpPjTimerMs(this.character);
-            if (this.lastAttack.elapsedTime(timerMs)) this.clearAttacker();
+            if (this.lastAttack.elapsedTime(timerMs)) {
+                if (this.attacker.isNpc()) this.monsterHoldExpiredCycle = cycle;
+                this.clearAttacker();
+            }
         }
 
         // A plugin scripted this NPC's walk; it owns the movement queue and the
@@ -1103,6 +1108,10 @@ export class Combat {
     /** Ticks since an attacker last hit this character, or Infinity when it was never hit or combat was cleared. */
     public ticksSinceAttacked(): number {
         return this.lastAttackedCycle < 0 ? Infinity : World.getProcessCycle() - this.lastAttackedCycle;
+    }
+    /** Ticks since a monster's PJ hold ran out by itself (its death or a combat reset is no expiry), or Infinity. */
+    public ticksSinceMonsterHoldExpired(): number {
+        return this.monsterHoldExpiredCycle < 0 ? Infinity : World.getProcessCycle() - this.monsterHoldExpiredCycle;
     }
     private clearAttacker(): void {
         // PJ expiry releases the attacker; it is not another hit or an explicit

@@ -48,8 +48,9 @@ function refuse(player, who) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, who.line, undefined, CROSS)));
 }
 
+/** False leaves the click to Managing Miscellania, which rakes the patch after the quest. */
 function rakePatch(event) {
-  if (!PATCHES[0].loc.test(locName(event.objectId)) || Kingdom.royalTrouble(event.player)) return;
+  if (!PATCHES[0].loc.test(locName(event.objectId)) || Kingdom.royalTrouble(event.player)) return false;
   event.handled = true;
   refuse(event.player, FARMER);
 }

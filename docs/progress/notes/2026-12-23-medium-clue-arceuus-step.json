@@ -1,8 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Medium clues",
-  "note": "2026-12-23, branch fix/clue-withheld-steps: \"Yawn in the centre of the Arceuus Library.\" is no longer given to an Ironman (Wiki Treasure Trails/Guide/Emote clues/Medium, revision 15392358, quoting Mod Ash, 25 April 2019: \"that one is blocked for Iron players\", https://twitter.com/JagexAsh/status/1121328142336110592). It covers all six Ironman modes, and league characters, who are Ironmen here; no source names the modes one by one. A player who already holds the step keeps it. The other 166 medium steps are given as before. Verified by server/tests/treasure-trails-withheld-steps.test.cjs, with every plugin loaded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/treasuretrails/trails/Withheld.TreasureTrails.js",
-    "server/tests/treasure-trails-withheld-steps.test.cjs"
-  ]
-}

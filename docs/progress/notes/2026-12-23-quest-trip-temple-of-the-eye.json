@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Temple of the Eye",
-  "note": "2026-12-23, branch fix/quest-trip-talks: the one-time teleports of the Mage of Zamorak and Wizard Persten, and the essence mine teleport in the quest's own talks, follow the rules of the click that opened the talk; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

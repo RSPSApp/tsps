@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute",
-  "note": "2026-12-23, branch fix/ribbiting-tale-rest-rsprox-parity: the stone thrown at the lily pad keeps its box up, with the continue four ticks in and then until the player goes on, and is thrown the tick after the walk's last step; the orange tree is chopped two ticks after the last step by a player who walks up; neither takes the minimap away; world clicks do nothing meanwhile; and busy (12393) stays on until the box or line closes (00f9e47a ticks 809-816 and 817-825). rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 807-825, 5c233a3a07df4e2fa5e7d38ec2bddf4c 747-775, ebad4536d9a847b387ba6cc5a537950c 4955-4983 and 1cd8a386473d4f2b84efdddabdd26aea 7754-7780. Verified by server/tests/ribbiting-tale-pond.test.cjs. Task statuses are unchanged."
-}

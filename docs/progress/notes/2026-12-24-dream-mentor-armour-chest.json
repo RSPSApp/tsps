@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Dream Mentor",
-  "note": "2026-12-24, branch fix/dream-mentor-keeps-player-gear: putting an armour piece in Cyrisus's chest keeps the player's own item (it was destroyed). In OSRS Jack fills the chest from Cyrisus's bank, which is still not built. Verified by server/tests/dream-mentor-armour-chest.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/dream-mentor-armour-chest.test.cjs"
-  ]
-}

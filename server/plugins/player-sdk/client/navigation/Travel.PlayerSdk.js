@@ -114,7 +114,7 @@ function createTravel(core) {
       const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
       const option = Doors.passName(definition?.getInteractions?.(), name);
-      if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
+      if (Doors.isDoor(name, object.getType()) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
   };
@@ -130,8 +130,10 @@ function createTravel(core) {
     for (const object of RegionManager.mapObjectsAt(x, y, z)) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const name = ObjectDefinition.forId(object.getId())?.getName?.() ?? "";
-      if (/door|gate/i.test(name)) return { type: "map-door", menu: `Open ${name}`, id: object.getId(), object: { x, y, z } };
+      // Any form of it a player could see: one quest's door is another player's wall.
+      const names = [object.getId(), ...(CacheDefinitions.getObject?.(object.getId())?.transforms ?? [])].map((id) => (id >= 0 ? ObjectDefinition.forId(id)?.getName?.() : null) ?? "");
+      const name = names.find((n) => require("./Doors.PlayerSdk").isDoor(n, object.getType()));
+      if (name) return { type: "map-door", menu: `Open ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
   };

@@ -117,7 +117,10 @@ class BarbarianAssaultMatch {
   start() {
     if (this.ended) return;
     this.phase = PHASE.WAVE;
-    for (const player of this.players.keys()) this.moveIntoArena(player);
+    for (const player of this.players.keys()) {
+      player.getPacketSender().sendInterfaceRemoval(); // whatever window they still had open at the Outpost
+      this.moveIntoArena(player);
+    }
     this.beginWave();
   }
 

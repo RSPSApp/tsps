@@ -43,13 +43,15 @@ own area, and sets a wave's hitpoints and levels on each Penance it spawns, neve
 the NPC's shared definition.
 
 Entry is object 20226 (Barbarian Outpost ladder). The lobby is the surface around
-Commander Connad (`2534, 3572`; `LOBBY_BOUNDS`). It is an `Area`, and leaving it by any
-way (on foot, a teleport, another activity) takes a player off the team. The start
-checks every member again, because the area hears of a teleport a tick late: anyone who
-is gone, on their way out or dying is dropped. Leaving during the countdown stops it,
-and the others are told. One team forms at a time; the next can form as soon as it has
-gone in, whatever games are on. The Wiki doesn't say what live does when somebody
-leaves before the start, so the messages are ours. The Commander's generated `Talk-to` transcript owns
+Commander Connad (`2534, 3572`; `LOBBY_BOUNDS`). It is no `Area`: the Outpost stays an
+ordinary place for everything else that happens there. Each member of the team is checked
+on every tick instead, and is off it as soon as they have left the bounds by any way (on
+foot, a teleport, another activity), log out or lose their connection, also while a fight
+still keeps them in the world. The game starts after that tick's logouts and drops
+whoever is teleporting or dying as well. Leaving during the countdown stops it, and the
+others are told. The start closes any open window. One team forms at a time; the next can
+form as soon as it has gone in, whatever games are on. The Wiki doesn't say what live
+does when somebody leaves before the start, so the messages are ours. The Commander's generated `Talk-to` transcript owns
 that menu option, so the ladder opens the role prompt (the prompt is titled from
 Commander Connad); his `Get-rewards` option opens the reward shop. This is the one
 place where the generated dialogue constrains the intended flow.

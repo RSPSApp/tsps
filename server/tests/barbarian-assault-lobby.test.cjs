@@ -12,8 +12,11 @@ const { ATTACKER, COLLECTOR, DEFENDER, HEALER } = data.ROLE;
 const ROLES = [ATTACKER, COLLECTOR, DEFENDER, HEALER, ATTACKER];
 const OUTPOST = [2534, 3570];
 const LUMBRIDGE = [3222, 3218];
-/** The countdown, and a tick for the last player's areas to follow. */
-const START_TICKS = Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6) + 2;
+const COUNTDOWN = Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6);
+const START_TICKS = COUNTDOWN + 2;
+const STARTS = `Your team is ready. The game starts in ${data.START_COUNTDOWN_SECONDS} seconds.`;
+const WAITS = "A player has left your team. The game waits for another.";
+const EQUIPMENT_STATS = 84;
 
 /** `count` players at the ladder, in the world, with the lines they are told. */
 async function visitors(t, count) {
@@ -73,25 +76,82 @@ test("a player who leaves during the countdown stops it, and the others are told
   await people[0].ticks(START_TICKS);
   assert.deepEqual([people.some(playing), at(people[1])], [false, LUMBRIDGE]);
   for (const other of [people[0], people[2], people[3], people[4]]) {
-    assert.deepEqual([Lobby.inQueue(other.player), other.lines.at(-1)], [true, "A player has left your team. The game waits for another."]);
+    assert.deepEqual([Lobby.inQueue(other.player), other.lines.at(-1)], [true, WAITS]);
   }
 });
 
-test("a player on their way out on the very tick the game starts is not fetched back", async (t) => {
-  for (const leaving of [
-    (s) => goTo(s, LUMBRIDGE), // Landed, and the lobby hasn't heard yet.
-    (s) => s.player.setTeleporting(true), // The teleport has begun.
-  ]) {
+/** Every way a player leaves, done as their client does it or as the server hears of it. */
+const WAYS_OUT = {
+  "has landed elsewhere": (s) => goTo(s, LUMBRIDGE),
+  "teleports": ({ core, player }) => core.TeleportHandler.teleport(player, new core.Location(...LUMBRIDGE, 0), core.TeleportType.NORMAL, false),
+  "clicks the logout button": ({ core, player }) => core.World.queueLogoutRequest(player),
+  "loses the connection": ({ core, player }) => core.World.getRemovePlayerQueue().push(player),
+  "dies": ({ player }) => player.setHitpoints(0),
+};
+for (const [how, leaves] of Object.entries(WAYS_OUT)) for (const left of [2, 1]) {
+  test(`a player who ${how} ${left === 1 ? "on the tick the game starts" : "the tick before"} keeps the game from starting`, async (t) => {
     const people = await visitors(t, 5);
+    const [first, gone] = people;
     joinAll(people);
-    await people[0].ticks(Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6) - 1);
-    assert.equal(people.some(playing), false, "one tick to go");
-    leaving(people[1]);
-    await people[0].ticks(1);
-    assert.deepEqual([people.some(playing), Lobby.inQueue(people[1].player)], [false, false]);
-    people[1].player.setTeleporting(false);
-    for (const { player } of people) if (Lobby.inQueue(player)) Lobby.leave(player);
-  }
+    await first.ticks(COUNTDOWN - left);
+    assert.equal(people.some(playing), false);
+    leaves(gone);
+    for (let i = 0; i < 6; i++) {
+      await first.ticks(1);
+      assert.equal(people.some(playing), false, `nobody is moved in, not even for a tick (${i + 1})`);
+    }
+    assert.equal(Lobby.inQueue(gone.player), false);
+    for (const other of people.filter((s) => s !== gone)) {
+      assert.deepEqual([Lobby.inQueue(other.player), other.lines.slice(1)], [true, [STARTS, WAITS]], "told once");
+    }
+  });
+}
+
+test("a player whose connection is gone leaves the team, although a fight keeps them in the world", async (t) => {
+  const people = await visitors(t, 5);
+  const [first, gone] = people;
+  const { core, player } = gone;
+  joinAll(people);
+  await first.ticks(COUNTDOWN - 12);
+  player.getCombat().setUnderAttack(core.NPC.create(core.NpcIdentifiers.BARBARIAN, player.getLocation().clone()));
+  assert.ok(player.inLogoutCombat(), "they have just been hit");
+  core.World.getRemovePlayerQueue().push(player);
+  await first.ticks(12);
+  assert.equal(core.World.getPlayers().get(player.getIndex()), player, "still in the world as the game would start");
+  assert.deepEqual([people.some(playing), Lobby.inQueue(player), first.lines.at(-1)], [false, false, WAITS]);
+});
+
+test("a role taken at the ladder is given up by walking away", async (t) => {
+  const [s] = await visitors(t, 1);
+  const joined = await s.run(async (sdk) => {
+    await sdk.client.actions.interactLoc(/ladder/i, "Climb-down", { timeoutTicks: 20 });
+    await sdk.client.actions.navigateDialog([/Attacker/], { timeoutTicks: 20 });
+  }, { maxTicks: 80 });
+  assert.equal(joined.reached, true, joined.why);
+  assert.deepEqual([Lobby.inQueue(s.player), s.lines.at(-1)], [true, "You join the team as Attacker (1/5)."]);
+
+  const { maxY } = data.LOBBY_BOUNDS;
+  let last = null; // the last tile they were still on the team
+  await s.run((sdk) => sdk.client.actions.walkTo(2518, maxY + 6, 1, { timeoutTicks: 100 }), {
+    maxTicks: 160, until: () => { if (Lobby.inQueue(s.player)) last = at(s); return !Lobby.inQueue(s.player); },
+  });
+  assert.deepEqual([last[1] <= maxY, at(s)[1] > maxY, s.lines.at(-1)], [true, true, "You leave the team."]);
+});
+
+test("the start closes any window that is still open", async (t) => {
+  const people = await visitors(t, 5);
+  const { player } = people[0];
+  joinAll(people);
+  await people[0].ticks(COUNTDOWN - 1);
+  player.getPacketSender().sendInterface(EQUIPMENT_STATS);
+  assert.equal(player.getInterfaceId(), EQUIPMENT_STATS);
+  await people[0].ticks(2);
+  assert.deepEqual([people.every(playing), player.getInterfaceId()], [true, -1]);
+});
+
+test("the Outpost stays an ordinary place: standing there is being in no area", async (t) => {
+  const [s] = await visitors(t, 1);
+  assert.equal(s.player.getArea(), null);
 });
 
 test("nobody joins a team from elsewhere, with a role prompt left open", async (t) => {

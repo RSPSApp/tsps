@@ -582,7 +582,7 @@
       }
     },
     "Quests/Biohazard": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Biohazard",
         "revid": 15395681,
@@ -590,8 +590,8 @@
         "latestChangeDate": "2019-07-25"
       },
       "publicArchive": {
-        "query": "text:Biohazard",
-        "totalHits": 0,
+        "query": "varp:68 OR text:Biohazard",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

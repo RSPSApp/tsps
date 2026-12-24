@@ -6217,62 +6217,550 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:68",
               "text:Biohazard"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "7a1e76dec0117a4b2a17d0c5d9500a459042c803",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Biohazard core flows, refusal/failure states, and logout/recovery edge cases."
+                "Decline the quest at Elena, then ask her again.",
+                "Open the quest journal at every step and after completion.",
+                "Talk to Jerico, Omart, Kilron, Nurse Sarah, Julie, the mourners and the couriers before, during and after their part of the quest.",
+                "Talk to the sickest mourner without attacking him, with and without the key, and kill him with a ring of recoil alone and with Vengeance alone.",
+                "Give a courier the wrong vial, collect from Chancy in Varrock with a full backpack, and ask the chemist for touch paper again with a full backpack.",
+                "Lose the sample, a vial, the touch paper, the key and the gowns, and ask for each again.",
+                "Use the bird feed's Throw at the watchtower with more feed carried and banked, and away from it, and take more feed afterwards.",
+                "Teleport or log out during the rope ladder, the fence and Guidor's test."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10170",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t18730).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t18829).",
+                      "Varbit 9104 as Omart says \"I reckon some of Jerico's pigeons\", still at 2 (t18983).",
+                      "To 5 as the player lands in West Ardougne (t19092).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t19660).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t20110).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t20233).",
+                      "To 16 with the reward (t20467)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=18725&to=20472"
+                  },
+                  {
+                    "id": "rsprox.com:3dbbd0ed20244e8bbb768da411822849",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t300).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t395).",
+                      "To 5 as the player lands in West Ardougne (t554).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t1163).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t1521).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t1778).",
+                      "To 16 with the reward (t1955)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3dbbd0ed20244e8bbb768da411822849/?from=295&to=1960"
+                  },
+                  {
+                    "id": "rsprox.com:a8eb6d7663f545469af0d2609e8a32c1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t459).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t543).",
+                      "To 5 as the player lands in West Ardougne (t715).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t1317).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t1705).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t1861).",
+                      "To 16 with the reward (t2035)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8eb6d7663f545469af0d2609e8a32c1/?from=454&to=2040"
+                  },
+                  {
+                    "id": "rsprox.com:5e750f31870e4f5bae60749c77179639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t18542).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t18601).",
+                      "To 5 as the player lands in West Ardougne (t18873).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t19406).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t19856).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t19963).",
+                      "To 16 with the reward (t20209)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5e750f31870e4f5bae60749c77179639/?from=18537&to=20214"
+                  },
+                  {
+                    "id": "rsprox.com:27ba1e4435924d9181112f0547ce432c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t3438).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t3518).",
+                      "To 5 as the player lands in West Ardougne (t3869).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t4576).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t5184).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t5332).",
+                      "To 16 with the reward (t5663)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27ba1e4435924d9181112f0547ce432c/?from=3433&to=5668"
+                  },
+                  {
+                    "id": "rsprox.com:2a4e4f8b9acc4b95a787c012f7aaf993",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 68 goes to 1 with \"You've started a new quest\" on Elena's \"My father's friend Jerico is in communication with West Ardougne\" (t6669).",
+                      "To 2 on Jerico's \"I have arranged for two of them to aid you with a rope ladder\" (t6740).",
+                      "To 5 as the player lands in West Ardougne (t7031).",
+                      "To 12 with the box \"The chemist gives you some touch paper.\" (t7679).",
+                      "To 14 on Guidor's \"This result can only mean one thing\" (t8142).",
+                      "To 15 on Elena's \"Yes. King Lathas of East Ardougne\" (t8422).",
+                      "To 16 with the reward (t8673)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a4e4f8b9acc4b95a787c012f7aaf993/?from=6664&to=8678"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A declined start: no public recording found.",
+                  "Live also updates the recent-quests varps (6230, 6235 and 6236 with the start, 6230 again with each stage); not on main."
+                ],
+                "notes": "Now as recorded in all six (#10170): the quest starts, with \"You've started a new quest\", as Elena names Jerico and not on \"Yes.\" (3dbbd0ed t300); stage 2 comes with Jerico's \"I have arranged for two of them...\" (t395), 12 with the touch paper's box (t1163), 14 as Guidor gives his result (t1521) and 15 with Elena's \"Yes. King Lathas of East Ardougne.\" (t1778), so a talk left sooner is there again. Omart's request counts as he names Jerico's pigeons (varbit 9104, 74938f9a t18983)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10170",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Omart asks for a distraction (from t18963).",
+                      "The mourner behind the headquarters' door, head 9231 (from t19299).",
+                      "The chemist (from t19597).",
+                      "Guidor (from t20027).",
+                      "King Lathas (from t20325)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=18958&to=20330"
+                  },
+                  {
+                    "id": "rsprox.com:3dbbd0ed20244e8bbb768da411822849",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Elena's first talk with its chat heads (from t266).",
+                      "The mourner behind the headquarters' door, head 9231 (from t731).",
+                      "The chemist (from t1120).",
+                      "Guidor (from t1456).",
+                      "King Lathas (from t1857)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3dbbd0ed20244e8bbb768da411822849/?from=261&to=1862"
+                  },
+                  {
+                    "id": "rsprox.com:a8eb6d7663f545469af0d2609e8a32c1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Elena's first talk with its chat heads (from t428).",
+                      "The mourner behind the headquarters' door, head 9231 (from t896).",
+                      "The chemist (from t1275).",
+                      "Guidor (from t1638).",
+                      "King Lathas (from t1941)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8eb6d7663f545469af0d2609e8a32c1/?from=423&to=1946"
+                  },
+                  {
+                    "id": "rsprox.com:5e750f31870e4f5bae60749c77179639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Omart asks for a distraction (from t18732).",
+                      "The mourner behind the headquarters' door, head 9231 (from t19065).",
+                      "The chemist (from t19348).",
+                      "Guidor (from t19771).",
+                      "King Lathas (from t20054)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5e750f31870e4f5bae60749c77179639/?from=18727&to=20059"
+                  },
+                  {
+                    "id": "rsprox.com:27ba1e4435924d9181112f0547ce432c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Omart asks for a distraction (from t3666).",
+                      "The mourner behind the headquarters' door, head 9231 (from t4143).",
+                      "The chemist (from t4473).",
+                      "Guidor (from t5083).",
+                      "King Lathas (from t5443)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27ba1e4435924d9181112f0547ce432c/?from=3661&to=5448"
+                  },
+                  {
+                    "id": "rsprox.com:2a4e4f8b9acc4b95a787c012f7aaf993",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Omart asks for a distraction (from t6896).",
+                      "The mourner behind the headquarters' door, head 9231 (from t7250).",
+                      "The chemist (from t7600).",
+                      "Guidor (from t8061).",
+                      "King Lathas (from t8517)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a4e4f8b9acc4b95a787c012f7aaf993/?from=6891&to=8522"
+                  },
+                  {
+                    "id": "3218",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-01",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varrock's guard (t3784) and Hops (t6621) after the quest."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3218"
+                  },
+                  {
+                    "id": "3220",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Julie after the quest (t78-t80), and her request at Guidor's bedroom door then (t180-t188)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3220"
+                  },
+                  {
+                    "id": "rsprox.com:d9ad5cd6336d405b9846d3c12ce75460",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 470",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Asyff's opening lines, which his talk in this quest begins with (t6100-t6119)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d9ad5cd6336d405b9846d3c12ce75460/?from=6100&to=6119"
+                  },
+                  {
+                    "id": "rsprox.com:2a5cc9796b6a4f60bf2b342fa6e7fe89",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines of Asyff's (t1136-t1145)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a5cc9796b6a4f60bf2b342fa6e7fe89/?from=1136&to=1145"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The sickest mourner's talk, Jerico once Omart has asked, Nurse Sarah, Julie during the quest, Asyff and the gown after his opening lines, a wrong vial, Elena's replacement items and most talks after the quest: no public recording found. Their words are the Wiki's.",
+                  "Lines no public recording shows keep the default chat animation. A recorded line repeated in such a talk has its own there too, by inference.",
+                  "That Jerico's part of the quest ends as Elena has the distillator, and that Guidor's talk ends when an item he asks for has gone meanwhile, is our choice.",
+                  "Live holds varbit busy (12393) through talks, boxes and the rope ladder; not on main."
+                ],
+                "notes": "Now as recorded (#10170): 165 lines have live's chat animations, 152 of them from the six whole runs, nine from rsprox.net 3218 and 3220 and four of Asyff's from d9ad5cd6 and 2a5cc979; the mourner behind the headquarters' door shows his own face (3dbbd0ed t731); and Julie's request at the bedroom door is on the quest's page after the quest too (rsprox.net 3220 t180-t188). From the Wiki alone, also since #10170: the sickest mourner asks for a doctor and attacks on each answer, and with the key held wants to be left alone; Jerico speaks of the distraction once Omart has asked for it; outside their part of the quest its people have only their own pages, but Omart warns about his ladder until Song of the Elves; and Elena asks about the king once."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10170",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t18859).",
+                      "The bird feed is thrown (t19035).",
+                      "Omart's rope ladder scene (from t19088).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t19398).",
+                      "The distillator is found (t19402).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t19516).",
+                      "Elena's front door lets the player through and shuts (t18748-t18750).",
+                      "Guidor's bedroom door does the same (t20017-t20019)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=18743&to=20024"
+                  },
+                  {
+                    "id": "rsprox.com:3dbbd0ed20244e8bbb768da411822849",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t412).",
+                      "The bird feed is thrown (t492).",
+                      "Omart's rope ladder scene (from t550).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t822).",
+                      "The distillator is found (t836).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t1011).",
+                      "Elena's front door lets the player through and shuts (t252).",
+                      "Guidor's bedroom door does the same (from t1447)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3dbbd0ed20244e8bbb768da411822849/?from=247&to=1452"
+                  },
+                  {
+                    "id": "rsprox.com:a8eb6d7663f545469af0d2609e8a32c1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t559).",
+                      "The bird feed is thrown (t662).",
+                      "Omart's rope ladder scene (from t711).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t972).",
+                      "The distillator is found (t992).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t1170).",
+                      "Elena's front door lets the player through and shuts (t1180).",
+                      "Guidor's bedroom door does the same (from t1628)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8eb6d7663f545469af0d2609e8a32c1/?from=554&to=1633"
+                  },
+                  {
+                    "id": "rsprox.com:5e750f31870e4f5bae60749c77179639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t18627).",
+                      "The bird feed is thrown (t18807).",
+                      "Omart's rope ladder scene (from t18869).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t19143).",
+                      "The distillator is found (t19148).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t19247).",
+                      "Elena's front door lets the player through and shuts (t18554).",
+                      "Guidor's bedroom door does the same (from t19762)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5e750f31870e4f5bae60749c77179639/?from=18549&to=19767"
+                  },
+                  {
+                    "id": "rsprox.com:27ba1e4435924d9181112f0547ce432c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t3542).",
+                      "The bird feed is thrown (t3794).",
+                      "Omart's rope ladder scene (from t3865).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t4244).",
+                      "The distillator is found (t4251).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t4379).",
+                      "Elena's front door lets the player through and shuts (t3451).",
+                      "Guidor's bedroom door does the same (from t5069)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27ba1e4435924d9181112f0547ce432c/?from=3446&to=5074"
+                  },
+                  {
+                    "id": "rsprox.com:2a4e4f8b9acc4b95a787c012f7aaf993",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest cupboard: message and reach (t6780).",
+                      "The bird feed is thrown (t6974).",
+                      "Omart's rope ladder scene (from t7027).",
+                      "The cage gate's box, then \"The gate is locked. You need a key.\" (from t7342).",
+                      "The distillator is found (t7346).",
+                      "Elena hands out honey, ethenea, broline and the sample, in that order (t7474).",
+                      "Elena's front door lets the player through and shuts (t6680).",
+                      "Guidor's bedroom door does the same (from t8049)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a4e4f8b9acc4b95a787c012f7aaf993/?from=6675&to=8054"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A kill by recoil, the touch paper and the coins with a full backpack, the spare copies, the feed's Throw and replacing the quest's items: no public recording found.",
+                  "Two inferences beyond the Wiki's words: Vengeance alone gives the key as recoil does, and the throw also removes the bird feed left in the bank (the Wiki says \"additional copies\").",
+                  "A teleport, death or logout on the rope ladder leaves the player on their side, moves no stage and still puts the walls back: our choice, no public recording found.",
+                  "Guidor's bedroom door opens for everyone on the way out: our choice.",
+                  "Investigate without feed, the fence before the crossing, leaving south-east Varrock with a vial, and a full backpack at Elena's hand-out are our own on main."
+                ],
+                "notes": "Now as recorded (#10170): a cupboard is reached for at once from beside it, and a tick later after a walk (3dbbd0ed t412, t689-t690); the cage gate's box is followed by \"The gate is locked. You need a key.\" as it is continued (t822-t825); Elena's front door and Guidor's bedroom door let the player through and shut two ticks later (t317-t319, t1451-t1453); Elena hands out honey, ethenea, broline and the sample in that order (t1011); and Guidor takes the five items as he gives his result (t1521). From the Wiki alone, also since #10170: the mourner killed by a ring of recoil gives the key; the chemist's second touch paper and Chancy's 10 coins fall at the player's feet when the backpack is full; spare copies of the quest's items go when their pages say; and the bird feed's own Throw works by the watchtower and is refused elsewhere."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10170",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74938f9aaa0948ed964b0af3a92708aa",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-09",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t20467).",
+                      "King Lathas's question once the scroll is closed (t20473)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74938f9aaa0948ed964b0af3a92708aa/?from=20462&to=20478"
+                  },
+                  {
+                    "id": "rsprox.com:3dbbd0ed20244e8bbb768da411822849",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 567",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t1955).",
+                      "King Lathas's question once the scroll is closed (t1957)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3dbbd0ed20244e8bbb768da411822849/?from=1950&to=1962"
+                  },
+                  {
+                    "id": "rsprox.com:a8eb6d7663f545469af0d2609e8a32c1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t2035).",
+                      "King Lathas's question once the scroll is closed (t2037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8eb6d7663f545469af0d2609e8a32c1/?from=2030&to=2042"
+                  },
+                  {
+                    "id": "rsprox.com:5e750f31870e4f5bae60749c77179639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t20209).",
+                      "King Lathas's question once the scroll is closed (t20247)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5e750f31870e4f5bae60749c77179639/?from=20204&to=20252"
+                  },
+                  {
+                    "id": "rsprox.com:27ba1e4435924d9181112f0547ce432c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-22",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t5663).",
+                      "King Lathas's question once the scroll is closed (t6561)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27ba1e4435924d9181112f0547ce432c/?from=5658&to=6566"
+                  },
+                  {
+                    "id": "rsprox.com:2a4e4f8b9acc4b95a787c012f7aaf993",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the distillator (zoom 400, at 71,128), 3 Quest Points, 1,250 Thieving XP, Full West Ardougne Access and Combat Training Camp Access, and jingle 152 (t8673).",
+                      "King Lathas's question once the scroll is closed (t8678)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a4e4f8b9acc4b95a787c012f7aaf993/?from=8668&to=8683"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal's text at each stage: not compared.",
+                  "King Lathas does not ask a player who has left, died or begun a teleport: our choice.",
+                  "The Combat Training Camp's guards still refuse a player who has finished the quest, on their own page; which guard says what is not on the Wiki and in no public recording found.",
+                  "With the reward live also silences the song (147), fills the run energy, pulses varp 456, sends scripts 5931 and 4871 and the recent-quests varps (6230 to 6238), and opens the rating prompt (interface 983, varp 6239), in 2a4e4f8b and 74938f9a only after his last line; not sent by this quest on main."
+                ],
+                "notes": "Now as recorded in all six (#10170): the scroll shows the distillator at zoom 400 and 71,128, live's four lines and jingle 152 (3dbbd0ed t1955), and King Lathas asks \"Do you need anything else adventurer?\" once it is closed (t1957)."
               }
             ]
           }

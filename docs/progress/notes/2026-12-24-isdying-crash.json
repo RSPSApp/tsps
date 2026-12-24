@@ -1,8 +1,11 @@
 {
   "item": "Quests/Watchtower",
-  "note": "2026-12-24, branch fix/quests-isdying-crash: the magic ogre potion destroys the ogre shamans again; the pour ended in an error because isDying, a field, was called as a function, so the quest could not be finished. The same call is corrected in Zogre Flesh Eaters, Lair of Tarn Razorlor, Soul Wars' barricades and Intelligence Gathering. The shamans were checked in game on a local server before the rebase; the other four were not. Verified by server/tests/is-dying-is-a-field.test.cjs and server/tests/kourend-activities-native.test.cjs. Existing task statuses unchanged.",
+  "note": "2026-12-24, branch fix/quests-isdying-crash: the magic ogre potion destroys the ogre shamans also for a player who has died since logging in; the pour ended in an error for them, because isDying, a field that is set from the first death on, was called as a function. The same call is corrected in Zogre Flesh Eaters, where a search failed while the monster was dying (a dying one still answers the search now), and in the Lair of Tarn Razorlor and Intelligence Gathering, where it failed while an armour or a gang member was dying. Soul Wars' barricades had the call too, without a fault. The shamans were checked in game on a local server before the rebase; the others were not. Verified by server/tests/is-dying-is-a-field.test.cjs, server/tests/watchtower-capture.test.cjs, server/tests/zogre-flesh-eaters-dying.test.cjs and server/tests/kourend-activities-native.test.cjs. Existing task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/Watchtower.Quest.js",
+    "server/plugins/quests/zogreflesheaters/Tomb.ZogreFleshEaters.js",
+    "server/tests/watchtower-capture.test.cjs",
+    "server/tests/zogre-flesh-eaters-dying.test.cjs",
     "server/tests/is-dying-is-a-field.test.cjs"
   ]
 }

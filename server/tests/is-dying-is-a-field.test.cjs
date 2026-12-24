@@ -5,7 +5,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-/** `isDying` on a player or NPC is a boolean: calling it, `?.()` included, throws. The methods are isDyingReturn() (player) and isDyingFunction() (NPC). */
+/**
+ * `isDying` on a player or NPC is a field, unset until the first death: from then on it is true or false, and calling it,
+ * `?.()` included, throws. The methods are isDyingReturn() (player) and isDyingFunction() (NPC).
+ */
 test("no plugin calls isDying as a function", () => {
   const root = path.join(__dirname, "..", "plugins");
   const calls = fs.readdirSync(root, { recursive: true })

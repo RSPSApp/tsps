@@ -84698,7 +84698,6 @@
               "targetMode": "normal",
               "steps": [
                 "Use Shatter on Spike and on Pound against a target with unequal stab and crush defence.",
-                "Use Bear Down with a charged ursine chainmace.",
                 "Try wielding an ancient mace without the quest."
               ]
             },
@@ -84743,7 +84742,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The dragon mace rolls against the current style's defence, not crush; the imbued one (bh) has its own special, rolled against crush, which was not compared. Ursine Bear Down and the special of dragon mace (cr) are not registered. The ancient mace and barrelchest anchor match; the imbued anchor (bh) was not compared; restoring prayer on immune targets was not traced."
+                  "The dragon mace rolls against the current style's defence, not crush; the imbued one (bh) has its own special, rolled against crush, which was not compared. The ancient mace and barrelchest anchor match; the imbued anchor (bh) was not compared; restoring prayer on immune targets was not traced."
                 ]
               },
               {
@@ -88756,8 +88755,7 @@
               "targetMode": "normal",
               "steps": [
                 "Enter the Chambers of Xeric and Nightmare Zone below 100% energy.",
-                "Use an offensive special on a player in the Wilderness and try to teleport at once.",
-                "Use Bear Down with an Ursine chainmace."
+                "Use an offensive special on a player in the Wilderness and try to teleport at once."
               ]
             },
             "aspects": [
@@ -88769,7 +88767,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The Ursine chainmace (Bear Down, 50%) has no registered special, nor do several ornamented copies (named under their classes). The dogsword, thunder khopesh and Sunlight spear get theirs from Weapons.GridMaster.js, for one item id each. The dragonfire shield, ward and wyvern shield activations exist in their own plugin and were not compared."
+                  "The dogsword, thunder khopesh and Sunlight spear get theirs from Weapons.GridMaster.js, for one item id each. The dragonfire shield, ward and wyvern shield activations exist in their own plugin and were not compared."
                 ]
               },
               {

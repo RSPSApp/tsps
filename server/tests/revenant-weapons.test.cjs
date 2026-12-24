@@ -35,6 +35,7 @@ before(async () => {
     onItemOnItem: (handler) => { hooks[handler.name === "chargeWithEther" ? "charge" : handler.name] = handler; },
     onItemAction: (name, options) => { actions[name] = options; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
+    onSpecialAttackDisabled: (handler) => { hooks.special = handler; },
     registerRangedAmmoHandler: (handler) => { hooks.ammo = handler; },
     registerRangedCombatModifier: (handler) => { hooks.ranged = handler; },
     registerMeleeHitModifier: (handler) => { hooks.meleeHit = handler; },

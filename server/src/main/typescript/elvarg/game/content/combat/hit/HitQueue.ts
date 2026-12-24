@@ -253,6 +253,7 @@ export class HitQueue {
     }
 
     clear(): void {
+        this.incomingGeneration++;
         this.pendingHits.length = 0;
         this.pendingDamage.length = 0;
         HitQueue.active.delete(this);
@@ -271,7 +272,7 @@ export class HitQueue {
         if (!this.hasPendingWork()) HitQueue.active.delete(this);
     }
 
-    /** Changes every time clearIncoming runs; deferred hits compare it to know they were cancelled. */
+    /** Changes every time clear or clearIncoming runs; deferred hits compare it to know they were cancelled. */
     getIncomingGeneration(): number {
         return this.incomingGeneration;
     }

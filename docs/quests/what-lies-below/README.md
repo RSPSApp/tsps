@@ -24,7 +24,7 @@ condition. The Wiki quick guide says 2 or less; the capture fits both.
 
 ## Findings
 
-- **open** Rat's hand-in says "Varrock Place Library" (live "Palace"), "A letter for me? Let me see." is missing after "Yes! I have a letter for you.", and Surok's delivery repeats "I have the things you wanted!". All come from the Wiki dialogue dump and need an osrsreboxed-db correction.
+- **fixed** Rat's hand-in said "Varrock Place Library", "A letter for me? Let me see." was missing, and Surok's delivery repeated "I have the things you wanted!"; the imported transcript now has live's words. Surok's "Now I am ready to use the spell..." is still missing from the page after "Go on, then!", and the plugin adds it.
 - **open** Not captured, so from the Wiki or unverified: the ring used too soon, leaving the fight by its door, Surok throwing the player out before Zaff, the history bookcase message, and the tiles those exits land on.
 - **open** `travel_to` plans the Chaos Maze ladder at 2259,4846 as Climb-up 16683, but the loc is 16679 with Climb-down; the ladder was clicked directly.
 - **fixed** The cache spells Anna Jones's and the second Surok's option "Talk-To", which the shared dialogue player never answered, so neither spoke and the quest could not continue past Rat's letter in the library.
@@ -68,3 +68,37 @@ registered inventory/NPC/death paths and real world ticks through the cure. They
 scripted scene path under click/stop/keyboard packets. The fight fixture starts at the registered
 arrest dialogue boundary; this is not another full quest playthrough or new retail recording.
 The older dialogue-dump and uncaptured failure-path findings above remain open.
+
+## 2026-12-23: compared with public recordings
+
+| Recording | Revision, world | Used for |
+| --- | --- | --- |
+| [3250b988](https://rsprox.com/recordings/3250b9889ded4cc6aeac858add7d569b/?from=15200&to=17375#t15200) | 242, normal | the whole quest |
+| [38f9b57f](https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=220&to=2284#t220) | 243, normal | the whole quest; it completes at tick 2419 |
+| [e091c3bf](https://rsprox.com/recordings/e091c3bf9367492eb886d2d1355a297e/?from=1690&to=1840#t1709) | 243, normal | the fight's ticks and the light after it |
+| [4a6117eb](https://rsprox.com/recordings/4a6117ebb0944aeb8ee1dba0a96257e7/?from=2236&to=2430#t2303) | 243, normal | the fight's ticks |
+| [fe9462fb](https://rsprox.com/recordings/fe9462fb57a747cdbbe5fff686fa6cdc/?from=5900&to=6070#t5995) | 242, normal | the fight's ticks |
+| [28f8b7c0](https://rsprox.com/recordings/28f8b7c0bb8848fdbacb6ba8bd36f79b/?from=1380&to=2240#t1384) | 243, normal | the talk as the tunnel opens, a shout during the cure |
+| [5d4fad13](https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=12655&to=12690#t12670) | 243, normal | a shout during the cure |
+| [71635062](https://rsprox.com/recordings/7163506215184c7791fe1260e0b33295/?from=1425&to=2330#t1429) | 243, normal | the talk as the tunnel opens, the summon message, the light |
+| rsprox.net 3172 | 232 | Rat after the quest, Surok hidden at login |
+| rsprox.net 3221 | 232 | Anna after the dig |
+| rsprox.net 3216 | 232 | Zaff about battlestaves after the quest |
+| rsprox.net 1636 | 226 | Defender of Varrock: Surok's escape, tick 3534 |
+| rsprox.net 482 | 233 | Surok hidden at login after While Guthix Sleeps |
+
+- Rat's, Anna's and Zaff's battlestaves talks after the quest, and the talk as the tunnel opens, have live's chat heads.
+- Surok says "Now I am ready to use the spell to create all the gold..." after "Go on, then!" too.
+- Surok leaves the library with Defender of Varrock's invasion (varbit 9654 = 2).
+- King Roald attacks once "Uh oh! King Roald looks evil!" is continued, or closed by a click such as Attack on him. His
+  shouts come every 25 ticks from that line, also during Zaff's cure. The minimap stays off through the fight.
+- Surok's attempt to teleport away and all that follows it come a tick later than before.
+- The library lights up behind "The room grows dark again...", which waits for its continue. Live fades in when the
+  client has rebuilt the map (1 tick in 71635062, 6 in 38f9b57f, 2 in the other six); here it is always two ticks after
+  the player is back. The tabs, minimap, camera and movement come back with the light.
+- The reward scroll shows the ring at zoom 400.
+- The dig, the climb into the tunnel and the fade before the fight let go of a player who has died or been moved
+  (our choice; no public recording shows it).
+
+Rare wording: in 38f9b57f Surok says "Never you mind! It's a secret!" (tick 717) and "...let you in on a secret, if you
+like?" (tick 724). The other recordings have the transcript's words, which are kept.

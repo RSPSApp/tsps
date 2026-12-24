@@ -5,6 +5,9 @@ set -efu
 command=${SSH_ORIGINAL_COMMAND:-"$*"}
 case "$command" in
     'web-upload --server '*)
+        # Leave room for the live forum and database even if post-publish cleanup fails.
+        available=$(df -Pk /var/lib | awk 'NR == 2 {print $4}')
+        [ "$available" -ge 6291456 ] || { echo 'Web upload blocked: less than 6 GiB free' >&2; exit 1; }
         install -d -m 700 /var/lib/rsps-web /var/lib/rsps-web/baseline
         SSH_ORIGINAL_COMMAND="rsync ${command#web-upload }"
         export SSH_ORIGINAL_COMMAND

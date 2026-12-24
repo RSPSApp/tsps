@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the completion scroll shows the cache's own model (item 9628) at zoom 400, placed at 78,128, and plays jingle 152; it showed the ancient talisman at zoom 1 with the general jingle. Recordings f363cd11 tick 4311 and 97746f92 tick 1222 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DigSite.Quest.js"
+  ]
+}

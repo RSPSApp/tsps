@@ -305,3 +305,17 @@ test("Doug's key and Terry's gold bars come in boxes, and the quest completes on
   await h.continueLine(g);
   assert.deepEqual([h.stage(g), count(g, TABLET), count(g, GOLD_BAR)], [9, 0, 2]);
 });
+
+test("the completion scroll shows item 9628 at zoom 400, placed at 78,128, with jingle 152 (f363cd11 t4311, 97746f92 t1222)", async (t) => {
+  const f = actor(t, { stage: 8 }), sender = f.player.getPacketSender(), jingles = [], places = [];
+  const jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
+  sender.sendJingle = (id, ...rest) => { jingles.push(id); return jingle(id, ...rest); };
+  sender.sendInterfacePosition = (...args) => { places.push(args); return place(...args); };
+  h.quest().complete(f.player);
+  h.ticks(f, 2);
+  assert.deepEqual(jingles, [152]);
+  assert.deepEqual(boxItem(f), [9628, 400]);
+  assert.deepEqual(places, [[(153 << 16) | 5, 78, 128]]);
+  const text = f.calls.filter(({ name }) => name === "sendString").map(({ args }) => args[0]);
+  for (const line of ["You have completed The Dig Site!", "2 Quest Points", "15,300 Mining XP", "2,000 Herblore XP", "2 Gold Bars"]) assert.ok(text.includes(line), line);
+});

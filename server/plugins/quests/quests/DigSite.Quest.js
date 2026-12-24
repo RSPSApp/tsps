@@ -25,6 +25,10 @@ const VARP_DIG_SITE = 131;
 const GOLD_BARS = 2;
 const MINING_XP = 15300;
 const HERBLORE_XP = 2000;
+const SCROLL_ITEM_ID = 9628; // the cache's own model for this scroll
+const SCROLL_ITEM_ZOOM = 400;
+const SCROLL_ITEM_POSITION = [78, 128];
+const COMPLETION_JINGLE = 152;
 const ARCENIA_RESPAWN_TICKS = 100; // Wiki: Arcenia root
 /** Arcenia root in the walled-off temple and the opened one 64 tiles south (RSProx 232/03231, tick 363). */
 const ARCENIA_TILES = [[3368, 9770], [3364, 9764], [3347, 9754], [3350, 9759]];
@@ -77,7 +81,7 @@ function answerCondition(event) {
 
 module.exports = function registerDigSiteQuest(api) {
   const { registerQuest } = require("../QuestRuntime");
-  const { ItemIdentifiers, Skill } = api.core;
+  const { Skill } = api.core;
   api.persistAttribute(S.VERSION_ATTRIBUTE, 0);
   api.persistAttribute(S.DELIVERED_ATTRIBUTE, false);
   S.init(api, registerQuest(api, {
@@ -92,7 +96,11 @@ module.exports = function registerDigSiteQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: HERBLORE_XP, label: "Herblore" },
     ],
     rewardItemLabel: "2 Gold Bars",
-    scrollItemId: ItemIdentifiers.ANCIENT_TALISMAN,
+    // The scroll and its jingle: rsprox.com f363cd11 tick 4311 and 97746f92 tick 1222.
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,

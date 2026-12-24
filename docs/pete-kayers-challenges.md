@@ -109,8 +109,8 @@ if both things fit, and one onto a full slot from the list goes to the next free
 slot in the cache, so it is only ever carried. Until the player changes a tab it holds the Wiki's kit for it (Equipment,
 "Account build loadouts"). The cache has kits of its own, in the challenges' rows and enum 6008, with the same things laid
 out differently: Expert wears the Virtus robes and carries the Masori armour there. Its fights also have 11 and 12 sharks,
-over the menu's own limit of ten, where the Wiki has an anglerfish, and in Intermediate mithril seeds too. No recording
-shows what live starts with.
+over the menu's own limit of ten, where the Wiki has an anglerfish, and in Intermediate mithril seeds too. I found no
+recording of this menu on rsprox.net or rsprox.com, so what live starts with isn't checked.
 
 The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
 fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it

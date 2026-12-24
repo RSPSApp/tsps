@@ -68,8 +68,8 @@ function state(query) {
 /** The Items Kept on Death screen's message while a grave stands (rsprox 2508, 2510). */
 const GRAVE_NOTICE = "Some of your items are being held in a gravestone. If you die again before collecting them, in a place where gravestones are used, your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
 
-function deathNotice({ player, held }) {
-  if (Storage.grave(player)) held.push(GRAVE_NOTICE);
+function deathNotice(notice) {
+  if (Storage.grave(notice.player)) notice.grave = GRAVE_NOTICE;
 }
 
 function worldMapMarkers(markers) {

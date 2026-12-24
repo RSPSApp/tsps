@@ -23,6 +23,12 @@ const LUMBRIDGE = [3222, 3218, 0], FALADOR = [2965, 3380, 0], ARENA = [3332, 475
 /** Recorded: rsprox 2508 and 2510, and 430 t1886 on the same tile as ARENA. */
 const GRAVE = "Some of your items are being held in a gravestone. If you die again before collecting them, in a place where gravestones are used, "
   + "your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
+/** Ours: a gravestone and a retrieval service, and two services. Whether they fit is client/tests/items-kept-on-death-notice.test.ts. */
+const GRAVE_AND_SERVICE = "Some of your items are held in a gravestone and an item retrieval service. If you <col=ffffff>die again</col> before collecting them, "
+  + "those in the service will be <col=ff0000>deleted</col>, and your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow "
+  + "<col=ff0000>permanently lost</col>.";
+const TWO_SERVICES = "You have items stored in more than one item retrieval service.<br>If you <col=ffffff>die again</col> before collecting those items, "
+  + "they will be <col=ff0000>deleted</col>, and cannot be retrieved.";
 /** Recorded in Pest Control (rsprox 4030 t29). */
 const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you will keep all the items you brought with you.";
 const CLAN_WARS = "You're in <col=ff0000>Clan Wars</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items.";
@@ -129,6 +135,41 @@ test("no message where a death is an ordinary one, and the gravestone's while on
   assert.deepEqual(graveItems(player), { [I.ABYSSAL_WHIP]: 2, [I.BARROWS_GLOVES]: 2 }, "added to the same gravestone, as it said");
   PM.emitCustomEvent("gravestones:forfeit", { player });
   assert.equal(message(player), "", "none once it is gone");
+});
+
+test("a gravestone and a chest share one short warning, and the next death does what it says", async (t) => {
+  const Theatre = plugin("minigames/tob/Retrieval.TheatreOfBlood");
+  const player = await enter(t, LUMBRIDGE);
+  die(player);
+  load(player);
+  Theatre.storeAfterWipe(player);
+  assert.equal(message(player), GRAVE_AND_SERVICE);
+
+  load(player);
+  assert.deepEqual(die(player), []);
+  assert.equal(Theatre.held(player), null, "the chest's are deleted");
+  assert.deepEqual(graveItems(player), { [I.ABYSSAL_WHIP]: 2, [I.BARROWS_GLOVES]: 2 }, "the new ones are added to the same gravestone");
+  assert.equal(message(player), GRAVE);
+});
+
+test("two retrieval services share one short warning, with a gravestone or without, and the next death empties both", async (t) => {
+  const Theatre = plugin("minigames/tob/Retrieval.TheatreOfBlood"), Tombs = plugin("minigames/toa/Retrieval.TombsOfAmascut");
+  const player = await enter(t, LUMBRIDGE);
+  Tombs.storeLost(player);
+  load(player);
+  Theatre.storeAfterWipe(player, { free: true }); // Entry Mode's wipe is no unsafe death
+  assert.ok(Tombs.held(player) && Theatre.held(player), "both hold something");
+  assert.equal(message(player), TWO_SERVICES);
+
+  load(player);
+  die(player);
+  assert.deepEqual([Tombs.held(player), Theatre.held(player)], [null, null], "both are emptied");
+  assert.equal(message(player), GRAVE);
+  load(player);
+  Tombs.storeLost(player);
+  load(player);
+  Theatre.storeAfterWipe(player, { free: true });
+  assert.equal(message(player), GRAVE_AND_SERVICE);
 });
 
 test("the free-for-all arena's names Clan Wars, before a gravestone's, and a death there takes nothing", async (t) => {

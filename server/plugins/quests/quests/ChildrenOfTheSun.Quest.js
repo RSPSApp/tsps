@@ -32,7 +32,7 @@
  * Doors plugin's "door:toggle" event. The delegation, the guard's route and the
  * house scene are taken from live recordings (RSProx 1637, revision 226.1):
  * the delegation walks west into the square and stops in formation, the guard's
- * route is the captured one with its eight-tick stops, and the four bandits and
+ * route is the captured one with its 15-tick stops, and the four bandits and
  * the bag guard are waiting inside the house while the player listens outside its window.
  * The eavesdrop starts on its own once the guard is in (the door is not clicked live).
  * Alina and Noah leave the square once the tail is done (stage 8).
@@ -57,17 +57,17 @@
  * Rewards per the OSRS Wiki: 1 Quest point and access to Varlamore. No XP, no item.
  * Itzla's word is spelled "Kuaini" as the Wiki has it; live shows "Kuani".
  *
- * Gaps: the tail is a walk along the captured route with pauses at the hiding
- * spots, not a cutscene - there is no line-of-sight or facing-sensitive spotting check, only
- * "stepped within one tile" (spotted) and "fell more than 14 tiles behind" (too
- * far); the capture has no failed tail to compare. The delegation, guard, eavesdrop
+ * Gaps: the guard notices a player within one tile, or in his view while he looks back; both are recorded, how far he sees
+ * is not. No public recording has a player who fell too far behind (14 tiles is the most any of them is). The delegation, guard, eavesdrop
  * and roof cell camera tracks use the captured coordinates and resets. A relog after
  * the cell (20) plays the interrogation from Itzla's "I think we got what we needed
  * there.", since the Wiki's "same as above" there has no target in the dump. All
  * Varrock quest NPCs are per-player owner-only spawns because none exist in npc-spawns.json.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerChildrenOfTheSunQuest(api) {
-  const { Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
+  const { ActionDialogue, ChatType, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
@@ -189,39 +189,56 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     { x: 3217, y: 3433, face: 3, wanderRadius: GUARD_WANDER },
   ];
 
-  // The suspicious guard's route (RSProx 1637, ticks 7806-7964), with the
-  // stops the capture shows at each corner.
+  // The suspicious guard's route (RSProx 1637, ticks 7806-7964). At `look` he stops, turns that way and looks back;
+  // at `wait` he only stands for that many ticks more.
   const TAIL_WAYPOINTS = [
     { x: 3228, y: 3430 },
     { x: 3236, y: 3430 },
     { x: 3237, y: 3429 },
-    { x: 3239, y: 3429, pause: 8, face: [3237, 3429] },
+    { x: 3239, y: 3429, look: [-1, 0] },
     { x: 3241, y: 3429 },
     { x: 3242, y: 3428 },
     { x: 3242, y: 3424 },
     { x: 3243, y: 3423 },
-    { x: 3243, y: 3412, pause: 8, face: [3243, 3414] },
+    { x: 3243, y: 3412, look: [0, 1] },
     { x: 3243, y: 3410 },
     { x: 3242, y: 3409 },
     { x: 3242, y: 3402 },
     { x: 3241, y: 3401 },
-    { x: 3239, y: 3401, pause: 8, face: [3241, 3401] },
+    { x: 3239, y: 3401, look: [1, 0] },
     { x: 3237, y: 3401 },
     { x: 3235, y: 3399 },
     { x: 3235, y: 3390 },
     { x: 3236, y: 3389 },
-    { x: 3243, y: 3389, pause: 8, face: [3241, 3389] },
+    { x: 3243, y: 3389, look: [-1, 0] },
     { x: 3248, y: 3389 },
     { x: 3249, y: 3390 },
     { x: 3249, y: 3396 },
-    { x: 3250, y: 3397 },
-    { x: 3253, y: 3397, pause: 8, face: [3251, 3397] },
+    { x: 3250, y: 3397, wait: 1 },
+    { x: 3253, y: 3397, look: [-1, 0] },
     { x: 3255, y: 3397 },
     { x: 3258, y: 3400 },
-    { x: 3259, y: 3400, pause: 2, face: [3269, 3400] },
+    { x: 3259, y: 3400 },
   ];
+  const TAIL_DOOR_FACE = { x: 3269, y: 3400 };
+  const TAIL_DOOR_TICKS = 3; // from arriving at the door to stage 8
+  const TAIL_GUARD_WAITS = 2; // his first step is the fourth tick after the fade begins
+  // The five look-backs, the same in every recording in docs/quests/children-of-the-sun/README.md.
+  const LOOK_BACK_TICKS = 15; // from arriving to the next step
+  const LOOK_TURN_AT = 7; // he turns round here, and sees from the next tick on
   const TAIL_FAIL_DISTANCE = 14;
   const TAIL_SPOTTED_DISTANCE = 1;
+  // shortcut: how far he sees is in no public recording. This is Carl's range in Sins of the Father, whose look-backs have
+  // the same ticks.
+  const TAIL_VIEW_RANGE = 10;
+  /** A player this far off, or on another floor, has teleported or died rather than fallen behind. */
+  const TAIL_LEFT_DISTANCE = TAIL_FAIL_DISTANCE + 3;
+  const TAIL_SEEN_SHOUT = "Hey! What are you doing?";
+  const TAIL_SEEN_MESSAGE = "You failed to stay hidden from the guard.";
+  const TAIL_FAR_MESSAGE = "You failed to stay close enough to the guard.";
+  /** Where a failed tail leaves the player, beside Alina and Noah. */
+  const TAIL_FAILED_TILE = { x: 3225, y: 3427 };
+  const TAIL_PLAYER_TILE = { x: 3226, y: 3428 };
 
   const BANDIT_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_695; // 50048 at (3259,3400)
   const BANDIT_DOOR_TILE = { x: 3259, y: 3400 };
@@ -398,7 +415,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const V_TOBYN_TURNED_IN = "investigation-talking-to-sergeant-tobyn-after-turning-in-the-guards";
   const V_MARK = "investigation-marking-a-guard";
   const V_UNMARK = "investigation-unmarking-a-guard";
-  const V_TAIL_FAILED = "investigation-tailing-the-guard";
   const V_EAVESDROP = "investigation-successfully-following-the-guard";
   const V_INTERROGATION = "interrogation-talking-to-the-prince-or-sergeant";
   const V_INTERROGATION_DONE_TOBYN = "interrogation-talking-again-after-itzla-departs";
@@ -422,6 +438,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** Players whose controls a scene has taken, and the scene steps still to run for them. */
   const lockedScenes = new WeakSet();
   const pendingSteps = new WeakMap();
+  /** The tile the scene last put its player on (or began at), and how many scenes they have left early. */
+  const sceneTiles = new WeakMap();
+  const scenesLeft = new WeakMap();
+  /** Further than any scene walks its player: they teleported out. */
+  const SCENE_REACH = 8;
 
   let quest;
 
@@ -519,18 +540,42 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }));
   }
 
-  /** Scene steps run only while no newer scene (or a logout) has replaced the one that queued them. */
+  /** Scene steps run only while no newer scene (or a logout) has replaced the one that queued them and the player is in it. */
   function sceneLater(player, generation, ticks, fn) {
     pendingSteps.set(player, (pendingSteps.get(player) ?? 0) + 1);
     later(player, ticks, () => {
       pendingSteps.set(player, Math.max(0, (pendingSteps.get(player) ?? 1) - 1));
-      if (sceneGenerations.get(player) === generation) fn();
+      if (sceneGenerations.get(player) !== generation) return;
+      if (hasLeftScene(player)) leaveScene(player);
+      else fn();
     });
+  }
+
+  /** A teleport that was already on its way, or a death, takes the player out of a scene that holds them. */
+  function hasLeftScene(player) {
+    const from = sceneTiles.get(player), here = player.getLocation();
+    return died(player) || from.getZ() !== here.getZ()
+      || Math.max(Math.abs(from.getX() - here.getX()), Math.abs(from.getY() - here.getY())) > SCENE_REACH;
+  }
+
+  /** They stay where that took them, with the stage they had. */
+  function leaveScene(player) {
+    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
+    player.getPacketSender().sendInterfaceRemoval();
+    releaseScene(player);
+  }
+
+  /** Moves the scene's player. */
+  function place(player, { x, y, z = 0 }) {
+    const to = new Location(x, y, z);
+    player.moveTo(to);
+    sceneTiles.set(player, to);
   }
 
   function newScene(player) {
     const generation = (sceneGenerations.get(player) ?? 0) + 1;
     sceneGenerations.set(player, generation);
+    sceneTiles.set(player, player.getLocation().clone());
     return generation;
   }
 
@@ -559,10 +604,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     removeTracked(player, "scene-guard");
     removeTracked(player, "scene-tobyn");
     // An eavesdrop closed early leaves no actors behind, so the house door can replay it.
-    if (quest.getStage(player) === STAGE_TAILED) {
-      removeDoorGuard(player);
-      removeEavesdropScene(player);
-    }
+    removeDoorGuard(player);
+    if (quest.getStage(player) === STAGE_TAILED) removeEavesdropScene(player);
   }
 
   /**
@@ -573,8 +616,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const { player } = event;
     event.handled = true;
     event.wait = (resume) => {
-      api.core.StatementDialogue?.send?.(player, "", false);
-      later(player, ticks, resume);
+      StatementDialogue.send(player, "", false);
+      const left = scenesLeft.get(player);
+      later(player, ticks, () => { if (scenesLeft.get(player) === left) resume(); });
     };
   }
 
@@ -615,7 +659,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /**
    * Alina and Noah leave the square once the suspicious guard reaches the house (OSRS Wiki "Alina"),
    * so from stage 8, and after the quest, there is nobody to offer the start again. Tobyn is there for stages 6-14, and
-   * after a failed tail, which puts our stage back to 2.
+   * after a failed tail in an older save, which put the stage back to 2.
    */
   function ensureGroundNpcs(player) {
     if (quest.getStage(player) < STAGE_TAILED) {
@@ -796,7 +840,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       });
     }
     const at = approach ? EAVESDROP_APPROACH_TILE : EAVESDROP_PLAYER_TILE;
-    player.moveTo(new Location(at.x, at.y, 0));
+    place(player, at);
   }
 
   /** The bag guard walks out of the castle gate and stops at Sergeant Tobyn, who is there for the scene and turns to him. */
@@ -846,7 +890,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     spawnTracked(player, "cell-bandit", { id: CELL_BANDIT_ID, ...CELL_BANDIT_TILE, z: 2, face: FACE_EAST, wanderRadius: 0 });
     spawnTracked(player, "cell-tobyn", { id: CELL_TOBYN_ID, ...CELL_TOBYN_TILE, z: 2, wanderRadius: 0 });
     const itzla = spawnTracked(player, "cell-itzla", { id: CELL_ITZLA_ID, ...CELL_ITZLA_TILE, z: 2, wanderRadius: 0 });
-    player.moveTo(new Location(CELL_PLAYER_TILE.x, CELL_PLAYER_TILE.y, 2));
+    place(player, { ...CELL_PLAYER_TILE, z: 2 });
     later(player, 1, () => itzla?.moveTo?.(new Location(CELL_ITZLA_TILE.x, CELL_ITZLA_TILE.y - 2, 2)));
     later(player, 2, () => {
       itzla?.moveTo?.(new Location(CELL_ITZLA_BARS.x, CELL_ITZLA_BARS.y, 2));
@@ -857,7 +901,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function leaveCellScene(player) {
     resetCamera(player);
     removeCellScene(player);
-    player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
+    place(player, ROOF_LANDING);
     ensureRoofNpcs(player);
   }
 
@@ -871,7 +915,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     else removeGuards(player);
     if (stage === STAGE_CELL) { recoverCellScene(player); return; }
     if (stage >= STAGE_ROOF) ensureRoofNpcs(player);
-    if (stage === STAGE_TAILING) startTail(player);
   }
 
   // ==========================================================================
@@ -935,15 +978,14 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       const to = TAIL_WAYPOINTS[index];
       const segment = tailSegment(from, to);
       if (!segment) { tailRouteCache = null; return null; }
-      if (to.pause) segment[segment.length - 1].pause = to.pause;
-      if (to.face) segment[segment.length - 1].face = to.face;
+      Object.assign(segment[segment.length - 1], to);
       route.push(...segment);
     }
     tailRouteCache = route;
     return route;
   }
 
-  /** `delay`: ticks the guard waits first (the tail's opening fade, 1637 ticks 7803-7808). */
+  /** `delay`: ticks the guard waits first, while the tail's opening fade is dark. */
   function startTail(player, delay = 0) {
     removeTailGuard(player);
     removeDoorGuard(player);
@@ -960,12 +1002,16 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     player.setAttribute(TAIL_FAIL_ATTRIBUTE, 0);
     if (!npc) return;
     npc.setScriptedMovement?.(true);
+    // Ours: he walks through every NPC. Live's tail has the townspeople in it, and he steps onto the one that is in his way, a stray
+    // dog (f5e4a7bb t8535, 077a870d t378). No recording has another in his way; one who held him up here could end the tail.
+    npc.setFlag?.(api.core.NPC?.WALK_THROUGH_NPCS_FLAG);
     tailSessions.set(player, {
       npc,
       route: buildTailRoute() ?? TAIL_WAYPOINTS.slice(1),
       index: 0,
-      pauseTicks: delay,
-      grace: Math.max(2, delay),
+      delay,
+      grace: delay + 2, // until the player has been put on their starting tile
+      arrived: 0,
       stuck: 0,
       lastX: start.x,
       lastY: start.y,
@@ -973,15 +1019,50 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     quest.setStage(player, STAGE_TAILING);
   }
 
+  /**
+   * He stops and turns to a player he has noticed, shouts on the next tick, and the screen fades on the square with Alina and
+   * Noah, whose talk starts the tail again (7c77a94f t8134-8144 and t8231-8241). The stage stays 6.
+   */
   function failTail(player, reason) {
     const session = tailSessions.get(player);
     if (!session) return;
+    const { npc } = session;
     tailSessions.delete(player);
-    if (session.npc) api.removeNpc(session.npc);
+    doorGuards.set(player, npc); // his place until the fade
     player.setAttribute(TAIL_FAIL_ATTRIBUTE, reason);
-    quest.setStage(player, STAGE_STARTED);
+    const seen = reason === TAIL_FAIL_SPOTTED;
+    const message = seen ? TAIL_SEEN_MESSAGE : TAIL_FAR_MESSAGE;
+    npc.getMovementQueue().reset();
+    if (seen) npc.setPositionToFace(player.getLocation().clone());
+    player.getMovementQueue().reset().setBlockMovement(true);
+    lockedScenes.add(player);
+    const generation = newScene(player);
+    sceneLater(player, generation, 1, () => {
+      if (seen) {
+        npc.forceChat(TAIL_SEEN_SHOUT);
+        player.getPacketSender().sendTypedMessage(ChatType.NPC_SAY, `Guard|${TAIL_SEEN_SHOUT}`);
+      }
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ActionDialogue(0, { execute: () => StatementDialogue.send(player, message, false) }, true)));
+      fadeOut(player);
+    });
+    sceneLater(player, generation, 3, () => {
+      removeDoorGuard(player);
+      place(player, TAIL_FAILED_TILE);
+    });
+    sceneLater(player, generation, 4, () => restoreAreaSong(player));
+    sceneLater(player, generation, 5, () => {
+      fadeIn(player);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, message)));
+    });
+  }
+
+  /** One who teleported or died on the way stays where that took them; Alina and Noah start the tail again. */
+  function abandonTail(player) {
+    removeTailGuard(player);
+    player.setAttribute(TAIL_FAIL_ATTRIBUTE, TAIL_FAIL_FAR);
+    player.sendMessage(TAIL_FAR_MESSAGE);
     restoreAreaSong(player);
-    playTranscript(player, BAG_GUARD_NPC_ID, V_TAIL_FAILED);
   }
 
   function finishTail(player) {
@@ -1003,7 +1084,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function startEavesdrop(player) {
     const generation = newScene(player);
     fadeOut(player);
-    api.core.StatementDialogue?.send?.(player, "", false);
+    StatementDialogue.send(player, "", false);
     sceneLater(player, generation, 2, () => {
       removeDoorGuard(player);
       enterEavesdropScene(player, true);
@@ -1035,6 +1116,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       Math.abs(here.getX() - guard.getX()),
       Math.abs(here.getY() - guard.getY())
     );
+    if (died(player) || here.getZ() !== guard.getZ() || distance > TAIL_LEFT_DISTANCE) {
+      abandonTail(player);
+      return;
+    }
     if (session.grace > 0) {
       session.grace--;
     } else if (distance <= TAIL_SPOTTED_DISTANCE) {
@@ -1045,51 +1130,79 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       return;
     }
 
-    if (guard.getX() === session.lastX && guard.getY() === session.lastY) {
-      session.stuck++;
-    } else {
-      session.stuck = 0;
-      session.lastX = guard.getX();
-      session.lastY = guard.getY();
-    }
-
-    if (session.pauseTicks > 0) {
-      session.pauseTicks--;
-      session.stuck = 0;
+    if (session.delay > 0) {
+      session.delay--;
       return;
-    }
-    if (npc.getMovementQueue().hasPendingWork()) {
-      if (session.stuck > 8) {
-        npc.getMovementQueue().reset();
-        session.stuck = 0;
-      } else {
-        return;
-      }
     }
 
     const target = session.route[session.index];
-    if (!target) {
-      // The guard has reached the door approach; the door cutscene is next.
-      finishTail(player);
-      return;
-    }
     if (guard.getX() !== target.x || guard.getY() !== target.y) {
-      npc.setPositionToFace?.(null);
-      npc.getMovementQueue().addFirstStep(new Location(target.x, target.y, 0));
+      walkTail(session, guard, target);
       return;
     }
     session.stuck = 0;
-    session.index++;
-    if (target.pause) {
-      if (target.face) npc.setPositionToFace(new Location(target.face[0], target.face[1], 0));
-      session.pauseTicks = target.pause;
+    const ticks = session.arrived++; // since the tick he arrived on
+    if (session.index === session.route.length - 1) {
+      if (ticks === 1) npc.setPositionToFace?.(new Location(TAIL_DOOR_FACE.x, TAIL_DOOR_FACE.y, 0));
+      if (ticks >= TAIL_DOOR_TICKS) finishTail(player);
       return;
     }
-    const next = session.route[session.index];
-    if (next) {
-      npc.setPositionToFace?.(null);
-      npc.getMovementQueue().addFirstStep(new Location(next.x, next.y, 0));
+    if (target.look) {
+      if (ticks === LOOK_TURN_AT) npc.setPositionToFace?.(new Location(target.x + target.look[0], target.y + target.look[1], 0));
+      if (ticks > LOOK_TURN_AT && guardSees(guard, target.look, here)) {
+        failTail(player, TAIL_FAIL_SPOTTED);
+        return;
+      }
+      if (ticks < LOOK_BACK_TICKS - 1) return; // the step queued now is taken on the next tick
+    } else if (ticks < (target.wait ?? 0)) {
+      return;
     }
+    session.arrived = 0;
+    session.index++;
+    npc.setPositionToFace?.(null);
+    const next = session.route[session.index];
+    npc.getMovementQueue().addFirstStep(new Location(next.x, next.y, 0));
+  }
+
+  /** On the way to `target`; a queue that stalls is started again. */
+  function walkTail(session, guard, target) {
+    const queue = session.npc.getMovementQueue();
+    const moved = guard.getX() !== session.lastX || guard.getY() !== session.lastY;
+    session.stuck = moved ? 0 : session.stuck + 1;
+    session.lastX = guard.getX();
+    session.lastY = guard.getY();
+    if (queue.hasPendingWork()) {
+      if (session.stuck <= 8) return;
+      queue.reset();
+      session.stuck = 0;
+    }
+    queue.addFirstStep(new Location(target.x, target.y, 0));
+  }
+
+  /**
+   * "Hide behind a building in order to avoid his sight" (Wiki): in range, in the quarter he looks to and with nothing in the
+   * way. The quarter and the walls let every recorded hiding place pass, among them two in the open to his south-west.
+   */
+  function guardSees(guard, [lookX, lookY], here) {
+    const dx = here.getX() - guard.getX();
+    const dy = here.getY() - guard.getY();
+    const ahead = lookX * dx + lookY * dy;
+    const aside = Math.abs(lookX * dy - lookY * dx);
+    return ahead > aside && ahead <= TAIL_VIEW_RANGE && !lineBlocked(guard, dx, dy);
+  }
+
+  /** Whether a wall or prop is between `from` and the tile (dx, dy) away. */
+  function lineBlocked(from, dx, dy) {
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    let x = from.getX(), y = from.getY();
+    for (let step = 1; step <= steps; step++) {
+      const nextX = Math.round(from.getX() + dx * step / steps);
+      const nextY = Math.round(from.getY() + dy * step / steps);
+      if (RegionManager.canMove(x, y, nextX, nextY, 0, 1, 1, null) === false) return true;
+      x = nextX;
+      y = nextY;
+    }
+    return false;
   }
 
   function handlePlayerProcess({ player }) {
@@ -1108,7 +1221,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     removeDoorGuard(player);
     if (quest.getStage(player) < STAGE_ROOF) quest.setStage(player, STAGE_ROOF);
     syncGuardVarbits(player);
-    player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
+    place(player, ROOF_LANDING);
     ensureRoofNpcs(player);
     ensureGroundNpcs(player);
   }
@@ -1286,12 +1399,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       case TAIL_BEGIN_STEP:
       case TAIL_RESTART_STEP: {
         // 1637: stage 6 and the fade at 7803, the camera back at 7805, Plots and Plans at 7806,
-        // the fade in at 7808, when the guard sets off.
+        // the fade in at 7808; the guard sets off a tick before it.
         holdTranscript(event, 5);
-        if (quest.getStage(player) >= STAGE_TAILING) return;
+        if (quest.getStage(player) > STAGE_TAILING || tailSessions.has(player)) return;
         const generation = newScene(player);
         fadeOut(player);
-        startTail(player, 5);
+        startTail(player, TAIL_GUARD_WAITS);
         sceneLater(player, generation, 2, () => {
           removeTracked(player, "scene-guard");
           removeTracked(player, "scene-tobyn");
@@ -1299,7 +1412,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
           ensureGroundNpcs(player);
           resetCamera(player);
         });
-        sceneLater(player, generation, 3, () => playSceneSong(player, MUSIC_PLOTS_AND_PLANS));
+        sceneLater(player, generation, 3, () => {
+          place(player, TAIL_PLAYER_TILE);
+          playSceneSong(player, MUSIC_PLOTS_AND_PLANS);
+        });
         sceneLater(player, generation, 5, () => fadeIn(player));
         return;
       }
@@ -1322,7 +1438,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         sceneLater(player, generation, 2, () => {
           removeEavesdropScene(player);
           removeDoorGuard(player);
-          player.moveTo(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
+          place(player, EAVESDROP_PLAYER_TILE);
           resetCamera(player);
           ensureGuards(player);
         });
@@ -1575,6 +1691,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         "The suspicious guard entered a house in south-east Varrock.",
         "",
         "I should listen at its door to hear what he is up to.",
+      ];
+    }
+    if (stage >= STAGE_TAILING && !tailSessions.has(player)) {
+      return [
+        "I lost the suspicious guard with the large bag.",
+        "",
+        "I should speak to <col=800000>Alina</col> or <col=800000>Noah</col> in Varrock Square to try again.",
       ];
     }
     if (stage >= STAGE_TAILING) {

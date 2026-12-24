@@ -251,7 +251,7 @@ test('Children tail failure returns to Alina and restarts through the captured v
     p.moveTo(guard.getLocation());
     h.hooks.onPlayerProcess[0]({ player: p });
   }
-  assert.equal(h.quest.getStage(p), 2, 'being spotted aborts the tail once the opening fade is over');
+  assert.equal(h.quest.getStage(p), 6, 'being spotted aborts the tail once the opening fade is over; live keeps stage 6 (rsprox.com 7c77a94f t8134-8152)');
   assert.equal(p.attrs.get('quest.children_of_the_sun.tail-fail'), 1);
   const choice = h.hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: N.ALINA })).find(Boolean);
   assert.equal(choice, 'investigation-talking-to-noah-or-alina-after-starting-to-tail-the-guard');

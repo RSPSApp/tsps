@@ -6,6 +6,7 @@
     "server/plugins/bosses/leviathan/Common.Leviathan.js",
     "server/plugins/bosses/leviathan/Fight.Leviathan.js",
     "server/plugins/bosses/leviathan/Hazards.Leviathan.js",
+    "server/plugins/bosses/leviathan/Site.Leviathan.js",
     "server/tests/leviathan-falling-rocks.test.cjs"
   ]
 }

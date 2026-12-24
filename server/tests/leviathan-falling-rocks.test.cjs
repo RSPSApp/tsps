@@ -9,6 +9,8 @@ const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 
 const ORB = 10278, LOOP = 10279, ROAR = 10282, RUBBLE = 47590, RUMBLE = 3308, CRASH = 7035, IMPACT = 7049, SHOVED = 1114, AWAKENERS_ORB = 28334;
+/** A Varrock teleport tablet, and the ticks from breaking it to being gone. */
+const TABLET = 8007, TABLET_TICKS = 4;
 const SHATTERS = [2475, 2476], STAYS = [2477, 2478, 2479, 2480];
 const CROSS = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
 /** A rock's ticks in the air, by its graphic's delay (12,065 landings). */
@@ -47,7 +49,7 @@ async function fight(t, awakened) {
   t.mock.method(boss, "performAnimation", (animation) => { seen.seqs.push([now(), animation.getId()]); return animate(animation); });
   t.mock.method(sender, "sendGraphic", (shown, at) => {
     const id = shown.getId(), rock = { at: now(), id, stays: STAYS.includes(id), delay: shown.getDelay(), tile: source(at.getX(), at.getY()).join() };
-    if (rock.stays || SHATTERS.includes(id)) seen.rocks.push(rock);
+    if (rock.stays || SHATTERS.includes(id)) seen.rocks.push({ ...rock, onShutIn: rock.tile === visit.at().join() && visit.shutIn() });
     return graphic(shown, at);
   });
   t.mock.method(sender, "sendAreaSound", (id, x, y, z, loops, delay, radius) => {
@@ -59,9 +61,14 @@ async function fight(t, awakened) {
     if (id === IMPACT) seen.struck.push([now(), loops, delay]);
     return effect(id, loops, delay, volume);
   });
-  return Object.assign(v, {
+  const visit = Object.assign(v, {
     now, session, boss, seen,
     at: () => session.sourceTile(player.getLocation()).slice(0, 2),
+    /** The player stands in a rock with no free tile to be shoved to. */
+    shutIn() {
+      const { hazards } = session.fight, [x, y] = visit.at(), around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [x + dx, y + dy]));
+      return around.every((tile) => !hazards.open(tile));
+    },
     walkTo(location) { player.getCombat().reset(); player.getMovementQueue().requestWalk(location); },
     /** Stands on `rock`'s tile to the tick before it lands, the boss held off so that nothing else hurts; `volley` lets it go on. */
     under(rock) {
@@ -83,6 +90,7 @@ async function fight(t, awakened) {
       return { roar, orbs: of(ORB, LOOP), looped: of(LOOP) > 0, rocks: seen.rocks.filter(({ at }) => at > from) };
     },
   });
+  return visit;
 }
 const tiles = (rocks) => rocks.map(({ tile }) => tile).sort();
 const cross = ([x, y]) => CROSS.map(([dx, dy]) => `${x + dx},${y + dy}`).sort();
@@ -150,7 +158,8 @@ for (const awakened of [false, true]) test(`no rock falls where one lies or is o
   assert.ok(v.seen.rocks.filter(({ at, stays }) => at > from + 4 && stays).length > 2, "standing still is no shelter");
   for (const [n, rock] of v.seen.rocks.entries()) for (const other of v.seen.rocks.slice(0, n)) if (other.tile === rock.tile) {
     assert.ok(other.at + FALL[other.delay] < rock.at, `one was on its way: ${JSON.stringify([other, rock])}`);
-    assert.ok(!other.stays, `one lay there: ${JSON.stringify([other, rock])}`);
+    // A player with rocks all round stays in theirs, and that doesn't spare them the next.
+    assert.ok(!other.stays || rock.onShutIn, `one lay there: ${JSON.stringify([other, rock])}`);
   }
 });
 
@@ -239,4 +248,29 @@ test("a shoved player is let go when the boss dies on that tick, and none is hea
   assert.equal(w.seen.heard.length, heard, "silent (rsprox: 4,745 landings after a death)");
   assert.equal(w.hurt, 0);
   assert.ok(!w.rubble().includes(spot.join()));
+});
+
+test("a player who teleports out on the tick of a shove, or the next, is where their client shows them", async (t) => {
+  const ClientView = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk");
+  for (const late of [0, 1]) {
+    const v = await fight(t, false), { core, player, session } = v, spot = SPOTS[2];
+    player.getInventory().adds(TABLET, 1);
+    const view = ClientView.track(player, core.World), shown = () => { const { x, y } = view.scene.players.get(player.getIndex()); return [x, y]; };
+    const server = () => [player.getLocation().getX(), player.getLocation().getY()];
+    const rock = v.volley(spot).rocks.find(({ tile }) => tile === spot.join()), lands = rock.at + FALL[rock.delay];
+    session.fight.nextAttack = Infinity;
+    while (v.now() < lands + late - TABLET_TICKS - 1) v.ticks(1);
+    v.input(() => v.clickItem(TABLET, "Break"));
+    while (v.now() < lands + late) { assert.ok(!session.ended); v.ticks(1); }
+    assert.ok(session.ended, "gone on this tick");
+    assert.deepEqual(v.seen.played.filter(([, seq]) => seq === SHOVED).map(([at]) => at), [lands]);
+    assert.deepEqual(shown(), server(), `${late} ticks after the shove`);
+    v.ticks(2);
+    assert.deepEqual(shown(), server(), "two ticks on");
+    const [x, y] = server();
+    v.input(() => v.walkTo(new core.Location(x + 1, y, 0)));
+    v.ticks(2);
+    assert.notDeepEqual(server(), [x, y]);
+    assert.deepEqual(shown(), server(), "after a walk");
+  }
 });

@@ -61,6 +61,8 @@ class Session extends Encounter {
   end() {
     if (this.ended) return;
     this.ended = true; sessions.delete(this.player); this.fight?.stop();
+    // A shove's slide ends in here. Kept through a teleport out on its tick, it leaves the client in the wrong place for good.
+    if (this.player.getForceMovement()) this.player.setForceMovement(null);
     this.player.setNpcViewDistance(this.previousNpcViewDistance);
     for (const tail of this.tails) {
       if (tail.getPrivateArea() === this.area) this.area.remove(tail);

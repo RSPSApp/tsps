@@ -1711,3 +1711,23 @@ test("'Osman departs.' stays up through the fade; stage 102 and the camp three t
   assert.match(h.shown(f)?.text ?? "", /^Osman departs\./, "the box stays up (t9172-t9176)");
   assert.ok(f.player.getLocation().getX() < 6000, "at the real camp");
 });
+
+// Thirteen darts in rsprox 227/00101 (t9552-t9635) and 243/930051 (t2208-t2453): hits of 5 to 10, held three ticks in all but one.
+for (const [roll, damage] of [[0, 5], [0.999, 10]]) {
+  test(`a tomb dart hits ${damage} on a roll of ${roll} and holds the player three ticks`, async (t) => {
+    const f = await lowerTomb(t, C.STAGE.LOWER_FLOOR);
+    goTo(f, [3411, 9236, 0]);
+    const queue = f.player.getMovementQueue();
+    const hits = [];
+    const hitQueue = f.player.getCombat().getHitQueue(), add = hitQueue.addPendingDamage.bind(hitQueue);
+    t.mock.method(hitQueue, "addPendingDamage", (list) => { hits.push(...list.map((hit) => hit.getDamage())); return add(list); });
+    t.mock.method(Math, "random", () => roll);
+    let waited = 0;
+    while (!hits.length && waited++ < 40) h.tick(f);
+    assert.deepEqual(hits, [damage]);
+    assert.equal(queue.isMovementBlocked(), true);
+    let held = 0;
+    while (queue.isMovementBlocked() && held < 10) { h.tick(f); held++; }
+    assert.equal(held, 3);
+  });
+}

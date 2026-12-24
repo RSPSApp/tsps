@@ -944,7 +944,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     request.handled = true;
     if (player.getAttribute(BEGGAR_ASKED_ATTRIBUTE) === true) {
       // He waits on the street. From inside the shop the door opens and the player walks out beside him
-      // (recording 930078 ticks 1617-1621). Ours: from the street it stays shut, so the player isn't
+      // (as recorded). Ours: from the street it stays shut, so the player isn't
       // carried in and away from him.
       const waiting = spawnBeggar(player);
       if (player.getLocation().getX() < JEWELLERS_DOOR_TILE.x) {

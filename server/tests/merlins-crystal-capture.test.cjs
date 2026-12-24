@@ -607,7 +607,7 @@ test("t1597-1642: the jeweller's door brings the beggar; bread on the second vis
   assert.equal(npcsNear(f, NPC.BEGGAR).length, 0);
 });
 
-test("recording 930078 t1617-1621: from inside the shop the door lets the player out beside the waiting beggar", async (t) => {
+test("recorded: from inside the shop the door lets the player out beside the waiting beggar", async (t) => {
   const f = actor(t, { stage: S.MORGAN, tile: [3015, 3246, 0], attributes: { [A.TEST]: true, [A.ASKED]: true }, items: [[I.BREAD, 1]] });
   await click(f, LOC.JEWELLERS_DOOR, [3016, 3246, 0]);
   h.ticks(f, 3);

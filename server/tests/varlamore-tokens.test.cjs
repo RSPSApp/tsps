@@ -14,6 +14,9 @@ const EMOTES = (216 << 16) | 2;
 const MUSEUM = [1712, 3163, 0];
 const YAWNED = "It's beautiful, isn't it?";
 const COLLECTOR = 8491;
+/** "Quest list sorting" in the settings' Interfaces category (cache 243), its options a row of three components each. */
+const INTERFACES_CATEGORY = 6;
+const QUEST_SORT_ROW = 40;
 /** One of Cam Torum mine's calcified rocks and a tile beside it. */
 const ROCK = { id: 51485, at: [1497, 9540], stand: [1498, 9540, 1] };
 let I;
@@ -202,13 +205,26 @@ async function fishBream(f) {
   return false;
 }
 
+/** Picks how the Quest List is sorted in the All Settings window. */
+async function sortQuestList(f, option) {
+  const click = (group, child, slot) => h.dispatch(f, {
+    type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, slot, buttonNum: 1, opId: 1, itemId: -1,
+  });
+  await click(116, 32, -1);
+  await click(134, 24, INTERFACES_CATEGORY);
+  await click(134, 20, QUEST_SORT_ROW);
+  await click(134, 29, option * 3);
+  assert.equal(f.player.getPacketSender().getVarbit(13772), option);
+  f.player.getPacketSender().sendInterfaceRemoval();
+}
+
 test("fishing: bream with the quest list sorted by Storyline", async (t) => {
   onDayOf(t, "fishing");
   for (const [sort, expected] of [[5, 1], [1, 0]]) {
     const f = h.actor(t, { at: [1501, 9699, 0], items: [I.BIG_FISHING_NET], done: ["lost_city", "perilous_moons"] });
     f.player.getSkillManager().setMaxLevels(core.Skill.FISHING, 99);
     f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99, false);
-    f.player.getPacketSender().sendVarbit(13772, sort);
+    await sortQuestList(f, sort);
     assert.equal(await fishBream(f), true, "a bream");
     assert.equal(has(f, token("fishing")), expected);
     assert.equal(heard(f, "You find a small token while fishing."), expected);

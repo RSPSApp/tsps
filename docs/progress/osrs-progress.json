@@ -19795,64 +19795,198 @@
             "searchHints": [
               "text:Tower of Life"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b6883e0c9edb2cb22f92760e2b6ed64911332372",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Tower of Life core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Effigy to start below 10 Construction, and answer No at 10.",
+                "Talk to Effigy, 'Transmute' and 'Currency' again at every step, and to 'No fingers' with the boots had.",
+                "Answer the quizzes wrongly, and root for logic past the seventh question of the mind puzzle.",
+                "Search crates and plants many times, counting the empty ones.",
+                "Read the journal at every step.",
+                "Log out, teleport and die during the creation, the mind puzzle and the scare.",
+                "After the quest, talk to each builder and to the Homunculus, and walk, log in and stay on the tower's upper floors with the music on."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start (t246), and tol_prog through 2, 4, 6, 8, 10, 11, 12, 14, 16, 17 and 18, each with its line or box."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=243&to=2791"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t5523) and the same moves on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5511&to=7830"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The refusal below 10 Construction, and No at the start: no public recording found. The level is the Wiki's (not boostable); the message is ours.",
+                  "Script 4871, sent at the start (0aa6caa3 t5523), is not sent."
+                ],
+                "notes": "tol_prog (varbit 3337) moves on the recorded lines: 2 with the start message as \"Sure, why not.\" is continued (f82409b7 t246), 4 and 6 on Bonafido's lines (t342, t765), 8 as the tower door first opens (t796), 10 two ticks after \"Wait! What about-\" (t2104), 11 as the creation ends (t2360), 12 on \"Good on you!\" (t2447), 14 at the mind puzzle's box (t2550), 16 on \"Easy. You run down\" (t2597), 17 as the scare ends (t2712) and 18 in the dungeon (t2791).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest from its fourth box on: words, chatboxes and chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=202&to=2787"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks on another account, with Effigy's first boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5470&to=7826"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Wrong quiz answers, the declined start, Effigy and the alchemists again at tol_prog 2 to 12, a mind rooted for logic, and the builders' and the Homunculus's talks after the quest: no public recording found, so their words are the Wiki's and their heads the server's default.",
+                  "The transcript data lacks Effigy's, 'Transmute's and 'Currency's own talks at tol_prog 2 and 4 and 'No fingers' after the boots; the nearest variant plays.",
+                  "Heads are sent with the NPC's resolved id, live with the multi id (6154 for Effigy, f82409b7 t2398); the head shown is the same.",
+                  "Varbit 12393 (busy), which goes on and off with each talk (0aa6caa3 t7811, t7832), is not sent."
+                ],
+                "notes": "Each recorded talk plays with its recorded words, chatboxes and chat heads, with \"Fair enough.\" to 'Black-eye' and \"How do I look?\" to Bonafido (f82409b7 t696), which the transcript page leaves out. 'The Guns' counts his lifts aloud, one number every three ticks (f82409b7 t202-1300).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The outfit, the tower door, the crates, the three machines, the hand-off, the creation, the mind puzzle, the scare and the trapdoor."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=414&to=2760"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5703&to=7799"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The camera after the mind puzzle's eighth to fourteenth questions: both recordings end at the seventh, so ours stays where it is.",
+                  "Live waits for the client's map in the creation and as it ends (f82409b7 t2355-2360); ours runs on fixed ticks.",
+                  "Varps 5588, 5589, 4823 and part of 1021 and script 5931 around each scene (f82409b7 t2164, t2712) are not sent, nor the second camera reset four or five ticks after the mind talk (f82409b7 t2608, 0aa6caa3 t7671).",
+                  "The trousers' one in four, the crates never coming up empty (the Wiki says they can), and where 'The Guns' starts and loses count are our choice. The recordings have the trousers on the ninth and the third search and an item in each of 70 crate searches.",
+                  "A death, a teleport, a move or a logout in a scene, a talk, a search, a build, a machine's puzzle or the mind puzzle, another chat opened over a scene or the mind puzzle, and a hand-out with a full pack: no public recording found. Ours is the smallest safe behaviour: the scene, talk or puzzle closes with the player and plays again from its start (a machine's puzzle as it was left), tol_prog stays as it was, and nothing is given, spent or moved on; the mind puzzle's own stage, 14, stays once its box has set it.",
+                  "A player who dies, teleports, is moved or walks off during the pickpocket for the boots: no public recording found. Ours: no boots are given to one who has left, but the attempt itself, in the shared Thieving code, still resolves for one who has teleported, been moved or walked off (a success's line and 8 xp, or a failure's stun).",
+                  "The plant's line with the trousers had is in one recording only (f82409b7 t662), as are the first three boxes of Effigy's start (0aa6caa3 t5470-5477).",
+                  "After the quest the Wiki has another track upstairs after a login there or a loop; ours plays Work Work Work."
+                ],
+                "notes": "The hand-off and the flight fade on the tick their last line is continued (f82409b7 t2102, t2352); the first cry comes two ticks after \"Beautiful.\" and holds the talk for four (t2251-2257), and the Homunculus takes form 3590 as it breaks the cage (t2339). It is heard with three of its caged lines (t2502, t2507, t2545). The puzzle's camera changes sides after the first, third, fourth and seventh questions (t2561-2581). Upstairs plays Magic Magic Magic until the climb to the creation, Creature Cruelty from it and Work Work Work once the mind is in order (t979-2620). The pipe machine has its recorded boxes and sound (t1325-1340, t1719), and a plant says the trousers are had without a search (t662).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion: 2 Quest points, 1,000 Construction, 500 Crafting and 500 Thieving XP, jingle 152 and the scroll's shirt at zoom 400 and (78,128)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=2791&to=2793"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=7830&to=7832"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's pages: neither recording opens it. The pages from tol_prog 12 on are our own words.",
+                  "At the completion scripts 917 and 4871 (f82409b7 t2791, 0aa6caa3 t7830) are not sent, nor varp 456 and script 5931 to a player with no disease or bleeding to end."
+                ],
+                "notes": "The Homunculus's last line, continued, completes the quest with the recorded rewards, jingle, scroll lines and shirt, the rating prompt (interface 983) and the music stopped (f82409b7 t2791, 0aa6caa3 t7830), and clears the puzzle varbits on that tick.",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }

@@ -114,6 +114,12 @@ export default (main: any) => ({ get "Skill.VALUES"(): string[] { return [...mai
     [["attack", "summoning"], 2, 120, 121, "summoning", []]);
 });
 
+test("main's TypeScript isn't found in place of its compiled file", () => {
+  const repo = repository({ any: { "server/src/main/typescript/elvarg/Extra.ts": "export const A: number = 1;\n" } });
+  assert.deepEqual(run(repo, `const found = (file) => { try { return path.basename(require.resolve(at(file))); } catch (error) { return error.code; } };
+    out([found("server/src/main/typescript/elvarg/Skill"), found("server/src/main/typescript/elvarg/Extra"), require(at("server/src/main/typescript/elvarg/Extra")).A]);`), ["MODULE_NOT_FOUND", "Extra.js", 1]);
+});
+
 test("whole files: added ones are listed, read and required in main's place; replaced and turned-off ones too", () => {
   const repo = repository({ whole: {
     "addin.json": manifest("whole", { turnOff: ["server/plugins/Old.plugin.js"] }),

@@ -149,6 +149,12 @@ function refusal(found, key) {
   return null;
 }
 
+/** Whether a file uses import or export, rather than require. */
+function isModule(source, file) {
+  const ts = typescript();
+  return parse(source, file).statements.some((statement) => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement) || ts.isExportAssignment(statement) || has(statement, ts.SyntaxKind.ExportKeyword));
+}
+
 /** The text of one part, for a fingerprint. */
 const textOf = (part) => part.node.getText().replace(/\r\n/g, "\n");
 
@@ -198,4 +204,4 @@ function rewrite(source, file, keys, { ref, open }) {
   return output;
 }
 
-module.exports = { isCode, parse, parts, extension, refusal, textOf, rewrite, compile, syntaxError };
+module.exports = { isCode, isModule, parse, parts, extension, refusal, textOf, rewrite, compile, syntaxError };

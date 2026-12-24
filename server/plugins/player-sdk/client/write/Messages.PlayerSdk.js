@@ -69,7 +69,10 @@ function itemIdByName(core, name) {
       if (isTradeable) tradeable.add(key);
     }
   }
-  return itemIndex.get(String(name).toLowerCase()) ?? null;
+  const key = String(name).toLowerCase();
+  // Custom items come and go while the server runs, so these are read every time.
+  return itemIndex.get(key) ?? core.CacheDefinitions.getCustomItemIds?.()
+    .find((id) => core.ItemDefinition.forId(id)?.getName?.()?.toLowerCase() === key) ?? null;
 }
 
 /** The option's 1-based click type on an NPC, from its current definition for this player (`definition`: the form the client draws). */

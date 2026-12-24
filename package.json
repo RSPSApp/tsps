@@ -15,7 +15,8 @@
     "bridge:setup": "node scripts/run-with-env.mjs - scripts/quest-helper-bridge-setup.mjs",
     "gateway": "runelite-gateway/gradlew -p runelite-gateway run --console=plain",
     "gateway:test": "runelite-gateway/gradlew -p runelite-gateway test --console=plain",
-    "docs:quests": "node scripts/quest-docs.mjs"
+    "docs:quests": "node scripts/quest-docs.mjs",
+    "addin": "node addins/engine/cli.cjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

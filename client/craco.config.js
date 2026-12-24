@@ -58,6 +58,11 @@ for (const definition of browserHostInterfaces) {
     fs.writeFileSync(path.join(interfaceOutput, `${definition.groupId}.json`), JSON.stringify(definition));
 }
 
+// The addins in addins/installed that have client files (addins/README.md); null without one. The build keeps their hash, so the client
+// can tell whether it has the addins of the world it joins.
+const addins = require("../addins/engine/client.cjs").setup();
+process.env.REACT_APP_ADDINS_CLIENT = addins?.hash ?? "";
+
 module.exports = {
     paths: (existingPaths) => {
         existingPaths.appPath = paths.appPath;
@@ -221,7 +226,7 @@ module.exports = {
                     ),
             ];
 
-            return webpackConfig;
+            return addins ? addins.configure(webpackConfig) : webpackConfig;
         },
     },
     devServer: (devServerConfig) => {

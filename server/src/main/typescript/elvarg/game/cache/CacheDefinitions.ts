@@ -1432,6 +1432,12 @@ export class CacheDefinitions {
         return floor;
     }
 
+    /** The items that aren't in the cache: custom-items, the cache editor's and the addins'. */
+    static getCustomItemIds(): number[] {
+        const added = [...this.customDefinitions].filter(([key, row]) => key.startsWith("item:") && !row.override);
+        return [...this.customItems.keys(), ...added.map(([key]) => Number(key.slice("item:".length)))];
+    }
+
     static getBaseCounts(): { npcs: number; items: number; objects: number; seqs: number } {
         const state = this.getState();
         return {

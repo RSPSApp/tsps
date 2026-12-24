@@ -244,12 +244,17 @@ function install(plan, { compiled, onFailure }) {
   };
   const loadTypeScript = Module._extensions[".ts"];
   const loadOwn = (module, filename) => module._compile(fs.readFileSync(filename, "utf8"), filename);
-  Module._extensions[".ts"] = (module, filename) => {
-    const file = reads.get(filename);
-    if (file === undefined || originals.has(filename)) return loadTypeScript ? loadTypeScript(module, filename) : loadOwn(module, filename);
-    // ts-node puts its own _compile on a module; without its loader this one is used.
-    return loadOwn(module, filename);
-  };
+  // Not enumerable where main runs compiled: a require without extension tries every extension that is listed, and would find main's
+  // TypeScript instead of its compiled file.
+  Object.defineProperty(Module._extensions, ".ts", {
+    configurable: true, writable: true, enumerable: loadTypeScript !== undefined,
+    value: (module, filename) => {
+      const file = reads.get(filename);
+      if (loadTypeScript && (file === undefined || originals.has(filename))) return loadTypeScript(module, filename);
+      // ts-node puts its own _compile on a module; without its loader this one is used.
+      return loadOwn(module, filename);
+    },
+  });
 
   return {
     /** Bot scripts and plans can change while the server runs: the rest of the new plan waits for a restart. */

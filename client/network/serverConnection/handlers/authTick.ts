@@ -3,6 +3,7 @@ import { ClientState } from "../../../game/ClientState";
 import { clearHintArrow, setHintArrowNpc, setHintArrowPlayer,
     setHintArrowWorldEntity, setHintArrowTile } from "../../../game/HintArrow";
 import { clearAttackTimer, setAttackTimer } from "../../../game/plugins/attacktimer/attackTimerState";
+import { checkWorldAddins } from "../../../custom/addins/AddinClient";
 import { loadItemPrices } from "../domain/itemPrices";
 import { LOGIN_FLAG_REMEMBER, LOGIN_FLAG_TOKEN } from "../constants";
 import { state } from "../state";
@@ -43,6 +44,7 @@ export function handleAuthTickMessage(msg: any): boolean {
             clearHintArrow();
             clearAttackTimer();
             loadItemPrices();
+            void checkWorldAddins((message) => (globalThis as any).__osrsClient?.addGameMessage(message));
             // A relog in the same tab may be another account's clan.
             state.clans.vars.clear();
         }

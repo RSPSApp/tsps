@@ -97,28 +97,24 @@ function opened(t, tab = 0) {
   return f;
 }
 
-/** The kit a challenge's row hands out, as [slot, item id]. */
-const rowItems = (tab, inventory) => Common.row(tab.row).items.filter(([where]) => where === inventory).map(([, slot, item]) => [slot, item]);
-/** The carried half as the menu shows it: the row's, but the Wiki's kits have ten sharks and these for the rest. */
-function carriedKit(tab) {
-  const instead = ["br_anglerfish", "br_mithril_seed"].map(id);
-  let sharks = 0;
-  return rowItems(tab, 93).map(([, item]) => (item === id("br_shark") && ++sharks > MOST_SHARKS ? instead.shift() : item));
-}
+const sorted = (items) => items.map(Number).sort((a, b) => a - b);
 
-test("each tab starts as its challenge's own kit", (t) => {
+test("each tab starts as the Wiki's kit: the cache's items, but no more sharks than the limit", (t) => {
   const f = opened(t);
-  for (const tab of [EXPERT, INTERMEDIATE]) {
-    assert.deepEqual(all(f, tab), carriedKit(tab));
-    for (const [name, amount] of [["br_shark", MOST_SHARKS], ["br_anglerfish", 1], ["br_mithril_seed", 1]]) {
-      assert.equal(all(f, tab).filter((item) => item === id(name)).length, amount, `${tab.name}: ${name}`);
-    }
-    const names = new Map(Object.entries(wornSlots).map(([name, slot]) => [slot, name]));
-    const expected = rowItems(tab, 94);
-    assert.equal(expected.length, Object.keys(wornSlots).length);
-    for (const [slot, item] of expected) assert.equal(worn(f, tab, names.get(slot)), item, names.get(slot));
+  for (const tab of [EXPERT, INTERMEDIATE, COMBO]) {
+    assert.deepEqual(all(f, tab), tab.starts.inventory.map(id));
+    for (const [name, item] of Object.entries(tab.starts.worn)) assert.equal(worn(f, tab, name), id(item), name);
   }
-  assert.deepEqual(all(f, COMBO), [...D().getEnumValues(COMBO.kit).values()].map(Number));
+  const fights = [[EXPERT, "pvptut_boss_expert", ["br_anglerfish"]], [INTERMEDIATE, "pvptut_boss_medium", ["br_anglerfish", "br_mithril_seed"]]];
+  for (const [tab, row, instead] of fights) {
+    assert.deepEqual(Object.keys(tab.starts.worn).sort(), Object.keys(wornSlots).sort());
+    const kit = Common.row(row).items.map(([, , item]) => item);
+    const isShark = (item) => item === id("br_shark");
+    assert.equal(kit.filter(isShark).length, MOST_SHARKS + instead.length, "the cache's own kit is over the limit");
+    const wanted = [...kit.filter((item) => !isShark(item)), ...Array(MOST_SHARKS).fill(id("br_shark")), ...instead.map(id)];
+    assert.deepEqual(sorted([...tab.starts.inventory, ...Object.values(tab.starts.worn)].map(id)), sorted(wanted), tab.name);
+  }
+  assert.deepEqual(sorted(all(f, COMBO)), sorted([...D().getEnumValues(6008).values()]));
 });
 
 test("Pete's menu, his crate and the supply crate each open it, on the tab they are for", async (t) => {
@@ -197,21 +193,23 @@ test("drags move things as the client's own copy does", async (t) => {
   const part = (name) => component(EXPERT, name);
   const bag = part("inventory");
   const from = (name) => value(EXPERT, name);
-  const [helm, sword, chaps] = ["br_torva_helm", "br_voidwaker", "br_masori_chaps_fortified"].map(id);
+  const [helm, sword, legs] = ["br_torva_helm", "br_voidwaker", "br_virtus_legs"].map(id);
+  const [LEGS, HALBERD, WARD, SWORD] = [12, 13, 20, 21];
 
-  await dragOnto(f, bag, 0, bag, 1);
-  assert.deepEqual([carried(f, EXPERT, 0), carried(f, EXPERT, 1)], [id("br_dragonfire_shield"), sword], "swapped");
-  await dragOnto(f, bag, 1, part("slot3"), 1);
-  assert.deepEqual([worn(f, EXPERT, "rhand"), carried(f, EXPERT, 1)], [sword, id("br_sotd")], "worn, for what was there");
-  await dragOnto(f, bag, 2, part("slot0"), 1);
-  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, 2)], [helm, chaps], "legs aren't a hat");
-  await dragOnto(f, bag, 5, part("slot3"), 1);
+  await dragOnto(f, bag, WARD, bag, SWORD);
+  assert.deepEqual([carried(f, EXPERT, WARD), carried(f, EXPERT, SWORD)], [sword, id("br_elidinis_ward_fortified")], "swapped");
+  await dragOnto(f, bag, WARD, part("slot3"), 1);
+  assert.deepEqual([worn(f, EXPERT, "rhand"), carried(f, EXPERT, WARD)], [sword, id("br_sotd")], "worn, for what was there");
+  await dragOnto(f, bag, LEGS, part("slot0"), 1);
+  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, LEGS)], [helm, legs], "legs aren't a hat");
+  assert.equal(carried(f, EXPERT, HALBERD), id("br_noxious_halberd"));
+  await dragOnto(f, bag, HALBERD, part("slot3"), 1);
   assert.equal(worn(f, EXPERT, "rhand"), sword, "a two-handed weapon is only carried");
-  await dragOnto(f, part("slot0"), 1, bag, 2);
-  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, 2)], [helm, chaps], "nor would the legs fit back");
-  await dragOnto(f, bag, 2, part("trash"), -1);
-  await dragOnto(f, part("slot0"), 1, bag, 2);
-  assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), carried(f, EXPERT, 2)], [0, helm], "taken off");
+  await dragOnto(f, part("slot0"), 1, bag, LEGS);
+  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, LEGS)], [helm, legs], "nor would the legs fit back");
+  await dragOnto(f, bag, LEGS, part("trash"), -1);
+  await dragOnto(f, part("slot0"), 1, bag, LEGS);
+  assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), carried(f, EXPERT, LEGS)], [0, helm], "taken off");
   await dragOnto(f, part("slot5"), 1, part("trash"), -1);
   assert.equal(varbit(f, "pvptut_loadout_a_worn_lhand"), 0);
 
@@ -233,7 +231,7 @@ test("drags move things as the client's own copy does", async (t) => {
   await dragOnto(f, bag, 40, bag, 0);
   await dragOnto(f, bag, 0, INVENTORY << 16, 0);
   assert.deepEqual(all(f, EXPERT), before);
-  assert.deepEqual(all(f, INTERMEDIATE), carriedKit(INTERMEDIATE));
+  assert.deepEqual(all(f, INTERMEDIATE), INTERMEDIATE.starts.inventory.map(id));
 });
 
 test("nothing changes while it is closed", async (t) => {
@@ -243,7 +241,7 @@ test("nothing changes while it is closed", async (t) => {
   await press(f, component(EXPERT, "inventory"), 0);
   await dragOnto(f, component(EXPERT, "inventory"), 0, component(EXPERT, "inventory"), 1);
   assert.deepEqual(all(f, EXPERT), before);
-  assert.equal(f.p.getAttribute(Loadouts._test.SAVED) ?? null, null);
+  assert.equal(f.p.getAttribute(Loadouts._test.LOADOUTS_ATTRIBUTE) ?? null, null);
 });
 
 test("each fight's spellbook is where the client looks for it, and Combo Eating has none to pick", async (t) => {
@@ -262,7 +260,7 @@ test("each fight's spellbook is where the client looks for it, and Combo Eating 
   const [standard] = await pick(EXPERT, 2);
   assert.notEqual(standard, 0);
   assert.equal(core.CacheDefinitions.getEnumValues(4208).get(standard), undefined);
-  assert.equal(f.p.getAttribute(Loadouts._test.SAVED).expert.spellbook, 0);
+  assert.equal(f.p.getAttribute(Loadouts._test.LOADOUTS_ATTRIBUTE).expert.spellbook, 0);
 });
 
 test("Examine names the item, whichever part of the menu it is in", async (t) => {
@@ -273,7 +271,7 @@ test("Examine names the item, whichever part of the menu it is in", async (t) =>
   await press(f, component(EXPERT, "menu"), value(EXPERT, "br_shark"), EXAMINE);
   await press(f, component(EXPERT, "inventory"), 0, EXAMINE);
   await press(f, component(EXPERT, "slot0"), 1, EXAMINE);
-  const examines = ["br_shark", "br_voidwaker", "br_torva_helm"].map((name) => D().getItem(id(name)).examine);
+  const examines = ["br_shark", "br_4doserangerspotion", "br_torva_helm"].map((name) => D().getItem(id(name)).examine);
   assert.deepEqual(examines.map((text) => said.some((line) => line.includes(text))), [true, true, true], said.join("\n"));
   assert.deepEqual(all(f, EXPERT), before);
 });
@@ -284,11 +282,11 @@ test("a changed load-out is saved, and the others stay as they were", async (t) 
   await press(f, component(INTERMEDIATE, "inventory"), 6);
   const reloaded = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes));
   const g = actor(t);
-  g.p.setAttribute(Loadouts._test.SAVED, reloaded[Loadouts._test.SAVED]);
+  g.p.setAttribute(Loadouts._test.LOADOUTS_ATTRIBUTE, reloaded[Loadouts._test.LOADOUTS_ATTRIBUTE]);
   Loadouts.open(g.p);
   assert.deepEqual([varbit(g, "pvptut_loadout_b_inv_06"), varbit(g, "pvptut_loadout_c_inv_00")], [0, 0]);
-  assert.equal(carried(g, INTERMEDIATE, 7), id("br_shark"));
-  assert.deepEqual(all(g, EXPERT), carriedKit(EXPERT));
+  assert.equal(carried(g, INTERMEDIATE, 7), id("br_tbwt_cooked_karambwan"));
+  assert.deepEqual(all(g, EXPERT), EXPERT.starts.inventory.map(id));
 });
 
 test("Combo Eating hands out the player's load-out, and an opened crate puts it back as it is then", async (t) => {
@@ -319,7 +317,7 @@ test("what is over its limit isn't handed out: the later ones, counting what is 
     await press(f, component(COMBO, "menu"), value(COMBO, "br_shark"));
   }
   const sharks = (kit) => kit.inventory.filter(([, item]) => item === id("br_shark")).map(([slot]) => slot);
-  assert.deepEqual(sharks(Loadouts.kit(f.p, "combo")), [0, 1, 2, 3, 6, 9, 12, 15, 18], "nine");
+  assert.deepEqual(sharks(Loadouts.kit(f.p, "combo")), [0, 1, 2, 3, 4, 8, 12, 15, 16], "nine");
 
   const fight = component(EXPERT, "inventory");
   await press(f, fight, 16);
@@ -339,7 +337,7 @@ test("a saved slot the list no longer has, or no longer lets be worn, is empty",
   const f = opened(t, 2);
   await press(f, component(COMBO, "inventory"), 5);
   await press(f, component(EXPERT, "inventory"), 5);
-  const saved = f.p.getAttribute(Loadouts._test.SAVED);
+  const saved = f.p.getAttribute(Loadouts._test.LOADOUTS_ATTRIBUTE);
   saved.combo.inventory[0] = 77;
   saved.expert.worn[wornSlots.hat] = value(EXPERT, "br_shark");
   await press(f, component(COMBO, "menu"), value(COMBO, "br_shark"));
@@ -389,7 +387,7 @@ test("a click elsewhere never has the menu's components looked up", async (t) =>
   assert.equal(lookedUp, once);
 });
 
-const saved = (f) => JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes))[Loadouts._test.SAVED];
+const saved = (f) => JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes))[Loadouts._test.LOADOUTS_ATTRIBUTE];
 const drawn = (f, tab) => [all(f, tab), Object.keys(wornSlots).map((name) => Number(worn(f, tab, name)))];
 const twice = async (f, packet) => {
   await f.c.dispatch([packet, { ...packet }]);

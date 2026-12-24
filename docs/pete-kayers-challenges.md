@@ -106,9 +106,11 @@ The client draws a tab from the `pvptut_loadout_*` varbits, where a slot holds a
 6002 to 6004). It moves things in its own copy before it tells the server, so the server follows the same rules as its
 scripts: a click in the list adds to the first free slot, a click on something held discards it, a drag swaps two slots
 if both things fit, and one onto a full slot from the list goes to the next free one. A two-handed weapon has no worn
-slot in the cache, so it is only ever carried. Until the player changes a tab it holds the challenge's own kit.
-The cache's kits for the fights have 11 and 12 sharks; the Wiki shows both with ten, an anglerfish and mithril seeds, so
-that is what the extra slots hold.
+slot in the cache, so it is only ever carried. Until the player changes a tab it holds the Wiki's kit for it (Equipment,
+"Account build loadouts"). The cache has kits of its own, in the challenges' rows and enum 6008, with the same things laid
+out differently: Expert wears the Virtus robes and carries the Masori armour there. Its fights also have 11 and 12 sharks,
+over the menu's own limit of ten, where the Wiki has an anglerfish, and in Intermediate mithril seeds too. No recording
+shows what live starts with.
 
 The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
 fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it
@@ -121,7 +123,7 @@ name for, so the server sends 4 for that one.
 
 ## Combo Eating
 
-`Combo.PeteKayer.js`. The kit is the player's load-out, which starts as the client's own (enum 6008): nine rows of
+`Combo.PeteKayer.js`. The kit is the player's load-out, which starts as the Wiki's: nine each of
 shark, Saradomin brew and karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink
 begins a stage; Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
 out the same way. Each stage is a list of ticks in the data file.

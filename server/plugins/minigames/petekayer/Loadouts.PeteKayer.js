@@ -9,14 +9,12 @@ const Common = require("./Common.PeteKayer");
 const { data } = Common;
 const { loadouts } = data;
 const { tabs, wornSlots } = loadouts;
-const SAVED = "pete-kayer:loadouts";
+const LOADOUTS_ATTRIBUTE = "pete-kayer:loadouts";
 const MENU = "pvp_tut_2026_setup_interface";
 const MODAL = "toplevel_osrs_stretch:mainmodal";
 const TAB_VARBIT = "pvptut_loadout_default_tab";
 const COMBO = "combo";
 const INVENTORY_SIZE = 28;
-/** The cache's worn inventory, in a challenge's row. */
-const WORN = 94;
 /** The slot an item is worn in, by the cache's param. A two-handed weapon has none, so it is only ever carried. */
 const WORN_SLOT_PARAM = 1564;
 /** Of anything the tab's limits don't name (the enum's default). */
@@ -52,19 +50,12 @@ function withinLimits(tab, { worn, inventory, spellbook }) {
   return { worn: Object.fromEntries(slots.map((slot) => [slot, allowed(worn[slot])])), inventory: inventory.map(allowed), spellbook };
 }
 
-/**
- * What a tab holds until the player changes it: its challenge's own kit, from the cache. Both fights' have a shark or two
- * over the limit there, and the Wiki shows ten sharks and the tab's `instead` in the slots those would take.
- */
+/** What a tab holds until the player changes it. Wiki: the Expert, Intermediate and Combo eating kits (Equipment). */
 function original(tab) {
   const places = new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
-  const kit = tab.kit ? [...cache().getEnumValues(tab.kit)].map(([slot, id]) => [0, Number(slot), Number(id)]) : Common.row(tab.row).items;
-  const loadout = { worn: {}, inventory: Array(INVENTORY_SIZE).fill(0), spellbook: loadouts.startingSpellbook };
-  for (const [inventory, slot, id] of kit) (inventory === WORN ? loadout.worn : loadout.inventory)[slot] = places.get(id) ?? 0;
-  const kept = withinLimits(tab, loadout);
-  const instead = (tab.instead ?? []).map((name) => places.get(cache().getObjId(name)));
-  kept.inventory = kept.inventory.map((value, slot) => (value === 0 && loadout.inventory[slot] !== 0 ? instead.shift() ?? 0 : value));
-  return kept;
+  const place = (name) => places.get(cache().getObjId(name)) ?? 0;
+  const worn = Object.entries(tab.starts.worn).map(([name, item]) => [wornSlots[name], place(item)]);
+  return { worn: Object.fromEntries(worn), inventory: tab.starts.inventory.map(place), spellbook: loadouts.startingSpellbook };
 }
 
 /** A saved load-out, without what the cache's list no longer has or no longer lets be worn there: the client draws those slots empty. */
@@ -77,7 +68,7 @@ function known(tab, { worn, inventory, spellbook }) {
 }
 
 function loadoutOf(player, tab) {
-  const saved = player.getAttribute(SAVED)?.[tab.name];
+  const saved = player.getAttribute(LOADOUTS_ATTRIBUTE)?.[tab.name];
   return saved ? known(tab, saved) : original(tab);
 }
 
@@ -120,7 +111,7 @@ function partOf(uid) {
 function change(player, tab, edit) {
   const loadout = loadoutOf(player, tab);
   edit(loadout);
-  player.setAttribute(SAVED, { ...player.getAttribute(SAVED), [tab.name]: loadout });
+  player.setAttribute(LOADOUTS_ATTRIBUTE, { ...player.getAttribute(LOADOUTS_ATTRIBUTE), [tab.name]: loadout });
   send(player, tab, loadout);
 }
 
@@ -226,9 +217,9 @@ const clickable = () => tabs.flatMap((tab) => [
 ]);
 
 function attachLoadouts(api) {
-  api.persistAttribute(SAVED, null);
+  api.persistAttribute(LOADOUTS_ATTRIBUTE, null);
   api.onInterfaceActionButton(clickable(), click);
   api.onCustomEvent("player:widget-action", drag);
 }
 
-module.exports = { COMBO, attachLoadouts, open, redraw, kit, offered, _test: { SAVED, tabs, component, menuId, loadoutOf, original } };
+module.exports = { COMBO, attachLoadouts, open, redraw, kit, offered, _test: { LOADOUTS_ATTRIBUTE, tabs, component, menuId, loadoutOf, original } };

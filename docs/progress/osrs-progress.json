@@ -23251,66 +23251,289 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:131",
               "text:The Dig Site"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "9c8dc82b37b608f5fb1a45f735ade8580553b022",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Dig Site core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start below 25 Thieving, 10 Herblore and 10 Agility, and answer \"No.\" to the start prompt.",
+                "Give one and two right answers in each exam, and pick \"I am stuck on a question.\" and \"I have lost my trowel.\".",
+                "Lose the letter, the invitation, the chest key and the stone tablet and ask for each again; climb back down after losing the tablet and after the quest.",
+                "Dig the training, level 1 and level 2 soils.",
+                "Talk to the researcher, Terry, Doug, the students and the examiners between steps and after the quest.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 131: 1 as \"Of course.\" is continued (t605), 2 as the first exam begins (t909), then each exam, the invitation, the compound on the bricks, the fuse, and 9 (t4311). Varp 135: the letter from the start (0 to 256), the plinth bare through the hand-in, and the barrel still open (t4311). Varp 1011: the museum's talisman case (t3469)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, on the same Continue (t10679), to varp 131 = 9 (t14982)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:1a50dbfaafb44719aa68ab70abbcfab5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, on the same Continue (t781), to Terry's talisman (t2530)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a50dbfaafb44719aa68ab70abbcfab5/?from=749&to=2530"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player below 25 Thieving, 10 Herblore or 10 Agility: no public recording found. The warning box follows the Wiki's transcript.",
+                  "When the tablet is back on its plinth: in no public recording read. That it is back on the next way down either winch, or in the next session, is our choice; a recording made after the quest (rsprox 232/03231) has the bit clear.",
+                  "Not sent: script 4871 at the start and the end, and varp 1021 at the end (f363cd11 t4311)."
+                ],
+                "notes": "As recorded: the start is asked with \"Start The Dig Site quest?\" and begins on the Continue of \"Of course.\", with its message, the letter and varbit 2551. The three skill levels are warned of and do not stop the start; each is asked for at the step that needs it. With a full pack the start is refused (our choice)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route: the start, the curator, a failed and a passed first exam, the three students at each exam, the panning guide, Terry, the workman and Doug, with their chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, with the player's line at a winch without a rope (t13884-t13900)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Doug, the chest, the barrel, the chemicals, the blast and the hand-in, with the player's line about the liquid (t854-t884)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:996209c94d314a3ab8542cbedb9c38e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the first exam to the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/996209c94d314a3ab8542cbedb9c38e5/?from=2736&to=6075"
+                  },
+                  {
+                    "id": "rsprox.com:1a50dbfaafb44719aa68ab70abbcfab5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to Terry's talisman."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a50dbfaafb44719aa68ab70abbcfab5/?from=749&to=2530"
+                  },
+                  {
+                    "id": "rsprox.com:7fa7beef7011493b8ac33c8112cbc548",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and the curator, after Shield of Arrav; its talks only."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7fa7beef7011493b8ac33c8112cbc548/?from=2756&to=2888"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, the curator and the first two exams; its talks only."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=2288&to=8971"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The researcher, the lost letter and trowel, a second letter, one or two right answers, \"I am stuck on a question.\", Doug's other answers, Terry's digsite talk and the talks between steps and after the quest were not compared. They keep the default chat animation.",
+                  "Words of the generated transcript that differ from the recordings, among them \"Great! It's opened it.\" and \"Yes I certainly am.\", are left for osrsreboxed-db.",
+                  "Not sent: scripts 1508 (box layout), 4517 and 4518."
+                ],
+                "notes": "As recorded: 179 lines carry the chat animation the recordings send with them, which agree on every one. Items change hands with the line or the Continue that names them, so a talk closed before it changes nothing. Our choices (no public recording): a full pack gets no letter, trowel, invitation or key, nor does a player whose own is on the ground, in the bank or in a grave; the three exams are passed with a full pack all the same, and the trowel and certificates lie on the ground at the player's feet, as does the second gold bar at the end; a talk ends where the item it takes is gone, its player dies or its player has been moved away."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bush (t1023), panning (t1111-t1140), the workman's pocket (t1166-t1297), the cupboards after a walk up (t2523-t2535), a level 3 dig with a full pack (t2668), the winches and ropes (t3561-t3694), the chest after a walk up (t3741-t3743), the barrel (t3779-t3788), left open when charcoal is ground under the box (t3793, still open at t4311), the mixes, each into the first free slot, with 2, 3 and 3 Herblore XP sent (t3885-t3905), the bricks (t4010) and the blast."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The barrel opened, emptied and shut (t860-t881), the mixes, with 2, 2 and 3 Herblore XP sent (t986-t1012), the compound poured (t1051), the blast."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The panning, the skull box, the winches, Doug's key, the mixes, with 2, 2 and 3 Herblore XP sent (t14520-t14540)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:996209c94d314a3ab8542cbedb9c38e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same Agility total for the climbs down, the barrel, the mixes, with 2, 3 and 3 Herblore XP sent (t5800-t5828), and a cupboard (t3935-t3937) and the chest (t5656-t5657) opened from where the player stood."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/996209c94d314a3ab8542cbedb9c38e5/?from=2736&to=6075"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Training, level 1 and level 2 digs: these recordings have none. Level 1 follows the older soil recordings on the quest's page; training and level 2 follow the Wiki's Soil page with the level 1 timing.",
+                  "A cupboard shut by hand, a second search of the same place, the explosives dropped, and a death, teleport, logout or step away half way through a climb, a dig, the panning, the specimen tray, the workman's pocket, a cupboard, the chest or the blast: no public recording found. What a player keeps then is our choice.",
+                  "Whether the vial at the barrel and the chemicals Terry names go to the item's own slot, as here, or to the first free one: no recording read tells the two apart.",
+                  "Opening the closed chest without using the key on it is not in any public recording found.",
+                  "Not sent: the busy varbit (12393) on the climbs, the panning and the workman's pocket (a dig sends it), and the loot tracker's scripts (7191 to 7196) around the digs."
+                ],
+                "notes": "As recorded: the finds, boxes, sounds and animations, the slots the chemicals take, the mixes' 2, 2.5 and 3 Herblore XP (the Wiki's Mixed chemicals, revision 15221212, and the steps sent in all twelve recorded mixes), the empty vial at the bricks, and the player held on the way down a winch and at a dig (busy, varp 3077: f363cd11 t3564-t3566 and t2660-t2665). Our choices (no public recording), tested: closing the chat before the last mix keeps the root and the mixture; the compound asks for level 10 Herblore again on its Continue; every timed step lets go at once of a player who dies, teleports, sets off on a teleport, logs out or steps away, or whose chat another one replaces; the workman's attempt resolves in the Thieving plugin, but his skull goes to no player who has been moved away or has another chat open; a climb or dig cut short is not paid for twice; a tool dropped meanwhile finds nothing."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gold bars in a box (t4306) and, on its Continue, the scroll with item 9628 at zoom 400, position 78,128, and jingle 152 (t4311)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=4259&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t1222)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1186&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gold bars' box and the scroll (t14965-t14982)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=14965&to=14982"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: no public recording opens it. Its words follow the Wiki's transcript; the line breaks are ours.",
+                  "Not sent on the completion tick: scripts 5931 and 917, and varp 456 for a player who is not diseased."
+                ],
+                "notes": "As recorded: 2 gold bars, 15,300 Mining and 2,000 Herblore XP, and the scroll."
               }
             ]
           }

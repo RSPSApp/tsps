@@ -1608,16 +1608,16 @@
       }
     },
     "Quests/The Dig Site": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Dig_Site",
-        "revid": 15432883,
-        "pageTimestamp": "2026-12-13T17:01:59Z",
+        "revid": 15438935,
+        "pageTimestamp": "2026-12-21T17:08:18Z",
         "latestChangeDate": "2017-10-26"
       },
       "publicArchive": {
-        "query": "text:The Dig Site",
-        "totalHits": 9,
+        "query": "varp:131 OR text:The Dig Site",
+        "totalHits": 10,
         "qualifyingHits": 3,
         "newestQualifyingId": "960",
         "newestQualifyingDate": "2025-12-04",

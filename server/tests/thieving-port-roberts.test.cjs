@@ -104,6 +104,54 @@ test("one click steals every five ticks, four times, until the next guard sets o
   assert.deepEqual(await thefts(s, 12), [], "nothing more is stolen from the cell");
 });
 
+test("a thief whose hand is in the stall as the guard sets off for it is caught with nothing", async (t) => {
+  const s = await scenario(t, { at: AT_FISH, skills: { thieving: 99 } });
+  // The try is on tick 29, its fish would come on tick 30, and that is when the next guard sets off for the stall.
+  await before(s, 29);
+  click(s, FISH, "Steal-from");
+  assert.deepEqual(await thefts(s, 6), []);
+  assert.deepEqual(s.player.getInventory().getValidItems(), []);
+  assert.deepEqual(said(s), [`Market Guard|${ARRESTED}`]);
+  assert.deepEqual(where(s.player), IN_CELL);
+});
+
+test("and so is one who has just ended the stealing with an emote", async (t) => {
+  const s = await scenario(t, { at: AT_FISH, skills: { thieving: 99 } });
+  await before(s, 24);
+  click(s, FISH, "Steal-from");
+  assert.deepEqual(await thefts(s, 5), [25]);
+  assert.equal(Market._test.clock(), 28);
+  // Tick 29 makes the second try, and then the emote stops the ones after it.
+  s.sdk.client.write.emote(2);
+  assert.deepEqual(await thefts(s, 6), []);
+  assert.equal(s.player.getInventory().getValidItems().length, 1);
+  assert.ok(said(s).includes(`Market Guard|${ARRESTED}`));
+  assert.deepEqual(where(s.player), IN_CELL);
+});
+
+test("a thief who walks off as the last try is made isn't caught away from the stall", async (t) => {
+  const s = await scenario(t, { at: AT_FISH, skills: { thieving: 99 } });
+  await before(s, 24);
+  click(s, FISH, "Steal-from");
+  assert.deepEqual(await thefts(s, 4), [25]);
+  await s.ticks(1);
+  assert.equal(Market._test.clock(), 28);
+  // Tick 29 makes the second try and then takes the step; the guard sets off on tick 30.
+  s.sdk.client.write.walk(1866, 3292);
+  assert.deepEqual(await thefts(s, 8), [30]);
+  assert.deepEqual(said(s).filter((line) => line.includes("arrest")), []);
+  assert.notDeepEqual(where(s.player), IN_CELL);
+});
+
+test("a thief who has the fish in hand a tick before the guard sets off keeps it", async (t) => {
+  const s = await scenario(t, { at: AT_FISH, skills: { thieving: 99 } });
+  await before(s, 28);
+  click(s, FISH, "Steal-from");
+  assert.deepEqual(await thefts(s, 6), [29]);
+  assert.equal(s.player.getInventory().getValidItems().length, 1);
+  assert.deepEqual(where(s.player), IN_CELL);
+});
+
 test("a guard at the stall catches the first try, and one at another stall doesn't matter", async (t) => {
   const s = await scenario(t, { at: AT_FISH, skills: { thieving: 99 } });
   await before(s, 5);

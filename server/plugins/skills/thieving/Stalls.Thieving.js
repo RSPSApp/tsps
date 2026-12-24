@@ -437,9 +437,16 @@ function stealFromClothesStall({ player }) {
   player.sendMessage(CLOTHES_STALL_MESSAGE);
 }
 
+/** Hasn't walked off, been moved, or got a trade or another window open since the theft began. */
+function stillAtStall(player, from) {
+  return player.isRegistered() && !player.busy() && samePlace(player.getLocation(), from);
+}
+
 function finishTheft(event, stall) {
   const { player, object } = event;
   if (object.getPrivateArea()?.isDestroyed()) return;
+  // Port Roberts (Wiki): whoever "is in the middle of thieving" as the guard sets off for the stall is caught too, with nothing.
+  if (stall.market && stillAtStall(player, event.from) && caughtStealing(player, stall, object)) return;
   // Another item can fill the final slot during the attempt tick.
   if (player.getInventory().isFull()) { player.getInventory().full(); return; }
   if (stall.success) {
@@ -505,8 +512,7 @@ function goOnStealing(event, stall, from, wait) {
 
     execute() {
       if (this.levelUpPaused) return;
-      const here = player.isRegistered() && !player.busy() && samePlace(player.getLocation(), from);
-      if (!here || caughtStealing(player, stall, object)) return this.stop();
+      if (!stillAtStall(player, from) || caughtStealing(player, stall, object)) return this.stop();
       if (--this.wait > 0) return;
       handleStealFromStall({ ...event, from, repeat: true });
       if (this.wait <= 0) this.stop(); // refused: a full pack, a fight, a drained level

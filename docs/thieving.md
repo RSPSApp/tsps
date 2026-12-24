@@ -94,6 +94,7 @@ A guard sets off every ten ticks, a tile a tick, so the round takes 90. The thre
 ### Being caught
 
 - A guard catches whoever steals, or is at it between two thefts, at the stall he looks at or is on his way to: from the tick he sets off for it until the tick he sets off for the next. Nobody else in the market catches a thief: not the stalls' owners, nor the ordinary guards (Wiki).
+- A theft takes a tick. If the guard sets off for the stall on that tick, a thief who is still there is caught and gets nothing (Wiki: "in the middle of thieving").
 - A stall is free for 20 ticks after a guard has set off from it, which is the Wiki's four thefts.
 - The guard says "Hey! What do you think you're doing?! You're under arrest!" and the thief is put in the cell.
 
@@ -116,6 +117,7 @@ We found no recording of an arrest or the cell on rsprox.net or rsprox.com. Thes
 5. Where the thief lands: the middle of the cell, and the tile outside the door after a bribe.
 6. The leaf's swing, its two ticks open and its sound, and "The door is locked." to somebody outside.
 7. A click before the five ticks are up waits for them instead of doing nothing.
+8. A thief who walks off on the last tick before a guard sets off for the stall isn't arrested and still gets that theft, as at every other stall.
 
 ## Targets
 

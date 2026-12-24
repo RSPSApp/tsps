@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-23, branch feat/mycelium-pool: Fossil Island's mycelium pool works. The hopper takes fossils, calcite and pyrophosphite through its interface or by using them on it, the ten-step process runs with fossils that bob up and are poked back, the sluice gate moves the bones on (or, before the end, offers to flush the pool), and the rinsing pool gives them all at once. The pool and the ticks left of its step are saved, so it waits while logged out. From rsprox recording 711 (normal world) and the Wiki, with the full phosphate line, the rare button, the order a button takes fossils in and a fossil sinking when the minerals run low from 1862 (Leagues). The step length and the odds of a fossil bobbing up or dissolving are estimates from 47 recorded steps. Verified by server/tests/mycelium-pool.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/MyceliumPool.plugin.js",
-    "server/tests/mycelium-pool.test.cjs"
-  ]
-}

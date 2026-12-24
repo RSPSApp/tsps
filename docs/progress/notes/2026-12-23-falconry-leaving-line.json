@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-23, branch fix/skilling-message-lines: leaving Matthias' falconry grounds with his falcon says \"As you leave, Matthias' falcon flies back to him.\", as recorded on rsprox.com (ee08cc19 t25259). Verified by server/tests/falcon-return.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/hunter/Catching.Hunter.js",
-    "server/tests/falcon-return.test.cjs"
-  ]
-}

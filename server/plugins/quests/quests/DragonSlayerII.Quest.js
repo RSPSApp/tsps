@@ -1,6 +1,7 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
 const Saws = require("../../items/Saws");
+const ClimbLinks = require("../../objects/ClimbLinks");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
 // Static NPC spawns in the Ancient Cavern orb room; their cache variants use varbits 6109–6111.
 const FORGE_HEADS = new Map([[7506, { bit: 1, varbit: 6109 }], [7507, { bit: 2, varbit: 6110 }], [7508, { bit: 4, varbit: 6111 }]]);
@@ -2028,15 +2029,16 @@ module.exports = function registerDragonSlayerII(api) {
   const CRYPT_ENTRANCE = { x: 1483, y: 3548, z: 0 };
   // The ladder out, in the quest's copy; on the real map it is a row of loc-teleports.json with the same landing.
   const CRYPT_EXIT = { id: O.LADDER_376, x: 1483, y: 9950, z: 3, to: [1483, 3549, 0] };
+  // The ladders and staircases between the floors, in the quest's copy; each lands where the real crypt's does (climbInCopy).
   const CRYPT_STAIRS = new Map([
-    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2, to: [1479, 9950, 1] }, { x: 1528, y: 9950, z: 2, to: [1528, 9950, 1] }]],
-    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1, to: [1479, 9950, 2] }, { x: 1528, y: 9950, z: 1, to: [1528, 9950, 2] }]],
-    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3, to: [1524, 9967, 2] }]],
-    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2, to: [1524, 9967, 3] }]],
-    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3, to: [1483, 9933, 2] }]],
-    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2, to: [1483, 9933, 3] }]],
-    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3, to: [1503, 9925, 2] }, { x: 1496, y: 9978, z: 2, to: [1494, 9978, 1] }, { x: 1510, y: 9978, z: 2, to: [1510, 9978, 1] }]],
-    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2, to: [1503, 9927, 3] }, { x: 1494, y: 9978, z: 1, to: [1496, 9978, 2] }, { x: 1510, y: 9978, z: 1, to: [1510, 9978, 2] }]],
+    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2 }, { x: 1528, y: 9950, z: 2 }]],
+    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1 }, { x: 1528, y: 9950, z: 1 }]],
+    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3 }]],
+    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2 }]],
+    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3 }]],
+    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2 }]],
+    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3 }, { x: 1496, y: 9978, z: 2 }, { x: 1510, y: 9978, z: 2 }]],
+    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2 }, { x: 1494, y: 9978, z: 1 }, { x: 1510, y: 9978, z: 1 }]],
   ]);
   function cryptObjects(area) {
     area.puzzleObjects ??= [];
@@ -2139,6 +2141,20 @@ module.exports = function registerDragonSlayerII(api) {
     return Object.values(CRYPT_PLINTHS).some((plinth) => plinth.id === id)
       || [O.PLINTH_10, O.PLINTH_11, O.PLINTH_12, O.PLINTH_13, O.PLINTH_14, O.PLINTH_15].includes(id);
   }
+  /** Climbs as in the real crypts: the other end is looked up on the map there (Ladders does not look in copies). */
+  function climbInCopy(p, area, objectId, { x, y, z }) {
+    const up = ClimbLinks.climbs(objectId, ClimbLinks.UP);
+    const at = p.getLocation();
+    const from = new Location(CRYPT_SOURCE.x + at.getX() - area.getBaseX(), CRYPT_SOURCE.y + at.getY() - area.getBaseY(), z);
+    api.core.RegionManager.loadMapFiles(x, y);
+    const object = api.core.MapObjects.get(objectId, new Location(x, y, z), null);
+    const landing = ClimbLinks.destination(object, up ? ClimbLinks.UP : ClimbLinks.DOWN, from);
+    if (!landing) return;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: p, object, objectId,
+      destination: area.tile(landing.getX() - CRYPT_SOURCE.x, landing.getY() - CRYPT_SOURCE.y, landing.getZ()),
+    });
+  }
   function handleCryptObject(event) {
     const { player: p, objectId, location } = event;
     const area = p.getAttribute(ATTR_AREA);
@@ -2154,8 +2170,7 @@ module.exports = function registerDragonSlayerII(api) {
     const stair = CRYPT_STAIRS.get(visibleObjectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z)
       ?? CRYPT_STAIRS.get(objectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z);
     if (stair) {
-      p.moveTo(area.tile(stair.to[0] - CRYPT_SOURCE.x, stair.to[1] - CRYPT_SOURCE.y, stair.to[2]));
-      p.sendMessage(stair.to[2] < location.z ? "You climb down." : "You climb up.");
+      climbInCopy(p, area, objectId, stair);
       return true;
     }
     if (isCryptTombObject(visibleObjectId) && inCryptFootprint(sourceX, sourceY, CRYPT_TOMB) && location.z === CRYPT_PUZZLE_PLANE) {

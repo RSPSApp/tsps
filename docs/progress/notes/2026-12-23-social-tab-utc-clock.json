@@ -1,7 +1,0 @@
-{
-  "item": "Client & interfaces/Chat interface & filters",
-  "note": "2026-12-23, branch fix/social-tab-utc-clock: the chat-channel panel's clock shows the UTC time; varbit 8354 is sent at login and every 25 ticks, as in rsprox 1043. Verified by server/tests/side-channels-clock.test.cjs and in a browser client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/side-channels-clock.test.cjs"
-  ]
-}

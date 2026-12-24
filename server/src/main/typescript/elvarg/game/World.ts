@@ -1133,6 +1133,7 @@ export class World {
 
         // Its plan asks for every turn (`fullSpeed`), idle and with nobody near too.
         if (player.botRule?.("fullSpeed")) return true;
+        if (player.getArea?.()?.runsEveryTurnForBots?.() === true) return true;
 
         if (player.getForceMovement?.() != null) {
             return true;

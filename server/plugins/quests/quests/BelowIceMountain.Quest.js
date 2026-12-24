@@ -2145,7 +2145,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
 
   function handleLogin({ player }) {
     // Logged out with the reward up: its talk at the entrance does not come again.
-    if (quest.isComplete(player)) setFlag(player, REWARD_PENDING_ATTRIBUTE, false);
+    // He has gone to his forge by then, so a finished save talks to him there as one who has met him.
+    if (quest.isComplete(player)) {
+      setFlag(player, REWARD_PENDING_ATTRIBUTE, false);
+      if (!attrFlag(player, MET_RAMARNO_ATTRIBUTE)) setFlag(player, MET_RAMARNO_ATTRIBUTE, true);
+    }
     syncVariables(player);
     // Saved in one of the quest's private copies: someone who died in it is back at their respawn instead.
     const inCopy = player.getLocation().getX() >= FIRST_INSTANCE_X;

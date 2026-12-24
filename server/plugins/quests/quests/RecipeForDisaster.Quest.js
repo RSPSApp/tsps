@@ -1946,8 +1946,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
-    // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636).
-    if (isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
+    // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
+    // knife is still the breadcrumbs' own, with Murphy's line.
+    if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
       const sandwich = { player, known: false };
       api.emitCustomEvent("below-ice-mountain:knows-sandwich", sandwich);
       if (sandwich.known) return;

@@ -1247,10 +1247,10 @@ test('a knife on bread is left to the steak sandwich menu for someone who knows 
   const { BREAD, KNIFE, BREADCRUMBS } = core.ItemIdentifiers;
   try {
     const slice = h.itemOnItem.find(handler => handler.name === 'handlePirateFoodItems');
-    const use = () => {
+    const use = (usedItemId = KNIFE, usedWithItemId = BREAD) => {
       p.items.set(BREAD, 1);
       p.items.set(BREADCRUMBS, 0);
-      const event = { player: p, usedItemId: KNIFE, usedWithItemId: BREAD, handled: false };
+      const event = { player: p, usedItemId, usedWithItemId, handled: false };
       slice(event);
       return [event.handled, p.items.get(BREADCRUMBS)];
     };
@@ -1258,6 +1258,7 @@ test('a knife on bread is left to the steak sandwich menu for someone who knows 
     assert.deepEqual(use(), [true, 1], 'freeing Pirate Pete, the sandwich unknown');
     h.api.onCustomEvent('below-ice-mountain:knows-sandwich', request => { request.known = true; });
     assert.deepEqual(use(), [false, 0], 'Below Ice Mountain asks which to make');
+    assert.deepEqual(use(BREAD, KNIFE), [true, 1], 'bread used on the knife stays the breadcrumbs, with Murphy\'s line');
   } finally {
     h.restoreTranscripts();
   }

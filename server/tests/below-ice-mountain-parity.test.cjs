@@ -363,8 +363,10 @@ test('Ramarno stands at his forge for a finished save without his flag, and afte
     h.quest.setStage(h.player, 5);
     h.attrs.set('below-ice-mountain:reward-pending', pending);
     h.varbits.delete(12068);
+    h.attrs.delete('quest.below_ice_mountain.met-ramarno');
     for (const login of h.hooks.login) login({ player: h.player });
     assert.equal(h.varbits.get(12068), 1);
+    assert.equal(h.attrs.get('quest.below_ice_mountain.met-ramarno'), 1, 'at the forge he is talked to as one already met');
   }
 });
 

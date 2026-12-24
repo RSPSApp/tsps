@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { prepareWebDeploy, checkWebDeploy, applyWebDeploy, publishWebRelease } from './web-deploy.mjs';
+import { fileURLToPath } from 'node:url';
+import { prepareWebDeploy, checkWebDeploy, applyWebDeploy, publishWebRelease, publishProgress } from './web-deploy.mjs';
 const commit = 'a'.repeat(40), id = '123-1', releaseId = '11111111-1111-5111-8111-111111111111';
 const hash = text => createHash('sha256').update(text).digest('hex');
 function fixture(t) {
@@ -79,4 +81,77 @@ test('publishing a replacement leaves the previous immutable runtime intact', t 
     f.write(f.live + '/host/browser-host/runtime.snapshot.gz.next', 'new runtime');
     fs.renameSync(f.live + '/host/browser-host/runtime.snapshot.gz.next', f.live + '/host/browser-host/runtime.snapshot.gz');
     assert.deepEqual(fs.readFileSync(old), bytes);
+});
+const progressPage = 'assets/extensions/rsps-world-auth/osrs-progress.json';
+const progressText = '{"updated":"new","categories":[{"name":"Quests","items":[]}]}';
+function progressFixture(t, web = '', text = progressText) {
+    const f = fixture(t), page = path.join(f.live, web, progressPage), source = path.join(f.dir, 'osrs-progress.json');
+    f.write(page, '{"updated":"old"}'); f.write(source, text);
+    return { ...f, page, source, read: () => fs.readFileSync(page, 'utf8'), beside: () => fs.readdirSync(path.dirname(page)) };
+}
+for (const web of ['', 'public/']) test(`the progress page gets the reviewed file (${web}assets)`, t => {
+    const f = progressFixture(t, web);
+    publishProgress(f.source, f.live);
+    assert.equal(f.read(), progressText);
+    assert.equal(fs.statSync(f.page).mode & 0o777, 0o644);
+    assert.deepEqual(f.beside(), ['osrs-progress.json'], 'nothing is left beside it');
+    const before = fs.statSync(f.page).ino;
+    publishProgress(f.source, f.live);
+    assert.equal(fs.statSync(f.page).ino, before, 'an unchanged file is not rewritten');
+});
+test('both copies are updated when the site has two', t => {
+    const f = progressFixture(t);
+    f.write(path.join(f.live, 'public', progressPage), '{"updated":"old"}');
+    publishProgress(f.source, f.live);
+    assert.equal(f.read(), progressText);
+    assert.equal(fs.readFileSync(path.join(f.live, 'public', progressPage), 'utf8'), progressText);
+});
+for (const [web, link, to] of [['public/', 'assets', 'public/assets'], ['', 'public/assets', '../assets'], ['', 'public', '.']]) {
+    test(`the real file is updated when ${link} is a link to ${to}`, t => {
+        const f = progressFixture(t, web);
+        fs.mkdirSync(path.dirname(path.join(f.live, link)), { recursive: true });
+        fs.symlinkSync(to, path.join(f.live, link));
+        publishProgress(f.source, f.live);
+        assert.equal(f.read(), progressText);
+        assert.deepEqual(f.beside(), ['osrs-progress.json']);
+    });
+}
+for (const [problem, text] of [['broken JSON', '<<<<<<< HEAD'], ['no categories', '{"categories":[]}'], ['a category without items', '{"categories":[{"name":"Quests"}]}']]) {
+    test(`a progress file with ${problem} leaves the page as it was`, t => {
+        const f = progressFixture(t, '', text);
+        assert.throws(() => publishProgress(f.source, f.live));
+        assert.equal(f.read(), '{"updated":"old"}');
+    });
+}
+test('a site without the progress page gets no new files', t => {
+    const f = progressFixture(t);
+    fs.rmSync(f.live + '/assets', { recursive: true });
+    assert.throws(() => publishProgress(f.source, f.live), /not under/);
+    assert.ok(!fs.existsSync(f.live + '/assets') && !fs.existsSync(f.live + '/public'));
+});
+test('a leftover upload is replaced, not written into', t => {
+    const f = progressFixture(t), other = path.join(f.dir, 'other');
+    fs.writeFileSync(other, 'other', { mode: 0o600 });
+    fs.symlinkSync(other, f.page + '.uploading');
+    publishProgress(f.source, f.live);
+    assert.equal(fs.readFileSync(other, 'utf8'), 'other');
+    assert.equal(fs.statSync(other).mode & 0o777, 0o600);
+    assert.ok(fs.lstatSync(f.page).isFile());
+    assert.equal(f.read(), progressText);
+    assert.deepEqual(f.beside(), ['osrs-progress.json']);
+});
+test('a page file that is a link is refused', t => {
+    const f = progressFixture(t), other = path.join(f.dir, 'other');
+    fs.renameSync(f.page, other); fs.symlinkSync(other, f.page);
+    assert.throws(() => publishProgress(f.source, f.live), /Unsafe destination/);
+    assert.equal(fs.readFileSync(other, 'utf8'), '{"updated":"old"}');
+});
+test('the deploy script\'s own command updates the page', t => {
+    const f = progressFixture(t);
+    const script = fs.readFileSync(new URL('./deploy-world1.sh', import.meta.url), 'utf8');
+    // The "|| printf" keeps a page that can't be updated from failing a deploy that is already live.
+    assert.match(script, /web-deploy\.mjs progress \.\.\/docs\/progress\/osrs-progress\.json \/var\/www\/flarum \\\n    \|\| printf /);
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('./web-deploy.mjs', import.meta.url)), 'progress', f.source, f.live], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(f.read(), progressText);
 });

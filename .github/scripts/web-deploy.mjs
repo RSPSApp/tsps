@@ -183,11 +183,48 @@ export async function publishWebRelease(stage, root, commit, id, target, fetcher
     console.log(`Published hosted-world release ${manifest.releaseId}`);
 }
 
+// rsps.app/progress fetches this one file. The forum's own extension put it there, so it is only ever replaced:
+// a folder that isn't where we expect it is reported, never created.
+const PROGRESS = 'assets/extensions/rsps-world-auth/osrs-progress.json';
+
+export function publishProgress(source, root) {
+    const bytes = fs.readFileSync(source);
+    const { categories } = JSON.parse(bytes);
+    if (!Array.isArray(categories) || !categories.length || !categories.every(category => Array.isArray(category.items))) throw Error('Invalid progress file');
+    const pages = [`public/${PROGRESS}`, PROGRESS].filter(name => fs.existsSync(path.join(root, name)));
+    if (!pages.length) throw Error(`The progress page's file is not under ${root}`);
+    // One of the two names can be a link to the other's folder: then only the real one is written.
+    const real = pages.filter(name => fs.realpathSync(path.join(root, name)) === path.join(fs.realpathSync(root), name));
+    for (const name of real.length ? real : pages) {
+        const target = destinationPath(root, name);
+        if (digest(fs.readFileSync(target)) === digest(bytes)) {
+            console.log('rsps.app/progress is up to date');
+            continue;
+        }
+        const temporary = `${target}.uploading`;
+        fs.rmSync(temporary, { force: true });
+        // 'wx' only ever makes a new file, and everything after goes through that open file.
+        const file = fs.openSync(temporary, 'wx', 0o600);
+        try {
+            const owner = fs.lstatSync(target);
+            fs.writeFileSync(file, bytes);
+            fs.fchownSync(file, owner.uid, owner.gid);
+            fs.fchmodSync(file, 0o644);
+            fs.renameSync(temporary, target);
+        } finally {
+            fs.closeSync(file);
+            fs.rmSync(temporary, { force: true });
+        }
+        console.log('Updated rsps.app/progress');
+    }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [command, ...args] = process.argv.slice(2);
     if (command === 'prepare') prepareWebDeploy(...args);
     else if (command === 'check') checkWebDeploy(args[0], args[2], args[3]);
     else if (command === 'apply') applyWebDeploy(...args);
     else if (command === 'publish') await publishWebRelease(...args);
-    else throw Error('Usage: web-deploy.mjs <prepare|check|apply|publish> ...');
+    else if (command === 'progress') publishProgress(...args);
+    else throw Error('Usage: web-deploy.mjs <prepare|check|apply|publish|progress> ...');
 }

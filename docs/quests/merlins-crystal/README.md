@@ -115,7 +115,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   player; live opens it (tick 1617), but our door would carry the player inside and away from him.
 
 - The unstruck bat bones journal line; the completed journal; the start sentence.
-- A crate ride whose chat is closed puts the player back by the crates; a logout in it does too.
+- A crate ride whose chat is closed puts the player back by the crates; a logout in it does too. A teleport or
+  a death on any tick of the way in or out is final: no ride, no arrival at the keep, nothing left dark or held.
 - Mordred's plea only at stage 3; at other stages he dies as anyone does.
 - The workshop door opens once Holy Grail has started.
 

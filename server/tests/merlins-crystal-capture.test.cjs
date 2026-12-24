@@ -1148,3 +1148,108 @@ test("'No. He deserves to die.' kills him even while another player's plea is up
   await play(f, null, ["No. He deserves to die."]);
   assert.ok(dying.includes(6490), `he dies: ${dying}`);
 });
+
+// --- Cut short ------------------------------------------------------------------------------------
+
+const HOME = [3222, 3218, 0];
+/** A teleport: the move and the interfaces it closes. */
+function teleportAway(f) {
+  f.player.moveTo(new h.core.Location(...HOME));
+  f.player.getPacketSender().sendInterfaceRemoval();
+}
+function killPlayer(f) {
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+}
+/** Follows the black overlay: "none", "shown" or "closed". */
+function watchFade(f) {
+  let state = "none";
+  const sender = f.player.getPacketSender();
+  const mount = sender.mountSubInterface.bind(sender);
+  sender.mountSubInterface = (...args) => { if (args[1] === 174) state = "shown"; return mount(...args); };
+  const FADE_UID = (161 << 16) | 1;
+  for (const name of ["closeSubInterface", "closeSubInterfaceMount"]) {
+    const close = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      const uid = typeof args[0] === "object" ? args[0]?.targetUid ?? args[0]?.uid : args[0];
+      if (uid === FADE_UID) state = "closed";
+      return close(...args);
+    };
+  }
+  return () => state;
+}
+const letGoOf = (f, fade, place) => ({
+  at: at(f), held: f.player.getMovementQueue().isMovementBlocked(), fade: fade(), minimap: varbit(f, MINIMAP_STATE),
+  cutscene: varbit(f, CUTSCENE_STATUS), private: !!f.player.getPrivateArea?.(), place,
+});
+
+async function chooseYes(f, title) {
+  for (let i = 0; i < 80 && !(h.shown(f)?.who === "menu" && h.shown(f).title === title); i++) {
+    const line = h.shown(f);
+    if (line && !["menu", "ActionDialogue"].includes(line.who)) await h.continueLine(f); else h.tick(f);
+  }
+  await h.choose(f, "Yes.");
+}
+const GET_IN = "Would you like to hide inside the crate?";
+const GET_OUT = "Would you like to get back out of the crate?";
+
+for (const [way, prompts] of [["into the crate", [GET_IN]], ["out of the crate", [GET_IN, GET_OUT]]]) {
+  for (const [how, cut] of [["a teleport", teleportAway], ["a death", killPlayer],
+    ["the engine's teleport", (f) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...HOME), h.core.TeleportType.NORMAL, false)]]) {
+    test(`${how} on any tick of the way ${way} is final: free, in view, and not carried on`, async (t) => {
+      for (let tick = 0; tick <= 9; tick++) {
+        const f = actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] });
+        const fade = watchFade(f);
+        await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+        for (const prompt of prompts) await chooseYes(f, prompt);
+        h.ticks(f, tick);
+        cut(f);
+        h.ticks(f, 30);
+        assert.deepEqual(letGoOf(f, fade, tick),
+          { at: HOME, held: false, fade: "closed", minimap: 0, cutscene: 0, private: false, place: tick });
+        assert.equal(stage(f), S.LANCELOT);
+      }
+    });
+  }
+}
+
+test("a logout on any tick of the way into or out of the crate: back by the crates or at the keep, free and in view", async (t) => {
+  for (const prompts of [[GET_IN], [GET_IN, GET_OUT]]) {
+    for (let tick = 0; tick <= 8; tick++) {
+      const f = actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] });
+      await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+      for (const prompt of prompts) await chooseYes(f, prompt);
+      h.ticks(f, tick);
+      const g = reload(t, f);
+      h.ticks(g, 10);
+      const name = `${prompts.length === 1 ? "in" : "out"}, tick ${tick}`;
+      const place = at(g).join();
+      assert.ok(place === "2801,3443,0" || (prompts.length === 2 && place === "2778,3401,0"), `${name}: ${place}`);
+      assert.equal(g.player.getMovementQueue().isMovementBlocked(), false, name);
+      assert.equal(varbit(g, MINIMAP_STATE), 0, name);
+      assert.equal(varbit(g, CUTSCENE_STATUS), 0, name);
+      assert.equal(stage(g), S.LANCELOT, name);
+    }
+  }
+});
+
+test("two players in the crate at once: each has a copy, and one getting out leaves the other inside", async (t) => {
+  const riders = [actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] }), actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] })];
+  for (const f of riders) {
+    await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+    await chooseYes(f, GET_IN);
+    h.ticks(f, 6);
+  }
+  const [first, second] = riders;
+  assert.notDeepEqual(at(first), at(second));
+  const inside = at(second);
+  await chooseYes(first, GET_OUT);
+  h.ticks(first, 8);
+  assert.deepEqual(at(first), [2778, 3401, 0]);
+  assert.deepEqual(at(second), inside);
+  assert.equal(varbit(second, MINIMAP_STATE), 2);
+  await chooseYes(second, GET_OUT);
+  h.ticks(second, 8);
+  assert.deepEqual(at(second), [2778, 3401, 0]);
+  assert.equal(varbit(second, MINIMAP_STATE), 0);
+});

@@ -35,6 +35,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     registerQuest, refreshQuestList, startTranscript, questStartMessage, getRegisteredQuests, loadTranscripts, giveReward,
   } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard, died } = require("../../world/Landing");
 
   const PAGE = "Merlin's Crystal";
   const VARP_ARTHUR = 14;
@@ -728,7 +729,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     player.performAnimation(new Animation(SEQ_CLIMB_INTO_CRATE, 10));
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const stillThere = aboard(player);
     Scenes.later(player, CRATE_COPY_TICKS, () => {
+      // Taken away meanwhile (a teleport, a death): no ride, and nothing left of the fade.
+      if (!stillThere()) return letGo(player);
       Scenes.open(player, "crate", CRATE_RIDE_BOUNDS, { process: () => crateGuard(player) }, {
         instance: CRATE_INSTANCE,
         at: CRATE_RIDE_TILE,
@@ -749,16 +753,28 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     Scenes.fade(player, true, CRATE_OUT_FADE_CYCLES);
     const scene = Scenes.get(player);
     if (scene) scene.arriving = true;
+    const stillThere = aboard(player);
     Scenes.later(player, CRATE_OUT_MOVE_TICKS, () => {
+      const landing = stillThere();
       Scenes.end(player, false, { release: false });
-      player.moveTo(KEEP_ARRIVAL_TILE.clone());
+      if (landing) player.moveTo(KEEP_ARRIVAL_TILE.clone());
     });
-    Scenes.later(player, CRATE_OUT_BOX_TICKS, () => {
-      Scenes.controls(player, false);
-      player.getPacketSender().sendCameraReset();
-      Scenes.restoreTabs(player);
-      Scenes.fade(player, false);
-    });
+    Scenes.later(player, CRATE_OUT_BOX_TICKS, () => backInView(player));
+  }
+
+  function backInView(player) {
+    // One who died on the way out is held by the death until the respawn.
+    if (died(player)) return Scenes.later(player, 1, () => backInView(player));
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    Scenes.restoreTabs(player);
+    Scenes.fade(player, false);
+  }
+
+  /** The hold and the fade of a ride that never began. */
+  function letGo(player) {
+    if (!died(player)) player.getMovementQueue().setBlockMovement(false);
+    Scenes.closeFade(player);
   }
 
   /** A ride whose chat has gone (a closed chatbox) puts the player back by the crates (Ours). */
@@ -768,8 +784,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     scene.leaving = true;
     Scenes.later(player, 1, () => {
       if (Scenes.get(player) !== scene) return;
+      // A teleport that lands on this same tick has already taken them out.
+      const inside = scene.area?.contains?.(player.getLocation()) !== false;
       Scenes.end(player, false);
-      player.moveTo(new Location(...CRATE_START_TILE));
+      if (inside) player.moveTo(new Location(...CRATE_START_TILE));
       Scenes.restoreTabs(player);
       Scenes.closeFade(player);
     });
@@ -778,6 +796,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function crateRideEnded(player, scene, logout) {
     if (logout || scene?.arriving) return;
     Scenes.restoreTabs(player);
+    Scenes.closeFade(player);
   }
 
   // ==================================================================================================

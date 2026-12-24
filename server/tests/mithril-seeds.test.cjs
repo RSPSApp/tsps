@@ -87,6 +87,21 @@ test("planting is refused on walkable map scenery before consuming the seed", ()
   assert.equal(ObjectManager.objectsAt(tile).some((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12), false);
 });
 
+test("plain floor decoration isn't in the way: Pete Kayer's 1v1 Arena, where the Wiki has seeds planted, is covered in it", () => {
+  const tile = new Location(2783, 5916, 0);
+  RegionManager.loadMapFiles(tile.getX(), tile.getY());
+  const floor = MapObjects.getObjectsAt(tile, null);
+  assert.deepEqual(floor.map((object) => object.getType()), [22]);
+  assert.equal(floor[0].getDefinition().isClippedDecoration(), false);
+
+  const { player, seed } = makePlayer(tile);
+  assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
+  assert.equal(seed.amount, 0);
+  const flower = ObjectManager.objectsAt(tile).find((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12);
+  assert.ok(flower, "the flowers grow on it");
+  ObjectManager.deregister(flower, true);
+});
+
 test("planting is refused on base-map scenery in a normal-map private encounter", () => {
   const tile = new Location(3077, 9772, 0);
   const mapCandle = MapObjects.get(11473, tile.clone(), null);

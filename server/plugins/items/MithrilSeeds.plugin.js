@@ -4,6 +4,7 @@ const FLOWER_LIFETIME_TICKS = 499;
 const PLANT_MESSAGE = "You open the small mithril case.<br>You drop a seed by your feet.";
 const PICK_MESSAGE = "Your inventory is too full to hold any more.";
 const PICK_ANIMATION_ID = 827;
+const FLOOR_DECORATION = 22;
 const DIRECTIONS = [
   { x: -1, y: 0 },
   { x: 1, y: 0 },
@@ -93,13 +94,29 @@ function pickMithrilFlowers({ player, object }) {
   return true;
 }
 
+/**
+ * Plain floor decoration, which a fire can be lit on as well (Logs.Firemaking.js). It covers the whole floor of Pete
+ * Kayer's 1v1 Arena, where the Wiki has players plant seeds.
+ */
+const isFloor = (object) => object.getType() === FLOOR_DECORATION && object.getDefinition()?.isClippedDecoration() !== true;
+
 function hasObjectsAt(player, location) {
   const privateArea = player.getPrivateArea();
-  const scenery = core.MapObjects.getObjectsAt(location, privateArea);
+  const scenery = core.MapObjects.getObjectsAt(location, privateArea).filter((object) => !isFloor(object));
   const runtimeObjects = core.ObjectManager.objectsAt(location).some(
     (object) => object.getPrivateArea() === privateArea,
   );
   return scenery.length > 0 || runtimeObjects;
+}
+
+/** "mithril-seeds:npc-on-tile" { player, npc, allow }: content sets `allow` where an NPC on the player's tile is no hindrance. */
+function npcInTheWay(player, tile) {
+  return player.getLocalNpcs().some((npc) => {
+    if (!npc?.getLocation?.().equals(tile)) return false;
+    const planting = { player, npc, allow: false };
+    core.PluginManager.emitCustomEvent("mithril-seeds:npc-on-tile", planting);
+    return !planting.allow;
+  });
 }
 
 function plant({ player, item, itemId, slot }) {
@@ -108,8 +125,7 @@ function plant({ player, item, itemId, slot }) {
   if (!seed || seed !== item || seed.getId() !== itemId || seed.getAmount() <= 0) return false;
 
   const plantedAt = player.getLocation().clone();
-  if (hasObjectsAt(player, plantedAt)
-      || player.getLocalNpcs().some((npc) => npc?.getLocation?.().equals(plantedAt))) {
+  if (hasObjectsAt(player, plantedAt) || npcInTheWay(player, plantedAt)) {
     player.sendMessage("You cannot plant a seed right here.");
     return true;
   }

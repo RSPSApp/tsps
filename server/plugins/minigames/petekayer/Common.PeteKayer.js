@@ -20,9 +20,14 @@ function readVarbit(player, name) {
   return player.getPacketSender().getVarbit(cache().getVarbitId(name));
 }
 
+/** Kept across logins, and nothing the client is told. */
+function save(player, name, value) {
+  player.setAttribute(savedKey(name), value);
+}
+
 /** A varbit kept across logins. */
 function saveVarbit(player, name, value) {
-  player.setAttribute(savedKey(name), value);
+  save(player, name, value);
   varbit(player, name, value);
 }
 
@@ -67,6 +72,7 @@ module.exports = {
   savedKey,
   varbit,
   readVarbit,
+  save,
   saveVarbit,
   saved,
   row,

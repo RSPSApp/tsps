@@ -3,8 +3,7 @@
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
 the session every challenge runs in, Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo
-Eating, Taste Vengeance, the load-out menu, and the rewards. The two fights are not, so nothing in the game completes the final
-challenge or hands out vouchers yet.
+Eating, Taste Vengeance, the load-out menu, the two fights with Pete, and the rewards.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
 the reviewer of #9101; they are not on rsprox.net). So do 22 on rsprox.com, found by his cache name. None of them shows
@@ -40,15 +39,20 @@ another player Start is refused with "You can't do that while you're under attac
 ## A challenge
 
 `server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
-arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
-December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
-ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
-autocast spell, attack styles, energy, timers, poison and unused Vengeance are held by
+arena, the walled yard on map 41,92 (2651-2670, 5922-5939), or for a fight with Pete the room on map 43,92
+(2777-2789, 5913-5925), with the exit portals behind its side walls. Both came into the cache between 30 September and 9
+December 2026. The yard is built from the enclave's ruins and has the ivy, broken armour, blood and arrows of the Wiki's
+picture of the second challenge, and trees to hide behind. The player's items, combat stats, spellbook, autocast spell,
+attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
 prayer levels and shows the scoreboard (972) from it. The scoreboard is mounted in `overlay_hud`, like the other
 minigames' overlays: `pvp_icons` is as wide as the window, which puts it behind the minimap.
+
+Every prayer the levels allow can be used in a challenge, learnt or not, with Zeal in Piety's place. That is the
+client's own rule: cs2 10157 answers 2 while varp 5850 is set in an instance, 10195 then reads the prayer's param 2775,
+which is 2 for all of them, and 10194 draws it as learnt. Last Man Standing's param (2679) works the same way.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
@@ -223,6 +227,40 @@ scoreboard calls it "Free for all". The first completion gives 100 blighted veng
 
 `magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
 
+## The fights with Pete
+
+`Fight.PeteKayer.js` is the course of both, `Rival.PeteKayer.js` how Pete fights. Pete's Penultimate Challenge lends the
+Intermediate load-out, Pete's Final Challenge the Expert one, each with the spellbook picked for it.
+
+Pete stands in the room to be talked to. "I am ready to fight." or his Fight option starts it: "Get Ready...", then
+"Start!". Winning or losing brings him back, with the player's levels, load-out and special energy as they were at the
+start, and planted flowers and dropped supplies gone. The box counts the damage dealt; his own healing doesn't lower
+it. Beating him takes about 650 damage, or about 1,000 at full strength (Wiki), and that is what sizes his food. If both
+fall together the player has won (Wiki). A portal, reached from the tile beside the wall, is the way out at any time.
+
+| He | Penultimate | Final |
+| --- | --- | --- |
+| Strikes with | abyssal tentacle, dragon crossbow, Ice and Blood Barrage, dragon claws' special | halberd, Voidwaker and its special, Zaryte crossbow, Ice and Blood Barrage |
+| Changes outfit | 2 ticks before a blow, by way of a half-changed one | 1 tick before; the rest of the time he wears his tank gear. Now and then he gets it wrong |
+| Prays against a weapon | after 3 ticks | after 3 |
+| Waits between blows, besides the weapon's own speed | up to 4 ticks | 4 to 12 |
+| Can't strike after a meal for | 3 ticks | 5 (Wiki) |
+| Once the player is frozen | stays near | walks under them, and steps out to strike (Wiki) |
+
+His outfits are the cache's own NPCs (`pvptut_medium_boss_*`, `pvptut_expert_boss_*`), and what they add to his attack and
+defence is in their params. His levels stay those of a player with potions and prayers up, and Magic stays 99 (Mod Goblin,
+quoted by the Wiki). His hits are the engine's own, so protection prayers take 40% off and Vengeance answers them. He prays
+against the weapon in the player's hand: a staff is feared for magic, and a weapon's special only while there is energy
+for it. Frozen beside the player, at full strength he may plant a mithril seed to step away.
+
+Ice Barrage and Blood Barrage cost no runes in a fight, and Vengeance none once Taste Vengeance is complete (Wiki).
+A mithril seed can be planted with Pete on the same tile: `mithril-seeds:npc-on-tile` { player, npc, allow } is the seeds'
+hook for that. Elsewhere an NPC on the tile is still in the way. The room's whole floor is decoration without clipping,
+which no longer stops a seed anywhere, as it doesn't stop a fire.
+
+Each win earns 2 of Pete's vouchers, or 5 for the Final, up to 25 in all. He hands them over when asked about rewards, with
+one ancient fabric for the first Final win; his crate has the rest.
+
 ## The kits
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
@@ -285,6 +323,14 @@ at 1; Justine and the crate read the same varbit on the server.
   that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
   only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
   fights in the extended training.
+- How Pete fights, but for what the table and the text above it name as the Wiki's: when he picks which weapon, how
+  long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
+  what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
+  gets an outfit wrong or plants a seed. The numbers were tried against simulated players, so that a careful one can win.
+- Which damage gets which of Pete's words after a loss, the ticks of "Get Ready..." and of his fall, and where the two
+  stand at the start.
+- That a win's vouchers and the first ancient fabric are handed over with the other rewards, vouchers for several wins in
+  one go.
 - That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
@@ -299,7 +345,6 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Both fights. Their load-outs can be made already, and nothing hands them out yet.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.

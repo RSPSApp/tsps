@@ -107,7 +107,9 @@
       "complete": "pvptut_vengeance_complete",
       "claimed": "pvptut_vengeance_rewards_claimed",
       "rewards": [["blighted_sack_vengeance", 100]]
-    }
+    },
+    "pvptut_boss_medium": { "complete": "pvptut_boss_medium_complete", "wins": "pvptut_score_medium_boss_highscore", "vouchers": 2 },
+    "pvptut_boss_expert": { "complete": "pvptut_boss_expert_complete", "wins": "pvptut_score_expert_boss_highscore", "vouchers": 5, "claimed": "fabric_claimed", "rewards": [["pvptut_fabric", 1]] }
   },
   "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
     "count": ["pvptut_prayer_complete", "pvptut_freeze_complete", "pvptut_special_attack_complete", "pvptut_gear_switch_complete", "pvptut_combo_eating_complete", "pvptut_vengeance_complete"] },
@@ -578,6 +580,153 @@
     },
     "overhead": { "now": "Special attack combined with a Vengeance now!", "beaten": "Gf" }
   },
+  "fights": {
+    "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5916], "opponent": [2783, 5920], "room": [2777, 5913, 2789, 5925], "portalRow": 5919 },
+    "host": "pvptut_boss_tutor",
+    "portal": "pvptut_boss_exit",
+    "damage": "pvptut_score_boss_total_damage",
+    "vouchers": { "item": "pvptut_reward_voucher", "earned": "pvptut_pete_vouchers_count", "claimed": "pvptut_pete_vouchers_claimed", "most": 25 },
+    "spellbooks": ["NORMAL", "ANCIENT", "LUNAR"],
+    "freeSpells": ["ICE_BARRAGE", "BLOOD_BARRAGE"],
+    "vengeanceNeeds": "pvptut_vengeance_complete",
+    "flower": "FLOWERS_12",
+    "picked": ["flowers_waterfall_quest", "flowers_waterfall_quest_red", "flowers_waterfall_quest_blue", "flowers_waterfall_quest_yellow", "flowers_waterfall_quest_purple",
+      "flowers_waterfall_quest_orange", "flowers_waterfall_quest_mixed", "flowers_waterfall_quest_white", "flowers_waterfall_quest_black"],
+    "getReadyTicks": 5,
+    "firstTicks": 4,
+    "downTicks": 4,
+    "overhead": { "ready": "Get Ready...", "start": "Start!" },
+    "leaving": "Remember, you can leave at any time by using the portals on either side.",
+    "ask": {
+      "explain": "Can you explain the scenario?",
+      "ready": "I am ready to fight.",
+      "leave": "I wish to leave.",
+      "good": "I'm good.",
+      "sure": "You haven't managed to defeat me yet. Are you sure you wish to leave?",
+      "title": "Leave the scenario?",
+      "yes": "Yes, return to where I was.",
+      "no": "No, stay and practice."
+    },
+    "prayers": { "attack": 1.2, "strength": 1.23 },
+    "energy": { "full": 100, "each": 10, "everyTicks": 25 },
+    "food": {
+      "shark": { "heals": 20 },
+      "brew": { "heals": 16 },
+      "karambwan": { "heals": 18 }
+    },
+    "eatEvery": 3,
+    "keepsWithin": 3,
+    "closeEnough": 4,
+    "patience": 3,
+    "eatAnim": 829,
+    "freezeTicks": 32,
+    "bloodShare": 0.25,
+    "splash": 85,
+    "weapons": {
+      "tentacle": { "outfit": "melee", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 1658 },
+      "claws": { "outfit": "special", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 7514, "spot": 1171, "energy": 50, "special": "claws" },
+      "dragonCrossbow": { "outfit": "ranged", "style": "RANGED", "ticks": 5, "reach": 7, "anim": 4230, "projectile": 27 },
+      "zaryteCrossbow": { "outfit": "ranged", "style": "RANGED", "ticks": 5, "reach": 7, "anim": 9166, "projectile": 27 },
+      "voidwaker": { "outfit": "voidwaker", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 390 },
+      "voidwakerSpecial": { "outfit": "voidwaker", "style": "MAGIC", "ticks": 4, "reach": 1, "anim": 11275, "spot": 2834, "impact": 2363, "energy": 50, "special": "voidwaker" },
+      "halberd": { "outfit": "halberd", "style": "MELEE", "ticks": 5, "reach": 2, "anim": 440 },
+      "iceBarrage": { "outfit": "magic", "style": "MAGIC", "ticks": 5, "reach": 10, "anim": 1979, "impact": 369, "most": 30, "freezes": true },
+      "bloodBarrage": { "outfit": "magic", "style": "MAGIC", "ticks": 5, "reach": 10, "anim": 1979, "impact": 377, "most": 29, "heals": true }
+    },
+    "kinds": {
+      "pvptut_boss_medium": {
+        "loadout": "intermediate",
+        "hello": [
+          ["pvptut_boss_tutor", "Greetings! You've proven you can handle my challenges. Now let's see how you fight against a real opponent."],
+          ["pvptut_boss_tutor", "Let me know when you are ready."]
+        ],
+        "explain": [
+          ["pvptut_boss_tutor", "Certainly! This time, you'll be fighting me. Unlike the challenges you've completed so far, this will be a fight where you'll need to put everything you've learned into practice."],
+          ["pvptut_boss_tutor", "Keep an eye on my gear and prayers, and be ready to adapt. Use your own prayers, switch your gear and look for opportunities to catch me off guard."],
+          ["pvptut_boss_tutor", "If for some reason you wish to leave, you can use the portals on either side of the arena."]
+        ],
+        "farewell": "Of course! Come back any time if you'd like to face me again.",
+        "won": [
+          ["pvptut_boss_tutor", "Well done! You've passed this challenge."],
+          ["pvptut_boss_tutor", "When you're ready, we can fight again. Or, if you think you're capable, you can face me at full strength."]
+        ],
+        "lost": [
+          [0, "Looks like you need to focus on staying alive next time."],
+          [128, "You dealt some damage, but not nearly enough! Better luck next time."],
+          [250, "Almost half way. Still, that's another half to go next time."],
+          [375, "Looks like you've got the hang of this. You might be able to defeat me."]
+        ],
+        "outfits": {
+          "magic": { "form": "pvptut_medium_boss_magic", "rangedDefence": 109, "from": { "melee": ["pvptut_medium_boss_more_melee_than_magic", 196], "ranged": ["pvptut_medium_boss_more_ranged_than_magic", 250] } },
+          "ranged": { "form": "pvptut_medium_boss_ranged", "rangedDefence": 250, "from": { "melee": ["pvptut_medium_boss_more_melee_than_ranged", 196], "magic": ["pvptut_medium_boss_more_magic_than_ranged", 109] } },
+          "melee": { "form": "pvptut_medium_boss_melee", "rangedDefence": 196, "from": { "ranged": ["pvptut_medium_boss_more_ranged_than_melee", 250], "magic": ["pvptut_medium_boss_more_magic_than_melee", 166] } },
+          "special": { "form": "pvptut_medium_boss_melee_special", "rangedDefence": 198, "from": { "ranged": ["pvptut_medium_boss_more_ranged_than_melee", 250], "magic": ["pvptut_medium_boss_more_magic_than_melee", 166] } }
+        },
+        "starts": "melee",
+        "attacks": { "MAGIC": ["iceBarrage"], "RANGED": ["dragonCrossbow"], "MELEE": ["tentacle"] },
+        "blood": "bloodBarrage",
+        "special": "claws",
+        "food": { "shark": 12, "karambwan": 2, "brew": 12 },
+        "meals": [[30, ["shark", "karambwan"]], [65, ["shark"]], [65, ["brew"]], [65, ["karambwan"]]],
+        "drawTicks": 2,
+        "reaction": 3,
+        "notices": 0.35,
+        "pause": [0, 4],
+        "eatDelay": 3,
+        "mistakes": 0,
+        "seeds": 0,
+        "walksUnder": false,
+        "specialChance": 0.4,
+        "freezeChance": 0.5
+      },
+      "pvptut_boss_expert": {
+        "loadout": "expert",
+        "hello": [
+          ["pvptut_boss_tutor", "Greetings! This is the final test for you."],
+          ["pvptut_boss_tutor", "Let me know when you are ready."]
+        ],
+        "explain": [
+          ["pvptut_boss_tutor", "Certainly! You've survived everything I've thrown at you so far, but don't expect another lesson. This time, I'm not holding back."],
+          ["pvptut_boss_tutor", "I'll use everything at my disposal. You will not outlast me!"]
+        ],
+        "farewell": "Of course! Come back any time if you'd like to challenge me again.",
+        "won": [
+          ["pvptut_boss_tutor", "The student becomes the master! Congratulations! Feel free to take some ancient fabric from my crate whenever you'd like."],
+          ["pvptut_boss_tutor", "We can fight again, or you can leave using the portals on either side."]
+        ],
+        "lost": [
+          [0, "Looks like you need to focus on staying alive next time."],
+          [250, "You dealt some damage, but not nearly enough! Better luck next time."],
+          [500, "Almost half way. Still, that's another half to go next time."],
+          [751, "Looks like you've got the hang of this. You might be able to defeat me."]
+        ],
+        "outfits": {
+          "magic": { "form": "pvptut_expert_boss_magic", "rangedDefence": 146, "mistake": ["pvptut_expert_boss_magic_mistake", 183] },
+          "ranged": { "form": "pvptut_expert_boss_ranged", "rangedDefence": 279, "mistake": ["pvptut_expert_boss_ranged_mistake", 219] },
+          "voidwaker": { "form": "pvptut_expert_boss_melee_voidwaker", "rangedDefence": 263, "mistake": ["pvptut_expert_boss_melee_mistake", 226] },
+          "halberd": { "form": "pvptut_expert_boss_melee_halberd", "rangedDefence": 191 },
+          "tank": { "form": "pvptut_expert_boss_tank", "rangedDefence": 263 }
+        },
+        "starts": "tank",
+        "between": "tank",
+        "attacks": { "MAGIC": ["iceBarrage"], "RANGED": ["zaryteCrossbow"], "MELEE": ["halberd", "voidwaker"] },
+        "blood": "bloodBarrage",
+        "special": "voidwakerSpecial",
+        "food": { "shark": 22, "karambwan": 6, "brew": 18 },
+        "meals": [[35, ["shark", "brew", "karambwan"]], [50, ["shark", "brew"]], [75, ["shark"]], [75, ["brew"]], [75, ["karambwan"]]],
+        "drawTicks": 1,
+        "reaction": 3,
+        "notices": 0.2,
+        "pause": [4, 12],
+        "eatDelay": 5,
+        "mistakes": 0.1,
+        "seeds": 0.03,
+        "walksUnder": true,
+        "specialChance": 0.12,
+        "freezeChance": 0.25
+      }
+    }
+  },
   "practice": {
     "ask": { "explain": "Can you explain the scenario?", "training": "Can I start the extended training?", "stay": "I'd like to keep practising.", "leave": "Let me leave." },
     "notYet": "Finish Pete's challenge first."
@@ -617,6 +766,14 @@
     "vengeance: he walks up to the player for the weapons that have to reach, by the shortest way round walls and round Pete, but in stages 1 and 2 waits to be stood next to, as his overhead line asks; he waits while Pete is listened to",
     "loadouts: what is over an item's limit stays behind; discardSound is Last Man Standing's. The tabs' starts are the Wiki's table, an editor's; the cache's own kits lay the same things out differently",
     "loadouts.standardShownBy: the client writes Ancient Magicks for an unset spellbook (0) and Standard Spellbook only for a value it has no name for; which one live sends is not known",
-    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten."
+    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten.",
+    "fights.arena.player and opponent, getReadyTicks, firstTicks, downTicks, and which damage gets which of Pete's lines after a loss (the lines are the transcript's, which gives them by 'almost half way' and the like)",
+    "fights.kinds food: the Wiki only gives the damage it takes to beat him, about 650 and about 1,000; the count of each food is ours, sized to that. So are meals (how low he lets himself get, and what he eats then) and eatEvery. eatDelay at full strength is the Wiki's, and the 3 before it the ordinary one",
+    "fights.kinds attacks, specialChance, freezeChance, notices, pause, drawTicks, reaction, mistakes and seeds: that he does all of this is the Wiki's or the outfits' in the cache, how often and how fast is ours. pause (ticks he lets go by between blows) is set so that a careful player can win with the kit's own food",
+    "fights.kinds between: that he stands in his tank outfit until just before a blow in the Final Challenge; the cache has the outfit, no source says when he wears it",
+    "fights.keepsWithin, closeEnough and patience: how close he stays, how near a blow of short reach is worth planning, and how long he waits to land one",
+    "fights.energy: a full bar at the start, and a Lightbearer's speed",
+    "fights.bloodShare and freeze.ticks are the spells' own",
+    "fights.picked and handsOut: flowers picked from a player's own seeds stay behind with the rest of the kit"
   ]
 }

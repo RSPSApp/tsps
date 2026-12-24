@@ -38,15 +38,18 @@ const opponents = new WeakSet();
 let ArenaClass = null;
 
 const sessionOf = (player) => sessions.get(player) ?? null;
+/** Both fights are in a room of their own; everything else shares one arena. */
+const arenaOf = (row) => (data.fights.kinds[row.name] ? data.fights.arena : data.arena);
 
 function arenaClass() {
   if (ArenaClass) return ArenaClass;
   ArenaClass = class PeteKayersArena extends Common.core.TemplatedInstanceArea {
-    constructor(player) {
-      const [cx, cy] = data.arena.chunk;
-      const [w, h] = data.arena.size;
+    constructor(player, arena) {
+      const [cx, cy] = arena.chunk;
+      const [w, h] = arena.size;
       super(w, h);
       this.player = player;
+      this.chunk = arena.chunk;
       for (let x = 0; x < w; x++) {
         for (let y = 0; y < h; y++) this.setChunk(0, x, y, { sourceChunkX: cx + x, sourceChunkY: cy + y, sourcePlane: 0, rotation: 0 });
       }
@@ -58,7 +61,7 @@ function arenaClass() {
 
     /** This copy's tile for one of the template's. */
     at([x, y]) {
-      const [cx, cy] = data.arena.chunk;
+      const [cx, cy] = this.chunk;
       return this.tile(x - cx * 8, y - cy * 8, 0);
     }
 
@@ -83,7 +86,7 @@ function arenaClass() {
 
     /** Every way out gives the player's things back: `end` moves them itself, and anything else lands here. */
     postLeave(mobile, logout) {
-      const left = mobile === this.player ? onTheGround(this.player, this) : [];
+      const left = mobile === this.player ? itemsOnTheGround(this.player, this) : [];
       super.postLeave(mobile, logout);
       if (mobile !== this.player) return;
       if (logout) this.player.setLocation(exitTile());
@@ -160,7 +163,8 @@ function swapKit(session, items) {
 function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
   const { PrayerHandler, CacheDefinitions } = Common.core;
-  const area = new (arenaClass())(player);
+  const arena = arenaOf(row);
+  const area = new (arenaClass())(player, arena);
   const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
   sessions.set(player, session);
   player.getCombat().reset();
@@ -168,8 +172,9 @@ function start(player, row, begin) {
   stash.save(player);
   giveStats(player, row);
   area.enter(player);
-  player.moveTo(area.at(data.arena.player));
+  player.moveTo(area.at(arena.player));
   sendActive(player, row.id);
+  Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
   player.getPacketSender().sendSubInterface(CacheDefinitions.getComponentId(SCOREBOARD_SLOT), CacheDefinitions.getInterfaceId(SCOREBOARD), 1);
   begin(session);
   every(session);
@@ -224,14 +229,14 @@ function noMonstersDeath(event) {
   if (opponents.has(event.npc)) event.preventDeath = true;
 }
 
-/** Takes an opponent's last hitpoints, whatever the blow came to: he drops with a word. */
-function fell(session, npc, text) {
+/** Takes an opponent's last hitpoints, whatever the blow came to: he drops, with a word if there is one. */
+function fell(session, npc, text = null) {
   const { Animation, PrayerHandler } = Common.core;
   const combat = session.player.getCombat();
   if (npc.getHitpoints() > 0) npc.setHitpoints(0);
   PrayerHandler.deactivatePrayers(npc);
   npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
-  npc.forceChat(text);
+  if (text) npc.forceChat(text);
   if (combat.getTarget() === npc) combat.clearInteraction();
 }
 
@@ -365,9 +370,10 @@ function clearCombat(player) {
 /** What the player has lying in this copy of the arena, whose ground goes with it as they leave. */
 function onTheGround(player, area) {
   return Common.core.ItemOnGroundManager.ownedBy(player.getUsername())
-    .filter((ground) => ground.getPrivateArea() === area)
-    .map((ground) => ground.getItem());
+    .filter((ground) => ground.getPrivateArea() === area);
 }
+
+const itemsOnTheGround = (player, area) => onTheGround(player, area).map((ground) => ground.getItem());
 
 /**
  * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
@@ -412,6 +418,7 @@ function finish(player, left) {
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
+  Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
   player.getPacketSender().closeSubInterface(Common.core.CacheDefinitions.getComponentId(SCOREBOARD_SLOT));
   session.area.destroy();
 }
@@ -437,6 +444,16 @@ function talkInside({ player }) {
 
 function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
+}
+
+/** Whatever the account has learnt: the prayer book draws them all as usable in a challenge (cs2 10157 -> 10195, param 2775's default). */
+function everyPrayer(event) {
+  if (sessionOf(event.player)) event.bypass = true;
+}
+
+/** By the same script, Zeal takes Piety's place, as in Last Man Standing. */
+function zealReplacesPiety(event) {
+  if (sessionOf(event.player)) event.replaces = true;
 }
 
 /** No shop opens in a challenge: what it hands out is not the player's to sell. */
@@ -476,7 +493,7 @@ function noAlchemy(policy) {
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
-  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area), true) });
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, itemsOnTheGround(player, session.area), true) });
 }
 
 function attachSession(api) {
@@ -489,6 +506,8 @@ function attachSession(api) {
   api.onCanBank(noBanking);
   api.onCanBankItem(noBanking);
   api.onCanTrade(noTrading);
+  api.onCustomEvent("prayer:unlocks-bypass", everyPrayer);
+  api.onCustomEvent("prayer:zeal-replaces-piety", zealReplacesPiety);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
   api.onCustomEvent("equipment:skill-requirement", anyLevel);
@@ -497,4 +516,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };
+  giveKit, giveStats, swapKit, clearCombat, onTheGround, useSpellbook, PROTECTED_SHARE, protectedFrom, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

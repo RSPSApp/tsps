@@ -246,6 +246,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     [ItemIdentifiers.VINE_FLOWER, 1],
   ]);
   const POUCH_FILL_ITEMS = 3;
+  const POUCH_EMPTY_MESSAGE = "You have nothing left in your druid pouch!";
   const POUCH_FILL_SOUND = 3616; // lunar_hunter_kit_inv
   const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
   const BLOOM_RADIUS = 1;
@@ -598,12 +599,15 @@ module.exports = function registerNatureSpiritQuest(api) {
     // Already visible (or on its way) to this player: spending a charge would reveal nothing new.
     if (visibleGhastFor(player, ghast) || revealPending(player, ghast)) return true;
     if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
-      player.sendMessage("You have nothing left in your druid pouch!");
+      player.sendMessage(POUCH_EMPTY_MESSAGE);
       return false;
     }
     player.getInventory().deleteNumber(DRUID_POUCH_FILLED_ITEM_ID, 1);
-    if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) player.getInventory().adds(DRUID_POUCH_EMPTY_ITEM_ID, 1);
     player.sendMessage(GHAST.revealMessage);
+    if (!held(player, DRUID_POUCH_FILLED_ITEM_ID)) {
+      player.getInventory().adds(DRUID_POUCH_EMPTY_ITEM_ID, 1);
+      player.sendMessage(POUCH_EMPTY_MESSAGE); // rsprox.com b63de824 t3768, d3035462 t342
+    }
     const block = player.getBlockAnim?.();
     if (Number.isInteger(block) && block >= 0) player.performAnimation(new Animation(block));
     ghast.performGraphic?.(new Graphic(GHAST.revealGraphic, 90, 124));
@@ -1591,7 +1595,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     const { player } = event;
     if (quest.getStage(player) < STAGE_BLESSED_SICKLE) return;
     if (event.itemId === DRUID_POUCH_EMPTY_ITEM_ID) {
-      player.sendMessage("You have nothing left in your druid pouch!");
+      player.sendMessage(POUCH_EMPTY_MESSAGE);
       event.handled = true;
       return;
     }

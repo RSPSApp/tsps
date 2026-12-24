@@ -12,7 +12,7 @@
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const LOC = { VINES: 42444, FORTHOS_PANEL: 42445, STONE_PILE: 42446, FAUN_PANEL: 42448, PILLAR: 42449, BATTLEMENT: 42450 };
-const STAGE = { FORTHOS: 42, SEARCH: 44, VINES_CUT: 46, PANEL_CHECKED: 48, PANEL_OPEN: 50, SETTLEMENT: 54, STATUES: 70, ORDER_READ: 72, STATUES_DONE: 74, SHACK: 78 };
+const STAGE = { FORTHOS: 42, SEARCH: 44, VINES_CUT: 46, PANEL_CHECKED: 48, PANEL_OPEN: 50, SETTLEMENT: 54, STATUES: 70, ORDER_READ: 72, STATUES_DONE: 74, MARTIN_ARRESTED: 76, SHACK: 78 };
 
 const STONE_LETTERS = new Map([["1678,3567", "R"], ["1670,3575", "O"], ["1672,3571", "S"], ["1680,3576", "E"]]);
 const CODE_WORD = "ROSE";
@@ -162,6 +162,11 @@ module.exports = function createRiddles(api, { stageOf, setStage, giveNote, note
     const stage = stageOf(player);
     if (stage < STAGE.STATUES || stage >= STAGE.SHACK) {
       player.sendMessage("The panel is closed.");
+      return;
+    }
+    if (stage >= STAGE.MARTIN_ARRESTED) {
+      if (!player.getInventory().contains(noteIds[3])) giveNote(player, 3, "You recover Rose's final note from behind the panel.");
+      else player.sendMessage("You already have Rose's final note.");
       return;
     }
     if (stage >= STAGE.STATUES_DONE) {

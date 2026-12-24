@@ -33,6 +33,7 @@
  *   66 The Legless Faun (panel op 66-73)
  *   70 statues phase (pillar/battlement 70-78)
  *   72 the panel's order read; 74 statues pressed, final note / Martin's arrest
+ *   76 Martin arrested, final note unread
  *   78 the shack's hidden trapdoor opens (78 only)
  *   82 Rose found in the basement (bed named 82-106)
  *   84 Orson revealed; go to Molch (Orson 84-104)
@@ -159,7 +160,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_FAUN = 66;
   const STAGE_FAUN_TALK = 67;
   const STAGE_FAUN_PANEL = 70;
+  const STAGE_FAUN_ORDER_READ = 72;
   const STAGE_FAUN_STATUES = 74;
+  const STAGE_MARTIN_ARRESTED = 76;
   const STAGE_SHACK = 78;
   const STAGE_BASEMENT = 82;
   const STAGE_ORSON = 84;
@@ -1548,8 +1551,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return;
       }
       case "l6apnj": // Martin is taken away; the arrest cutscene ends
-        quest.setStage(player, STAGE_SHACK);
-        player.sendMessage("Martin is arrested by Tomas Lawry. Read the note - it points to a shack west of fairy ring CIR.");
+        quest.setStage(player, STAGE_MARTIN_ARRESTED);
+        player.sendMessage("Martin is arrested by Tomas Lawry. Read Rose's final note.");
         return;
       case "I2Qmi5": // the basement cutscene ends
         quest.setStage(player, STAGE_ORSON);
@@ -2192,6 +2195,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.setAttribute(SETTLEMENT_NOTE_ATTRIBUTE, 1);
       if (stageOf(player) < STAGE_SETTLEMENT_DONE) quest.setStage(player, STAGE_SETTLEMENT_DONE);
     } else if (itemId === ROSE_NOTE_ITEM_IDS[3]) {
+      if (stageOf(player) === STAGE_MARTIN_ARRESTED) quest.setStage(player, STAGE_SHACK);
       lines.push("The final note points to a shack west of fairy ring CIR, south of Mount Karuulm.");
     } else if (itemId === RESEARCH_NOTES_ITEM_ID) {
       lines.push("The note reveals Xamphur was behind the events of The Ascent of Arceuus.");
@@ -2482,6 +2486,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should search the shack.",
       ];
     }
+    if (stage >= STAGE_MARTIN_ARRESTED) {
+      return [
+        "<str>Martin was arrested by Tomas Lawry.</str>",
+        "",
+        held(player, ROSE_NOTE_ITEM_IDS[3])
+          ? "I should read <col=800000>Rose's final note</col>."
+          : "I should check the upstairs panel at The Legless Faun.",
+      ];
+    }
     if (stage >= STAGE_FAUN_STATUES) {
       return [
         "<str>At The Legless Faun I pressed the five statues in order.</str>",
@@ -2489,12 +2502,18 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should check the <col=800000>panel</col> again.",
       ];
     }
-    if (stage >= STAGE_FAUN_PANEL) {
+    if (stage >= STAGE_FAUN_ORDER_READ) {
       return [
         "<str>At The Legless Faun the panel named the cities in order.</str>",
         "",
         "I should press the <col=800000>five statues</col> in that order and",
         "check the panel again.",
+      ];
+    }
+    if (stage >= STAGE_FAUN_PANEL) {
+      return [
+        "I should check the <col=800000>panel</col> upstairs at",
+        "<col=800000>The Legless Faun</col>.",
       ];
     }
     if (stage >= STAGE_FAUN) {

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/akd-riddles.test.cjs
 // A Kingdom Divided, Rose's puzzles at the Forthos Ruins and The Legless Faun, against rsprox 243/970867 (ticks 5268-5410
-// and 6484-6656).
+// and 6484-6759).
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -98,10 +98,14 @@ async function press(f, name) {
   return (await h.converse(f, () => h.clickObject(f, id, at), ["Press it in."])).join(" ");
 }
 
-test("the statues pressed in the panel's order open it, and its note leads to the arrest", async (t) => {
+test("the arrest leaves the shack locked until Rose's final note is read", async (t) => {
   const f = h.actor(t, { stage: 70, at: PUB });
+  const journal = () => h.quest().buildJournal(f.player, h.quest()).join(" ").replace(/<[^>]*>/g, "");
+  assert.match(journal(), /check the panel upstairs/);
+  assert.doesNotMatch(journal(), /press the five statues/);
   const order = await readOrder(f);
   assert.equal(h.stage(f), 72);
+  assert.match(journal(), /press the five statues/);
   assert.deepEqual([...order].sort(), Object.keys(STATUES).sort());
   for (const name of order.slice(0, 4)) assert.match(await press(f, name), /You press in the plaque on the statue\.$/);
   assert.deepEqual(varbits(f).slice(0, 4), order.slice(0, 4).map((name) => STATUES[name][0]));
@@ -112,7 +116,19 @@ test("the statues pressed in the panel's order open it, and its note leads to th
   const lines = await click(f, FAUN_PANEL);
   assert.equal(holds(f, NOTE_4), 1);
   assert.match(lines.join("\n"), /You check the panel and find a note behind it\.[\s\S]*Uh oh\./);
+  assert.equal(h.stage(f), 76);
+  assert.match(journal(), /read Rose's final note/);
+  const slot = f.player.getInventory().getSlotForItemId(NOTE_4);
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, slot, itemId: NOTE_4 });
   assert.equal(h.stage(f), 78);
+  assert.match(journal(), /search the shack/);
+});
+
+test("recovering the final note does not replay Martin's arrest", async (t) => {
+  const f = h.actor(t, { stage: 76, at: ROOF });
+  const lines = await click(f, FAUN_PANEL);
+  assert.deepEqual([h.stage(f), holds(f, NOTE_4)], [76, 1]);
+  assert.doesNotMatch(lines.join(" "), /Uh oh\./);
 });
 
 test("a wrong order clears the statues, to be tried again", async (t) => {

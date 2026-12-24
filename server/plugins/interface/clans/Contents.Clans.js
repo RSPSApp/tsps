@@ -1,8 +1,8 @@
 /**
  * What's in a Clan Hall: the party chest and lever, balloons, the piano, staff and furniture. No
  * recording holds any of it. The objects and screens are the cache's and the rules the Wiki's (Clan
- * Hall, Chest, Lever, Piano, Party balloon); it leaves balloon counts, drop odds, staff positions
- * and all wording to us (docs/clans.md).
+ * Hall, Chest, Lever, Piano, Party balloon); it leaves balloon counts, drop odds and all wording to us
+ * (docs/clans.md).
  */
 
 const Core = require("./Core.Clans");
@@ -40,16 +40,24 @@ const PARAM_KEY_COMPONENT = 1236;
 const PARAM_NOTE_SOUND = 1239;
 const RHAPSODY_TRACK = 692;
 
-/** Positions are ours: beside what each stands by, as the Wiki describes the rooms. */
+/**
+ * Where the Wiki's maps mark them, walking as far as the marked squares reach; the banker's place is ours. Raqueel and Gem
+ * are the bartenders that take the look of the hall's colour (varbit clan_hall_colour_displayed), as the banners do: only
+ * those have a standing and a walking animation, the coloured forms have none.
+ */
 const STAFF = [
-  { npc: "BANKER_66", x: 1745, y: 5474 }, // the first of clan_hall_banker_0-3, by the deposit box
-  { npc: "HANNIBAL", x: 1747, y: 5468 }, // in the kitchen
-  { npc: "RAQUEEL", x: 1756, y: 5474 },
-  { npc: "GEM", x: 1755, y: 5474 }, // at the bar
-  { npc: "GARDENER_JAY_JR", x: 1746, y: 5458 }, // in the garden
+  { npc: "clan_hall_banker_0", x: 1745, y: 5474 }, // by the deposit box
+  { npc: "clan_medieval_stool_cat", x: 1748, y: 5466 }, // Hannibal, on his stool in the kitchen
+  { npc: "clan_hall_bartender_0", x: 1758, y: 5483, wanderRadius: 3 }, // Raqueel, at the bar
+  { npc: "clan_hall_bartender_1", x: 1758, y: 5479, wanderRadius: 3 }, // Gem, by its tables
+  { npc: "clan_hall_gardener", x: 1773, y: 5485, wanderRadius: 6 },
 ];
 
-const SIT_SEQ = 1137; // human_sitting_chair
+/** The seats: how one sits on them, and the loc without a seat that the pose draws its own in. */
+const SEATS = {
+  clan_medieval_diningchair: { ready: "clan_medieval_diningchair_sitting", invisible: "clan_medieval_invisible_diningchair" },
+  clan_medieval_bar_stool: { ready: "clan_medieval_barstool_sitting", invisible: "clan_medieval_bar_invisible_stool" },
+};
 
 let core = null;
 let api = null;
@@ -68,8 +76,8 @@ function init(pluginApi, findHall) {
 function furnish(hall) {
   hall.chest = [];
   hall.balloons = new Map();
-  hall.staff = STAFF.map(({ npc: name, x, y }) => {
-    const npc = api.spawnNpc({ id: core.NpcIdentifiers[name], x, y, z: 0, wanderRadius: 0 });
+  hall.staff = STAFF.map(({ npc: name, x, y, wanderRadius = 0 }) => {
+    const npc = api.spawnNpc({ id: core.CacheDefinitions.getNpcId(name), x, y, z: 0, wanderRadius });
     hall.add(npc);
     return npc;
   });
@@ -301,10 +309,33 @@ function clickPiano(event) {
 
 // ---------------------------------------------------------------- furniture
 
-function sit({ player }) {
-  if (!hallOf(player)) return false;
-  player.performAnimation(new core.Animation(SIT_SEQ));
-  return true;
+/** Sitting is a player-owned house's (loaded late: Construction's files need its plugin first). */
+const houseSeats = () => require("../../skills/construction/House.Construction");
+const sitters = new WeakSet();
+
+/** How a hall's seat is sat on, for the house's sitting; null for any other loc. From behind: each stands against its table. */
+function seatKind(object) {
+  const cache = core.CacheDefinitions;
+  const seat = Object.keys(SEATS).find((name) => cache.getLocId(name) === object.getId());
+  if (!seat) return null;
+  return {
+    family: "clan-hall", fromBehind: true, ready: cache.getSeqId(SEATS[seat].ready), invisible: cache.getLocId(SEATS[seat].invisible),
+    sit: cache.getSeqId("chair_sit"), getUp: cache.getSeqId("chair_get_up"),
+  };
+}
+
+function sit(event) {
+  if (!hallOf(event.player)) return false;
+  sitters.add(event.player);
+  return houseSeats().sitOnChair(event);
+}
+
+function keepSeat(player) {
+  if (sitters.has(player)) houseSeats().processChair(player);
+}
+
+function leaveSeat(player) {
+  if (sitters.delete(player)) houseSeats().standFromChair(player);
 }
 
 function hitDummy({ player }) {
@@ -339,6 +370,8 @@ module.exports = {
   init,
   interfaceClosed,
   interfaceOpened,
+  keepSeat,
+  leaveSeat,
   openChest,
   playerGone,
   playQuietly,
@@ -346,6 +379,7 @@ module.exports = {
   reset,
   restoreOffer,
   searchBooks,
+  seatKind,
   setScheduler,
   sit,
   varpTransmitted,

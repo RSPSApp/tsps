@@ -190,7 +190,7 @@ test("the ancient capes need the levels the capes they come from do", async (t) 
   for (const cape of capes) {
     const f = actor(t, [cape]);
     f.p.getSkillManager().setMaxLevels(core.Skill.MAGIC, MAGIC - 1, false);
-    assert.deepEqual(await wear(f), [`You need a Magic level of at least ${MAGIC} to wear this.`], cape);
+    assert.deepEqual(await wear(f), [`You are not a high enough level to use this item.<br>You need to have a Magic level of ${MAGIC}.`], cape);
     assert.deepEqual(held(f), ones(cape));
     f.p.getSkillManager().setMaxLevels(core.Skill.MAGIC, MAGIC, false);
     await wear(f);
@@ -198,7 +198,7 @@ test("the ancient capes need the levels the capes they come from do", async (t) 
   }
   for (const piece of ["skillcape_max_zaros", "skillcape_max_hood_zaros"]) {
     const f = actor(t, [piece]);
-    assert.match((await wear(f))[0], /^You need an? \w+ level of at least 99 to wear this\.$/, piece);
+    assert.match((await wear(f))[0], /^You are not a high enough level to use this item\.<br>You need to have an? \w+ level of 99\.$/, piece);
     assert.deepEqual(held(f), ones(piece));
   }
 });

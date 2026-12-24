@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: The bird feed's own Throw option works: beside the watchtower it is the quest's throw, and anywhere else the player says they shouldn't waste it, as the Wiki's transcript has it. It did nothing before. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js",
+    "server/tests/biohazard-items.test.cjs",
+    "docs/quests/biohazard/README.md"
+  ]
+}

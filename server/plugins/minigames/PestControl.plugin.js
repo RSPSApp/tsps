@@ -1,4 +1,5 @@
 const { Area } = require("../../src/main/typescript/elvarg/game/model/areas/Area");
+const Entering = require("../combat/EnteringInCombat");
 const { PrivateArea } = require("../../src/main/typescript/elvarg/game/model/areas/impl/PrivateArea");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -1199,6 +1200,7 @@ function createPestControl(api) {
       player.sendMessage("You cannot bring a follower onto the lander.");
       return;
     }
+    if (Entering.refused(player)) return;
     const state = stateByBoat.get(boat.key);
     moveBetweenAreas(player, state.area, boat.waitingLocation.clone());
   }

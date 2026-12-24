@@ -667,6 +667,9 @@ module.exports = function createRuins(api) {
   // ---------------------------------------------------------------------------------------------- the dog cave
 
   class DogCave extends Area {
+    /** Prayer drains every second tick. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super([new Boundary(DOG_ROOM.minX, DOG_ROOM.maxX, DOG_ROOM.minY, DOG_ROOM.maxY, DOG_ROOM.z)]);
       this.ticks = new WeakMap();

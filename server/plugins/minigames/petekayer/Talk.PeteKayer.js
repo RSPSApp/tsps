@@ -1,21 +1,22 @@
-/** What is said in a challenge, in the chat box or over someone's head. The words are in the challenge's own data. */
+/** What is said in a challenge, in the chat box, over someone's head or as a message. The words are in its own data. */
 const Common = require("./Common.PeteKayer");
 
 const { data } = Common;
 
-const isOverhead = ([, , where]) => where === "overhead";
+/** Not in the chat box: "overhead", over the speaker's head, or "message", in the chat and said by nobody. */
+const isAside = ([, , where]) => where !== undefined;
 
 /**
  * A talk is lines of [who, text], in the transcript's order: "player", or the cache's name of the NPC speaking. They go
  * in the chat box, and `choice` follows the last one: { options: [[text, chosen]] }. The challenge waits until they are
- * read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead: at once if it
- * comes before the others, and once the chat box is closed if it comes after them.
+ * read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead, and one marked
+ * "message" is a chat message: at once if it comes before the others, and once the chat box is closed if it comes after.
  */
 function converse(session, lines, choice = null) {
-  const spoken = lines.filter((line) => !isOverhead(line));
+  const spoken = lines.filter((line) => !isAside(line));
   const first = spoken.length > 0 ? lines.indexOf(spoken[0]) : lines.length;
   callOut(session, lines.slice(0, first));
-  session.afterwards = lines.slice(first).filter(isOverhead);
+  session.afterwards = lines.slice(first).filter(isAside);
   if (spoken.length > 0 || choice) openChatBox(session, spoken, choice);
 }
 
@@ -23,9 +24,8 @@ function openChatBox(session, lines, choice) {
   const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue } = Common.core;
   const { player } = session;
   const chain = new DialogueChainBuilder();
-  lines.forEach(([who, text], index) => chain.add(who === "player"
-    ? new PlayerDialogue(index, text)
-    : new NpcDialogue(index, CacheDefinitions.getNpcId(who), text)));
+  const said = (index, who, text) => (who === "player" ? new PlayerDialogue(index, text) : new NpcDialogue(index, CacheDefinitions.getNpcId(who), text));
+  lines.forEach(([who, text], index) => chain.add(said(index, who, text)));
   if (choice) {
     const executeOption = (option) => {
       player.getPacketSender().sendInterfaceRemoval();
@@ -37,10 +37,14 @@ function openChatBox(session, lines, choice) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-/** Each line over its speaker's head. Two lines of a kind of partner there are two of are said by one each. */
+/** The lines outside the chat box. Two lines of a kind of partner there are two of are said by one each. */
 function callOut(session, lines) {
   const silent = [...session.npcs];
-  for (const [who, text] of lines) {
+  for (const [who, text, where] of lines) {
+    if (where === "message") {
+      session.player.sendMessage(text);
+      continue;
+    }
     const id = Common.core.CacheDefinitions.getNpcId(who);
     const at = silent.findIndex((npc) => npc.getId() === id);
     if (at >= 0) silent.splice(at, 1)[0].forceChat(text);
@@ -61,9 +65,9 @@ function listening(session) {
 
 /** Asked again, Pete says what there is to do without the greeting or praise it opened with. */
 function repeat(session, lines) {
-  const [opening, ...rest] = lines;
-  const spoken = (rest.length > 0 ? rest : [opening]).filter((line) => !isOverhead(line));
-  converse(session, spoken.length > 0 ? spoken : lines);
+  const spoken = lines.filter((line) => !isAside(line));
+  const [opening, ...rest] = spoken.length > 0 ? spoken : lines;
+  converse(session, rest.length > 0 ? rest : [opening]);
 }
 
 /** What a partner calls out now and then to a player who hasn't stepped up to them. */

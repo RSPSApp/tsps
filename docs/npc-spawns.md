@@ -269,6 +269,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 **The Observatory dungeon's poison spiders** are no longer placed: the sync had put the Wiki's eleven there as level 64 spiders (3023). They come out of chests, at level 31 (5373), and seven recordings show none about ([Observatory Quest](quests/observatory-quest/README.md#the-other-chests)). `npc-spawn-sync.json` skips the dungeon's box.
 
+**The Poison Waste Dungeon's warped creatures** (36 terrorbirds, 15 tortoises) stand on the Wiki's tiles, with the terrorbird ids rsprox 226/01694 shows ([Warped creatures](slayer.md#warped-creatures)). The tortoise by the entrance (1476, 4237) is on the lower floor there, not the Wiki's upper one, and the two tortoises the Wiki puts in the entrance's copy from before The Path of Glouphrie (1360, 4235 and 1352, 4235) are left out. `npc-spawn-sync.json` skips both places.
+
 ## Doubled spawns
 
 132 Wiki spawns stood on the tile of another spawn of the same name, two NPCs where the game has one. Two faults in the sync, both fixed:

@@ -1,6 +1,6 @@
 /** OSRS Wiki fellowship: mercenaries, spy, enriched seed, and seven heroes. */
 const {talkMaySetOff}=require('../../world/LastClick');
-module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,strike,ATTRIBUTES}){
+module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,strike,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {Area,PrivateArea,Boundary,Location,HitDamage,HitMask,PrayerHandler,World}=api.core;
  const MERCENARIES_ATTRIBUTE='while-guthix-sleeps:mercenaries-defeated', RECRUITS_ATTRIBUTE='while-guthix-sleeps:recruits';
  const SEED_ATTRIBUTE='while-guthix-sleeps:seed-on-counter',FREE_SEED_ATTRIBUTE='while-guthix-sleeps:free-seed',HERB_PICKED_ATTRIBUTE='while-guthix-sleeps:herb-picked';
@@ -14,6 +14,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const TELEORB=29536,SEED=5300,ENRICHED_SEED=29538,ENRICHED_HERB=29530;
  const DYE=6955,LENS=4542,ROSE_LENS=6956,SERUM=29532,SUPER_SERUM=29531,SKETCH=29533;
  const PAPYRUS=970,CHARCOAL=973,COINS=995;
+ const DOORWAY={x:3016,y:3259,z:0};
  const COUNTERS=[53285,53286,53287],PATCHES=[53290,53291,53292],CELL=53281,DRAWERS=[53306,53307];
  const FIRST=['Turael','Mazchna','Duradel','Cyrisus'],SECOND=['Ghommal','Harrallak Menarous','Sloane'];
  const RECRUIT_IDS=[13618,13620,13622,13559,13613,13615,13616];
@@ -135,22 +136,22 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(s<280||s>=400)return;
   const endings=["Eh, you know what... I'm in!",'I would be glad to','It seems my years of waiting','Then I shall join you there.','I will need to make arrangements','I will join you there as soon as I', 'If by lending my axe'];
   const i=RECRUIT_IDS.indexOf(e.npcId);
-  if(i>=0&&text.startsWith(endings[i]))e.after=()=>{player.setAttribute(RECRUITS_ATTRIBUTE,val(player,RECRUITS_ATTRIBUTE)|(1<<i));sync(player);};
+  if(i>=0&&text.startsWith(endings[i]))e.after=()=>{mark(player,RECRUITS_ATTRIBUTE,val(player,RECRUITS_ATTRIBUTE)|(1<<i));sync(player);};
  }
  function action(event){
   const {player,stepId}=event;
   const s=stage(player);if(s<200||s>=400)return;
   if(stepId==='M-1iYQ'&&s===210){advance(player,220);mapChange({player});}
   if(stepId==='-nHiI-'&&s===220&&give(player,TELEORB))advance(player,230);
-  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)&&talkMaySetOff(event)){player.setAttribute(DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
+  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)&&talkMaySetOff(event)){mark(player,DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
   if(stepId==='IEZmjv'&&s===240){advance(player,250);mapChange({player});}
-  if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))player.setAttribute(FREE_SEED_ATTRIBUTE,1);
-  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)&&talkMaySetOff(event)){player.setAttribute(SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
-  if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);player.setAttribute(SEED_ATTRIBUTE,1);sync(player);}
+  if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))mark(player,FREE_SEED_ATTRIBUTE,1);
+  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)&&talkMaySetOff(event)){mark(player,SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
+  if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);mark(player,SEED_ATTRIBUTE,1);sync(player);}
   if(stepId==='PilX__'&&player.getInventory().getAmount(COINS)>=20&&player.getInventory().getFreeSlots()){player.getInventory().deleteNumber(COINS,20);player.getInventory().adds(DYE,1);}
   if(stepId==='btLOw_'&&held(player,ENRICHED_HERB))give(player,SERUM);
   if(stepId==='gZGuU3'&&s===300&&held(player,SUPER_SERUM)){player.getInventory().deleteNumber(SUPER_SERUM,1);advance(player,310);}
-  if(['_-H5WQ','SqlKov'].includes(stepId)&&s===310&&!held(player,SKETCH)&&held(player,PAPYRUS)&&held(player,CHARCOAL)){player.getInventory().deleteNumber(PAPYRUS,1);player.getInventory().deleteNumber(CHARCOAL,1);player.getInventory().adds(SKETCH,1);player.setAttribute(SKETCHED_ATTRIBUTE,1);}
+  if(['_-H5WQ','SqlKov'].includes(stepId)&&s===310&&!held(player,SKETCH)&&held(player,PAPYRUS)&&held(player,CHARCOAL)){player.getInventory().deleteNumber(PAPYRUS,1);player.getInventory().deleteNumber(CHARCOAL,1);player.getInventory().adds(SKETCH,1);mark(player,SKETCHED_ATTRIBUTE,1);}
   if(stepId==='IcllDi'&&s===310&&val(player,SKETCHED_ATTRIBUTE)&&!held(player,SKETCH))give(player,SKETCH);
   if(stepId==='jRTuWB'&&s===310&&held(player,SKETCH)){player.getInventory().deleteNumber(SKETCH,1);advance(player,320);}
   if(stepId==='sFonMo'&&s===340)advance(player,400);
@@ -180,16 +181,27 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(!recipe)return;e.handled=true;for(const id of recipe.slice(0,2))if(!held(player,id))return;
   for(const id of recipe.slice(0,2))player.getInventory().deleteNumber(id,1);player.getInventory().adds(recipe[2],1);
  }
+ // The lens works from Betty's open doorway, three tiles from the counter (rsprox 226/1698 tick 2811). Ours: used from anywhere
+ // else, it walks there first, as in Hand in the Sand; live's player already stood there.
+ function lensDue(player,itemId,l){
+  return itemId===ROSE_LENS&&stage(player)>=250&&stage(player)<280&&val(player,SEED_ATTRIBUTE)===1
+   &&l.getX()>=3009&&l.getX()<=3017&&l.getY()>=3256&&l.getY()<=3263;
+ }
+ function routeToDoorway(event){
+  const{player,itemId,object}=event;if(player&&object&&lensDue(player,itemId,object.getLocation()))event.destination={...DOORWAY};
+ }
  function enrich({player,itemId,object}){
-  if(itemId!==ROSE_LENS||stage(player)<250||stage(player)>=280||val(player,SEED_ATTRIBUTE)!==1)return false;
-  const l=object.getLocation(),p=player.getLocation();if(l.getX()<3009||l.getX()>3017||l.getY()<3256||l.getY()>3263)return false;
-  if(p.getX()!==3012||p.getY()!==3258){player.sendMessage('Stand just inside the doorway to focus sunlight on the counter.');return true;}
-  player.setAttribute(SEED_ATTRIBUTE,2);sync(player);player.sendMessage('You focus the beam of light onto the snapdragon seed.');return true;
+  if(!lensDue(player,itemId,object.getLocation()))return false;
+  const p=player.getLocation();if(p.getX()!==DOORWAY.x||p.getY()!==DOORWAY.y)return true;
+  mark(player,SEED_ATTRIBUTE,2);sync(player);
+  const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,'You focus the beam of light onto the snapdragon seed.')).add(new EndDialogue(1)));
+  return true;
  }
  function takeSeed({player,objectId,definition}){
   objectId=definition?.id??objectId;
   if(!COUNTERS.includes(objectId)||val(player,SEED_ATTRIBUTE)!==2)return false;
-  if(give(player,ENRICHED_SEED)){player.setAttribute(SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);}return true;
+  if(give(player,ENRICHED_SEED)){mark(player,SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);}return true;
  }
  function plant({player,itemId,objectId}){
   objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
@@ -206,7 +218,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
    player.sendMessage('The herb is still growing.');
    return true;
   }
-  if (give(player, ENRICHED_HERB)) player.setAttribute(HERB_PICKED_ATTRIBUTE, 1);
+  if (give(player, ENRICHED_HERB)) mark(player,HERB_PICKED_ATTRIBUTE, 1);
   return true;
  }
  function inspect({player,objectId,definition}){objectId=definition?.id??objectId;if(!PATCHES.includes(objectId)||stage(player)<250)return false;player.sendMessage(stage(player)>=300?'The enriched snapdragon is ready to harvest.':stage(player)>=280?'The enriched snapdragon is growing.':'A specially prepared herb patch.');return true;}
@@ -226,6 +238,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  api.onItemOnNpc(serumOnSpy,{noted:false});
  api.onItemOnItem(combine);
  api.onItemOnObject('Rose-tinted lens','Counter',enrich,{noted:false});
+ api.onObjectRoute(routeToDoorway);
  api.onItemOnObject('Enriched snapdragon seed','Herb patch',plant,{noted:false});
  api.onObjectInteraction('Counter',{'Take-from':takeSeed});
  api.onObjectInteraction('Herbs',{Pick:harvest,Inspect:inspect});

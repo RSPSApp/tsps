@@ -8,6 +8,7 @@
 const { createQuestScenes } = require("../../quests/QuestScenes");
 const { startDialogue } = require("../../quests/QuestRuntime");
 const { died } = require("../../world/Landing");
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.KnightWaves");
 
 const SCENE = "knight-waves";
@@ -49,6 +50,7 @@ function enterRoom(player) {
     showBox(player, refused);
     return false;
   }
+  if (Entering.refused(player)) return false;
   const { ROOM } = Common;
   const scene = Scenes.open(player, SCENE, [[ROOM.minX, ROOM.maxX, ROOM.minY, ROOM.maxY, ROOM.z]],
     { canTeleport: () => true, npcAggression: () => null, allowSummonPet: false, barsFollowers: true, musicTrack: Common.MUSIC, process: () => tick(player) },

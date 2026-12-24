@@ -1331,6 +1331,9 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function createArzinianMineArea() {
     class DondakanMineArea extends Area {
+      /** The helmet's time runs down every tick. */
+      runsEveryTurnForBots() { return true; }
+
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();

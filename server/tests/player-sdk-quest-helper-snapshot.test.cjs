@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Flag } = require("../dist/game/model/Flag");
+const { Skill } = require("../dist/game/model/Skill");
 
 const COW = 2790;
 
@@ -45,6 +47,23 @@ test("the player's own body type is what its appearance block shows (Lunar Diplo
   const { bot, snapshot } = await open(t);
   const male = bot.player.getAppearance().isMale();
   assert.equal((await snapshot()).localPlayer.gender, male ? 0 : 1);
+});
+
+test("the player's own combat level is what its appearance block shows (The Blood Moon Rises asks for it)", async (t) => {
+  const { bot, snapshot, sender } = await open(t);
+  assert.equal((await snapshot()).localPlayer.combatLevel, 3);
+  bot.player.getSkillManager().setMaxLevels(Skill.ATTACK, 60);
+  bot.player.getUpdateFlag().flag(Flag.APPEARANCE);
+  await bot.ticks(2);
+  assert.equal((await snapshot()).localPlayer.combatLevel, bot.player.getSkillManager().getCombatLevel());
+});
+
+test("the skills go by RuneLite's names, which Quest Helper looks them up by", async (t) => {
+  const { snapshot } = await open(t);
+  assert.deepEqual(Object.keys((await snapshot()).skills).sort(), [
+    "AGILITY", "ATTACK", "CONSTRUCTION", "COOKING", "CRAFTING", "DEFENCE", "FARMING", "FIREMAKING", "FISHING", "FLETCHING", "HERBLORE", "HITPOINTS",
+    "HUNTER", "MAGIC", "MINING", "PRAYER", "RANGED", "RUNECRAFT", "SAILING", "SLAYER", "SMITHING", "STRENGTH", "THIEVING", "WOODCUTTING",
+  ]);
 });
 
 test("an object of more than one tile is sent with its size, one of a single tile without", async (t) => {

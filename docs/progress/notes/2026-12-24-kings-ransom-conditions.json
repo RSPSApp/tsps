@@ -1,9 +1,0 @@
-{
-  "item": "Quests/King's Ransom",
-  "note": "2026-12-24, branch fix/dialogue-conditions-and-dibber: the guard's evidence talk and Cromperty's talk are the quest's own cut of the Wiki's page, so the page's three conditions (a lost piece of evidence, all three pieces shown, a scroll already carried) are never asked; they are on the unanswered list as such. Tests now play each of those branches through the quest's talk. Verified by server/tests/dialogue-conditions-answered.test.cjs, kings-ransom-investigation.test.cjs and kings-ransom-finale.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/kingsransom/Talk.KingsRansom.js",
-    "server/tests/kings-ransom-investigation.test.cjs",
-    "server/tests/kings-ransom-finale.test.cjs"
-  ]
-}

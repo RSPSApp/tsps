@@ -436,6 +436,8 @@ export class InputManager {
      */
     private touchTapReleaseAfterFrames: number = 0;
     private touchWidgetDragging = false;
+    /** The last touch press came from a finger that had already moved: a drag, never a click. */
+    touchPressMoved: boolean = false;
     /**
      * This gesture may open the soft keyboard, so its default is kept: Safari 27 only opens the
      * keyboard from the tap's click, and cancelling the touch suppresses that click.
@@ -489,8 +491,8 @@ export class InputManager {
     isTouch: boolean = false;
 
     /**
-     * Reports whether this gesture starts on a draggable item (canvas coordinates), and whether
-     * it drags at once or after a short hold (items in a scrolling list).
+     * Reports whether this gesture starts on something draggable (canvas coordinates), and whether
+     * it drags at once, once the finger moves, or after a short hold (in a scrolling list).
      */
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
     /** A long press, before its right-click is queued for the next UI frame. */
@@ -638,6 +640,7 @@ export class InputManager {
 
     applyTouchTap(x: number, y: number): void {
         this.onCanvasTouchTap?.(x, y);
+        this.touchPressMoved = false;
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -652,6 +655,7 @@ export class InputManager {
 
     beginTouchWidgetDrag(x: number, y: number): void {
         this.touchWidgetDragging = true;
+        this.touchPressMoved = this.mouseX !== x || this.mouseY !== y;
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();

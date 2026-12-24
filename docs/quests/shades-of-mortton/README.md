@@ -59,6 +59,8 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 - **The Shade Lair's doors**: "The door seems locked. Perhaps you need a key." without one (t1417), the iron door's sound
   as they swing open (t1370), and a line and the same sound on leaving (t1407).
 - **The scroll** shows the purple silver key and lists the points and the two skills only (t1218), with jingle 154.
+  The key is at zoom 400 and 78,128 (rsprox.com `ea2716803db74e4eaff10031ee015b01` t407,
+  `9e40ac5d69c94d94b0438fc9987bea4f` t149, both revision 243).
 - **The journal** was recorded at stages 5, 15, 25, 45, 50, 70 and 80.
 
 ## From the Wiki

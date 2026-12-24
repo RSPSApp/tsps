@@ -22,6 +22,7 @@ const Stash = require("./duelarena/Stash.DuelArena");
 const Loadouts = require("./duelarena/Loadouts.DuelArena");
 const Battle = require("./duelarena/Battle.DuelArena");
 const UnrankedDuel = require("./duelarena/UnrankedDuel.DuelArena");
+const Entering = require("../combat/EnteringInCombat");
 
 // Cache 237: confirmation group 756 and rule config varp 286.
 const ARENA = new Boundary(3326, 3383, 3197, 3295, 0);
@@ -340,7 +341,7 @@ function resetCombat(player) {
   combat.getKiller(true);
 }
 function inCombat(player) {
-  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork();
+  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork() || Entering.inPlayerFight(player);
 }
 function resetState(player) {
   const state = player.getDueling();

@@ -20,6 +20,7 @@ const UNITS = [
   require("./slayer/Equipment.Slayer"),
   require("./slayer/CaveHorror.Slayer"),
   require("./slayer/WallBeast.Slayer"),
+  require("./slayer/WarpedCreatures.Slayer"),
   require("./slayer/SlaughterBracelet.Slayer"),
   require("./slayer/ExpeditiousBracelet.Slayer"),
   require("./slayer/Molanisk.Slayer"),
@@ -33,7 +34,7 @@ const UNITS = [
 
 module.exports = {
   name: "Slayer",
-  description: "Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, and the slaughter and expeditious bracelets, built on the cache's Slayer tables.",
+  description: "Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, warped terrorbirds and the crystal chime, and the slaughter and expeditious bracelets, built on the cache's Slayer tables.",
   members: true,
   register(api) {
     for (const unit of UNITS) unit.init?.(api);

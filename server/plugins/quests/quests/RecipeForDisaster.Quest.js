@@ -118,6 +118,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** human_herbing_vial and human_herbing_grind: the brulee mixes and the dramen grind (RFD-SirAmikVarze 1599, 1820, 2107, 2116, 2907). */
   const HERBING_VIAL_ANIMATION = 363;
   const HERBING_GRIND_ANIMATION = 364;
+  const SLICE_BREAD_ANIMATION = 1248;
   // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
@@ -1953,19 +1954,22 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       api.emitCustomEvent("below-ice-mountain:knows-sandwich", sandwich);
       if (sandwich.known) return;
     }
+    // rsprox c6cf251c t26375, t26382, t27478, t27484: a spam line, the animation and, for the pestle, its sound.
     const recipes = [
-      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "finishing-up-using-raw-cod-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "finishing-up-using-crab-meat-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "finishing-up-using-kelp-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "finishing-up-using-a-knife-on-bread"],
+      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "You grind the Cod into a paste."],
+      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "You grind the giant crab meat into a paste."],
+      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "You grind the Kelp into flakes."],
+      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "You slice the bread into breadcrumbs."],
     ];
-    for (const [ingredient, tool, output, variant] of recipes) {
+    for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
       player.getInventory().deleteNumber(ingredient, 1);
       player.getInventory().adds(output, 1);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, variant);
+      const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
+      if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
+      player.performAnimation(new api.core.Animation(grinding ? HERBING_GRIND_ANIMATION : SLICE_BREAD_ANIMATION));
       return;
     }
     const pieces = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,

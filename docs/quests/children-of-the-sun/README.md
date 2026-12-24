@@ -132,6 +132,15 @@ Christmas crowd, he could end the tail for a player who did nothing wrong.
 | 9632 to 18 | "Excellent! Let's get started then." | t652 |
 | 9632 to 22 | three ticks into the fade of "Itzla departs.", as he goes | t829 |
 
+### Chat heads
+
+114 lines carry the animation the recordings send with them, all five alike (Noah's line after a failed tail is in `7c77a94f` only, twice).
+The number goes up with the rows a line fills, so Prince Itzla's "[player name]? Kuaini!" has 568 on two rows and 569 on three.
+Twelve of the lines differ from live's by commas or by "Kuaini", which live spells "Kuani"; they are the same lines of the same talks.
+The 23 other lines a player can be shown are in no public recording and keep the default head, but for "Alright, I'll be back soon.", which
+has the one another quest's recordings gave it. They are the answers about Varlamore, the refusals, the talk after the start, and Tobyn's
+reminder and his answer to a wrong guard.
+
 ## Runs
 
 ### 2026-12-09 · agent · claude-opus-5-5

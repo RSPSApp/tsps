@@ -65,9 +65,10 @@
  * Varrock quest NPCs are per-player owner-only spawns because none exist in npc-spawns.json.
  */
 const { died } = require("../../world/Landing");
+const CHATHEADS = require("../data/children-of-the-sun-chatheads.json");
 
 module.exports = function registerChildrenOfTheSunQuest(api) {
-  const { ActionDialogue, ChatType, ItemIdentifiers, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
+  const { ActionDialogue, ChatTextLayout, ChatType, ItemIdentifiers, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
@@ -1427,8 +1428,21 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       event.speakerId = head.id;
       event.speakerName = head.name;
     }
+    if (event.playing?.page === PAGE) setRecordedHead(event, head?.name ?? event.step?.speaker);
     const step = LINE_STEPS.get(text);
     if (step) event.before = () => step(player);
+  }
+
+  /** The recorded chat head of a line; one no public recording shows keeps the default. */
+  function setRecordedHead(event, speaker) {
+    const { player, step } = event;
+    const speech = String(step.player ?? step.text ?? "").replace(/\s+/g, " ").trim();
+    const head = CHATHEADS[typeof step.player === "string" ? "player" : speaker]?.[speech];
+    if (head === undefined) return;
+    // Two heads: the line's length turns on the player's name, and the head on whether it fills a third row.
+    const [short, long] = Array.isArray(head) ? head : [head, head];
+    const rows = short === long ? 0 : ChatTextLayout.wrap(speech.replace("[player name]", player.getDisplayName())).length;
+    event.expression = rows > 2 ? long : short;
   }
 
   function shoot(player, shot) {

@@ -229,3 +229,25 @@ test("a full pack digs nothing (f363cd11 t2668)", async (t) => {
   assert.ok(said(f).includes("You dig through the earth..."), "with one free slot");
   assert.equal(xp() - before, 8);
 });
+
+test("the workman's pocket names each find, the skull in a box (f363cd11 t1166-1297)", async (t) => {
+  const lines = { 995: "You steal some money.", 670: "You find a specimen brush.", 954: "You steal some rope.", 1925: "You steal a bucket.",
+    1059: "You steal a pair of leather gloves.", 952: "You steal a spade.", 671: "You steal an animal skull." };
+  const slots = [[995, 0], [670, 1], [954, 4], [1925, 5], [1059, 6], [952, 7], [671, 8]]; // the table in elevenths
+  for (const [item, slot] of slots) {
+    const f = actor(t, { stage: 2, levels: { THIEVING: 99 } });
+    const workman = beside(f, 3631, EXAM_CENTRE);
+    const values = [0, (slot + 0.5) / 11];
+    const random = t.mock.method(Math, "random", () => values.length > 1 ? values.shift() : values[0]);
+    const clickType = workman.getCurrentDefinition(f.player).getActions().indexOf("Steal-from") + 1;
+    await f.connection.dispatch([{ type: "npc_option", index: workman.getIndex(), clickType }]);
+    for (let i = 0; i < 8 && said(f).length < 2; i++) h.tick(f);
+    random.mock.restore();
+    assert.deepEqual(said(f).slice(0, 2), ["You attempt to pick the workman's pocket...", "You pick the workman's pocket..."]);
+    assert.equal(count(f, item), item === 995 ? 10 : 1, lines[item]);
+    if (item === SKULL) {
+      assert.equal(h.shown(f).text, lines[item]);
+      assert.deepEqual(boxItem(f), [SKULL, 400]);
+    } else assert.equal(said(f)[2], lines[item]);
+  }
+});

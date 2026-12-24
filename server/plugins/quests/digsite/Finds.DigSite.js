@@ -187,9 +187,11 @@ function filterWorkmanLoot(event) {
   event.loot = event.loot.filter((entry) => entry.id !== items().ANIMAL_SKULL);
 }
 
-/** The student's pickpocket sets itdigsiteteddy as it hands over the teddy (rsprox 3228 tick 2865). */
-function markStudentTeddy(event) {
-  if (event.target === "student") S.setFlag(event.player, S.STUDENT_TEDDY_ATTRIBUTE);
+/** The skull comes in a box (rsprox.com f363cd11 tick 1286); the student's pickpocket sets itdigsiteteddy as it hands over the teddy (3228 tick 2865). */
+function handlePickpocketed({ player, target, loot }) {
+  const skull = items().ANIMAL_SKULL;
+  if (target === "student") S.setFlag(player, S.STUDENT_TEDDY_ATTRIBUTE);
+  else if (target === "workman" && loot.some(({ id }) => id === skull)) S.dialogue(player, S.itemBox(skull, "You steal an animal skull."));
 }
 
 /** Open and Shut each last 299 ticks, then the map's cupboard is back (rsprox 3231 t4686-4985). */
@@ -462,7 +464,7 @@ function attach(api) {
   api.onObjectInteraction("Specimen tray", { Search: siftSpecimenTray });
   api.onItemOnObject(handleItemOnObject);
   api.onCustomEvent("thieving:loot", filterWorkmanLoot);
-  api.onCustomEvent("thieving:looted", markStudentTeddy);
+  api.onCustomEvent("thieving:looted", handlePickpocketed);
   api.persistAttribute(S.STUDENT_TEDDY_ATTRIBUTE, false);
   ignoreInputWhenDue(api);
 }

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the workman's pocket names every find (\"You steal some money.\", \"You steal a pair of leather gloves.\", \"You steal a spade.\") and shows the animal skull in a box, \"You steal an animal skull.\"; those four had no line. Recording f363cd11 (revision 243, normal world) ticks 1166-1297; 28086fb8 has the same skull box. The quest sends that box. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Finds.DigSite.js",
+    "server/plugins/skills/data/pickpocketing.json"
+  ]
+}

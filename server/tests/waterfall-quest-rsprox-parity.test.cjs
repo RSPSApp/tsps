@@ -32,6 +32,9 @@ const click = (f, [id, [x, y]], clickType = 1) => f.connection.dispatch([{ type:
 const useOn = (f, itemId, [objectId, x, y]) => f.connection.dispatch([{
   type: "item_on_object", itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, objectId, x, y,
 }]);
+const read = (f, itemId) => f.connection.dispatch([{
+  type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(itemId), itemId, widgetId: 149 << 16, option: "Read",
+}]);
 const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
 const held = (f, id) => f.player.getInventory().getAmount(id);
 const sent = (f, name, id) => f.calls.filter((call) => call.name === name && call.args[0] === id).map((call) => call.args[1]);
@@ -200,6 +203,7 @@ test("Golrie's talk doesn't count with no room for the pebble", async (t) => {
 
 // 5. Gerald and Hadley talk by stage (Wiki, Transcript:Gerald, Transcript:Hadley and Transcript:Waterfall Quest).
 const GERALD_MET = { "waterfall-quest:gerald-met": 1 };
+const BOOKCASE = [1989, [2520, 3426]];
 const HADLEY_CHAT = 9109;
 const HADLEY_WELCOME = /^Well hello, come in, come in/;
 const HADLEY_HOLIDAY = /^Are you on holiday\?/;
@@ -208,15 +212,52 @@ for (const [stage, attributes, opening, last] of [
   [1, {}, "Hello.", "Nope, plenty of small fish though."],
   [2, GERALD_MET, "Hello.", "You could ask Hadley the tourist guide. He'll be in this building just here."],
   [3, GERALD_MET, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
+  [3, {}, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
   [10, GERALD_MET, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
+  [10, {}, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
 ]) {
-  test(`Gerald's talk at stage ${stage}`, async (t) => {
+  const unmet = stage >= 3 && attributes !== GERALD_MET ? ", never met before" : "";
+  test(`Gerald's talk at stage ${stage}${unmet}`, async (t) => {
     const f = actor(t, { stage, at: [2527, 3413, 0], attributes });
     await h.converse(f, () => h.talk(f, h.spawn(f, NPC.gerald, [2528, 3413, 0])));
     assert.deepEqual([f.said[0]?.text, f.said.at(-1)?.text], [opening, last]);
     assert.equal(h.stage(f), stage);
   });
 }
+
+test("a player who walks off the barrel's message and reads the book first gets Gerald's later talk", async (t) => {
+  const f = actor(t, { stage: 2, at: [2511, 3463, 0] });
+  await click(f, BARREL);
+  until(f, DOWNRIVER);
+  h.ticks(f, 2);
+  await walk(f, [2530, 3416]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null, "walked off before Gerald spoke");
+  // Upstairs at the bookcase; the search and the reading are clicks.
+  f.player.moveTo(new h.core.Location(2520, 3427, 1));
+  h.ticks(f, 2);
+  await click(f, BOOKCASE);
+  h.ticks(f, 4);
+  assert.equal(held(f, I.book), 1);
+  await read(f, I.book);
+  h.tick(f);
+  assert.equal(h.stage(f), 3);
+  f.player.moveTo(new h.core.Location(2527, 3413, 0));
+  h.ticks(f, 2);
+  f.said.length = 0;
+  await h.converse(f, () => h.talk(f, h.spawn(f, NPC.gerald, [2528, 3413, 0])));
+  assert.deepEqual([f.said[0]?.text, f.said.at(-1)?.text],
+    ["Hello there.", "Adventurers pass through here every week, they never find anything though."]);
+});
+
+test("washed ashore after reading the book, Gerald doesn't speak up", async (t) => {
+  const f = actor(t, { stage: 3, at: [2511, 3463, 0] });
+  await click(f, BARREL);
+  until(f, DOWNRIVER);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+});
 
 for (const [stage, answer, option] of [
   [0, HADLEY_WELCOME, "What happened to the elven king?"], [1, HADLEY_WELCOME, "What happened to the elven king?"],

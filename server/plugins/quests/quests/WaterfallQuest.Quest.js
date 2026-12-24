@@ -571,10 +571,10 @@ module.exports = function registerWaterfallQuest(api) {
     });
   }
 
-  /** Washed ashore, Gerald speaks up the first time, once Hudon has been met. */
+  /** Washed ashore, Gerald speaks up the first time, once Hudon has been met and until the book is read. */
   function greetGerald(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_SPOKEN_HUDON || stage >= STAGE_COMPLETE || flag(player, GERALD_MET_ATTRIBUTE)) return;
+    if (stage < STAGE_SPOKEN_HUDON || stage >= STAGE_READ_BOOK || flag(player, GERALD_MET_ATTRIBUTE)) return;
     api.emitCustomEvent("npc-dialogue:start", {
       player,
       npcId: GERALD_NPC_ID,
@@ -853,10 +853,11 @@ module.exports = function registerWaterfallQuest(api) {
   function geraldVariant(player, stage) {
     if (stage < STAGE_STARTED) return null;
     if (stage < STAGE_SPOKEN_HUDON) return "starting-out-talking-to-almera-talking-to-gerald";
-    if (!flag(player, GERALD_MET_ATTRIBUTE)) return "starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon";
+    // The book tells of the treasure, whether or not Gerald was met before it.
     if (stage >= STAGE_READ_BOOK) {
       return { page: "Gerald", variant: "after-learning-about-the-treasure-during-the-waterfall-quest" };
     }
+    if (!flag(player, GERALD_MET_ATTRIBUTE)) return "starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon";
     return "starting-out-talking-to-gerald-again-before-learning-about-the-treasure";
   }
 

@@ -103,7 +103,15 @@ function tick(f, times = 1) {
     f.p.setNeedsPlacement(false);
     f.p.getCombat().getHitQueue().process(++cycle);
     f.p.getTimers().process();
+    freeNpcSlots();
   }
+}
+
+/** The end of the server's own cycle: without it a removed NPC keeps its slot, and a long run has none left. */
+function freeNpcSlots() {
+  const removed = core.World.getRemoveNPCQueue();
+  while (removed.length > 0) core.World.getNpcs().remove(removed.shift());
+  core.World.getNpcs().releaseHeldSlots();
 }
 
 async function ask(f, npc, clickType) {

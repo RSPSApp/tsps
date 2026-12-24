@@ -173,6 +173,8 @@ module.exports = function registerWaterfallQuest(api) {
   const ATTACK_XP = 13750;
   const STRENGTH_XP = 13750;
   const REWARD_SLOTS = 5;
+  /** The urn's zoom on the completion scroll (262164b0 t17856, e5579b81 t2188). */
+  const SCROLL_URN_ZOOM = 400;
 
   /** The Book on Baxtorian's four spreads (105429 ticks 342-346). */
   const BOOK_PAGES = bookPagesFromSpreads([
@@ -1652,6 +1654,7 @@ module.exports = function registerWaterfallQuest(api) {
     ],
     scrollItemId: GLARIALS_URN_ITEM_ID,
     scrollItemPosition: [78, 128],
+    scrollItemZoom: SCROLL_URN_ZOOM,
     otherRewards: ["2 Diamonds", "2 Gold Bars", "40 Mithril Seeds"],
     buildJournal,
     onReward: grantReward,

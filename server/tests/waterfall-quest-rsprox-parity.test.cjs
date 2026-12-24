@@ -132,3 +132,15 @@ for (const [name, options, amulets] of [
     assert.equal(f.messages.filter((m) => m.text === EMPTY_CHEST).length, name === "carried" ? 1 : 0);
   });
 }
+
+// 3. The completion scroll's urn.
+test("the completion scroll draws the urn at zoom 400 (262164b0 t17856, e5579b81 t2188)", async (t) => {
+  const f = actor(t, { stage: 8, at: [2603, 9911, 0], items: [I.urn] });
+  await useOn(f, I.urn, [2014, 2603, 9910]);
+  until(f, "You carefully pour the ashes into the chalice and remove Baxtorian's treasure...");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 10);
+  const scroll = f.calls.find((call) => call.name === "sendItemOnInterfaces" && call.args[0] === (153 << 16 | 5));
+  assert.deepEqual(scroll?.args.slice(1), [I.urn, 400]);
+});

@@ -806,11 +806,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       return;
     }
     if (objectId !== GUARD_WITH_JOURNAL) {
-      player.sendMessage("The mourner died with nothing."); // 960001 ticks 518, 527
+      api.core.StatementDialogue.send(player, "The mourner died with nothing."); // 960001 ticks 518, 527
       return;
     }
     if (hasItem(player, EDERNS_JOURNAL)) {
-      player.sendMessage("The dead mourner had nothing other than the journal which you've taken."); // tick 495
+      api.core.StatementDialogue.send(player, "The dead mourner had nothing other than the journal which you've taken."); // tick 495
       return;
     }
     playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-dead-mourner-outside-the-temple");

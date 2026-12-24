@@ -23,6 +23,7 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
   const EARLY_LIGHT_SHARE = 0.4;
   const { Skill } = api.core;
 
+  const WHICH_JUG = "Would you like to fill a jug with coolant?";
   const JUGS_MENU = "There are some coolant jugs in the cupboard.";
   // Ours: the tinderbox cupboard (lovaquest_tower_shelves_tinderbox) is in no recording; the Wiki
   // says only that a tinderbox is found in a cupboard.
@@ -178,26 +179,33 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
 
   // --- The dispenser
 
-  /** "Would you like to fill your 5-gallon jug with coolant?" (t27725): filled to the brim. */
-  function offerFill(player, itemId) {
+  /** Fills the jug to the brim: "You fill up your 5-gallon jug." */
+  function fillJug(player, itemId) {
+    if (!common.held(player, itemId)) return player.getPacketSender().sendInterfaceRemoval();
     const key = keyOf(itemId);
     const size = sizeOf(key);
-    common.confirm(player, `Would you like to fill your ${size}-gallon jug with coolant?`, () => {
-      if (!common.held(player, itemId)) return player.getPacketSender().sendInterfaceRemoval();
-      setContents(player, key, size);
-      common.animate(player, SEQ.PICKUP_TABLE);
-      common.sound(player, SOUND.TAP_FILL);
-      common.box(player, `You fill up your ${size}-gallon jug.`, { item: itemId });
-    });
+    setContents(player, key, size);
+    common.animate(player, SEQ.PICKUP_TABLE);
+    common.sound(player, SOUND.TAP_FILL);
+    return common.box(player, `You fill up your ${size}-gallon jug.`, { item: itemId });
   }
 
-  /** Fill-jug without a jug in hand: ours takes the 5-gallon jug first. */
+  /** A jug used on it: "Would you like to fill your 5-gallon jug with coolant?" (t27725). */
+  function offerFill(player, itemId) {
+    common.confirm(player, `Would you like to fill your ${sizeOf(keyOf(itemId))}-gallon jug with coolant?`, () => fillJug(player, itemId));
+  }
+
+  /**
+   * Fill-jug: which jug? The pick fills it, with no second question (rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5
+   * t713-718, both jugs carried). Ours with one jug: the question a jug used on it asks.
+   */
   function fillJugOption(event) {
     if (event.objectId !== LOC.COOLANT) return false;
     const { player } = event;
-    const itemId = [ITEM.JUG_SMALL, ITEM.JUG_LARGE].find((id) => common.held(player, id));
-    if (itemId === undefined) player.sendMessage(NEED_JUG);
-    else offerFill(player, itemId);
+    const carried = [ITEM.JUG_SMALL, ITEM.JUG_LARGE].filter((id) => common.held(player, id));
+    if (carried.length === 0) player.sendMessage(NEED_JUG);
+    else if (carried.length === 1) offerFill(player, carried[0]);
+    else common.menu(player, WHICH_JUG, [...carried.map((id) => [`${sizeOf(keyOf(id))}-gallon jug.`, () => fillJug(player, id)]), ["No.", null]]);
     return true;
   }
 

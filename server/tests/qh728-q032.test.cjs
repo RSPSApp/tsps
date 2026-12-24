@@ -159,6 +159,7 @@ function setup() {
     core,
     getItemOnGroundManager: () => ({
       registerLocation(owner, item, at) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at }); },
+      ownedBy: () => [],
     }),
     persistAttribute() {},
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },

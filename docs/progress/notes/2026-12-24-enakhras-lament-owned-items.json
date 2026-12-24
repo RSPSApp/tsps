@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: What Lazim or Akthanakos hands out again for a lost one (the statue's limbs and head, the sandstone blocks, the Camulet) is not handed out while the player has it on the ground, in a gravestone or at Death's Office, as before for the pack and the bank. No public recording shows one asked for. Task statuses unchanged."
+}

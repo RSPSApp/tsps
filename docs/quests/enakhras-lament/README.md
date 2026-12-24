@@ -61,7 +61,7 @@ prayer is on no public recording read.
 
 **The Camulet** is in the inventory as Akthanakos's talk ends and the last scene starts, with 1560 = 65 (545344de 4304, 7471478c 5403). One who leaves the scene keeps it and gets no second one.
 
-**Handing Lazim the stone.** After each block he asks for more, and offers only the blocks that still fit; 1617 is the weight he carries. As he hands the finished block over Lazim, not the player, does animation 713 and spotanim 113, with sound 97, and it is in the inventory as the talk closes (545344de 2782-2995 and 3284-3324, 7471478c 3838-4077). A chisel asks "Do you want to split this block into smaller pieces?" first (545344de 2908-2928). No public recording read shows a split with a full inventory or one who walks off, or has no room, before the block comes: ours keeps the block whole, and hands it over at the end of the next talk. A block lost later comes back the same way, unless it, or what was carved from it, is carried or banked.
+**Handing Lazim the stone.** After each block he asks for more, and offers only the blocks that still fit; 1617 is the weight he carries. As he hands the finished block over Lazim, not the player, does animation 713 and spotanim 113, with sound 97, and it is in the inventory as the talk closes (545344de 2782-2995 and 3284-3324, 7471478c 3838-4077). A chisel asks "Do you want to split this block into smaller pieces?" first (545344de 2908-2928). No public recording read shows a split with a full inventory or one who walks off, or has no room, before the block comes: ours keeps the block whole, and hands it over at the end of the next talk. A block lost later comes back the same way, unless it, or what was carved from it, is still the player's (below).
 
 **The dark room** (varbit 278 with overlays 97, 98 and 96) deepens a level a tick from the doorway to level 3, 2, 2, 2, 1, 1 or 0 by how many braziers burn, one level less with a light source carried. The room is 3110-3121,9305-9310 (545344de 4015-4057, 7471478c 4961-5011, 83712eb7 2424-2465). The insects without a light or a burning brazier are the Wiki's; their timing is that of the server's other dark areas. The recordings also send the overlay again with each brazier that changes nothing; ours does not.
 
@@ -73,7 +73,9 @@ prayer is on no public recording read.
 
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
-**A limb lost** before its lock is opened comes back with Lazim's last word on it, if there is room and it is not in the bank. The words are the Wiki's; no recording shows it.
+**What is lost** comes back only when it is nowhere: not in the pack or the bank, not on the ground as the player's own, not in their gravestone or at Death's Office. So for the statue's limbs and head, the sandstone blocks and what is carved from them, and the Camulet (no public recording). Asked for a Camulet on the ground or in a grave, Lazim answers as for one in the bank.
+
+**A limb lost** before its lock is opened comes back with Lazim's last word on it, if there is room. The words are the Wiki's; no recording shows it.
 
 **The Camulet's charges** go to varbit 1574: 4 as Akthanakos gives it (545344de 4304, 7471478c 5403) and 7 once they are unlimited (3021, 5709).
 

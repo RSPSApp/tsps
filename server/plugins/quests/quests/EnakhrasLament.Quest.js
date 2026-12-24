@@ -85,6 +85,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
   const { died, aboard } = require("../../world/Landing.js");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createTalkGuard, stays } = require("../enakhraslament/Talk.EnakhrasLament");
 
   const PAGE = "Enakhra's Lament";
@@ -800,18 +801,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return false;
   }
 
-  /** Banked is not lost: the transcript distinguishes "in the bank" from "lost". A placeholder (amount 0) is lost. */
-  function bankHas(player, itemId) {
-    const { Bank } = api.core;
-    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.getAmount?.(itemId) > 0);
-  }
-
   const carriesCamulet = (player) => has(player, CAMULET) || player.getEquipment().getAmount(CAMULET) > 0;
 
-  function bankHasAny(player, itemIds) {
-    for (const itemId of itemIds) if (bankHas(player, itemId)) return true;
-    return false;
-  }
+  /** One dropped, or left in a grave, is still theirs to fetch: no second is handed out. Ours, no public recording shows it. */
+  const owns = (player, ...itemIds) => itemIds.some((itemId) => ownsAnywhere(api, player, itemId));
 
   function hasAnyLimb(player) {
     for (const id of ALL_LIMBS) if (has(player, id)) return true;
@@ -823,10 +816,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return [...ALL_LIMBS].some((itemId) => isLimbLost(player, itemId));
   }
 
-  /** Cut from the statue, in no lock yet, and neither carried nor banked. */
+  /** Cut from the statue, in no lock yet, and nowhere the player still has it. */
   function isLimbLost(player, itemId) {
     const door = [...LIMB_DOORS.values()].find((entry) => entry.item === itemId);
-    return hasBit(player, LIMB_BITS.get(itemId)) && !hasBit(player, door.bit) && !has(player, itemId) && !bankHas(player, itemId);
+    return hasBit(player, LIMB_BITS.get(itemId)) && !hasBit(player, door.bit) && !owns(player, itemId);
   }
 
   function hasOriginalHead(player) {
@@ -840,10 +833,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   const headHanded = (player) => attrNumber(player, ATTR_HEAD_HANDED) > 0 || hasBit(player, BIT_TRIED_HEAD);
 
-  /** Whether the statue's head, or the one carved from it, is nowhere on the player or in the bank. */
-  function wantsHead(player) {
-    return !hasOriginalHead(player) && !bankHasAny(player, ORIGINAL_HEAD_IDS) && !has(player, HEAD_CAVITY) && !bankHas(player, HEAD_CAVITY);
-  }
+  /** Whether the player has neither the statue's head nor the one carved for the pedestal any more. */
+  const wantsHead = (player) => !owns(player, ...ORIGINAL_HEAD_IDS, HEAD_CAVITY);
 
   /** 7471478c 4422: Lazim's words, then the head as the talk closes. */
   function handHead(player) {
@@ -1136,11 +1127,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (BRAZIER_CONDITION_IDS.has(stepId)) return brazierContext.get(player)?.conditionId === stepId;
       if (BRAZIER_INVESTIGATE_IDS.has(stepId)) return brazierContext.get(player)?.investigateId === stepId;
       // Post-quest camulet flows.
-      if (stepId === "Y-IaPG") return !carriesCamulet(player) && !bankHas(player, CAMULET);
+      if (stepId === "Y-IaPG") return !owns(player, CAMULET);
       if (stepId === "KtrrxI") return player.getInventory().getFreeSlots() <= 0;
       if (stepId === "aOgB3U") return player.getInventory().getFreeSlots() > 0;
       if (stepId === "X4KEXi") return attrNumber(player, ATTR_CAMULET_UNLIMITED) > 0;
-      if (stepId === "VvEJ5Q") return !carriesCamulet(player) && bankHas(player, CAMULET);
+      if (stepId === "VvEJ5Q") return !carriesCamulet(player) && owns(player, CAMULET);
       if (stepId === "DSFW44") return carriesCamulet(player);
       if (stepId === "YxdsZN") return !has(player, COINS, UNLIMITED_PRICE);
       if (value.startsWith("If the player has sandstone")) return hasAnySandstone(player);
@@ -1241,13 +1232,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return request.handled;
   }
 
-  /** The block the player still needs but no longer carries, if any. */
+  /** The block the player still needs but no longer has, if any. */
   function droppedBlockRecovery(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_BASE_PLACED
       && attrNumber(player, ATTR_BASE_KG) >= 32
-      && !has(player, SANDSTONE_32KG) && !bankHas(player, SANDSTONE_32KG)
-      && !has(player, SANDSTONE_BASE) && !bankHas(player, SANDSTONE_BASE)) {
+      && !owns(player, SANDSTONE_32KG, SANDSTONE_BASE)) {
       return {
         item: SANDSTONE_32KG,
         variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-base",
@@ -1256,8 +1246,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     if (stage < STAGE_BODY_PLACED
       && attrNumber(player, ATTR_BODY_KG) >= 20
-      && !has(player, SANDSTONE_20KG) && !bankHas(player, SANDSTONE_20KG)
-      && !has(player, SANDSTONE_BODY) && !bankHas(player, SANDSTONE_BODY)) {
+      && !owns(player, SANDSTONE_20KG, SANDSTONE_BODY)) {
       return {
         item: SANDSTONE_20KG,
         variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-body",
@@ -1645,7 +1634,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       return;
     }
     if (stepId === "BNC2HB") {
-      if (api.core.Bank.owns(player, CAMULET) || !give(player, CAMULET, 1)) event.end = true;
+      if (owns(player, CAMULET) || !give(player, CAMULET, 1)) event.end = true;
       else event.box = { items: [CAMULET] }; // 4633
       return;
     }
@@ -2375,7 +2364,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   /** Akthanakos gives it as his talk ends, before the last scene (545344de, 4304; 7471478c, 5403). */
   function giveCamulet(player) {
-    if (!api.core.Bank.owns(player, CAMULET) && !give(player, CAMULET, 1)) return false;
+    if (!owns(player, CAMULET) && !give(player, CAMULET, 1)) return false;
     sendAuxVarbits(player);
     return true;
   }

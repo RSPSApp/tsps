@@ -246,3 +246,42 @@ test("the journal goes, with stage 30, as his line about it is continued (b63de8
   await h.continueLine(dropped);
   assert.equal(h.stage(dropped), 25, "without it there is nothing to hand over");
 });
+
+const useOnStone = (f, id, [x, y], itemId) => h.dispatch(f, { type: "item_on_object", widgetId: 149 << 16, objectId: id, itemId, slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId), x, y });
+const NATURE_STONE = [3439, 3336], SPIRIT_STONE = [3441, 3336];
+const onStone = (f, id, [x, y]) => h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), id, new h.core.Location(x, y, 0), null) !== null
+  && h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), id, new h.core.Location(x, y, 0), null) !== undefined;
+
+test("an offering: bent down for a tick after the click, taken with its line the tick after, on the stone for two more, without a word from an absent Filliman (b63de824 t3488-3500, bf485a95 t2030-2040)", async (t) => {
+  for (const [stone, id, item, line] of [
+    [NATURE_STONE, O.STONE, I.MORT_MYRE_FUNGUS, "The stone seems to absorb the fungus."],
+    [SPIRIT_STONE, O.STONE_3, I.A_USED_SPELL, "The stone seems to absorb the used spell scroll."],
+  ]) {
+    const f = actor(t, { stage: 50, at: [3440, 3336, 0], items: [item] });
+    await useOnStone(f, id, stone, item);
+    assert.deepEqual([held(f, item), sent(f, line), onStone(f, item, stone)], [1, [], false]);
+    const steps = [];
+    for (let i = 0; i < 6; i++) {
+      h.tick(f);
+      h.core.ItemOnGroundManager.process(); // the world's own turn, which the harness leaves out
+      steps.push([f.animations.filter((a) => a.id === 827).length, held(f, item), sent(f, line).length, onStone(f, item, stone)]);
+    }
+    const start = steps.findIndex(([bent]) => bent === 1);
+    assert.deepEqual(steps.slice(start, start + 4), [[1, 1, 0, false], [1, 0, 1, true], [1, 0, 1, true], [1, 0, 1, false]]);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+test("an offering isn't made by a player who drops it, teleports or dies first", async (t) => {
+  for (const leave of [
+    (f) => f.player.getInventory().deleteNumber(I.MORT_MYRE_FUNGUS, 1),
+    (f) => f.player.moveTo(new h.core.Location(3087, 3496, 0)),
+    (f) => { f.player.isDyingReturn = () => true; },
+  ]) {
+    const f = actor(t, { stage: 50, at: [3440, 3336, 0], items: [I.MORT_MYRE_FUNGUS] });
+    await useOnStone(f, O.STONE, NATURE_STONE, I.MORT_MYRE_FUNGUS);
+    leave(f);
+    h.ticks(f, 5);
+    assert.deepEqual([sent(f, "The stone seems to absorb the fungus."), Boolean(f.player.getAttribute("nature-spirit:fungus-offering"))], [[], false]);
+  }
+});

@@ -121,8 +121,9 @@ altar's middle star is always 106.
   budding branch.", 827 and sound 2581.
 - **Stones** (1005-1021): the fungus on the brown (west) stone, "The stone seems to absorb the
   fungus."; an unused bloom spell on the grey (east) stone, "The stone seems to absorb the spell
-  scroll." (the used spell keeps the Wiki's "used spell scroll"); each followed by Filliman's
-  "Aha, yes, that seems right well done!".
+  scroll." (the used spell keeps the Wiki's "used spell scroll", b63de824 3498); each followed by Filliman's
+  "Aha, yes, that seems right well done!" when he is there. The player bends down (827) a tick after the click; a tick later the
+  item goes, with the line, and lies on the stone for two ticks (b63de824 3488-3500, bf485a95 2030-2040).
 - **Sickle Bloom** (1234-1235): 1100, 264 and sound 1493 at once; a tick later the bloom around
   the player (263, delay 15, height 150), the Prayer drain (2 and 3 points in the capture) and
   the plants with their sounds (1491 fungi, 1489 branch).
@@ -156,7 +157,6 @@ nothing picked (80). The not-started line is as before.
   exact move and can fall in (770, "You nearly drown in the disgusting swamp.", 325-330).
 - "The blessed sickle prevents the swamp from decaying you." (1400) and "The swamp decay effect is
   now over." (1635): their trigger is not clear from one capture.
-- The offering lies on its stone for three ticks as a ground item (1008, 1021).
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
 
 ## Runs

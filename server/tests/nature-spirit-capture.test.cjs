@@ -309,13 +309,13 @@ test("the fungus is shown once (55 after 'Wonderful'), then 'Hello again!'; the 
   assert.equal(stage(f), 55);
 
   await dispatch(f, { type: "item_on_object", widgetId: 3214, objectId: O.STONE, itemId: I.MORT_MYRE_FUNGUS, slot: slotOf(f, I.MORT_MYRE_FUNGUS), x: 3439, y: 3336 });
-  ticks(f, 3);
+  ticks(f, 5);
   assert.ok(f.messages.some((m) => m.text === "The stone seems to absorb the fungus."), JSON.stringify(f.messages.slice(-3)));
   assert.equal(shown(f)?.text, "Aha, yes, that seems right well done!");
   assert.equal(f.player.getInventory().contains(I.MORT_MYRE_FUNGUS), false);
   await finishChat(f);
   await dispatch(f, { type: "item_on_object", widgetId: 3214, objectId: O.STONE_3, itemId: I.DRUIDIC_SPELL, slot: slotOf(f, I.DRUIDIC_SPELL), x: 3441, y: 3336 });
-  ticks(f, 3);
+  ticks(f, 5);
   assert.ok(f.messages.some((m) => m.text === "The stone seems to absorb the spell scroll."), JSON.stringify(f.messages.slice(-3)));
   await finishChat(f);
 

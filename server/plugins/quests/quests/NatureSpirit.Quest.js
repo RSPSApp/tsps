@@ -27,7 +27,7 @@
  * it too.
  */
 
-const { died } = require("../../world/Landing");
+const { died, aboard } = require("../../world/Landing");
 
 module.exports = function registerNatureSpiritQuest(api) {
   const {
@@ -177,6 +177,9 @@ module.exports = function registerNatureSpiritQuest(api) {
   const NATURE_STONE_ID = ObjectIdentifiers.STONE; // 3527 west, nature (brown)
   const FAITH_STONE_ID = ObjectIdentifiers.STONE_2; // 3528 south, faith (orange)
   const SPIRIT_STONE_ID = ObjectIdentifiers.STONE_3; // 3529 east, spirit (grey)
+  const NATURE_STONE_TILE = [3439, 3336, 0];
+  const SPIRIT_STONE_TILE = [3441, 3336, 0];
+  const OFFERING_TICKS = 3; // as sent (despawn=3): the tick it is laid on counts
 
   const GHAST_VISIBLE_NPC_ID = NpcIdentifiers.GHAST_2; // 946, the level 30 ghast
   /** Every invisible version placed in Mort Myre (the Wiki lists 945 and 5622-5624). */
@@ -1396,7 +1399,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * The ritual offerings (capture 1005-1021): fungus on the nature stone (brown, west), a spell
    * on the spirit stone (grey, east). Each is the transcript's stone section: the line, and
-   * Filliman's approval. The faith stone (orange, south) takes neither; Filliman stands on it.
+   * Filliman's approval if he is there. The faith stone (orange, south) takes neither; Filliman stands on it.
    */
   function handleStoneOffering(event) {
     const { player, objectId, itemId } = event;
@@ -1413,10 +1416,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       if (player.getAttribute(FUNGUS_OFFERING_ATTRIBUTE)) {
         playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_DONE, filliman);
       } else if (itemId === MORT_MYRE_FUNGUS_ITEM_ID) {
-        player.getInventory().deleteNumber(MORT_MYRE_FUNGUS_ITEM_ID, 1);
-        player.setAttribute(FUNGUS_OFFERING_ATTRIBUTE, true);
-        player.performAnimation(new Animation(PICK_ANIMATION));
-        playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_FUNGUS, filliman);
+        layOffering(player, itemId, NATURE_STONE_TILE, FUNGUS_OFFERING_ATTRIBUTE, "talking-to-filliman-brown-stone", CONDITION.BROWN_FUNGUS);
       } else {
         playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-brown-stone", CONDITION.BROWN_WRONG, filliman);
       }
@@ -1425,14 +1425,39 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (player.getAttribute(SPELL_OFFERING_ATTRIBUTE)) {
       playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone", CONDITION.GREY_DONE, filliman);
     } else if (itemId === USED_SPELL_ITEM_ID || itemId === DRUIDIC_SPELL_ITEM_ID) {
-      player.getInventory().deleteNumber(itemId, 1);
-      player.setAttribute(SPELL_OFFERING_ATTRIBUTE, true);
-      player.performAnimation(new Animation(PICK_ANIMATION));
-      playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone",
-        itemId === DRUIDIC_SPELL_ITEM_ID ? CONDITION.GREY_SPELL : CONDITION.GREY_USED_SPELL, filliman);
+      layOffering(player, itemId, SPIRIT_STONE_TILE, SPELL_OFFERING_ATTRIBUTE, "talking-to-filliman-grey-stone",
+        itemId === DRUIDIC_SPELL_ITEM_ID ? CONDITION.GREY_SPELL : CONDITION.GREY_USED_SPELL);
     } else {
       playCondition(player, FILLIMAN_NPC_ID, "talking-to-filliman-grey-stone", CONDITION.GREY_WRONG, filliman);
     }
+  }
+
+  /**
+   * The player bends down a tick after the click, and a tick later the item leaves the pack and lies on the stone for two ticks
+   * as the stone absorbs it (rsprox.com b63de824 t3488-3492, t3496-3500, bf485a95 t2030-2034, t2036-2040). Nothing is offered by
+   * one who steps away, dies or no longer carries it. Filliman approves only when he is there: both recordings have him gone.
+   */
+  function layOffering(player, itemId, stone, attribute, variant, conditionId) {
+    const stillThere = aboard(player);
+    later(player, 1, () => {
+      if (!stillThere() || !held(player, itemId)) return;
+      player.performAnimation(new Animation(PICK_ANIMATION));
+      later(player, 1, () => {
+        const stage = quest.getStage(player);
+        if (!stillThere() || !held(player, itemId) || player.getAttribute(attribute)
+          || stage < STAGE_PICKED_FUNGI || stage >= STAGE_PERFORMED_RITUAL) return;
+        player.getInventory().deleteNumber(itemId, 1);
+        player.setAttribute(attribute, true);
+        // Ours: no option on it, so what the stone took can't be taken back.
+        ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), new Location(...stone), player.getPrivateArea(),
+          { goesGlobal: false, despawnDelay: OFFERING_TICKS, enabledOps: 0 });
+        const filliman = spiritOf(player);
+        startTranscript(api, player, FILLIMAN_NPC_ID, PAGE, variant, (steps) => {
+          const offered = steps.find((step) => step.id === conditionId)?.steps ?? [];
+          return filliman ? offered : offered.filter((step) => step.type === "message");
+        }, filliman);
+      });
+    });
   }
 
   /** Searching a stone reads its symbol (the transcript's stone search section). */

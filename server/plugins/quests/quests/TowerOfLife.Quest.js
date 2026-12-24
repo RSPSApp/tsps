@@ -30,7 +30,7 @@ const { died, onTheWay } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
 const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
-const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
+const { createScenes, chatOwner, ownsChat, dropTalk } = require("../toweroflife/Scenes.TowerOfLife");
 const Talks = require("../toweroflife/Talks.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
@@ -565,10 +565,10 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function watchMind(player, talk) {
     TaskManager.submit(new CountdownTask(player, 1, () => {
       if (mindTalk.get(player) !== talk) return;
-      // A question menu is a chatbox prompt, not a dialogue entry: it counts as the talk going on.
-      const chatOpen = player.getDialogueManager().isActive?.() === true || !!api.core.MultiChatboxPrompt?.getPending?.(player);
-      if (player.isRegistered?.() === false || !chatOpen) {
+      // Another chat in its place is not the talk: it stays, and the overlay goes.
+      if (player.isRegistered?.() === false || !ownsChat(player, talk.owner)) {
         closeMind(player);
+        dropTalk(player, talk.owner);
         return;
       }
       // Moved away with the chat still up: a teleport closes it, a plain move does not.
@@ -589,7 +589,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     sendVarbit(player, VARBIT_MIND_ALIGN, MIND_START);
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, MIND_OVERLAY_GROUP, 1);
     mindCamera(player, MIND_VIEW.RIGHT, 10);
-    const talk = { next: 0, here: onTheWay(player) };
+    const talk = { next: 0, here: onTheWay(player), owner: chatOwner(player) };
     mindTalk.set(player, talk);
     watchMind(player, talk);
     event.box = { statement: true };
@@ -619,7 +619,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
       closeMind(player);
       return;
     }
-    if (!mindTalk.has(player)) {
+    const talk = mindTalk.get(player);
+    if (!talk) {
       // The overlay went with the talk: the questions start again from the message box next time.
       event.end = true;
       return;
@@ -628,6 +629,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       player, npc: event.npc, npcId: event.npcId, variant: MIND_VARIANT,
       select: (steps) => steps.slice(steps.findIndex((step) => step.id === MIND_QUESTIONS[0].id)),
     });
+    talk.owner = chatOwner(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -695,6 +697,31 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (npcId === GUMMY_NPC_ID) return selectBuilder(player, TROUSERS_ITEM_ID, "accessing-the-tower-obtaining-builder-s-trousers");
     if (npcId === GUNS_NPC_ID) return selectGuns(player);
     return null;
+  }
+
+  /**
+   * The talks a scene or the mind puzzle hangs on start with an owner (`scoped`), which tells their chat from any other
+   * that takes its place. False for the rest, which play as every NPC's do.
+   */
+  function ownedTalk(event, variant) {
+    return Boolean(variant) && startTranscript(api, event.player, event.npcId, PAGE, variant, undefined, event.npc, { scoped: true });
+  }
+
+  function talkToEffigy(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (stage !== STAGE.MIND_FIXED && !(stage === STAGE.ENTERED && allMachinesWorking(player))) return false;
+    if (!ownsChat(player, undefined)) return true; // opened on the way to him: it stays, and no scene starts
+    const plays = ownedTalk(event, selectEffigy(player));
+    Scenes.scareTalks(player);
+    return plays;
+  }
+
+  function talkToHomunculus(event) {
+    const stage = stageOf(event.player);
+    if (stage !== STAGE.HELPING && stage !== STAGE.MIND) return false;
+    if (!ownsChat(event.player, undefined)) return true;
+    return ownedTalk(event, selectHomunculus(event.player, event.npc));
   }
 
   /** A builder's own page before and after their piece; their quest talk while it is still to get. */
@@ -1453,10 +1480,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
     setStage: (player, stage) => quest.setStage(player, stage),
     sendVarbit,
     talkGoesWith,
-    startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant),
+    startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant, undefined, null, { scoped: true }),
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  api.onNpcInteraction("Effigy", { "Talk-to": talkToEffigy });
+  api.onNpcInteraction("Homunculus", { "Talk-to": talkToHomunculus });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleTranscriptAction);

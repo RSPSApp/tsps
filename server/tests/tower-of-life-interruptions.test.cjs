@@ -5,53 +5,15 @@
 // the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, actor, tileOf, WAYS_OUT, CLICKS, done, assertFree, YARD, SETTLE } = require("./helpers/tower-of-life-interruptions.cjs");
+const { h, setup, actor, tileOf, WAYS_OUT, CLICKS, done, assertFree, YARD, SETTLE, SCENES, effigy, climb, readTo, past } = require("./helpers/tower-of-life-interruptions.cjs");
 
-const EFFIGY = 6154;
-const SECOND_FLOOR = [2646, 3221, 2];
-const TOP_LADDER = 17974, TOP_LADDER_TILE = [2647, 3221];
-const MACHINES_WORKING = { "quest.tower_of_life.pressure": 2, "quest.tower_of_life.pipe": 2, "quest.tower_of_life.cage": 2 };
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+
+const SCENE_EXIT = "tower-of-life:scene-exit";
+const COPIES = 6400; // the first x of the private copies, past the real map
 
 before(setup);
 after(h.teardown);
-
-function seeActors(f) {
-  const local = f.player.getLocalNpcs();
-  for (const npc of h.core.World.getNpcs()) if (npc?.__questSceneOwner === f.player && !local.includes(npc)) local.push(npc);
-}
-/** Continues, answering menus with `picks`, until `text` is up. */
-async function readTo(f, text, picks = []) {
-  const queue = [...picks];
-  for (let i = 0; i < 400; i++) {
-    seeActors(f);
-    const box = h.shown(f);
-    if (box?.text.startsWith(text)) return;
-    if (box?.who === "menu") await h.choose(f, queue.shift());
-    else if (box) await h.continueLine(f);
-    else h.tick(f);
-  }
-  assert.fail(`"${text}" never came; said ${JSON.stringify(f.said.slice(-4))}`);
-}
-/** Reads up to `text` and continues it; the tick it is continued on is the scene's tick 0. */
-const past = async (f, text) => { await readTo(f, text); await h.continueLine(f); };
-const effigy = (f) => h.talk(f, h.spawn(f, EFFIGY, [YARD[0] + 1, YARD[1], 0]));
-const climb = (f) => h.dispatch(f, { type: "object_option", id: TOP_LADDER, x: TOP_LADDER_TILE[0], y: TOP_LADDER_TILE[1], clickType: 1 });
-
-/**
- * `start` brings a player to tick 0 of the scene, `last` is the tick the stage moves on (never, without it), `ticks` the
- * last one tried. `talksOn`: a line follows the stage.
- */
-const SCENES = {
-  "the hand-off": { stage: 8, next: 10, last: 2, ticks: 3, talksOn: true, options: { attributes: MACHINES_WORKING },
-    start: async (f) => { await effigy(f); await past(f, "Wait! What about-"); } },
-  "the climb to the creation": { stage: 10, ticks: 28, options: { at: SECOND_FLOOR }, start: climb },
-  "the summoning": { stage: 10, ticks: 12, options: { at: SECOND_FLOOR }, start: async (f) => { await climb(f); await past(f, "It begins!"); } },
-  "the first cry": { stage: 10, ticks: 6, options: { at: SECOND_FLOOR }, start: async (f) => { await climb(f); await past(f, "Beautiful."); } },
-  "the flight": { stage: 10, next: 11, last: 5, ticks: 6, talksOn: true, options: { at: SECOND_FLOOR }, start: async (f) => { await climb(f); await past(f, "Flee for your lives!"); } },
-  "the scare's first line": { stage: 16, ticks: 1, start: async (f) => { await effigy(f); await readTo(f, "Effigy, I need a word"); } },
-  "the scare's \"Boo.\"": { stage: 16, ticks: 1, start: async (f) => { await effigy(f); await readTo(f, "Boo."); } },
-  "the scare's end": { stage: 16, next: 17, last: 3, ticks: 4, start: async (f) => { await effigy(f); await past(f, "Me look dungeon"); } },
-};
 
 for (const [name, scene] of Object.entries(SCENES)) {
   for (const [way, leave] of Object.entries(WAYS_OUT)) {
@@ -110,4 +72,57 @@ test("a scene a player was taken out of plays again from its start", async (t) =
   await past(f, "Me look dungeon");
   h.ticks(f, 3);
   assert.equal(h.stage(f), 17);
+});
+
+// The recordings' own steps for the player: f82409b7 ticks 2159-2360, 0aa6caa3 ticks 7261-7443 (the way up and out) and,
+// standing still, f82409b7 ticks 2080-2107 and 2670-2712, 0aa6caa3 ticks 7185-7219 and 7717-7770.
+test("the player is moved up into the creation and out of it, and nowhere else in any scene", async (t) => {
+  const PATHS = {
+    "the hand-off": [YARD],
+    "the flight": [[2646, 3221, 2], [2648, 3221, 3], [2648, 3221, 2]],
+    "the scare's end": [YARD],
+  };
+  for (const [name, path] of Object.entries(PATHS)) {
+    const scene = SCENES[name], f = actor(t, scene.stage, scene.options), seen = [];
+    const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+    const process = AreaManager.process;
+    t.mock.method(AreaManager, "process", (mobile) => {
+      if (mobile === f.player) {
+        const area = f.player.getPrivateArea(), at = f.player.getLocation();
+        const tile = area?.toSource && at.getX() >= COPIES ? area.toSource(at) : at;
+        const here = [tile.getX(), tile.getY(), tile.getZ()];
+        if (String(seen.at(-1)) !== String(here)) seen.push(here);
+      }
+      return process.call(AreaManager, mobile);
+    });
+    await scene.start(f);
+    h.ticks(f, SETTLE);
+    AreaManager.process.mock.restore();
+    assert.equal(h.stage(f), scene.next, name);
+    assert.deepEqual(seen, path, name);
+    done(f);
+  }
+});
+
+test("a login takes only a player saved inside the creation's copy to its way out", async (t) => {
+  const f = actor(t, 10, SCENES["the climb to the creation"].options);
+  await climb(f);
+  h.ticks(f, 10);
+  const inCopy = tileOf(f);
+  assert.ok(inCopy[0] >= COPIES);
+  const saved = PlayerSave.fromPlayer(f.player);
+  WAYS_OUT.logout(f);
+  const WAY_OUT = [2648, 3221, 2];
+  // Where the save has them: in the copy, or put elsewhere since, right by the scene's own tiles too.
+  for (const [at, ends] of [[inCopy, WAY_OUT], ...[[2648, 3221, 3], [2646, 3221, 2], [2649, 3222, 2], YARD, [3222, 3218, 0]].map((tile) => [tile, tile])]) {
+    const back = actor(t, 10, { at });
+    saved.position = new h.core.Location(...at);
+    saved.applyToPlayer(back.player);
+    back.player.setLocation(new h.core.Location(...at));
+    h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+    h.ticks(back, 3);
+    assert.deepEqual(tileOf(back), ends, String(at));
+    assert.equal(back.player.getAttribute(SCENE_EXIT) ?? null, null, String(at));
+    done(back);
+  }
 });

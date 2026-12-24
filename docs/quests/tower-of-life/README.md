@@ -153,7 +153,14 @@ fade out and a black screen, and the scare ended (tabs and camera back, tol_prog
 (issue #6485). What a line shows with (camera, sounds, tol_homonc_pres) plays as that line is shown. While a scene
 plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death,
 from the tick after the blow, or any move out of the scene (a teleport, once it lands) lets the scene go with its timers and
-its line, tol_prog as it was, and the scene plays again (ours: none captured).
+its line, tol_prog as it was, and the scene plays again (ours: none captured). So does the scene's own chat closing under
+it or another taking its place, which stays (a dialogue, a menu, a lone message box or an item box): a player in the
+creation's copy comes out on (2648,3221,2). The mind puzzle's overlay and camera go the same way. A chat opened while the
+player still walks to the top ladder, Effigy or the Homunculus stays too, and no scene starts until the next click.
+
+The server moves the player only up into the creation and out of it: both public recordings have no other step of the
+player's in a scene that is not a click of their own (f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2080-2107, 2159-2360 and
+2670-2712; 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7185-7219, 7261-7443 and 7717-7770).
 
 Every scene fades on the tick its last line is continued: the hand-off (tol_prog 10 and the fade in two ticks on), Flee
 (out of the copy three on, tol_prog 11 two after that; live waits for the client's map there, 2355-2360) and the scare

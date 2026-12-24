@@ -208,12 +208,13 @@ function setup(options = {}) {
     sendInterfaceRawModel(uid, model) { rawModels.push([uid, model, interfaceId]); return sender; },
     sendInterfacePosition(uid, x, y) { positions.push([uid, x, y]); return sender; },
     sendString() { return sender; },
+    getChatboxGroupId: () => -1, getChatboxOwner: () => undefined,
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const statements = [];
   const animations = [];
   const dialogueManager = {
-    isActive: () => false, getCurrent: () => null, reset() {},
+    isActive: () => false, getOwner: () => undefined, getCurrent: () => null, reset() {},
     startDialogues(chain) {
       for (const entry of [...chain.getDialogues().values()].sort((a, b) => a.getIndex() - b.getIndex())) {
         if (typeof entry.getText === 'function') statements.push(String(entry.getText()));
@@ -282,9 +283,14 @@ function setup(options = {}) {
   };
   const login = () => PluginManager.emitPlayerLogin({ player });
   /** The delays of the tasks queued now, in queue order. */
-  const queuedTicks = () => tasks.map((task) => task.ticks);
+  // A scene's look at its own chat, asked anew each tick, stays queued.
+  const steps = () => tasks.filter((task) => !task.key?.watch);
+  const queuedTicks = () => steps().map((task) => task.ticks);
   const flushTasks = () => {
-    while (tasks.length > 0) tasks.shift().callback();
+    for (let next = steps()[0]; next; next = steps()[0]) {
+      tasks.splice(tasks.indexOf(next), 1);
+      next.callback();
+    }
   };
   const closeInterface = () => {
     const closed = interfaceId;

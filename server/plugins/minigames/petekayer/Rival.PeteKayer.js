@@ -16,7 +16,6 @@ const { weapons, prayers, energy } = fights;
 /** An outfit's bonuses, by the cache's params: those of an item, which are the sum of what he wears. */
 const PARAM = { SLASH: 1, MAGIC: 3, RANGED: 4, DEFENCES: [5, 6, 7, 8], STRENGTH: 10, RANGED_STRENGTH: 12, MAGIC_DAMAGE: 65 };
 const STYLES = ["MELEE", "RANGED", "MAGIC"];
-const STEPS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** He runs. */
 const STEPS_A_TICK = 2;
 const HALBERD_REACH = 2;
@@ -166,12 +165,9 @@ function ready(session, rival) {
 /** A blow of one tile's reach lands from the side only, as a player's does; anything longer needs to see the player. */
 function inReach({ player, area }, { reach }, at) {
   const to = player.getLocation();
-  const dx = to.getX() - at.getX();
-  const dy = to.getY() - at.getY();
-  const far = Math.max(Math.abs(dx), Math.abs(dy));
-  if (far === 0 || far > reach) return false;
-  if (reach === 1) return Math.abs(dx) + Math.abs(dy) === 1 && Session.free({ area }, at, dx, dy);
-  return Common.core.RegionManager.canProjectileAttackReturn(at, to, 1, area);
+  if (reach === 1) return Session.inReach({ area }, at, to);
+  const far = distance(at, to);
+  return far > 0 && far <= reach && Common.core.RegionManager.canProjectileAttackReturn(at, to, 1, area);
 }
 
 function strike(session, rival) {
@@ -311,29 +307,15 @@ function move(session, rival) {
     return under ? at.equals(to) : !at.equals(to) && distance(at, to) <= fights.keepsWithin;
   };
   const queue = npc.getMovementQueue().reset();
-  for (const tile of wayTo(session, npc.getLocation().clone(), wanted).slice(0, STEPS_A_TICK)) queue.addSteps(tile);
+  for (const tile of Session.wayTo(session, npc.getLocation().clone(), wanted, inRoom(session)).slice(0, STEPS_A_TICK)) queue.addSteps(tile);
 }
 
-/** The tiles to step on to the nearest one that will do. None when he is on one, or there is no way. */
-function wayTo(session, from, wanted) {
-  const { area } = session;
+/** Whether a tile is on the floor of the room they fight in. */
+function inRoom({ area }) {
   const [west, south, east, north] = fights.arena.room;
   const low = area.at([west, south]);
   const high = area.at([east, north]);
-  const inside = (at) => at.getX() >= low.getX() && at.getX() <= high.getX() && at.getY() >= low.getY() && at.getY() <= high.getY();
-  const key = (at) => `${at.getX()},${at.getY()}`;
-  const seen = new Set([key(from)]);
-  const reached = [{ at: from, way: [] }];
-  for (const { at, way } of reached) {
-    if (wanted(at)) return way;
-    for (const [dx, dy] of STEPS) {
-      const next = at.transform(dx, dy);
-      if (seen.has(key(next)) || !inside(next) || !Session.free(session, at, dx, dy)) continue;
-      seen.add(key(next));
-      reached.push({ at: next, way: [...way, next] });
-    }
-  }
-  return [];
+  return (at) => at.getX() >= low.getX() && at.getX() <= high.getX() && at.getY() >= low.getY() && at.getY() <= high.getY();
 }
 
 /** Wiki: frozen, he may plant a mithril seed to get away from a player who is beside or under him, but not on flowers. */
@@ -347,4 +329,4 @@ function breakOut(session, rival) {
   if (side.length > 0) Freeze.sow(session, rival, oneOf(side));
 }
 
-module.exports = { act, enter, takeStock, _test: { choose, clawed, eat, feared, inReach, maximum, prepare, strike, wayTo, wear } };
+module.exports = { act, enter, takeStock, _test: { choose, clawed, eat, feared, inReach, maximum, prepare, strike, wear } };

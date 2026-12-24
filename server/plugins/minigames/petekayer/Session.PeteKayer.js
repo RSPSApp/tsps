@@ -294,28 +294,33 @@ function free({ area }, at, dx, dy) {
 const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /**
- * The first step of the shortest way to a tile he reaches the player from: the tile he steps on, or null when there is
- * no way. It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands
+ * The tiles of the shortest way from there to the nearest one that is `wanted`: none when it is that one, or there is no
+ * way. It goes round walls, and only over tiles that are `open`: the engine's own routes lead through whoever stands
  * there, and a step that somebody blocks stays ahead of all later ones.
  */
-function stepTowards(session, npc, isTaken) {
-  const to = session.player.getLocation();
-  const start = npc.getLocation().clone();
-  const seen = new Set([start.toString()]);
-  const open = [{ at: start, first: null }];
-  for (const { at, first } of open) {
-    if (first && inReach(session, at, to)) {
-      npc.getMovementQueue().walkStep(...first);
-      return start.transform(...first);
-    }
+function wayTo(session, from, wanted, open) {
+  const seen = new Set([from.toString()]);
+  const reached = [{ at: from, way: [] }];
+  for (const { at, way } of reached) {
+    if (wanted(at)) return way;
     for (const [dx, dy] of STEPS) {
       const next = at.transform(dx, dy);
-      if (seen.has(next.toString()) || !free(session, at, dx, dy) || isTaken(next)) continue;
+      if (seen.has(next.toString()) || !open(next) || !free(session, at, dx, dy)) continue;
       seen.add(next.toString());
-      open.push({ at: next, first: first ?? [dx, dy] });
+      reached.push({ at: next, way: [...way, next] });
     }
   }
-  return null;
+  return [];
+}
+
+/** One step nearer to a tile he reaches the player from, round those `isTaken` names: the tile, or null when there is no way. */
+function stepTowards(session, npc, isTaken) {
+  const to = session.player.getLocation();
+  const from = npc.getLocation().clone();
+  const [next] = wayTo(session, from, (at) => !at.equals(from) && inReach(session, at, to), (tile) => !isTaken(tile));
+  if (!next) return null;
+  npc.getMovementQueue().walkStep(next.getX() - from.getX(), next.getY() - from.getY());
+  return next;
 }
 
 /** One step from `to`, with no wall between. */
@@ -516,4 +521,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, giveStats, swapKit, clearCombat, onTheGround, useSpellbook, PROTECTED_SHARE, protectedFrom, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };
+  giveKit, giveStats, swapKit, clearCombat, onTheGround, useSpellbook, PROTECTED_SHARE, protectedFrom, deal, hit, fell, refill, recover, mend, free, wayTo, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

@@ -395,7 +395,7 @@ function answerEssence(request) {
 
 /** "runecrafting:success": the rest of what an altar gives for guardian essence, once combination runes bound some. */
 function combined({ player, objectId, combination, essenceIds, rolls }) {
-  if (!combination || !essenceIds.includes(Shared.obj(Shared.ITEM.ESSENCE))) return;
+  if (!combination || !essenceIds?.includes(Shared.obj(Shared.ITEM.ESSENCE))) return;
   const altar = byAltar(objectId);
   chargeCell(player, altar);
   findTalisman(player, altar, rolls);

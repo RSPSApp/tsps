@@ -35,8 +35,7 @@ shows. Ticks below are those recordings' own. Every captured line's chathead ani
   existed, shown in the journal ("They also gave me a new name:", 1001646 t3517) and spoken wherever a dialogue says
   "[Fremennik name]". Other plugins ask for it with the custom event `fremennik-trials:name`.
 - Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick; we use the saved name for
-  both. Not shown: the quest rating interface (983), which live opens with the scroll and closes with it (1002313 t7531,
-  t7538), and the last_completed_quest varbits; both are QuestRuntime's, for every quest.
+  both. Not sent: the last_completed_quest varbits, which are QuestRuntime's, for every quest.
 - The scroll's helm sits at 74,128 (1002313 t7531, if_setposition).
 - The reward's level-ups wait until the naming line is continued (1002313: scroll closed t7538, Brundt's line, the Fishing
   level-up at t7546). SkillLevelUp holds an announcement while a plugin answers `skill-level-up:hold`; the Name unit does

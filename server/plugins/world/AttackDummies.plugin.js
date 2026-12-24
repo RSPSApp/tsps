@@ -49,7 +49,11 @@ function hit({ player, object, objectId }) {
     player.sendMessage(data.messages.learned);
     return true;
   }
-  if (dummy.hits) player.setAttribute(CAMP_HITS_ATTRIBUTE, campHits + 1);
+  if (dummy.hits) {
+    // A hit that can't teach now (::lockxp, a world mode, the cap) isn't one of them.
+    if (!player.getSkillManager().canGainExperience(Skill.ATTACK, dummy.experience)) return true;
+    player.setAttribute(CAMP_HITS_ATTRIBUTE, campHits + 1);
+  }
   player.getSkillManager().addExperiences(Skill.ATTACK, dummy.experience);
   return true;
 }

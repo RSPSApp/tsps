@@ -2,13 +2,17 @@ const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
+const ZulrahAccess = require("../bosses/zulrah/Access.Zulrah");
 
 let pluginApi;
 /** The can-bank check's source for a deposit box (the Bank PIN, for one, lets these through). */
 const DEPOSIT_BOX_SOURCE = "deposit-box";
 
 /** Deposit boxes that aren't called one: Zul-Andra's chest and the Trahaearn mine's cart (Wiki, oldid=14703191 and 15330048). */
-const OTHER_BOXES = ["snakeboss_bankchest", "prif_mine_wall_deposit"];
+const ZUL_ANDRA_CHEST = "snakeboss_bankchest";
+const OTHER_BOXES = [ZUL_ANDRA_CHEST, "prif_mine_wall_deposit"];
+/** What Zul-Urgish says to a player at the chest who hasn't offered to be Zulrah's sacrifice. */
+const NOT_ONE_OF_US = "standard-dialogue-using-the-zul-andra-deposit-chest-before-offering-yourself-as-a-sacrifice";
 
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
 const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
@@ -172,8 +176,17 @@ function isOtherBox(objectId) {
   return OTHER_BOXES.some((name) => pluginApi.core.CacheDefinitions.getLocId(name) === objectId);
 }
 
+/** Zul-Andra's chest is for those who "volunteer themselves as sacrifice to Zulrah" (Wiki, Zul-Andra, oldid=15402994). */
+function keptOff(player, objectId) {
+  const { CacheDefinitions, NpcIdentifiers } = pluginApi.core;
+  if (objectId !== CacheDefinitions.getLocId(ZUL_ANDRA_CHEST) || ZulrahAccess.stageOf(player) >= ZulrahAccess.STAGE.ACCEPTED) return false;
+  pluginApi.emitCustomEvent("npc-dialogue:start", { player, npcId: NpcIdentifiers.ZUL_URGISH, variant: NOT_ONE_OF_US, exact: true, handled: false });
+  return true;
+}
+
 function openOtherBox(event) {
-  return isOtherBox(event.objectId) ? openDepositBox(event) : false;
+  if (!isOtherBox(event.objectId)) return false;
+  if (!keptOff(event.player, event.objectId)) openDepositBox(event);
 }
 
 function isDepositBooth(event) {
@@ -236,6 +249,7 @@ module.exports = {
     api.onItemOnObject((event) => {
       if (!isDepositBooth(event)) return;
       event.handled = true;
+      if (keptOff(event.player, event.object?.getId?.())) return;
       if (pluginApi.emitCanBank(event.player, DEPOSIT_BOX_SOURCE) === false) return;
       promptItemOnBooth(event);
     });

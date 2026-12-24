@@ -73,6 +73,9 @@ Zul-Andra's chest (`snakeboss_bankchest`, 2196,3051; Wiki, oldid=14703191) and t
 (`prif_mine_wall_deposit`, 3308,12442; Wiki, oldid=15330048) work as a bank deposit box: Deposit opens it, and an item can be used on
 them (`server/plugins/objects/BankDepositBooth.plugin.js`). I found neither on rsprox.net or rsprox.com (searched for the objects).
 
+Zul-Andra's chest is only for a player who has offered to be Zulrah's sacrifice (Wiki, Zul-Andra, oldid=15402994). Before that, Zul-Urgish
+says "You leave that alone, human. You not one of us." (Wiki, Transcript:Zul-Urgish, oldid=14869029), for Deposit and for an item used on it.
+
 ## The Bank PIN's rules
 
 `plugins/interface/bankpin/`, tests in `server/tests/bank-pin.test.cjs`:

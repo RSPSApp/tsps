@@ -15,6 +15,7 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
 
 const DUMMY = { loc: "biohazarddummy", tile: [2508, 3366], from: [2508, 3365, 0] };
 const OTHER_DUMMY = { loc: "biohazarddummy", tile: [2505, 3370], from: [2505, 3369, 0] };
@@ -26,6 +27,7 @@ const HITS = "attack-dummies:camp-hits";
 const HIT = "You hit the dummy.";
 const LEARNED = "There is nothing more you can learn from hitting a dummy.";
 const DEPOSIT_BOX = 192;
+const ZulrahAccess = require("../plugins/bosses/zulrah/Access.Zulrah");
 
 let core;
 let next = 1;
@@ -53,13 +55,14 @@ function actor(t, start, save = null) {
   player.setLocation(new core.Location(...start));
   player.needsPlacement = false;
   assert.equal(core.World.getPlayers().add(player), true, "the test player joins the world list");
-  const sent = { messages: [], interfaces: [], menus: [] };
+  const sent = { messages: [], interfaces: [], menus: [], boxes: [] };
   const send = player.sendMessage.bind(player);
   player.sendMessage = (text, ...rest) => { sent.messages.push(text); return send(text, ...rest); };
   const sender = player.getPacketSender();
   for (const [method, list, pick] of [
     ["sendTypedMessage", sent.messages, (_type, text) => text],
     ["sendSubInterface", sent.interfaces, (_uid, id) => id],
+    ["sendString", sent.boxes, (text) => text],
     // chatbox_multi_init: the menu's title and its options.
     ["sendClientScript", sent.menus, (id, title, options) => (id === 58 ? [title, options] : null)],
   ]) {
@@ -136,9 +139,46 @@ test("the camp's dummies teach at any Attack level, and a ranged weapon uses up 
   assert.deepEqual([experience(f), f.player.getAttribute(HITS)], [273792, 1]);
 });
 
+test("with the experience locked, the camp's dummies use up no hit that teaches", async (t) => {
+  const f = actor(t, DUMMY.from);
+  const lock = () => { CommandPacketListener.execute(f.player, "lockxp"); told(f); };
+  lock();
+  for (let i = 0; i < 7; i++) await click(f, DUMMY);
+  assert.deepEqual([experience(f), f.player.getAttribute(HITS) ?? 0], [0, 0]);
+  assert.deepEqual(told(f), Array(7).fill(HIT));
+  lock();
+  for (let i = 0; i < 7; i++) await click(f, DUMMY);
+  assert.deepEqual([experience(f), f.player.getAttribute(HITS)], [300, 6]);
+  // Locked again with the six used up: still the last line.
+  lock();
+  await click(f, DUMMY);
+  assert.deepEqual(told(f), [HIT, LEARNED]);
+});
+
+test("Zul-Andra's chest is kept from a player who hasn't offered to be the sacrifice (Wiki), both ways of using it", async (t) => {
+  const { COAL } = core.ItemIdentifiers;
+  for (const stage of [0, 1, 2, 3]) {
+    const f = actor(t, CHEST.from);
+    f.player.setAttribute(ZulrahAccess.ACCESS_ATTRIBUTE, stage);
+    f.player.getInventory().adds(COAL, 1);
+    const { id, x, y } = press(CHEST);
+    for (const packet of [press(CHEST), { type: "item_on_object", itemId: COAL, slot: 0, widgetId: 149 << 16, objectId: id, x, y }]) {
+      f.sent.boxes.length = 0;
+      await f.connection.dispatch([packet, packet]);
+      ticks(3);
+      const refused = f.sent.boxes.includes("You leave that alone, human. You not one of us.");
+      assert.equal(refused, stage < 2, `${packet.type} at stage ${stage}`);
+      if (packet.type === "object_option") assert.equal(f.player.getInterfaceId() === DEPOSIT_BOX, stage >= 2, `the box at stage ${stage}`);
+      f.player.getPacketSender().sendInterfaceRemoval();
+    }
+    assert.equal(f.player.getInventory().getAmount(COAL), stage < 2 ? 1 : 0, `the coal at stage ${stage}`);
+  }
+});
+
 for (const [name, place] of [["Zul-Andra's chest", CHEST], ["the Trahaearn mine's mine cart", CART]]) {
   test(`${name} is a deposit box: Deposit opens it, and an item used on it goes to the bank`, async (t) => {
     const f = actor(t, place.from);
+    if (place === CHEST) f.player.setAttribute(ZulrahAccess.ACCESS_ATTRIBUTE, ZulrahAccess.STAGE.ACCEPTED);
     const { LOGS, COAL } = core.ItemIdentifiers;
     f.player.getInventory().adds(LOGS, 1).adds(COAL, 1);
     await click(f, place, { presses: 2 });

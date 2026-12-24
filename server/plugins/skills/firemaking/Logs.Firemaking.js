@@ -389,7 +389,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   const requiredLevel = lightingLevel(log, bow);
   if (getFiremakingLevel(player) < requiredLevel) {
     player.sendMessage(
-      `You need a Firemaking level of at least ${requiredLevel} to light those logs.`
+      levelMessage(log, requiredLevel)
     );
     return false;
   }
@@ -467,6 +467,11 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   return true;
 }
 
+/** rsprox d197c6b7 t2109: oak logs on a tinderbox at too low a level. */
+function levelMessage(log, level) {
+  return `You need a Firemaking level of ${level} to burn ${pluginApi.core.ItemDefinition.forId(log.itemId).getName()}.`;
+}
+
 /** Ticks to the next log on a tended campfire; content may add faster ("skills:action-interval", a league relic's 2-tick pace). */
 function tendInterval(player) {
   return actionInterval(pluginApi, player, Skill.FIREMAKING, "tend", TEND_INTERVAL_TICKS);
@@ -483,7 +488,7 @@ function startTendFire(player, log, object, activeSessions, amount = Infinity) {
 
   if (getFiremakingLevel(player) < log.requiredLevel) {
     player.sendMessage(
-      `You need a Firemaking level of at least ${log.requiredLevel} to light those logs.`
+      levelMessage(log, log.requiredLevel)
     );
     return false;
   }

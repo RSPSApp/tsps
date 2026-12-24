@@ -43,6 +43,7 @@ function register(api){
   }),
   nativeResult:(request,player)=>request.questKey==='recipe_for_disaster'?rfd(request,player):null,
   projectState:projectState,
+  worldTile:player=>api.core.BoatManager.rootLocation(player),
   varbitDefinition:id=>api.core.CacheDefinitions.getVarbit(id),
   wrapChat:text=>api.core.ChatTextLayout.wrap(text),
   send:(player,data)=>player.getSession().sendClientPacket(api.core.encodePluginMessage('quest-helper',data))});

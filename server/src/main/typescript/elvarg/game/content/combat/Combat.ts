@@ -12,7 +12,6 @@ import { CoordinateState } from "../../entity/impl/npc/NPCMovementCoordinator";
 import { SecondsTimer } from "../../model/SecondsTimer";
 import { PoisonClock } from "./PoisonClock";
 import { NpcCombatSounds } from "../../definition/NpcCombatSounds";
-import { StatementDialogue } from "../../model/dialogues/entries/impl/StatementDialogue";
 import { TickStopwatch } from "../../../util/TickStopwatch";
 import { ServerPerf } from "../../../util/ServerPerf";
 import { World } from "../../World";
@@ -1733,19 +1732,20 @@ export class Combat {
                 player?.sendMessage("You're currently stunned and cannot attack.");
                 break;
             case CanAttackResponse.DUEL_NOT_STARTED_YET:
-                player?.sendMessage("The duel has not started yet!");
+                player?.sendMessage("The fight has not yet begun.");
                 break;
             case CanAttackResponse.DUEL_WRONG_OPPONENT:
                 player?.sendMessage("This is not your opponent!");
                 break;
             case CanAttackResponse.DUEL_MELEE_DISABLED:
-                if (player) StatementDialogue.send(player, "Melee has been disabled in this duel!");
+                // The magic line is captured (rsprox 1591-1604); the other two are worded after it.
+                player?.sendMessage("Melee has been turned off for this duel.");
                 break;
             case CanAttackResponse.DUEL_RANGED_DISABLED:
-                if (player) StatementDialogue.send(player, "Ranged has been disabled in this duel!");
+                player?.sendMessage("Ranged has been turned off for this duel.");
                 break;
             case CanAttackResponse.DUEL_MAGIC_DISABLED:
-                if (player) StatementDialogue.send(player, "Magic has been disabled in this duel!");
+                player?.sendMessage("Magic has been turned off for this duel.");
                 break;
             case CanAttackResponse.TARGET_IS_IMMUNE:
                 player?.sendMessage("This npc is currently immune to attacks.");

@@ -15,7 +15,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const DuelArena = require('../plugins/minigames/DuelArena.plugin');
 const Scoreboard = require('../plugins/minigames/duelarena/Scoreboard.DuelArena');
 
-const hooks = { objects: {}, custom: {}, persisted: new Map(), options: [], deaths: [], logouts: [], clicks: [] };
+const hooks = { objects: {}, custom: {}, persisted: new Map(), logouts: [], clicks: [] };
 let INTERFACE, BOARD, TEXT;
 let index = 1;
 
@@ -31,8 +31,6 @@ before(() => {
     onObjectInteraction: (name, actions) => { (hooks.objects[name] ??= []).push(actions); },
     onCustomEvent: (name, handler) => { (hooks.custom[name] ??= []).push(handler); },
     emitCustomEvent: (name, payload) => { for (const handler of hooks.custom[name] ?? []) handler(payload); },
-    onPlayerOption: (handler) => hooks.options.push(handler),
-    onPlayerDeath: (handler) => hooks.deaths.push(handler),
     onPlayerLogout: (handler) => hooks.logouts.push(handler),
   }, { get: (target, key) => target[key] ?? noop }); // DuelArena's other hooks are not under test
   DuelArena.register(api);
@@ -94,7 +92,6 @@ test('a duel fought to a finish counts a win and a loss, each for its own player
   const a = realPlayer(t);
   const b = realPlayer(t);
   duel(a, b, 'fight', b);
-  assert.ok(a.sent.messages.includes('You won the duel!'));
   duel(a, b, 'fight', a);
   duel(a, b, 'fight', b);
   view(a);
@@ -103,19 +100,16 @@ test('a duel fought to a finish counts a win and a loss, each for its own player
   assert.equal(board(b), 'Legacy Duels<br><br>Wins: 1<br>Losses: 2');
 });
 
-test("through the plugin's own hooks: a forfeit, a death and a logout each lose the duel", (t) => {
+// A forfeit and a death, on the arena copy: tests/legacy-duel.test.cjs.
+test("through the plugin's own hook: a logout loses the duel", (t) => {
   const a = realPlayer(t);
   const b = realPlayer(t);
-  begin(a, b, 'fight'); // the 3-2-1 countdown counts as the fight: forfeiting then loses too
-  for (const handler of hooks.options) handler({ player: b, target: a, option: 6, handled: false }); // Forfeit
-  begin(a, b, 'fight');
-  for (const handler of hooks.deaths) handler({ player: a, killer: b, handled: false });
   begin(a, b, 'fight');
   for (const handler of hooks.logouts) handler({ player: b });
   view(a);
   view(b);
-  assert.equal(board(a), 'Legacy Duels<br><br>Wins: 2<br>Losses: 1');
-  assert.equal(board(b), 'Legacy Duels<br><br>Wins: 1<br>Losses: 2');
+  assert.equal(board(a), 'Legacy Duels<br><br>Wins: 1<br>Losses: 0');
+  assert.equal(board(b), 'Legacy Duels<br><br>Wins: 0<br>Losses: 1');
 });
 
 test('declined before the fight, or ended with nobody beaten, counts for neither', (t) => {

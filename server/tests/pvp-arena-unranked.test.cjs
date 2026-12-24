@@ -274,7 +274,8 @@ test('a normal world asks which duel; Legacy goes to the Legacy Duel', (t) => {
   const choice = hooks.prompts.at(-1);
   assert.deepEqual([choice.pairs[0], choice.pairs[2]], ['Unranked Duel', 'Legacy Duel']);
   choice.pairs[3]();
-  assert.match(a.sent.messages.at(-1), /duel challenge to Bravo/);
+  assert.deepEqual(a.sent.typed.at(-1), [102, 'Challenging Bravo...']);
+  assert.deepEqual(b.sent.requests.at(-1), [103, 'Alpha is inviting you to a duel.', 'Alpha']);
   UnrankedDuel.challenge(b, a);
   assert.ok(DuelArena._test.sessions.has(a), 'challenging back accepts the Legacy Duel');
   DuelArena._test.end(DuelArena._test.sessions.get(a));

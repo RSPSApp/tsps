@@ -18,7 +18,9 @@
  *   line; the trapdoor after the fight takes the winner out;
  * - out: the Emir's Arena by that side's steps, the HUD closed, the varbits back to 0.
  * Not captured: logging out mid-fight (a forfeit, as Legacy Duels count it) and the time
- * running out (both leave, nobody wins); the west side's death tile mirrors the east's.
+ * running out (both leave, nobody wins).
+ * A Legacy Duel is fought on the same arena by the players as they are: its mode has `own`, and
+ * LegacyFight.DuelArena.js says what differs.
  */
 const Common = require("./Common.DuelArena");
 const Stash = require("./Stash.DuelArena");
@@ -102,6 +104,9 @@ function areaClass() {
 /**
  * What kind of fight it is: its label ("Unranked Duel participation"), the counters it keeps, and
  * what else it does at the result (ranked: the rank and points), a draw, and each player's leaving.
+ * A mode with `own` is fought with the players' own levels and items: nothing is lent or put aside,
+ * and it answers for itself in `arrive`, `begun`, `record`, `after`, `died`, `spawn`, `exit` and `mayForfeit`.
+ * With `still` nobody can move in it.
  */
 const UNRANKED = {
   label: "Unranked",
@@ -120,10 +125,12 @@ class Fight {
     this.begun = false;
     this.over = false;
     this.winner = null;
+    /** Who gave up, if anybody did. */
+    this.quitter = null;
     this.timeLeft = Common.data.fight.timeLimit;
     this.toldNotBegun = new Map();
     /** Each player's Emir's Arena tile, by their side's steps: where they leave (and any save puts them). */
-    this.exits = new Map(players.map((player) => [player, pick(this.side(player).exits)]));
+    this.exits = new Map(players.map((player) => [player, mode.own ? here(player) : pick(this.side(player).exits)]));
   }
 
   opponentOf(player) {
@@ -142,6 +149,26 @@ class Fight {
 
   arrive(player) {
     fightOf.set(player, this);
+    if (this.mode.own) {
+      clearCombat(player);
+      player.getMovementQueue().reset();
+      this.mode.arrive(this, player);
+    } else this.lend(player);
+    Common.varbit(player, "pvp_area_client", 1);
+    Common.varbit(player, "pvpa_battlearea_longbattle", 1);
+    Common.varbit(player, "pvpa_battlearea_status", 1);
+    Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
+    const sender = player.getPacketSender();
+    sender.sendInterfaceRemoval();
+    this.area.enter(player);
+    player.moveTo(this.area.at(this.mode.own ? this.mode.spawn(this, player) : this.side(player).spawn));
+    sender.sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"), Common.interfaceId(HUD), 1);
+    sender.sendPlayerOption(FIGHT_OPTION, "Fight", true);
+    sender.sendPlayerOption(Loadouts.LOADOUTS_OPTION, "", false);
+  }
+
+  /** Their own character is put aside, and the build's levels and load-out are theirs for the fight. */
+  lend(player) {
     // The player's own poison or venom is put aside with their character, not cured by the fight's clean start.
     const affliction = Stash.afflictionOf(player);
     clearCombat(player);
@@ -151,17 +178,6 @@ class Fight {
     const count = Common.add(player, this.mode.participation, 1);
     player.sendMessage(Common.message("participation", { label: this.mode.label, count }));
     Loadouts.equip(player, this.build);
-    Common.varbit(player, "pvp_area_client", 1);
-    Common.varbit(player, "pvpa_battlearea_longbattle", 1);
-    Common.varbit(player, "pvpa_battlearea_status", 1);
-    Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
-    const sender = player.getPacketSender();
-    sender.sendInterfaceRemoval();
-    this.area.enter(player);
-    player.moveTo(this.area.at(this.side(player).spawn));
-    sender.sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"), Common.interfaceId(HUD), 1);
-    sender.sendPlayerOption(FIGHT_OPTION, "Fight", true);
-    sender.sendPlayerOption(Loadouts.LOADOUTS_OPTION, "", false);
   }
 
   tick() {
@@ -175,6 +191,7 @@ class Fight {
       for (const player of this.inArena()) player.forceChat(count > 0 ? String(count) : "FIGHT!");
       if (count <= 0) {
         this.begun = true;
+        this.mode.begun?.(this);
         for (const player of this.inArena()) {
           player.sendMessage(Common.message("begun"));
           this.sendTime(player);
@@ -182,7 +199,10 @@ class Fight {
       }
       return true;
     }
-    if (this.over) return true;
+    if (this.over) {
+      this.mode.after?.(this);
+      return true;
+    }
     this.timeLeft = Math.max(0, this.timeLeft - 1);
     if (this.timeLeft % timerEvery === 0) for (const player of this.inArena()) this.sendTime(player);
     if (this.timeLeft === 0) this.timeUp();
@@ -219,8 +239,13 @@ class Fight {
     if (this.over) return;
     this.over = true;
     this.winner = winner;
-    for (const player of this.inArena()) player.sendMessage(Common.message("won", { name: winner.getDisplayName() }));
     const loser = this.opponentOf(winner);
+    if (this.mode.own) {
+      clearCombat(winner);
+      if (loser) clearCombat(loser);
+      return this.mode.record(this, winner, loser, byDeath);
+    }
+    for (const player of this.inArena()) player.sendMessage(Common.message("won", { name: winner.getDisplayName() }));
     this.mode.won?.(this, winner, loser);
     const wins = Common.add(winner, this.mode.wins, 1);
     const count = Common.number(winner, this.mode.participation);
@@ -259,10 +284,11 @@ class Fight {
 
   died(player) {
     if (fightOf.get(player) !== this) return;
-    Stash.clear(player);
+    if (this.mode.own) this.mode.died(this, player);
+    else Stash.clear(player);
     Common.varbit(player, "pvpa_battlearea_status", 2);
     player.getPacketSender().sendPlayerOption(FIGHT_OPTION, "", false);
-    player.moveTo(this.area.at(this.side(player).dead));
+    player.moveTo(this.area.at(pick(this.side(player).dead)));
   }
 
   /** The trapdoor: out after the fight; during it, the forfeit questions. */
@@ -270,6 +296,10 @@ class Fight {
     if (this.over) {
       if (this.winner === player) this.exit(player);
       else player.sendMessage(Common.message("cantReach"));
+      return;
+    }
+    if (this.mode.mayForfeit?.(this) === false) {
+      player.sendMessage(Common.message("noForfeit"));
       return;
     }
     Common.api.sendMultiChatboxPrompt(player, "Select an option",
@@ -291,14 +321,17 @@ class Fight {
   forfeit(player) {
     if (fightOf.get(player) !== this) return;
     const winner = this.opponentOf(player);
-    if (!this.over && winner && fightOf.get(winner) === this) this.decide(winner, false);
+    if (!this.over && winner && fightOf.get(winner) === this) {
+      this.quitter = player;
+      this.decide(winner, false);
+    }
     this.exit(player);
   }
 
   /** Back to the Emir's Arena by their side's steps. */
   exit(player) {
     if (fightOf.get(player) !== this) return;
-    player.moveTo(Common.location(this.exits.get(player)));
+    player.moveTo(Common.location(this.mode.exit?.(this, player) ?? this.exits.get(player)));
     if (player.getArea() === this.area) this.area.leave(player, false);
   }
 
@@ -318,10 +351,12 @@ class Fight {
     for (const name of ["pvp_area_client", "pvpa_battlearea_status", "pvpa_battlearea_longbattle"]) Common.varbit(player, name, 0);
     sender.sendPlayerOption(FIGHT_OPTION, "", false);
     sender.closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
-    Common.core.PrayerHandler.deactivatePrayers(player);
-    // The entire fight load-out is temporary. Restore the original inventory afterwards.
-    Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: () => true });
-    Stash.restore(player);
+    if (!this.mode.own) {
+      Common.core.PrayerHandler.deactivatePrayers(player);
+      // The entire fight load-out is temporary. Restore the original inventory afterwards.
+      Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: () => true });
+      Stash.restore(player);
+    }
     if (logout) player.setLocation(Common.location(this.exits.get(player)));
     else Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
     this.mode.left?.(this, player, logout);
@@ -335,28 +370,48 @@ class Fight {
   }
 }
 
-/** What a fight leaves on a player: queued hits, poison, venom and freeze (as Last Man Standing clears them). */
+/** Where a player stands, as a tile. */
+function here(player) {
+  return [player.getLocation().getX(), player.getLocation().getY()];
+}
+
 function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/** What a fight leaves on a player: queued hits, a bleed, a burn, poison, venom and freeze. */
 function clearCombat(player) {
   const { TimerKey } = Common.core;
   const combat = player.getCombat();
   combat.reset();
   combat.setUnderAttack(null); // The fight is over: they can enter the next one at once.
   combat.getHitQueue().clear();
+  Common.api.emitCustomEvent("combat:clear-bleed", { target: player });
+  Common.api.emitCustomEvent("combat:clear-burn", { target: player });
   player.setPoisonDamage(0);
   player.setVenomed(false);
   player.getTimers().cancel(TimerKey.FREEZE);
   player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
 }
 
-/** A fight for two players, or null when either still has a character put aside. */
-function start(players, build, mode = UNRANKED) {
+/**
+ * A fight for two players that `begin` starts, or null when either still has a character put aside or the server has
+ * no room for another arena copy.
+ */
+function create(players, build, mode = UNRANKED) {
   if (players.some((player) => Stash.stashed(player) || fightOf.has(player))) return null;
-  const fight = new Fight(players, build, mode);
-  fight.begin();
+  try {
+    return new Fight(players, build, mode);
+  } catch (error) {
+    console.error("[DuelArena] no arena copy for a duel:", error);
+    return null;
+  }
+}
+
+/** `create`, begun at once. */
+function start(players, build, mode) {
+  const fight = create(players, build, mode);
+  fight?.begin();
   return fight;
 }
 
@@ -387,13 +442,28 @@ function noBones(event) {
   if (fightOf.has(event.player) || dying.has(event.player)) event.allow = false;
 }
 
+/** Whether a player is in a fight with a lent build. */
+function lent(player) {
+  return fightOf.has(player) && !fightOf.get(player).mode.own;
+}
+
 function noExperience(event) {
-  if (fightOf.has(event.player)) event.allow = false;
+  if (lent(event.player)) event.allow = false;
 }
 
 /** The build's prayers, whatever the account unlocked (as Last Man Standing's builds). */
 function bypassPrayerUnlocks(event) {
-  if (fightOf.has(event.player)) event.bypass = true;
+  if (lent(event.player)) event.bypass = true;
+}
+
+/** A save made in a fight of their own puts them where they'll come back to, and on their feet if they are falling. */
+function savedOutside({ player, save }) {
+  const fight = fightOf.get(player);
+  if (!fight?.mode.own) return;
+  save.setPosition(Common.location(fight.exits.get(player)));
+  const { level } = save.getSkills();
+  const hitpoints = Common.core.Skill.HITPOINTS;
+  if (level[hitpoints.getIndex()] <= 0) level[hitpoints.getIndex()] = player.getSkillManager().getRestingLevel(hitpoints);
 }
 
 function excludePvpStats(event) {
@@ -402,7 +472,7 @@ function excludePvpStats(event) {
 
 /** The fight's rune pouch (pvpa_rune_replacement): the load-out's spells, without runes (inferred). */
 function pouchCovers(player, missingItems) {
-  if (!fightOf.has(player) || !player.getInventory().contains(Common.objId(RUNE_POUCH))) return false;
+  if (!lent(player) || !player.getInventory().contains(Common.objId(RUNE_POUCH))) return false;
   return missingItems.every((item) => / rune$/.test(Common.core.CacheDefinitions.getItem(item.getId())?.name ?? ""));
 }
 
@@ -413,6 +483,16 @@ function useTrapdoor({ player }) {
   if (!fight) return false;
   fight.trapdoor(player);
   return true;
+}
+
+/**
+ * Where nobody can move the trapdoor answers from where they stand: a quit in rsprox 1604 t357, "Forfeiting is not
+ * permitted in this battle." in 1591 t522, and the winner's way out in 1592 t575.
+ */
+function routeTrapdoor(event) {
+  const fight = fightOf.get(event.player);
+  if (!fight?.mode.still || event.objectId !== Common.locId("pvpa_battlearea_trapdoor")) return;
+  if (!fight.over || fight.winner === event.player) event.destination = event.sourceLocation;
 }
 
 function usePortal({ player }) {
@@ -437,6 +517,7 @@ function attachBattle(api, { leftFight }) {
   api.registerSpellRuneSource({ check: pouchCovers, consume: pouchSpends });
   // By gameval id, not name: they're named "Gateway" and "Portal", as many other locs are.
   api.onObjectFirstClick([Common.locId("pvpa_battlearea_trapdoor")], useTrapdoor);
+  api.onObjectRoute(routeTrapdoor);
   api.onObjectFirstClick([Common.locId("pvpa_battlearea_spectatorportal")], usePortal);
   api.onObjectSecondClick([Common.locId("pvpa_battlearea_spectatorportal")], usePortal);
   api.onPlayerBeforeDeath(dyingStarts);
@@ -446,7 +527,8 @@ function attachBattle(api, { leftFight }) {
   api.onCanGainExperience(noExperience);
   api.onCustomEvent("prayer:unlocks-bypass", bypassPrayerUnlocks);
   api.onCustomEvent("pvp:count-stats", excludePvpStats);
+  api.onCustomEvent("persistence:snapshot", savedOutside);
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { attachBattle, start, fightFor, Fight, _test: { fights, fightOf } };
+module.exports = { attachBattle, create, start, fightFor, Fight, _test: { fights, fightOf } };

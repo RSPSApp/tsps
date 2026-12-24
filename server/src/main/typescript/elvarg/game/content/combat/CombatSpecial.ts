@@ -337,6 +337,7 @@ export class CombatSpecial {
         }
 
         if (player.getDueling().inDuel() && player.getDueling().getRules()[DuelRule.NO_SPECIAL_ATTACKS.getButtonId()]) {
+            player.sendMessage("Use of special attacks has been turned off for this duel.");
             CombatSpecial.updateBar(player);
             return;
         }

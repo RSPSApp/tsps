@@ -323,6 +323,11 @@ function convertTradedBonds(event) {
   }
 }
 
+/** The same for a bond won in a duel: a stake is a transfer too. */
+function convertWonBonds({ items }) {
+  for (const item of items) if (item.getId() === TRADEABLE_BOND) item.setId(UNTRADEABLE_BOND);
+}
+
 /** Grand Exchange: an untradeable bond cannot be listed for sale. */
 function vetoUntradeableSale(event) {
   if (!event?.sell || event.itemId !== UNTRADEABLE_BOND) {
@@ -499,6 +504,7 @@ module.exports = {
     api.onShouldKeepItemOnDeath(keepBondOnDeath);
     api.onItemOnPlayer(donateBond);
     api.onTradeCompleted(convertTradedBonds);
+    api.onCustomEvent("duelarena:winnings", convertWonBonds);
     api.onCustomEvent(GE_OFFER_CONFIRMED, vetoUntradeableSale);
     api.onCustomEvent(GE_OFFER_COLLECTED, convertCollectedBond);
   },

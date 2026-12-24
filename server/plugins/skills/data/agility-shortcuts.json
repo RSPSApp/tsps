@@ -4868,6 +4868,27 @@
       "note": "OSRS Wiki: Strong Tree (Karamja) grapple, 53 Agility/21 Strength/42 Ranged, or barehanded at 78 Agility. Object 17074 at 2873,3134 (yarn dump:loc); the two channels' ends are the cache map's walkable shore/island tiles."
     },
     {
+      "name": "Grapple tree (Poison Waste)",
+      "object": 49908,
+      "at": [2333,3077,0],
+      "level": 45,
+      "xp": 0,
+      "busy": true,
+      "script": "poisonWasteTree",
+      "requires": [
+        {
+          "method": "grapple",
+          "skills": {"agility": 45, "strength": 43, "ranged": 47},
+          "equipped": [
+            {"slot": "weapon", "name": "crossbow", "message": "You need a crossbow equipped to do that."},
+            {"slot": "ammunition", "ids": [9419], "message": "You need a mithril grapple-tipped bolt with a rope to do that."}
+          ]
+        }
+      ],
+      "unverified": "the way back south (the recorded swing, mirrored as on the Dorgesh-Kaan pylons), the crossbow's message (the Karamja tree's) and the 43 Strength (the RuneScape 3 wiki's; the quest itself asks for more)",
+      "note": "rsprox captures 243/970523 and 226/01694 for the crossing north and the grapple's message; 45 Agility and 47 Ranged are also the quest's own requirements. No XP in either capture."
+    },
+    {
       "name": "Bridge (Nature Grotto)",
       "object": 3522,
       "level": 1,

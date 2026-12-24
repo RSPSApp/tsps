@@ -16,6 +16,7 @@ const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectAc
 const TREE = [2841, 3434];
 const TREE_ROCK = [2841, 3426];
 const ROCKS = [2869, 3429];
+const WASTE_TREE = [2333, 3077]; // the Poison Waste's grapple tree, 49908
 
 let core, Progress, diary;
 before(async () => {
@@ -34,6 +35,7 @@ before(async () => {
   PM.emitServerStartup({});
   core.RegionManager.loadMapFiles(...[2841, 3425]);
   core.RegionManager.loadMapFiles(...[2866, 3429]);
+  core.RegionManager.loadMapFiles(...WASTE_TREE);
   Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
   diary = require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("kandarin");
 });
@@ -270,4 +272,43 @@ test("a second Crossbow Tree crossing while the rope is out refreshes its 14-tic
   assert.equal(locAt(TREE, 10)?.getId(), 17062, "rope goes 14 ticks after the second crossing's rig");
   assert.equal(locAt(TREE_ROCK, 10)?.getId(), 17064);
   assert.equal(locAt([2841, 3433], 22)?.getId(), 730, "the decoration is restored");
+});
+
+/** A player told where Longramble is, whose way to him is the Poison Waste's grapple tree. */
+function sentToLongramble(t, tile, options) {
+  const a = actor(t, tile, { agility: 45, strength: 43, ranged: 47, ...options });
+  a.p.setAttribute("quest.the_path_of_glouphrie.stage", 24);
+  return a;
+}
+
+test("the Poison Waste's grapple tree, both ways (rsprox 243/970523 ticks 5228-5235)", (t) => {
+  const a = sentToLongramble(t, [2333, 3074]);
+  const cross = (landing) => {
+    a.log.length = 0;
+    click(a, 49908, WASTE_TREE);
+    play(a, () => a.p.getAttribute("agility.obstacle") != null, 10);
+    const startTick = a.tick - 1;
+    play(a, () => a.p.getAttribute("agility.obstacle") == null, 15);
+    assert.deepEqual(a.tile(), landing);
+    return (kind) => of(a, kind).map(([tick, ...rest]) => [tick - startTick, ...rest]);
+  };
+  const north = cross([2334, 3086]);
+  assert.deepEqual(north("anim").filter(([, id]) => id !== 65535), [[1, 10430]]);
+  assert.deepEqual(north("sound"), [[1, 2928, 1, 0], [1, 3503, 1, 6], [6, 2455, 1, 0]]);
+  assert.deepEqual(north("move").map(([tick, x, y, dx, dy, from, to]) => [tick, x, y, dx, dy, from, to]),
+    [[4, 2334, 3076, 0, 5, 15, 29], [5, 2334, 3081, 0, 5, 0, 15]], "five tiles a tick, three ticks after the shot");
+  cross([2334, 3076]);
+});
+
+test("the Poison Waste's grapple tree asks for the crossbow and the grapple", (t) => {
+  const refused = (options) => {
+    const a = sentToLongramble(t, [2334, 3076], options);
+    if (options.grapple === false) a.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(-1, 0));
+    click(a, 49908, WASTE_TREE);
+    play(a, () => of(a, "msg").length > 0, 6);
+    assert.deepEqual(a.tile(), [2334, 3076]);
+    return of(a, "msg").map(([, message]) => message);
+  };
+  assert.deepEqual(refused({ grapple: false }), ["You need a mithril grapple-tipped bolt with a rope to do that."], "rsprox 226/01694 tick 3727");
+  assert.deepEqual(refused({ geared: false }), ["You need a crossbow equipped to do that."]);
 });

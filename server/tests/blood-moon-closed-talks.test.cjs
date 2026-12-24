@@ -279,3 +279,12 @@ test("a player taken out of the gathering before the fight is let go, and Sugadi
   await toGathering(f);
   assert.ok(text(f).startsWith("And so the time has finally arrived."));
 });
+
+test("Safalaan, once fed, stays the one Safalaan in the palace", async (t) => {
+  const f = preparing(t, { introStarted: true, introComplete: true, gatherStarted: true }, [3158, 7841, 1]);
+  const count = () => mine(f).filter((n) => n.getCurrentDefinition(f.player)?.getName?.() === "Safalaan Hallow").length;
+  assert.equal(count(), 1);
+  f.player.setAttribute(`${Q}preparations`, { ...f.player.getAttribute(`${Q}preparations`), stewFed: true });
+  turn(f, 10);
+  assert.equal(count(), 1);
+});

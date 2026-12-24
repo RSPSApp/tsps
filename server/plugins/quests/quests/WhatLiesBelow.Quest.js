@@ -177,6 +177,9 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   ];
   const SUROKS_THEME = 250;
   const SHOUT_TICKS = 25;
+  const DARK_AGAIN_MESSAGE = "The room grows dark again and you sense objects moving...";
+  // 3250b988 ticks 17160-17162. Live waits for the client to rebuild the map: 38f9b57f took 6 ticks (2274-2280).
+  const LIGHT_RETURNS_TICKS = 2;
   const EVIL_KING_LINE = "Uh oh! King Roald looks evil!";
   const PLAYER_CHATBOX = 217; // chat_right
   const VARBIT_MINIMAP_STATE = 6719;
@@ -1297,7 +1300,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   function leaveSealedLibrary(player, fight) {
     const { scene } = fight;
-    holdMessage(player, "The room grows dark again and you sense objects moving...");
+    holdMessage(player, DARK_AGAIN_MESSAGE);
     gfx(fight.zaff, 108, 92);
     animate(fight.zaff, 1819);
     sound(player, 199);
@@ -1306,13 +1309,40 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       gfx(fight.zaff, 110, 124);
       sound(player, 3537);
     });
-    Scenes.later(scene, 2, () => {
-      leaveFight(player, LIBRARY_RETURN);
-      Scenes.later(player, 7, () => {
-        closeChat(player);
-        Scenes.closeFade(player);
-      });
-    });
+    const inTheDark = aboard(player);
+    const leaveDark = () => {
+      if (player.isTeleportingReturn?.()) {
+        Scenes.later(scene, 1, leaveDark);
+        return;
+      }
+      if (!inTheDark()) return; // the respawn or the teleport's landing ends the scene
+      fight.leavingDark = true;
+      leaveFight(player, LIBRARY_RETURN, { release: false });
+      const stillThere = aboard(player);
+      Scenes.later(player, LIGHT_RETURNS_TICKS, () => returnLight(player, stillThere));
+    };
+    Scenes.later(scene, 2, leaveDark);
+  }
+
+  /**
+   * The library lights up again behind the same message, now with its continue; the tabs, minimap, camera and movement
+   * come back on this tick (e091c3bf tick 1830, 38f9b57f tick 2280).
+   */
+  function returnLight(player, stillThere) {
+    if (died(player) || player.isTeleportingReturn?.()) {
+      Scenes.later(player, 1, () => returnLight(player, stillThere)); // the death or teleport holds them until it finishes
+      return;
+    }
+    closeChat(player);
+    Scenes.restoreTabs(player);
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    if (!stillThere()) {
+      Scenes.closeFade(player);
+      return;
+    }
+    Scenes.fade(player, false);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, DARK_AGAIN_MESSAGE)));
   }
 
   /** Ring operated while the King can still fight: Zaff pulls both out (Wiki; not captured). */
@@ -1342,8 +1372,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   /** Ends the fight's scene and puts the player on `tile`; an unfinished fight goes back to the arrest. */
-  function leaveFight(player, tile) {
-    if (fights.has(player)) Scenes.end(player, false);
+  function leaveFight(player, tile, { release = true } = {}) {
+    if (fights.has(player)) Scenes.end(player, false, { release });
     player.moveTo(new Location(tile.x, tile.y, tile.z));
   }
 
@@ -1352,9 +1382,9 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (!fight || (fight.scene && fight.scene !== scene)) return;
     fights.delete(player);
     if (!fight.sealed && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
-    if (logout) return;
+    if (logout || fight.leavingDark) return; // returnLight gives the screen back
     if (fight.tabsHidden) Scenes.restoreTabs(player);
-    if (!fight.sealed) Scenes.closeFade(player);
+    Scenes.closeFade(player);
   }
 
   function handleLogout({ player }) {

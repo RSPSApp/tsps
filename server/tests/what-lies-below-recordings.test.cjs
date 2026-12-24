@@ -389,3 +389,103 @@ test("Surok tries to teleport away 10 ticks after Zaff's threat is continued (32
   assert.match(h.shown(f).text, /^Your teleport spell has been corrupted, Surok!/);
   assert.equal(f.messages.find(({ text }) => text === "Surok looks like he's trying to teleport away.").tick - from, 10);
 });
+
+const DARK_AGAIN = "The room grows dark again and you sense objects moving...";
+const SEALED = 140;
+const LIBRARY_AFTER = [3208, 3496, 0];
+
+/** Plays from the ring to the continue of Zaff's farewell; `f.tick` is then the tick the room goes dark. */
+async function farewell(t) {
+  const f = await facingTheKing(t);
+  await ringForZaff(f);
+  await play(f, [], ({ text }) => text.startsWith("Thank you for your help"));
+  assert.equal(h.stage(f), SEALED);
+  await h.continueLine(f);
+  h.ticks(f, 1);
+  return f;
+}
+
+test("the library lights up behind \"The room grows dark again\", which the player continues (3250b988 ticks 17158-17167)", async (t) => {
+  const f = await farewell(t);
+  const dark = f.tick;
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), LIBRARY_AFTER);
+  assert.ok(!h.shown(f)?.text, "no continue while it is dark");
+  h.ticks(f, 1);
+  assert.equal(f.tick - dark, 4);
+  assert.equal(h.shown(f)?.text, DARK_AGAIN);
+  h.ticks(f, 10);
+  assert.equal(h.shown(f)?.text, DARK_AGAIN, "it stays until it is continued");
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+const CUTSCENE_STATUS = 542, INVENTORY_TAB = 149, FADE = (161 << 16) | 1; // the client's toplevel
+
+/** From here on, the ticks at which the inventory tab is mounted, the camera reset and the fade overlay closed. */
+function watchScreen(f) {
+  const seen = { tab: [], camera: [], fade: [] }, sender = f.player.getPacketSender();
+  for (const [name, key, wanted] of [["sendTabInterface", "tab", (args) => args[1] === INVENTORY_TAB], ["sendCameraReset", "camera", () => true],
+    ["closeSubInterface", "fade", (args) => args[0] === FADE]]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { if (wanted(args)) seen[key].push(f.tick); return original(...args); };
+  }
+  return seen;
+}
+
+test("the tabs, the minimap, the camera and the controls come back as the library lights up, not before (e091c3bf ticks 1828-1830)", async (t) => {
+  const f = await farewell(t);
+  const seen = watchScreen(f);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), LIBRARY_AFTER, "back in the library, still dark");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  assert.deepEqual([varbit(f, CUTSCENE_STATUS), varbit(f, MINIMAP_STATE)], [1, MINIMAP_OFF]);
+  assert.deepEqual([seen.tab, seen.camera], [[], []]);
+  h.ticks(f, 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.isUntargetable(), false);
+  assert.deepEqual([varbit(f, CUTSCENE_STATUS), varbit(f, MINIMAP_STATE)], [0, 0]);
+  assert.deepEqual([seen.tab, seen.camera], [[f.tick], [f.tick]]);
+});
+
+test("a player who dies in the dark after the fight is held by the death to the end, then sees and walks again", async (t) => {
+  for (const ticks of [0, 1, 2, 3]) {
+    const f = await farewell(t);
+    const seen = watchScreen(f);
+    h.ticks(f, ticks);
+    dieAndRespawn(f);
+    const at = tile(f);
+    h.ticks(f, 6);
+    assert.deepEqual(tile(f), at, `${ticks} ticks into the dark: nothing moves them after the respawn`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual([varbit(f, CUTSCENE_STATUS), varbit(f, MINIMAP_STATE)], [0, 0]);
+    assert.ok(seen.tab.length && seen.camera.length && seen.fade.length, "the tabs, the camera and the light are back");
+    assert.equal(h.shown(f), null);
+    assert.equal(h.stage(f), SEALED);
+  }
+});
+
+test("a teleport that starts on any tick of the dark after the fight runs its course, then the player sees and walks again", async (t) => {
+  for (const ticks of [0, 1, 2, 3]) {
+    const f = await farewell(t);
+    const seen = watchScreen(f);
+    h.ticks(f, ticks);
+    teleportAway(f, `${ticks} ticks into the dark`);
+    assert.deepEqual([varbit(f, CUTSCENE_STATUS), varbit(f, MINIMAP_STATE)], [0, 0]);
+    assert.ok(seen.tab.length && seen.camera.length && seen.fade.length, "the tabs, the camera and the light are back");
+    assert.equal(h.stage(f), SEALED);
+  }
+});
+
+test("a player moved out of the library while it is dark gets the light back without the message", async (t) => {
+  const f = await farewell(t);
+  h.ticks(f, 3);
+  moveTo(f, ELSEWHERE);
+  const seen = watchScreen(f);
+  h.ticks(f, 6);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(tile(f), ELSEWHERE);
+  assert.ok(seen.tab.length && seen.fade.length);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});

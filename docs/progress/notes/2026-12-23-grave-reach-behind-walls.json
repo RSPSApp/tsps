@@ -1,7 +1,0 @@
-{
-  "item": "Economy, trading & banking/Death storage & reclaim",
-  "note": "2026-12-23, branch fix/stash-charges-barman-kraken: a grave can be checked and looted from behind a wall: the player walks towards it until it is in sight, within its seven tiles. The walk used to end at the edge of the seven tiles, seen or not, and answered \"I can't reach that!\". Verified by server/tests/npc-long-reach.test.cjs. No recording shows a grave behind a wall. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/model/movement/MovementQueue.ts"
-  ]
-}

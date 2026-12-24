@@ -6,6 +6,7 @@
 const Data = require("./seasonal/Data.BirthdayAnniversary");
 const Progress = require("./seasonal/Progress.BirthdayAnniversary");
 const Scene = require("./seasonal/Scene.BirthdayAnniversary");
+const Change = require("./seasonal/Change.SeasonalEvents");
 const Actors = require("./seasonal/Actors.BirthdayAnniversary");
 const Dialogue = require("./seasonal/Dialogue.BirthdayAnniversary");
 const Interactions = require("./seasonal/Interactions.BirthdayAnniversary");
@@ -21,24 +22,25 @@ function closeEvent(api) {
   for (const player of api.core.World.getPlayers()) if (player?.isRegistered() && Scene.inRealm(player.getLocation())) Interactions.leaveRealm(api, { player });
   Actors.close(api);
   const result = Scene.close(api);
-  if (!result.handled) console.error("[BirthdayAnniversaryEvents] 25th Anniversary scene: " + result.error);
   Sync.all(api);
+  return result;
 }
 function calendar(api, event) {
-  if (event.key !== Data.EVENT_KEY) return;
-  if (!event.active) { closeEvent(api); return; }
+  if (event.key === Data.EVENT_KEY) Change.change(api, event, "25th Anniversary scene", () => event.active ? openEvent(api, event) : closeEvent(api));
+}
+function openEvent(api, event) {
   const scene = Scene.open(api);
   const actors = scene.handled ? Actors.open(api) : scene;
   if (!actors.handled) {
-    console.error("[BirthdayAnniversaryEvents] 25th Anniversary event did not open: " + actors.error);
     closeEvent(api);
-    return;
+    return actors;
   }
   Dialogue.activate(event);
   Sync.setActive(true);
   Sync.all(api);
+  return actors;
 }
-function shutdown(api) { calendar(api, { key: Data.EVENT_KEY, active: false }); }
+function shutdown(api) { calendar(api, { key: Data.EVENT_KEY, active: false, shutdown: true }); }
 function login(api, { player }) {
   Rewards.importClaim(api, { player });
   if (!Scene.active()) Rewards.settle(api, { player });

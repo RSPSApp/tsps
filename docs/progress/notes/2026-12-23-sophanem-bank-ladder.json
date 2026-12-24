@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Contact!",
-  "note": "2026-12-23, branch fix/sophanem-bank-ladder: once Contact! is complete the ladder in the Temple of the Lesser Gods leads to the Sophanem bank, at 2799,5160 as rsprox.net recording 331 has it (revision 230, a normal world, ticks 15010 and 15165). It led to the quest's cellar, which has no bank, so the bank could only be reached from the dungeon below. During the quest it still leads to the cellar. Verified by server/tests/sophanem-temple-ladder.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/sophanem-temple-ladder.test.cjs"
-  ]
-}

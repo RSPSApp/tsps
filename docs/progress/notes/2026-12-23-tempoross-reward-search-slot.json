@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Tempoross",
-  "note": "2026-12-23, branch fix/reward-search-free-slots: Net and Big-search at the reward pool need a free inventory slot before a reward is rolled. No recording shows a full inventory at the pool; the rule follows Wintertodt's reward cart (rsprox 3264 t503, t1203), and the message is the game's usual one. Verified by server/tests/reward-room.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/reward-room.test.cjs"
-  ]
-}

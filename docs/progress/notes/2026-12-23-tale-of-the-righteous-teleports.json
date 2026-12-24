@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-23, branch fix/tale-of-the-righteous-rest-rsprox-parity: Archeio and Pagida cast their teleport (animation 3865, spotanim 1296, sounds 199 and 200) as their last line is continued and the player lands on the third tick after it, where before they were moved at once and Pagida's answer was never seen; Pagida's lands at 1588,10199, where before it was 1577,10199. Six public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-teleports.test.cjs. Archeio's landing tile differs in every recording and is unchanged. Task statuses are unchanged.",
-  "implementedIn": ["server/tests/tale-of-the-righteous-teleports.test.cjs"]
-}

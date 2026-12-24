@@ -5,10 +5,13 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { encodeWidgetCloseSub, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 
 const GATE = 40427;
 const GATE_TILE = [1257, 3686, 0];
 const FLOATER = (161 << 16) | 1;
+const CHAT = (162 << 16) | 568;
+const MESSAGE_BOX = 229, PLAYER_LINE = 217, CLOSED = -1;
 const BOX_TEXT = (229 << 16) | 3, BOX_CONTINUE = (229 << 16) | 4;
 const NIGHT = "You head off for the night and come back the next day.";
 const MORNING = "Looks like the beast tried to get in again. Now to see if the flour plan worked...";
@@ -31,7 +34,28 @@ function actor(t, at) {
     if (uid === FLOATER) f.fades.push([f.tick, ...(options?.postScripts?.[0]?.args ?? [])]);
     return mount(uid, group, type, options);
   };
+  // What the client is told to open in the chat, or to close: a box that is sent and taken away again was never seen.
+  f.chat = CLOSED;
+  const packets = [[CLOSED, encodeWidgetCloseSub(CHAT)], ...[MESSAGE_BOX, PLAYER_LINE].map((group) => [group, encodeWidgetOpenSub(CHAT, group, 0)])]
+    .map(([group, packet]) => [group, Buffer.from(packet)]);
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet, ...rest) => {
+    const change = packets.find(([, known]) => known.equals(Buffer.from(packet)));
+    if (change) f.chat = change[0];
+    return send(packet, ...rest);
+  };
   return f;
+}
+/** The interface open in the chat at the end of a tick, as the client was sent it and as the server has it. */
+function open(f) {
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), f.chat, "the server and the client agree on the chat");
+  return f.chat;
+}
+/** Runs `count` ticks; what is open in the chat on each. */
+function watch(f, count) {
+  const seen = [];
+  for (let i = 0; i < count; i++) { h.tick(f); seen.push(open(f)); }
+  return seen;
 }
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
 const minimap = (f, from) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 6719 && c.tick >= from).map((c) => [c.tick - from, c.args[1]]);
@@ -83,6 +107,48 @@ for (const start of [[1256, 3686, 0], [1258, 3686, 0]]) {
     assert.deepEqual([h.shown(f).who, h.shown(f).text], ["PLAYER", MORNING]);
   });
 }
+
+// The seven rsprox.com recordings (d0223739 t8469-8477 is one): the box opens on the tick of the fade (+0), nothing
+// closes it, it opens again with its continue line at +4, and only the player's continue closes it, on the tick their
+// next line opens.
+test("the night's box is open on every tick from the fade to the player's continue", async (t) => {
+  const f = actor(t, [1256, 3686, 0]);
+  await pour(f);
+  assert.equal(open(f), MESSAGE_BOX);
+  await h.continueLine(f);
+  assert.equal(open(f), PLAYER_LINE);
+  await h.continueLine(f);
+  assert.deepEqual(f.fades.map(([tick]) => f.tick - tick), [0]);
+  const seen = [[open(f), f.player.getPacketSender().isChatboxHeld()]];
+  for (let i = 1; i <= 6; i++) { h.tick(f); seen.push([open(f), f.player.getPacketSender().isChatboxHeld()]); }
+  const held = [MESSAGE_BOX, true], canContinue = [MESSAGE_BOX, false];
+  assert.deepEqual(seen, [held, held, held, held, canContinue, canContinue, canContinue]);
+  assert.equal(h.shown(f).text, NIGHT);
+  await h.continueLine(f);
+  assert.deepEqual([open(f), h.shown(f).text], [PLAYER_LINE, MORNING]);
+});
+
+test("neither a continue nor a click on the ground during the night closes the box or ends it early", async (t) => {
+  const f = actor(t, [1256, 3686, 0]);
+  await pour(f);
+  const from = await toNight(f);
+  await h.continueLine(f);
+  assert.equal(open(f), MESSAGE_BOX);
+  await f.connection.dispatch([{ type: "move", x: 1250, y: 3686 }]);
+  assert.deepEqual(watch(f, 3), [MESSAGE_BOX, MESSAGE_BOX, MESSAGE_BOX]);
+  assert.deepEqual([at(f), h.stage(f), f.fades.map(([tick]) => tick - from)], [GATE_TILE, 10, [0, 4]]);
+  assert.equal(h.shown(f).text, NIGHT);
+});
+
+test("one who left before the night has it at their next login, with the box open", async (t) => {
+  const f = actor(t, [1256, 3686, 0]);
+  h.quest().setStage(f.player, 8);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  for (let i = 0; i < 5 && !f.fades.length; i++) h.tick(f);
+  assert.deepEqual([f.fades.length, open(f)], [1, MESSAGE_BOX]);
+  assert.deepEqual(watch(f, 5), Array(5).fill(MESSAGE_BOX));
+  assert.equal(h.stage(f), 10);
+});
 
 test("one who teleports away during the night is not brought back, and keeps the trail", async (t) => {
   const f = actor(t, [1256, 3686, 0]);

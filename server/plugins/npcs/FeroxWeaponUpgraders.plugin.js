@@ -20,7 +20,8 @@ const GONE_TEXT = "You no longer have everything needed for that.";
 
 /**
  * makes: weapon -> upgraded weapon, both uncharged. part: the drop. boss: whose kills "With at least one ... kill" asks for,
- * the singles boss's among them. shows: transcript step -> the item its box shows. variants: another item used on them -> the transcript's
+ * the singles boss's among them. shows: transcript step -> the item its box shows. texts: step -> the recorded words of its
+ * box, where the Wiki's transcript has them otherwise. variants: another item used on them -> the transcript's
  * variant for it.
  */
 const UPGRADERS = {
@@ -29,6 +30,7 @@ const UPGRADERS = {
     boss: "Vet'ion",
     shows: { "8UGzhf": "weapon", mrQcLI: "weapon", "8JsRWM": "part", lxDGyx: "part", Oj70N9: "FANGS_OF_VENENATIS", "0bA-J2": "SKULL_OF_VETION", "06mJxM": "voidwaker" },
     variants: { FANGS_OF_VENENATIS: "using-items-on-him-fangs-of-venenatis", SKULL_OF_VETION: "using-items-on-him-skull-of-vet-ion", voidwaker: "using-items-on-him-voidwaker-part" },
+    texts: { lxDGyx: "You show the Claws of callisto to Andros Mai." }, // rsprox 427 (rev 232) ticks 1904 and 2503
     // The claws used on him with the chainmace in the pack (rsprox 427 tick 2924): his answer to the claws alone, then these
     // two lines around the chainmace's box, then the offer from "While I could, I'd really not like to." on.
     partFirst: { ask: "A weapon like this?", press: "But it could be done? You could combine them?", offer: "While I could, I'd really not like to." },
@@ -49,17 +51,23 @@ const UPGRADERS = {
 
 let api;
 let core;
-/** npc id -> its upgrader, with item ids for names. */
-const upgraders = new Map();
+/** npc id -> its upgrader, with item ids for names: made on the first look, as the ids come from the cache. */
+let upgraders = null;
 /** player -> the item they last used on one of the three: the Voidwaker piece in the box, and the copy to take first. */
 const used = new WeakMap();
 
 const id = (name) => core.ItemIdentifiers[name];
 
-function define() {
-  for (const [name, upgrader] of Object.entries(UPGRADERS)) {
-    upgraders.set(core.NpcIdentifiers[name], { ...upgrader, part: id(upgrader.part), makes: new Map(upgrader.makes.map((pair) => pair.map(id))) });
-  }
+function bind(pluginApi) {
+  api = pluginApi;
+  core = api.core;
+}
+
+function upgraderOf(npcId) {
+  upgraders ??= new Map(Object.entries(UPGRADERS).map(([name, upgrader]) => [
+    core.NpcIdentifiers[name], { ...upgrader, part: id(upgrader.part), makes: new Map(upgrader.makes.map((pair) => pair.map(id))) },
+  ]));
+  return upgraders.get(npcId);
 }
 
 /** The copy to hand over, the one used on them or else the first in the pack: not a preset, untradeable or unbankable one. */
@@ -78,7 +86,7 @@ function kills(player, monster) {
 }
 
 function answerCondition({ player, npcId, text }) {
-  const upgrader = upgraders.get(npcId);
+  const upgrader = upgraderOf(npcId);
   if (!upgrader || !player) return null;
   if (/^With no .+ kills:$/.test(text)) return kills(player, upgrader.boss) === 0;
   if (/^With at least one .+ kill:$/.test(text)) return kills(player, upgrader.boss) > 0;
@@ -98,7 +106,7 @@ function answerCondition({ player, npcId, text }) {
  * 580). An item used on them in an earlier talk no longer counts.
  */
 function onMenu(menu) {
-  if (!upgraders.has(menu.npcId)) return;
+  if (!upgraderOf(menu.npcId)) return;
   menu.direct = true;
   if (menu.options.some((option) => option.text === RARE_ITEM_OPTION)) used.delete(menu.player);
 }
@@ -117,7 +125,7 @@ function combine(player, upgrader) {
 
 /** The boxes of the talk: each shows its item, and the last one is the exchange. */
 function playBox(event) {
-  const upgrader = upgraders.get(event.npcId);
+  const upgrader = upgraderOf(event.npcId);
   if (!upgrader || event.kind !== "message") return;
   const { player, stepId } = event;
   if (stepId === upgrader.exchange) {
@@ -132,6 +140,7 @@ function playBox(event) {
     event.box = { items: [made.getId()] };
     return;
   }
+  if (upgrader.texts?.[stepId]) event.text = upgrader.texts[stepId];
   const shows = upgrader.shows[stepId];
   if (!shows) return;
   const item = shows === "weapon" ? heldWeapon(player, upgrader)?.getId() : shows === "part" ? upgrader.part
@@ -161,7 +170,7 @@ function partFirstSteps(upgrader, steps) {
 /** An item used on one of the three: theirs opens the talk about it, another's sends the player to its owner. */
 function useItem(event) {
   const { player, npcId, itemId } = event;
-  const upgrader = upgraders.get(npcId);
+  const upgrader = upgraderOf(npcId);
   if (!upgrader || !player) return;
   used.set(player, event.item);
   const request = { player, npc: event.target, npcId, exact: true, handled: false };
@@ -187,13 +196,11 @@ module.exports = {
   description: "Andros Mai, Derse Venator and Phabelle Bile in the Ferox Enclave pub upgrade a revenant weapon with a Wilderness boss's drop for 500,000 coins.",
   members: true,
   register(pluginApi) {
-    api = pluginApi;
-    core = api.core;
-    define();
-    api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:menu", onMenu);
-    api.onItemOnNpc(useItem, { noted: false });
-    api.onCustomEvent("npc-dialogue:action", playBox);
+    bind(pluginApi);
+    pluginApi.onNpcDialogueCondition(answerCondition);
+    pluginApi.onCustomEvent("npc-dialogue:menu", onMenu);
+    pluginApi.onItemOnNpc(useItem, { noted: false });
+    pluginApi.onCustomEvent("npc-dialogue:action", playBox);
   },
   _test: { FEE, UPGRADERS, GONE_TEXT },
 };

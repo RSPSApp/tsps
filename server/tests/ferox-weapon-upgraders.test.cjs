@@ -160,7 +160,7 @@ for (const [name, { weapon, part, made }] of Object.entries(people)) {
 test("Andros Mai's offer is word for word the recorded one", async (t) => {
   const f = meet(t, "Andros Mai", ["VIGGORAS_CHAINMACE_U_", "CLAWS_OF_CALLISTO"]);
   assert.deepEqual(await f.choose(await f.talk(), "Ask about rare item."), OFFER);
-  // Ticks 1895-1912, the box naming the claws as the transcript does.
+  // Ticks 1895-1912 (rev 232, world 367).
   assert.deepEqual(f.said, [
     "player: Hey. Do you know anything about this?",
     `box ${I.VIGGORAS_CHAINMACE_U_}: You show the chainmace to Andros Mai.`,
@@ -169,7 +169,7 @@ test("Andros Mai's offer is word for word the recorded one", async (t) => {
     "npc: I know melee weapons in general. Well enough to know most of them can be upgraded.",
     "npc: Perhaps with something sharp to give it more impact as it swings around.",
     "player: Perhaps I could use this?",
-    `box ${I.CLAWS_OF_CALLISTO}: You show the Claws of Callisto to Andros Mai.`,
+    `box ${I.CLAWS_OF_CALLISTO}: You show the Claws of callisto to Andros Mai.`,
     "npc: Yes. Those look like they could be attached to the weapon.",
     "player: Could you combine them?",
     "npc: While I could, I'd really not like to.",

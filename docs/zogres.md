@@ -17,9 +17,20 @@ The hit is scaled after accuracy and before protection and the hitsplat (`onComb
 Crumble Undead's base maximum of 15 halves to 7; the cap keeps a boosted cast (salve amulet, slayer helmet) on a
 Zogre or Skogre at the page's 7.
 
+## Disease
+
+Their attacks, and those of the zombie with the ruined backpack (npc 880), can disease a player
+(Wiki, Disease). The `disease` varp is set to five times the page's initial hitsplat: 50 for Zogres,
+Skogres and the zombie (10), 75 for Slash Bash (15). An attack that deals 0 can too.
+
+- Recorded: rsprox.com `e56637e7af85445dae01523129a7e314` (revision 243, a normal world), tick 1824.
+  Slash Bash's breath of tick 1822 deals 0 through Protect from Missiles, and on that tick come "You have
+  become diseased!" and the varp, 0 to 75.
+- **Ours:** the chance, one landed attack in 8, the same for all four. No page gives one, and the only
+  recording of these fights found on rsprox.net or rsprox.com is too short to tell: Slash Bash's one
+  attack before the player was immune diseased, the zombie's nine (ticks 507-555, all 0) didn't.
+
 ## Not covered
 
 - Ours: only a player's own attacks are scaled. The pages list cannons and thralls as "Not immune" and
   say nothing of their damage.
-- Zogres inflicting disease (Wiki: "Poisonous: disease"); `plugins/combat/Disease.plugin.js` has the
-  `disease:inflict` event, but nothing raises it for zogres yet.

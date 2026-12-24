@@ -1191,7 +1191,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Wyrms` | Wyrms | npcs | yes | Wyrm and wyrmling combat: melee when the target is adjacent, magic from range, with separate max hits per style. (members only) |
 | `Wyson` | Wyson | npcs | yes | Wyson the gardener sells woad leaves through his dialogue (15 coins for one leaf, 20 coins for two) and trades mole claws and skins for bird nests, with nest boxes when they do not fit. |
 | `Zahur` | Zahur | npcs | yes | Zahur in Nardah makes unfinished potions from clean herbs and vials of water or blood for 200 coins each, after the hard Desert Diary or with a Herblore cape. (members only) |
-| `Zogres` | Zogres | npcs | yes | Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows. (members only) |
+| `Zogres` | Zogres | npcs | yes | Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows, and their attacks can disease. (members only) |
 | `ZombiePirates` | ZombiePirates | npcs | yes | Registers Chaos Temple pirate/druid hostility and selects the Medium Wilderness Diary pirate drop table. (members only) |
 | `Zygomites` | Zygomites | npcs | yes | Zygomite combat: a magic-based blow or a puff of spores beside the player, spores from up to five tiles away, each with its own max hit. (members only) |
 | `AlKharidGate` | AlKharidGate | objects | yes | Al Kharid toll gate: Border Guard dialogue and a 10 coin toll before Prince Ali Rescue, free passage after it. |

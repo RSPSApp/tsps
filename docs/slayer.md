@@ -363,8 +363,10 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
 - **Its normal attacks** are ordinary: a player who took the helmet off mid-fight is not punished
   (Wiki: "Once it has started attacking normally, it can no longer grab the player's head,
   allowing a black mask to be used").
-- **Not built:** the `level_change` (combat level 49) update the transformation sends; the Wiki's
-  "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
+- **Coming back early** (Wiki): killing one brings back every other that is dead, as it leaves the
+  world; the one by the entrance (3162, 9574) comes back when a player enters the caves, by the rope or a
+  teleport. The rest wait out their ordinary respawn.
+- **Not built:** the `level_change` (combat level 49) update the transformation sends; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
 
@@ -416,10 +418,10 @@ the monster's unprotected damage and drains the listed stats.
   for 20-30, drains current Attack and Defence by 90% and the player shouts "Argh! My eyes!". Protected,
   its max hit is 6.
 - **Fever spider** (Wiki, Fever spider): without Slayer gloves it hits for 12.5% of the Hitpoints
-  level (the infobox's 1-12). Not done: the disease it also gives (Wiki, Disease: an 8 hitsplat that
-  falls by 1 every 1.5 minutes, draining a skill every 18 seconds) because player disease is not
-  modelled and the Wiki lists no messages for it. No recording shows an unprotected sourhog or
-  fever spider hit.
+  level (the infobox's 1-12) and diseases them for 40, five times the 8 the Wiki's Disease page gives.
+  rsprox.net 3034 (revision 231, a normal world) tick 64: the hit of 12, "You have become diseased!" and the
+  varp at 40 on one tick. Ours: a repeated hit puts the varp back to 40 without starting the 30-tick drain
+  over, or a spider's attacks would keep it from ever draining. No recording shows an unprotected sourhog hit.
 
 ### Bracelet of slaughter
 
@@ -717,6 +719,10 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     the head;
   - the Tztok, Vampyric and Tzkal colours come from Laidee Gnonock and Ghommal
     ([combat-achievements.md](combat-achievements.md#a-slayer-helmets-look)), and have no head to give back;
+  - the Radiant colour is made with the Purifying sigil and 2,500 aether runes on an Oathplate helmet, any
+    imbued copy included, and Revert makes it Oathplate again (`OrnamentKits.plugin.js`); Disassemble gives
+    the demonic quill back with the components, never the runes (Wiki, Radiant slayer helmet). Ours: that
+    Revert stops at the Oathplate helmet;
   - the Soul Wars imbued mask makes the Soul Wars imbued helmet, and its recolours stay Soul Wars
     copies.
 - **Black mask Uncharge** (recording 2767, ticks 37-39): on Black mask (10) the chatbox asks
@@ -833,7 +839,6 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
   the generic line, as for the other masters.
-- **Slayer helmet:** making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** the fever spider's disease; zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
+- **Equipment and monsters:** zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
   above).

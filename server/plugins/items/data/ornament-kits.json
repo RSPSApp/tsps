@@ -1779,6 +1779,22 @@
    "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
   },
   {
+   "kit": 30793,
+   "base": 33441,
+   "result": 33447,
+   "name": "Purifying sigil",
+   "consumeKit": false,
+   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+  },
+  {
+   "kit": 30793,
+   "base": 33443,
+   "result": 33449,
+   "name": "Purifying sigil",
+   "consumeKit": false,
+   "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+  },
+  {
    "kit": 28017,
    "base": 1231,
    "result": 28021,

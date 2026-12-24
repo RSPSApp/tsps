@@ -79,7 +79,7 @@ function createPlayer(items) {
 
 test("the ornament table maps every cosmetic variant to its base", () => {
   const kits = OrnamentKits._test.loadKits();
-  assert.equal(kits.length, 282);
+  assert.equal(kits.length, 284);
   // The Tombs of Amascut's challenge rewards (cache: osmumtens_fang_ornament_kit,
   // elidinis_ward_ornament_kit, avas_assembler_ornament_kit).
   const toa = (kit) => kits.find((entry) => entry.kit === kit);
@@ -104,7 +104,7 @@ test("cosmetic variants exist and carry their base item's bonuses and requiremen
     27363, 33333, // Masori assembler max cape, the broken Iban's staff (o)
     26858, 26860, 26862, 26864, 26866, 26868, 26870, 26872, 26874,
     26912, 26914, 26984, 26986, 26988, 26990, 26992, 26994,
-    28688, 30437, 30439, 30441, 33338, 33340, 33439, 33445,
+    28688, 30437, 30439, 30441, 33338, 33340, 33439, 33441, 33443, 33445, 33447, 33449,
     // The Fremennik graceful pieces (revision 243) and their worn copies.
     35039, 35041, 35042, 35044, 35045, 35047, 35048, 35050, 35051, 35053, 35054, 35056,
   ]);

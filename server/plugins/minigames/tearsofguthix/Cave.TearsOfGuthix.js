@@ -505,6 +505,9 @@ function collectTick(player, game) {
 
 function createCave() {
   class TearsOfGuthixCave extends core.Area {
+    /** The time in the cave runs down and the streams fill the bowl every tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);

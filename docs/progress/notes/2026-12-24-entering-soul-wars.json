@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Soul Wars",
-  "note": "2026-12-24, branch fix/activity-entry-in-combat: the Soul Wars Portals in Edgeville and Ferox Enclave are refused during combat with another player, until 16 ticks after their last attack; a game that is over leaves no wait and no hit on its way. Ours: live's answer there isn't recorded. Verified by server/tests/entering-during-combat.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/soulwars/Lobby.SoulWars.js",
-    "server/plugins/minigames/soulwars/Match.SoulWars.js",
-    "server/tests/entering-during-combat.test.cjs"
-  ]
-}

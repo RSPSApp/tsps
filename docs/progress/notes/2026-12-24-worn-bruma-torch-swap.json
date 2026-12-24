@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Wintertodt",
-  "note": "2026-12-24, branches fix/wintertodt-torch-swap and fix/bruma-torch-worn-swap: Swap on a worn bruma torch moves it to the other hand, as the update post \"Slayer Partners\" (14 August 2024) and its clip show; in the pack it still changes in its own slot (rsprox 233/00727 tick 4439). What the other hand held goes to the first free slot of the pack, with its own sound (rsprox 233/03263 tick 106). Verified by server/tests/wintertodt-torch-swap.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/wintertodt-torch-swap.test.cjs"
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: lighting the black candle plays sound 3226, as rsprox.com 6334ae12 (t1392), 80cba5f1 (t1446) and f85aaa85 (t17463). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
-  ]
-}

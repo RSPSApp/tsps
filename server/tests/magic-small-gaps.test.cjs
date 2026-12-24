@@ -67,7 +67,7 @@ test("every monster on the lists is in the cache under the name the Wiki gives i
   for (const list of Object.keys(seen)) for (const id of Exempt.ids[list]) seen[list].add(nameOf(id));
   assert.equal(Object.keys(EXEMPT.deathCharge).length, 4);
   for (const name of ["Unstable ice", "Boulder", "Glowing crystal", "Great Olm (Left claw)", "Great Olm (Right claw)"]) assert.ok(seen.deathCharge.has(name), `${name} in ${[...seen.deathCharge]}`);
-  for (const name of ["Totem", "Zebak", "Sotetseg", "Elidinis' Warden", "Tumeken's Warden", "The Forsaken Assassin", "Ketla the Unworthy", "Kasonde the Craven", "Persten the Deceitful"]) assert.ok(seen.lifeLeech.has(name), `${name} in ${[...seen.lifeLeech]}`);
+  for (const name of ["Totem", "Lowerniel Drakan", "Zebak", "Sotetseg", "Elidinis' Warden", "Tumeken's Warden", "The Forsaken Assassin", "Ketla the Unworthy", "Kasonde the Craven", "Persten the Deceitful"]) assert.ok(seen.lifeLeech.has(name), `${name} in ${[...seen.lifeLeech]}`);
   assert.ok(![...seen.lifeLeech].some((name) => /Core|Lil/.test(name)));
 });
 
@@ -86,7 +86,7 @@ function bloodCast(t, name, spell, gear = []) {
   return { healed: player.getHitpoints() - 40, lines: player.messages.filter((line) => DRAINED.test(line)).length };
 }
 
-for (const name of ["toa_zebak", "tob_sotetseg_combat", "toa_warden_tumeken_phase3", "toa_warden_elidinis_phase3", "dt2_ketla_wight_combat", "nightmare_totem_1_ready"]) {
+for (const name of ["toa_zebak", "tob_sotetseg_combat", "toa_warden_tumeken_phase3", "toa_warden_elidinis_phase3", "dt2_ketla_wight_combat", "nightmare_totem_1_ready", "myq6_lowerniel_final_combat"]) {
   test(`a Blood spell hurts ${name} but heals nothing and gives no line`, (t) => {
     assert.deepEqual(bloodCast(t, name, "BLOOD_BLITZ"), { healed: 0, lines: 0 });
     assert.deepEqual(bloodCast(t, name, "BLOOD_BARRAGE", ["BLOODBARK_BODY", "BLOOD_ANCIENT_SCEPTRE"]), { healed: 0, lines: 0 });

@@ -53,9 +53,10 @@ damage dealt, and the XP paid for it, stay capped.
   ([bloodbark-armour.md](bloodbark-armour.md)).
 - Monsters immune to life leech, which the Blood spells page lists: Zebak, Sotetseg, Elidinis' and
   Tumeken's Wardens and the Desert Treasure II wights (Persten's Wighted Leech is one, by the Wiki's
-  Wight page), and the totems of the Nightmare and Phosani's Nightmare, which the
-  [Life leech](https://oldschool.runescape.wiki/w/Life_leech) page adds. They take the damage, but the cast heals nothing, bloodbark's and the Ancient sceptre's
-  extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
+  Wight page). The [Life leech](https://oldschool.runescape.wiki/w/Life_leech) page adds the totems of the
+  Nightmare and Phosani's Nightmare, and Lowerniel Drakan in "the finale of The Blood Moon Rises", which we take as
+  his last fight only (npc 16204). They take the damage, but the cast heals nothing, bloodbark's and the Ancient
+  sceptre's extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
   line to "activation of the life leech effect". `SpellExemptNpcs.plugin.js` holds the list. The Wardens'
   core and the Wardens of the Deadman breaches aren't on the Wiki's list, so they still heal.
 - Between players, the heal is taken at the roll, before the protection prayer's cut at the hit. No

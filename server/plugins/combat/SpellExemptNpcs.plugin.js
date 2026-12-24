@@ -2,7 +2,7 @@
  * Monsters a spell's effect skips: killing one doesn't set off Death Charge
  * (https://oldschool.runescape.wiki/w/Death_Charge), or a Blood spell doesn't heal from it
  * (https://oldschool.runescape.wiki/w/Blood_spells: "A few enemies are immune to the life leech from blood spells";
- * https://oldschool.runescape.wiki/w/Life_leech adds the Nightmare's totems).
+ * https://oldschool.runescape.wiki/w/Life_leech adds the Nightmare's totems and Lowerniel Drakan).
  * The lists are data/spell-exempt-npcs.json, by cache name; the spells still hit for their normal damage.
  */
 const EXEMPT = require("./data/spell-exempt-npcs.json");

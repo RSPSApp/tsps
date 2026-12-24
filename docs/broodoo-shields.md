@@ -32,7 +32,7 @@ At the player's next appearance update they wear the (2) (6231). The other two c
 - A player who attacks counts as an opponent, with the same rule.
 - A monster whose stat can't be lowered costs no charge and shows nothing.
 - 1 + 5% is 1 plus 5% of the level before the drain, rounded down. The pages of the single shields say "by 1, and
-  then 5% of their remaining total", which is one level less at 20, 40, 60, 80 and 100.
+  then 5% of their remaining total", which is one level less at every multiple of 20.
 - Exactly 50% Hitpoints is enough, as the group page has it ("at least 50%"); the single pages say "over half".
 - A Defence drain is told to the Combat Achievements' fight tracker (`combat:defence-lowered`), so that Chitin
   Penetrator credits the wearer.

@@ -1493,6 +1493,9 @@ module.exports = {
     "Fishing:tickRateMultiplier": require("./SkillActions").tickRateConfig("catch attempts"),
   },
   SPOT_TOOLS_BY_OPTIONS,
+  SPOT_TOOLS_BY_NPC,
+  BOAT_SPOTS,
+  TOOL_NAMES,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;

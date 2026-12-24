@@ -5,7 +5,8 @@
  *   White Wolf Mountain on track 4 (each needs its ticket, taken as the player boards), the
  *   Grand Exchange on track 3 (free). Any other cart: "You should take the cart at the front of
  *   the queue."; the wrong ticket: "You don't have an appropriate ticket for these carts."; the
- *   fourth row's tunnel is closed. The cart rolls out along its track, the screen fades, and the
+ *   fourth row's tunnel is closed, unless a quest answers `minecarts:closed-tunnel` with the
+ *   `entry` the ride leads to (Forgettable Tale...). The cart rolls out along its track, the screen fades, and the
  *   player is at the destination.
  * - Ice Mountain and White Wolf Mountain: Ride needs the ticket to Keldagrim ("You must purchase
  *   a ticket..."), taken as the screen fades.
@@ -123,9 +124,13 @@ function settle(player) {
 
 /** Off the glide, wherever the ride puts the player instead. */
 function place(player, at) {
+  unglide(player);
+  player.moveTo(tile(at));
+}
+
+function unglide(player) {
   glidingTo.delete(player);
   player.setForceMovement(null);
-  player.moveTo(tile(at));
 }
 
 /**
@@ -222,10 +227,15 @@ function arrive(player, ticket = null) {
 }
 
 /** Out of the station on `track`, its ticket taken as the player boards. */
-function depart(player, track) {
+function depart(player, track, entry = null) {
   if (riding(player)) return false;
   if (!takeTicket(player, track.ticket)) return false;
   const front = cartAt(track.front);
+  const land = () => {
+    if (!entry) return place(player, track.to);
+    unglide(player);
+    entry.land();
+  };
   const steps = new Map();
   let cartGone = false;
   const cartBack = () => {
@@ -243,15 +253,19 @@ function depart(player, track) {
   addStep(steps, track.fadeTick, () => Common.fade(player, true));
   addStep(steps, track.cartBackTick, cartBack);
   addStep(steps, track.landTick, () => {
-    place(player, track.to);
+    land();
     hideWorn(player, false);
   });
   addStep(steps, track.fadeInTick, () => Common.fade(player, false));
   addStep(steps, track.closeTick, () => Common.closeFade(player));
-  run(player, steps, {
+  const ride = run(player, steps, {
     last: track.closeTick,
-    land: () => place(player, track.to),
-    cleanup: cartBack,
+    // Logged out after landing, the player is where the ride left them already.
+    land: () => { if (!entry || ride.tick < track.landTick) land(); },
+    cleanup: () => {
+      cartBack();
+      if (entry && ride.tick >= track.closeTick) entry.arrived();
+    },
   });
   return true;
 }
@@ -267,7 +281,9 @@ function rideHubCart(player, location) {
   const { messages, tracks } = Common.data;
   const track = tracks.find((entry) => entry.y === location.y);
   if (!track) return false;
-  if (track.closed) {
+  const asked = { player, entry: null };
+  if (track.closed) Common.api.emitCustomEvent("minecarts:closed-tunnel", asked);
+  if (track.closed && !asked.entry) {
     player.sendMessage(messages.closed);
     return true;
   }
@@ -280,7 +296,7 @@ function rideHubCart(player, location) {
     return true;
   }
   if (!startedGiantDwarf(player)) return true;
-  depart(player, track);
+  depart(player, track, asked.entry);
   return true;
 }
 

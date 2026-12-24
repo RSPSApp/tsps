@@ -29,6 +29,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   ObstacleRunner.init(api);
 
   /** The world NPCs (ikov_lucien1, ikov_lucien2) and what they show as for one player. */
@@ -204,6 +205,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     "ir-ZYZ", "Z00rUz", "GUJaTp", "yrI1iq", "yPcDYb", "yW7QWI", "KcVBoC", TAKE_STAFF_ACTION_ID,
     "1rbR2r", // after the quest, to a player who sided with Lucien
   ]);
+  const PAGE = "Temple of Ikov";
   /** The Guardians' conversations after the quest are on their own page. */
   const GUARDIAN_PAGE = "Guardian of Armadyl";
   const GUARDIAN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-against-lucien";
@@ -268,9 +270,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     (player.getEquipment().getItems() || []).some(
       (item) => item && item.getId?.() === ARMADYL_PENDANT_ITEM_ID
     );
-  const ownsQuestItem = (player, itemId) =>
-    held(player, itemId) || player.getEquipment().getAmount(itemId) > 0
-      || player.getBanks().some(bank => bank?.getAmount(itemId) > 0);
+  const ownsQuestItem = (player, itemId) => ownsAnywhere(api, player, itemId);
   /** Into the inventory, or on the floor when it is full (the Wiki transcript's note on both pendants). */
   function giveOrDrop(player, itemId) {
     const item = new Item(itemId, 1);
@@ -320,7 +320,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
-      // Ours: the completed page was not recorded.
+      // Ours: no public recording has the completed page.
       return [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE),
         "", "<col=ff0000>QUEST COMPLETE!</col>"];
     }
@@ -332,7 +332,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
     if (stage >= STAGE_CROSSED_LAVA) {
       const lines = [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE)];
-      // Ours (Quest Helper's step; Lucien's side was not recorded).
+      // Ours (Quest Helper's step; no public recording opens the journal on Lucien's side).
       if (sideOf(player) === SIDE_LUCIEN) lines.push("", `I have the ${hl("Staff of Armadyl")}. I should take it to ${hl("Lucien")}.`);
       return lines;
     }
@@ -342,7 +342,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
         `first get her ${hl("twenty limpwurt roots")}`];
     }
     if (stage >= STAGE_TRAP_FOUND) {
-      // Ours: stages 20-40 were not recorded; their lines are live's stage-50 summary as far as it goes.
+      // Ours: no public recording opens the journal at stages 20-40; their lines are live's stage-50 summary as far as it goes.
       const lines = [...JOURNAL_START, "", "I have entered the chamber of fear. I found a trap on a lever",
         stage >= STAGE_LEVER_PULLED ? "and have disabled it. I pulled the lever." : "and have disabled it."];
       if (stage >= STAGE_FIRE_WARRIOR_KILLED) {
@@ -592,7 +592,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (quest.getStage(player) >= STAGE_STARTED) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, PAGE));
-    if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
+    if (!ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
   }
 
   /** The chat heads the recordings show, by speaker and words (docs/quests/temple-of-ikov/README.md, "Chat heads"). */
@@ -718,7 +718,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
   }
 
-  /** Only the root hand-in was recorded; her repeat teleport plays the same scene. */
+  /** Only the root hand-in is in a public recording; her repeat teleport plays the same scene. */
   function playWineldaTeleport(player, winelda) {
     const { Graphic } = api.core;
     const from = player.getLocation().clone(), to = constructLocation(WINELDA_LANDING_TILE);
@@ -750,7 +750,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     // Wiki transcript: "Lucien has given you another pendant!" as an item box; it drops to the floor
-    // when the inventory is full. Not recorded.
+    // when the inventory is full. No public recording.
     if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
         || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
@@ -926,7 +926,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     let reason;
     if (source === "telegrab") reason = "The staff cannot be telekinetically grabbed."; // Our refusal wording; Wiki rule.
     else if (quest.isComplete(player)) reason = "You have completed the quest of the Temple of Ikov.";
-    else if (ownsQuestItem(player, STAFF_OF_ARMADYL_ITEM_ID)) reason = "I already have the staff.";
+    // One they dropped themselves counts against the staff on the table, not against picking it up again.
+    else if (ownsAnywhere(api, player, STAFF_OF_ARMADYL_ITEM_ID, { ground: isWorldStaff(groundItem) })) reason = "I already have the staff.";
     else if (isWorldStaff(groundItem) && sideOf(player) === SIDE_GUARDIANS) {
       reason = "You decide not to steal the staff as you have agreed to help the Guardians.";
     } else if (isWorldStaff(groundItem) && quest.getStage(player) < STAGE_STARTED) {
@@ -1996,8 +1997,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
       removeFireWarrior(player);
     }
   }
-
-  const PAGE = "Temple of Ikov";
 
   quest = registerQuest(api, {
     combatNpcIds: () => [FIRE_WARRIOR_NPC_ID],

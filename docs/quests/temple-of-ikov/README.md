@@ -36,8 +36,12 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   complete (Wiki; no public recording).
 - **The start:** the skill check before the menu is a warning (statement box), not a refusal. The
   pendant is given and the quest starts as "Here is my pendant." shows. A lost Pendant of Lucien is
-  replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, not recorded): at the inn, and
+  replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, no public recording): at the inn, and
   from stage 20, once the inn Lucien is hidden, at his house (Wiki, Pendant of Lucien).
+- **Lost items (ours: no public recording):** both pendants and the staff are given again only to a player who
+  has none anywhere: inventory, worn, bank, grave, Death's Office, item retrieval or dropped by them and still
+  on the ground (`OwnedItems.Quests.js`). A staff they dropped themselves can be picked up again. A pendant
+  that finds the inventory full is dropped at the player's feet, also at the start; it lies there for the ordinary 300 ticks, for them alone.
 - **Hemenster ladder (ticks 538-549, 1602-1608):** down from 2677,3404 lands on 2677,9804; up from
   2676,9805 lands on 2676,3405.
 - **Double doors (ticks 657-658):** castledoubledoor 1521/1524 at 2645,9828-9829 swing west to
@@ -66,7 +70,7 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   back two ticks later.
 - **Guardians (ticks 2213-2519):** the holy water line is a message box (2496); "The guardian has
   given you a pendant." an objectbox with the pendant (2519), dropped on the floor when the
-  inventory is full (Wiki). After the quest (Wiki, not recorded) a Guardian replaces a helper's lost
+  inventory is full (Wiki). After the quest (Wiki; no public recording) a Guardian replaces a helper's lost
   pendant and attacks a player who sided with Lucien.
 - **Taking the staff (20d69018 t1606-1696):** the nearest Guardian says "That is not thine to take!" as
   the player reaches it and turns on them the next tick (also 7746f46d t2786-2787), unless they have

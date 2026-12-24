@@ -373,7 +373,10 @@ function enterChambers(event) {
 
 // ---------------------------------------------------------------- leaving the channel
 
-/** A raider who leaves the chat-channel leaves the party (and the raid, if inside it). */
+/**
+ * A raider who leaves the chat-channel leaves the party (and the raid, if inside it). A logout takes them out of the channel
+ * too, but login puts them back: while anyone is inside its raid, the party waits for a leader who only logged out.
+ */
 function leftChannel({ player, channelKey }) {
   const party = Parties.partyForChannel(channelKey);
   if (!party) return;
@@ -382,7 +385,7 @@ function leftChannel({ player, channelKey }) {
     return;
   }
   if (!party.isLeader(player)) return;
-  if (Parties.appointLeader(party, player)) return;
+  if (party.raid?.leaderGone(player, player.isLoggingOut?.() === true)) return;
   if (Shared.onMount(player)) Shared.raidMessage(player, "You are no longer eligible to lead the party.");
   Parties.disband(party);
 }

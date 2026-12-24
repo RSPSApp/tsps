@@ -26,6 +26,9 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
 
   const KEY = "creature_of_fenkenstrain";
   const VARBIT_QUEST_LIST = 13715; // creatureoffenkenstrain, varp 3403 bits 2-5
+  const SCROLL_RING_ZOOM = 400;
+  const SCROLL_RING_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 152;
 
   let quest;
   const state = createState(api, () => quest);
@@ -120,6 +123,10 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     },
     rewardItemId: ItemIdentifiers.RING_OF_CHAROS,
     rewardItemLabel: "The Ring of Charos",
+    // The scroll's ring and jingle as live sends them (f7b90a48 tick 2097).
+    scrollItemZoom: SCROLL_RING_ZOOM,
+    scrollItemPosition: SCROLL_RING_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
   });
 

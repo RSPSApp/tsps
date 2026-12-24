@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 
-const TEMPLE = [3659, 3512, 0], TOWN = [3659, 3504, 0], TOKENS = 4278, AMULET = 552;
+const TEMPLE = [3659, 3512, 0], TOWN = [3659, 3504, 0], TOKENS = 4278, AMULET = 552, MORYTANIA_LEGS_2 = 13113;
 
 const walk = async (bot, [x, y]) => {
   const { result, why } = await bot.run(async (sdk) => {
@@ -34,6 +34,15 @@ test("with the toll and the amulet it is, and out again is free", async (t) => {
   assert.equal(bot.player.getInventory().getAmount(TOKENS), 0, "paid");
   const out = await walk(bot, TEMPLE);
   assert.equal(out.walked.success, true, said(out.walked));
+});
+
+test("with the amulet carried, not worn, the way in is not through the barrier; Morytania legs worn do as well", async (t) => {
+  const carried = await walk(await scenario(t, { at: TEMPLE, inventory: [{ id: TOKENS, amount: 5 }, { id: AMULET, amount: 1 }] }), TOWN);
+  assert.equal(carried.walked.reason, "needs_requirements", said(carried.walked));
+  assert.deepEqual(carried.at, TEMPLE.slice(0, 2));
+  const legs = await scenario(t, { at: TEMPLE, inventory: [{ id: TOKENS, amount: 2 }], equipment: [{ id: MORYTANIA_LEGS_2, amount: 1 }] });
+  const worn = await walk(legs, TOWN);
+  assert.equal(worn.walked.success, true, said(worn.walked));
 });
 
 test("with Necrovarus commanded nothing is asked", async (t) => {

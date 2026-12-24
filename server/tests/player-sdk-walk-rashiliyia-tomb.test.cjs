@@ -27,6 +27,13 @@ test("with the beads worn walkTo goes through the gate and down the rocks to the
   assert.equal(up.walked.success, true, JSON.stringify(up.walked).slice(0, 700));
 });
 
+test("with the beads carried, not worn, it says so and is not sent to the gate", async (t) => {
+  const { walked, at } = await walk(await scenario(t, { at: INSIDE, quests: { "Shilo Village": 11 }, inventory: [{ id: BEADS, amount: 1 }] }), TOMB_DOORS);
+  assert.equal(walked.reason, "needs_requirements", JSON.stringify(walked).slice(0, 700));
+  assert.match(JSON.stringify(walked), /WORN_616=1/);
+  assert.deepEqual(at, INSIDE.slice(0, 2));
+});
+
 test("without the beads it says what it needs", async (t) => {
   const { walked } = await walk(await scenario(t, { at: INSIDE, quests: { "Shilo Village": 11 } }), TOMB_DOORS);
   assert.equal(walked.reason, "needs_requirements", JSON.stringify(walked).slice(0, 700));

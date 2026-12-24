@@ -330,12 +330,20 @@ test('item corrections: every desert-bound Shantay pass gate takes the pass or t
     assert.throws(() => applyCorrections(itemRows(), invalid), /Malformed/);
   }
   // With the source's groups, a misspelt group or a missing quantity is refused before any row changes.
-  for (const items of ['SHANTAY_PAS=1', 'SHANTAY_PASS', 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE']) {
+  for (const items of ['SHANTAY_PAS=1', 'SHANTAY_PASS', 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE', 'WORN_SHANTAY_PAS=1', 'WORN_=1', 'WORN_1854']) {
     const invalid = clone(itemInput);
     invalid.corrections[0].items = items;
     const data = itemRows();
     assert.throws(() => applyCorrections(data, invalid, { SHANTAY_PASS: [1854] }), /unknown item requirement/);
     assert.deepEqual(data, itemRows());
+  }
+  // An item may be asked for worn, by id or by group.
+  for (const items of ['WORN_1854=1', 'WORN_SHANTAY_PASS=1']) {
+    const worn = clone(itemInput);
+    worn.corrections[0].items = items;
+    const data = itemRows();
+    applyCorrections(data, worn, { SHANTAY_PASS: [1854] });
+    assert.ok(data.transports.some((row) => row[5] === items), items);
   }
 });
 

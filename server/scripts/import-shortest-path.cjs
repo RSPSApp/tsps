@@ -217,11 +217,12 @@ function moveCorrection(transports, correction, seen, targets, validTile) {
   return [[matches[0], COLUMNS.indexOf("from"), [...correction.newFrom]], [matches[0], COLUMNS.indexOf("to"), [...correction.newTo]]];
 }
 
-/** An items need names only the source's item groups, numeric item ids or UNLOCK_ names. */
+/** An items need names only the source's item groups, numeric item ids or UNLOCK_ names; WORN_ before a group or an id asks for it worn. */
 function checkItems(needs, itemGroups) {
   for (const option of needs.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
     const [name, quantity] = option.split("=");
-    if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(name) || Object.hasOwn(itemGroups, name))) {
+    const item = name.replace(/^WORN_/, "");
+    if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(item) || Object.hasOwn(itemGroups, item))) {
       throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
     }
   }

@@ -388,7 +388,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -397,7 +397,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -406,7 +406,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -415,7 +415,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -424,7 +424,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -433,7 +433,7 @@
       "menu": "Pay-toll(2-Ecto) Energy Barrier",
       "id": 16105,
       "expectedItems": null,
-      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+      "items": "4278=2&WORN_552=1|WORN_4250=1|WORN_13113=1|WORN_13114=1|WORN_13115=1"
     },
     {
       "table": "transports",
@@ -489,7 +489,7 @@
       "to": [2929, 9515, 0],
       "menu": "Open Ancient metal gate",
       "id": 2256,
-      "added": { "items": "616=1", "ticks": 4 }
+      "added": { "items": "WORN_616=1", "ticks": 4 }
     },
     {
       "table": "transports",
@@ -497,7 +497,7 @@
       "to": [2929, 9515, 0],
       "menu": "Open Ancient metal gate",
       "id": 2255,
-      "added": { "items": "616=1", "ticks": 4 }
+      "added": { "items": "WORN_616=1", "ticks": 4 }
     },
     {
       "table": "transports",
@@ -505,7 +505,7 @@
       "to": [2929, 9518, 0],
       "menu": "Open Ancient metal gate",
       "id": 2256,
-      "added": { "items": "616=1", "ticks": 4 }
+      "added": { "items": "WORN_616=1", "ticks": 4 }
     },
     {
       "table": "transports",
@@ -513,7 +513,7 @@
       "to": [2928, 9511, 0],
       "menu": "Climb Rocks",
       "id": 2257,
-      "added": { "items": "616=1", "ticks": 8 }
+      "added": { "items": "WORN_616=1", "ticks": 8 }
     },
     {
       "table": "transports",

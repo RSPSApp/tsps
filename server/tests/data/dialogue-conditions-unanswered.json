@@ -3919,11 +3919,6 @@
   "Prince Ali Rescue": {
    "scene": {
     "If the player has inventory space:": 2
-   },
-   "items": {
-    "If the player is carrying 101 or more coins:": 1,
-    "If the player is carrying 21-100 coins:": 1,
-    "If the player is carrying a pot of flour:": 1
    }
   },
   "Prince Itzla Arkan": {

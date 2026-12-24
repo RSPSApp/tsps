@@ -304,7 +304,11 @@ Ticks from the rift opening:
     turned them off, and they stack past one (capture 566); "You discover a strange talisman during
     the runecrafting process!" (Leagues capture).
   - Ours: a pack without room for the charged cell or the talisman gets neither, and keeps its
-    uncharged cell.
+    uncharged cell. Without room for both the runes (the lantern's with them) and the stones nothing is
+    crafted or spent ("Not enough space in your inventory."), as at the ordinary altars. One essence frees
+    one slot, and they need two when neither is held.
+  - With "Rune-picking behaviour" on, a rune pouch that holds the rune and has room for all of them takes
+    the runes (Wiki: Rune pouch), so in a full pack only the stones need a slot.
 - **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
   catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
   with guardian essence before any other.

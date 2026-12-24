@@ -453,6 +453,8 @@ function disassemble(event) {
   if (!entry || entry.recolour?.disassemble === false) return true;
   const head = entry.recolour?.headId ?? null;
   const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(item);
+  if (slot < 0) return true;
   const goggles = gogglesRequired(player);
   // Ours: no message is recorded for a full inventory.
   if (inventory.getFreeSlots() < PARTS.length + (goggles ? 1 : 0) + (head != null ? 1 : 0)) {
@@ -460,7 +462,8 @@ function disassemble(event) {
     return true;
   }
   const nmzImbued = nmzMark(item);
-  inventory.deleteNumber(item.getId(), 1);
+  // The clicked one, also when the pack holds another of the same helmet.
+  inventory.deleteAtSlot(slot, 1);
   if (nmzImbued) inventory.add(new pluginApi.core.Item(entry.mask, 1, nmzImbued), false);
   else inventory.adds(entry.mask, 1);
   for (const part of PARTS) inventory.adds(part, 1);

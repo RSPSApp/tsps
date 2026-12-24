@@ -81,7 +81,6 @@ const FIRST_QUESTION_LINE = /start with the first exam/;
 const TEA_THANKS = "Ah! Lovely! You can't beat a good cuppa... You're free to pan all you want.";
 const NETTLE_TEA_THANKS = "Urg! Is that what you call tea? Oh well, I suppose it will do; you can pan all you want.";
 const PANNING_GUIDE_VARIANT = "the-first-exam-the-student-in-the-orange-shirt-talking-to-the-panning-guide";
-const START_HOOK = "quest:the-dig-site:start";
 
 /** Wiki: 25 Thieving, 10 Herblore and 10 Agility. */
 const REQUIRED_SKILLS = [["THIEVING", 25, "Thieving"], ["HERBLORE", 10, "Herblore"], ["AGILITY", 10, "Agility"]];
@@ -127,17 +126,14 @@ function giveLetter(player, itemId) {
 }
 
 function stampLetter(player) {
-  if (S.held(player, items().UNSTAMPED_LETTER)) {
-    player.getInventory().deleteNumber(items().UNSTAMPED_LETTER, 1);
-    player.getInventory().adds(items().SEALED_LETTER, 1);
-  }
+  if (!awaitingLetter(player) || !S.takeOne(player, items().UNSTAMPED_LETTER)) return;
+  player.getInventory().adds(items().SEALED_LETTER, 1);
   S.setFlag(player, S.STAMPED_ATTRIBUTE);
 }
 
-/** The examiner takes the stamped letter and the first exam begins. */
+/** The examiner takes the stamped letter as the first exam begins. */
 function deliverLetter(player) {
-  player.getInventory().deleteNumber(items().SEALED_LETTER, 1);
-  scores.set(player, 0);
+  if (!awaitingLetter(player) || !S.takeOne(player, items().SEALED_LETTER)) return;
   S.setStage(player, STAGE.EXAM_1);
 }
 
@@ -146,7 +142,7 @@ function examinerVariant(player) {
   if (stage === STAGE.NOT_STARTED) return "starting-the-quest";
   if (stage === STAGE.STARTED) {
     if (!S.held(player, items().SEALED_LETTER)) return "starting-the-quest-talking-to-an-examiner-again";
-    deliverLetter(player);
+    scores.set(player, 0);
     return "the-first-exam-taking-the-exam";
   }
   if (stage === STAGE.EXAM_1) return "the-first-exam-taking-the-exam-repeating-the-exam";
@@ -221,7 +217,6 @@ function curatorVariant(player) {
   // Only while the letter is still owed; otherwise the curator's own dialogue.
   if (golemCuratorStep(player) || !awaitingLetter(player)) return null;
   if (!stamped(player) && S.held(player, items().UNSTAMPED_LETTER)) {
-    stampLetter(player);
     return "starting-the-quest-getting-the-curator-s-approval";
   }
   return stamped(player) ? "starting-the-quest-getting-the-curator-s-approval-talking-the-curator-again" : null;
@@ -419,7 +414,7 @@ function handleItemOnNpc(event) {
     event.handled = true;
     if (itemId === I.UNSTAMPED_LETTER) return play("starting-the-quest-using-an-unstamped-letter-on-the-examiner");
     if (!awaitingLetter(player)) return play("the-first-exam-taking-the-exam-using-another-stamped-letter-on-the-examiner");
-    deliverLetter(player);
+    scores.set(player, 0);
     return play("the-first-exam-taking-the-exam");
   }
   if (targetId !== curatorId()) return;
@@ -429,9 +424,7 @@ function handleItemOnNpc(event) {
   }
   if (!awaitingLetter(player)) return;
   event.handled = true;
-  const first = !stamped(player);
-  stampLetter(player);
-  play(first ? "starting-the-quest-getting-the-curator-s-approval"
+  play(!stamped(player) ? "starting-the-quest-getting-the-curator-s-approval"
     : "starting-the-quest-getting-the-curator-s-approval-talking-the-curator-again");
 }
 
@@ -450,8 +443,8 @@ function missingSkillRequirements(player) {
   return REQUIRED_SKILLS.filter(([skill, level]) => skills.getMaxLevel(Skill[skill]) < level);
 }
 
-function handleStartHook({ player, npcId, hook }) {
-  if (!EXAMINER_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+/** The examiner writes the letter (itexaminerletter, varbit 2551) as the quest starts. */
+function startQuest(player) {
   if (S.stageOf(player) >= STAGE.STARTED) return;
   const missing = missingSkillRequirements(player);
   if (missing.length) {
@@ -463,8 +456,25 @@ function handleStartHook({ player, npcId, hook }) {
   player.setAttribute(S.STAMPED_ATTRIBUTE, false);
   for (const attribute of Object.values(S.LEARNT_ATTRIBUTES)) player.setAttribute(attribute, 0);
   S.setStage(player, STAGE.STARTED);
-  // "You can if you get this letter stamped by the Curator of Varrock's museum."
+  const { questStartMessage } = require("../QuestRuntime");
+  player.sendMessage(questStartMessage(player, PAGE));
   giveLetter(player, items().UNSTAMPED_LETTER);
+}
+
+/**
+ * What changes hands as a line shows, which is on the Continue of the line before it (recordings f363cd11 ticks 605,
+ * 716 and 909 and 28086fb8): the quest starts and the letter is written, the curator stamps it, the examiner takes it.
+ */
+const EXAMINER_LINES = [
+  [/^Very well\. You can if you get this letter stamped/, startQuest],
+  [FIRST_QUESTION_LINE, deliverLetter],
+];
+const CURATOR_LINES = [[/^There you go, good luck student/, stampLetter]];
+
+function handOver(event) {
+  const lines = EXAMINER_NPC_IDS.has(event.npcId) ? EXAMINER_LINES : event.npcId === curatorId() ? CURATOR_LINES : [];
+  const found = lines.find(([line]) => line.test(event.text ?? ""));
+  if (found) event.before = () => found[1](event.player);
 }
 
 /** Look-at opens the cache's own certificate page, one interface a level. */
@@ -512,7 +522,7 @@ function attach(api) {
   api.persistAttribute(S.PANNING_PERMISSION_ATTRIBUTE, false);
   api.onNpcInteraction("Examiner", { "Talk-to": talkAboutLostTrowel });
   api.onItemOnNpc(handleItemOnNpc);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", handOver);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:line", handleGuideLine);

@@ -67,7 +67,7 @@ const VARBITS = Object.freeze([
   [2548, (player) => owned(player, STONE_TABLET_ID)], // itdigsitetablet: a lost tablet is back on the plinth
   [2549, (player) => player.getAttribute(BRICKS_SEARCHED_ATTRIBUTE) === true], // itdigsitehint
   [2550, (player) => player.getAttribute(EXPERT_LETTER_ATTRIBUTE) === true], // itexpertletter
-  [2551, (player) => stageOf(player) >= STAGE.EXAM_1], // itexaminerletter
+  [2551, (player) => stageOf(player) >= STAGE.STARTED], // itexaminerletter
   [2552, (player) => player.getAttribute(STAMPED_ATTRIBUTE) === true], // itcuratorletter
   [2559, (player) => player.getAttribute(STUDENT_TEDDY_ATTRIBUTE) === true], // itdigsiteteddy
   // The Varrock Museum's cases (locs 12232/12233) stand empty until the finds are in them.

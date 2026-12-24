@@ -1,0 +1,93 @@
+// Run after `yarn build`: node --test tests/dig-site-recorded-scenes.test.cjs
+// The Dig Site's scenes as its public recordings (docs/quests/the-dig-site/README.md) show them: what changes hands on
+// which Continue, the messages, animations and sounds. Real packets, plugins, cache and map; no client ran.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+h.key = "the_dig_site";
+
+const EXAMINER = 3636, CURATOR = 5214;
+const EXAM_CENTRE = [3362, 3341, 0], MUSEUM = [3258, 3447, 0];
+const UNSTAMPED = 682, SEALED = 683;
+const STAMPED = "quest.the_dig_site.letter_stamped";
+const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
+
+before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
+  [3352, 9817], [3354, 3332], [3374, 3438], [3378, 9825], [3373, 9747]], { definitions: true }));
+after(() => h.teardown());
+
+h.tick = h.worldTick;
+
+const actor = (t, options = {}) => {
+  const f = h.actor(t, { done: [], at: EXAM_CENTRE, ...options });
+  const { Skill } = h.core, skills = f.player.getSkillManager();
+  for (const [skill, level] of Object.entries({ THIEVING: 25, HERBLORE: 10, AGILITY: 10, ...options.levels })) {
+    skills.setMaxLevels(Skill[skill], level);
+    skills.setCurrentLevel(Skill[skill], level, false);
+  }
+  h.tick(f);
+  f.messages.length = f.animations.length = f.calls.length = 0;
+  return f;
+};
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const bit = (f, id) => f.player.getPacketSender().getVarbit(id);
+/** The chat's game messages, without the lines and boxes the chat repeats. */
+const said = (f) => f.messages.filter(({ type }) => type === undefined).map(({ text }) => String(text));
+
+/** Continues, taking `picks` from the menus, until a line starting with `text` is on screen. */
+async function until(f, text, picks = []) {
+  const queue = [...picks];
+  for (let i = 0; i < 80; i++) {
+    const line = h.shown(f);
+    assert.ok(line, `the chat closed before "${text}"`);
+    if (line.text.startsWith(text)) return line;
+    if (line.who === "menu") await h.choose(f, queue.shift());
+    else await h.continueLine(f);
+  }
+  assert.fail(`never reached "${text}"`);
+}
+const beside = (f, id, [x, y, z]) => h.spawn(f, id, [x + 1, y, z]);
+
+test("the quest starts, and the letter is written, on the Continue of \"Of course.\" (f363cd11 t605)", async (t) => {
+  const f = actor(t);
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  await until(f, "Of course.", ["Can I take an exam?", "Yes."]);
+  assert.equal(h.stage(f), 0, "not on Yes.");
+  assert.equal(count(f, UNSTAMPED), 0);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Very well\. You can if you get this letter stamped/);
+  assert.equal(h.stage(f), 1);
+  assert.equal(count(f, UNSTAMPED), 1);
+  assert.equal(bit(f, EXAMINER_LETTER), 1, "itexaminerletter from the start: varp 135 goes 0 to 256");
+  assert.equal(said(f).filter((line) => line.includes("You've started a new quest")).length, 1);
+});
+
+test("closing the chat on \"Of course.\" starts nothing", async (t) => {
+  const f = actor(t);
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  await until(f, "Of course.", ["Can I take an exam?", "Yes."]);
+  f.player.closeInterruptibleInterfaces();
+  h.ticks(f, 3);
+  assert.equal(h.stage(f), 0);
+  assert.equal(count(f, UNSTAMPED), 0);
+});
+
+test("the curator stamps the letter as \"There you go\" shows (f363cd11 t716)", async (t) => {
+  const f = actor(t, { stage: 1, items: [UNSTAMPED], at: MUSEUM });
+  await h.talk(f, beside(f, CURATOR, MUSEUM));
+  for (; !h.shown(f).text.startsWith("There you go, good luck student");) {
+    assert.deepEqual([count(f, UNSTAMPED), count(f, SEALED), bit(f, CURATOR_LETTER)], [1, 0, 0], h.shown(f).text);
+    await h.continueLine(f);
+  }
+  assert.deepEqual([count(f, UNSTAMPED), count(f, SEALED), bit(f, CURATOR_LETTER)], [0, 1, 1]);
+});
+
+test("the examiner takes the letter as the first exam begins (f363cd11 t909)", async (t) => {
+  const f = actor(t, { stage: 1, items: [SEALED], attributes: { [STAMPED]: true } });
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  await until(f, "Good good, we will begin the exam...");
+  assert.deepEqual([h.stage(f), count(f, SEALED)], [1, 1]);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Okay, we will start with the first exam/);
+  assert.deepEqual([h.stage(f), count(f, SEALED)], [2, 0]);
+});

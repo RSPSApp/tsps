@@ -563,7 +563,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   h.emit('ladders:climb', ladder);
   assert.equal(ladder.handled, true);
   assert.equal(h.quest.getStage(p), 75, 'Serafina stairs set the arrival stage');
-  assert.deepEqual(p.moves.at(-1), [3593, 9670, 0]);
+  assert.deepEqual(p.moves.at(-1), [3593, 9674, 0]); // RSProx 395 tick 21742: north of the stairs, not in the walled strip behind them
 
   const lastWire = () => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 6396).at(-1)?.[2];
   assert.equal(h.variant(NPC.SAFALAAN, near(3594, 9674)), 'the-myth-of-serafina-talking-to-safalaan');

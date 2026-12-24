@@ -147,6 +147,8 @@ motivates you?" option with its five lines, and the hand-in menu's way back in p
 hand-in `without`, the item menu without it (757, 769, 774); after a refusal `same`, the item menu again with the item
 just refused included (765).
 
+Auguste's list of materials has one on each line of its box (bcc1c3e9 tick 1463).
+
 The chat heads of 94 lines are the recorded ones (server/plugins/quests/data/enlightened-journey-chatheads.json): the
 opening from f25e2442 ticks 21844-21916, the rest from bcc1c3e9 ticks 1180-2708, looked up by the line's words wherever
 this page has them. The other lines keep the default head.

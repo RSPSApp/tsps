@@ -252,6 +252,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     SILK: "Silk for the balloon, thank you.",
     BOWL: "Ah the bowl. This will be used to hold the fuel while it heats the air in the balloon.",
     BASKET: "Great! Let me just put it all together and we'll be ready for lift off! Speak to me again in a moment.",
+    MATERIAL_LIST: "Yellow dye Red dye Ten pieces of silk A clay bowl",
     COMBINED: "There you go! You look like a true airship pilot now.",
     ENTRANA_SEARCH: "Weapons are not allowed on Entrana. I must search you first.",
     RETURN_INTRO: "I have also hired assistants to watch over the balloons at each new location we go to. They will help you get where you want to go.",
@@ -880,6 +881,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
           player.setAttribute(RETURN_CHECK_ATTRIBUTE, 1);
           player.getPacketSender().sendVarbit(VARBIT_ZEP_RETURN_CHECK, 1);
         };
+        return;
+      case LINES.MATERIAL_LIST:
+        // One material a line (rsprox bcc1c3e9 tick 1463).
+        event.text = "Yellow dye<br>Red dye<br>Ten pieces of silk<br>A clay bowl";
         return;
       case LINES.COMBINED:
         // The transcript writes his refusal after this line, so it is said here when nothing was combined.

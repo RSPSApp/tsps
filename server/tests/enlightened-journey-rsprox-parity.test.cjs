@@ -199,3 +199,13 @@ test("an origami balloon's structure is made once Auguste has asked for it, not 
     assert.deepEqual(carried(f), made ? [I.BALLOON_STRUCTURE] : [I.PAPYRUS, I.BALL_OF_WOOL], `zep_quest ${stage}`);
   }
 });
+
+// Recording bcc1c3e9 tick 1463: the box's text is "Yellow dye<br>Red dye<br>Ten pieces of silk<br>A clay bowl".
+test("Auguste's list has one material on each line of its box", async (t) => {
+  const f = actor(t, { stage: 60 });
+  const sent = [], sender = f.player.getPacketSender(), string = sender.sendString.bind(sender);
+  sender.sendString = (text, uid) => { sent.push(String(text)); return string(text, uid); };
+  await h.talk(f, h.spawn(f, AUGUSTE, AUGUSTE_AT));
+  await playTo(f, "Yellow dye Red dye Ten pieces of silk A clay bowl");
+  assert.ok(sent.includes("Yellow dye<br>Red dye<br>Ten pieces of silk<br>A clay bowl"), JSON.stringify(sent.slice(-6)));
+});

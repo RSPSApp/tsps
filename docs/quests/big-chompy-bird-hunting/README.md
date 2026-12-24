@@ -88,6 +88,23 @@ His arrow (projectile 242) starts at client cycle 41 and lands at 46 plus 5 a ti
 
 The toad's "!!Croak!!" comes with toad_croak (1458, range 5) on its tile (02541b7d 1229, f918e129 781, 2a829bf8 10326).
 
+### The bait
+
+The tick after a toad is put down the player walks one tile west off it and 293 goes from 25 to 30 (`02541b7d` 782-783,
+`f918e129` 713-714, `b165e47c` 988-989, `60044141` 1322-1323, `4fe63981` 5063-5064); the same step follows every later toad.
+Counted from the tick the toad appears:
+
+| What | Ticks later | Seen at |
+| --- | --- | --- |
+| First try | 24 | `60044141` 1770 to 1794 |
+| Second try | 49 | `02541b7d` 1352 to 1401, `f918e129` 713 to 762, `b165e47c` 1884 to 1933, `4fe63981` 5695 to 5744 |
+| Fourth try, and the burst on the same tick | 99 | `b165e47c` 1164 to 1263, `60044141` 1999 to 2098 |
+| Burst unanswered | 99 | `02541b7d` 782 to 881 and 977 to 1076, `b165e47c` 988 to 1087, `60044141` 1322 to 1421 |
+| The toad itself goes | 100 | the tick after each burst |
+
+"You're hit by bits of exploding toad!" is a spam message, with a hit of 1 or 2, for the player on the next tile
+(`60044141` 2098, `4fe63981` 5162, 5308, 5460 and 5631). Ours: a player who can't step west takes the east, south or north side.
+
 ### Bellows on the bubbles
 
 Ogre bellows used on swamp bubbles (684) fill the tick after the click just as Suck fills them: "You collect some gas from the
@@ -121,8 +138,6 @@ with one empty pair in the pack. Ours: with several pairs only the one used is f
 - Rantz's spit-roast is the map's one multiloc (multi_chompybird_spitroast_entity 6895 at 2630,2990, varbit
   ogre_spit_roaster; the capture's use at 1472 names 6895). Freeing Skrach's raw jubbly and skewered chompy cook
   on it too; Recipe for Disaster no longer spawns a second roast at 2632,2985 (#6281).
-- A bait bursting next to the player says "You're hit by bits of exploding toad!" (the Wiki transcript's line; no
-  capture stood beside a burst).
 - An escaped bloated toad's swamp toad leaves again after 100 ticks; inflating with a full pack (and fewer than
   three toads) keeps the old "You need an empty inventory slot for the bloated toad.".
 - Rantz's first seasoning line is rewritten to the player's own pick (the transcript's stage-50 page always says

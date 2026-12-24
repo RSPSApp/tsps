@@ -7,6 +7,8 @@
  *   the bait says "!!Croak!!" as the bird says "Gobble!", and the next tick the bait is gone (ticks 1013-1018);
  * - a bird that is not killed flies off with chompy_update_fly_up (30 client cycles late) and "Rawk!" (1098);
  * - a bait bursts with chompy_toad_exploding (30 cycles late) and toad_burst (1457, range 5) (943, 1367).
+ * The bait's own clock (its tries at 24, 49, 74 and 99 ticks, the burst at 99, the toad gone at 100) is from the README's
+ * public recordings ("The bait").
  */
 module.exports = function createChompyHunt(api, callbacks = {}) {
   const { Location, Animation, Graphic, HitDamage, HitMask, RegionManager, World, Task, TaskManager, CacheDefinitions, NpcIdentifiers, Sounds } = api.core;
@@ -25,11 +27,15 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
   const BURST_SOUND = 1457;
   const BURST_SOUND_RANGE = 5;
   const EFFECT_DELAY = 30;
-  /** Transcript:Big Chompy Bird Hunting, "standing next to the bloated toad when it explodes" (no capture stood there). */
+  /** Transcript:Big Chompy Bird Hunting, "standing next to the bloated toad when it explodes"; spam in the README's recordings. */
   const BURST_MESSAGE = "You're hit by bits of exploding toad!";
+  /** The tick a bait is put down is its first: its 25th, 50th, 75th and 100th are 24, 49, 74 and 99 later. */
+  const FIRST_AGE = 1;
   const LEAVING_FLAG = "chompy-hunt:leaving";
   const BLOCKED_LANDING = RegionManager.BLOCKED_MASK;
   const baits = new Map(), birds = new Map(), carcasses = new Map(), departures = new Map();
+  /** Toads that burst this tick: they stay to be seen bursting (the graphic is 30 cycles late) and go on the next. */
+  const burstToads = new Set();
   let task = null;
   /**
    * Burst hits still waiting in their owner's hit queue. Wiki (Bloated toad): the burst "cannot kill
@@ -158,7 +164,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
 
   function removeBait(bait, burst = false) {
     if (!baits.delete(bait.npc)) return;
-    removeActor(bait.npc);
+    if (burst) burstToads.add(bait.npc);
+    else removeActor(bait.npc);
     if (burst) {
       const player = bait.player;
       Sounds.playAreaSound({ soundId: BURST_SOUND, x: bait.at.getX(), y: bait.at.getY(), level: bait.at.getZ(),
@@ -173,7 +180,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
           const hit = new HitDamage(damage, HitMask.RED);
           bursts.add(hit);
           player.getCombat().getHitQueue().addPendingDamage([hit]);
-          player.sendMessage(BURST_MESSAGE);
+          player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, BURST_MESSAGE);
         }
       }
     }
@@ -235,6 +242,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
   }
 
   function tick() {
+    for (const toad of burstToads) removeActor(toad);
+    burstToads.clear();
     for (const departure of [...departures.values()]) {
       if (!departure.player.isRegistered() || departure.area?.isDestroyed() || ++departure.age >= leaving.ticks) {
         departures.delete(departure.npc);
@@ -276,7 +285,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
       if (!bait.attracted && bait.age % ROLL_INTERVAL === 0 && Math.random() < 1 / 5) attract(bait);
       if (bait.age >= BAIT_LIFETIME) removeBait(bait, true);
     }
-    if (baits.size + birds.size + carcasses.size + departures.size === 0) {
+    if (baits.size + birds.size + carcasses.size + departures.size + burstToads.size === 0) {
       task.stop();
       task = null;
     }
@@ -298,7 +307,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     }
     const npc = spawn(NpcIdentifiers.BLOATED_TOAD, at, player, area);
     if (!npc) return false;
-    baits.set(npc, { npc, at, area, player, age: 0, attracted: false });
+    baits.set(npc, { npc, at, area, player, age: FIRST_AGE, attracted: false });
     ensureTask();
     return true;
   }
@@ -314,6 +323,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     }
   }
   function shutdown() {
+    for (const toad of burstToads) removeActor(toad);
+    burstToads.clear();
     for (const collection of [baits, birds, carcasses, departures]) {
       for (const npc of collection.keys()) removeActor(npc);
       collection.clear();

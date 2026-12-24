@@ -179,3 +179,59 @@ for (const [what, leave] of [["bellows that leave the pack", (f) => f.player.get
     assert.ok(!lines(f).some(([, text]) => text === COLLECTS));
   });
 }
+
+const TILE = (l) => [l.getX(), l.getY(), l.getZ()];
+
+test("a toad put down: the next tick the player walks a tile west off it and the quest is at 30", async (t) => {
+  const f = actor(t, { stage: 25, items: [[I.BLOATED_TOAD, 2]], at: BAIT });
+  t.mock.method(Math, "random", () => 0.99);
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  const [toad] = npcs(f, core.NpcIdentifiers.BLOATED_TOAD);
+  assert.deepEqual([h.stage(f), TILE(f.player.getLocation()), TILE(toad.getLocation())], [25, BAIT, BAIT]);
+  h.tick(f);
+  assert.deepEqual([h.stage(f), TILE(f.player.getLocation())], [30, [BAIT[0] - 1, BAIT[1], 0]]);
+  // The second toad, on the new tile.
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  h.tick(f);
+  assert.deepEqual([h.stage(f), TILE(f.player.getLocation())], [30, [BAIT[0] - 2, BAIT[1], 0]]);
+});
+
+test("a player moved away in that tick stays where they are, and the quest still moves on", async (t) => {
+  const f = actor(t, { stage: 25, items: [[I.BLOATED_TOAD, 1]], at: BAIT });
+  t.mock.method(Math, "random", () => 0.99);
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  f.player.moveTo(new core.Location(...AWAY));
+  h.ticks(f, 2);
+  assert.deepEqual([h.stage(f), TILE(f.player.getLocation())], [30, AWAY]);
+});
+
+for (const roll of [1, 2, 3, 4]) {
+  test(`the bait's try ${roll} calls the bird ${25 * roll - 1} ticks after it is placed`, async (t) => {
+    const f = actor(t, { stage: 45, items: [[I.BLOATED_TOAD, 1]], at: BAIT });
+    let chance = 0.99;
+    t.mock.method(Math, "random", () => chance);
+    await itemOp(f, I.BLOATED_TOAD, "Drop");
+    h.ticks(f, 25 * roll - 2);
+    chance = 0;
+    assert.equal(npcs(f, core.NpcIdentifiers.CHOMPY_BIRD).length, 0);
+    h.tick(f);
+    assert.equal(npcs(f, core.NpcIdentifiers.CHOMPY_BIRD).length, 1);
+  });
+}
+
+test("an ignored bait bursts 99 ticks after it is placed, the toad goes a tick later, and a player beside it is told in spam", async (t) => {
+  const f = actor(t, { stage: 25, items: [[I.BLOATED_TOAD, 1]], at: BAIT });
+  t.mock.method(Math, "random", () => 0.99);
+  const said = sent(f, "sendTypedMessage");
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  const down = f.tick, [toad] = npcs(f, core.NpcIdentifiers.BLOATED_TOAD);
+  const burst = () => f.calls.filter(({ name }) => name === "sendGraphic").map(({ tick }) => tick - down);
+  h.ticks(f, 98);
+  assert.deepEqual(burst(), []);
+  h.tick(f);
+  assert.deepEqual([burst(), toad.isRegistered()], [[99], true]);
+  assert.deepEqual(said.filter(({ args }) => String(args[1]).includes("exploding toad")).map(({ args }) => args),
+    [[core.ChatType.SPAM, "You're hit by bits of exploding toad!"]]);
+  h.tick(f);
+  assert.equal(toad.isRegistered(), false);
+});

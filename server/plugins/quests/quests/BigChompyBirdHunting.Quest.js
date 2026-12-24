@@ -144,6 +144,9 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const DEMO_MISS_TICKS = 3;
   /** The clearing's hint arrow lasts 50 ticks (786-836). */
   const BAIT_HINT_TICKS = 50;
+  /** The tick after a toad is put down: the player steps off it and the quest moves to 30. */
+  const STEP_OFF_TICKS = 1;
+  const STEP_OFF_SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const MAX_BLOATED_TOADS = 3;
   const ESCAPED_TOAD_TICKS = 100;
   const ESCAPED_TOAD_WANDER = 3;
@@ -911,7 +914,18 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     player.getInventory().deleteNumber(BLOATED_TOAD, 1);
     player.performAnimation(new Animation(PLACE_ANIMATION));
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully place the bloated toad bait.");
-    if (stage === STAGE_SHOWN_TOAD) quest.setStage(player, STAGE_WAITING_CHOMPY);
+    const tile = player.getLocation().clone();
+    later(player, STEP_OFF_TICKS, () => {
+      if (player.getLocation().equals(tile)) stepOffBait(player);
+      if (quest.getStage(player) === STAGE_SHOWN_TOAD) quest.setStage(player, STAGE_WAITING_CHOMPY);
+    });
+  }
+
+  /** Live walks the player one tile west off the toad (README, "The bait"). Ours: the other sides when west is blocked. */
+  function stepOffBait(player) {
+    const queue = player.getMovementQueue?.();
+    const side = STEP_OFF_SIDES.find(([x, y]) => queue?.canWalk(x, y));
+    if (side) queue.walkStep(...side);
   }
 
   /** The hats branch of Rantz's post-quest page: the "Can I have a hat please?" answer, past his "show me" line. */

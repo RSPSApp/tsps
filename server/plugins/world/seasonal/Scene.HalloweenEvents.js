@@ -7,20 +7,10 @@
 const source = require("./data/halloween-2025-archive.json");
 const scene = require("./data/halloween-2025-scene.json");
 const { BUNDLE } = require("./Progress.HalloweenEvents");
+const Change = require("./Change.SeasonalEvents");
 let state = null;
 
-function sameTile(object, row) {
-  const p = object.getLocation();
-  return p.getX() === row.x && p.getY() === row.y && p.getZ() === row.z && object.getType() === row.shape;
-}
 function globalObject(object) { return !object.getPrivateArea() && !object.getOwner(); }
-function standing(core, row) {
-  return [...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(row.x, row.y, row.z)) ?? [])];
-}
-function foreignOnTile(core, row, owned) {
-  return core.ObjectManager.objectsAt(new core.Location(row.x, row.y, row.z))
-    .some(object => globalObject(object) && sameTile(object, row) && !owned.has(object));
-}
 function install(api, bundles) {
   const request = { bundles };
   api.emitCustomEvent("definition-archives:install", request);
@@ -40,9 +30,9 @@ function bounds(object) {
   if (object.getType() <= 3) return { x: p.getX() - 1, y: p.getY() - 1, maxX: p.getX() + 1, maxY: p.getY() + 1, z: p.getZ() };
   return { x: p.getX(), y: p.getY(), maxX: p.getX() + width - 1, maxY: p.getY() + height - 1, z: p.getZ() };
 }
-function repairClipping(core, objects) {
-  if (!objects.length) return;
-  const affected = objects.map(bounds);
+function repairClipping(core, rows) {
+  if (!rows.length) return;
+  const affected = rows.flatMap(row => [row.object, ...row.normal]).filter(Boolean).map(bounds);
   // Clip masks are shared OR bits: reapply standing geometry over changed footprints.
   // Only what can reach the changed footprints: the cache's largest object is 33 tiles wide.
   const near = new Set(affected.flatMap(r => core.MapObjects.mapObjects.inArea(r.x - 33, r.y - 33, r.maxX + 1, r.maxY + 1, r.z)));
@@ -56,17 +46,6 @@ function repairClipping(core, objects) {
 }
 function locId(core, row) {
   return row.archived ? core.CacheDefinitions.getArchivedId(BUNDLE, "loc", row.symbol) : row.sourceId;
-}
-function placeAll(api, rows) {
-  const c = api.core, changed = [];
-  for (const row of rows) {
-    for (const original of row.originals) {
-      if (c.MapObjects.get(original.getId(), original.getLocation(), null) === original) c.ObjectManager.deregister(original, true);
-      changed.push(original);
-    }
-    if (row.object) { c.ObjectManager.register(row.object, true); changed.push(row.object); }
-  }
-  repairClipping(c, changed);
 }
 function spawnChairs(api) {
   const c = api.core, npcs = [];
@@ -98,17 +77,12 @@ function open(api) {
       c.RegionManager.loadMapFiles(row.x, row.y, false);
       const region = c.RegionManager.getRegionid(c.RegionManager.regionIdForTile(row.x, row.y));
       if (!region?.isLoaded()) throw new Error("A Halloween scene region is not loaded");
-      if (c.World.getRemovedObjects().some(object => globalObject(object) && sameTile(object, row))) {
-        throw new Error("Another owner has removed scenery on a Halloween tile");
+      const covers = object => !row.removeOnly || (object.getId() === row.id && object.getFace() === row.rotation);
+      const planned = { ...row, covers };
+      if (row.removeOnly && !Change.taken(api, planned) && Change.covered(c, planned).length !== 1) {
+        throw new Error("Native scenery differs at a displaced Halloween tile");
       }
-      if (!row.removeOnly) {
-        if (foreignOnTile(c, row, new Set())) throw new Error("Runtime scenery occupies a Halloween tile");
-        return { ...row, originals: [] };
-      }
-      const originals = standing(c, row).filter(object => globalObject(object) && object.isMapOriginal() &&
-        object.getId() === row.id && sameTile(object, row) && object.getFace() === row.rotation);
-      if (originals.length !== 1) throw new Error("Native scenery differs at a displaced Halloween tile");
-      return { ...row, originals };
+      return planned;
     });
     const bundle = bundleFor(c);
     c.CacheDefinitions.getDefinitionArchiveChanges([...existing, bundle]);
@@ -120,7 +94,7 @@ function open(api) {
       const object = row.removeOnly ? null : new c.GameObject(id, new c.Location(row.x, row.y, row.z), row.shape, row.rotation, null);
       state.rows.push({ ...row, object });
     }
-    placeAll(api, state.rows);
+    Change.layOut(api, BUNDLE, "Halloween scene", state.rows, rows => repairClipping(c, rows));
     state.chairs = spawnChairs(api);
     state.ready = true;
     return { handled: true };
@@ -135,25 +109,15 @@ function open(api) {
 
 function close(api) {
   if (!state) return { handled: true };
-  const c = api.core, owned = new Set(state.rows.map(row => row.object).filter(Boolean));
+  const c = api.core;
   try {
     const installed = c.CacheDefinitions.getDefinitionArchiveBundles().find(bundle => bundle.id === BUNDLE);
     if (installed && JSON.stringify(installed) !== JSON.stringify(state.bundle)) throw new Error("Halloween archive has changed ownership");
-    for (const row of state.rows) if (!row.removeOnly && foreignOnTile(c, row, owned)) throw new Error("A different runtime owner now occupies a Halloween tile");
     state.ready = false;
     for (const npc of state.chairs) if (npc.isRegistered()) api.removeNpc(npc);
     state.chairs = [];
     // Deregister while the archived types still exist, then restore the originals.
-    const changed = [];
-    for (const row of state.rows) if (row.object && c.World.getObjects().includes(row.object)) {
-      c.ObjectManager.deregister(row.object, true);
-      changed.push(row.object);
-    }
-    for (const row of state.rows) for (const original of row.originals) {
-      if (c.MapObjects.get(original.getId(), original.getLocation(), null) !== original) c.ObjectManager.register(original, true);
-      changed.push(original);
-    }
-    repairClipping(c, changed);
+    Change.takeAway(api, BUNDLE, state.rows, rows => repairClipping(c, rows));
     if (installed) install(api, c.CacheDefinitions.getDefinitionArchiveBundles().filter(bundle => bundle.id !== BUNDLE));
     state = null;
     return { handled: true };
@@ -165,15 +129,7 @@ function close(api) {
 /** The region loader recreates native objects; take ours back over in that region. */
 function replay(api, { regionId }) {
   if (!state?.ready) return { handled: true };
-  const c = api.core, rows = state.rows.filter(row => c.RegionManager.regionIdForTile(row.x, row.y) === regionId);
-  const changed = [];
-  for (const row of rows) {
-    const reloaded = standing(c, row).filter(object => object !== row.object && globalObject(object) && sameTile(object, row) &&
-      row.originals.some(original => original.getId() === object.getId() && original.getFace() === object.getFace()));
-    for (const object of reloaded) { c.ObjectManager.deregister(object, true); changed.push(object); }
-    if (row.object && !c.World.getObjects().includes(row.object)) { c.ObjectManager.register(row.object, true); changed.push(row.object); }
-  }
-  repairClipping(c, changed);
+  Change.replay(api, state.rows, regionId, rows => repairClipping(api.core, rows));
   return { handled: true };
 }
 

@@ -101,6 +101,48 @@ test("Block takes a fifth off a monster's hit from the eighth tick after the bul
   assert.equal(landed(npc, player, 50), 50, 'Pummel takes it all');
 });
 
+/** What `player` loses to `hits`, queued straight to them, as they land. */
+function lost(player, ...hits) {
+  player.setHitpoints(99);
+  player.getCombat().getHitQueue().addPendingDamage(hits);
+  World.tick();
+  return 99 - player.getHitpoints();
+}
+
+test("Block takes a fifth off a monster's attack that is dealt straight, once", async (t) => {
+  const player = bearer(t);
+  const npc = dummy(t);
+  const rival = World.player(t, FIELD);
+  const red = (damage) => new HitDamage(damage, HitMask.RED);
+  await choose(player, 'BLOCK');
+  assert.equal(lost(player, red(30).markAttack()), 30, 'just put on');
+  World.tick(8);
+  assert.equal(lost(player, red(30).markAttack()), 24, 'a stomp or a special on a tile');
+  assert.equal(lost(player, red(30).setSource(npc)), 24, 'one that names the monster');
+  assert.equal(lost(player, red(30).markAttack(), red(9).markAttack()), 31, 'each splat, rounded down');
+
+  const rolled = red(30);
+  core.CombatFactory.applyIncomingHitDamage(npc, player, core.CombatType.MELEE, rolled);
+  assert.equal(lost(player, rolled.setSource(npc)), 24, 'an ordinary hit is not cut again as it lands');
+
+  assert.equal(lost(player, red(30).markAttack().setSource(rival)), 30, "a player's");
+  assert.equal(lost(player, red(30).setSource(rival).markReflected()), 30, "a player's recoil");
+  assert.equal(lost(player, red(30)), 30, 'a fall or a trap');
+  assert.equal(lost(player, new HitDamage(10, HitMask.GREEN).setSource(npc)), 10, 'poison');
+  await choose(player, 'PUMMEL');
+  assert.equal(lost(player, red(30).markAttack()), 30, 'Pummel takes it all');
+});
+
+test("Block takes a fifth off the damage of Cerberus' souls", async (t) => {
+  const player = bearer(t);
+  await choose(player, 'BLOCK');
+  World.tick(8);
+  player.setHitpoints(99);
+  require('../plugins/bosses/cerberus/Common.Cerberus').hurtPlayer(player, 30);
+  World.tick();
+  assert.equal(player.getHitpoints(), 75);
+});
+
 test('someone who logs in with it on has not just switched to it', async (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const player = bearer(t);
@@ -139,7 +181,44 @@ test('from Block to Pummel the next attack waits 8 ticks, whatever is wielded by
   assert.equal(firstSwing(player, npc) - again, 8, 'with a scimitar');
 });
 
-test('the 8 ticks are only for leaving Block for Pummel', async (t) => {
+test('from Block to another weapon, or to none, the next attack waits 8 ticks too', async (t) => {
+  const player = bearer(t);
+  const npc = dummy(t);
+  await choose(player, 'BLOCK');
+  World.tick(20);
+  let at = now();
+  World.wear(player, 'IRON_SCIMITAR');
+  assert.equal(firstSwing(player, npc) - at, 8, 'a scimitar');
+
+  const { Bank } = require('../dist/game/model/container/impl/Bank');
+  const takenOff = {
+    'taken off': () => core.EquipPacketListener.unequip(player, core.Equipment.WEAPON_SLOT),
+    'put in the bank': () => Bank.depositItems(player, player.getEquipment(), true),
+  };
+  for (const [how, takeOff] of Object.entries(takenOff)) {
+    player.getCombat().reset();
+    World.wear(player, 'DINHS_BULWARK');
+    World.tick(20);
+    assert.equal(player.getFightType(), core.FightType.BULWARK_BLOCK);
+    at = now();
+    takeOff();
+    assert.ok(!player.getEquipment().contains(core.ItemIdentifiers.DINHS_BULWARK), how);
+    assert.equal(firstSwing(player, npc) - at, 8, how);
+  }
+});
+
+test('a longer wait than the 8 ticks is kept', async (t) => {
+  const player = bearer(t);
+  const npc = dummy(t);
+  await choose(player, 'BLOCK');
+  World.tick(20);
+  const at = now();
+  player.getCombat().extendAttackDelay(12);
+  World.wear(player, 'IRON_SCIMITAR');
+  assert.equal(firstSwing(player, npc) - at, 12);
+});
+
+test('the 8 ticks are only for leaving Block', async (t) => {
   const player = bearer(t);
   const npc = dummy(t);
   await choose(player, 'PUMMEL');
@@ -148,11 +227,16 @@ test('the 8 ticks are only for leaving Block for Pummel', async (t) => {
   assert.ok(firstSwing(player, npc) - chosen <= 2, 'Pummel chosen again');
 
   player.getCombat().reset();
-  await choose(player, 'BLOCK');
   World.tick(20);
-  const at = now();
+  let at = now();
   World.wear(player, 'IRON_SCIMITAR');
-  assert.ok(firstSwing(player, npc) - at <= 2, 'another weapon in place of Block');
+  assert.ok(firstSwing(player, npc) - at <= 2, 'another weapon in place of Pummel');
+
+  player.getCombat().reset();
+  World.tick(20);
+  at = now();
+  World.wear(player, 'RUNE_SCIMITAR');
+  assert.ok(firstSwing(player, npc) - at <= 2, 'one scimitar for another');
 });
 
 test('no combat spell can be cast with it on, in either style', async (t) => {

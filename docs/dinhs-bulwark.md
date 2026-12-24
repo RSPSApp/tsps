@@ -2,7 +2,8 @@
 
 Its special attack, Shield Bash (`server/plugins/combat/specials/DinhsBulwark.SpecialAttack.js`), and its two
 styles, Pummel and Block (`server/plugins/combat/effects/DinhsBulwark.EquipmentEffects.js`). Everything here is from the
-[Dinh's bulwark](https://oldschool.runescape.wiki/w/Dinh%27s_bulwark) Wiki page.
+[Dinh's bulwark](https://oldschool.runescape.wiki/w/Dinh%27s_bulwark) Wiki page and the
+[update of its release](https://oldschool.runescape.wiki/w/Update:Chambers_of_Xeric).
 
 Recordings on rsprox.com show it only on players other than the recorder:
 
@@ -20,21 +21,32 @@ None shows what Pummel or Block do. Nor do they show who is on which style.
 - **Pummel** adds strength bonus from the wearer's stab, slash, crush and ranged defence bonuses:
   (their sum - 800) / 12 - 38, rounded down before the 38 comes off, and never less than nothing. The rounding is the
   [Wiki's damage calculator](https://github.com/weirdgloop/osrs-dps-calc)'s.
-- **Block** can't attack, with the special either, and takes 20% less damage from monsters' hits. That starts 8
-  ticks after the bulwark is put on. It is worked out as a hit lands, as the Justiciar set's is. The Wiki has all damage
-  cut but a player's. Here poison, venom and the damage some bosses' special attacks deal directly aren't.
-- **From Block to Pummel** the next attack can't come for 8 ticks, also after wielding something else.
+- **Block** can't attack, with the special either, and takes 20% less damage from monsters' attacks. That starts 8
+  ticks after the bulwark is put on. It is worked out as a hit lands, as the Justiciar set's is. An attack that deals its
+  damage straight, such as Cerberus' souls or the Corporeal Beast's stomp, is cut too, if the damage names the monster or is
+  marked as its attack (`HitDamage.countsAsAttack`, [logout.md](logout.md)).
+- **Leaving Block**, for Pummel, another weapon or bare hands, holds the next attack back 8 ticks. The update has the wait
+  for another weapon as well; the Wiki has its length. A longer wait is kept.
 - **In either style** no combat spell can be cast: "Your bulwark gets in the way".
 - **A dwarf multicannon** whose owner is on Block turns without firing, with the filtered "Your bulwark shuns your
   cowardliness; stopping your cannon from firing.".
 - **Akkha**, choosing between players as close to him, takes the one with the highest single defence bonus, and counts it
   half as much again for a bulwark's wearer (Mod Ash, 12 August 2026, quoted on the Wiki).
 
+**Not cut on Block,** though the update and the Wiki have all damage cut but a player's:
+
+- poison and venom;
+- damage with no monster behind it, such as a trap or a fall;
+- damage the rooms of the Theatre of Blood, the Tombs of Amascut and the Chambers of Xeric deal straight, and that of a few
+  arenas and bosses which neither names a monster nor is marked (the Colosseum's, the Crystalline and Corrupted Hunllef's,
+  the Abyssal Sire's). The raids' helpers also serve puzzles, mazes and scripted deaths.
+
 Ours, as the Wiki doesn't say:
 
 - an attack tried on Block is given up without a line;
 - the reduced damage is rounded down, and with the Justiciar set on that set's share comes off first;
 - a special attack that comes at once, such as the granite maul's, doesn't wait for the 8 ticks after Block;
+- leaving Pummel for another weapon holds nothing back;
 - someone who logs in with the bulwark on has not just put it on, and changing style doesn't start the 8 ticks again;
 - the cannon's line comes each time it faces something it would have shot.
 

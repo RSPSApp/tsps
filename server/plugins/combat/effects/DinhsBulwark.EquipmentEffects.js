@@ -1,9 +1,9 @@
 /**
  * Dinh's bulwark's two styles (docs/dinhs-bulwark.md; https://oldschool.runescape.wiki/w/Dinh%27s_bulwark).
  * Pummel adds strength bonus from the wearer's defence bonuses. Block can't attack and takes 20% less damage
- * from what monsters hit with, from the eighth tick after the bulwark is put on. Going from Block to Pummel
- * holds the wearer's next attack back 8 ticks, whatever they wield by then. No combat spell can be cast with
- * it in either style, and a cannon's owner on Block keeps it from firing.
+ * from monsters' attacks, from the eighth tick after the bulwark is put on. Going from Block to Pummel or to
+ * another weapon holds the next attack back 8 ticks. No combat spell can be cast with it in either style, and
+ * a cannon's owner on Block keeps it from firing.
  */
 const BLOCKED_SHARE = 0.8;
 const SWITCH_TICKS = 8;
@@ -14,11 +14,15 @@ const STRENGTH_LESS = 38;
 /** The Wiki quotes this one without a full stop. */
 const NO_SPELLS = "Your bulwark gets in the way";
 const NO_CANNON = "Your bulwark shuns your cowardliness; stopping your cannon from firing.";
+/** The style last chosen for each kind of weapon (FightType.COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE): { category: style }. */
+const STYLES_ATTRIBUTE = "combat:style-by-category";
 
 let api = null;
 
 /** The players with a bulwark on, and the tick each put it on. */
 const wornSince = new WeakMap();
+/** The hits Block has been asked about as they were worked out, not to be cut again as they land. */
+const asked = new WeakSet();
 
 function bind(pluginApi) {
   api = pluginApi;
@@ -42,8 +46,18 @@ function loggedIn({ player }) {
 }
 
 function equipmentChanged({ player }) {
-  if (!wearsBulwark(player)) wornSince.delete(player);
-  else if (!wornSince.has(player)) wornSince.set(player, api.core.World.getProcessCycle());
+  if (wearsBulwark(player)) {
+    if (!wornSince.has(player)) wornSince.set(player, api.core.World.getProcessCycle());
+  } else if (wornSince.delete(player) && leftOnBlock(player)) {
+    player.getCombat().extendAttackDelay(SWITCH_TICKS);
+  }
+}
+
+/** Asked of the bulwark's own remembered style: the next weapon's may be assigned already, or not yet. */
+function leftOnBlock(player) {
+  const { FightType, WeaponInterfaces } = api.core;
+  const style = player.getAttribute(STYLES_ATTRIBUTE)?.[WeaponInterfaces.BULWARK.getCategory()];
+  return style === FightType.BULWARK_BLOCK.getChildId();
 }
 
 /** Ours: rounded down, as the Wiki's damage calculator does. */
@@ -57,12 +71,18 @@ function pummelStrength(entity, strengthBonus) {
 }
 
 function blockDamage(entity, hitDamage, { attacker } = {}) {
+  asked.add(hitDamage);
   if (!entity.isPlayer() || attacker?.isPlayer()) return;
   const player = entity.getAsPlayer();
   if (!inStyle(player, "BULWARK_BLOCK")) return;
   const since = wornSince.get(player) ?? -Infinity;
   if (api.core.World.getProcessCycle() - since < SWITCH_TICKS) return;
   hitDamage.multiplyDamage(BLOCKED_SHARE);
+}
+
+/** "combat:damage-apply": a monster's attack that rolls no hit (a stomp, a special on a tile) is only seen as it lands. */
+function blockDirectDamage({ target, hit }) {
+  if (target.isPlayer() && !asked.has(hit) && hit.countsAsAttack()) blockDamage(target, hit, { attacker: hit.getSource() });
 }
 
 /** Only an attack of the wearer's own has a method: Retribution, a cannon and the like ask without one. */
@@ -101,6 +121,7 @@ module.exports = function registerDinhsBulwarkEffects(pluginApi) {
   pluginApi.onCustomEvent("dwarf-cannon:before-shot", holdCannon);
   pluginApi.registerMeleeStrengthBonusModifier(pummelStrength);
   pluginApi.registerIncomingDamageModifier(blockDamage, { reducesRoll: true });
+  pluginApi.onCustomEvent("combat:damage-apply", blockDirectDamage);
   pluginApi.onCanAttack(refuseAttack);
 };
 

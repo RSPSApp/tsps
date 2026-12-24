@@ -10,6 +10,7 @@
  * - `group`: the param's value; `attribute`: the player attribute that keeps the group's amount; `max`: the most
  *   charges an item holds;
  * - `materials`: [[ItemIdentifiers name, how many], ...] for `step` charges (default 1), or a function of the item;
+ * - `whole`: true for an item that by hand takes no lot it can't hold in full;
  * - `read(item, player)`, `write(item, charges, player, api)`: the item's charges;
  * - `items`: for a group shared by several plugins, the ItemIdentifiers names of this one's.
  */
@@ -87,13 +88,15 @@ function registerGroup(api, spec) {
   /**
    * Tops one withdrawn item up. Charges are never taken off. Where one lot of materials gives several charges, the
    * last lot may pass the amount asked for, and gives only what the item has room for (the Wiki's 85,899,346
-   * ecto-tokens for a full bonecrusher are rounded up).
+   * ecto-tokens for a full bonecrusher are rounded up), unless the item is a `whole` one: "the bankers can only charge
+   * items you'd be able to do in your inventory" (update of 5 March 2025).
    */
   function topUp(player, item, target) {
     const before = spec.read(item, player);
     if (before >= target) return false;
     const step = spec.step ?? 1;
-    const wanted = Math.ceil((target - before) / step);
+    const wanted = Math.min(Math.ceil((target - before) / step), spec.whole ? Math.floor((spec.max - before) / step) : Infinity);
+    if (wanted === 0) return false;
     const materials = (typeof spec.materials === "function" ? spec.materials(item) : spec.materials)
       .map(([name, each]) => ({ id: core.ItemIdentifiers[name], each }));
     const lots = materials.reduce((most, { id, each }) =>

@@ -184,6 +184,24 @@ test('a lot of materials is used whole, and the last one fills the item up', asy
   assert.deepEqual(full.messages, []);
 });
 
+test('the three items that take no part of a lot by hand take none from the bank either', async (t) => {
+  for (const [name, itemId, key, max, step, material] of [
+    ['ring of suffering', I.RING_OF_SUFFERING_R_, 'ring-of-suffering:charges', 100000, 40, 'RING_OF_RECOIL'],
+    ['sailors\' amulet', I.SAILORS_AMULET, 'sailors-amulet:charges', 10000, 10, 'LAW_RUNE'],
+    ['alchemist\'s amulet', core.CacheDefinitions.getObjId('amulet_of_chemistry_imbued_charged'), 'alchemists-amulet:charges', 5000, 10, 'AMULET_OF_CHEMISTRY'],
+  ]) {
+    const missing = async (room) => {
+      const player = banker(t, itemId, { [key]: max - room }, { [material]: 5, WATER_RUNE: 100 });
+      await bankOp(player, itemId, CONFIGURE_CHARGES_OP, max);
+      await bankOp(player, itemId, 1);
+      assert.deepEqual(player.messages, [], name);
+      return [max - held(player, itemId).getMetaValue(key), 5 - banked(player, material)];
+    };
+    assert.deepEqual(await missing(step - 1), [step - 1, 0], name);
+    assert.deepEqual(await missing(step + 1), [1, 1], name);
+  }
+});
+
 test('short of any one material, it charges what the bank pays for and says so', async (t) => {
   const player = banker(t, I.TRIDENT_OF_THE_SEAS, { 'trident-charges': 5 }, { DEATH_RUNE: 500, CHAOS_RUNE: 500, FIRE_RUNE: 203, COINS: 9000 });
   await bankOp(player, I.TRIDENT_OF_THE_SEAS, CONFIGURE_CHARGES_OP, 2500);

@@ -211,7 +211,7 @@ function initialize(pluginApi, doseHelper) {
 }
 
 const BANK_CHARGES = {
-  group: 4362, attribute: "bank-charges:alchemists-amulet", max: MAX_CHARGES, step: CHARGES_PER_AMULET,
+  group: 4362, attribute: "bank-charges:alchemists-amulet", max: MAX_CHARGES, step: CHARGES_PER_AMULET, whole: true,
   materials: [["AMULET_OF_CHEMISTRY", 1]], read: charges, write: setCharges,
 };
 

@@ -234,7 +234,7 @@ function itemAction(event) {
 }
 
 const BANK_CHARGES = {
-  group: 7040, attribute: "bank-charges:sailors-amulet", max: MAX_CHARGES, step: CHARGES_PER_SET,
+  group: 7040, attribute: "bank-charges:sailors-amulet", max: MAX_CHARGES, step: CHARGES_PER_SET, whole: true,
   materials: [["LAW_RUNE", LAW_RUNES_PER_SET], ["WATER_RUNE", WATER_RUNES_PER_SET]],
   read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
 };

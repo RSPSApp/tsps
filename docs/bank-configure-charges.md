@@ -73,7 +73,9 @@ staff costs here.
 - Charges are only ever added. An item that already holds more than the amount keeps it. 0 turns it off.
 - Where one unit buys several charges, the last one may pass the amount (10,050 up to 15,000 with crystal shards
   gives 15,050). It never passes the most an item holds: 19,950 up to 20,000 still takes a whole shard, as the
-  Wiki's 85,899,346 ecto-tokens for a bonecrusher are rounded up.
+  Wiki's 85,899,346 ecto-tokens for a bonecrusher are rounded up. The ring of suffering, the sailors' amulet and the
+  alchemist's amulet refuse such a unit by hand, so the bank doesn't use one either ("the bankers can only charge items
+  you'd be able to do in your inventory", [update of 5 March 2025](https://oldschool.runescape.wiki/w/Update:Game_Jam:_Charges_QoL)).
 - Where the uncharged item is another item, it doesn't have the option and is not topped up. The bonecrusher, its
   necklace and the ash sanctifier are, from 0.
 - With several materials the one that runs out first decides, and the shortfall line follows.
@@ -86,6 +88,7 @@ staff costs here.
 
 ## Not built
 
+- [Hofuthand](https://oldschool.runescape.wiki/w/Hofuthand_(weapons_and_armour)) at the Grand Exchange sets one amount for all items.
 - The Horn of plenty has the option, but nothing here charges it yet.
 - The Obligator, Zorya's tome and the Archivist's folio are charged here, but not from the bank yet: they belong to
   [The Fractured Archive](fractured-archive.md), which is being worked on.

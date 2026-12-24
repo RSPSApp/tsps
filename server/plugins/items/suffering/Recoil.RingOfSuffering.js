@@ -166,7 +166,7 @@ function discharge({ player, item }) {
 }
 
 const BANK_CHARGES = {
-  group: 4349, attribute: "bank-charges:ring-of-suffering", max: MAX_CHARGES, step: CHARGES_PER_RECOIL,
+  group: 4349, attribute: "bank-charges:ring-of-suffering", max: MAX_CHARGES, step: CHARGES_PER_RECOIL, whole: true,
   materials: [["RING_OF_RECOIL", 1]], read: charges, write: setCharges,
 };
 

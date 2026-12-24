@@ -1974,7 +1974,7 @@ test('COTS guards use the captured posts, facings and wander paths', () => {
   const { h, p } = childrenOfTheSun();
   h.quest.setStage(p, 10);
   p.moveTo(new core.Location(3211, 3437, 0));
-  h.line(p, N.SERGEANT_TOBYN, 'Right, we can work with that. Now get to it.');
+  h.line(p, N.SERGEANT_TOBYN, "Alright, I'll get to it.").before();
   const guards = h.npcs.filter(npc => [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196,
     N.GUARD_199, N.GUARD_202, N.GUARD_205, N.GUARD_208, N.GUARD_211, N.GUARD_214].includes(npc.getId()));
   assert.equal(guards.length, 10);

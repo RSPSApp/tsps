@@ -231,6 +231,7 @@ test('Children native stages: start, first meeting and 16→18→20→22→24 ha
   assert.equal(h.quest.getStage(p), 20, 'leaving the cell is native stage 20');
   p.moveTo(new core.Location(3202, 3473, 2));
   h.action(p, N.SERGEANT_TOBYN, 'VS01WH');
+  h.tick(3); // rsprox.com fd0123f7 t826-829
   assert.equal(h.quest.getStage(p), 22, 'Itzla departing is native stage 22');
   const resumed = h.hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: N.SERGEANT_TOBYN })).find(Boolean);
   assert.equal(resumed, 'interrogation-talking-again-after-itzla-departs', 'a relog at 22 resumes the closing roof dialogue');
@@ -818,6 +819,7 @@ test('Children cell scene places captured actors, walks Itzla and recovers on re
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3203, 3474, 2]);
   assert.ok(!h.npcs.some(npc => npc.getId() === N.BANDIT_20 && !npc.removed && npc.getOwner?.() === p));
   h.action(p, N.SERGEANT_TOBYN, 'VS01WH');
+  h.tick(3); // rsprox.com fd0123f7 t826-829
   assert.equal(h.quest.getStage(p), 22);
 });
 

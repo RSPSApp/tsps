@@ -394,9 +394,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     [HOUSE_CUTAWAY_ORNAMENT_ID, 3262, 3396, 5, 3],
     [HOUSE_CUTAWAY_ORNAMENT_ID, 3263, 3396, 5, 3],
   ];
-  const EAVESDROP_SHOTS = new Map([
-    ["You're late.", SHOT_ROOM],
-    ["This doesn't sound good. I'd better let that sergeant know.", SHOT_WINDOW],
+  /** What happens as a line comes up (fd0123f7 t104, t377, t413, t507 and t652). */
+  const LINE_STEPS = new Map([
+    ["Bah! Boring! What about you, stranger?", setMetAlina],
+    ["You're late.", showRoom],
+    ["This doesn't sound good. I'd better let that sergeant know.", (player) => shoot(player, SHOT_WINDOW)],
+    ["Alright, I'll get to it.", startMarking],
+    ["Excellent! Let's get started then.", enterCellStage],
   ]);
   // The song breaks off for two ticks, 23 ticks into the eavesdrop, in each of the five recordings of it.
   const MUSIC_SILENCE = 147;
@@ -1410,32 +1414,36 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   /**
-   * Speakers the Wiki labels by description get live's name and head; the first Alina/Noah chat
-   * records the meeting; Tobyn's briefing opens the marking.
+   * Speakers the Wiki labels by description get live's name and head, the eavesdrop's shots change with their lines, and a line that
+   * moves the quest on does so as it is shown.
    */
   function handleDialogueLine(event) {
     if (event.pages?.some?.((page) => page?.page === TOBYN_PAGE) && quest.isComplete(event.player)) tobynAfterQuest(event);
-    const { player, npcId, text } = event;
-    const head = isQuestPage(event.pages) ? SPEAKER_HEADS.get(event.step?.speaker) : undefined;
+    if (!isQuestPage(event.pages)) return;
+    const { player, text } = event;
+    const head = SPEAKER_HEADS.get(event.step?.speaker);
     if (head) {
       event.speakerId = head.id;
       event.speakerName = head.name;
     }
-    const shot = isQuestPage(event.pages) && quest.getStage(player) === STAGE_TAILED ? EAVESDROP_SHOTS.get(text) : undefined;
-    if (shot) event.before = () => (shot === SHOT_ROOM ? showRoom(player) : Scenes.camera(player, ...shot));
-    if ((ALINA_NPC_IDS.has(npcId) || NOAH_NPC_IDS.has(npcId)) && !metAlina(player)) {
-      setMetAlina(player);
-      return;
-    }
-    if (
-      TOBYN_NPC_IDS.has(npcId) &&
-      quest.getStage(player) === STAGE_REPORT &&
-      /get to it/i.test(String(text ?? ""))
-    ) {
-      quest.setStage(player, STAGE_MARKING);
-      syncGuardVarbits(player);
-      ensureGuards(player);
-    }
+    const step = LINE_STEPS.get(text);
+    if (step) event.before = () => step(player);
+  }
+
+  function shoot(player, shot) {
+    if (quest.getStage(player) === STAGE_TAILED) Scenes.camera(player, ...shot);
+  }
+
+  /** Tobyn's briefing is over: the posts can be marked. */
+  function startMarking(player) {
+    if (quest.getStage(player) !== STAGE_REPORT) return;
+    quest.setStage(player, STAGE_MARKING);
+    syncGuardVarbits(player);
+    ensureGuards(player);
+  }
+
+  function enterCellStage(player) {
+    if (quest.getStage(player) === STAGE_ROOF) quest.setStage(player, STAGE_CELL);
   }
 
   function tobynAfterQuest(event) {
@@ -1560,7 +1568,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         return;
       }
       case ENTER_CELL_STEP: {
-        // 1637: stage 18 at 8099, the fade at 8100, the cell, The Burning Sun and its camera at 8102-8103,
+        // 1637: stage 18 with the line before (8099), the fade at 8100, the cell, The Burning Sun and its camera at 8102-8103,
         // the fade in at 8104 and the first cell line at 8110.
         holdTranscript(event, 10);
         if (quest.getStage(player) < STAGE_CELL) quest.setStage(player, STAGE_CELL);
@@ -1598,14 +1606,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         return;
       }
       case ITZLA_DEPARTS_STEP: {
-        // 1637: the fade and the box at 8139, stage 22 at 8142, the fade in at 8143.
+        // 1637: the fade and the box at 8139, stage 22 and Itzla gone at 8142, the fade in at 8143.
         fadedBox(event, 4);
-        if (quest.getStage(player) < STAGE_ITZLA_LEFT) quest.setStage(player, STAGE_ITZLA_LEFT);
         const generation = newScene(player);
         fadeOut(player);
-        sceneLater(player, generation, 2, () => {
-          removeTracked(player, "cell-itzla");
-          removeTracked(player, "cell-bandit");
+        sceneLater(player, generation, 3, () => {
+          if (quest.getStage(player) < STAGE_ITZLA_LEFT) quest.setStage(player, STAGE_ITZLA_LEFT);
           removeTracked(player, "itzla");
         });
         sceneLater(player, generation, 4, () => fadeIn(player));

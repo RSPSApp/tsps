@@ -123,6 +123,15 @@ Christmas crowd, he could end the tail for a player who did nothing wrong.
   other quest scenes (`holdSceneClicks`). Also ours: a death, a teleport, a logout, or anything else on the server that closes the box ends the scene there: the player
   has everything back and stays where that took them, no later step runs, and the talk does not come back.
 
+### Varbits by line
+
+| Varbit | Changes with | `fd0123f7` |
+| --- | --- | --- |
+| 9646 to 1 | "Bah! Boring! What about you, stranger?" | t104 |
+| 9632 to 12 | "Alright, I'll get to it." | t507 |
+| 9632 to 18 | "Excellent! Let's get started then." | t652 |
+| 9632 to 22 | three ticks into the fade of "Itzla departs.", as he goes | t829 |
+
 ## Runs
 
 ### 2026-12-09 · agent · claude-opus-5-5

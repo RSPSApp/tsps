@@ -93,11 +93,11 @@ function getKeptItems(player, count, settings) {
 
 /**
  * One item's grave fee: the client multiplies the marker's count by the stack size. An item that comes apart is there as
- * its untradeable parts.
+ * its untradeable parts, and one that breaks as its broken form (only Permanent Deadman's grave gets one).
  */
-function graveFee(player, item, parts) {
+function graveFee(player, item, parts, settings) {
   const items = parts.length > 0 ? parts.filter((part) => !part.isPlayerTradeable()) : [item];
-  const query = { player, items: items.map((part) => ({ id: part.getId(), amount: 1 })), fee: 0 };
+  const query = { player, items: items.map((part) => ({ id: idAfterDeath(part, settings), amount: 1 })), fee: 0 };
   pluginApi.emitCustomEvent("gravestones:fee", query);
   return Math.max(0, Number(query.fee) || 0);
 }
@@ -154,7 +154,7 @@ function leftState(player, item, parts, settings) {
 function itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings) {
   if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item, settings)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
   if (!lostOnDeath) return { itemId: left, quantity: 1 };
-  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item, parts) };
+  if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item, parts, settings) };
   return { itemId: LOST_ITEM_STATE, quantity: 1 };
 }
 
@@ -186,10 +186,18 @@ function breakCost(item, settings) {
   return query.cost == null ? null : Math.max(0, Number(query.cost) || 0);
 }
 
+/** The id an unprotected item has after the previewed death: its broken or mangled form's if it breaks (`broken-items:broken-form`). */
+function idAfterDeath(item, settings) {
+  const query = { itemId: item.getId(), wildernessLevel: settings.wildernessLevel, brokenId: null };
+  if (breakCost(item, settings) != null) pluginApi.emitCustomEvent("broken-items:broken-form", query);
+  return query.brokenId ?? query.itemId;
+}
+
 function getDeathItems(player, toKeep, settings, cosmetic = []) {
   const kept = new Set(toKeep);
   const protectedItems = new Set(cosmetic);
-  const grave = { player, playerKill: settings.playerKill, makesGrave: false };
+  // `tradeablesToFloor`: a mode's rule (Permanent Deadman) that the grave gets only the untradeables.
+  const grave = { player, playerKill: settings.playerKill, makesGrave: false, tradeablesToFloor: false };
   pluginApi.emitCustomEvent("gravestones:makes-grave", grave);
   const items = [];
   const states = [];
@@ -203,14 +211,14 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       continue;
     }
 
-    let makesGrave = grave.makesGrave;
+    const tradeable = item.isPlayerTradeable();
+    let makesGrave = grave.makesGrave && !(grave.tradeablesToFloor && tradeable);
     if (settings.playerKill && !protectedItems.has(item)) {
       makesGrave = toGrave(player, item, settings);
     }
     // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
     const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
     if (lostToKiller) makesGrave = false;
-    const tradeable = item.isPlayerTradeable();
     // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
     const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
     const lostOnDeath = !protectedItems.has(item)

@@ -111,3 +111,19 @@ test('two pets used on the arena fight, stay alive, and are not stored in the pe
   const spoken = [left.getForcedChat(), right.getForcedChat()].filter(Boolean);
   assert.ok(spoken.length >= 1, 'arena pets speak Wiki overhead lines');
 });
+
+test('arena pets come back on the mats when the house is loaded again', async t => {
+  const f = arenaHouse(t);
+  await use(f, 'krakenpet');
+  await use(f, 'supremepet');
+  assert.deepEqual(f.p.getAttribute('construction:menagerie') ?? [], [], 'no roaming pets, so a reload has nothing else to spawn');
+  House.releaseHouse(f.p, true);
+  assert.equal(House.enterHouse(f.p, false), true);
+  const house = House.houseFor(f.p);
+  const fighters = house.getNpcs().filter(n => n.isRegistered());
+  assert.equal(fighters.length, 2);
+  const mats = house.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))
+    .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`).sort();
+  assert.deepEqual(fighters.map(npc => `${npc.getLocation().getX()},${npc.getLocation().getY()}`).sort(), mats);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena').slice().sort(), [core.CacheDefinitions.getObjId('krakenpet'), core.CacheDefinitions.getObjId('supremepet')].sort());
+});

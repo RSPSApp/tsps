@@ -552,10 +552,11 @@ function refreshPets(house) {
   }
   const present = new Set(out.values());
   const missing = [...wanted].filter(slot => !present.has(slot));
-  if (!missing.length) return;
+  // Arena pets are not roaming pets. A reload with nothing new to roam still has to put them back.
+  if (!missing.length) { refreshArena(house); return; }
   // Each occupant's rebuild calls this; furniture tiles are only needed when a pet spawns.
   const tiles = house.furnitureEntries().filter(entry => MENAGERIE_ROOMS.has(entry.room.roomKey)).map(entry => entry.location);
-  if (!tiles.length) return;
+  if (!tiles.length) { refreshArena(house); return; }
   for (const slot of missing) {
     const pet = storedPet(owner, slot);
     if (!pet || pet.npcId < 0) continue;

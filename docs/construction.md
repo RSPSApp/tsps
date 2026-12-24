@@ -676,8 +676,8 @@ No public rsprox.net or rsprox.com recording of an arena fight was found (rsprox
 search for "arena" returned 0; searches for the no-house line and "Skrrr" returned 0;
 rsprox.net 2777 is the no-house refusal only). Implemented from the Wiki: using a unique pet
 or extra on the arena takes the item and places the house NPC on one of the two
-`poh_menagerie_combatring_mat` tiles inside the ring, and with two pets
-they face each other and speak Wiki arena lines (Kraken, Lil' Zik, Dagannoth Supreme Jr. and
+`poh_menagerie_combatring_mat` tiles inside the ring. Loading the house again puts those
+pets back on the mats. With two pets they face each other and speak Wiki arena lines (Kraken, Lil' Zik, Dagannoth Supreme Jr. and
 the generic *slap*/Grrr set from the pet transcripts). Hitpoints stay at spawn. Ours, with no
 recording: a third pet is refused, Pick-up returns the item, the fight repeats every 4 ticks,
 and the pets do not play an attack sequence (gameplay NPC definitions fall back to seq 422,

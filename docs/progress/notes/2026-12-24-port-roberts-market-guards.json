@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-24, branch feat/port-roberts-guards (#10192): Port Roberts' three market guards walk their recorded 90-tick round of the nine stalls (rsprox.net 907 and six more), one click goes on stealing every five ticks, and whoever is at a stall a guard looks at or is on his way to is put in the port's cell. The lock can be picked, the Jail Guard bribed with 500 coins (\"Yes, and don't ask again.\" is kept), or the prisoner teleports out (Wiki: Port Roberts, Market Guard, Jail Guard). The stalls' owners and ordinary guards no longer matter there. We found no recording of an arrest or the cell: docs/thieving.md lists what is Ours. Verified by server/tests/thieving-port-roberts.test.cjs, server/tests/thieving-stalls.test.cjs and a server run over the agent MCP; no rendered client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/thieving/PortRobertsMarket.Thieving.js",
+    "server/plugins/skills/thieving/PortRobertsJail.Thieving.js",
+    "server/plugins/skills/thieving/Stalls.Thieving.js",
+    "server/tests/thieving-port-roberts.test.cjs"
+  ]
+}

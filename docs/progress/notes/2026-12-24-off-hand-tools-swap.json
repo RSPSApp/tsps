@@ -1,0 +1,13 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-24, branch fix/imcando-hammer-swap: Swap turns the Imcando hammer and Amy's saw into their off-hand versions and back: in the pack in the same slot (Wiki, Imcando hammer, revision 15325383, and Amy's saw (off-hand), revision 15284105), and worn into the other hand (update post \"Slayer Partners\", 14 August 2024, Wiki revision 14724217). What that hand holds goes to the first free pack slot with its own sound, as rsprox 233/03263 tick 106 shows for the bruma torch. The option did nothing before. Tower of Life, Sleeping Giants, Shades of Mort'ton and Prying Times now take the off-hand hammer too, in the pack or worn (Wiki, Imcando hammer (off-hand), revision 15397614: it \"functions identically to the normal variant\"). Ours: without room in the pack it refuses as an equip does (the line is in rsprox 227/00075 tick 12292), and a move to an empty hand plays no sound; and for hammer, saw and torch alike, Swap does nothing at 0 Hitpoints, and a worn one stays in its hand while a trade is open. Verified by server/tests/off-hand-tools.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/OffHandSwap.js",
+    "server/plugins/items/OffHandTools.plugin.js",
+    "server/plugins/quests/quests/PryingTimes.Quest.js",
+    "server/plugins/quests/quests/ShadesOfMortton.Quest.js",
+    "server/plugins/quests/quests/SleepingGiants.Quest.js",
+    "server/plugins/quests/quests/TowerOfLife.Quest.js",
+    "server/tests/off-hand-tools.test.cjs"
+  ]
+}

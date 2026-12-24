@@ -747,7 +747,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // RSProx: the gathering threshold conversation ends at the castle landing with
   // Ivan 15852 (transform parent of 15855) waiting beside the player.
   const GATHERING_CASTLE_LANDING = Object.freeze({ x: 2846, y: 7391, z: 0 });
-  const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 });
+  const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, -1 for none
+const IVAN_FOLLOWER_NPC = 15854; // myq6_ivan_follower
+const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 });
   const GATHERING_CASTLE_SUGADINTI = Object.freeze({ id: 15957, x: 2846, y: 7389, z: 0 });
   // Cache loc 61764 becomes child 61765 (Take-supplies) during native stages 168–170.
   const FINAL_DRAKAN_SUPPLY_CHEST = Object.freeze({ id: 61764, x: 2503, y: 7386, z: 0 });
@@ -3266,9 +3268,30 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }));
   }
 
+  // follower_npc: live's follower is myq6_ivan_follower (15854), the multi of the Ivan we spawn. 239/04288 has it from "In that case,
+  // lead on." to the manor stairs, and again from Paterdomus's mausoleum to the fight with the monks.
+  function showIvanFollowing(player, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === IVAN_FOLLOWER_NPC;
+    const value = npc ? (IVAN_FOLLOWER_NPC << 16) | npc.getIndex() : -1;
+    // A pet keeps the slot it has.
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
+  }
+
+  function followPlayer(npc, player) {
+    const from = npc.getLocation(), to = player.getLocation();
+    if (from.getZ() !== to.getZ() || from.getDistance(to) > 12) {
+      npc.moveTo(new Location(to.getX() - 1, to.getY(), to.getZ()));
+    } else if (from.getDistance(to) > 1) {
+      api.core.PathFinder.calculateWalkRoute(npc, to.getX(), to.getY());
+    }
+  }
+
   function removeSlepeIvan(player) {
     const npc = slepeIvans.get(player);
-    if (npc) api.removeNpc(npc);
+    if (npc) { showIvanFollowing(player, null); api.removeNpc(npc); }
     slepeIvans.delete(player);
   }
 
@@ -3335,12 +3358,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!npc || stage(player) !== STAGE.SLEPE) return;
     const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
     if (!story.ivanFollowing) return;
-    const from = npc.getLocation(), to = player.getLocation();
-    if (from.getZ() !== to.getZ() || from.getDistance(to) > 12) {
-      npc.moveTo(new Location(to.getX() - 1, to.getY(), to.getZ()));
-    } else if (from.getDistance(to) > 1) {
-      api.core.PathFinder.calculateWalkRoute(npc, to.getX(), to.getY());
-    }
+    showIvanFollowing(player, npc);
+    followPlayer(npc, player);
   }
 
   function inCrombwickManor(player) {
@@ -3456,6 +3475,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return z === 0 && x >= 3434 && x <= 3450 && y >= 9880 && y <= 9910;
   }
 
+  function nearPaterdomusTemple(player) {
+    const { x, y } = paterdomusLocation(player) ?? {};
+    return x >= 3396 && x <= 3432 && y >= 3470 && y <= 3510;
+  }
+
   function inPaterdomusTemple(player, plane) {
     const { x, y, z } = paterdomusLocation(player) ?? {};
     return z === plane && x >= 3408 && x <= 3419 && y >= 3483 && y <= 3494;
@@ -3478,6 +3502,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // Quest Helper's varbit map runs 16-44 through the Slepe and Paterdomus
   // chapters; the castle refinery owns 48-64 after "Lead the way". Mirror those
   // cache stages as the story flags change so NPC/object morphs see real progress.
+  // rsprox 239/04288: 18 as Ivan asks where to start, 20 after Roy, 22 entering the manor, 24 with it cleared, 26 as Ivan departs,
+  // 28 with the journal in hand, 30 once read, 32 when the monks are to be cleared out and 34 as that fight begins.
   function derivedSlepeNativeStage(story) {
     if (story.tombRouteStarted) return 44;
     if (story.writingsRead) return 42;
@@ -3486,12 +3512,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (story.monksCleared) return 36;
     if (story.monksRequested) return story.monksBattleStarted ? 34 : 32;
     if (story.upstairsTalked) return 30;
-    if (story.journalRead) return 28;
-    if (story.journalGiven) return 26;
-    if (story.manorComplete) return 24;
-    if (story.manorEnemiesDefeated) return 22;
-    if (story.manorEntered) return 20;
-    if (story.royClue) return 18;
+    if (story.journalRead) return 30;
+    if (story.journalGiven) return 28;
+    if (story.manorComplete) return 26;
+    if (story.manorEnemiesDefeated) return 24;
+    if (story.manorEntered) return 22;
+    if (story.royClue) return 20;
+    if (story.ivanMet || story.ivanFollowing) return 18;
     return 16;
   }
 
@@ -3601,8 +3628,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       spawnPaterdomusIvan(player, { x: 3441, y: 9897, z: 0 });
       return;
     }
+    if (story.monksRequested && !story.monksBattleStarted && (inPaterdomusCellar(player) || nearPaterdomusTemple(player))) {
+      const following = paterdomusIvans.get(player);
+      const at = player.getLocation();
+      const npc = following?.npc && following.npc.isRegistered?.() !== false ? following.npc
+        : spawnPaterdomusIvan(player, { x: at.getX() - 1, y: at.getY(), z: at.getZ() });
+      if (npc) { showIvanFollowing(player, npc); followPlayer(npc, player); }
+      return;
+    }
     const current = paterdomusIvans.get(player);
-    if (current?.npc) api.removeNpc(current.npc);
+    if (current?.npc) { showIvanFollowing(player, null); api.removeNpc(current.npc); }
     paterdomusIvans.delete(player);
   }
 
@@ -6991,15 +7026,25 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         { ...slepeStory(player), monksRequested: true });
       return;
     }
+    if (request.step?.speaker === "Ivan Strom" && request.text === "And you. So where do we start?") {
+      request.after = () => player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), ivanMet: true });
+      return;
+    }
     if (request.step?.speaker === "Ivan Strom" && request.text === "Sounds good.") {
       request.after = () => player.setAttribute(SLEPE_STORY_ATTRIBUTE,
         { ...slepeStory(player), upstairsTalked: true });
       return;
     }
     if (request.step?.speaker === "Ivan Strom" &&
-      ["I'm right behind you.", "The truth is that I don't think I'll know until we do, so we may as well get to it."].includes(request.text)) {
+      ["In that case, lead on.", "I'm right behind you.", "The truth is that I don't think I'll know until we do, so we may as well get to it."].includes(request.text)) {
       request.after = () => {
         player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), ivanFollowing: true });
+        syncSlepeIvan({ player });
+      };
+    } else if (request.step?.speaker === "Ivan Strom" && request.text.startsWith("Alright, I'll meet you back outside the church.")) {
+      request.after = () => {
+        player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), ivanFollowing: false });
+        removeSlepeIvan(player);
         syncSlepeIvan({ player });
       };
     } else if (request.step?.speaker === "Roy" &&

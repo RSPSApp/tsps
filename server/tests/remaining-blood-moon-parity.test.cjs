@@ -62,7 +62,7 @@ function harness({ realObjects = false } = {}) {
     spawnNpc(definition) {
       if (failSpawnId === definition.id && failSpawnCount > 0) { failSpawnCount--; return null; }
       const npc = { ...definition, getId: () => definition.id, getIndex: () => nextIndex++, isNpc: () => true, isRegistered: () => !removed.includes(npc),
-        getCurrentDefinition: () => core.NpcDefinition.forId(definition.id), isVisible: () => true,
+        getCurrentDefinition: () => core.NpcDefinition.forId(definition.id), isVisible: () => true, moveTo: noop,
         isOwnerOnly: () => definition.ownerOnly === true, getPrivateArea: () => npc.area ?? null,
         isPlayer: () => false, getAsNpc() { return npc; }, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
         getHitpoints: () => npc.hp ?? 1, setHitpoints(value) { npc.hp = value; }, getArea: () => npc.area ?? null, setArea(value) { npc.area = value; }, getOwner: () => definition.owner,
@@ -103,6 +103,7 @@ function player(name = 'Parity') {
     sendCameraLookAt(...args) { packets.cameras.push(['look', ...args]); return packet; },
     sendCameraReset() { packets.cameras.push(['reset']); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; },
+    getVarp(id) { return configs.get(id) ?? -1; },
     sendInterfaceRemoval() { p.manager.reset(); return packet; },
   }, { get: (t, key) => t[key] ?? (() => packet) });
   const p = {
@@ -436,12 +437,13 @@ test('Slepe/Paterdomus chapters mirror Quest Helper native stages and defer to t
   h.quest.setStage(p, 30);
   const run = () => h.emit('player:process', { player: p });
   run(); assert.equal(p.varbits.get(15464), 16, 'Ivan outside Slepe church');
-  p.attrs.set(STORY, { royClue: true }); run(); assert.equal(p.varbits.get(15464), 18);
-  p.attrs.set(STORY, { royClue: true, manorEntered: true }); run(); assert.equal(p.varbits.get(15464), 20);
-  p.attrs.set(STORY, { manorEnemiesDefeated: true }); run(); assert.equal(p.varbits.get(15464), 22);
-  p.attrs.set(STORY, { manorComplete: true }); run(); assert.equal(p.varbits.get(15464), 24);
-  p.attrs.set(STORY, { manorComplete: true, journalGiven: true }); run(); assert.equal(p.varbits.get(15464), 26);
-  p.attrs.set(STORY, { journalGiven: true, journalRead: true }); run(); assert.equal(p.varbits.get(15464), 28);
+  p.attrs.set(STORY, { ivanMet: true }); run(); assert.equal(p.varbits.get(15464), 18, 'Ivan asked where to start');
+  p.attrs.set(STORY, { royClue: true }); run(); assert.equal(p.varbits.get(15464), 20);
+  p.attrs.set(STORY, { royClue: true, manorEntered: true }); run(); assert.equal(p.varbits.get(15464), 22);
+  p.attrs.set(STORY, { manorEnemiesDefeated: true }); run(); assert.equal(p.varbits.get(15464), 24);
+  p.attrs.set(STORY, { manorComplete: true }); run(); assert.equal(p.varbits.get(15464), 26);
+  p.attrs.set(STORY, { manorComplete: true, journalGiven: true }); run(); assert.equal(p.varbits.get(15464), 28);
+  p.attrs.set(STORY, { journalGiven: true, journalRead: true }); run(); assert.equal(p.varbits.get(15464), 30);
   p.attrs.set(STORY, { journalRead: true, upstairsTalked: true }); run(); assert.equal(p.varbits.get(15464), 30);
   p.attrs.set(STORY, { upstairsTalked: true, monksRequested: true }); run(); assert.equal(p.varbits.get(15464), 32);
   p.attrs.set(STORY, { monksRequested: true, monksBattleStarted: true }); run(); assert.equal(p.varbits.get(15464), 34);
@@ -919,7 +921,7 @@ test('shipped Roy index selects the Blood Moon variant at stage 30 and reaches r
   p.manager.advance();
   assert.equal(p.attrs.get('quest.the_blood_moon_rises.slepe-story').royClue, true);
   h.emit('player:process', { player: p });
-  assert.equal(p.varbits.get(15464), 18, 'royClue mirrors native 18');
+  assert.equal(p.varbits.get(15464), 20, 'Roy\'s clue sets 20 (rsprox 239/04288)');
 });
 
 test('inactive Roy keeps the default Sins/flat page', () => {
@@ -961,6 +963,7 @@ test('Paterdomus 32 -> 34 spawns only the captured 16154/55/56 battle roster', (
   assert.equal(h.npcs.some(npc => [16154, 16155, 16156, 15863, 16271, 16272, 16273].includes(npc.id)), false,
     'no pre-battle owner actors outside the temple front-door zone');
   assert.equal(p.varbits.get(15464), 32, 'monks requested is native 32 before entry');
+  assert.equal(p.configs.get(447) >>> 16, 15854, 'Ivan follows up to the temple (rsprox 239/04288)');
 
   p.moveTo(new core.Location(3409, 3489, 0));
   h.emit('player:process', { player: p });

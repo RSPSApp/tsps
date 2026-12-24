@@ -54,7 +54,9 @@ function grab({ player, object, objectId }) {
 function finish(player, spool) {
   if (!player.isRegistered() || player.getHitpoints() < 1) return;
   if (!core.MapObjects.stillStands(player, spool.getId(), spool.getLocation(), spool)) return;
-  if (Math.random() >= successChance(player.getSkillManager().getCurrentLevel(core.Skill.THIEVING))) return caught(player);
+  const picked = { player, success: Math.random() < successChance(player.getSkillManager().getCurrentLevel(core.Skill.THIEVING)) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (!picked.success) return caught(player);
   const empty = new core.GameObject(core.CacheDefinitions.getLocId("dorgesh_wire_machine_spool_empty"),
     spool.getLocation().clone(), spool.getType(), spool.getFace(), spool.getPrivateArea?.() ?? null);
   core.TaskManager.submit(new core.TimedObjectReplacementTask(spool, empty, RESPAWN_TICKS, true));

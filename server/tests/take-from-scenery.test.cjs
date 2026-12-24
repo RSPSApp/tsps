@@ -436,6 +436,23 @@ test("the wire machine: a failure takes 5 hitpoints and stuns for 7 ticks; the w
   refill(f, 10);
 });
 
+test("the wire machine: its roll can be decided by others, as the league's Trickster relic does", async (t) => {
+  const [f, g] = [actor(t, SPOOL), actor(t, SPOOL)];
+  rolls(t, 0.999);
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "thieving:roll" && event.player === f.p) event.success = true;
+    return emit(name, event);
+  });
+  await press(f, SPOOL);
+  worldTick([f, g], 2);
+  assert.deepEqual([f.of("item"), f.of("message")], [["wire"], []], "never caught");
+  refill(f, 10);
+  await press(g, SPOOL);
+  worldTick([f, g], 2);
+  assert.deepEqual([g.of("item"), g.of("message")], [[], ["You catch your hand in the mechanism."]], "only for that player");
+});
+
 test("the wire machine: two hands in one tick, one wire; a hit or walking off doesn't lose it; a failure can kill", async (t) => {
   const [f, g] = [actor(t, SPOOL), actor(t, SPOOL)];
   const roll = rolls(t, 0);

@@ -458,7 +458,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   any item the cache gives a worn slot other than amulet/ring, except bracelets (1002313 t4724 went in
   wearing a combat bracelet), god books, boots of lightness and H.A.M. pieces; carried runes; carried
   fletching materials (logs, arrowtips, arrow shafts, headless arrows, bolt tips, `(unf)`, `(u)`).
-  Ours: the name patterns stand in for the Wiki's item classes; a rune pouch is not inspected.
+  Also a looting bag whatever is in it, shop packs, clue scrolls and a rune pouch with runes in it (Wiki).
+  Ours: the name patterns stand in for the Wiki's item classes.
 - **Arena** (an `Area`, 2641-2673 x 10064-10100 plane 2, the cache's walkable room plus a tile):
   dropping says "You cannot drop items in this area." (1001646 t2291) and keeps the item.
 - **Koschei comes** 24-65 ticks after the player enters, walking or not (1002236 24, rsprox 243/923876 48,

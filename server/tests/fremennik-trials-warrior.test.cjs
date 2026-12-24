@@ -472,6 +472,21 @@ test("after the quest the hut ladder line says the player is one of the clan (rs
   assert.equal(shown(f), "I'd really rather not go back down there again, now that I have been accepted as a member of the Fremennik clan.");
 });
 
+test("the hut ladder refuses a looting bag, a shop pack, a clue scroll and a rune pouch with runes in it (Wiki)", async (t) => {
+  const { LOOTING_BAG, FEATHER_PACK, CLUE_SCROLL_EASY_, RUNE_POUCH, AIR_RUNE } = core.ItemIdentifiers;
+  const RunePouch = require("../plugins/items/runepouch/Common.RunePouch");
+  const goesDown = async (f) => { await climb(f, HUT_LADDER, 2); return f.player.getLocation().getZ() === 2; };
+  for (const id of [LOOTING_BAG, FEATHER_PACK, CLUE_SCROLL_EASY_]) {
+    const f = actor(t, { items: [id] });
+    assert.equal(await goesDown(f), false, `item ${id}`);
+    assert.equal(shown(f), "You may not enter the battleground with any armour or weaponry of any kind.");
+  }
+  const full = actor(t, { items: [RUNE_POUCH] });
+  RunePouch.setSlots(full.player, [{ id: AIR_RUNE, amount: 5 }, null, null, null]);
+  assert.equal(await goesDown(full), false, "runes in the pouch");
+  assert.equal(await goesDown(actor(t, { items: [RUNE_POUCH] })), true, "an empty pouch may come");
+});
+
 test("a player moved while on a warrior ladder is not pulled to the hut", async (t) => {
   const f = actor(t, { at: ENTRY });
   await f.connection.dispatch([{ type: "object_option", id: ARENA_LADDER.id, x: ARENA_LADDER.x, y: ARENA_LADDER.y, clickType: 1 }]);

@@ -38,6 +38,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
+  const RunePouch = require("../../items/runepouch/Common.RunePouch");
   const { T, NPC, I } = ctx;
 
   const THORVALD = NPC.THORVALD;
@@ -157,12 +158,14 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
    * food, Prayer, god books, and jewellery"; boots of lightness and H.A.M. clothing are allowed):
    * worn or carried, anything the cache gives a worn slot other than the amulet and ring slots,
    * except god books, boots of lightness and H.A.M. pieces; and, carried, runes and fletching
-   * materials. Ours: the name patterns below stand in for the Wiki's item classes.
+   * materials, a looting bag whatever is in it, shop packs, clue scrolls ("count as armour") and a
+   * rune pouch with runes in it. Ours: the name patterns below stand in for the Wiki's item classes.
    */
   const JEWELLERY_SLOTS = new Set([Equipment.AMULET_SLOT, Equipment.RING_SLOT]);
   // A combat bracelet (hands slot) is jewellery too: 1002313 t4724 went in wearing one.
   const ALLOWED_WEARABLE = [/bracelet/i, /^(holy|unholy|damaged) book/i, /^book of (balance|law|war|darkness)/i, /^boots of lightness/i, /^ham (hood|shirt|robe|cloak|logo|gloves|boots)/i];
   const RUNE = /\brunes?$/i;
+  const REFUSED_CONTAINERS = [/^looting bag$/i, /\bpack$/i, /^clue scroll/i];
   const FLETCHING = [/\blogs$/i, /arrowtips$/i, /^arrow shaft$/i, /^headless arrow$/i, /bolt tips$/i, /\(unf\)$/i, /\(u\)$/i];
 
   /** player -> { npc, form, still (ticks in the arena), threshold, formTicks, transforming, lineShown, passing, gen }. */
@@ -218,13 +221,14 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   function forbiddenCarried(id) {
     if (forbiddenWearable(id)) return true;
     const name = itemName(id);
-    return RUNE.test(name) || FLETCHING.some((pattern) => pattern.test(name));
+    return [RUNE, ...FLETCHING, ...REFUSED_CONTAINERS].some((pattern) => pattern.test(name));
   }
 
-  /** Wiki: weapons, armour, runes and fletching materials, worn or carried. */
+  /** What the ladder refuses, worn or carried (see the patterns above). */
   function hasForbiddenItems(player) {
     const ids = (container) => (container.getValidItems?.() ?? []).map((item) => item.getId());
-    return ids(player.getEquipment()).some(forbiddenWearable) || ids(player.getInventory()).some(forbiddenCarried);
+    return ids(player.getEquipment()).some(forbiddenWearable) || ids(player.getInventory()).some(forbiddenCarried)
+      || (RunePouch.findPouch(player) !== null && !RunePouch.isEmpty(player));
   }
 
   function lock(player, on) {

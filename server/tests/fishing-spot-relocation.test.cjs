@@ -206,9 +206,120 @@ test("fishing spot sites come from the captures: Lumbridge Swamp is 8 tiles shar
   assert.equal(swamp.spots, 5);
   assert.equal(swamp.plane, 0);
   for (const site of Relocation.SITES) {
-    assert.ok(site.jumps > 0, `${site.name}: only sites with a recorded move`);
+    // A recorded jump, a spot found on another tile, or more tiles than there ever were spots; else it stands still.
+    const moves = site.jumps > 0 || site.moved > 0 || (site.jumps === 0 && site.tiles.length > site.spots);
+    assert.notEqual(moves, site.still === true, `${site.name}: recorded moving, or recorded standing`);
+    if (site.still) assert.ok(site.watched > 530 && site.tiles.length === site.spots, `${site.name}: watched past the longest timer`);
     const keys = site.tiles.map(([x, y]) => `${x},${y}`);
     assert.equal(new Set(keys).size, keys.length, `${site.name}: no duplicate tiles`);
+  }
+});
+
+const SPAWNS = require("../data/definitions/npc-spawns.json");
+
+// The number of spots each place shows live, with the type the cache names after its map square. The first group stood
+// as mainland types at every tile the Wiki pins; the rest were short of spots (docs/npc-spawns.md, "Fishing spots").
+const RECORDED_SPOTS = {
+  12774: 2, 12775: 3, 12776: 2, 12777: 3, 12778: 2, 14036: 2, 14037: 1, 14038: 2, 14039: 2, 14040: 2, 14041: 2, 14521: 1, 14524: 3,
+  14526: 2, 14527: 3, 15067: 1, 15068: 3, 15069: 3, 15070: 3, 15071: 3, 15072: 1, 15073: 2, 15074: 2, 15075: 1, 15076: 2, 15077: 2,
+  15078: 2, 15079: 3, 15080: 3, 15082: 1, 15083: 1, 15084: 3, 15085: 1, 15086: 2, 15087: 3,
+  14528: 2, 15066: 1, 8525: 4,
+};
+
+test("the places recordings count have their own spot type, and as many spots as live", () => {
+  const Relocation = require("../plugins/skills/fishing/Relocation.Fishing");
+  for (const [id, count] of Object.entries(RECORDED_SPOTS)) {
+    assert.equal(SPAWNS.filter((row) => row.id === Number(id)).length, count, `spots of type ${id}`);
+  }
+  // No spot of another place's type stands on a tile of a place that has its own.
+  for (const site of Relocation.SITES) {
+    const own = SPAWNS.filter((row) => row.id === site.id && row.level === site.plane);
+    assert.ok(own.length > 0, `${site.name} is spawned`);
+    for (const row of SPAWNS) {
+      if (row.level !== site.plane || !["Fishing spot", "Rod Fishing spot"].includes(row.name)) continue;
+      if (!site.tiles.some(([x, y]) => x === row.x && y === row.y)) continue;
+      assert.ok(Relocation.SITES.some((other) => other.id === row.id && other.tiles.some(([x, y]) => x === row.x && y === row.y)),
+        `${row.id} at ${row.x},${row.y} is a type recorded there`);
+    }
+  }
+});
+
+test("every spawned spot on a site moves within two timers, except the still sites and the Isle of Souls four", async () => {
+  const { core, Fishing, Relocation, spot, ticks, restore } = await world();
+  try {
+    const rows = SPAWNS.filter((row) => row.id != null
+      && Fishing.FISHING_SPOT_NAMES.includes(core.NpcDefinition.forId(row.id)?.getName?.()));
+    const spots = rows.map((row) => spot(row.id, row.x, row.y, row.level));
+    ticks(1);
+    const moved = new Set();
+    // 1,660 ticks: two of the longest timers (the anglerfish spots').
+    for (let t = 0; t < 1660; t++) {
+      ticks(1);
+      spots.forEach((npc, n) => { if (npc.getLocation().getX() !== rows[n].x || npc.getLocation().getY() !== rows[n].y) moved.add(n); });
+    }
+    const stayed = new Map();
+    spots.forEach((npc, n) => {
+      if (!moved.has(n) && Relocation.isRelocating(npc)) stayed.set(rows[n].id, (stayed.get(rows[n].id) ?? 0) + 1);
+    });
+    assert.deepEqual(Object.fromEntries(stayed), {
+      1499: 1, 1500: 1, // Dorgesh-Kaan South Dungeon
+      1536: 4, // Wilderness Resource Area
+      3418: 11, // east of Iorwerth Camp
+      7469: 3, // Port Piscarilius
+      8525: 4, // by the Farming Guild
+      10513: 4, // Isle of Souls, the small net spots
+      10515: 4, // Isle of Souls, the cage spots: they trade places, but every tile was held at each look
+    });
+    assert.ok(moved.size > 300, `${moved.size} of ${rows.length} spots move`);
+  } finally {
+    restore();
+  }
+});
+
+test("a still site's spots stand for good, and count as sourced: no random stop for a session there", async () => {
+  const { Relocation, spot, ticks, sounds, restore } = await world();
+  try {
+    const rows = SPAWNS.filter((row) => row.id === 3418 && Relocation.siteFor(3418, row.x, row.y, row.level)?.still);
+    assert.equal(rows.length, 11, "east of Iorwerth Camp (rsprox 1441 ticks 17082-18340)");
+    const spots = rows.map((row) => spot(3418, row.x, row.y));
+    ticks(1);
+    // A spawn missing from its tile leaves a free one: they still don't move.
+    spots.pop();
+    Relocation.advanceTime({ ms: 100000 * 600, handledBy: [] });
+    ticks(3000);
+    assert.equal(sounds.length, 0);
+    spots.forEach((npc, n) => {
+      assert.ok(Relocation.isRelocating(npc));
+      assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [rows[n].x, rows[n].y]);
+    });
+  } finally {
+    restore();
+  }
+});
+
+test("types recorded landing on each other's tiles do so here; their own type keeps its tile, but for one place", async () => {
+  const { Relocation, spot, restore } = await world();
+  try {
+    const free = (id, others) => {
+      const site = Relocation.SITES.find((value) => value.id === id);
+      const mover = spot(id, ...site.tiles[0]);
+      const fakes = others.map(([other, n]) => spot(other, ...site.tiles[n]));
+      const tiles = Relocation.freeTiles(mover, site);
+      for (const npc of [mover, ...fakes]) npc.isRegistered = () => false;
+      return site.tiles.map((_, n) => n).filter((n) => tiles.includes(site.tiles[n]));
+    };
+    // The Prifddinas coast's four tiles hold two spots of each type: 9173 lands on 9171's (rsprox 1437 tick 17610).
+    assert.deepEqual(free(9173, [[9171, 1], [9173, 2]]), [1, 3]);
+    assert.deepEqual(free(9171, [[9173, 1], [9171, 2]]), [1, 3]);
+    assert.ok(free(5820, [[5821, 1]]).includes(1), "Jatizso");
+    assert.ok(free(9172, [[9174, 1]]).includes(1), "Gwenith");
+    assert.ok(!free(9172, [[9172, 1]]).includes(1));
+    // Six spots of one type share tiles (rsprox 1440 tick 460), but a jump goes somewhere else.
+    assert.deepEqual(free(3419, [[3419, 1], [3419, 2]]), [1, 2, 3, 4, 5, 6]);
+    // Catherby's three types share a shore and keep off each other's tiles.
+    assert.ok(!free(1519, [[1520, 1]]).includes(1));
+  } finally {
+    restore();
   }
 });
 

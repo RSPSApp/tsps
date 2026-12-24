@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/hofuthand-bank-charges.test.cjs
 //
-// Hofuthand sets one amount of charges for every item (docs/bank-configure-charges.md): his talk, the number and the bank's
+// Hofuthand sets one amount of charges for every item (docs/bank-configure-charges.md): his talk and the bank's
 // withdrawals are real clicks. The words are the Wiki's Transcript:Hofuthand_(weapons_and_armour).
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -65,6 +65,19 @@ test("the amount he is given is what every item is charged with on withdrawal", 
   assert.equal((await charges(I.TOME_OF_WATER, "elemental-tomes", { charges: 100, pageId: I.SOAKED_PAGE })).charges, 500);
   assert.equal((await charges(I.TOME_OF_FIRE, "elemental-tomes", { charges: 100, pageId: I.SEARING_PAGE })).charges, 500);
   assert.equal(f.player.getBank(1).getAmount(I.BURNT_PAGE), 100, "a tome is filled with the pages it holds");
+});
+
+test("an empty tome of fire is filled with searing pages when the bank has no burnt ones", async (t) => {
+  for (const [pages, used] of [[["SEARING_PAGE"], "SEARING_PAGE"], [["SEARING_PAGE", "BURNT_PAGE"], "BURNT_PAGE"]]) {
+    const f = await talk(t, YES);
+    for (const page of pages) f.player.getBank(1).add(new core.Item(I[page], 50), false);
+    await h.choose(f, "Yes, I'm ok with this.");
+    f.player.getEnteredAmountAction().execute(100);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    await withdraw(f, I.TOME_OF_FIRE_EMPTY_, {});
+    const tome = f.player.getInventory().getItems().find((held) => held?.getId() === I.TOME_OF_FIRE);
+    assert.deepEqual(tome?.getMetaValue("elemental-tomes"), { charges: 100, pageId: I[used] });
+  }
 });
 
 test("an amount above what an item holds is its maximum, and 0 turns it off again", async (t) => {

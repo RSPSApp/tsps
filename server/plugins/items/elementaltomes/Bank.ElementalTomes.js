@@ -36,10 +36,16 @@ function setTarget(player, definition, target, pageId) {
   player.setAttribute(CONFIG_ATTRIBUTE,{...entries,[definition.element]:{target,pageId}});
 }
 
+/** The page type for a tome never set: the one the bank has, the ordinary one if it has both or neither. */
+function pageInBank(player, definition) {
+  const has = id => id !== undefined && bankPages(player,id).length > 0;
+  return !has(definition.pageId) && has(definition.specialPageId) ? definition.specialPageId : definition.pageId;
+}
+
 /** One amount for every item (BankCharges.setAll): each tome keeps the page type it was set to. */
 function setAll({player,amount}) {
   for (const definition of Common.getDefinitions()) {
-    setTarget(player,definition,Math.min(Common.MAX_CHARGES,amount),config(player,definition)?.pageId ?? definition.pageId);
+    setTarget(player,definition,Math.min(Common.MAX_CHARGES,amount),config(player,definition)?.pageId ?? pageInBank(player,definition));
   }
 }
 

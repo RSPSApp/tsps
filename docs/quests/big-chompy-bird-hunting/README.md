@@ -109,6 +109,27 @@ Counted from the tick the toad appears:
 "You're hit by bits of exploding toad!" is a spam message, with a hit of 1 or 2, for the player on the next tile
 (`60044141` 2098, `4fe63981` 5162, 5308, 5460 and 5631). Ours: a player who can't step west takes the east, south or north side.
 
+### A bird backs away
+
+A bird that comes within two tiles of its hunter mostly backs off before it goes on to its bait. The tick after, also
+while it is still landing, it says "Screech!" with sound 1448 for that player, faces them and stands; from the next tick it walks
+away, one to six tiles in what is recorded, then returns (`60044141` 1795-1799, `b165e47c` 1357-1365 and 1936-1939, `4fe63981`
+5747-5750, `2a829bf8` 10996-11006, `d8882e6aa9424079a7a6d8545c9a9a13` 234-236; rsprox.net 1694 ticks 3719-3722 and
+3739-3742). It mostly faces them for the whole retreat; in `60044141` only on the tick it speaks. A bird that has been hit does
+the same (rsprox.net 948 ticks 20865-20868), and none is seen to hit back. Twice a bird backs off without a word (`02541b7d`
+1411-1419, `f918e129` 767-770) and once it walks straight past the player (`2a829bf8` 10597-10598). That is the word on 9 of
+12 first approaches.
+
+Ours: three first approaches in four bring the word, once in a bird's visit, and each of one to six tiles is as likely.
+Not made: the silent retreats, and the way live often goes. Ours walks straight away from the hunter; live does so in `2a829bf8`
+10998-10999, but goes sideways in `60044141` 1797-1798 (hunter north-east, bird south-east), `4fe63981` 5749 (hunter south-west,
+bird east) and twice in 1694, and turns between south-west and west in `b165e47c` 1359-1364. No rule for it is known.
+
+### A bird leaves
+
+A bird left alone says "Rawk!" 106 ticks after it lands and is gone three later: `60044141` 1794 to 1900, `2a829bf8` 10313 to
+10419 and 10592 to 10698, and the capture's 992 to 1098. In `b165e47c` it was 102 (1263 to 1365), the tick after it was shot at.
+
 ### The clearing's arrow
 
 It goes 50 ticks after it is drawn (`f918e129` 694 to 744, `60044141` 1290 to 1340, `4fe63981` 5049 to 5099). A talk open at

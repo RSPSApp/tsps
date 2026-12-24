@@ -125,10 +125,10 @@ test("successful bait stops rolling and concurrent bait keeps its own birth tick
   assert.equal(f.attracted.length, 2, "neither successful bait rolls for a second bird");
   assert.equal(bait(f).length, 1, "the second bait has its own later expiry");
   assert.equal(birds(f).length, 2);
-  tick(23);
+  tick(29);
   assert.equal(birds(f).length, 2);
   tick(1);
-  assert.equal(f.hunt.ownsBird(f.player, first), false, "first bird expires 100 ticks after its own landing");
+  assert.equal(f.hunt.ownsBird(f.player, first), false, "first bird expires 106 ticks after its own landing");
 });
 
 test("distance does not suppress a placed bait and duplicate tiles are rejected across owners", t => {

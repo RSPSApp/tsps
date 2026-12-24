@@ -284,3 +284,94 @@ test("a lost bow: Rantz names a price from 500 to 549 and takes that many coins"
     }
   }
 });
+
+/** Ticks with the bird's own walking, which the harness leaves out; its tile, words and the distance to the player each tick. */
+function watch(f, bird, ticks) {
+  const said = [], seen = [];
+  const speak = bird.forceChat.bind(bird);
+  bird.forceChat = (text) => { said.push(text); return speak(text); };
+  for (let i = 1; i <= ticks; i++) {
+    said.length = 0;
+    h.tick(f);
+    if (bird.isRegistered()) bird.process();
+    const at = bird.getLocation(), me = f.player.getLocation();
+    seen.push({ i, said: said.join("|"), away: Math.max(Math.abs(at.getX() - me.getX()), Math.abs(at.getY() - me.getY())) });
+  }
+  return seen;
+}
+
+test("a bird that comes within two tiles of its hunter screeches, backs off, and then eats its bait", async (t) => {
+  const scene = await lure(t);
+  const { f, bird, toad } = scene;
+  const sounds = sent(f, "sendSound");
+  f.player.moveTo(new core.Location(2635, 2966, 0));
+  bird.setLocation(new core.Location(2636, 2961, 0));
+  const seen = watch(f, bird, 40);
+  const screech = seen.findIndex(({ said }) => said === "Screech!");
+  assert.equal(seen[screech].away, 2);
+  assert.equal(seen[screech + 1].away, 3);
+  assert.equal(sounds.filter(({ args }) => args[0] === 1448).length, 1);
+  assert.equal(seen.filter(({ said }) => said === "Screech!").length, 1, "once in its visit");
+  assert.ok(seen.findIndex(({ said }) => said === "Sqwark!") > screech + 1);
+  assert.equal(toad.isRegistered(), false);
+});
+
+test("a bird whose hunter stands off goes straight to its bait", async (t) => {
+  const { f, bird } = await lure(t);
+  bird.setLocation(new core.Location(2636, 2961, 0));
+  const said = watch(f, bird, 20).map((tick) => tick.said).filter(Boolean);
+  assert.deepEqual(said, ["Sqwark!", "Gobble!"]);
+});
+
+test("a bird left alone flies off 106 ticks after it landed and is gone three ticks later", async (t) => {
+  const f = actor(t, { stage: 45, items: [[I.BLOATED_TOAD, 1]], at: BAIT });
+  t.mock.method(Math, "random", () => 0);
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  f.player.moveTo(new core.Location(...AWAY));
+  h.ticks(f, 24);
+  const [bird] = npcs(f, core.NpcIdentifiers.CHOMPY_BIRD);
+  const seen = watch(f, bird, 108);
+  assert.deepEqual(seen.filter(({ said }) => said === "Rawk!").map(({ i }) => i), [106]);
+  assert.equal(bird.isRegistered(), true);
+  h.tick(f);
+  assert.equal(bird.isRegistered(), false);
+});
+
+test("a bird that comes near its hunter as it lands screeches the next tick, facing them until it turns back", async (t) => {
+  const { f, bird } = await lure(t);
+  f.player.moveTo(new core.Location(2635, 2966, 0));
+  bird.setLocation(new core.Location(2633, 2967, 0));
+  const [first] = watch(f, bird, 1);
+  assert.equal(first.said, "Screech!");
+  assert.equal(bird.getInteractingMobile(), f.player);
+  watch(f, bird, 1);
+  assert.equal(bird.getInteractingMobile(), f.player);
+  watch(f, bird, 12);
+  assert.equal(bird.getInteractingMobile(), null);
+});
+
+test("a bird that was hit still screeches and backs off, and never fights back", async (t) => {
+  const { f, bird } = await lure(t);
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  f.player.moveTo(new core.Location(2635, 2966, 0));
+  bird.setLocation(new core.Location(2635, 2961, 0));
+  h.ticks(f, 3);
+  CombatFactory.handleRetaliation(f.player, bird);
+  bird.getCombat().setUnderAttack(f.player);
+  const seen = watch(f, bird, 8);
+  const screech = seen.findIndex(({ said }) => said === "Screech!");
+  assert.deepEqual([seen[screech].away, seen[screech + 1].away], [2, 3]);
+  assert.ok(!bird.getCombat().getTarget());
+});
+
+for (const [roll, tiles] of [[0, 1], [0.999, 6]]) {
+  test(`a retreat of ${tiles}, the ${tiles === 1 ? "fewest" : "most"} tiles recorded`, async (t) => {
+    const { f, bird } = await lure(t);
+    f.player.moveTo(new core.Location(2632, 2963, 0));
+    bird.setLocation(new core.Location(2634, 2963, 0));
+    const [first] = watch(f, bird, 1);
+    assert.equal(first.said, "Screech!");
+    t.mock.method(Math, "random", () => roll);
+    assert.equal(Math.max(...watch(f, bird, 10).map(({ away }) => away)), 2 + tiles);
+  });
+}

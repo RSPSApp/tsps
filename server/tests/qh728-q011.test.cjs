@@ -4,6 +4,7 @@
 // trough's rats and the gate are played through real packets in clock-tower-capture.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -98,6 +99,24 @@ function makePlayer() {
     performAnimation: noop,
     sendMessage: text => messages.push(text),
     isRegistered: () => true,
+    getHitpoints: () => 10,
+  };
+}
+
+/** A dialogue action as NpcDialogues sends it: the transcript's own step, the page and variant playing, and the tile the talk began on. */
+function dialogueAction(player, page, variant, stepId) {
+  const find = steps => {
+    for (const step of steps ?? []) {
+      const found = step.id === stepId ? step : find([...(step.steps ?? []), ...(step.options ?? [])]);
+      if (found) return found;
+    }
+    return null;
+  };
+  const step = find(dialogues[page].variants[variant]);
+  assert.ok(step, `${page} has the step ${stepId} in ${variant}`);
+  return {
+    player, npc: null, startedOn: player.getLocation().clone(), npcId: core.NpcIdentifiers.BROTHER_KOJO, step, playing: { page, variant },
+    text: step.text, stepId, handled: false, ...(step.type === 'message' ? { kind: 'message' } : {}),
   };
 }
 
@@ -180,7 +199,7 @@ test('black cog with a bucket of water selects the water branch, grants the cog 
   assert.equal(condition({ player: p, npcId: core.NpcIdentifiers.BROTHER_KOJO, text }), false);
   assert.equal(condition({ player: p, npcId: core.NpcIdentifiers.BROTHER_KOJO, text: hasWaterText }), true);
 
-  const action = { player: p, npcId: core.NpcIdentifiers.BROTHER_KOJO, stepId: 'PVgrzA', handled: false };
+  const action = dialogueAction(p, 'Clock Tower', 'black-cog', 'PVgrzA');
   h.events['npc-dialogue:action'].forEach(handler => handler(action));
   assert.equal(action.handled, true);
   assert.equal(p.items.get(core.ItemIdentifiers.BUCKET_OF_WATER) ?? 0, 0, 'the water is poured out');
@@ -257,11 +276,11 @@ test('Brother Kojo watch route uses the canonical chart/sextant variant and gran
     entry.variants.includes('with-a-chart-and-sextant-in-the-inventory')), 'the generated index exposes the natural page/variant');
 
   // Capture 2597: the watch is in the pack as its item box opens; the receive step after it adds nothing.
-  const box = { player: p, npcId: K, kind: 'message', stepId: 'TTCGJG', handled: false };
+  const box = dialogueAction(p, 'Brother Kojo', 'with-a-chart-and-sextant-in-the-inventory', 'TTCGJG');
   h.events['npc-dialogue:action'].forEach(handler => handler(box));
   assert.deepEqual(box.box, { items: [core.ItemIdentifiers.WATCH] }, 'an item box showing the watch');
   assert.equal(p.items.get(core.ItemIdentifiers.WATCH), 1, 'the watch is given as the box opens');
-  const receive = { player: p, npcId: K, stepId: '-2P78v', handled: false };
+  const receive = dialogueAction(p, 'Brother Kojo', 'with-a-chart-and-sextant-in-the-inventory', '-2P78v');
   h.events['npc-dialogue:action'].forEach(handler => handler(receive));
   assert.equal(receive.handled, true);
   assert.equal(p.items.get(core.ItemIdentifiers.WATCH), 1, 'the watch is granted once');
@@ -287,7 +306,7 @@ test('black cog water path accepts the cache jug of water and returns the empty 
   const condition = h.conditions.at(-1);
   assert.equal(condition({ player: p, npcId: K, text: 'If the player does not have a bucket of water or ice gloves equipped:' }), false);
   assert.equal(condition({ player: p, npcId: K, text: 'If the player has a bucket of water or ice gloves equipped:' }), true);
-  const receive = { player: p, npcId: K, stepId: 'PVgrzA', handled: false };
+  const receive = dialogueAction(p, 'Clock Tower', 'black-cog', 'PVgrzA');
   h.events['npc-dialogue:action'].forEach(handler => handler(receive));
   assert.equal(p.items.get(core.ItemIdentifiers.JUG_OF_WATER) ?? 0, 0);
   assert.equal(p.items.get(core.ItemIdentifiers.JUG) ?? 0, 1, 'the empty jug is returned');
@@ -298,7 +317,7 @@ test('black cog water path accepts the cache jug of water and returns the empty 
 test('500-coin reward is delivered exactly once, including a full bag', () => {
   const K = core.NpcIdentifiers.BROTHER_KOJO;
   const completeAction = (h, p) => {
-    const complete = { player: p, npcId: K, stepId: 'ihG17v', handled: false };
+    const complete = dialogueAction(p, 'Clock Tower', 'finishing-up', 'ihG17v');
     h.events['npc-dialogue:action'].forEach(handler => handler(complete));
     return complete;
   };

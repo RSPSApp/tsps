@@ -12,6 +12,7 @@ const path = require("node:path");
 const { before, after, test } = require("node:test");
 const priorBots = process.env.DISABLE_PLAYER_BOTS;
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("sunfire-and-aether-runes");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");

@@ -255,6 +255,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   const BLOOM_PEARS_SOUND = 1492;
   const PRAYER_RECHARGE_SOUND = 2674;
   const FIRE_BOLT_SOUND = 2340;
+  const COMPLETION_JINGLE = 154; // quest complete 3
   /** Capture 866-868: the spell's effect two ticks after the cast. */
   const SPELL_DELAY_TICKS = 2;
   /** Capture 1234-1235: the sickle's plants a tick after the cast. */
@@ -1832,15 +1833,12 @@ module.exports = function registerNatureSpiritQuest(api) {
       { skillId: Skill.HITPOINTS.getIndex(), amount: 2000, label: "Hitpoints" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 2000, label: "Defence" },
     ],
-    // The blessing already hands over the sickle; completion must not grant a
-    // second one. The scroll still shows it via scrollItemId.
+    // The blessing already hands over the sickle, so it is only shown: the scroll lists the points and experience alone
+    // (rsprox.com b63de824 t3851, d3035462 t500).
     scrollItemId: SILVER_SICKLE_BLESSED_ITEM_ID,
-    rewardItemLabel: "Silver sickle (b)",
-    otherRewards: [
-      "An altar of nature",
-      "Ability to fight Ghasts",
-      "Access to Mort Myre swamp produce",
-    ],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,

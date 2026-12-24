@@ -102,3 +102,22 @@ test("a completion without its scene (a quest pack) has no farewell", (t) => {
   h.ticks(f, 5);
   assert.equal(h.shown(f), null);
 });
+
+test("the completion scroll: the points and experience alone, the sickle at zoom 400 and 78,128, jingle 154 (b63de824 t3851, d3035462 t500)", async (t) => {
+  const f = await finishQuest(t);
+  const jingles = [], positions = [];
+  const sender = f.player.getPacketSender();
+  for (const [name, list] of [["sendJingle", jingles], ["sendInterfacePosition", positions]]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { list.push(args); return send(...args); };
+  }
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), 110);
+  assert.equal(f.player.getInterfaceId(), SCROLL_GROUP);
+  assert.deepEqual(jingles.map(([id]) => id), [154]);
+  assert.deepEqual(positions, [[(SCROLL_GROUP << 16) | 5, 78, 128]]);
+  const item = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((SCROLL_GROUP << 16) | 5));
+  assert.deepEqual(item.map((c) => c.args.slice(1, 3)), [[I.SILVER_SICKLE_B_, 400]]);
+  const rows = Array.from({ length: 7 }, (_, i) => f.calls.findLast((c) => c.name === "sendString" && c.args[1] === ((SCROLL_GROUP << 16) | (9 + i)))?.args[0]);
+  assert.deepEqual(rows, ["2 Quest Points", "3,000 Crafting XP", "2,000 Hitpoints XP", "2,000 Defence XP", "", "", ""]);
+});

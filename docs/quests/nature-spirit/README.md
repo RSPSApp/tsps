@@ -20,7 +20,7 @@ the words come from the Wiki transcript as `osrsreboxed-db`'s capture sources co
 (RSPSApp/osrsreboxed-db, `data/dialogues/capture-sources.json`, entry "Nature Spirit").
 
 Ticks after an eight-character id are those of a public rsprox.com recording that plays the quest on a normal world
-(`https://rsprox.com/transcripts/<id>`):
+(`https://rsprox.com/recordings/<id>`):
 
 | Recording | Date | Revision |
 | --- | --- | --- |
@@ -95,6 +95,8 @@ All the chat closes for the scene, then the next line shows on the given tick.
   on the ninth 110, "You see a beautifully tended small grotto area.", the quest scroll and the
   move to plane 1. "Welcome to my Altar to Nature!..." comes a tick after the scroll is closed, by
   a newly placed spirit, and the level-ups once it is continued (b63de824 3851-3861).
+  The scroll lists the points and the three experience lines only, with the blessed sickle at zoom 400 and position 78,128 and
+  jingle 154 (b63de824 3851, d3035462 500).
 
 ## Items and places
 

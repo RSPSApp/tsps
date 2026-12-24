@@ -141,7 +141,8 @@ function takeFrom(api, { player, object, objectId }) {
   const at = object.getLocation();
   const nothing = row.tile && (at.getX() !== row.tile[0] || at.getY() !== row.tile[1]);
   const again = (nothing || alreadyHas(api, player, row, itemId)) && row.again;
-  const full = player.getInventory().fullBoolean(itemId) && (row.full ?? NO_ROOM);
+  // Not fullBoolean: a stack at its limit takes no more either, whatever slots are free.
+  const full = player.getInventory().getAddableAmount(new core.Item(itemId, 1)) < 1 && (row.full ?? NO_ROOM);
   // Camdozaal's transcript asks for the free space first; a sack with nothing for the player asks for none.
   const refusal = row.box ? full || again : again || full;
   if (refusal) return void say(player, row, refusal);

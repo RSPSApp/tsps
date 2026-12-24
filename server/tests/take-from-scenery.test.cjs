@@ -339,6 +339,20 @@ test("swamp tar goes on the stack in a full pack", async (t) => {
   assert.deepEqual(f.of("message"), []);
 });
 
+test("a stack of swamp tar at its limit takes no more: the line, and the barrel stays full", async (t) => {
+  rolls(t, 0);
+  const most = 2147483647;
+  for (const packed of [false, true]) {
+    const f = actor(t, BARRELS[2], { items: [TAR] });
+    f.p.getInventory().adds(core.ItemIdentifiers.SWAMP_TAR, most - 1);
+    if (packed) fill(f);
+    await once(f, BARRELS[2]);
+    assert.deepEqual(f.of("message"), ["You haven't got room to hold that."], packed ? "a full pack" : "free slots");
+    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.SWAMP_TAR), most);
+    assert.equal(locAt(BARRELS[2]), BARRELS[2].loc, "nothing was emptied");
+  }
+});
+
 test("logged out before a pick or a grab comes in: nothing is given or used up, and after the next login it can be had", async (t) => {
   rolls(t, 0);
   for (const thing of [CAERULA[0], PLANTS[0], SPOOL]) {

@@ -212,7 +212,7 @@ The Wiki pins every tile a spot was ever seen on, not one pin a spot, and its Lo
 | Wintumber Island | 15078 x5 | 15078 x2 |
 
 - **Tiles only:** spots at Land's End, Hosidius, Corsair Cove, Piscatoris, the Fishing Guild, the Fishing Platform, Burgh de Rott and Camdozaal (one each), Rellekka (two), Shilo Village (three) and Port Piscarilius (five) stood where no recording has one, and took recorded tiles.
-- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
+- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
 - **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan, the Stalker Den and Wyrmscraig, whose cache names give them types of their own (14523, 14522, 16335 and 16336); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
 
 ## Varlamore's underground

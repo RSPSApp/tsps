@@ -25351,7 +25351,7 @@
   {"level":0,"name":"Fishing spot","x":1336,"y":3010,"id":14524,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Fishing spot","x":1324,"y":3011,"id":14524,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Fishing spot","x":1378,"y":2841,"id":14039,"source":"wiki","wanderRadius":0},
-  {"level":0,"name":"Fishing spot","x":1370,"y":2843,"id":14039,"source":"wiki","wanderRadius":0},
+  {"level":0,"name":"Fishing spot","x":1377,"y":2841,"id":14039,"source":"rsprox:944","wanderRadius":0},
   {"level":0,"name":"Fishing spot","x":1567,"y":2950,"id":12775,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Fishing spot","x":1585,"y":2951,"id":12777,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Fishing spot","x":1575,"y":2953,"id":12775,"source":"wiki","wanderRadius":0},

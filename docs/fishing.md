@@ -189,7 +189,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   The first 80 sites came from `rsprox_fishing_spots.py` in osrs-captures, which left out every site
   with no recorded jump. `server/scripts/mine-fishing-spot-sites.mjs` adds to them from transcripts
   of [rsprox.net](https://rsprox.net/database) and [rsprox.com](https://rsprox.com). Its last run read
-  572 recordings (491 from rsprox.com), added 43 sites, gave tiles to seven and joined three pairs
+  572 recordings (491 from rsprox.com), added 43 sites, gave tiles to six and joined three pairs
   whose spots go between them. Both leave out instances, boats and Leagues, event and beta worlds.
 - **What makes a site:** NPC indexes last for a whole recording, and each recording is one login. So a
   place moves if one of these is on film:
@@ -232,6 +232,9 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   stayed the player's face target and the client turned them to its new tile. Endless Harvest
   follows the spot as before. The minnow platform's own rotation isn't captured, so its sessions
   keep the animation reset.
+- **Diaries:** the tasks for the Fishing Platform (Ardougne) and Burgh de Rott's barehanded shark
+  (Morytania) go by place. Their areas hold every tile of those sites, so a tile added to a site has
+  to be in its task's area too.
 - **How many:** of our 482 spots 343 move, 28 stand on a still site and the Isle of Souls' four
   Cage/Harpoon spots fill theirs. Before the spawns were corrected ([npc-spawns.md](npc-spawns.md),
   "Fishing spots") it was 203 of 524, with 28 stuck on full sites. The other 107:

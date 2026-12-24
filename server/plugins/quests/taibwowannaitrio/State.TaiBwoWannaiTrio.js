@@ -113,6 +113,8 @@ module.exports = function createState(api) {
       /** 1 once the player has killed the Shaikahan. */
       SHAIKAHAN_SLAIN: "quest.tai_bwo_wannai_trio.shaikahan-slain",
       LUBUFU_COUNT: "quest.tai_bwo_wannai_trio.lubufu-count",
+      /** 1 once Lubufu has named the Karambwan: only then can the player ask him about it. */
+      KARAMBWAN_NAMED: "quest.tai_bwo_wannai_trio.karambwan-named",
       /** 1 from Timfraku's coin box (stage 5, coins paid) until the completion: a save in between is finished at login. */
       REWARD_PENDING: "quest.tai_bwo_wannai_trio.reward-pending",
     }),
@@ -122,11 +124,10 @@ module.exports = function createState(api) {
     TAMAYU: Object.freeze({ MET: 2, WATCHED: 3, DONE: 4, CLAIMED: 5 }),
     /**
      * Lubufu: 1 met, 2 he has said what he does with his Karambwan (his bait offer shows), 5 + n bait
-     * delivered (5 asked for it), 25 all 20 delivered, 26-27 "What do you use to catch Karambwan?" asked
-     * once or twice since, 28 the apprenticeship refused, 31 apprentice.
+     * delivered (5 asked for it), 25 all 20 delivered, 26-27 one or two of the player's
+     * questions answered since, 28 the apprenticeship refused, 31 apprentice.
      */
     LUBUFU: Object.freeze({ MET: 1, HEARD_KARAMBWAN: 2, FETCH: 5, GIVEN: 25, ASKED_TWICE: 27, REFUSED: 28, APPRENTICE: 31 }),
-    LUBUFU_ASKS_BEFORE_OFFER: 3,
 
     /** The item used on an NPC, for the transcript's "if the player uses..." conditions. */
     lastUsedItem: new Map(),

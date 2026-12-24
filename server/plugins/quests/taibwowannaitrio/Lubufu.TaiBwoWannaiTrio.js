@@ -3,9 +3,13 @@
  * 227, ticks 3251-3388) play him, with locals 1000187 and 1000406 for the bait offer:
  * - The bait offer ("I could help collect the bait.") shows in the menu after "What do you do?" once he has
  *   said what he does with his Karambwan; every recording asks "What do you do?" twice for it.
- * - After the 20 Karambwanji, "What do you use to catch Karambwan?" only ends with his answer until the
- *   third time; then "My, you're keen aren't you?", "Lubufu appears to think for a moment." with his think
- *   emote as it is continued, and 3 ticks later his apprentice offer.
+ * - "Talk about Karambwan..." is on his menu only once he has named the Karambwan to the player (8c29c761 t16976
+ *   without, fbeb42e0 t5658 with).
+ * - After the 20 Karambwanji each question ends with its answer. Two answers heard to the end, whatever was asked, and
+ *   "What do you use to catch Karambwan?" goes on (8c29c761 t17120-17172: three different questions; ec55f06b
+ *   t1014-1017: an answer walked away from doesn't count; that it must be this question is inferred: in all
+ *   six recordings the offer follows it): "My, you're keen aren't you?", "Lubufu appears to think for a
+ *   moment." with his think emote as it is continued, and 3 ticks later his apprentice offer.
  * - "Lubufu teaches you a new fishing technique." is an item box of raw Karambwanji; "Lubufu hands you a
  *   Karambwan vessel." an item box of the vessel, with the vessel and the 1,500 Fishing XP as it shows.
  *   A lost vessel's replacement comes with its box too, whatever became of the old one (tick 5978, after the shark).
@@ -37,6 +41,20 @@ module.exports = function attachLubufu(api, t) {
   /** Transcript:Lubufu, the page he has outside the quest. */
   const KEEP_OFF = ["Lubufu", "standard-dialogue-before-tai-bwo-wannai-trio-interacting-with-his-fishing-spot"];
   const SPOT_CLOSED = "Lubufu won't let you fish here any more."; // ours
+  const TALK_ABOUT_KARAMBWAN = "Talk about Karambwan...";
+  /** His own lines that name it: who he is, what he does, and the secret he leaves nobody. */
+  const NAMES_KARAMBWAN = /^I am Lubufu - .* the secret of the Karambwan!$|^Nowadays I mostly fish for Karambwan |the secret of the Karambwan has to die with me/;
+  /** What he does with it: his bait offer shows from then on. */
+  const HIS_KARAMBWAN = "I eat what I need and sell the rest to the Shrimp and Parrot restaurant.";
+  const SHORT_ANSWERS = new Set(["What is a Karambwan?", "What do you do with your Karambwan?", "What does Karambwan taste like?"]);
+  /** After the bait: each question's last words, which count it as answered once continued. */
+  const LAST_WORDS = {
+    IS: "You should really ought to know that by now.",
+    DO: "Before you ask, the Shrimp and Parrot is just north of here, in Brimhaven.",
+    CATCH: "Well ... since you ask, a specially constructed octopus pot. But don't tell anybody - that's part of the secret!",
+    TASTE: "Novicely cooked Karambwan is often poisonous to large mammals such as humans. If you buy some and cook it, be careful.",
+  };
+  const ANSWERS = new Set(Object.values(LAST_WORDS));
 
   const VARIANT = {
     FIRST: "talking-to-lubufu",
@@ -48,6 +66,9 @@ module.exports = function attachLubufu(api, t) {
   };
 
   const progress = (player) => t.state(player, KEY.LUBUFU);
+  /** Players on whom Lubufu's last answer made it three. */
+  const keen = new WeakSet();
+  const asking = (player) => progress(player) >= LUBUFU.GIVEN && progress(player) <= LUBUFU.ASKED_TWICE;
   const delivered = (player) => t.state(player, KEY.LUBUFU_COUNT);
 
   function variant({ player, npcId }) {
@@ -66,14 +87,7 @@ module.exports = function attachLubufu(api, t) {
 
   function condition({ player, stepId }) {
     if (stepId === BAIT_OFFER) return progress(player) >= LUBUFU.HEARD_KARAMBWAN;
-    if (stepId === FEWER_THAN_THREE) {
-      const value = progress(player);
-      if (value >= LUBUFU.GIVEN && value < LUBUFU.ASKED_TWICE) {
-        t.setState(player, KEY.LUBUFU, value + 1);
-        return true;
-      }
-      return false;
-    }
+    if (stepId === FEWER_THAN_THREE) return !keen.has(player);
     const has = player.getInventory().getAmount(ITEM.RAW_KARAMBWANJI);
     const given = delivered(player);
     if (stepId === ALL_TWENTY) return given === 0 && has >= WANTED;
@@ -83,9 +97,33 @@ module.exports = function attachLubufu(api, t) {
     return null;
   }
 
+  /** One answer heard to its end; the third is the one that makes him think. */
+  function answered(player) {
+    if (progress(player) < LUBUFU.ASKED_TWICE) t.setState(player, KEY.LUBUFU, progress(player) + 1);
+    else keen.add(player);
+  }
+
+  function onceShown(event, then) {
+    const { before } = event;
+    event.before = () => {
+      before?.();
+      then();
+    };
+  }
+
   /** "I still need [#] more.": what is left of the 20. */
   function line(event) {
-    if (event.npcId !== NPC.LUBUFU || !t.isPage(event) || !String(event.text).includes("[#]")) return;
+    const { player } = event;
+    if (event.npcId !== NPC.LUBUFU || !t.isPage(event)) return;
+    // Line events come as the talk is queued, a few lines early: what a line tells counts once it shows.
+    if (NAMES_KARAMBWAN.test(String(event.text))) onceShown(event, () => t.setState(player, KEY.KARAMBWAN_NAMED, 1));
+    if (event.text === HIS_KARAMBWAN) onceShown(event, () => t.raise(player, KEY.LUBUFU, LUBUFU.HEARD_KARAMBWAN));
+    if (asking(player) && ANSWERS.has(event.text)) {
+      keen.delete(player);
+      event.after = () => answered(player);
+      return;
+    }
+    if (!String(event.text).includes("[#]")) return;
     event.text = String(event.text).replace("[#]", String(Math.max(0, WANTED - delivered(event.player))));
   }
 
@@ -99,15 +137,34 @@ module.exports = function attachLubufu(api, t) {
   /** His offer's "Yes!": the lesson, up to the vessel. */
   const acceptedOffer = () => t.findStep((step) => step?.text === "Yes!" && step.steps?.some(({ id }) => id === VESSEL_BOX)).steps;
 
+  /**
+   * The questions after the bait end with their answer, where the Wiki sends them back to the menu; what he does with his
+   * Karambwan is answered in other words by then (8c29c761 t17142-17154). The taste's end is taken to be like the others'.
+   */
+  function shortAnswer(text) {
+    const own = (match) => (t.findStep(match)?.steps ?? []).filter((step) => step?.type !== "jump");
+    const saying = (words) => (step) => step?.text === text && step.steps?.some((inner) => inner?.text === words);
+    if (text === "What is a Karambwan?") return own(saying(LAST_WORDS.IS));
+    if (text === "What does Karambwan taste like?") return own(saying(LAST_WORDS.TASTE));
+    const [question, answer] = own((step) => step?.text === text && Array.isArray(step.steps) && typeof step.steps[0]?.player === "string");
+    return [question, answer, { ...answer, text: LAST_WORDS.DO }];
+  }
+
+  function menu(event) {
+    if (event.npcId !== NPC.LUBUFU || !event.options.some((option) => option?.text === TALK_ABOUT_KARAMBWAN)) return;
+    if (t.state(event.player, KEY.KARAMBWAN_NAMED) || progress(event.player) >= LUBUFU.HEARD_KARAMBWAN) return;
+    event.options = event.options.filter((option) => option?.text !== TALK_ABOUT_KARAMBWAN);
+  }
+
   function choice(event) {
     const { player, npcId, option } = event;
     if (npcId !== NPC.LUBUFU) return;
     const text = String(option);
+    if (asking(player) && SHORT_ANSWERS.has(text)) event.steps = shortAnswer(text);
     if (OTHER_EXCUSES.has(text)) event.steps = replaced(text);
     // Asked again after a refusal, the Wiki's "Yes!" is only "same as above", which finds Timfraku's "Yes." first.
     if (text === "Yes!" && progress(player) === LUBUFU.REFUSED) event.steps = acceptedOffer();
-    if (text === "What do you do with your Karambwan?") t.raise(player, KEY.LUBUFU, LUBUFU.HEARD_KARAMBWAN);
-    else if (text === "You sound like you could do with the help.") t.raise(player, KEY.LUBUFU, LUBUFU.FETCH);
+    if (text === "You sound like you could do with the help.") t.raise(player, KEY.LUBUFU, LUBUFU.FETCH);
     else if (text === "No." && progress(player) >= LUBUFU.GIVEN && progress(player) < LUBUFU.APPRENTICE) {
       t.setState(player, KEY.LUBUFU, LUBUFU.REFUSED);
     }
@@ -196,6 +253,7 @@ module.exports = function attachLubufu(api, t) {
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:choice", choice);
   api.onCustomEvent("npc-dialogue:line", line);
+  api.onCustomEvent("npc-dialogue:menu", menu);
   api.onCustomEvent("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   api.onBeforeNpcInteraction(ownSpot);

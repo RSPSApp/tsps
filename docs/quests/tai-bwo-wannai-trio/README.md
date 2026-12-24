@@ -66,8 +66,14 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
 - **Lubufu.** The player says "Who are you?" before his answer. "What do you do?" leads to a menu of "What do
   you do with your Karambwan?", "How old are you?" and "What do you use for bait?", with "I could help collect
   the bait." once he has said what he does with his Karambwan (locals 1001562, 1000187 and 1000406 and 75 all
-  ask "What do you do?" twice for it). After the 20 Karambwanji, "What do you use to catch Karambwan?" ends at
-  his answer twice; the third time, "My, you're keen aren't you?", then as it is continued "Lubufu appears to
+  ask "What do you do?" twice for it). "Talk about Karambwan..." is on his menu only for a player to whom he
+  has named the Karambwan (fbeb42e0 t5658); one who only said "I wasn't going anywhere..." has the menu without it (8c29c761
+  t16976, a21ec6db t3450, 2d599546 t1537). Both count once his own line shows ("I am Lubufu - the only fisherman who knows
+  the secret of the Karambwan!", what he does, or the secret that dies with him), not once it is asked for. After the 20 Karambwanji each question ends with its answer, and he adds "Before
+  you ask, the Shrimp and Parrot is just north of here, in Brimhaven." to what he does with his Karambwan (8c29c761 t17150,
+  a21ec6db t3618, 2d599546 t1713). "What do you use to catch Karambwan?" goes on once two answers have been heard to the
+  end, whatever was asked (8c29c761 t17120-17172, a21ec6db t3588-3642, 2d599546 t1680-1739); an answer walked away from does
+  not count (ec55f06b t1014-1017, offered on the fourth). Then, "My, you're keen aren't you?", then as it is continued "Lubufu appears to
   think for a moment." with his think emote (857), and 3 ticks later his apprentice offer (t5801-5867; 75
   t3310-3352). "Lubufu teaches you a new fishing technique." is an item box of raw Karambwanji; "Lubufu hands
   you a Karambwan vessel." an item box of the vessel, with the vessel and 1,500 Fishing XP as it shows
@@ -165,19 +171,24 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 
 ## Recorded differences (Wiki values kept)
 
-- Live words three lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
+- Live words these lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
   please accept my eternal gratitude!" for a roving adventurer (the Wiki: "Roving adventurer, ...", local
   1001562 t8077, 75 t5044); "You ask too many
-  questions! Now begone!" (the Wiki has a full stop; JunglePotion t553).
+  questions! Now begone!" (the Wiki has a full stop; JunglePotion t553); a wandering wayfarer is "Wayfarer, ..." in Timfraku's thanks (8c29c761); and
+  Lubufu's menu ends "Leave..." when it has "Talk about Karambwan..." (fbeb42e0 t5658), "Leave" when it hasn't.
 
 ## Not covered
 
 - Ours: the timings of the other titles' welcome-backs and rewards, the Wiki's failure branches (wrong bones,
   wrong rum, the partial potions, the plain and poisoned spear hunts' outcome lines are the Wiki's, played
   after the same 25-tick hunt), and the return tile after a hunt (the tile the player left from; live's varies).
-- Ours: whether Lubufu's three asks and his bait offer survive a logout (saved here).
 - Ours: that Lubufu still says "Keep off my fishing spot, whippersnapper!" during the quest, up to his lesson
   (the Wiki has it before the quest), and the message at his spot once the quest is complete.
+- Inferred: that Lubufu's offer needs "What do you use to catch Karambwan?" as the question after two answers. In all six
+  recordings the offer follows that question, so none shows another one asked then; here another only ends with its answer.
+- Ours: whether Lubufu's counted answers and his bait offer survive a logout (saved here), that "What does Karambwan taste
+  like?" counts and ends like the other three, and that "What do you do?" and "Do you have
+  any children?" name the Karambwan to the player too.
 - Ours: the message for raw-paste bones that weren't burnt (the burnt bones' line is used), and for grinding a
   raw or a properly cooked Karambwan.
 - The way to Tinsay is not this quest's: the Rock slide is an Agility shortcut (`agility-shortcuts.json`, 1 XP,

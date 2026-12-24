@@ -37,15 +37,8 @@ const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
  * Elidinis and the Nardah shrine). The golem/NPC ids come from the cache.
  *
  * Gaps/approximations:
- *  - The cache map's dungeon pockets are not all walkable-connected, so every
- *    door interaction moves the player across the doorway instead of swinging
- *    the leaves; the ancestral door needs the key, both robes equipped and
- *    (before completion) the ballad, and afterwards leads to the lake. The
- *    black golem door has no reachable adjacent tile at all, so quest-door
- *    clicks are routed to the player's own tile (handleObjectRoute) and the
- *    genie's crevice door crosses from the recorded click side. The cave exit
- *    is the cache map's own object at 3347,9533 beside the rope landing; the
- *    plugin places no exit on the lake shore.
+ *  - Every door is walked through and shuts behind the player (Doors.plugin.js holds their leaves); the ancestral
+ *    door needs the key, both robes worn and, before completion, the ballad.
  *  - Golem damage is filtered by the plugin to the captured stab/slash/crush
  *    styles; the monster definitions themselves have no weakness data.
  *  - The mining channel needs a usable pickaxe and 37 Mining, the thieving
@@ -230,22 +223,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     ObjectIdentifiers.DOOR_248, // 10423
     ObjectIdentifiers.DOOR_249, // 10425 (mirror)
   ]);
-  // The lake's double doors stand on this row; north of it is the lake shore and
-  // south of it the golem corridor. Crossing follows the side the player clicked.
-  const LAKE_DOOR_TILE = new Location(3354, 9558, 0);
-  // The room before the ancestral doors (x 3349-3355, y 9536-9544) ends with the doors' own tiles: they close its north
-  // edge. The golem corridor beyond them reaches rows 9543 and 9544 too, further east (x 3363 on).
-  const inAncestralEntrance = (x, y) => x <= 3355 && y <= 9544;
   const ANCESTRAL_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_250, // 10427
     ObjectIdentifiers.DOOR_251, // 10429 (mirror)
   ]);
+  // The rows and columns the doors close: whoever stands on the far side of one is on the way out.
+  const ANCESTRAL_DOOR_NORTH_Y = 9545;
   const CREVICE_DOOR_ID = ObjectIdentifiers.DOOR_252; // 10431, genie's door
-  const GOLEM_DOOR_IDS = new Set([
-    ObjectIdentifiers.DOOR_245, // 10419
-    ObjectIdentifiers.DOOR_246, // 10420
-    ObjectIdentifiers.DOOR_247, // 10421
-  ]);
+  const CREVICE_DOOR_NORTH_Y = 9313;
 
   // The ancestral key sits on the shrine's wooden table (elid_wooden_table).
   const ANCESTRAL_KEY_TILE = new Location(3432, 2928, 0);
@@ -256,21 +241,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const SHOES_TILE = new Location(3442, 2917, 0);
   // West of the ancestral door, where the rope lands the player.
   const DUNGEON_ENTRY_TILE = new Location(3349, 9536, 0);
-  // Past the ancestral door, at the white golem's door.
-  const GOLEM_CORRIDOR_TILE = new Location(3365, 9544, 0);
-  // Lake side of the ancestral door, used once the channels are clear.
-  const LAKE_ENTRY_TILE = new Location(3347, 9563, 0);
   const WATERFALL_SURFACE_TILE = ROOT_LASSO_TILE;
   const CREVICE_SURFACE_TILE = new Location(3374, 2903, 0);
   const CREVICE_FLOOR_TILE = new Location(3373, 9306, 0);
-  const CREVICE_DOOR_NORTH_TILE = new Location(3371, 9316, 0);
-  const CREVICE_DOOR_SOUTH_TILE = new Location(3371, 9311, 0);
 
   const WHITE_GOLEM_ROOM = {
     golemNpcId: WHITE_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_246, // 10420
-    approach: new Location(3365, 9544, 0),
-    inside: new Location(3365, 9539, 0),
+    isInside: (location) => location.getY() <= 9542,
     spawn: new Location(3364, 9544, 0),
     channelTiles: [new Location(3365, 9538, 0)],
     channelVariant: "the-waterfall-starting-the-water-flow-southern-room",
@@ -282,8 +260,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const GREY_GOLEM_ROOM = {
     golemNpcId: GREY_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_247, // 10421
-    approach: new Location(3370, 9547, 0),
-    inside: new Location(3377, 9546, 0),
+    isInside: (location) => location.getX() >= 3374,
     spawn: new Location(3371, 9547, 0),
     channelTiles: [new Location(3378, 9547, 0)],
     channelVariant: "the-waterfall-starting-the-water-flow-eastern-room",
@@ -295,10 +272,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const BLACK_GOLEM_ROOM = {
     golemNpcId: BLACK_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_245, // 10419
-    // The old north-west pocket is disconnected from the corridor. Keep the
-    // guardian and return tile on its reachable south approach.
-    approach: new Location(3370, 9553, 0),
-    inside: new Location(3375, 9555, 0),
+    isInside: (location) => location.getX() >= 3372,
     spawn: new Location(3371, 9553, 0),
     channelTiles: [
       new Location(3376, 9554, 0),
@@ -344,10 +318,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   let quest;
   const trackedGolems = new Map(); // "<username>:<doorId>" -> npc
-  /** Where each player clicked a quest door, captured before the walk: the black
-   * golem door and the crevice door have no walkable contact tile, and door:toggle
-   * fires after the walk (which can leave the player on the door tile itself). */
-  const doorClickSource = new WeakMap();
   const itemOnGroundManager = api.getItemOnGroundManager();
 
   // ==========================================================================
@@ -636,6 +606,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  const LOCK_STEP = "80XbSZ"; // "The ancestral key seems to fit the lock perfectly, ...", a box (rsprox.net 3023 t13)
+
   function handleDialogueAction(event) {
     const { player, npcId, stepId, text } = event;
     if (stepId === "4JXIDh" && npcId === GHASLOR_NPC_ID) {
@@ -645,6 +617,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_BALLAD);
       ensureAncestralKey(player);
       if (text) player.sendMessage(text);
+      return;
+    }
+    if (stepId === LOCK_STEP) {
+      event.handled = true;
+      event.box = { statement: true };
       return;
     }
     if (stepId === "CqbO1I" || stepId === "UDr1XL") {
@@ -788,6 +765,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
+    if (useKeyOnAncestralDoor(event)) return;
     if (itemId === ROPE_ITEM_ID && objectId === ROOT_OBJECT_ID) {
       event.handled = true;
       if (!held(player, ROPE_ITEM_ID)) {
@@ -1067,15 +1045,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Doors (the shared Doors plugin exposes door:toggle first)
   // ==========================================================================
 
-  function isQuestDoor(objectId) {
-    return (
-      LAKE_DOOR_IDS.has(objectId) ||
-      ANCESTRAL_DOOR_IDS.has(objectId) ||
-      GOLEM_DOOR_IDS.has(objectId) ||
-      objectId === CREVICE_DOOR_ID
-    );
-  }
-
   /** Tiles from `tile` to the loc's footprint, Chebyshev (0 on it). */
   function distanceToFootprint(tile, object, definition) {
     const x = object.getLocation().getX();
@@ -1087,95 +1056,63 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return Math.max(dx, dy);
   }
 
-  /**
-   * None of the black golem door's four neighbours is reachable on the cache
-   * collision map ((3371,9556) and (3373,9556) are standable but walled off,
-   * the two axis tiles are blocked), so walk-to-object never fires the click.
-   * Route every quest-door click to the tile the player is already on, as
-   * CurrentAffairs does for its aquariums, and remember that click position
-   * for door:toggle (which runs after the walk).
-   */
+  /** The east bank is two to three tiles from the root and cannot step closer: answered on the player's own tile. */
   function handleObjectRoute(event) {
     const { player, objectId, sourceLocation, object, definition } = event;
-    // The east bank is two to three tiles from the root and cannot step closer.
-    if (objectId === ROOT_OBJECT_ID && sourceLocation && object && definition) {
-      const distance = distanceToFootprint(sourceLocation, object, definition);
-      if (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE) {
-        event.destination = { ...sourceLocation };
-        return;
-      }
-    }
-    if (!isQuestDoor(objectId)) return;
-    if (sourceLocation) {
-      doorClickSource.set(player, {
-        x: sourceLocation.x,
-        y: sourceLocation.y,
-        z: sourceLocation.z,
-        objectId,
-      });
-      event.destination = { x: sourceLocation.x, y: sourceLocation.y, z: sourceLocation.z };
-    }
+    if (objectId !== ROOT_OBJECT_ID || !sourceLocation || !object || !definition) return;
+    const distance = distanceToFootprint(sourceLocation, object, definition);
+    if (distance >= 2 && distance <= ROOT_ROPE_USE_RANGE) event.destination = { ...sourceLocation };
   }
+
+  /** Who may walk through each door; Doors.plugin.js then opens it, walks them across and shuts it (rsprox 3bcd4d93). */
+  const DOOR_GATES = new Map([
+    ...[...ANCESTRAL_DOOR_IDS].map((id) => [id, mayPassAncestralDoor]),
+    ...[...LAKE_DOOR_IDS].map((id) => [id, mayPassLakeDoor]),
+    ...ROOMS.map((room) => [room.doorId, (player) => mayPassGolemDoor(player, room)]),
+    [CREVICE_DOOR_ID, mayPassCreviceDoor],
+  ]);
 
   function handleDoorToggle(event) {
-    const { player, objectId } = event;
-    if (ANCESTRAL_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      useAncestralDoor(player);
-      return;
-    }
-    if (LAKE_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      openLakeDoor(player, objectId);
-      return;
-    }
-    if (GOLEM_DOOR_IDS.has(objectId)) {
-      event.handled = true;
-      openGolemDoor(player, ROOM_BY_DOOR.get(objectId));
-      return;
-    }
-    if (objectId === CREVICE_DOOR_ID) {
-      event.handled = true;
-      // The genie's door sits in a one-tile wall gap: crossing depends on the
-      // side the player clicked from, and the walk can leave them on the door
-      // tile (y=9312), so use the click-time tile, not the post-walk one.
-      const source = doorClickSource.get(player);
-      doorClickSource.delete(player);
-      const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
-      player.moveTo(clickY > 9312 ? CREVICE_DOOR_SOUTH_TILE : CREVICE_DOOR_NORTH_TILE);
-      // The Desert Diary's visit is going in, before any talk (rsprox 227/1788 tick 5434).
-      if (clickY <= 9312) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
-    }
+    const mayPass = DOOR_GATES.get(event.objectId);
+    if (mayPass && !mayPass(event.player)) event.handled = true;
   }
 
-  function openLakeDoor(player, objectId) {
+  /** The key used on the ancestral door opens it as a click does (3bcd4d93 t1010-1012). */
+  function useKeyOnAncestralDoor(event) {
+    if (event.itemId !== ANCESTRAL_KEY_ITEM_ID || !ANCESTRAL_DOOR_IDS.has(event.objectId)) return false;
+    event.handled = true;
+    if (mayPassAncestralDoor(event.player)) {
+      api.emitCustomEvent("door:open", { player: event.player, object: event.object, handled: false });
+    }
+    return true;
+  }
+
+  /** Going in is the Desert Diary's visit, before any talk (rsprox 227/1788 tick 5434; 3bcd4d93 t1669). */
+  function mayPassCreviceDoor(player) {
+    if (player.getLocation().getY() < CREVICE_DOOR_NORTH_Y) {
+      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
+    }
+    return true;
+  }
+
+  function mayPassLakeDoor(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_CHANNELS) return true;
     if (!allChannelsClear(player)) {
       player.sendMessage("The door is locked.");
-      return;
+      return false;
     }
-    const source = doorClickSource.get(player);
-    doorClickSource.delete(player);
-    const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
-    // North of the doors is the lake shore; south is the golem corridor. The
-    // cache's pockets need a transition rather than a walk across the leaves.
-    player.moveTo(clickY > LAKE_DOOR_TILE.getY() ? GOLEM_CORRIDOR_TILE : LAKE_ENTRY_TILE);
-    if (quest.getStage(player) < STAGE_CHANNELS) quest.setStage(player, STAGE_CHANNELS);
+    quest.setStage(player, STAGE_CHANNELS);
+    return true;
   }
 
-  function useAncestralDoor(player) {
-    const source = doorClickSource.get(player);
-    doorClickSource.delete(player);
-    const at = player.getLocation();
-    if (!inAncestralEntrance(source?.x ?? at.getX(), source?.y ?? at.getY())) {
-      player.moveTo(DUNGEON_ENTRY_TILE);
-      return;
-    }
+  function mayPassAncestralDoor(player) {
+    if (player.getLocation().getY() >= ANCESTRAL_DOOR_NORTH_Y) return true;
     if (!hasKey(api, player, ANCESTRAL_KEY_ITEM_ID)) {
-      player.sendMessage("The door is locked.");
-      return;
+      player.sendMessage("The door appears to be locked."); // rsprox.net 3023 t308
+      return false;
     }
-    const questDone = quest.isComplete(player);
-    if (!wearingRobes(player) || (!questDone && !held(player, BALLAD_ITEM_ID))) {
+    if (!wearingRobes(player) || (!quest.isComplete(player) && !held(player, BALLAD_ITEM_ID))) {
       startTranscript(
         api,
         player,
@@ -1183,13 +1120,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         PAGE,
         "the-waterfall-attempting-to-open-the-door-without-the-robes-of-elidinis-equipped"
       );
-      return;
+      return false;
     }
-    startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "the-waterfall-opening-the-door-with-the-robes-equipped");
-    player.moveTo(
-      quest.getStage(player) >= STAGE_CHANNELS ? LAKE_ENTRY_TILE : GOLEM_CORRIDOR_TILE
-    );
+    player.sendMessage("You use your ancestral key to unlock the doors.");
     if (quest.getStage(player) < STAGE_DUNGEON) quest.setStage(player, STAGE_DUNGEON);
+    return true;
   }
 
   function golemKeyFor(player, room) {
@@ -1205,9 +1140,14 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
-  function openGolemDoor(player, room) {
-    if (!room) return;
-    if (!hasBit(player, room.golemBit)) {
+  function mayPassGolemDoor(player, room) {
+    if (hasBit(player, room.golemBit) || quest.getStage(player) >= STAGE_CHANNELS) return true;
+    if (room.isInside(player.getLocation())) return true;
+    summonGolem(player, room);
+    return false;
+  }
+
+  function summonGolem(player, room) {
       const key = golemKeyFor(player, room);
       const existing = trackedGolems.get(key);
       if (!existing || (existing.getHitpoints?.() ?? 0) <= 0) {
@@ -1229,18 +1169,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         PAGE,
         "the-waterfall-guardian-golem-attempting-to-open-a-door-before-defeating-the-golem"
       );
-      return;
-    }
-    const location = player.getLocation();
-    const inside = playerInsideRoom(room, location);
-    player.moveTo(inside ? room.approach : room.inside);
-  }
-
-  function playerInsideRoom(room, location) {
-    const tile = tileOf(location);
-    if (room === WHITE_GOLEM_ROOM) return tile.getY() <= 9541;
-    if (room === GREY_GOLEM_ROOM) return tile.getX() >= 3375;
-    return tile.getX() >= 3374;
   }
 
   // ==========================================================================
@@ -1259,7 +1187,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (!hasChannelSkill(player, room)) return;
     setBit(player, room.channelBit);
     startTranscript(api, player, room.golemNpcId, PAGE, room.channelVariant);
-    player.moveTo(room.approach);
   }
 
   function handleChannelClear(event) {

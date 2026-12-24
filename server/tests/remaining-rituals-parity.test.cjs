@@ -298,10 +298,10 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
-  h.setLocation(3353, 9543); // the room before the doors: from anywhere else they lead back to the entrance
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
+  h.setLocation(3353, 9543); // the room before the doors
+  const ancestral = h.emit('door:toggle', { objectId: O.DOOR_250 });
   assert.equal(h.quest.getStage(h.player), 27);
-  assert.equal(h.player.getLocation().getX(), 3365, 'through to the golem corridor');
+  assert.ok(!ancestral.handled, 'the Doors plugin opens it and walks the player through');
 
   for (const golem of [N.WHITE_GOLEM, N.GREY_GOLEM, N.BLACK_GOLEM]) {
     for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: golem });
@@ -903,7 +903,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   assert.equal(event.handled, true);
   assert.equal(h.varbits.get(1451), 1);
   assert.equal(h.player.__rangedShots, 1);
-  assert.notEqual(h.player.getLocation().getX(), 3375);
+  assert.equal(h.player.getLocation().getX(), 3375, 'the player stays in the room');
 
   h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   prepare(h);
@@ -1238,17 +1238,18 @@ test('Spirits dungeon doors and cleared channels leave a route back outside', ()
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
 
-  h.setLocation(3349, 9536);
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
-  assert.deepEqual(at(), [3365, 9544, 0], 'enter the corridor through the ancestral doors');
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
-  assert.deepEqual(at(), [3349, 9536, 0], 'the inner side returns to the entrance');
+  // The Doors plugin walks the player through (spirits-elid-capture.test.cjs); the quest only says who may pass.
+  for (const from of [[3353, 9543], [3353, 9545]]) {
+    h.setLocation(...from);
+    assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_250 }).handled, `the ancestral doors open from ${from}`);
+  }
 
   for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: h.core.NpcIdentifiers.WHITE_GOLEM });
   h.setLocation(3365, 9538);
   h.object(10399);
   assert.equal(h.varbits.get(1450), 1);
-  assert.deepEqual(at(), [3365, 9544, 0], 'clearing the southern channel returns outside its own door');
+  assert.deepEqual(at(), [3365, 9538, 0], 'clearing the southern channel leaves the player in its room');
+  assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_246 }).handled, 'whose door opens from inside');
   for (const fn of h.hooks.objects) fn({
     player: h.player, objectId: O.CAVE_EXIT_18, clickType: 1,
     definition: { getActions: () => ['Leave'] }, location: h.player.getLocation(),

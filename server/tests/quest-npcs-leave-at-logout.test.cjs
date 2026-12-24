@@ -83,7 +83,7 @@ const CASES = [
   { name: "Lunar Diplomacy: Jack at Lunar Isle", ids: [3861], setup: (p) => quest("lunar_diplomacy").setStage(p, 130) },
   { name: "The Blood Moon Rises: Ivan Strom", ids: [15855], setup: (p) => quest("the_blood_moon_rises").setStage(p, 80) },
   { name: "The Final Dawn: the crypt's wave", ids: [14401, 14401, 14401, 14401], setup: (p) => quest("the_final_dawn").setStage(p, 47) },
-  { name: "Spirits of the Elid: a golem", ids: [4743], at: [3364, 9542, 0], act: openGolemDoor, setup: (p) => quest("spirits_of_the_elid").setStage(p, 27) },
+  { name: "Spirits of the Elid: a golem", ids: [4743], at: [3365, 9543, 0], act: openGolemDoor, setup: (p) => quest("spirits_of_the_elid").setStage(p, 27) },
   { name: "The Frozen Door: the messenger", ids: [11287], soonest: true, wait: 105, setup: (p) => quest("desert_treasure_i").setStage(p, quest("desert_treasure_i").completionValue) },
   { name: "Recipe for Disaster: the frozen council and the Evil Chicken", ids: [4847, 4849, 1870], at: [2453, 4476, 0], act: offerRawChicken,
     setup: (p) => { quest("recipe_for_disaster").setStage(p, 4); p.setAttribute("recipe-for-disaster:amik-state", 1); } },

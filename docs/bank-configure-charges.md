@@ -43,7 +43,7 @@ Most charges and what a charge costs, from the Wiki's table and the item pages.
 | Crystal armour | 4337 | 20,000 | 1 crystal shard per 100 |
 | Crystal axe, felling axe, pickaxe and harpoon | 4338 | 20,000 | 1 crystal shard per 100 |
 | Crystal bow, shield and halberd | 4361 | 20,000 | 1 crystal shard per 100 |
-| Arclight | 4339 | 10,000 | 3 ancient shards per 1,000 |
+| Arclight | 4339 | 10,000 | 1 ancient shard per 333, or 3 per 1,000 |
 | Bonecrusher and its necklace | 4341 | 2,147,483,647 | 1 ecto-token per 25 |
 | Ash sanctifier | 4342 | 2,147,483,647 | 1 death rune per 10 |
 | Circlet of water | 4343 | 500,000 | 5 water runes |
@@ -84,6 +84,8 @@ staff costs here.
   you'd be able to do in your inventory", [update of 5 March 2025](https://oldschool.runescape.wiki/w/Update:Game_Jam:_Charges_QoL)).
 - Where the uncharged item is another item, it doesn't have the option and is not topped up. The bonecrusher, its
   necklace and the ash sanctifier are, from 0.
+- An Arclight takes the fewest shards that reach the amount: one from 1,000 up to 1,333, two up to 1,666, three up to 2,000
+  ([Arclight](https://oldschool.runescape.wiki/w/Arclight): 333 charges a shard, 1,000 for three at once). With too few it takes them all.
 - With several materials the one that runs out first decides, and the shortfall line follows.
 - An item or supplies from a preset neither get charged nor pay.
 - An Eye of Ayak is topped up with what it holds, tears or runes, as it can't hold both.

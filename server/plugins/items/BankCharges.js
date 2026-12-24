@@ -10,6 +10,7 @@
  * - `group`: the param's value; `attribute`: the player attribute that keeps the group's amount; `max`: the most
  *   charges an item holds;
  * - `materials`: [[ItemIdentifiers name, how many], ...] for `step` charges (default 1), or a function of the item;
+ * - `worth(lots)`: the charges so many lots give, where several together give more than `step` each;
  * - `whole`: true for an item that by hand takes no lot it can't hold in full;
  * - `read(item, player)`, `write(item, charges, player, api)`: the item's charges;
  * - `items`: for a group shared by several plugins, the ItemIdentifiers names of this one's.
@@ -100,13 +101,15 @@ function registerGroup(api, spec) {
    * Tops one withdrawn item up. Charges are never taken off. Where one lot of materials gives several charges, the
    * last lot may pass the amount asked for, and gives only what the item has room for (the Wiki's 85,899,346
    * ecto-tokens for a full bonecrusher are rounded up), unless the item is a `whole` one: "the bankers can only charge
-   * items you'd be able to do in your inventory" (update of 5 March 2025).
+   * items you'd be able to do in your inventory" (update of 5 March 2025). It takes the fewest lots that will do.
    */
   function topUp(player, item, target) {
     const before = spec.read(item, player);
     if (before >= target) return false;
     const step = spec.step ?? 1;
-    const wanted = Math.min(Math.ceil((target - before) / step), spec.whole ? Math.floor((spec.max - before) / step) : Infinity);
+    const worth = spec.worth ?? ((lots) => lots * step);
+    let wanted = Math.min(Math.ceil((target - before) / step), spec.whole ? Math.floor((spec.max - before) / step) : Infinity);
+    while (wanted > 0 && worth(wanted - 1) >= target - before) wanted--;
     if (wanted === 0) return false;
     const materials = (typeof spec.materials === "function" ? spec.materials(item) : spec.materials)
       .map(([name, each]) => ({ id: core.ItemIdentifiers[name], each }));
@@ -114,7 +117,7 @@ function registerGroup(api, spec) {
       Math.min(most, Math.floor(stacks(player, id).reduce((total, stack) => total + stack.amount, 0) / each)), wanted);
     if (lots > 0) {
       for (const { id, each } of materials) take(player, id, lots * each);
-      spec.write(item, Math.min(spec.max, before + lots * step), player, api);
+      spec.write(item, Math.min(spec.max, before + worth(lots)), player, api);
     }
     if (lots < wanted) {
       player.sendMessage(`<col=ff3045>You did not have enough resources to charge your ${item.getDefinition().getName()} up to ${target}.`);

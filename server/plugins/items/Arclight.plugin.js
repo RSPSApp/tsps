@@ -59,6 +59,11 @@ function combine(player, item) {
     'You combine Darklight with the shards and it seems to glow in your hands creating Arclight. Your Arclight has 1000 charges.'));
 }
 
+/** Wiki, Arclight: an ancient shard gives 333 charges, and three at once 1,000. */
+function shardsWorth(shards) {
+  return Math.floor(shards / 3) * 1000 + (shards % 3) * 333;
+}
+
 function charge(event) {
   const I = core.ItemIdentifiers, ids = [event.usedItemId, event.usedWithItemId];
   if (!ids.includes(I.ANCIENT_SHARD)) return;
@@ -80,7 +85,7 @@ function charge(event) {
   const shards = Math.min(inventory.getAmount(I.ANCIENT_SHARD), Math.ceil((MAX_CHARGES - current.charges) / 1000) * 3);
   if (!shards) return;
   inventory.deleteNumber(I.ANCIENT_SHARD, shards);
-  current.charges = Math.min(MAX_CHARGES, current.charges + Math.floor(shards / 3) * 1000 + (shards % 3) * 333);
+  current.charges = Math.min(MAX_CHARGES, current.charges + shardsWorth(shards));
   sword.setId(I.ARCLIGHT).setMetaValue(ARC_META, current);
   refresh(event.player);
 }
@@ -121,7 +126,7 @@ function hitResolved({ attacker, hit }) {
 }
 
 const BANK_CHARGES = {
-  group: 4339, attribute: 'bank-charges:arclight', max: MAX_CHARGES, step: 1000, materials: [['ANCIENT_SHARD', 3]],
+  group: 4339, attribute: 'bank-charges:arclight', max: MAX_CHARGES, step: 333, worth: shardsWorth, materials: [['ANCIENT_SHARD', 1]],
   read: (item) => state(item).charges,
   write: (item, charges) => item.setMetaValue(ARC_META, { ...state(item), charges }),
 };

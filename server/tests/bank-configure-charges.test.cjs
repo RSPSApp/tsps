@@ -201,6 +201,23 @@ test('a lot of materials is used whole, and the last one fills the item up', asy
   assert.deepEqual(full.messages, []);
 });
 
+test('an Arclight takes the fewest ancient shards that reach the amount: 333 charges each, 1,000 for three', async (t) => {
+  for (const [from, target, shards, charges, left] of [
+    [1000, 1333, 1, 1333, 0], [1000, 1333, 3, 1333, 2], [1000, 1334, 3, 1666, 1], [1000, 1666, 9, 1666, 7], [1000, 1667, 9, 2000, 6],
+    [1000, 2000, 9, 2000, 6], [1000, 2001, 9, 2333, 5], [1000, 10000, 40, 10000, 13], [9999, 10000, 3, 10000, 2],
+    [1000, 2000, 1, 1333, 0], [1000, 2000, 2, 1666, 0], [1000, 10000, 5, 2666, 0], [1000, 1333, 0, 1000, 0],
+  ]) {
+    const about = `${from} up to ${target} with ${shards}`;
+    const player = banker(t, I.ARCLIGHT, ITEMS.ARCLIGHT.meta(from), shards ? { ANCIENT_SHARD: shards } : {});
+    await bankOp(player, I.ARCLIGHT, CONFIGURE_CHARGES_OP, target);
+    await bankOp(player, I.ARCLIGHT, 1);
+    assert.deepEqual(held(player, I.ARCLIGHT).getMetaValue('arclight'), { charges, infusion: 7 }, about);
+    assert.equal(banked(player, 'ANCIENT_SHARD'), left, about);
+    assert.deepEqual(player.messages, charges >= target ? []
+      : [`<col=ff3045>You did not have enough resources to charge your Arclight up to ${target}.`], about);
+  }
+});
+
 test('the three items that take no part of a lot by hand take none from the bank either', async (t) => {
   for (const [name, itemId, key, max, step, material] of [
     ['ring of suffering', I.RING_OF_SUFFERING_R_, 'ring-of-suffering:charges', 100000, 40, 'RING_OF_RECOIL'],

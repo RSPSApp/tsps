@@ -176,7 +176,9 @@ upstairs or a loop, is not built.
 - Caged, it is heard (sound 3424) with "Leeet mwwe free...", "Lieees..." and "No so sure it is easy to do..."
   (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2502, 2507, 2545).
 - Mind puzzle (tol_prog 12): the message box sets tol_prog 14 and tol_homon_align (3358) to 7, opens overlay 508
-  and moves the camera. The fourteen questions run round in a loop, each answer moving the bar +1 (logic), -1
+  and moves the camera, which changes sides after the first, third, fourth and seventh questions
+  (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2550-2581, 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7616-7647; both end at the seventh, so nothing
+  shows it for the other seven). The fourteen questions run round in a loop, each answer moving the bar +1 (logic), -1
   (magic) or not at all, with the overlay's fifteen arrows hidden and the one at the bar shown, until it reaches 0
   or 14. Walking off closes the overlay with a cam_reset (3143), as the bar reaching an end does (3284); talking again ("It's me again, Homunculus.") starts over at 7
   (3149). At the end, "I decided to root for logic." when logic won (3286).

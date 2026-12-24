@@ -427,3 +427,23 @@ test("a mind rooted for logic says so with the default head, as no recording sho
   assert.deepEqual(said.find(([, words]) => words.startsWith("I decided to root")), ["player", "I decided to root for logic.", DEFAULT_HEAD]);
   assert.equal(h.stage(f), 16);
 });
+
+test("the mind puzzle's camera changes sides after the first, third, fourth and seventh questions (2550-2581)", async (t) => {
+  const f = builder(t, 12, { at: [2649, 3220, 3] });
+  const sender = f.player.getPacketSender(), moves = [];
+  const move = sender.sendCameraMoveTo.bind(sender);
+  sender.sendCameraMoveTo = (...args) => { moves.push(args.slice(0, 2)); return move(...args); };
+  const RIGHT = [2651, 3212], LEFT = [2647, 3213];
+  await near(f, CAGED, [2649, 3219, 3]);
+  const after = [];
+  for (let i = 0, idle = 0; i < 200 && idle < 6 && after.length < MAGIC_ANSWERS.length; i++) {
+    const box = h.shown(f);
+    if (!box) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (box.who !== "menu") { await h.continueLine(f); continue; }
+    if (!after.length) assert.deepEqual(moves.splice(0), [RIGHT]);
+    await h.choose(f, MAGIC_ANSWERS[after.length]);
+    after.push(moves.splice(0));
+  }
+  assert.deepEqual(after, [[LEFT], [], [RIGHT], [LEFT], [], [], [RIGHT]]);
+});

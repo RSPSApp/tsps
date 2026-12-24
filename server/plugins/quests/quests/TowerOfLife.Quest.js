@@ -222,6 +222,14 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const MIND_LOGIC = 14;
   const MIND_OVERLAY_GROUP = 508; // tol_homonculus_overlay
   const OVERLAY_HUD_UID = (161 << 16) | 8; // overlay_hud (164:8 in the capture's layout)
+  /** Where the camera looks and stands: at one side of the cage as the puzzle starts, changing sides after some questions. */
+  const MIND_VIEW = Object.freeze({ RIGHT: { look: [2648, 3221], from: [2651, 3212] }, LEFT: { look: [2649, 3220], from: [2647, 3213] } });
+  /**
+   * The view after each question, by its place in MIND_QUESTIONS: the same in rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 (ticks 2561-2581) and
+   * 0aa6caa37b274465b89edc1f63b2a2e1 (ticks 7627-7647). Both root for magic and end at the seventh, so no recording shows the
+   * other seven, and the camera stays where it is after those.
+   */
+  const MIND_VIEW_AFTER = new Map([[0, MIND_VIEW.LEFT], [2, MIND_VIEW.RIGHT], [3, MIND_VIEW.LEFT], [6, MIND_VIEW.RIGHT]]);
   /** neutral_arrow_0..14's components. */
   const MIND_ARROWS = [13, 15, 17, 19, 21, 23, 25, 11, 27, 29, 31, 33, 35, 37, 39];
   const MIND_VARIANT = "finished-work-freeing-the-homunculus-returning-to-it";
@@ -445,6 +453,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     sender.sendInterfaceDisplayState((MIND_OVERLAY_GROUP << 16) | MIND_ARROWS[align], false);
   }
 
+  function mindCamera(player, { look, from }, speed) {
+    const rate = { rate: speed, rate2: speed };
+    player.getPacketSender().sendCameraLookAt(...look, 75, rate).sendCameraMoveTo(...from, 550, rate);
+  }
+
   /** The overlay and the puzzle's camera go together: walking off (capture tick 3143) or the bar at an end (3284). */
   function closeMind(player) {
     mindTalk.delete(player);
@@ -472,9 +485,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.setAttribute(MIND_ALIGN_ATTRIBUTE, MIND_START);
     sendVarbit(player, VARBIT_MIND_ALIGN, MIND_START);
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, MIND_OVERLAY_GROUP, 1);
-    const sender = player.getPacketSender();
-    sender.sendCameraLookAt(2648, 3221, 75, { rate: 10, rate2: 10 }).sendCameraMoveTo(2651, 3212, 550, { rate: 10, rate2: 10 });
-    const talk = { answered: 0, next: 0 };
+    mindCamera(player, MIND_VIEW.RIGHT, 10);
+    const talk = { next: 0 };
     mindTalk.set(player, talk);
     watchMind(player, talk);
     event.box = { statement: true };
@@ -486,9 +498,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (delta === undefined) return;
     const talk = mindTalk.get(player);
     if (talk) talk.next = (index + 1) % MIND_QUESTIONS.length;
-    if (talk && talk.answered++ === 0) {
-      player.getPacketSender().sendCameraLookAt(2649, 3220, 75, { rate: 100, rate2: 100 }).sendCameraMoveTo(2647, 3213, 550, { rate: 100, rate2: 100 });
-    }
+    const view = talk && MIND_VIEW_AFTER.get(index);
+    if (view) mindCamera(player, view, 100);
     player.setAttribute(MIND_ALIGN_ATTRIBUTE, Math.max(MIND_MAGIC, Math.min(MIND_LOGIC, mindAlign(player) + delta)));
     sendMind(player);
   }

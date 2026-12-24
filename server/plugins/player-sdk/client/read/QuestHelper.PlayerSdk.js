@@ -76,6 +76,7 @@ class SdkReadQuestHelper {
     const listed = new Set(widgets.map((widget) => widget.id));
     for (const group of open) if (!listed.has(group << 16)) widgets.push({ id: group << 16 });
     for (const [id, text] of view.widgets.text) if (typeof text === "string" && text.length && !listed.has(id) && widgets.length < 2000) widgets.push({ id, text });
+    require("../../../quests/questhelper/DrawnButtons.QuestHelper").addDrawnButtons(widgets, (group) => open.has(group));
     // The bridge refuses a snapshot that names an actor it does not hold, and adds the offset to a player's index: the snapshot holds
     // this player and the NPCs within `radius`, no other player.
     const npcs = this.getNearbyNpcs({ radius });

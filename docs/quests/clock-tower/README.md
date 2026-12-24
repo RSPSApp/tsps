@@ -117,7 +117,8 @@ the shared table has 588 for the player's "Hello.". The recording doesn't show K
   on (or dies, or logs out) gets neither the black cog nor the walk through the gate, and one who has lost
   the water or filled the pack meanwhile leaves the cog where it is; a player who is moved away from Kojo (or dies, or
   logs out) before the line that starts the quest, pays the reward or hands over the watch is continued gets none of
-  them, and no watch without the chart and the sextant still in the pack (no public recording of any of these); lever A
+  them, and no watch without the chart and the sextant still in the pack; any other line or option of his talks answered
+  after such a move ends the talk (no public recording of any of these); lever A
   pulled back down shuts the cage.
 
 ## Recorded differences

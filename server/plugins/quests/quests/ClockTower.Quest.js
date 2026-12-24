@@ -341,26 +341,41 @@ module.exports = function registerClockTowerQuest(api) {
   }
 
   /** "Yes." only promises the start; it happens on the warning line (START_LINE). */
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== KOJO_NPC_ID || hook !== START_HOOK) return;
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
+    if (npcId !== KOJO_NPC_ID || hook !== START_HOOK || talkEnded(event)) return;
     if (quest.getStage(player) === 0) pendingStart.add(player);
+  }
+
+  /** Ours: an option picked after the player was moved away from Kojo (or died, or left) answers nothing: the talk ends. */
+  function talkEnded(event) {
+    if (event.npcId !== KOJO_NPC_ID || stillOn(event.player, event.startedOn)) return false;
+    event.end = true;
+    return true;
+  }
+
+  /** Ours too: a line continued after such a move leads to nothing. Its `after` runs before the next line, box or action. */
+  function holdLine(event) {
+    const { player, startedOn, after } = event;
+    event.after = () => {
+      if (stillOn(player, startedOn)) return after?.();
+      pendingStart.delete(player);
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    };
   }
 
   /** Line events come as a branch is built; `before` runs as this line is shown. */
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (npcId !== KOJO_NPC_ID) return;
+    holdLine(event);
     if (event.playing?.variant === WATCH_VARIANT) event.expression = WATCH_TALK_HEADS[text] ?? event.expression;
     if (!pendingStart.has(player) || text !== START_LINE) return;
     const previous = event.before;
     event.before = () => {
       previous?.();
       if (!pendingStart.delete(player) || quest.getStage(player) !== 0) return;
-      // Ours: moved away from Kojo while his talk was up, the player starts nothing and the talk ends.
-      if (!stillOn(player, event.startedOn)) {
-        player.getPacketSender().sendInterfaceRemoval();
-        return;
-      }
       // varp 10 -> 1, then the chat line, then Kojo's warning (tick 10849).
       quest.setStage(player, STAGE_STARTED);
       player.sendMessage(questStartMessage(player, quest.name ?? "Clock Tower"));
@@ -736,6 +751,7 @@ module.exports = function registerClockTowerQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:choice", talkEnded);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

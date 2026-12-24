@@ -26,6 +26,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
+  PM.createApi('ClockTowerCaptureTest').onCustomEvent('npc-dialogue:hook', (event) => watchHook?.(event));
   PM.emitServerStartup({});
   quest = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'clock_tower');
   new (require('../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader').GroundItemSpawnDefinitionLoader)().load();
@@ -43,6 +44,8 @@ const seq = (name) => core.CacheDefinitions.getSeqId(name);
 const I = () => core.ItemIdentifiers;
 const KOJO = () => npcId('brother_kojo');
 
+/** Set by a test that watches the quest's dialogue hook, after every plugin has answered it. */
+let watchHook = null;
 let nextIndex = 3400;
 function fixture(t, [x, y, z]) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -869,6 +872,61 @@ for (const talk of KOJO_TALKS) {
       assert.ok(done(f), `from ${from}`);
       if (stage === 5) assert.equal(f.p.getSkillManager().getExperience(core.Skill.FIREMAKING), 1000, 'paid once');
     }
+  });
+}
+
+/** Every talk of Kojo's: the stage, the options picked, what is carried. */
+const STALE_TALKS = [
+  ['the start, answered "Yes."', 0, [1]], ['the start, answered "No."', 0, [2]],
+  ['before any cog is placed', 1, []], ['after the first cog', 2, []], ['after the second cog', 3, []], ['after the third cog', 4, []],
+  ['the finish', 5, []], ['after the quest', 6, []], ['the watch', 6, [], ['CHART', 'SEXTANT']],
+];
+/** Steps until a line or a menu is up: ['menu'], the line, or null when the talk is over. */
+const onScreen = (f) => {
+  for (let i = 0; i < 8; i++) {
+    if (core.MultiChatboxPrompt.getPending(f.p)) return ['menu'];
+    if (f.read()) return f.read();
+    f.step();
+  }
+  return null;
+};
+for (const [name, stage, choices, items = []] of STALE_TALKS) for (const [label, interrupt, ticks = 2] of [...INTERRUPTIONS, ...CLOSES]) {
+  test(`Kojo, ${name}: ${label} at any line or menu, and nothing follows its continue`, async (t) => {
+    const hooks = [];
+    watchHook = (event) => { if (event.hook === 'quest:clock-tower:start') hooks.push(event.end === true); };
+    t.after(() => { watchHook = null; });
+    let depth = 0;
+    for (; ; depth++) {
+      const f = fixture(t, [2569, 3248, 0]);
+      if (stage) started(f, stage, 0b11110 | 1);
+      for (const item of items) f.give(I()[item]);
+      await f.clickNpc(f.npc(KOJO(), [2568, 3248, 0]), 1);
+      const picks = [...choices];
+      const answer = (line, group = f.p.getPacketSender().getChatboxGroupId()) => f.send(line[0] === 'menu'
+        ? { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: picks.shift() }
+        : { type: 'dialogue_continue', widgetId: group << 16, childIndex: -1 });
+      let line = onScreen(f);
+      for (let i = 0; i < depth && line; i++) { await answer(line); line = onScreen(f); }
+      if (!line || line[0] === 'item' || quest.getStage(f.p) !== stage) break; // over, or its effect is already had
+      hooks.length = 0;
+      const what = `${label} at ${line[2] ?? 'the menu'}`;
+      const group = f.p.getPacketSender().getChatboxGroupId();
+      await interrupt(f);
+      f.step(ticks);
+      const opened = [];
+      const sender = f.p.getPacketSender();
+      for (const send of ['sendChatboxInterface', 'sendInterface']) {
+        const original = sender[send].bind(sender);
+        t.mock.method(sender, send, (id, ...rest) => { opened.push(id); return original(id, ...rest); });
+      }
+      await answer(line, group);
+      f.step(3);
+      assert.deepEqual(opened, [], `${what}: nothing opens`);
+      assert.equal(core.MultiChatboxPrompt.getPending(f.p) ?? null, null, `${what}: no menu`);
+      assert.ok(hooks.every((ended) => ended), `${what}: "Yes." starts nothing`);
+      nothingHappened(f, stage);
+    }
+    assert.ok(depth >= (stage === 4 ? 1 : 2), `${depth} lines`);
   });
 }
 

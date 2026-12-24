@@ -6,6 +6,9 @@
  * letter handed in, 3-5 passed exams 1-3, 6 a workman has the invitation, 7 the compound is on
  * the bricks, 8 the bricks are blown, 9 complete.
  */
+const { aboard, onTheWay } = require("../../world/Landing");
+const { afterArrival } = require("../../objects/ArriveDelay");
+
 const STAGE = Object.freeze({
   NOT_STARTED: 0,
   STARTED: 1,
@@ -154,6 +157,34 @@ function laterIfStill(player, ticks, action) {
   });
 }
 
+/** Players at a timed step of the quest: a second click starts no second one. */
+const working = new WeakSet();
+const isWorking = (player) => working.has(player);
+
+/** A check for later: whether the player still stands where they are now, alive and not moved away and back. */
+function stays(player) {
+  const here = aboard(player), notMoved = onTheWay(player);
+  return () => here() && notMoved();
+}
+
+/** A timed step: `action` after `ticks` for a player who stays, `onEnd` before it either way. */
+function work(player, ticks, action, onEnd) {
+  const still = stays(player);
+  working.add(player);
+  later(player, ticks, () => {
+    working.delete(player);
+    onEnd?.();
+    if (still()) action();
+  });
+}
+
+/** `action` at once for a player who stood at the loc, a tick later for one who walked up (objects/ArriveDelay.js). */
+function onArrival(player, action) {
+  working.add(player);
+  later(player, 1, () => working.delete(player));
+  afterArrival(shared.core, player, action);
+}
+
 function init(api, quest) {
   shared.api = api;
   shared.core = api.core;
@@ -167,5 +198,5 @@ module.exports = {
   BRICKS_SEARCHED_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   STATE_VERSION,
   init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne,
-  dialogue, playerSays, npcSays, itemBox, later, laterIfStill,
+  dialogue, playerSays, npcSays, itemBox, later, laterIfStill, isWorking, stays, work, onArrival,
 };

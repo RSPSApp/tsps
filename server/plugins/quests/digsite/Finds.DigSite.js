@@ -6,6 +6,7 @@
 const S = require("./State.DigSite");
 const Exams = require("./Exams.DigSite");
 const LocRevert = require("../../objects/LocRevert");
+const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
 const { STAGE, PAGE } = S;
 
@@ -37,7 +38,7 @@ const DIGS = [
 const NO_CERTIFICATE = "You can only use a site you have the appropriate exam level for.";
 
 const PANNING_TRAY_ANIMATION = 4593; // RSProx 232/03231, tick 2625
-const PANNING_SOUND = 2377; // rsprox.com f363cd11 tick 1108
+const PANNING_SOUND = 2377; // rsprox.com f363cd11 tick 1111
 const SEARCH_ANIMATION = 832; // RSProx 232/03228, tick 1081
 const SIFT_ANIMATION = 827; // RSProx 232/03231, tick 917
 const SIFT_SOUND = 2608; // RSProx 232/03231, tick 917
@@ -201,26 +202,34 @@ function replaceLoc(object, newId) {
   LocRevert.swapped(S.shared.core, object, next);
 }
 
-function swingCupboard(player, object, newId, animation, sound) {
-  player.performAnimation(new S.shared.core.Animation(animation));
-  player.getPacketSender().sendSound(sound, 1, 0);
-  S.later(player, 1, () => {
-    if (S.shared.core.MapObjects.get(object.getId(), object.getLocation())) replaceLoc(object, newId);
-  });
-}
-
+/**
+ * Open: the message, the swing with it for a player who stood there (rsprox.com 996209c9 ticks 3935-3937) and a tick
+ * later for one who walked up (f363cd11 ticks 2522-2525 and 2532-2535), then the open cupboard a tick after the swing.
+ */
 function openCupboard({ player, object, objectId }) {
   const cupboard = CUPBOARDS.find((entry) => entry.shut === objectId);
   if (!cupboard) return false;
+  if (S.isWorking(player)) return true;
   player.sendMessage("You open the cupboard.");
-  swingCupboard(player, object, cupboard.open, OPEN_CUPBOARD_ANIMATION, OPEN_CUPBOARD_SOUND);
+  S.onArrival(player, () => {
+    if (!S.shared.core.MapObjects.get(object.getId(), object.getLocation())) return;
+    swingCupboard(player, object, cupboard.open, OPEN_CUPBOARD_ANIMATION, OPEN_CUPBOARD_SOUND);
+  });
   return true;
+}
+
+function swingCupboard(player, object, newId, animation, sound) {
+  player.performAnimation(new S.shared.core.Animation(animation));
+  player.getPacketSender().sendSound(sound, 1, 0);
+  S.work(player, 1, () => {
+    if (S.shared.core.MapObjects.get(object.getId(), object.getLocation())) replaceLoc(object, newId);
+  });
 }
 
 function shutCupboard({ player, object, objectId }) {
   const cupboard = CUPBOARDS.find((entry) => entry.open === objectId);
   if (!cupboard) return false;
-  swingCupboard(player, object, cupboard.shut, SHUT_CUPBOARD_ANIMATION, SHUT_CUPBOARD_SOUND);
+  if (!S.isWorking(player)) swingCupboard(player, object, cupboard.shut, SHUT_CUPBOARD_ANIMATION, SHUT_CUPBOARD_SOUND);
   return true;
 }
 
@@ -452,6 +461,7 @@ function attach(api) {
   api.onCustomEvent("thieving:loot", filterWorkmanLoot);
   api.onCustomEvent("thieving:looted", markStudentTeddy);
   api.persistAttribute(S.STUDENT_TEDDY_ATTRIBUTE, false);
+  ignoreInputWhenDue(api);
 }
 
 module.exports = { attach };

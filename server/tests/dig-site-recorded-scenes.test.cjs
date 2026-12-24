@@ -193,3 +193,21 @@ test("panning plays its sound, and the cup comes up covered in mud (f363cd11 t11
   assert.equal(h.shown(f).text, "You find a shiny cup covered in mud.");
   assert.deepEqual([count(f, CUP), boxItem(f)], [1, [CUP, 400]]);
 });
+
+for (const [name, shut, open, loc, at] of [["south", 17302, 17303, [3354, 3332], [3354, 3333, 0]], ["north", 17300, 17301, [3355, 3337], [3355, 3336, 0]]]) {
+  for (const [arrival, swing] of [["standing there: the swing with the message (996209c9 t3935-3937)", 0],
+    ["walking up: the swing a tick after the message (f363cd11 t2522-2525, t2532-2535)", 1]]) test(`the ${name} cupboard, ${arrival}, open the tick after`, async (t) => {
+    const f = actor(t, { at: swing ? [at[0] + 2, at[1], 0] : at }), seen = watch(f);
+    t.after(() => { for (let i = 0; i < 300; i++) h.core.TaskManager.process(); }); // back to the map's own
+    const place = new h.core.Location(loc[0], loc[1], 0);
+    await f.connection.dispatch([{ type: "object_option", id: shut, x: loc[0], y: loc[1], clickType: 1 }]);
+    for (let i = 0; i < 6 && !said(f).length; i++) h.tick(f);
+    assert.deepEqual(said(f), ["You open the cupboard."]);
+    const from = f.tick;
+    assert.deepEqual([f.animations.length, seen.sounds.length], swing ? [0, 0] : [1, 1]);
+    for (let i = 0; i < 6 && !h.core.MapObjects.get(open, place); i++) h.tick(f);
+    assert.deepEqual([f.animations.at(-1).id, f.animations.at(-1).tick - from], [536, swing]);
+    assert.deepEqual([seen.sounds.at(-1).id, seen.sounds.at(-1).tick - from], [58, swing]);
+    assert.equal(f.tick - from, swing + 1, "the open cupboard");
+  });
+}

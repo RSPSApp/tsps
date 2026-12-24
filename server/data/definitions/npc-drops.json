@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-12-20",
+    "generated": "2026-12-23",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
@@ -9,6 +9,8 @@
     "table_refs": 3276,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
+      "allotmentSeed",
+      "birdNest",
       "combatHerb",
       "gem",
       "gwdGem",
@@ -17,6 +19,8 @@
       "rareDrop",
       "rareSeed",
       "seed",
+      "talisman",
+      "treeHerbSeed",
       "uncommonSeed",
       "usefulHerb"
     ],
@@ -2422,6 +2426,24 @@
           "section": "Rare drop table"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 5,
+          "out_of": 139,
+          "rarity": 0.0359712,
+          "section": "Seeds",
+          "quantity_multiplier": [
+            2,
+            2
+          ]
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 3,
+          "out_of": 139,
+          "rarity": 0.0215827,
+          "section": "Talismans"
+        },
+        {
           "item_id": 213,
           "name": "Grimy kwuarm",
           "quantity": [
@@ -4309,7 +4331,7 @@
       "label": "Drops",
       "table_name": "Alchemical Hydra Drops",
       "wiki_page": "Alchemical Hydra",
-      "main_max_roll": 110,
+      "main_max_roll": 202,
       "rolls": 2,
       "entries": [
         {
@@ -4381,27 +4403,23 @@
             1,
             1
           ],
-          "weight": 8,
-          "out_of": 110,
-          "rarity": 0.0727273,
+          "weight": 16,
+          "out_of": 202,
+          "rarity": 0.0792079,
           "section": "Weapons and armour",
+          "published_rarity": "8/101",
           "notes": [
             "Players will receive Mystic fire staff together with Mystic water staff"
-          ]
-        },
-        {
-          "item_id": 1403,
-          "name": "Mystic water staff",
-          "quantity": [
-            1,
-            1
           ],
-          "weight": 8,
-          "out_of": 110,
-          "rarity": 0.0727273,
-          "section": "Weapons and armour",
-          "notes": [
-            "Players will receive Mystic fire staff together with Mystic water staff"
+          "bonus_drops": [
+            {
+              "item_id": 1403,
+              "name": "Mystic water staff",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -4411,11 +4429,12 @@
             8,
             12
           ],
-          "weight": 5,
-          "out_of": 110,
-          "rarity": 0.0454545,
+          "weight": 10,
+          "out_of": 202,
+          "rarity": 0.049505,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "published_rarity": "5/101"
         },
         {
           "item_id": 2503,
@@ -4424,10 +4443,11 @@
             1,
             1
           ],
-          "weight": 5,
-          "out_of": 110,
-          "rarity": 0.0454545,
-          "section": "Weapons and armour"
+          "weight": 10,
+          "out_of": 202,
+          "rarity": 0.049505,
+          "section": "Weapons and armour",
+          "published_rarity": "5/101"
         },
         {
           "item_id": 1305,
@@ -4436,10 +4456,11 @@
             1,
             1
           ],
-          "weight": 3,
-          "out_of": 110,
-          "rarity": 0.0272727,
-          "section": "Weapons and armour"
+          "weight": 6,
+          "out_of": 202,
+          "rarity": 0.029703,
+          "section": "Weapons and armour",
+          "published_rarity": "3/101"
         },
         {
           "item_id": 1149,
@@ -4448,37 +4469,11 @@
             1,
             1
           ],
-          "weight": 3,
-          "out_of": 110,
-          "rarity": 0.0272727,
-          "section": "Weapons and armour"
-        },
-        {
-          "item_id": 1127,
-          "name": "Rune platebody",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 110,
-          "rarity": 0.0272727,
+          "weight": 6,
+          "out_of": 202,
+          "rarity": 0.029703,
           "section": "Weapons and armour",
-          "notes": [
-            "Players will receive Rune platebody together with Rune platelegs or Rune plateskirt"
-          ]
-        },
-        {
-          "item_id": 1377,
-          "name": "Dragon battleaxe",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 110,
-          "rarity": 0.0181818,
-          "section": "Weapons and armour"
+          "published_rarity": "3/101"
         },
         {
           "item_id": 1079,
@@ -4487,12 +4482,23 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 110,
-          "rarity": 0.0181818,
+          "weight": 3,
+          "out_of": 202,
+          "rarity": 0.0148515,
           "section": "Weapons and armour",
+          "published_rarity": "1.5/101",
           "notes": [
             "Players will receive Rune platebody together with Rune platelegs or Rune plateskirt"
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 1127,
+              "name": "Rune platebody",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -4502,13 +4508,37 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 110,
-          "rarity": 0.0181818,
+          "weight": 3,
+          "out_of": 202,
+          "rarity": 0.0148515,
           "section": "Weapons and armour",
+          "published_rarity": "1.5/101",
           "notes": [
             "Players will receive Rune platebody together with Rune platelegs or Rune plateskirt"
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 1127,
+              "name": "Rune platebody",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
+        },
+        {
+          "item_id": 1377,
+          "name": "Dragon battleaxe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 202,
+          "rarity": 0.019802,
+          "section": "Weapons and armour",
+          "published_rarity": "2/101"
         },
         {
           "item_id": 4111,
@@ -4517,27 +4547,23 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 110,
-          "rarity": 0.0090909,
+          "weight": 2,
+          "out_of": 202,
+          "rarity": 0.009901,
           "section": "Weapons and armour",
+          "published_rarity": "1/101",
           "notes": [
             "Players will receive Mystic robe top (light) together with Mystic robe bottom (light)"
-          ]
-        },
-        {
-          "item_id": 4113,
-          "name": "Mystic robe bottom (light)",
-          "quantity": [
-            1,
-            1
           ],
-          "weight": 1,
-          "out_of": 110,
-          "rarity": 0.0090909,
-          "section": "Weapons and armour",
-          "notes": [
-            "Players will receive Mystic robe top (light) together with Mystic robe bottom (light)"
+          "bonus_drops": [
+            {
+              "item_id": 4113,
+              "name": "Mystic robe bottom (light)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -4547,10 +4573,11 @@
             150,
             300
           ],
-          "weight": 6,
-          "out_of": 110,
-          "rarity": 0.0545455,
-          "section": "Runes and ammunition"
+          "weight": 12,
+          "out_of": 202,
+          "rarity": 0.0594059,
+          "section": "Runes and ammunition",
+          "published_rarity": "6/101"
         },
         {
           "item_id": 560,
@@ -4559,10 +4586,11 @@
             150,
             300
           ],
-          "weight": 6,
-          "out_of": 110,
-          "rarity": 0.0545455,
-          "section": "Runes and ammunition"
+          "weight": 12,
+          "out_of": 202,
+          "rarity": 0.0594059,
+          "section": "Runes and ammunition",
+          "published_rarity": "6/101"
         },
         {
           "item_id": 565,
@@ -4571,10 +4599,11 @@
             150,
             300
           ],
-          "weight": 6,
-          "out_of": 110,
-          "rarity": 0.0545455,
-          "section": "Runes and ammunition"
+          "weight": 12,
+          "out_of": 202,
+          "rarity": 0.0594059,
+          "section": "Runes and ammunition",
+          "published_rarity": "6/101"
         },
         {
           "item_id": 9075,
@@ -4583,10 +4612,11 @@
             150,
             300
           ],
-          "weight": 6,
-          "out_of": 110,
-          "rarity": 0.0545455,
-          "section": "Runes and ammunition"
+          "weight": 12,
+          "out_of": 202,
+          "rarity": 0.0594059,
+          "section": "Runes and ammunition",
+          "published_rarity": "6/101"
         },
         {
           "item_id": 9244,
@@ -4595,10 +4625,11 @@
             100,
             120
           ],
-          "weight": 2,
-          "out_of": 110,
-          "rarity": 0.0181818,
-          "section": "Runes and ammunition"
+          "weight": 4,
+          "out_of": 202,
+          "rarity": 0.019802,
+          "section": "Runes and ammunition",
+          "published_rarity": "2/101"
         },
         {
           "item_id": 9245,
@@ -4607,10 +4638,11 @@
             35,
             50
           ],
-          "weight": 1,
-          "out_of": 110,
-          "rarity": 0.0090909,
-          "section": "Runes and ammunition"
+          "weight": 2,
+          "out_of": 202,
+          "rarity": 0.009901,
+          "section": "Runes and ammunition",
+          "published_rarity": "1/101"
         },
         {
           "item_id": 995,
@@ -4620,9 +4652,10 @@
             25550
           ],
           "weight": 1,
-          "out_of": 110,
-          "rarity": 0.0090909,
-          "section": "Other"
+          "out_of": 202,
+          "rarity": 0.0049505,
+          "section": "Other",
+          "published_rarity": "0.5/101"
         },
         {
           "item_id": 995,
@@ -4631,10 +4664,11 @@
             40000,
             60000
           ],
-          "weight": 10,
-          "out_of": 110,
-          "rarity": 0.0909091,
-          "section": "Other"
+          "weight": 19,
+          "out_of": 202,
+          "rarity": 0.0940594,
+          "section": "Other",
+          "published_rarity": "9.5/101"
         },
         {
           "item_id": 385,
@@ -4643,10 +4677,11 @@
             2,
             4
           ],
-          "weight": 7,
-          "out_of": 110,
-          "rarity": 0.0636364,
-          "section": "Other"
+          "weight": 14,
+          "out_of": 202,
+          "rarity": 0.0693069,
+          "section": "Other",
+          "published_rarity": "7/101"
         },
         {
           "item_id": 169,
@@ -4655,27 +4690,23 @@
             1,
             1
           ],
-          "weight": 7,
-          "out_of": 110,
-          "rarity": 0.0636364,
+          "weight": 14,
+          "out_of": 202,
+          "rarity": 0.0693069,
           "section": "Other",
+          "published_rarity": "7/101",
           "notes": [
             "Players will receive Ranging potion(3) together with two Super restore(3)"
-          ]
-        },
-        {
-          "item_id": 3026,
-          "name": "Super restore(3)",
-          "quantity": [
-            2,
-            2
           ],
-          "weight": 7,
-          "out_of": 110,
-          "rarity": 0.0636364,
-          "section": "Other",
-          "notes": [
-            "Players will receive Ranging potion(3) together with two Super restore(3)"
+          "bonus_drops": [
+            {
+              "item_id": 3026,
+              "name": "Super restore(3)",
+              "quantity": [
+                2,
+                2
+              ]
+            }
           ]
         },
         {
@@ -4685,11 +4716,12 @@
             30,
             30
           ],
-          "weight": 6,
-          "out_of": 110,
-          "rarity": 0.0545455,
+          "weight": 12,
+          "out_of": 202,
+          "rarity": 0.0594059,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "6/101"
         },
         {
           "item_id": 989,
@@ -4698,17 +4730,35 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 110,
-          "rarity": 0.0090909,
-          "section": "Other"
+          "weight": 2,
+          "out_of": 202,
+          "rarity": 0.009901,
+          "section": "Other",
+          "published_rarity": "1/101"
         },
         {
           "shared_table": "rareDrop",
-          "weight": 1,
-          "out_of": 101,
+          "weight": 2,
+          "out_of": 202,
           "rarity": 0.009901,
           "section": "Rare drop table"
+        },
+        {
+          "shared_table": "treeHerbSeed",
+          "weight": 4,
+          "out_of": 202,
+          "rarity": 0.019802,
+          "section": "Seeds",
+          "quantity_multiplier": [
+            2,
+            3
+          ],
+          "quantity_overrides": {
+            "Watermelon seed": [
+              30,
+              45
+            ]
+          }
         },
         {
           "item_id": 211,
@@ -5724,6 +5774,77 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 6,
+            "out_of": 35
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                14
+              ],
+              "weight": 540,
+              "out_of": 3500,
+              "rarity": 0.1542857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 30,
+              "out_of": 3500,
+              "rarity": 0.0085714,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 15,
+              "out_of": 3500,
+              "rarity": 0.0042857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 12,
+              "out_of": 3500,
+              "rarity": 0.0034286,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3,
+              "out_of": 3500,
+              "rarity": 0.0008571,
+              "section": "Tertiary"
+            }
+          ]
+        }
       ]
     },
     "amoxliatl": {
@@ -6513,6 +6634,13 @@
           "out_of": 50,
           "rarity": 0.1,
           "section": "Herbs"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 3,
+          "out_of": 50,
+          "rarity": 0.06,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -6933,6 +7061,13 @@
           "section": "Herbs"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 2,
+          "out_of": 132,
+          "rarity": 0.0151515,
+          "section": "Seeds"
+        },
+        {
           "item_id": 21646,
           "name": "Granite longsword",
           "quantity": [
@@ -7026,6 +7161,77 @@
           "notes": [
             "The elite clue scroll drop rate increases to 1/332 after unlocking the elite Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 24,
+            "out_of": 35
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                24
+              ],
+              "weight": 540,
+              "out_of": 875,
+              "rarity": 0.6171429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 30,
+              "out_of": 875,
+              "rarity": 0.0342857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 15,
+              "out_of": 875,
+              "rarity": 0.0171429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 12,
+              "out_of": 875,
+              "rarity": 0.0137143,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3,
+              "out_of": 875,
+              "rarity": 0.0034286,
+              "section": "Tertiary"
+            }
           ]
         }
       ],
@@ -7181,6 +7387,13 @@
           "section": "Gem drop table"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 1,
+          "out_of": 118,
+          "rarity": 0.0084746,
+          "section": "Seeds"
+        },
+        {
           "item_id": 213,
           "name": "Grimy kwuarm",
           "quantity": [
@@ -7291,6 +7504,92 @@
           "notes": [
             "The medium clue scroll drop rate increases to 1/121 after unlocking the medium Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 2,
+            "out_of": 5
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                19
+              ],
+              "weight": 180,
+              "out_of": 500,
+              "rarity": 0.36,
+              "section": "Tertiary",
+              "notes": [
+                "Only dropped by ancient zygomites on Fossil Island."
+              ]
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 500,
+              "rarity": 0.02,
+              "section": "Tertiary",
+              "notes": [
+                "Only dropped by ancient zygomites on Fossil Island."
+              ]
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 500,
+              "rarity": 0.01,
+              "section": "Tertiary",
+              "notes": [
+                "Only dropped by ancient zygomites on Fossil Island."
+              ]
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 500,
+              "rarity": 0.008,
+              "section": "Tertiary",
+              "notes": [
+                "Only dropped by ancient zygomites on Fossil Island."
+              ]
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 500,
+              "rarity": 0.002,
+              "section": "Tertiary",
+              "notes": [
+                "Only dropped by ancient zygomites on Fossil Island."
+              ]
+            }
           ]
         }
       ],
@@ -10539,6 +10838,13 @@
           "out_of": 115,
           "rarity": 0.0086957,
           "section": "Rare drop table"
+        },
+        {
+          "shared_table": "treeHerbSeed",
+          "weight": 1,
+          "out_of": 115,
+          "rarity": 0.0086957,
+          "section": "Seeds"
         },
         {
           "item_id": 29794,
@@ -25593,6 +25899,13 @@
           "section": "Seeds"
         },
         {
+          "shared_table": "allotmentSeed",
+          "weight": 15,
+          "out_of": 128,
+          "rarity": 0.1171875,
+          "section": "Seeds"
+        },
+        {
           "item_id": 377,
           "name": "Raw lobster",
           "quantity": [
@@ -27625,7 +27938,7 @@
       "label": "Drops",
       "table_name": "Bloodthirsty Bloodveld Drops",
       "wiki_page": "Bloodthirsty Bloodveld",
-      "main_max_roll": 138,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 25769,
@@ -27657,8 +27970,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 138,
-          "rarity": 0.0289855,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -27669,8 +27982,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 138,
-          "rarity": 0.0289855,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -27681,8 +27994,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Weapons and armour"
         },
         {
@@ -27693,8 +28006,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -27705,8 +28018,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -27717,8 +28030,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -27729,8 +28042,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -27741,8 +28054,8 @@
             60
           ],
           "weight": 8,
-          "out_of": 138,
-          "rarity": 0.057971,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Runes"
         },
         {
@@ -27753,8 +28066,8 @@
             3
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes"
         },
         {
@@ -27765,8 +28078,8 @@
             10
           ],
           "weight": 5,
-          "out_of": 138,
-          "rarity": 0.0362319,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Runes"
         },
         {
@@ -27777,8 +28090,8 @@
             30
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes"
         },
         {
@@ -27789,8 +28102,8 @@
             10
           ],
           "weight": 7,
-          "out_of": 138,
-          "rarity": 0.0507246,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -27801,8 +28114,8 @@
             40
           ],
           "weight": 29,
-          "out_of": 138,
-          "rarity": 0.2101449,
+          "out_of": 128,
+          "rarity": 0.2265625,
           "section": "Coins"
         },
         {
@@ -27813,8 +28126,8 @@
             120
           ],
           "weight": 30,
-          "out_of": 138,
-          "rarity": 0.2173913,
+          "out_of": 128,
+          "rarity": 0.234375,
           "section": "Coins"
         },
         {
@@ -27825,8 +28138,8 @@
             200
           ],
           "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Coins"
         },
         {
@@ -27837,24 +28150,9 @@
             450
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Coins"
-        },
-        {
-          "item_id": 526,
-          "name": "Bones",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
-          "section": "Other",
-          "notes": [
-            "Players will receive big bones together with an extra drop of regular bones."
-          ]
         },
         {
           "item_id": 532,
@@ -27864,11 +28162,21 @@
             1
           ],
           "weight": 7,
-          "out_of": 138,
-          "rarity": 0.0507246,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -27879,11 +28187,21 @@
             3
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -27894,8 +28212,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -27906,8 +28224,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -29122,6 +29440,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 26,
+          "out_of": 128,
+          "rarity": 0.203125,
+          "section": "Seeds"
         },
         {
           "item_id": 377,
@@ -38515,7 +38840,7 @@
       "label": "Drops",
       "table_name": "Bloodveld Drops",
       "wiki_page": "Bloodveld",
-      "main_max_roll": 135,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 25769,
@@ -38536,8 +38861,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 135,
-          "rarity": 0.0296296,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -38548,8 +38873,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 135,
-          "rarity": 0.0296296,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -38560,8 +38885,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 135,
-          "rarity": 0.0148148,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Weapons and armour"
         },
         {
@@ -38572,8 +38897,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -38584,8 +38909,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -38596,8 +38921,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -38608,8 +38933,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -38620,8 +38945,8 @@
             60
           ],
           "weight": 8,
-          "out_of": 135,
-          "rarity": 0.0592593,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Runes"
         },
         {
@@ -38632,8 +38957,8 @@
             3
           ],
           "weight": 3,
-          "out_of": 135,
-          "rarity": 0.0222222,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes"
         },
         {
@@ -38644,8 +38969,8 @@
             10
           ],
           "weight": 5,
-          "out_of": 135,
-          "rarity": 0.037037,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Runes"
         },
         {
@@ -38656,8 +38981,8 @@
             30
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes"
         },
         {
@@ -38668,8 +38993,8 @@
             10
           ],
           "weight": 7,
-          "out_of": 135,
-          "rarity": 0.0518519,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -38680,8 +39005,8 @@
             40
           ],
           "weight": 29,
-          "out_of": 135,
-          "rarity": 0.2148148,
+          "out_of": 128,
+          "rarity": 0.2265625,
           "section": "Coins"
         },
         {
@@ -38692,8 +39017,8 @@
             120
           ],
           "weight": 30,
-          "out_of": 135,
-          "rarity": 0.2222222,
+          "out_of": 128,
+          "rarity": 0.234375,
           "section": "Coins"
         },
         {
@@ -38704,8 +39029,8 @@
             200
           ],
           "weight": 10,
-          "out_of": 135,
-          "rarity": 0.0740741,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Coins"
         },
         {
@@ -38716,24 +39041,9 @@
             450
           ],
           "weight": 1,
-          "out_of": 135,
-          "rarity": 0.0074074,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Coins"
-        },
-        {
-          "item_id": 526,
-          "name": "Bones",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 10,
-          "out_of": 135,
-          "rarity": 0.0740741,
-          "section": "Other",
-          "notes": [
-            "Players will receive big bones together with an extra drop of regular bones."
-          ]
         },
         {
           "item_id": 532,
@@ -38743,11 +39053,21 @@
             1
           ],
           "weight": 7,
-          "out_of": 135,
-          "rarity": 0.0518519,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -38758,11 +39078,21 @@
             3
           ],
           "weight": 3,
-          "out_of": 135,
-          "rarity": 0.0222222,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -38773,8 +39103,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 135,
-          "rarity": 0.0148148,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -38785,8 +39115,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 135,
-          "rarity": 0.0222222,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -40971,6 +41301,13 @@
           "out_of": 50,
           "rarity": 0.1,
           "section": "Herbs"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 3,
+          "out_of": 50,
+          "rarity": 0.06,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -47368,6 +47705,13 @@
           "out_of": 101,
           "rarity": 0.019802,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 1,
+          "out_of": 101,
+          "rarity": 0.009901,
+          "section": "Seeds"
         }
       ],
       "tertiary": []
@@ -47578,6 +47922,13 @@
           "weight": 18,
           "out_of": 128,
           "rarity": 0.140625,
+          "section": "Seeds"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 15,
+          "out_of": 128,
+          "rarity": 0.1171875,
           "section": "Seeds"
         },
         {
@@ -48207,6 +48558,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 26,
+          "out_of": 128,
+          "rarity": 0.203125,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -48904,6 +49262,13 @@
           "weight": 18,
           "out_of": 128,
           "rarity": 0.140625,
+          "section": "Seeds"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 15,
+          "out_of": 128,
+          "rarity": 0.1171875,
           "section": "Seeds"
         },
         {
@@ -52679,6 +53044,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 26,
+          "out_of": 128,
+          "rarity": 0.203125,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -61925,6 +62297,13 @@
           "out_of": 128,
           "rarity": 0.0546875,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -62459,6 +62838,13 @@
           "out_of": 128,
           "rarity": 0.078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -63109,6 +63495,13 @@
           "out_of": 128,
           "rarity": 0.0546875,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -63479,6 +63872,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Talismans"
         },
         {
           "item_id": 3751,
@@ -63896,6 +64296,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Talismans"
         },
         {
           "item_id": 3751,
@@ -66480,6 +66887,17 @@
           "section": "Rare drop table"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 25,
+          "out_of": 500,
+          "rarity": 0.05,
+          "section": "Seeds",
+          "quantity_multiplier": [
+            2,
+            2
+          ]
+        },
+        {
           "item_id": 19529,
           "name": "Zenyte shard",
           "quantity": [
@@ -66925,6 +67343,13 @@
           "out_of": 131,
           "rarity": 0.0458015,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "treeHerbSeed",
+          "weight": 1,
+          "out_of": 131,
+          "rarity": 0.0076336,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -66943,6 +67368,77 @@
           "notes": [
             "The elite clue scroll drop rate increases to 1/190 after unlocking the elite Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 24,
+            "out_of": 35
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                32
+              ],
+              "weight": 540,
+              "out_of": 875,
+              "rarity": 0.6171429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 30,
+              "out_of": 875,
+              "rarity": 0.0342857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 15,
+              "out_of": 875,
+              "rarity": 0.0171429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 12,
+              "out_of": 875,
+              "rarity": 0.0137143,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3,
+              "out_of": 875,
+              "rarity": 0.0034286,
+              "section": "Tertiary"
+            }
           ]
         }
       ],
@@ -67884,6 +68380,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 12,
+          "out_of": 128,
+          "rarity": 0.09375,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -79399,6 +79902,13 @@
           "out_of": 128,
           "rarity": 0.0859375,
           "section": "Herbs"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 27,
+          "out_of": 128,
+          "rarity": 0.2109375,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -82973,7 +83483,8 @@
           "weight": 30,
           "out_of": 500,
           "rarity": 0.06,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "30/500"
         },
         {
           "item_id": 31543,
@@ -82985,7 +83496,8 @@
           "weight": 18,
           "out_of": 500,
           "rarity": 0.036,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "18/500"
         },
         {
           "item_id": 31545,
@@ -82997,7 +83509,8 @@
           "weight": 12,
           "out_of": 500,
           "rarity": 0.024,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "12/500"
         },
         {
           "item_id": 31511,
@@ -83009,7 +83522,8 @@
           "weight": 18,
           "out_of": 500,
           "rarity": 0.036,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "18/500"
         },
         {
           "item_id": 31513,
@@ -83021,7 +83535,8 @@
           "weight": 9,
           "out_of": 500,
           "rarity": 0.018,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "9/500"
         },
         {
           "item_id": 31515,
@@ -83033,7 +83548,8 @@
           "weight": 3,
           "out_of": 500,
           "rarity": 0.006,
-          "section": "Seeds and frags"
+          "section": "Seeds and frags",
+          "published_rarity": "3/500"
         },
         {
           "item_id": 314,
@@ -83042,11 +83558,11 @@
             300,
             500
           ],
-          "separate_roll": true,
-          "weight": 18,
-          "out_of": 50,
+          "weight": 180,
+          "out_of": 500,
           "rarity": 0.36,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "18/50"
         },
         {
           "item_id": 371,
@@ -83055,37 +83571,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 5,
-          "out_of": 50,
+          "weight": 50,
+          "out_of": 500,
           "rarity": 0.1,
-          "section": "Other"
-        },
-        {
-          "item_id": 1603,
-          "name": "Ruby",
-          "quantity": [
-            1,
-            1
-          ],
-          "separate_roll": true,
-          "weight": 5,
-          "out_of": 50,
-          "rarity": 0.1,
-          "section": "Other"
-        },
-        {
-          "item_id": 1641,
-          "name": "Ruby ring",
-          "quantity": [
-            1,
-            1
-          ],
-          "separate_roll": true,
-          "weight": 5,
-          "out_of": 50,
-          "rarity": 0.1,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "5/50"
         },
         {
           "item_id": 377,
@@ -83094,11 +83584,37 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 2,
-          "out_of": 50,
+          "weight": 20,
+          "out_of": 500,
           "rarity": 0.04,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "2/50"
+        },
+        {
+          "item_id": 1603,
+          "name": "Ruby",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 50,
+          "out_of": 500,
+          "rarity": 0.1,
+          "section": "Other",
+          "published_rarity": "5/50"
+        },
+        {
+          "item_id": 1641,
+          "name": "Ruby ring",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 50,
+          "out_of": 500,
+          "rarity": 0.1,
+          "section": "Other",
+          "published_rarity": "5/50"
         },
         {
           "item_id": 6047,
@@ -83107,11 +83623,18 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 2,
-          "out_of": 50,
+          "weight": 20,
+          "out_of": 500,
           "rarity": 0.04,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "2/50"
+        },
+        {
+          "shared_table": "birdNest",
+          "weight": 40,
+          "out_of": 500,
+          "rarity": 0.08,
+          "section": "Bird nests"
         }
       ],
       "tertiary": [
@@ -88453,6 +88976,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -97670,6 +98200,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 12,
+          "out_of": 128,
+          "rarity": 0.09375,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -107433,7 +107970,78 @@
           "section": "Other"
         }
       ],
-      "tertiary": []
+      "tertiary": [],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 6,
+            "out_of": 35
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                14
+              ],
+              "weight": 540,
+              "out_of": 3500,
+              "rarity": 0.1542857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 30,
+              "out_of": 3500,
+              "rarity": 0.0085714,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 15,
+              "out_of": 3500,
+              "rarity": 0.0042857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 12,
+              "out_of": 3500,
+              "rarity": 0.0034286,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3,
+              "out_of": 3500,
+              "rarity": 0.0008571,
+              "section": "Tertiary"
+            }
+          ]
+        }
+      ]
     },
     "hydra": {
       "table_id": "hydra",
@@ -113431,7 +114039,7 @@
       "label": "Drops",
       "table_name": "Insatiable Bloodveld Drops",
       "wiki_page": "Insatiable Bloodveld",
-      "main_max_roll": 138,
+      "main_max_roll": 128,
       "rolls": 3,
       "entries": [
         {
@@ -113478,8 +114086,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 138,
-          "rarity": 0.0289855,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -113490,8 +114098,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 138,
-          "rarity": 0.0289855,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -113502,8 +114110,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Weapons and armour"
         },
         {
@@ -113514,8 +114122,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -113526,8 +114134,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -113538,8 +114146,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -113550,8 +114158,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -113562,8 +114170,8 @@
             60
           ],
           "weight": 8,
-          "out_of": 138,
-          "rarity": 0.057971,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Runes"
         },
         {
@@ -113574,8 +114182,8 @@
             3
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes"
         },
         {
@@ -113586,8 +114194,8 @@
             10
           ],
           "weight": 5,
-          "out_of": 138,
-          "rarity": 0.0362319,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Runes"
         },
         {
@@ -113598,8 +114206,8 @@
             30
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes"
         },
         {
@@ -113610,8 +114218,8 @@
             10
           ],
           "weight": 7,
-          "out_of": 138,
-          "rarity": 0.0507246,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -113622,8 +114230,8 @@
             40
           ],
           "weight": 29,
-          "out_of": 138,
-          "rarity": 0.2101449,
+          "out_of": 128,
+          "rarity": 0.2265625,
           "section": "Coins"
         },
         {
@@ -113634,8 +114242,8 @@
             120
           ],
           "weight": 30,
-          "out_of": 138,
-          "rarity": 0.2173913,
+          "out_of": 128,
+          "rarity": 0.234375,
           "section": "Coins"
         },
         {
@@ -113646,8 +114254,8 @@
             200
           ],
           "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Coins"
         },
         {
@@ -113658,24 +114266,9 @@
             450
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Coins"
-        },
-        {
-          "item_id": 526,
-          "name": "Bones",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
-          "section": "Other",
-          "notes": [
-            "Players will receive big bones together with an extra drop of regular bones."
-          ]
         },
         {
           "item_id": 532,
@@ -113685,11 +114278,21 @@
             1
           ],
           "weight": 7,
-          "out_of": 138,
-          "rarity": 0.0507246,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -113700,11 +114303,21 @@
             3
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other",
           "notes": [
             "Players will receive big bones together with an extra drop of regular bones."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -113715,8 +114328,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -113727,8 +114340,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -117346,7 +117959,7 @@
       "label": "Drops",
       "table_name": "Jogre Drops",
       "wiki_page": "Jogre",
-      "main_max_roll": 134,
+      "main_max_roll": 129,
       "entries": [
         {
           "item_id": 3125,
@@ -117367,8 +117980,8 @@
             1
           ],
           "weight": 30,
-          "out_of": 134,
-          "rarity": 0.2238806,
+          "out_of": 129,
+          "rarity": 0.2325581,
           "section": "Weapons"
         },
         {
@@ -117379,8 +117992,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 134,
-          "rarity": 0.0298507,
+          "out_of": 129,
+          "rarity": 0.0310078,
           "section": "Weapons"
         },
         {
@@ -117391,8 +118004,8 @@
             2
           ],
           "weight": 10,
-          "out_of": 134,
-          "rarity": 0.0746269,
+          "out_of": 129,
+          "rarity": 0.0775194,
           "section": "Runes and ammunition"
         },
         {
@@ -117403,8 +118016,8 @@
             10
           ],
           "weight": 2,
-          "out_of": 134,
-          "rarity": 0.0149254,
+          "out_of": 129,
+          "rarity": 0.0155039,
           "section": "Runes and ammunition"
         },
         {
@@ -117415,8 +118028,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 134,
-          "rarity": 0.0149254,
+          "out_of": 129,
+          "rarity": 0.0155039,
           "section": "Runes and ammunition"
         },
         {
@@ -117427,8 +118040,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 134,
-          "rarity": 0.0149254,
+          "out_of": 129,
+          "rarity": 0.0155039,
           "section": "Runes and ammunition"
         },
         {
@@ -117439,8 +118052,8 @@
             1
           ],
           "weight": 5,
-          "out_of": 134,
-          "rarity": 0.0373134,
+          "out_of": 129,
+          "rarity": 0.0387597,
           "section": "Herbs"
         },
         {
@@ -117451,8 +118064,8 @@
             1
           ],
           "weight": 5,
-          "out_of": 134,
-          "rarity": 0.0373134,
+          "out_of": 129,
+          "rarity": 0.0387597,
           "section": "Herbs"
         },
         {
@@ -117463,8 +118076,8 @@
             22
           ],
           "weight": 27,
-          "out_of": 134,
-          "rarity": 0.2014925,
+          "out_of": 129,
+          "rarity": 0.2093023,
           "section": "Other"
         },
         {
@@ -117475,8 +118088,8 @@
             2
           ],
           "weight": 8,
-          "out_of": 134,
-          "rarity": 0.0597015,
+          "out_of": 129,
+          "rarity": 0.0620155,
           "section": "Other"
         },
         {
@@ -117487,8 +118100,8 @@
             1
           ],
           "weight": 5,
-          "out_of": 134,
-          "rarity": 0.0373134,
+          "out_of": 129,
+          "rarity": 0.0387597,
           "section": "Other"
         },
         {
@@ -117499,26 +118112,21 @@
             1
           ],
           "weight": 3,
-          "out_of": 134,
-          "rarity": 0.0223881,
+          "out_of": 129,
+          "rarity": 0.0232558,
           "section": "Other",
           "notes": [
             "Players will receive one set of bones together with an extra drop of regular big bones."
-          ]
-        },
-        {
-          "item_id": 532,
-          "name": "Big bones",
-          "quantity": [
-            1,
-            1
           ],
-          "weight": 3,
-          "out_of": 134,
-          "rarity": 0.0223881,
-          "section": "Other",
-          "notes": [
-            "Players will receive one set of bones together with an extra drop of regular big bones."
+          "bonus_drops": [
+            {
+              "item_id": 532,
+              "name": "Big bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -117529,32 +118137,27 @@
             3
           ],
           "weight": 2,
-          "out_of": 134,
-          "rarity": 0.0149254,
+          "out_of": 129,
+          "rarity": 0.0155039,
           "section": "Other",
           "notes": [
             "Players will receive three sets of big bones together with an extra drop of bones."
-          ]
-        },
-        {
-          "item_id": 526,
-          "name": "Bones",
-          "quantity": [
-            1,
-            1
           ],
-          "weight": 2,
-          "out_of": 134,
-          "rarity": 0.0149254,
-          "section": "Other",
-          "notes": [
-            "Players will receive three sets of big bones together with an extra drop of bones."
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
           "nothing": true,
           "weight": 2,
-          "out_of": 134
+          "out_of": 129
         },
         {
           "shared_table": "herb",
@@ -118378,21 +118981,6 @@
           "section": "Other"
         },
         {
-          "item_id": 526,
-          "name": "Bones",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 5,
-          "out_of": 129,
-          "rarity": 0.0387597,
-          "section": "Other",
-          "notes": [
-            "Always dropped with big bones"
-          ]
-        },
-        {
           "item_id": 532,
           "name": "Big bones",
           "quantity": [
@@ -118402,7 +118990,17 @@
           "weight": 3,
           "out_of": 129,
           "rarity": 0.0232558,
-          "section": "Other"
+          "section": "Other",
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
         },
         {
           "item_id": 532,
@@ -118414,7 +119012,17 @@
           "weight": 2,
           "out_of": 129,
           "rarity": 0.0155039,
-          "section": "Other"
+          "section": "Other",
+          "bonus_drops": [
+            {
+              "item_id": 526,
+              "name": "Bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
         },
         {
           "nothing": true,
@@ -118434,6 +119042,13 @@
           "out_of": 129,
           "rarity": 0.0077519,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 15,
+          "out_of": 129,
+          "rarity": 0.1162791,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -121807,6 +122422,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -128611,6 +129233,13 @@
           "section": "Rare drop table"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 10,
+          "out_of": 500,
+          "rarity": 0.02,
+          "section": "Seeds"
+        },
+        {
           "item_id": 213,
           "name": "Grimy kwuarm",
           "quantity": [
@@ -129075,6 +129704,77 @@
           "notes": [
             "The easy clue scroll drop rate increases to 1/121 after unlocking the easy Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 2,
+            "out_of": 7
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                14
+              ],
+              "weight": 180,
+              "out_of": 700,
+              "rarity": 0.2571429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 700,
+              "rarity": 0.0142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 700,
+              "rarity": 0.0071429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 700,
+              "rarity": 0.0057143,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 700,
+              "rarity": 0.0014286,
+              "section": "Tertiary"
+            }
           ]
         }
       ]
@@ -130074,6 +130774,77 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/112 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 4,
+            "out_of": 7
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                24
+              ],
+              "weight": 180,
+              "out_of": 350,
+              "rarity": 0.5142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 350,
+              "rarity": 0.0285714,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 350,
+              "rarity": 0.0142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 350,
+              "rarity": 0.0114286,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 350,
+              "rarity": 0.0028571,
+              "section": "Tertiary"
+            }
           ]
         }
       ],
@@ -151391,6 +152162,23 @@
           "section": "Rare drop table"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 5,
+          "out_of": 235,
+          "rarity": 0.0212766,
+          "section": "Seeds",
+          "quantity_multiplier": [
+            3,
+            3
+          ],
+          "quantity_overrides": {
+            "Watermelon seed": [
+              49,
+              49
+            ]
+          }
+        },
+        {
           "item_id": 27616,
           "name": "Ancient essence",
           "quantity": [
@@ -172603,6 +173391,20 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Gem drop table"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Talismans"
         }
       ],
       "tertiary": [
@@ -193677,6 +194479,13 @@
           "out_of": 110,
           "rarity": 0.0818182,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "allotmentSeed",
+          "weight": 15,
+          "out_of": 110,
+          "rarity": 0.1363636,
+          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -198025,6 +198834,77 @@
           ]
         }
       ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 4,
+            "out_of": 7
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                24
+              ],
+              "weight": 180,
+              "out_of": 350,
+              "rarity": 0.5142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 350,
+              "rarity": 0.0285714,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 350,
+              "rarity": 0.0142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 350,
+              "rarity": 0.0114286,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 350,
+              "rarity": 0.0028571,
+              "section": "Tertiary"
+            }
+          ]
+        }
+      ],
       "brimstone_key_roll": true,
       "brimstone_konar_bonus": true
     },
@@ -202058,6 +202938,77 @@
           ]
         }
       ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 4,
+            "out_of": 7
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                24
+              ],
+              "weight": 180,
+              "out_of": 350,
+              "rarity": 0.5142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 350,
+              "rarity": 0.0285714,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 350,
+              "rarity": 0.0142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 350,
+              "rarity": 0.0114286,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 350,
+              "rarity": 0.0028571,
+              "section": "Tertiary"
+            }
+          ]
+        }
+      ],
       "brimstone_key_roll": true,
       "brimstone_konar_bonus": true
     },
@@ -202131,6 +203082,77 @@
           "out_of": 3,
           "rarity": 0.3333333,
           "section": "100%"
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 2,
+            "out_of": 7
+          },
+          "entries": [
+            {
+              "item_id": 21555,
+              "name": "Numulite",
+              "quantity": [
+                5,
+                14
+              ],
+              "weight": 180,
+              "out_of": 700,
+              "rarity": 0.2571429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21562,
+              "name": "Unidentified small fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 10,
+              "out_of": 700,
+              "rarity": 0.0142857,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21564,
+              "name": "Unidentified medium fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 5,
+              "out_of": 700,
+              "rarity": 0.0071429,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21566,
+              "name": "Unidentified large fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4,
+              "out_of": 700,
+              "rarity": 0.0057143,
+              "section": "Tertiary"
+            },
+            {
+              "item_id": 21568,
+              "name": "Unidentified rare fossil",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 700,
+              "rarity": 0.0014286,
+              "section": "Tertiary"
+            }
+          ]
         }
       ]
     },
@@ -209233,6 +210255,13 @@
           "section": "Herbs"
         },
         {
+          "shared_table": "treeHerbSeed",
+          "weight": 1,
+          "out_of": 51,
+          "rarity": 0.0196078,
+          "section": "Seeds"
+        },
+        {
           "item_id": 29574,
           "name": "Burning claw",
           "quantity": [
@@ -210023,6 +211052,13 @@
           "out_of": 1000,
           "rarity": 0.007,
           "section": "Rare drop table"
+        },
+        {
+          "shared_table": "treeHerbSeed",
+          "weight": 31,
+          "out_of": 1000,
+          "rarity": 0.031,
+          "section": "Seeds"
         },
         {
           "item_id": 19529,
@@ -221316,11 +222352,42 @@
           "section": "Other"
         },
         {
+          "item_id": 5300,
+          "name": "Snapdragon seed",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 150,
+          "rarity": 0.0066667,
+          "section": "Seeds"
+        },
+        {
+          "item_id": 5304,
+          "name": "Torstol seed",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 150,
+          "rarity": 0.0066667,
+          "section": "Seeds"
+        },
+        {
           "shared_table": "rareDrop",
           "weight": 5,
           "out_of": 150,
           "rarity": 0.0333333,
           "section": "Rare drop table"
+        },
+        {
+          "shared_table": "treeHerbSeed",
+          "weight": 3,
+          "out_of": 150,
+          "rarity": 0.02,
+          "section": "Seeds"
         },
         {
           "item_id": 9192,
@@ -222900,6 +223967,13 @@
           "out_of": 128,
           "rarity": 0.0078125,
           "section": "Seeds"
+        },
+        {
+          "shared_table": "talisman",
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Talismans"
         }
       ],
       "tertiary": [

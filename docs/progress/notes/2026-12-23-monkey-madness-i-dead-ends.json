@@ -1,0 +1,15 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-23, branch fix/monkey-madness-i-dead-ends: a player who leaves the zoo pen without the minder can be caught again; the rope below the crate hole leads back into the eastern building; the mould room's rope leads into the western building, whose door and trapdoor say they are locked; the arena's trapdoors and cracks lead to the banana trees and Bonzara; Glough sells the way round the hangar panel in his house; the Jungle Demon casts at a player who stands still; Lumo's second talk and Garkor's sigil option follow their conditions. Sources, including what rests on LostCity's 2004 rebuild only, are in docs/quests/monkey-madness-i/README.md. Verified by server/tests/monkey-madness-i-capture.test.cjs, server/tests/monkey-madness-minder-cage.test.cjs and a replay with fresh accounts. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessi/Plantation.MonkeyMadnessI.js",
+    "server/plugins/quests/monkeymadnessi/Battle.MonkeyMadnessI.js",
+    "server/plugins/quests/quests/MonkeyMadnessI.Quest.js",
+    "server/plugins/objects/data/locked-doors.json",
+    "server/plugins/objects/LockedDoors.plugin.js",
+    "server/tests/monkey-madness-i-capture.test.cjs",
+    "server/tests/qh728-q075.test.cjs",
+    "server/tests/locked-doors.test.cjs",
+    "server/tests/monkey-madness-minder-cage.test.cjs"
+  ]
+}

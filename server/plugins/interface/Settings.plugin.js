@@ -880,8 +880,10 @@ function sendSettingsFirstLoad(player) {
 function openAllSettings(player, searching = false) {
   sendSettingsFirstLoad(player);
   sendSettingsCatalog({ player });
-  player.setInterfaceId(ALL_SETTINGS_INTERFACE_ID);
   const sender = player.getPacketSender();
+  // Opened over itself it sends no close, and a search still on would show rows the category doesn't have.
+  if (!searching && sender.getVarbit(FLOATER_IS_SEARCHING_VARBIT) !== 0) stopSearch(player);
+  player.setInterfaceId(ALL_SETTINGS_INTERFACE_ID);
   sender.sendSubInterface(MAIN_MODAL_UID, ALL_SETTINGS_INTERFACE_ID, 0);
   if (searching) sender.sendClientScript(CHATDEFAULT_STOPINPUT_SCRIPT); // live: after the mount, before the flags
   // The settings/controls are dynamic children created client-side; without
@@ -945,6 +947,14 @@ function startSettingsSearch({ player }) {
   return false;
 }
 
+/** The search's varbits off, and chat takes the keyboard back. */
+function stopSearch(player) {
+  player.getPacketSender()
+    .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 0)
+    .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 0)
+    .sendClientScript(CHATDEFAULT_RESTOREINPUT_SCRIPT);
+}
+
 /**
  * All Settings closed, by any route: its search lets go of the keyboard and chat takes it back.
  * The colour picker closing does not drop the colour. Save hides the picker and then sends the
@@ -959,11 +969,7 @@ function endSettingsSearch({ player, interfaceId }) {
   } else if (interfaceId === SETTINGS_COLOUR_INTERFACE) {
     player.getPacketSender().sendVarbit(SETTINGS_COLOUR_MODAL_OPENED_VARBIT, 0);
   }
-  if (interfaceId !== ALL_SETTINGS_INTERFACE_ID) return;
-  player.getPacketSender()
-    .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 0)
-    .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 0)
-    .sendClientScript(CHATDEFAULT_RESTOREINPUT_SCRIPT);
+  if (interfaceId === ALL_SETTINGS_INTERFACE_ID) stopSearch(player);
 }
 
 function openKeybindings(player) {

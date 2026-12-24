@@ -151,6 +151,10 @@ function explode(player) {
   const staff = staffOf(player);
   const target = player.getCombat().getTarget();
   if (!staff || staff.charges <= 0 || !canHit(player, target)) return [];
+  if (staff.refusesPlayer(target)) {
+    player.getCombat().reset();
+    return [];
+  }
   if (!stacksOf(player, STACKS_USED).consumed) {
     player.sendMessage(NOT_ENOUGH_STACKS);
     return [];

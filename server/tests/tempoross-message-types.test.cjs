@@ -166,6 +166,15 @@ test("filling a cannon and a bucket are spam", (t) => {
   assert.deepEqual(lines(chat, /bucket/), Array(2).fill(["spam", "You fill the bucket with water."]));
 });
 
+test("an ammunition crate without harpoonfish to load is refused in a message box (33c7506e t3530)", (t) => {
+  const { player, chat, fight } = atSea(t, "tempo-empty");
+  const chains = [];
+  t.mock.method(player.getDialogueManager(), "startDialogues", (chain) => chains.push(chain));
+  options.get("<col=00ffff>Ammunition crate</col>").Fill({ player, npc: fight.cannons.crates[0].npc });
+  assert.deepEqual(chat, []);
+  assert.deepEqual(chains.map((chain) => chain.getDialogues().get(0).text), ["You need to catch some harpoonfish first."]);
+});
+
 test("cooking at the shrine is spam, a line a fish; having none to cook is a game message", (t) => {
   const { player, chat, cove } = atSea(t, "tempo-cook");
   const object = { getLocation: () => cove.tile([3035, 2852, 0]) };

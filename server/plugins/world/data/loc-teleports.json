@@ -40,6 +40,7 @@
     {"name":"atjun_ladder_multi","id":23586,"display":"Ladder","option":"Climb-down","op":1,"x":2825,"y":2998,"z":0,"to":[2838,9387,0],"anim":827,"animTick":2,"tick":3,"requires":[{"varbit":3598,"atLeast":1,"refuse":{}}],"messages":[{"text":"You are transported to the mine below.","type":"spam","afterMove":-1}],"recordings":1},
     {"name":"atjun_mine_ladder","id":23584,"display":"Ladder","option":"Climb-up","op":1,"x":2838,"y":9388,"z":0,"to":[2826,2998,0],"anim":828,"animTick":2,"tick":4,"recordings":1},
     {"name":"avium_sunset_stairs_up","id":51854,"display":"Staircase","option":"Climb-up","op":1,"x":1514,"y":2981,"z":1,"to":[1514,2981,2],"tick":2,"recordings":1},
+    {"name":"balance40up","id":23562,"display":"Staircase","option":"Climb-up","op":1,"x":2578,"y":9584,"z":0,"to":[2567,9524,0],"tick":1,"source":"Not captured. Landing: server/plugins/agent/data/transports.json; the tick is the dungeon's other staircase's (yanillestairsdown). It is the only way out of the pit under the trapdoor altar."},
     {"name":"bcs_tomb_entrance","id":6643,"display":"Entry","option":"Enter","op":1,"x":3408,"y":2847,"z":0,"to":[3445,9248,2],"tick":4,"fade":true,"recordings":3},
     {"name":"bcs_tomb_exit","id":43955,"display":"Stairs","option":"Climb-up","op":1,"x":3446,"y":9248,"z":2,"to":[3412,2848,0],"tick":4,"fade":true,"recordings":2},
     {"name":"bcs_tomb_stairs","id":43956,"display":"Stairs","option":"Climb-up","op":1,"x":3438,"y":9251,"z":0,"to":[3437,9251,2],"tick":0,"recordings":2},

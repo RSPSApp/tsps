@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: the quest scroll opens with the reward, the gas mask at live's size and place and jingle 153, and Edmond's last line follows once nothing is open any more (all six public rsprox.com recordings; in one it waits for the teleport scroll's box), and the Ardougne teleport scroll is memorised in an item box with sound 1374 (revisions 241 to 243, normal worlds). Verified by server/tests/plague-city-reward.test.cjs. Existing task statuses unchanged."
+}

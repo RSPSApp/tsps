@@ -152,8 +152,9 @@ test("on a PvP world's ground outside the Wilderness an unprotected quiver break
   const killed = (tile, id, options) => {
     const quiver = new core.Item(id, 1);
     quiver.setMetaValue(CHARGE_META, 1000);
-    const { held, ammo, loot } = die(t, tile, [quiver], options);
-    return { ids: ids(held), charges: held[0]?.getMetaValue(CHARGE_META), ammo, loot };
+    const { victim, held, ammo, loot } = die(t, tile, [quiver], options);
+    const grave = (victim.getAttribute("gravestones:grave")?.items ?? []).map((item) => item.id);
+    return { ids: ids(held), grave, charges: held[0]?.getMetaValue(CHARGE_META), ammo, loot };
   };
   const shallow = kinds.map((id) => killed(SHALLOW, id));
   const deep = kinds.map((id) => killed(DEEP, id));
@@ -167,11 +168,13 @@ test("on a PvP world's ground outside the Wilderness an unprotected quiver break
     assert.deepEqual(killed(LUMBRIDGE, id), shallow[i], `${name}: as at level 11`);
     // The Wilderness keeps its own levels there, and a kill on the same ground of an ordinary world costs no quiver.
     assert.deepEqual([killed(SHALLOW, id), killed(DEEP, id)], [shallow[i], deep[i]], `${name}: in the Wilderness`);
-    assert.deepEqual([ordinary[i].ids, ordinary[i].ammo, ordinary[i].loot], [[id], AMMO(), []], `${name}: on an ordinary world`);
+    const locked = /\(l\)/.test(name);
+    assert.deepEqual([ordinary[i].ids, ordinary[i].grave, ordinary[i].ammo, ordinary[i].loot],
+      [locked ? [id] : [], locked ? [] : [id], AMMO(), []], `${name}: whole on an ordinary world`);
     // Protected, or in a death to no player, it stays whole.
     for (const options of [{ skulled: false }, { byPlayer: false, skulled: false }]) {
       const whole = killed(LUMBRIDGE, id, options);
-      assert.deepEqual(whole, { ids: [id], charges: 1000, ammo: AMMO(), loot: [] }, `${name}: ${JSON.stringify(options)}`);
+      assert.deepEqual(whole, { ids: [id], grave: [], charges: 1000, ammo: AMMO(), loot: [] }, `${name}: ${JSON.stringify(options)}`);
     }
   }
 });

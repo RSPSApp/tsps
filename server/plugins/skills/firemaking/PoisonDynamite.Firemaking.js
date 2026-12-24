@@ -10,8 +10,25 @@ const TICKS = 2;
 const NIGHTSHADES = ["nightshade", "stackable_nightshade"]; // Cave nightshade, Nightshade
 const MENU = { title: "How many do you wish to make?", mode: 0 };
 
+/** Makes `amount`, the first `first` ticks after the choice and the next every `ticks`; a walk or a click stops it. */
+function repeat(api, player, { amount, first, ticks, makeOne }) {
+  const { Skill, Task, TaskManager } = api.core;
+  TaskManager.cancelTasks(player.getIndex());
+  let left = amount;
+  let wait = first;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, player.getIndex(), false); }
+    execute() {
+      if (!player.isRegistered() || player.getHitpoints() <= 0) { this.stop(); return; }
+      if (--wait > 0) return;
+      wait = scheduledTicks(api, player, Skill.FIREMAKING, ticks);
+      if (left-- <= 0 || !makeOne() || left <= 0) this.stop();
+    }
+  })());
+}
+
 function attach(api) {
-  const { CacheDefinitions, CreationMenu, Item, Skill, Task, TaskManager, WorldDefinition } = api.core;
+  const { CacheDefinitions, CreationMenu, Item, Skill, WorldDefinition } = api.core;
   const obj = (name) => CacheDefinitions.getObjId(name);
 
   const makeable = (player, nightshade) => Math.min(
@@ -22,22 +39,6 @@ function attach(api) {
     player.getInventory().deleteNumber(nightshade, 1).deleteNumber(obj("lovakengj_dynamite_fused"), 1)
       .addItem(new Item(obj("lovakengj_dynamite_poison"), 1));
     return true;
-  }
-
-  /** The first a tick after the choice, the next every 2 ticks; a walk or a click stops it. */
-  function start(player, nightshade, amount) {
-    TaskManager.cancelTasks(player.getIndex());
-    let left = Math.min(amount, makeable(player, nightshade));
-    let wait = 1;
-    TaskManager.submit(new (class extends Task {
-      constructor() { super(1, player.getIndex(), false); }
-      execute() {
-        if (!player.isRegistered() || player.getHitpoints() <= 0) { this.stop(); return; }
-        if (--wait > 0) return;
-        wait = scheduledTicks(api, player, Skill.FIREMAKING, TICKS);
-        if (left-- <= 0 || !makeOne(player, nightshade) || left <= 0) this.stop();
-      }
-    })());
   }
 
   api.onItemOnItem((event) => {
@@ -56,8 +57,8 @@ function attach(api) {
       return;
     }
     player.getPacketSender().sendCreationMenu(new CreationMenu(MENU.title, [obj("lovakengj_dynamite_poison")],
-      { execute: (_itemId, amount) => start(player, nightshade, amount) }, { mode: MENU.mode, maxAmount: most, lastAmount: most }));
+      { execute: (_itemId, amount) => repeat(api, player, { amount, first: 1, ticks: TICKS, makeOne: () => makeOne(player, nightshade) }) }, { mode: MENU.mode, maxAmount: most, lastAmount: most }));
   }, { noted: false });
 }
 
-module.exports = { attach };
+module.exports = { MENU, attach, repeat };

@@ -26,7 +26,7 @@
  * the uncharged staff into 10,000 demon tears, after a Yes / No.
  */
 
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer } = require("./PoweredStaff");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, NOWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "eye-of-ayak-charges";
 const MATERIAL_KEY = "eye-of-ayak-charge-material";
@@ -113,6 +113,8 @@ function defineEye() {
   const I = ids();
   return definePoweredStaff(api, {
     name: "Eye of Ayak",
+    called: "the Eye of Ayak",
+    pvpPlaces: NOWHERE, // Wiki: not even in the minigames where the others work
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [[I.EYE_OF_AYAK, I.EYE_OF_AYAK_UNCHARGED_]],
@@ -120,7 +122,6 @@ function defineEye() {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     levelRequired: LEVEL_REQUIRED,
-    canAttack: (player, target) => !refusesPlayer(player, target, "the Eye of Ayak"),
     spell: look,
     hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact,

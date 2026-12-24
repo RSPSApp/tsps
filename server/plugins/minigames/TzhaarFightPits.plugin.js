@@ -323,7 +323,7 @@ function describeSafePvp(event) {
   const { attacker, target } = event;
   if (state.phase === "active" && state.participants.has(attacker) && state.participants.has(target)
     && !attacker.getPrivateArea() && !target.getPrivateArea()
-    && inside(attacker, ARENA) && inside(target, ARENA)) event.safe = true;
+    && inside(attacker, ARENA) && inside(target, ARENA)) Object.assign(event, { safe: true, place: "TzHaar Fight Pit" });
 }
 
 // TzHaar-Mej-Kah's transcript asks these two prose conditions before offering the toggle.

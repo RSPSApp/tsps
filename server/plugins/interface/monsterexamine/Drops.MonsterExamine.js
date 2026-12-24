@@ -74,6 +74,13 @@ function quantityRange(entry) {
   const min = entry.quantity[0], max = entry.quantity.at(-1);
   return Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 0 && max >= min ? [min, max] : null;
 }
+/** A shared-table child's amount for a row that scales it (NpcDrops' sharedQuantity). */
+function scaledQuantity(child, row) {
+  const override = row.quantity_overrides?.[child.sourceName];
+  if (Array.isArray(override)) return override;
+  return Array.isArray(row.quantity_multiplier) && Array.isArray(child.quantity)
+    ? [child.quantity[0] * row.quantity_multiplier[0], child.quantity.at(-1) * row.quantity_multiplier[1]] : child.quantity;
+}
 function buildDrops(source, itemName) {
   const rows = [];
   let visits = 0, truncated = false, incomplete = false;
@@ -111,7 +118,7 @@ function buildDrops(source, itemName) {
         const branchReasons = split ? [...reasons, source.combatLevel
           ? `This table is selected using NPC combat level ${source.combatLevel}.`
           : 'Uses the lowest-level rewards because no combat level is recorded.'] : reasons;
-        each(branch.entries, child => visit({ ...child, item_id: child.itemId, out_of: child.outOf },
+        each(branch.entries, child => visit({ ...child, item_id: child.itemId, out_of: child.outOf, quantity: scaledQuantity(child, entry) },
           probability === null || chance === null ? null : probability * chance * child.weight / branch.entries[0].outOf,
           { ...context, group: context.group === 'main' ? 'shared' : context.group, section, reasons: branchReasons,
             path, sourceGroup: context.sourceGroup ?? (context.group === 'main' ? 'shared' : context.group),

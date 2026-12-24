@@ -300,6 +300,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   ]);
   const TEMPLE_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_7; // 4881
   const MOULD_ROOM_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_8; // 4889, at 2764,9165
+  const HOLE_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_6; // 4728, where the hole under the crate comes out
   // The south-east bridge ladder climbs from the ground straight to plane 2,
   // where Ladders (one plane at a time) finds nothing above it.
   const BRIDGE_LADDER_BOTTOM_ID = ObjectIdentifiers.BAMBOO_LADDER; // 4743
@@ -357,6 +358,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const CRATE_HOLE = Object.freeze({ low: 20, high: 190, share: 1 / 3 }); // Wiki: Crate (Temple of Marimbo Dungeon entrance)
   const TEMPLE_ROPE_TILE = new Location(2808, 9201, 0);
   const MOULD_ROOM_ROPE_TILE = new Location(2764, 9165, 0);
+  const HOLE_ROPE_TILE = new Location(2798, 9169, 0);
   const WATCHTOWER_Y = 2766;
   const BRIDGE_LADDER_BOTTOM_TILE = new Location(2803, 2734, 0);
   const BRIDGE_LADDER_TOP_TILE = new Location(2803, 2734, 2);
@@ -376,7 +378,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const THRONE_DOORWAY = Object.freeze({ x: 2802, inside: 2759, outside: 2756 });
   const ELDER_GUARD_PAGE = "Elder Guard";
   const MOULD_ROOM_LANDING = new Location(2802, 9167, 0);
-  const DENTURE_HOUSE_LANDING = new Location(2770, 2767, 0);
+  /**
+   * Beside the trapdoor of the western and of the eastern building, whose tiles LostCity's 2004 rebuild lands on
+   * (quest_mm.rs2). The cache names the ropes for them: mm_climbing_rope_bottom_western_warehouse and _eastern_warehouse.
+   */
+  const MOULD_HOUSE_LANDING = new Location(2749, 2767, 0);
+  const HOLE_HOUSE_LANDING = new Location(2764, 2768, 0);
   const TEMPLE_DUNGEON_LANDING = new Location(2807, 9201, 0);
   const TEMPLE_SURFACE_LANDING = new Location(2807, 2784, 0);
   /**
@@ -401,6 +408,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const HANGAR_EXIT_LANDING = new Location(2393, 3466, 0);
 
   const ZOO_IDS = { minX: 2594, maxX: 2612, minY: 3272, maxY: 3286 };
+  /** The floor of the monkeys' pen, which the zoo's visitors can't reach. */
+  const ZOO_PEN_ZONES = [
+    { minX: 2600, maxX: 2606, minY: 3278, maxY: 3282, levels: [0] },
+    { minX: 2600, maxX: 2601, minY: 3275, maxY: 3277, levels: [0] },
+  ];
   const WEST_VALLEY_ZONE = { minX: 2687, maxX: 2737, minY: 2745, maxY: 2766, levels: [0] };
   const HANGAR_ZONES = [
     { minX: 2380, maxX: 2406, minY: 9869, maxY: 9913, levels: [0] },
@@ -534,6 +546,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const battle = require(`${DIRECTORY}/Battle.MonkeyMadnessI`)(api, common, {
     scenes, beaten: demonBeaten, dead: player => flag(player, DEMON_KILLED_ATTRIBUTE),
   });
+  const usePlantationWay = require(`${DIRECTORY}/Plantation.MonkeyMadnessI`)(api, common, { scenes, returned: backOnPlatform });
 
   // ==========================================================================
   // Small state helpers
@@ -614,6 +627,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function inHangar(player) {
     return HANGAR_ZONES.some((zone) => inZone(player.getLocation(), zone));
+  }
+
+  /** Caught by the minder and still in the pen: a teleport or a death gets a player out without him. */
+  function isCaged(player) {
+    return flag(player, MONKEY_CAPTURED_ATTRIBUTE) && ZOO_PEN_ZONES.some((zone) => inZone(player.getLocation(), zone));
   }
 
   function inArena(player) {
@@ -908,8 +926,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function selectZooMonkeyVariant({ npcId, player }) {
     if (!ZOO_MONKEY_IDS.has(npcId)) return null;
     if (stageOf(player) < STAGE_CHAPTERS) return null;
-    if (!flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
-    if (!inZone(player.getLocation(), ZOO_IDS)) return null;
+    if (!isCaged(player)) return null;
     if (hasItem(player, MONKEY_ITEM)) return null;
     return "chapter-3-talking-to-a-monkey-in-the-cage";
   }
@@ -945,7 +962,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
    * one, so the quest plays the same menu. Greegree and cage talks are the quest's own (talkTo).
    */
   function selectMinderVariant({ npcId, player }) {
-    if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
+    if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || isCaged(player)) return null;
     if (!flag(player, MINDER_TALKED_ATTRIBUTE)) {
       return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-not-talked-to-a-monkey-minder-before" };
     }
@@ -964,7 +981,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (!GLOUGH_IDS.has(npcId)) return null;
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) return "post-quest-glough";
-    if (stage === STAGE_DAERO && inHangar(player)) return "chapter-1-the-underground-hangar-talking-to-glough";
+    // He stands in his house in the Stronghold: once Daero has told of the panel, he sells the way round it (Wiki).
+    if (stage === STAGE_DAERO && progress.at(player, "daero") >= 5) return "chapter-1-the-underground-hangar-talking-to-glough";
     return null;
   }
 
@@ -1032,9 +1050,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "LE1sym": // Glough: at least 200,000 coins
         return hasItem(player, COINS_ITEM, GLOUGH_PRICE);
       case "_hsne3": // Lumo: first time talking again
-        return attribute(player, LUMO_TALKS_ATTRIBUTE) <= 1;
+        return attribute(player, LUMO_TALKS_ATTRIBUTE) <= 2; // this talk is counted already
       case "OJ0Xrw": // Lumo: subsequent times
-        return attribute(player, LUMO_TALKS_ATTRIBUTE) > 1;
+        return attribute(player, LUMO_TALKS_ATTRIBUTE) > 2;
+      case "TRv5Yg": // Garkor: "I've lost the sigil.", offered only without one
+        return !hasItem(player, SQUAD_SIGIL_ITEM);
       case "rDup8m": // caught 5/10/15/20/50/100 times (the sent-back page picks them)
       case "rpSCo_":
       case "2JIjG3":
@@ -1615,7 +1635,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const from = player.getAttribute(MINDER_CAGE_FROM_ATTRIBUTE);
     if (text.startsWith(MINDER_INTRODUCED_LINE)) player.setAttribute(MINDER_TALKED_ATTRIBUTE, true);
     if (text === MINDER_LAST_LINE && from) progress.afterLine(event, () => placeInCage(player, from));
-    if (!text.startsWith("Well, don't worry. We'll have you out of there") || !flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return;
+    if (!text.startsWith("Well, don't worry. We'll have you out of there") || !isCaged(player)) return;
     event.pauseTicks = ZOO_RELEASE_TICKS;
     progress.afterLine(event, () => {
       scenes.travel(player, ZOO_OUTSIDE, { fadeInTicks: 1, landed: () => player.setAttribute(MONKEY_CAPTURED_ATTRIBUTE, false) });
@@ -1795,6 +1815,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       talkAwowogei(player);
       return;
     }
+    if (usePlantationWay(player, objectId, event.location)) {
+      event.handled = true;
+      return;
+    }
     if (JAIL_DOOR_IDS.has(objectId) && option === "Pick-lock") {
       event.handled = true;
       jail.pickLock(player, event.location);
@@ -1955,7 +1979,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (request.objectId === MOULD_ROOM_ROPE_ID && atTile(location, MOULD_ROOM_ROPE_TILE)) {
       if (direction !== "up") return;
       request.handled = true;
-      climbTo(request, "ladders:climbUp", DENTURE_HOUSE_LANDING);
+      climbTo(request, "ladders:climbUp", MOULD_HOUSE_LANDING);
+      return;
+    }
+    if (request.objectId === HOLE_ROPE_ID && atTile(location, HOLE_ROPE_TILE)) {
+      if (direction !== "up") return;
+      request.handled = true;
+      climbTo(request, "ladders:climbUp", HOLE_HOUSE_LANDING);
       return;
     }
     const tower = WATCHTOWER_LADDERS.get(request.objectId);
@@ -2076,7 +2106,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       // Any Minder talk starts from a clean slate: a capture abandoned before its last line leaves no pending placement.
       player.setAttribute(MINDER_CAGE_FROM_ATTRIBUTE, null);
       if (monkeyForm(player) && stageOf(player) >= STAGE_CHAPTERS
-        && !flag(player, MONKEY_CAPTURED_ATTRIBUTE) && inZone(player.getLocation(), ZOO_IDS)) {
+        && !isCaged(player) && inZone(player.getLocation(), ZOO_IDS)) {
         event.handled = true;
         // The captured flag is set when the player is placed in the pen (placeInCage), so an abandoned capture can be retried.
         // The cage comes after the Minder's last line (handleMinderCageLine), not before his speech.
@@ -2084,8 +2114,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         startTranscript(api, player, npcId, PAGE, "chapter-3-getting-captured-by-the-monkey-minder");
         return true;
       }
-      if (!monkeyForm(player) && flag(player, MONKEY_CAPTURED_ATTRIBUTE)
-        && inZone(player.getLocation(), ZOO_IDS)) {
+      if (!monkeyForm(player) && isCaged(player)) {
         event.handled = true;
         startTranscript(api, player, npcId, PAGE, "chapter-3-escaping-the-cage");
         return true;
@@ -2119,8 +2148,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   /** From inside the zoo pen the Monkey minder is reached across the fence. */
   function routeMinderTalk(request) {
     const { player, npcId } = request;
-    if (!MONKEY_MINDER_IDS.has(npcId) || !flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return;
-    if (!inZone(player.getLocation(), ZOO_IDS)) return;
+    if (!MONKEY_MINDER_IDS.has(npcId) || !isCaged(player)) return;
     request.range = Math.max(request.range ?? 1, MINDER_TALK_RANGE);
     request.ignoreProjectileClip = true;
   }
@@ -2155,6 +2183,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function handleDoorToggle(request) {
     const { player, objectId, location } = request;
+    if (usePlantationWay(player, objectId, location)) {
+      request.handled = true;
+      return;
+    }
     // Doors treats every "Trapdoor" as a door leaf and would swap in the open
     // trapdoor a tile off, out of reach; the plugin's own Open drops the player
     // into the temple dungeon instead.
@@ -2235,6 +2267,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (stage === STAGE_CHAPTERS && flag(player, SIGIL_USED_ATTRIBUTE)) battle.resume(player);
     // Completed by a game mode from inside the arena, which has no way out of its own: where Zooknock would send them.
     if (stage >= STAGE_COMPLETE && battle.inRoom(player)) player.moveTo(ATOLL_SURFACE_LANDING.clone());
+  }
+
+  /** Back on the platform from below: a demon still alive is fought on; after it, the gnomes are gone (Wiki, Bonzara). */
+  function backOnPlatform(player) {
+    if (stageOf(player) !== STAGE_CHAPTERS || !flag(player, SIGIL_USED_ATTRIBUTE)) return;
+    if (!flag(player, DEMON_KILLED_ATTRIBUTE)) battle.resume(player);
   }
 
   function handleBootstrap({ player }) {

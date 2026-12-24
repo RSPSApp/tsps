@@ -39,6 +39,15 @@ function splitOnPvpDeath(query, { Item }) {
   if (imbued) query.components = [new Item(imbued.weapon, 1), new Item(imbued.scroll, 1)];
 }
 
+const INACTIVE = new Set([...ACTIVATED.values()].map(({ inactive }) => inactive));
+const SCROLLS = new Set([...IMBUED.values()].map(({ scroll }) => scroll));
+
+/** `gravestones:pvp-stays`: "players are left with the inactive item", and "the imbue scroll is kept" (Wiki). */
+function staysWithOwner(query) {
+  const id = query.item.getId();
+  if (INACTIVE.has(id) || SCROLLS.has(id) || (query.preview && ACTIVATED.has(id))) query.stays = true;
+}
+
 /** The Items Kept on Death preview: an imbued weapon is lost, and an activated item costs its activation coins. */
 function previewLost(query) {
   if (IMBUED.has(query.item.getId()) && !isFree(query.item)) query.lost = true;
@@ -58,5 +67,6 @@ module.exports = {
     api.onCustomEvent("player-death:components", (query) => splitOnPvpDeath(query, api.core));
     api.onCustomEvent("items:lost-to-pvp-killer", previewLost);
     api.onCustomEvent("broken-items:death-cost", previewDeathCost);
+    api.onCustomEvent("gravestones:pvp-stays", staysWithOwner);
   },
 };

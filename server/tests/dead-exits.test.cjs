@@ -134,6 +134,10 @@ function otherLoc(from, id) {
 async function play(f, from, clicks, input = () => null) {
   f.player.moveTo(new core.Location(...from));
   ticks(3);
+  if (String(xyz(f.player)) !== String(from)) { // a copy's own way in moved them
+    f.player.moveTo(new core.Location(...from));
+    ticks(2);
+  }
   const lines = f.messages.length, path = [], held = [];
   await f.connection.dispatch(clicks);
   for (let tick = 1; tick <= 16; tick++) {
@@ -163,6 +167,7 @@ async function interrupt(t, id, at, from, to, ready = () => {}) {
   const first = one.held.includes(true) ? one.held.indexOf(true) + 1 : landed;
   const same = async (what, clicks, input) => assert.deepEqual((await play(f, from, clicks, input)).end, one.end, what);
   await same("twice in one tick", [again, again]);
+  assert.deepEqual((await play(f, from, [again], (tick) => tick === 1 && again)).end.at, to, "a slow double click");
   await same("on every tick", [again], (tick) => tick <= last && again);
   const other = otherLoc(from, id);
   const walk = { type: "move", worldX: from[0] + (from[0] > at[0] ? 1 : -1), worldY: from[1], modifierFlags: 0, run: false };
@@ -212,32 +217,82 @@ for (const [what, id, at, from, to, refusal] of GRAND_TREE) {
     interrupt(t, id, at, from, to, (f) => setStage(f, "grand_tree", 160)));
 }
 
+/** A login sends the varbits the dwarves' cave and the boats show on. */
+const login = (f) => PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+const loggedIn = (key, stage) => (f) => { setStage(f, key, stage); login(f); };
+/** The player as their save has them, logged in again. */
+function relogged(t, { player }) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(player), codec.replacer.bind(codec));
+  const f = actor(t, xyz(player));
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(f.player);
+  login(f);
+  return f;
+}
+const CAMP = [2311, 9793, 0], ALTAR = [1857, 4639, 0];
+const campCave = (f) => click(f, 9974, [2311, 9792]);
+const altarTunnel = (f) => click(f, 9977, [1856, 4638]);
+
 test("the dwarves' cave leads to the Death Altar once the player has been through its light door", async (t) => {
-  const camp = [2311, 9793, 0], altar = [1857, 4639, 0];
-  const f = actor(t, camp);
+  let f = actor(t, CAMP);
   setStage(f, "mournings_end_part_ii", 6);
-  await click(f, 9974, [2311, 9792]);
-  assert.deepEqual(xyz(f.player), camp, "the wall is still blocked");
+  await campCave(f);
+  assert.deepEqual(xyz(f.player), CAMP, "the wall is still blocked");
   f.player.moveTo(new core.Location(1866, 4639, 0));
   await click(f, 9788, [1865, 4639]);
   assert.deepEqual(xyz(f.player), [1861, 4639, 0], "through the light door");
-  f.player.moveTo(new core.Location(...camp));
-  await click(f, 9974, [2311, 9792]);
-  assert.deepEqual(xyz(f.player), altar);
+  await altarTunnel(f);
+  ticks(4); // the walk there
+  assert.deepEqual(xyz(f.player), CAMP);
+  f = relogged(t, f);
+  await campCave(f);
+  assert.deepEqual(xyz(f.player), ALTAR, "and after a logout, before Thorgel is spoken to");
   setStage(f, "mournings_end_part_ii", 60);
-  f.player.moveTo(new core.Location(...camp));
-  await click(f, 9974, [2311, 9792]);
-  assert.deepEqual(xyz(f.player), altar, "and after the quest");
+  f.player.moveTo(new core.Location(...CAMP));
+  await campCave(f);
+  assert.deepEqual(xyz(f.player), ALTAR, "and after the quest");
 });
 
-/** A login sends the varbits the dwarves' cave and the boats show on. */
-const loggedIn = (key, stage) => (f) => {
-  setStage(f, key, stage);
-  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
-};
-const CAMP_CAVE = [9974, [2311, 9792], [2311, 9793, 0], [1857, 4639, 0]];
-test("the dwarves' cave: a second click, a walk, another loc or a logout part way", (t) =>
-  interrupt(t, ...CAMP_CAVE, loggedIn("mournings_end_part_ii", 60)));
+test("the dwarves' cave: a save from behind the light door, from before passing it was kept, opens it by the tunnel", async (t) => {
+  let f = actor(t, ALTAR);
+  loggedIn("mournings_end_part_ii", 5)(f);
+  await altarTunnel(f);
+  await campCave(f);
+  assert.deepEqual(xyz(f.player), CAMP, "not before the light door opens");
+  f.player.moveTo(new core.Location(...ALTAR));
+  loggedIn("mournings_end_part_ii", 6)(f);
+  await altarTunnel(f);
+  assert.deepEqual(xyz(f.player), CAMP);
+  f = relogged(t, f);
+  await campCave(f);
+  assert.deepEqual(xyz(f.player), ALTAR);
+});
+
+/** Song of the Elves' copy of the camp (chapter 17 on) has the cave too; the quest needs Mourning's End Part II. */
+const SONG_CAMP = (f) => { loggedIn("mournings_end_part_ii", 60)(f); setStage(f, "song_of_the_elves", 180); };
+for (const [where, at, from, ready] of [
+  ["", [2311, 9792], CAMP, loggedIn("mournings_end_part_ii", 60)],
+  [" in Song of the Elves' camp", [2439, 6080], [2439, 6081, 0], SONG_CAMP],
+]) {
+  test(`the dwarves' cave${where}: a second click, a walk, another loc or a logout part way`, (t) =>
+    interrupt(t, 9974, at, from, ALTAR, ready));
+}
+
+test("the dwarves' cave leads out of Song of the Elves' camp, and its copy closes", async (t) => {
+  const f = actor(t, [2439, 6081, 0]);
+  SONG_CAMP(f);
+  ticks(3);
+  const camp = f.player.getPrivateArea();
+  assert.equal(camp?.constructor.name, "DwarvenCampArea");
+  await click(f, 9974, [2439, 6080]);
+  ticks(12); // the walk from the camp's middle
+  assert.deepEqual(xyz(f.player), ALTAR);
+  assert.equal(camp.isDestroyed(), true);
+  await altarTunnel(f);
+  assert.deepEqual(xyz(f.player), CAMP);
+});
 
 test("Dragon Slayer II: the Ungael laboratory's cave leads back to the island", async (t) => {
   const mouth = [2247, 4078, 0];

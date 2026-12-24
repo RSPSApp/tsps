@@ -512,10 +512,11 @@ Only Ver Sinhaza's doors are captured; each other row says where its landing, an
 - **Molch**: all four Lizard dwellings lead into the Lizardman Temple (Wiki). Only 34402 is captured; the
   other three (34403-34405) land under themselves as it does.
 - **The Grand Tree**: the Trapdoor (2446) down to the mine and the Roots (2451) in it ask for The Grand
-  Tree's completion (Wiki). The refusals are TSPS's wording.
+  Tree's completion (Wiki). The refusals are TSPS's wording, and the two ticks the roots take are TSPS's.
 - **The Death Altar's back way**: the Cave (9974) in the dwarves' camp and the Tunnel (9977) at the altar.
   9974 is a multiloc on `mourning_light_door_1_c_first_time` (varbit 1330), which nothing set; Mourning's End
-  Part II sets it once the player has been through the altar's light door.
+  Part II sets it once the player has been through the altar's light door, and keeps that in the save. The map
+  has the Cave twice: in the camp (2311, 9792) and in Song of the Elves' copy of it (2439, 6080).
 - **Other**: Ver Sinhaza's castle doors (32659, 32660; rsprox 395 and 396), Dorgesh-Kaan's Agility ladder
   up (22600, which stopped on an empty floor), the Observatory's Stairs down (25434), the Stalker Den's
   Caves (57273, 57274) and the Tower of Voices' and Grand Library's Teleport Platforms (36614, 36615).

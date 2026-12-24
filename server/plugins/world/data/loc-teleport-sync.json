@@ -190,6 +190,10 @@
     {"name": "cavewalltunnel_to_temple", "x": 2311, "y": 9792, "z": 0, "source": "the cave wall is a multiloc on mourning_light_door_1_c_first_time (varbit 1330). No refusal: the client shows no opening",
       "requires": [
         {"varbit": 1330, "atLeast": 1, "refuse": {}}
+      ]},
+    {"name": "cavewalltunnel_to_temple", "x": 2439, "y": 6080, "z": 0, "source": "the same cave in Song of the Elves' copy of the camp, a multiloc on mourning_light_door_1_c_first_time (varbit 1330). No refusal: the client shows no opening",
+      "requires": [
+        {"varbit": 1330, "atLeast": 1, "refuse": {}}
       ]}
   ],
   "dialogues": [

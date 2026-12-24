@@ -19,6 +19,7 @@ const Pouch = require("../plugins/items/runepouch/Common.RunePouch");
 const Tomes = require("../plugins/items/elementaltomes/Common.ElementalTomes");
 
 const FIELD = [3253, 3270];
+const WILDERNESS = [3100, 3600];
 const COW = 2790;
 const INVENTORY = 149;
 let core, realProcessCycle, cycle = 1000, next = 1;
@@ -32,7 +33,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
-  core.RegionManager.loadMapFiles(...FIELD);
+  for (const at of [FIELD, WILDERNESS]) core.RegionManager.loadMapFiles(...at);
   PM.emitServerStartup({});
   const api = PM.createApi("SunfireRuneSpellsTest");
   api.onCustomEvent("combat:magic-hit-bounds", (request) => { if (request.attacker?.isPlayer?.()) bounds = request; });
@@ -48,11 +49,11 @@ after(() => {
   PM.emitServerShutdown({});
 });
 
-function actor(t, runes, { weapon, shield, magicDamage = 0 } = {}) {
+function actor(t, runes, { weapon, shield, magicDamage = 0, at = FIELD } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setUsername("sunqa" + next++);
-  p.setLocation(new core.Location(FIELD[0], FIELD[1], 0));
+  p.setLocation(new core.Location(at[0], at[1], 0));
   p.setNeedsPlacement(false);
   assert.ok(core.World.getPlayers().add(p), "the player is in the world");
   p.setRegistered(true);
@@ -75,7 +76,7 @@ function actor(t, runes, { weapon, shield, magicDamage = 0 } = {}) {
     core.World.getPlayers().remove(p);
     p.setRegistered(false);
   });
-  const npc = new core.NPC(COW, new core.Location(FIELD[0] + 1, FIELD[1], 0));
+  const npc = new core.NPC(COW, new core.Location(at[0] + 1, at[1], 0));
   core.World.getNpcs().add(npc);
   npc.setHitpoints(100000);
   t.after(() => core.World.getNpcs().remove(npc));
@@ -151,6 +152,14 @@ test("with an endless source of fire runes they are still spent, and still give 
   assert.ok(bounds.minHit > 0);
   await cast(f, "Fire Blast");
   assert.deepEqual([f.has(I.DEATH_RUNE), supplied, bounds.minHit], [97, 5, 0], "the staff alone");
+});
+
+test("a blighted surge sack pays the whole cast: no sunfire runes, with a staff of fire or without", async (t) => {
+  for (const weapon of [undefined, I.STAFF_OF_FIRE]) {
+    const f = actor(t, [[I.BLIGHTED_SURGE_SACK, 5], [I.SUNFIRE_RUNE, 50]], { weapon, at: WILDERNESS });
+    await cast(f, "Fire Wave");
+    assert.deepEqual([...amounts(f, I.BLIGHTED_SURGE_SACK, I.SUNFIRE_RUNE), supplied, bounds.minHit], [4, 50, 0, 0]);
+  }
 });
 
 test("a staff's fire runes for another kind of spell spend none, and lava runes still go first", async (t) => {

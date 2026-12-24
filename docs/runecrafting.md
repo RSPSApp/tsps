@@ -111,7 +111,8 @@ Casting with them is `items/CombinationRunes.plugin.js` (the cost) and `items/Su
 
 - They pay for fire runes, after combination runes and before plain fire runes (that order is ours). An offensive fire
   spell spends them even when a staff or tome gives endless fire runes (Wiki); if fewer are carried than the spell takes,
-  it spends those.
+  it spends those. Ours: those in the rune pouch count too (the Wiki names the inventory), and a cast paid by a blighted
+  surge sack spends none.
 - A cast that spent one hits at least a tenth of its maximum, taken before the tome of fire's boost and rounded down
   (Wiki: [Maximum magic hit](https://oldschool.runescape.wiki/w/Maximum_magic_hit)). "Whenever you consume one": a cast
   whose runes a weapon saved has no minimum (our reading).

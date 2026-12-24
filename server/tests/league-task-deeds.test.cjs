@@ -3195,6 +3195,11 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   assert.ok(!done(f, "craft-2500-essence-into-runes"), "aether runes do not work for it (Wiki)");
   emit("runecrafting:success", { runeId: item("Sunfire rune"), rolls: 2300, amountPerEssence: 3, runeAmount: 6900 });
   assert.ok(done(f, "craft-2500-essence-into-runes"), "200 before, and 2,300 into sunfire runes");
+  const g = pactsCharacter(t);
+  PM.emitCustomEvent("runecrafting:success", { player: g.player, runeId: item("Aether rune"), rolls: 1, combination: true, amountPerEssence: 0, bound: 1, runeAmount: 1, extractRunes: 0 });
+  assert.ok(!done(g, "craft-any-combination-rune"), "the Wiki names no aether rune");
+  PM.emitCustomEvent("runecrafting:success", { player: g.player, runeId: item("Sunfire rune"), rolls: 1, amountPerEssence: 1, runeAmount: 1 });
+  assert.ok(done(g, "craft-any-combination-rune"), "\"any type of combination rune (including sunfire runes)\"");
 
   emit("skills:produced", { itemId: item("Pat of butter"), amount: 1, kind: "churn" });
   assert.ok(done(f, "churn-some-butter"));

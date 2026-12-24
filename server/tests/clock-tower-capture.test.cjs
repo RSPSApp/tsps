@@ -326,11 +326,13 @@ test('the black cog with a bucket of water: the box, then the cog taken and the 
   assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.']);
   assert.equal(f.amount(I().BLACK_COG), 0, 'not yet');
   assert.ok(ground(I().BLACK_COG, 2613, 9639), 'still on the floor while the box is up');
+  const continued = f.tick();
   await f.cont();
   f.step(2);
   assert.equal(f.amount(I().BLACK_COG), 1);
   assert.equal(f.p.getInventory().getItems()[bucketSlot]?.getId(), I().BUCKET, 'the empty bucket in the water\'s slot');
   assert.equal(f.slot(I().BLACK_COG), 0, 'the cog in the first free slot');
+  assert.deepEqual(f.sounds(continued), [2582], 'pick2, once (tick 11293)');
   assert.equal(ground(I().BLACK_COG, 2613, 9639), null);
 
   f.place(2571, 9642, 0); // tick 11332

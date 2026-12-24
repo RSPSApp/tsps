@@ -31,6 +31,8 @@ module.exports = function registerClockTowerQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Location,
+    Sound,
+    Sounds,
     TaskManager,
   } = api.core;
   const { questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -386,6 +388,7 @@ module.exports = function registerClockTowerQuest(api) {
     if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);
     if (held(player, BLACK_COG_ITEM_ID)) {
       api.getItemOnGroundManager().deregister(groundItem);
+      Sounds.sendSound(player, Sound.PICK_UP_ITEM); // pick2 2582, as the box is continued (tick 11293)
     }
   }
 

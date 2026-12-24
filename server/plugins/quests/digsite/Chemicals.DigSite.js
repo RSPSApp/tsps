@@ -161,6 +161,9 @@ function handleItemOnObject(event) {
  * (rsprox.com 97746f92 ticks 860-881, f363cd11 ticks 3779-3788).
  */
 const BARREL_OPENED_LINE = /^Great! It's opened/;
+/** Terry's last line about each: its item changes on that Continue (f363cd11 ticks 3858 and 3881). */
+const LIQUID_NAMED_LINE = /^This is a VERY dangerous liquid/;
+const POWDER_NAMED_LINE = /^Really, you do find the most unusual items/;
 const VIAL_FILLED_MESSAGE = "LDH6dJ";
 const LID_BACK_MESSAGE = "I7_JSu";
 
@@ -172,15 +175,17 @@ function handleBarrelMessage(event) {
 function handleOwnLine(event) {
   if (!String(event.playing?.variant ?? "").startsWith(VARIANT_PREFIX)) return;
   const { player, text } = event;
+  const I = items();
   if (BARREL_OPENED_LINE.test(text)) event.after = () => S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
+  else if (LIQUID_NAMED_LINE.test(text)) event.after = () => identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
+  else if (POWDER_NAMED_LINE.test(text)) event.after = () => identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
 }
 
 /** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */
 function identify(player, from, to) {
   const inventory = player.getInventory();
   const amount = S.stageOf(player) >= STAGE.COMPLETE ? inventory.getAmount(from) : Math.min(1, inventory.getAmount(from));
-  inventory.deleteNumber(from, amount);
-  for (let i = 0; i < amount; i++) inventory.adds(to, 1);
+  for (let i = 0; i < amount; i++) replaceItem(player, inventory.getSlotForItemId(from), from, to);
 }
 
 function handleItemOnNpc(event) {
@@ -188,10 +193,8 @@ function handleItemOnNpc(event) {
   if ((event.npcId ?? event.target?.getId?.()) !== TERRY_NPC_ID) return;
   const I = items();
   if (itemId === I.UNIDENTIFIED_LIQUID) {
-    identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
     playOwn(player, "identifying-the-liquid");
   } else if (itemId === I.CHEMICAL_POWDER) {
-    identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
     playOwn(player, "identifying-the-powder");
   } else {
     return;

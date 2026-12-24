@@ -356,3 +356,25 @@ test("a player who walks off after filling the vial leaves the barrel open (f363
   h.ticks(f, 3);
   assert.deepEqual([inSlot(f, 0), f.player.getAttribute(BARREL_OPEN)], [LIQUID, true]);
 });
+
+for (const [item, named, slot, line, tick] of [[POWDER, NITRATE, 2, "Really, you do find the most unusual items.", 3858], [LIQUID, NITROGLYCERIN, 1, "This is a VERY dangerous liquid", 3881]]) {
+  test(`Terry names item ${item} on the Continue of the last line, in its own slot (f363cd11 t${tick})`, async (t) => {
+    const f = actor(t, { stage: 6, items: [1205, ...Array(slot - 1).fill(1205), item] });
+    f.player.getInventory().deleteAtSlot(0); // a free slot before it
+    const terry = beside(f, TERRY, EXAM_CENTRE);
+    const use = async () => {
+      await f.connection.dispatch([{ type: "item_on_npc", widgetId: 149 << 16, itemId: item, slot, targetIndex: terry.getIndex() }]);
+      for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+    };
+    await use();
+    await until(f, line);
+    assert.equal(inSlot(f, slot), item);
+    f.player.closeInterruptibleInterfaces();
+    h.ticks(f, 2);
+    assert.equal(inSlot(f, slot), item, "closed before the Continue");
+    await use();
+    await until(f, line);
+    await h.continueLine(f);
+    assert.equal(inSlot(f, slot), named);
+  });
+}

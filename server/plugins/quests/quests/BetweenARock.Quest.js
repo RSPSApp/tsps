@@ -946,7 +946,8 @@ module.exports = function registerBetweenARockQuest(api) {
     if (itemId === GOLD_BAR_ITEM && name === "Anvil") {
       if (!canAskHelmet(player)) return;
       event.handled = true;
-      askGoldHelmet(player);
+      // Another quest may want the bar on the anvil too (Legends' Quest's golden bowl).
+      askGoldHelmet(player, () => api.emitCustomEvent("smithing:gold-bar-on-anvil", { ...event, handled: false }));
     }
   }
 
@@ -1032,7 +1033,7 @@ module.exports = function registerBetweenARockQuest(api) {
    * Ours: the capture never answers "No." (its prompts at ticks 2344 and 2350 were left by walking
    * off and by talking to Wemund), so
    * "No." on Smith goes on to the anvil's usual Smith click (the smithing interface) instead of
-   * ending it; a gold bar used on the anvil has nothing else to do there, so its "No." just closes.
+   * ending it; for a gold bar used on the anvil it is offered to Legends' Quest's bowl, or just closes.
    */
   function askGoldHelmet(player, otherwise = () => {}) {
     api.sendMultiChatboxPrompt(player, HELMET_PROMPT, "Yes.", () => smithGoldHelmet(player), "No.", () => otherwise());

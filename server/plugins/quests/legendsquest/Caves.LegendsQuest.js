@@ -987,6 +987,8 @@ function register(api, common) {
   api.onCustomEvent("magic:can-telekinetic-grab", gemGrabbed);
   api.onPlayerLogin(login);
   api.onCustomEvent("smithing:anvil-smith", smithAtAnvil);
+  // Between a Rock...'s golden helmet asks first; its "No." comes here.
+  api.onCustomEvent("smithing:gold-bar-on-anvil", (event) => { if (!event.handled && barOnAnvil(event)) event.handled = true; });
   api.onPlayerLogout(logout);
 
   Trials.register(api, common, kit);

@@ -337,6 +337,2447 @@
       ]
     ]
   },
+  "Gielinor's flora - flowers": {
+    "_source": "Wiki, Transcript:Gielinor's flora - flowers (oldid=15097402)",
+    "title": "Gielinor's Flora - Flowers",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Marigolds"
+          },
+          {
+            "index": "Rosemary"
+          },
+          {
+            "index": "Nasturtiums"
+          },
+          {
+            "index": "Woad"
+          },
+          {
+            "index": "Limpwurt"
+          },
+          {
+            "index": "White Lilies"
+          },
+          {
+            "index": "Belladonna"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Marigolds</u>",
+          "",
+          "Marigolds produce small",
+          "orange flowers, with feather-",
+          "like leaves. These flowers",
+          "produce a pungent scent that",
+          "deters many common insect",
+          "pests. However, due to",
+          "producing a toxic chemical in",
+          "the roots, marigolds should",
+          "not be planted too close to",
+          "certain crops. Along with",
+          "repelling insects, marigolds",
+          "will also repel small herbivores",
+          "due to their dislike of the"
+        ]
+      ],
+      [
+        [
+          "smell.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Rosemary</u>",
+          "",
+          "A woody evergreen with",
+          "needle-like leaves. The name",
+          "rosemary derives from old",
+          "Saradominist texts where it is",
+          "known as Rosmarinus. This",
+          "roughly translates to sea-dew,",
+          "likely due to the fact that",
+          "rosemary thrives by the sea.",
+          "Rosemary requires very little",
+          "water it can withstand",
+          "droughts for very lengthy",
+          "periods. The leaves are often",
+          "used to flavour foods,"
+        ]
+      ],
+      [
+        [
+          "particularly meats. Rosemary",
+          "sprigs are regularly used as",
+          "a symbol of remembrance",
+          "and are often thrown into",
+          "the graves of fallen warriors.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Nasturtiums</u>",
+          "",
+          "Nasturtiums have bright",
+          "orange flowers, and rounded,",
+          "shield-shaped leaves.",
+          "Producing a pungent odor,",
+          "the name nasturtium literally",
+          "translates to nose-twist. All",
+          "parts of nasturtium are",
+          "edible, including the flower",
+          "which makes for an excellent",
+          "addition to salads due to its",
+          "slight peppery taste.",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Woad</u>",
+          "",
+          "Woad produces an eye-",
+          "catching display of golden",
+          "flowers and has blade shaped,",
+          "bluish leaves. Interestingly,",
+          "woad is from the same family",
+          "as the cabbage. Since ancient",
+          "times, woad has been an",
+          "important source of blue dye.",
+          "However, it requires a great",
+          "amount of skill to produce",
+          "this dye. According to an",
+          "expert on dyes from",
+          "Draynor, the process"
+        ],
+        [
+          "requires lengthy fermentation",
+          "of the leaves. However, if",
+          "persistent, the dye produced",
+          "is a splendid colour.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Limpwurt</u>",
+          "",
+          "A woody vine with a large",
+          "pink flower. Grown for its",
+          "large tuberous root system,",
+          "limpwurt is a useful",
+          "ingredient in potions.",
+          "Although not popularly",
+          "consumed, it has an earthy",
+          "pungent aroma and a very",
+          "bitter flavour. It is most",
+          "definitely an acquired taste.",
+          "One group that appears to",
+          "have acquired this taste are",
+          "hobgoblins for they are often"
+        ],
+        [
+          "seen chewing on limpwurt",
+          "roots.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>White Lilies</u>",
+          "",
+          "A tall leafy floral stem that",
+          "bears several fragrant white",
+          "flowers. These sweet-smelling",
+          "beauties take pride of place in",
+          "any garden. Although",
+          "magnificent, white lilies have a",
+          "dark side. While reasonably",
+          "harmless to humans, if",
+          "ingested by a cat, the results",
+          "are often fatal. The white lily",
+          "symbolises chastity and virtue",
+          "and as such, it has become a",
+          "potent symbol among"
+        ],
+        [
+          "Saradomin worshipers. Some",
+          "even believe that Saradomin",
+          "himself created the lily to",
+          "improve the crops of his most",
+          "cherished followers.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Belladonna</u>",
+          "",
+          "Belladonna, sometimes known",
+          "as nightshade, is a flowering",
+          "plant that is closely related to",
+          "tomatoes and potatoes.",
+          "However, unlike them, every",
+          "part of this plant is poisonous,",
+          "with it reaching its peak",
+          "deadliness just after",
+          "flowering. The flowers are",
+          "thankfully easily identifiable",
+          "due to being bell-shaped, dull",
+          "purple and faintly scented.",
+          "Symptoms of belladonna"
+        ],
+        [
+          "poisoning include sensitivity",
+          "to light, blurred vision, loss of",
+          "balance, staggering,",
+          "headaches, rash, confusion,",
+          "hallucinations, delirium, and",
+          "convulsions. Its only real use",
+          "is in the production of poison.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Marigolds": 0,
+      "Rosemary": 1,
+      "Nasturtiums": 2,
+      "Woad": 3,
+      "Limpwurt": 4,
+      "White Lilies": 5,
+      "Belladonna": 6
+    }
+  },
+  "Gielinor's flora - bushes": {
+    "_source": "Wiki, Transcript:Gielinor's flora - bushes (oldid=15097401)",
+    "title": "Gielinor's Flora - Bushes",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Redberries"
+          },
+          {
+            "index": "Cadavaberries"
+          },
+          {
+            "index": "Dwellberries"
+          },
+          {
+            "index": "Jangerberries"
+          },
+          {
+            "index": "Whiteberries"
+          },
+          {
+            "index": "Poison Ivy"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Redberries</u>",
+          "",
+          "This species is widely",
+          "cultivated due to its unique",
+          "taste. Once mature, the",
+          "berries have an incredibly",
+          "tart flavour. In order to be",
+          "palatable, the berries must be",
+          "cooked which causes them to",
+          "lose much of their tartness",
+          "and become sweeter. As such,",
+          "the most common dish",
+          "prepared is redberry pie, a",
+          "delightful sweet treat with a",
+          "unique tart hint. Legend has"
+        ]
+      ],
+      [
+        [
+          "it that this pie was especially",
+          "popular among the Imcando",
+          "dwarves. Another use for",
+          "redberries is in the creation",
+          "of a potent red dye.",
+          "Redberries are native to the",
+          "Kingdom of Misthalin.",
+          "However, due to their",
+          "popularity, they can be found",
+          "across the world.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Cadavaberries</u>",
+          "",
+          "Cadava is an old word which",
+          "translates to corpse. The",
+          "reason for this name is clear,",
+          "as all parts of the bush are",
+          "poisonous. The berries are by",
+          "far the most toxic and if",
+          "ingested they can cause",
+          "stomach pain, vomiting,",
+          "reduced heart rate, blurred",
+          "vision and drowsiness.",
+          "Thankfully, they are easily",
+          "identifiable by their bright",
+          "pink berries, so few accidents"
+        ]
+      ],
+      [
+        [
+          "occur. These bushes are",
+          "mainly found near Varrock",
+          "and are not commonly found",
+          "elsewhere due to the danger",
+          "they pose. However, the",
+          "berries do still have some",
+          "limited uses as skilled",
+          "apothecaries can use them to",
+          "create cadava potions. These",
+          "potions are used as powerful",
+          "sleeping aids by those",
+          "suffering from extreme",
+          "insomnia.",
+          "",
+          ""
+        ],
+        [
+          "<u>Dwellberries</u>",
+          "",
+          "Dwellberries are native to",
+          "Kandarin and are mainly",
+          "found within McGrubor's",
+          "Wood. Long thought to have",
+          "curative properties, the people",
+          "of Kandarin often hang the",
+          "dried berries above their",
+          "windows to prevent illness. In",
+          "times of particularly virulent",
+          "plagues, the berries are",
+          "steamed to produce an oil.",
+          "This oil is then sniffed",
+          "through handkerchiefs by the"
+        ]
+      ],
+      [
+        [
+          "richer or savvier citizens of",
+          "Kandarin in order to prevent",
+          "sickness.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Jangerberries</u>",
+          "",
+          "Jangerberries are sour and",
+          "bitter tasting berries that",
+          "originally come from the",
+          "Feldip Hills. Their taste",
+          "means that they are not",
+          "overly popular to the citizens",
+          "of Gielinor. However, what",
+          "they lack in culinary",
+          "expectations they make up",
+          "for in their usefulness to",
+          "warriors. This is because",
+          "these berries can be used in",
+          "various potions to improve"
+        ]
+      ],
+      [
+        [
+          "one's prowess in battle.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Whiteberries</u>",
+          "",
+          "Native to the forests of",
+          "Isafdar, these berries are",
+          "uniquely adaptable as they",
+          "generally prefer to act as a",
+          "parasite on trees. However,",
+          "with correct nutrients, they",
+          "can still be grown",
+          "independently by experienced",
+          "farmers. They are primarily",
+          "used in the creation of",
+          "defensive potions. However,",
+          "they do also have cultural",
+          "significance around"
+        ]
+      ],
+      [
+        [
+          "Wintumber. This is because",
+          "they are used as a",
+          "decoration under which lovers",
+          "are expected to kiss.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Poison Ivy</u>",
+          "",
+          "As the name suggests, this",
+          "plant is incredibly poisonous.",
+          "Every part of it contains",
+          "toxins that from a mere",
+          "touch can cause an itchy,",
+          "irritating, and sometimes",
+          "painful rash that lasts for",
+          "many days. The toxins that",
+          "cause this rash are in",
+          "abundance in the berries",
+          "themselves, Because of this,",
+          "they make an unquestionably",
+          "gruesome weapon poison that"
+        ]
+      ],
+      [
+        [
+          "is often used by less than",
+          "honorable sellswords. Causing",
+          "swelling, vomiting and fever,",
+          "victims have described the",
+          "experience as feeling like",
+          "your blood is boiling within",
+          "you.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Redberries": 0,
+      "Cadavaberries": 1,
+      "Dwellberries": 2,
+      "Jangerberries": 3,
+      "Whiteberries": 4,
+      "Poison Ivy": 5
+    }
+  },
+  "Gielinor's flora - hops": {
+    "_source": "Wiki, Transcript:Gielinor's flora - hops (oldid=15097405)",
+    "title": "Gielinor's Flora - Hops",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Barley"
+          },
+          {
+            "index": "Jute"
+          },
+          {
+            "index": "Hops"
+          },
+          {
+            "index": "Hammerstone"
+          },
+          {
+            "index": "Asgarnian"
+          },
+          {
+            "index": "Yanillian"
+          },
+          {
+            "index": "Krandorian"
+          },
+          {
+            "index": "Wildblood"
+          },
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Barley</u>",
+          "",
+          "A cereal grain and a member",
+          "of the grass family, barley is",
+          "a key ingredient in beer and",
+          "whisky. According to",
+          "historians, barley beer is likely",
+          "one of the first alcoholic",
+          "drinks ever developed by the",
+          "early settlers of Gielinor. In",
+          "order for barley to be edible,",
+          "the fibrous outer hull must",
+          "be removed. Before brewing,",
+          "the process of malting is",
+          "started where the grain is"
+        ]
+      ],
+      [
+        [
+          "placed and soaked in hot",
+          "water and allowed to grow",
+          "slightly. This is halted by",
+          "drying under heat. Once the",
+          "barley malt is made, the",
+          "brewing of ale can begin.",
+          "This is done using a brewing",
+          "vat filled with water and",
+          "barley malt as a base. Most",
+          "ale is fermented with ale",
+          "yeast and flavoured with",
+          "hops.",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Jute</u>",
+          "",
+          "While not a hop, jute is often",
+          "grown alongside them due to",
+          "its similarities. The word jute",
+          "actually applies to the fiber",
+          "produced from the plant, with",
+          "the leaves being known as",
+          "mallow. Mallow is used in",
+          "some cultures for culinary",
+          "purposes while the jute fibers",
+          "from the stem and outer skin",
+          "are used in the creation of a",
+          "strong thread. Jute fibers are",
+          "uniquely long, soft and shiny"
+        ]
+      ],
+      [
+        [
+          "and are extracted through a",
+          "process known as retting.",
+          "The thread produced by",
+          "these fibers is used in the",
+          "creation of twine, rope, sacks",
+          "and nets. Interestingly, the",
+          "people of Hosidius, famous for",
+          "thinking of ingenious ways to",
+          "use every part of a plant,",
+          "are known to create a stew",
+          "from the plant. This dish is",
+          "known as Molo.",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Hops</u>",
+          "",
+          "Hops are climbing plants that",
+          "are commonly trained to",
+          "grow up strings in a hopfield.",
+          "The word hop refers to the",
+          "flowers of these plants which",
+          "are mainly used in the",
+          "flavouring of ale. Historically,",
+          "hop varieties are identified in",
+          "two ways. The first is by",
+          "geographic location such as",
+          "Asgarnian hops. The second",
+          "is by the farmer who first",
+          "cultivated them such as"
+        ]
+      ],
+      [
+        [
+          "Hammerstone hops.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Hammerstone</u>",
+          "",
+          "Hammerstone hops were first",
+          "cultivated by Agnarr",
+          "Hammerstone in order to",
+          "brew a better tasting",
+          "dwarven stout. His innovation",
+          "gave us the flavour that we",
+          "know and love today.",
+          "Dwarven stout has a roasted",
+          "wheat taste combined with a",
+          "sweet creamy almost",
+          "chocolate-like touch. The ale",
+          "is very popular amongst",
+          "dwarves, who often use it to"
+        ]
+      ],
+      [
+        [
+          "prepare for a long hard day",
+          "in the mines.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Asgarnian</u>",
+          "",
+          "Asgarnian hops were first",
+          "bred as a hobby by a",
+          "Guthixian druid of Taverley",
+          "whose name has",
+          "unfortunately been lost.",
+          "These hops are used to brew",
+          "Asgarnian ale, one of the",
+          "most popular ales in Gielinor.",
+          "Asgarnian ale is known for",
+          "having a malt-focused,",
+          "caramelly sweet taste.",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Yanillian</u>",
+          "",
+          "It should come as no",
+          "surprise that the Yanillian hop",
+          "is the result of tinkering by",
+          "members of the Wizards'",
+          "Guild. This variety is an",
+          "amalgamation of traditional",
+          "breeding and the magical",
+          "experiments of a wizard",
+          "called Soraya. Despite the",
+          "popularity of the ale, Soraya",
+          "has remained relatively",
+          "obscure in today's literature.",
+          "The resultant brew made"
+        ],
+        [
+          "from this hop has been known",
+          "since its inception as the",
+          "wizard's mind bomb. Granting",
+          "the user increased magical",
+          "ability, this ale is not known",
+          "for its taste which has been",
+          "compared to warm tap water",
+          "with a lot of fizz.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Krandorian</u>",
+          "",
+          "The inception of this variety",
+          "is hazy at best. It said that it",
+          "was first grown by a resident",
+          "of Seers Village while on a",
+          "visit to the island of Crandor.",
+          "It is wildly used to brew",
+          "dragon bitter, an ale known",
+          "for having a prominent",
+          "bitterness with a mild earthy",
+          "and bready flavour.",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Wildblood</u>",
+          "",
+          "A variety that had been",
+          "passed down for generations",
+          "by the Wildblood family of",
+          "Canifis. This hop has become",
+          "somewhat of a rare specialty",
+          "and is used in the brewing of",
+          "slayer's respite. Due to its",
+          "rarity, finding a vendor of",
+          "this particular ale presents",
+          "quite the challenge. Slayer's",
+          "respite has an unusual sharp",
+          "sour character with hints of",
+          "lemon and tart apple."
+        ]
+      ]
+    ],
+    "index": {
+      "Barley": 0,
+      "Jute": 1,
+      "Hops": 2,
+      "Hammerstone": 3,
+      "Asgarnian": 4,
+      "Yanillian": 5,
+      "Krandorian": 6,
+      "Wildblood": 6
+    }
+  },
+  "Gielinor's flora - allotments": {
+    "_source": "Wiki, Transcript:Gielinor's flora - allotments (oldid=15402945)",
+    "title": "Gielinor's Flora - Allotments",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Potatoes"
+          },
+          {
+            "index": "Onions"
+          },
+          {
+            "index": "Cabbages"
+          },
+          {
+            "index": "Tomatoes"
+          },
+          {
+            "index": "Sweetcorn"
+          },
+          {
+            "index": "Strawberries"
+          },
+          {
+            "index": "Watermelons"
+          },
+          {
+            "index": "Snape Grass"
+          },
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Potatoes</u>",
+          "",
+          "Potatoes are prepared in",
+          "many ways and are a main",
+          "staple of every citizens diet.",
+          "Potatoes are also used to",
+          "brew vodka. The part of the",
+          "plant we consume is known",
+          "as a tuber and is used by",
+          "the plant as a place to store",
+          "nutrients. This allows the",
+          "potato to effectively “die” in",
+          "the winter, then provide",
+          "energy for regrowth during",
+          "the next growing season."
+        ]
+      ],
+      [
+        [
+          "Before this occurs, potato",
+          "plants produce flowers which",
+          "once pollinated produce small",
+          "green fruits. These fruits,",
+          "that resemble green tomatoes,",
+          "contain the seeds of the",
+          "plant. The resemblance to",
+          "tomatoes is no coincidence as",
+          "potatoes are directly related",
+          "to them. However, the fruit",
+          "cannot be eaten as like",
+          "nightshade, another relation, it",
+          "contains deadly toxins.",
+          "",
+          ""
+        ],
+        [
+          "<u>Onions</u>",
+          "",
+          "Onions are served in a",
+          "variety of dishes and when",
+          "cut they produce a pungent",
+          "odour which irritates the",
+          "eyes. As the onion plant",
+          "matures, it stores nutrients",
+          "at the base of the leaves. This",
+          "creates a swelling and forms",
+          "a bulb. The layers of the",
+          "onion bulb are known as",
+          "scales. In the autumn, the",
+          "outer scales of the bulb",
+          "become dry and brittle,"
+        ]
+      ],
+      [
+        [
+          "forming the onions skin. If",
+          "not harvested, the green",
+          "leaves will die over winter",
+          "and new leaves will appear in",
+          "the spring. Interestingly,",
+          "onions are toxic to dogs and",
+          "cats.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Cabbages</u>",
+          "",
+          "Cabbage can be prepared and",
+          "eaten in many different",
+          "ways, the most common ways",
+          "being steaming or stewing.",
+          "Cabbage produces densely",
+          "leaved heads and grows in",
+          "sunny, well drained fields.",
+          "Cabbages are known to cause",
+          "an increase in flatulence",
+          "which is believed to be due to",
+          "some of the unique chemicals",
+          "within them.",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Tomatoes</u>",
+          "",
+          "While often mistaken for a",
+          "vegetable, a tomato is in fact",
+          "a fruit. An old adage says",
+          "that a smart man knows a",
+          "tomato is a fruit while a wise",
+          "man knows not to put it into",
+          "a fruit salad. Tomatoes",
+          "develop after fertilisation and",
+          "internally contain the seeds",
+          "for the next generation.",
+          "Tomato plants are vines and",
+          "as such generally need",
+          "support to remain upright."
+        ],
+        [
+          "Tomatoes are naturally",
+          "covered with fine hairs which",
+          "would become roots if the",
+          "plant were to collapse. This",
+          "allows the plant to survive if",
+          "the vine is damaged enough",
+          "to sever its connection to its",
+          "original root.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Sweetcorn</u>",
+          "",
+          "Sweetcorn can be boiled,",
+          "steamed, or grilled whole and",
+          "predominately acts as a",
+          "popular side dish. The",
+          "sweetcorn is in fact made up",
+          "of many small fruit known as",
+          "kernels, which are attached to",
+          "the hard woody central cob.",
+          "Together the cob and kernels",
+          "make up an ear of corn.",
+          "Interestingly, if you were to",
+          "count the rows of kernels,",
+          "you'd find that there is"
+        ],
+        [
+          "always an even number. The",
+          "ear is covered by leaves",
+          "called the husk. This acts as",
+          "protection for the developing",
+          "fruit. The husk can be",
+          "removed by hand which is",
+          "known as shucking.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Strawberries</u>",
+          "",
+          "A favourite amongst people of",
+          "all ages, strawberries can be",
+          "eaten fresh or made into",
+          "jams and pies. It may come",
+          "as a surprise to many that",
+          "the strawberry is in fact not",
+          "a berry. Each outer seed is",
+          "more like a traditional berry,",
+          "containing the actual seed",
+          "inside the hard shell.",
+          "Interestingly, the variety",
+          "grown in most allotments",
+          "around Gielinor was originally"
+        ],
+        [
+          "produced by a Misthalin",
+          "breeder. Because of this, it is",
+          "still known today as the",
+          "Lumbridge Favourite.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Watermelons</u>",
+          "",
+          "A popular summer fruit",
+          "normally eaten fresh in slices",
+          "or made into a juice. While",
+          "often the focus is on the red",
+          "flesh, the outer rind is also",
+          "edible, making an unusual",
+          "tasting pickle. Watermelon",
+          "plants consist of a scrambling",
+          "vine with stems that are",
+          "fascinatingly pentagon shaped.",
+          "The fruit itself is a special",
+          "kind of berry with a hard",
+          "rind, and is mostly made up"
+        ],
+        [
+          "of water. The largest ever",
+          "recorded watermelon was",
+          "grown by a man named",
+          "Christopher in Edgeville. It",
+          "was said to be the weight of a",
+          "fully-grown troll.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Snape Grass</u>",
+          "",
+          "Snape grass has a subtle",
+          "fruity flavour and is often",
+          "used in teas. When crushed,",
+          "the leaves emit a fruity smell",
+          "which can be used to repel",
+          "some insects, but",
+          "interestingly has been known",
+          "to attract bees. Some",
+          "gardeners claim that planting",
+          "snape grass will reduce the",
+          "amount of pests and increase",
+          "the number of pollinators.",
+          "However, this has never been"
+        ],
+        [
+          "officially confirmed. Growing",
+          "in dense clumps, the blade-like",
+          "leaves change colour from",
+          "green to red during",
+          "changing autumn",
+          "temperatures.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Potatoes": 0,
+      "Onions": 1,
+      "Cabbages": 2,
+      "Tomatoes": 3,
+      "Sweetcorn": 4,
+      "Strawberries": 5,
+      "Watermelons": 6,
+      "Snape Grass": 7
+    }
+  },
+  "Gielinor's flora - herbs": {
+    "_source": "Wiki, Transcript:Gielinor's flora - herbs (oldid=15097404)",
+    "title": "Gielinor's Flora - Herbs",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Guam"
+          },
+          {
+            "index": "Marrentill"
+          },
+          {
+            "index": "Tarromin"
+          },
+          {
+            "index": "Harralander"
+          },
+          {
+            "index": "Ranarr"
+          },
+          {
+            "index": "Toadflax"
+          },
+          {
+            "index": "Irit"
+          },
+          {
+            "index": "Avantoe"
+          },
+          {
+            "index": "Kwuarm"
+          },
+          {
+            "index": "Huasca"
+          },
+          {
+            "index": "Snapdragon"
+          },
+          {
+            "index": "Cadantine"
+          },
+          {
+            "index": "Lantadyme"
+          }
+        ],
+        [
+          {
+            "index": "Dwarf Weed"
+          },
+          {
+            "index": "Torstol"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Guam</u>",
+          "",
+          "One of the most common",
+          "and hardy herbs in all of",
+          "Gielinor. The name and",
+          "origin of this herb are",
+          "shrouded in mystery. Legend",
+          "tells of an island long since",
+          "lost to the sea known to",
+          "travelers as Guam. Of",
+          "course, there are no records",
+          "to collaborate the existence of",
+          "the mysterious island and",
+          "that is unlikely to change any",
+          "time soon. Uses: Attack"
+        ],
+        [
+          "potions",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Marrentill</u>",
+          "",
+          "The word marrentill is",
+          "believed to be a mistranslation",
+          "of the word miryam. An",
+          "ancient menaphite word,",
+          "miryam means sea of",
+          "bitterness which matches well",
+          "with the extreme bitter taste",
+          "of a marrentill. Well known",
+          "for its religious purposes, the",
+          "herb is often associated with",
+          "purity and is sometimes used",
+          "to light incense burners.",
+          "Uses: Guthix rest, Marrentill"
+        ],
+        [
+          "tar & Antipoison",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Tarromin</u>",
+          "",
+          "Found naturally in tropical",
+          "regions, tarromin is believed",
+          "to be one of the earliest",
+          "cultivated plants on Gielinor.",
+          "Unusually, it can be grown",
+          "under flooded conditions. Not",
+          "only can the herbs be used",
+          "in potions, but the starch",
+          "bulbs which grow",
+          "underground can also be",
+          "eaten. Uses: Strength potions",
+          "& Tarromin tar",
+          ""
+        ],
+        [
+          "<u>Harralander</u>",
+          "",
+          "In ancient writings, harra",
+          "appears to mean destroyer.",
+          "Harralander naturally grows",
+          "on rocky crevices and upon",
+          "reaching maturity its root",
+          "system often causes large",
+          "cracks to form in the rock.",
+          "This observation likely lead to",
+          "its name. Uses: Guthix rest,",
+          "Compost potions, Restore",
+          "potions, Energy potions,",
+          "Combat potions & Goading",
+          "potions"
+        ]
+      ],
+      [
+        [
+          "<u>Ranarr</u>",
+          "",
+          "Rana means eye catching in",
+          "an ancient Kharidian",
+          "language. It is likely that",
+          "ranarr was given this name",
+          "due to the floral display of",
+          "the plant. Ranarr is",
+          "considered a weed, mainly",
+          "due to its extraordinarily",
+          "quick growth. Uses: Prayer",
+          "potions & Defence potions",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Toadflax</u>",
+          "",
+          "The flowers of a toadflax",
+          "plant are often believed to",
+          "resemble a toad's mouth",
+          "which is likely where it got",
+          "the name. This herb is often",
+          "mistaken for snapdragon and",
+          "is widespread in rural spots.",
+          "While it is a useful herb, it",
+          "can also be seen as a",
+          "problematic weed in large",
+          "numbers. Uses: Agility",
+          "potions, Saradomin brews &",
+          "Antidotes"
+        ]
+      ],
+      [
+        [
+          "<u>Irit</u>",
+          "",
+          "Irit has always had cultural",
+          "significance due to its",
+          "connection with the dead. It",
+          "is often found growing in or",
+          "near graveyards and is often",
+          "synonymous with Icthlarin,",
+          "the Menaphite god of death.",
+          "Uses: Super attack potions,",
+          "Super antipoison & Antidotes",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Avantoe</u>",
+          "",
+          "Originally from the Kharidian",
+          "Desert, its name means",
+          "moment, likely due to its",
+          "unusual lifecycle caused by",
+          "the harsh climate. It sprouts",
+          "only after rain and then",
+          "soon dies in a matter of",
+          "days. However, as with most",
+          "herbs, this once rare species",
+          "thrives with proper care.",
+          "Uses: Fishing potions, Super",
+          "energy potions & Hunter",
+          "potions"
+        ]
+      ],
+      [
+        [
+          "<u>Kwuarm</u>",
+          "",
+          "Originally native to Kourend,",
+          "the name for this herb was",
+          "given to it by the dwarves",
+          "and means warm death. The",
+          "name is due to the plants",
+          "poisonous sap which is said to",
+          "cause a burning fever when",
+          "ingested. Since its discovery,",
+          "it has often been used as a",
+          "main ingredient in poison for",
+          "various pests. In some foul",
+          "cases, it has even been used",
+          "as poison of choice for"
+        ],
+        [
+          "assassins and murderers.",
+          "Uses: Weapon poison &",
+          "Super strength potions",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Huasca</u>",
+          "",
+          "Native to the towering",
+          "mountains of Varlamore, this",
+          "herb is believed to have been",
+          "revered by the ancient",
+          "healers of the Old Ones. It is",
+          "said that they used it in",
+          "rituals to gain a deeper",
+          "connection to their gods. As",
+          "such, Huasca is believed to",
+          "reveal hidden spiritual",
+          "knowledge and restore",
+          "balance to the soul. Because",
+          "of this, it became deeply tied"
+        ],
+        [
+          "to Varlamore's modern",
+          "religious traditions. Uses:",
+          "Prayer regeneration potions",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Snapdragon</u>",
+          "",
+          "This herb is supposedly",
+          "named due to its resemblance",
+          "of the face of a dragon.",
+          "Native to the rocky areas of",
+          "Tirannwn, little is known of",
+          "this herb due to the lack of",
+          "exploration of that region.",
+          "Uses: Super restore potions",
+          "& Sanfew serums",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Cadantine</u>",
+          "",
+          "The reasoning behind the",
+          "naming of this plant is well",
+          "documented thanks to the",
+          "studious nature of its",
+          "discoverers. Cadan means",
+          "spirit of war in a lost mage",
+          "tongue. The name is",
+          "understandable as cadantine",
+          "is used to brew potions used",
+          "by warriors of all ilks to",
+          "increase their durability in",
+          "battle. Uses: Super defence",
+          "potions, bastion potions &"
+        ]
+      ],
+      [
+        [
+          "battlemage potions",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Lantadyme</u>",
+          "",
+          "This plant was so named due",
+          "to its unusual floral",
+          "arrangement. Lan Ta is",
+          "believed to mean a million",
+          "eyes. When in flower, a",
+          "collective cluster is produced",
+          "known as an inflorescence.",
+          "This inflorescence resembles",
+          "small eyes with its white",
+          "petals and dark centre. Uses:",
+          "Antifire potions & Magic",
+          "potions",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Dwarf Weed</u>",
+          "",
+          "Known for its difficulty to",
+          "cultivate, the reason for this",
+          "is linked closely to its name.",
+          "This plant long ago was",
+          "found naturally at the",
+          "entrances to dwarven",
+          "tunnels. No one knows why",
+          "this plant thrived in such",
+          "specific environments and",
+          "efforts to cultivate it today",
+          "have yielded no answers.",
+          "Uses: Ranging potions,",
+          "Menaphite remedies &"
+        ],
+        [
+          "Ancient brews",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Torstol</u>",
+          "",
+          "Torst is an old Fremennik",
+          "word meaning thirsty. This",
+          "name refers to the plants",
+          "need for a lot of water.",
+          "Because of this, it is often",
+          "found growing near rivers",
+          "and ponds. Uses: Zamorak",
+          "brews, Super combat potions",
+          "& Antivenom",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Guam": 1,
+      "Marrentill": 2,
+      "Tarromin": 3,
+      "Harralander": 3,
+      "Ranarr": 4,
+      "Toadflax": 4,
+      "Irit": 5,
+      "Avantoe": 5,
+      "Kwuarm": 6,
+      "Huasca": 7,
+      "Snapdragon": 8,
+      "Cadantine": 8,
+      "Lantadyme": 9,
+      "Dwarf Weed": 10,
+      "Torstol": 11
+    }
+  },
+  "Gielinor's flora - trees": {
+    "_source": "Wiki, Transcript:Gielinor's flora - trees (oldid=15097406)",
+    "title": "Gielinor's Flora - Trees",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Oak"
+          },
+          {
+            "index": "Willow"
+          },
+          {
+            "index": "Teak"
+          },
+          {
+            "index": "Maple"
+          },
+          {
+            "index": "Mahogany"
+          },
+          {
+            "index": "Yew"
+          },
+          {
+            "index": "Magic"
+          },
+          {
+            "index": "Redwood"
+          },
+          {
+            "index": "Spirit"
+          },
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Oak</u>",
+          "",
+          "Oaks are native to the middle",
+          "kingdoms of Gielinor whose",
+          "temperate climate prove",
+          "perfect for this particularly",
+          "useful species. Everyone",
+          "from the lowliest peasant to",
+          "the highest king has some",
+          "oddment or another made",
+          "from oak. It is used in the",
+          "manufacture of ships,",
+          "furniture, floorings and",
+          "more. One notable use is in",
+          "the making of barrels for"
+        ]
+      ],
+      [
+        [
+          "storing of wine and liquors",
+          "with the oak adding a",
+          "particularly unique taste to",
+          "any vintage. The leaves and",
+          "acorns of the oak tree are",
+          "poisonous to most livestock",
+          "due to naturally occurring",
+          "toxins. An interesting",
+          "exception is the domestic pig,",
+          "which in lean times can be",
+          "fed entirely on acorns.",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Willow</u>",
+          "",
+          "Found across the temperate",
+          "zones of Gielinor, willow trees",
+          "can be found near almost",
+          "any body of water. The",
+          "willow has a myriad of uses",
+          "such as baskets, furniture",
+          "and toys. The willow is also",
+          "particularly useful in",
+          "medicine as when chewed, the",
+          "bark of the tree can treat a",
+          "myriad of illnesses such as",
+          "fever and inflammation. An",
+          "enchanting story revolving"
+        ]
+      ],
+      [
+        [
+          "around willows, is the tale of",
+          "the willows which can be",
+          "found in Great Kourend.",
+          "Although found across the",
+          "kingdom, they are in fact not",
+          "native. A well-known legend",
+          "amongst the people of",
+          "Hosidius is the story of",
+          "Alexander the Poet.",
+          "Alexanders beautiful writings",
+          "of all things botanical won the",
+          "favour of the then Duchess",
+          "of Lumbridge. She was so",
+          "smitten by his writings that",
+          "she requested them sent"
+        ],
+        [
+          "immediately across the sea as",
+          "soon as the ink had dried",
+          "upon the parchment. In",
+          "return for his writing,",
+          "Alexander was granted a",
+          "request and asked for what",
+          "seemed to all to be a humble",
+          "gift, that of a single willow",
+          "twig. The Duchess complied",
+          "and sent the twig with all",
+          "haste to Kourend where the",
+          "learned Alexander planted the",
+          "twig. Legend has it that all of",
+          "Kourend's willows are",
+          "descended from this first one."
+        ]
+      ],
+      [
+        [
+          "<u>Teak</u>",
+          "",
+          "A tropical hardwood tree",
+          "species that naturally occurs",
+          "among other jungle trees.",
+          "Coveted for its durability and",
+          "water resistance, it is mainly",
+          "used in boat building, exterior",
+          "construction, furniture and",
+          "carving. Another prized",
+          "feature of teak wood is its",
+          "resistance to termite damage.",
+          "A final interesting fact is that",
+          "teak trees are more closely",
+          "related to mint than to any"
+        ],
+        [
+          "other trees on Gielinor.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Maple</u>",
+          "",
+          "A common amber-coloured",
+          "tree found throughout the",
+          "world. They produce",
+          "distinctive seeds called maple",
+          "keys. These seeds are",
+          "attached to a flattened wing,",
+          "made of papery lightweight",
+          "tissue. As a result of this",
+          "ingenious adaptation, they",
+          "spin and catch the wind as",
+          "they fall, allowing them to",
+          "travel a considerable distance.",
+          "Maple is considered a"
+        ],
+        [
+          "tonewood and produces",
+          "excellent musical clarity and",
+          "as such is used in numerous",
+          "musical instruments.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Mahogany</u>",
+          "",
+          "A tropical hardwood species",
+          "producing a straight-grained,",
+          "reddish timber. Mahogany is",
+          "relatively free of",
+          "imperfections and with",
+          "excellent workability and",
+          "durability. Because of this, it",
+          "is prized by high end",
+          "furniture makers. Mahogany",
+          "also resists rot, making it",
+          "attractive in boat cabin",
+          "construction. Further, being",
+          "a tonewood means that it is"
+        ],
+        [
+          "often used for musical",
+          "instruments, particularly",
+          "guitars, producing a better",
+          "tone compared to other",
+          "commonly used woods, such",
+          "as maple. The origin of the",
+          "name is likely a",
+          "miscommunication of the old",
+          "Karamjan word m'oganwo.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Yew</u>",
+          "",
+          "A rare evergreen tree prized",
+          "for its durability. Yew is",
+          "remarkably elastic, making it",
+          "the ideal wood for products",
+          "that require springiness, such",
+          "as bows. Yews are fairly",
+          "unique in the plant world in",
+          "that separate trees can be",
+          "either male or female. The",
+          "male yews bloom and release",
+          "abundant amounts of pollen",
+          "in the spring which is",
+          "unusually toxic causing"
+        ],
+        [
+          "headaches, itching, and skin",
+          "rashes. Although all parts of",
+          "the yew are poisonous to",
+          "some extent, when treated",
+          "properly the roots can be",
+          "used as an ingredient when",
+          "making antidotes to common",
+          "poisons.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Magic</u>",
+          "",
+          "A rare type of tree that is",
+          "typically only found naturally",
+          "in locations of magical power.",
+          "Magic trees have a sort of",
+          "parasitic relationship, feeding",
+          "off magical energy in order",
+          "to survive. This method of",
+          "sustaining itself imbues the",
+          "tree with magical energy,",
+          "making its wood some of the",
+          "most prized. Practitioners of",
+          "the magical arts often",
+          "encourage the growth of"
+        ],
+        [
+          "these trees as they can act",
+          "as a siphon, preventing excess",
+          "magical energy causing any",
+          "unwanted issues. Although",
+          "heavily associated with magic,",
+          "the most skilled farmers have",
+          "found success cultivating",
+          "these trees.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Redwood</u>",
+          "",
+          "Exceptionally large conifer",
+          "trees and in fact the largest",
+          "and tallest trees in the world.",
+          "These trees can live",
+          "thousands of years. Native to",
+          "the Kingdoms of Great",
+          "Kourend and Varlamore,",
+          "these trees are unfortunately",
+          "close to extinct in the wild",
+          "due to heavy deforestation",
+          "caused by both settlers and",
+          "various conflicts. Thankfully,",
+          "due to conservation efforts, a"
+        ],
+        [
+          "small number of redwoods",
+          "can still be found, particularly",
+          "in controlled environments.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Spirit</u>",
+          "",
+          "Not much is known about",
+          "these mysterious solemn",
+          "onlookers. What is certain is",
+          "the are heavily entwined in",
+          "gnome society and act as a",
+          "useful method of",
+          "transportation. Anything else",
+          "that can be said is merely",
+          "conjecture and only raises",
+          "more questions. It has been",
+          "said that it is possible to grow",
+          "these trees from seed",
+          "although incredibly difficult"
+        ],
+        [
+          "and best supervised by a",
+          "knowledgeable gnome.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Oak": 0,
+      "Willow": 1,
+      "Teak": 3,
+      "Maple": 4,
+      "Mahogany": 5,
+      "Yew": 6,
+      "Magic": 7,
+      "Redwood": 8,
+      "Spirit": 9
+    }
+  },
+  "Gielinor's flora - fruit": {
+    "_source": "Wiki, Transcript:Gielinor's flora - fruit (oldid=15437751)",
+    "title": "Gielinor's Flora - Fruit",
+    "spreads": [
+      [
+        [
+          "<u>Contents</u>",
+          "",
+          {
+            "index": "Apples"
+          },
+          {
+            "index": "Bananas"
+          },
+          {
+            "index": "Grapes"
+          },
+          {
+            "index": "Oranges"
+          },
+          {
+            "index": "Curry"
+          },
+          {
+            "index": "Pineapples"
+          },
+          {
+            "index": "Papayas"
+          },
+          {
+            "index": "Coconuts"
+          },
+          {
+            "index": "Calquat"
+          },
+          {
+            "index": "Dragonfruit"
+          },
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Apples</u>",
+          "",
+          "Apple trees produce a sweet,",
+          "round edible fruit that is",
+          "cultivated worldwide. A tasty",
+          "and nutritious fruit often",
+          "used as an ingredient to",
+          "make the classic apple pie.",
+          "Apples can also be fermented",
+          "to make cider. All parts of",
+          "the apple can be eaten,",
+          "however eating large amounts",
+          "of the seeds can cause",
+          "stomach problems. Apples are",
+          "very nutritious and as the"
+        ]
+      ],
+      [
+        [
+          "old adage goes, an apple a",
+          "day keeps the doctor away.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Bananas</u>",
+          "",
+          "What is normally considered",
+          "the banana tree by most is in",
+          "fact not technically a tree at",
+          "all. It is actually the largest",
+          "cultivated flowering plant.",
+          "What appears to be a trunk",
+          "is actually a false stem with",
+          "the stalks of its large leaves",
+          "forming a tightly packed",
+          "sheath. When a banana plant",
+          "is mature, one large cluster",
+          "of flowers forms known as",
+          "the banana heart. The"
+        ]
+      ],
+      [
+        [
+          "banana fruits develop from",
+          "the banana heart and this",
+          "cluster is known as a bunch.",
+          "The long curved yellow fruit",
+          "produced is also botanically",
+          "classified as a berry and can",
+          "be found in tropical locations",
+          "such as Karamja. As well as",
+          "the fruit, other parts of the",
+          "plant also have uses, with the",
+          "flexible leaves sometimes used",
+          "for waterproof roof material.",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Grapes</u>",
+          "",
+          "A flowering woody vine that",
+          "produces berries in large",
+          "clusters. Due to its climbing",
+          "nature, grape vines must be",
+          "grown on special structures",
+          "called trellises in a vinery.",
+          "Although a tasty treat fresh",
+          "from the vine, once crushed",
+          "and fermented, they make",
+          "equally delicious wine. In one",
+          "year, a successful winemaker",
+          "can produce around 15,000",
+          "glasses of wine per acre of"
+        ]
+      ],
+      [
+        [
+          "land. Gielinor's oldest and",
+          "most famous vinery is the",
+          "Hosidius Vinery, owned by",
+          "the Hosidius family.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<u>Oranges</u>",
+          "",
+          "Brought to Gielinor by",
+          "gnomes, this tree produces",
+          "small round fruit. Oranges",
+          "consist of a waxy tough",
+          "outer skin known as a rind,",
+          "a layer of interlaced bitter",
+          "white web of tissue known as",
+          "a pith and finally the juicy",
+          "segments and a few seeds.",
+          "Oranges are commonly",
+          "peeled, removing the rind and",
+          "pith and eaten fresh or",
+          "squeezed for juice. The thick"
+        ]
+      ],
+      [
+        [
+          "bitter rind can also be used",
+          "in certain recipes as a food",
+          "flavouring or garnish. To",
+          "answer the age-old question,",
+          "the fruit was named first,",
+          "with the earliest recorded",
+          "mention coming from the",
+          "first gnome settlers. Although",
+          "hard to believe, there probably",
+          "wasn't a specific name for the",
+          "colour until the fruit was",
+          "widely available. Before then,",
+          "linguists believe that people",
+          "generally referred to the",
+          "colour orange as yellow-red."
+        ],
+        [
+          "<u>Curry</u>",
+          "",
+          "A tropical tree with distinct,",
+          "yellow-green leaves which can",
+          "be picked and used as a",
+          "seasoning. Curry leaves can",
+          "be added to a traditional stew",
+          "to make the fragrant spiced",
+          "dish of the same name.",
+          "Rumour has it that curry is",
+          "considered a delicacy among",
+          "the demon nobility and is",
+          "consumed in large amounts",
+          "especially during celebrations.",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Pineapples</u>",
+          "",
+          "A tropical plant native to the",
+          "island of Karamja. The",
+          "pineapple itself is what's",
+          "known botanically as a",
+          "multiple fruit. A multiple fruit",
+          "is where a plant produces a",
+          "large number of flowers with",
+          "the individual berries joining",
+          "together to create one large",
+          "fruit. Although a tasty exotic",
+          "treat, eating or handling too",
+          "much raw pineapple can be",
+          "risky. This is because raw"
+        ],
+        [
+          "pineapple has a similar effect",
+          "to acid, causing skin",
+          "discomfort.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Papayas</u>",
+          "",
+          "A tropical tree that produces",
+          "sweet-scented flowers that",
+          "only open at night. Papaya",
+          "trees are moth-pollinated. The",
+          "papaya fruit produced from",
+          "these flowers are large",
+          "berries. The ripe fruit of the",
+          "papaya is usually eaten raw,",
+          "without skin and the seeds",
+          "removed. The smell of papaya",
+          "flesh is often described as",
+          "unpleasant and vomit like.",
+          "Although interestingly, the"
+        ],
+        [
+          "smell only affects certain",
+          "people.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Coconuts</u>",
+          "",
+          "Grown from a palm tree, the",
+          "coconut is a stone fruit and",
+          "therefore, not a true nut.",
+          "The green outer fleshy part",
+          "or husk surrounds the single",
+          "shelled nut. Inside the nut is",
+          "a layer of white flesh.",
+          "Distinct from other fruits, the",
+          "center contains a large",
+          "quantity of clear liquid called",
+          "coconut water. As the",
+          "coconut matures, the inner",
+          "palm seed grows and uses"
+        ],
+        [
+          "the coconut water as",
+          "nutrition. A hammer can be",
+          "used on a coconut and the",
+          "mashed flesh and water",
+          "combine to make coconut",
+          "milk. Coconut milk is vital in",
+          "making strong antidotes and",
+          "weapon poison. Because they",
+          "carry their own water,",
+          "coconuts can last for nearly",
+          "a year and still able to grow.",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Calquat</u>",
+          "",
+          "A tropical palm like tree",
+          "native only to the island of",
+          "Karamja. Calquat is the",
+          "largest fruit in the world. As",
+          "it matures, the outer skin",
+          "begins to thicken and grow",
+          "ridged. Although a completely",
+          "inedible fruit due to its tough",
+          "woody skin and hollow",
+          "interior, it is cultivated",
+          "instead as a way of storing",
+          "liquid. Calquat kegs are",
+          "popular in brewing where"
+        ],
+        [
+          "they are used to store",
+          "complete batches of ale.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<u>Dragonfruit</u>",
+          "",
+          "While often called a tree, the",
+          "dragonfruit plant is actually a",
+          "fruit-bearing species of cacti.",
+          "The fruit produced has a",
+          "very unique appearance and",
+          "is delicious and sweet both",
+          "raw and when baked into a",
+          "delicious pie. The fruit also",
+          "contains a multitude of small",
+          "crunchy seeds which have a",
+          "pleasant nutty taste.",
+          "Dragonfruit seem to have",
+          "some magical properties as"
+        ],
+        [
+          "when heated, they produce a",
+          "unique fluid with similar",
+          "properties to dragonfire. This",
+          "odd feature of the fruit is",
+          "likely where the name comes",
+          "from.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ],
+    "index": {
+      "Apples": 0,
+      "Bananas": 1,
+      "Grapes": 2,
+      "Oranges": 3,
+      "Curry": 4,
+      "Pineapples": 5,
+      "Papayas": 6,
+      "Coconuts": 7,
+      "Calquat": 8,
+      "Dragonfruit": 9
+    }
+  },
   "Security book": {
     "title": "Account Security",
     "index": {

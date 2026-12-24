@@ -183,7 +183,7 @@ Ours:
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
 - During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held.
-- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch, varbit last_quest_id on the vote.
+- Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain
 

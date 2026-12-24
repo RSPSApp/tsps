@@ -1371,7 +1371,7 @@
   },
   "read_spellbook": {
     "signature": "sdk.client.read.spellbook(handle)",
-    "description": "The player's spellbook: \"normal\", \"ancient\" or \"lunar\".",
+    "description": "The player's spellbook: \"normal\", \"ancient\", \"lunar\" or \"arceuus\".",
     "section": "read"
   },
   "read_takeClient": {

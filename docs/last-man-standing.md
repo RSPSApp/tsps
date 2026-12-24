@@ -53,6 +53,9 @@ in `server/plugins/minigames/lms/`, and its data in
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
 
+A waiting area can't be entered during combat with another player: until 16 ticks after their last attack, or while a hit is
+on its way (`server/plugins/combat/EnteringInCombat.js`; ours, live's answer isn't recorded).
+
 Everyone waits empty-handed: entering a waiting area stashes the player's things (as a game does),
 and leaving it through the barrier gives them back, as does the end of their game. Varbit
 `holding_inventory_location` is 2 while they are held and 0 once they are back. A teleport cast in a

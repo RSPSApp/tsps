@@ -42,7 +42,7 @@ Players can't attack each other inside the town or in its buffer, unless one of 
 `FreeForAll.FeroxEnclave.js`, from two captures (the portal there and back; Disable-XP, a walk through the arena, the Mysterious Portal) and the Wiki.
 
 **The portals:**
-- **"Enter"** (26645): a teleport to 3327, 4751 a tick after the click, fully restored, as at the pool but with prayers left on (Wiki).
+- **"Enter"** (26645): a teleport to 3327, 4751 a tick after the click, fully restored, as at the pool but with prayers left on (Wiki). It waits for another player's hit that is on its way (ours).
 - **The exit portal** (26646, "Exit"):
   - **on arrival:** you face it;
   - **a tick later:** `busy` = 1 and a teleport back to 3128, 3629, facing north;

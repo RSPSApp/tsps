@@ -56,7 +56,7 @@ Iteration: permanent Deadman (world 345) only. A Deadman character attacked in s
 
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character's ring of life and Defence cape effect never fires, and the escape crystal does nothing outside the Theatre of Blood and the Tombs of Amascut (their own units answer it there: not built). While skulled, the Colosseum's tunnel, a private Hueycoatl fight and the Fossil Island rowboat dive are refused (Wiki: Deadman Mode#Changes, 30 August 2023, 13 November 2024, 12 and 26 March 2025). The refusal line is ours; no recording exists.
+Iteration: permanent Deadman (world 345) only. A Deadman character's ring of life and Defence cape effect never fires, and the escape crystal does nothing outside the Theatre of Blood and the Tombs of Amascut (their own units answer it there: not built). While skulled, the Colosseum's tunnel, a private Hueycoatl fight and the Fossil Island rowboat dive are refused (Wiki: Deadman Mode#Changes, 30 August 2023, 13 November 2024, 12 and 26 March 2025). During any combat Death's Office is refused (23 July 2020), and the Theatre of Blood during combat with another player (24 February 2021; its entrance asks that of everyone), until 16 ticks after the last attack. The refusal lines and that time are ours; no recording exists.
 
 ## Grand Exchange respawn
 

@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat: a Deadman character is refused the Theatre of Blood during combat with another player and Death's Office during any combat (Wiki: Deadman Mode#Changes, 24 February 2021 and 23 July 2020). The line and the 16 ticks are ours. Verified by server/tests/deadman-survival.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Survival.DeadmanMode.js",
+    "server/tests/deadman-survival.test.cjs"
+  ]
+}

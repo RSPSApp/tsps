@@ -18,9 +18,19 @@ const BANK_OP = 9;
 const BANK_FILL_VARP = 264;
 
 function bankRefreshed({ player }) {
+  sendFillOps(player);
+}
+
+/** "bank:deposit-box-refreshed": the deposit box's items take the same labels, for the families whose op works there. */
+function depositBoxRefreshed({ player }) {
+  sendFillOps(player, (family) => family.depositBox);
+}
+
+function sendFillOps(player, works = () => true) {
   let bits = 0;
   player.getInventory().getItems().forEach((item, slot) => {
-    if (Storage.familyOf(item)?.bankFills?.(player)) bits |= 1 << slot;
+    const family = Storage.familyOf(item);
+    if (family?.bankFills && works(family) && family.bankFills(player)) bits |= 1 << slot;
   });
   const sender = player.getPacketSender();
   if (sender.getVarp(BANK_FILL_VARP) !== bits) sender.sendConfig(BANK_FILL_VARP, bits);
@@ -32,6 +42,17 @@ function bankOp(event) {
   if (!family?.bankEmpty) return;
   family.bankEmpty(event.player);
   event.handled = true;
+}
+
+/** "bank:deposit-box-op" { player, item, slot, handled, deposited }: the same op on an item in the deposit box. */
+function depositBoxOp(event) {
+  const family = Storage.familyOf(event.item);
+  if (!family?.depositBox || Storage.membersOnly(event.item.getId())) return;
+  event.handled = true;
+  if (pluginApi.emitCanBank(event.player, "deposit-box") === false) return;
+  const before = Storage.total(event.player, family);
+  family.bankEmpty(event.player);
+  event.deposited = Storage.total(event.player, family) < before;
 }
 
 function emptyContainers({ player }) {
@@ -155,6 +176,8 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
   api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
+  api.onCustomEvent("bank:deposit-box-op", depositBoxOp);
+  api.onCustomEvent("bank:deposit-box-refreshed", depositBoxRefreshed);
   api.onCustomEvent("bank:empty-containers", emptyContainers);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);
   api.onCustomEvent("destroy-item:destroyed", Storage.destroyed);

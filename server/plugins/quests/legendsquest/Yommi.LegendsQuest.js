@@ -8,6 +8,9 @@
  *   seed taken two ticks in. Unwatered, the sapling is dead 53 ticks later (t7721 -> t7774).
  * - An axe on the dead sapling (t7820): logs, damaged earth 2957, fertile again 49 ticks on (t7869);
  *   seeds on damaged earth (t7835).
+ * - Wiki (Yommi tree seeds) for the chance of planting them well and a failure's first sentence; LostCity's 2004
+ *   rebuild (quest_legends.rs2, the same low and high) for the second and for what it costs: the one seed, and the
+ *   soil stays as it was.
  * - The bowl of pure water on the sapling (t7887-7893), an axe on the adult, the felled and the trimmed
  *   tree (t7897-7918), Lift (t7921-7922, stage 30), fertile soil 9 ticks on (t7931).
  * - Totem pole 2936 Look (t7976, t8208), the Yommi totem on it before (t8012-8014, stage 32) and after
@@ -24,6 +27,12 @@ const YOMMI_TILE_ATTRIBUTE = "legends-quest:yommi-tile";
 const SEQ = Object.freeze({ LIFT: 827 /* human_pickupfloor */ });
 const RUNE_AXE_TIER = 6; // the Woodcutting plugin's tier of the rune axe
 
+/** Wiki: "Success chance" (low 40, high 243 of 256, from level 1 to 99). */
+function plantChance(herblore) {
+  const level = Math.max(1, Math.min(99, herblore));
+  return (1 + Math.floor((40 * (99 - level)) / 98 + (243 * (level - 1)) / 98 + 0.5)) / 256;
+}
+
 const TICKS = Object.freeze({
   SAPLING: 4,
   ROT: 53, // t7721 -> t7774, the sapling. Ours: the same wait for every later form (none was left to rot)
@@ -38,6 +47,7 @@ const TEXT = Object.freeze({
     "It starts to grow at a remarkable rate.",
     "It looks as if this Yommi tree needs to be watered.",
   ],
+  PLANTED_WRONG: "You planted the seed incorrectly in the fertile soil. The plant withers and dies.", // Wiki: Yommi tree seeds; LostCity
   NEED_WATER: "You'll need some pure sacred water to feed the tree when it starts growing.", // Wiki: Transcript
   DAMAGED: ["This soil doesn't contain any nutrients at the moment.", "Come back later, when mother nature will have healed it."],
   WATER: [
@@ -162,6 +172,11 @@ function register(api, common) {
     }
     if (!common.has(player, ITEM.BLESSED_BOWL_PURE)) {
       common.mesbox(player, TEXT.NEED_WATER);
+      return;
+    }
+    if (Math.random() >= plantChance(level(player, Skill.HERBLORE))) {
+      common.take(player, ITEM.YOMMI_SEEDS_GERMINATED, 1);
+      common.mesbox(player, TEXT.PLANTED_WRONG);
       return;
     }
     // Ours: one tree at a time; soil this player's tree stands on elsewhere is left as it is.

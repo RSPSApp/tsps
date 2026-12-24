@@ -103,8 +103,8 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   // Direct registered-handler seam with cache definitions and seeded quest state; not natural map walking.
   low.getInventory().add(new Item(core.ItemIdentifiers.PULLEY_BEAM, 1), true);
   for (const [inside, outside, from, to, exit] of [
-    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2512, 10287, 1]],
-    [15194, 15195, [2585, 10263, 0], [2580, 10268, 0], [2585, 10263, 0]],
+    [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2510, 10287, 1]],
+    [15194, 15195, [2585, 10259, 0], [2580, 10268, 0], [2585, 10259, 0]],
     [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10270, 0]],
   ]) {
     at(low, ...from); const before = snapshot(low), xp = low.getSkillManager().getExperience(Skill.AGILITY);
@@ -118,11 +118,11 @@ test("Royal Trouble enforces later skill requirements without trapping players",
     assert.deepEqual(lowMessages.splice(0), [], "outward passage does not send an Agility refusal");
   }
   const firstScene = actor("royalscene", 39, 39, 40, 40);
-  firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10263, 0);
+  firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10259, 0);
   const sceneBefore = snapshot(firstScene), sender = firstScene.getPacketSender(), originalMove = sender.sendCameraMoveTo, originalLook = sender.sendCameraLookAt; let cameras = 0;
   sender.sendCameraMoveTo = function (...args) { cameras++; return originalMove.apply(this, args); };
   sender.sendCameraLookAt = function (...args) { cameras++; return originalLook.apply(this, args); };
-  try { click(firstScene, 15194, 2585, 10263, 0); } finally { sender.sendCameraMoveTo = originalMove; sender.sendCameraLookAt = originalLook; }
+  try { click(firstScene, 15194, 2585, 10259, 0); } finally { sender.sendCameraMoveTo = originalMove; sender.sendCameraLookAt = originalLook; }
   assert.deepEqual(snapshot(firstScene), sceneBefore); assert.equal(cameras, 0, "a refused entry does not start the scene");
   const snake = NPC.create(1101, new Location(2733, 3415, 0)); npcs.push(snake); snake.setScriptedMovement(true);
   assert.equal(World.getNpcs().add(snake), true); snake.needsPlacement = false;

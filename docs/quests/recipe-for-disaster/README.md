@@ -292,8 +292,8 @@ Edge cases checked (unit tests unless said):
 Differences left as they are:
 - Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
 - No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
-- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
-- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- After all eight, the Lumbridge dining room doors lead into the real dining room until the quest is complete (RFD-Finish). Ours: after completion the large doors still open the frozen room, with its empty chairs and nobody in it.
+- Not implemented: `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
@@ -351,7 +351,6 @@ Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless
 Differences left as they are:
 - Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
 - Not recorded, ours: a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
-- Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
 - The Cook's and Traiborn's transcript gaps are left to the generated data.
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
@@ -387,6 +386,19 @@ Checked in game (agent, claude-opus-5-6, slot 93, headless web client): three eg
 Tests: `rfd-lumbridge-guide`.
 
 Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).
+
+## The generals' cauldron and the empty chairs — #8304, 24 December 2026
+
+From the eight rescue recordings in the user's Recipe for Disaster folder, all revision 243.1 on a normal world (live's frozen room is 24 tiles south of ours).
+
+- **Facing the cauldron:** live has the player on (2983,9910) facing (2982,9910) by tick 867, and Mudknuckles on (2981,9909) facing (2981,9910) by 866. Ours wanders further than live's, so a talk could end several tiles away; the scene's walk was then still going when the player turned, and its last step turned them north. From more than a step off, the scene now starts on the recording's tile (ours: no recording starts anywhere else). Mudknuckles's own turn went out with his last step and was lost; it now goes out with the camera cut, tick 867.
+- **Empty chairs:** a freed guest's loc becomes `empty_chair` (12318) on the same tile and facing, Skrach's `empty_chair_ogre` (12319), on the hand-in and on every later entry. One more (1862,5319 on live) stands by the Culinaromancer from the start.
+- **The generals' chair:** the frozen generals hold up `hundred_goblin_chair` (12335) between them. The slop removes both and swaps it for an `empty_chair` (RFD-GoblinGenerals tick 1430). Our room kept the feast's `100_goblin_vibrating_chair` (12313) from its map there, which stayed in the air.
+- **The all-freed scene:** both halves have every empty chair (RFD-KingAwowogei ticks 4535 and 4569). Ours: a completed player who enters by the large doors sees them too.
+
+Not covered: the web client turns an NPC at once and then lets the step it is still drawing override it, so there Mudknuckles can still stand side-on.
+
+Tests: `rfd-council-chairs`, `rfd-goblin-cook-scene`.
 
 ## Freeing Pirate Pete parity — 16 December 2026
 

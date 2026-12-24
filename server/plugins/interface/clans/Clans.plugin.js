@@ -335,8 +335,7 @@ function recruitClanMember(player, target) {
     player.sendMessage(`${target.getDisplayName()} is already in a clan.`);
     return;
   }
-  // A bot can't answer the invitation.
-  if (target.getAttribute("accept-aid") === false || target.isPlayerBot?.() === true) {
+  if (target.getAttribute("accept-aid") === false || !Formation.canAnswer(target)) {
     player.sendMessage(`${target.getDisplayName()} is not accepting aid.`);
     return;
   }

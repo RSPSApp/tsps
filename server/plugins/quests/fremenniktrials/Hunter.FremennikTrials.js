@@ -125,7 +125,8 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
 
   /**
    * Sigli counts a banked talisman as kept: "Hmmm. Laziness is not a trait that I admire..." and no new
-   * one (rsprox 1002313 t1550, t1587); only one in neither place is lost (t1761).
+   * one (rsprox 1002313 t1550, t1587); only one in neither place is lost (t1761). One on the ground is not kept: the
+   * Wiki (Hunters' talisman) has players drop theirs to be given more.
    */
   const hasTalisman = (player) => ctx.owns(player, [TALISMAN, CHARGED_TALISMAN]);
 
@@ -145,7 +146,7 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
   /** Live gives the talisman in the tick its line shows (1002236 t3448). */
   function giveTalisman({ player }) {
     if (ctx.trialState(player, T.HUNTER) === 0) ctx.setTrialState(player, T.HUNTER, 1);
-    if (!hasTalisman(player)) ctx.give(player, TALISMAN, 1);
+    if (!hasTalisman(player)) ctx.giveReward(player, TALISMAN, 1);
   }
 
   /** A full inventory still starts the trial; Sigli's "lost it" branch hands one over later. */

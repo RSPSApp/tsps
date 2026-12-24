@@ -256,12 +256,23 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     };
   }
 
+  /**
+   * A fleece in the bank is still the player's; one on the ground is not: the Wiki (Golden fleece) has players drop
+   * theirs to be given more.
+   */
+  const hasFleece = (player) => ctx.owns(player, I.GOLDEN_FLEECE);
+
   function answerCondition({ player, npcId, value }) {
     const has = (id) => ctx.held(player, id);
+    if (NPC.ASKELADDEN.has(npcId)) {
+      // A rock banked or dropped is not lost.
+      if (value.includes("does not have the pet rock")) return !ctx.ownsStill(player, I.PET_ROCK);
+      if (value.includes("has the pet rock")) return ctx.ownsStill(player, I.PET_ROCK);
+    }
     if (value.includes("does not have the pet rock")) return !has(I.PET_ROCK);
     if (value.includes("has the pet rock")) return has(I.PET_ROCK);
-    if (value.includes("does not have the golden fleece")) return !has(I.GOLDEN_FLEECE);
-    if (value.includes("already has golden fleece")) return has(I.GOLDEN_FLEECE);
+    if (value.includes("does not have the golden fleece")) return !hasFleece(player);
+    if (value.includes("already has golden fleece")) return hasFleece(player);
     if (npcId === NPC.FOSSEGRIMEN) {
       if (value.includes("does not have a raw shark")) return !has(I.RAW_SHARK);
       if (value.includes("has a raw shark")) return has(I.RAW_SHARK);
@@ -296,7 +307,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     if (NPC.ASKELADDEN.has(npcId) && (text === "Do you have any spare rocks then?" || text === "Can I have another rock? I lost mine...")) {
       event.after = () => {
         // Ours: with a full pack it lies at the player's feet; he counts it as handed over either way.
-        if (!ctx.held(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1);
+        giveRock(player);
         setBard(player, BIT_ROCK_GIVEN);
         sendRockVarbit(player);
       };
@@ -304,7 +315,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     // The fleece comes with "Here you go. Hah! Me trick you human!..." (1002236 t4213).
     if (NPC.LALLI.has(npcId) && text.startsWith("Here you go. Hah! Me trick you human!")) {
-      if (!ctx.held(player, I.GOLDEN_FLEECE)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
+      if (!hasFleece(player)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
       return;
     }
     // Rev 243 dropped "the" here too (rsprox.com c79d4cad t11700; rev 242, b4d3a501 t4949, still had it). His later
@@ -314,6 +325,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     if (NPC.OLAF.has(npcId) && text === "So how would I go about writing this epic?") setBard(player, BIT_OLAF_EXPLAINED);
   }
 
+  const giveRock = (player) => { if (!ctx.ownsStill(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1); };
+
   /** The data's receive step sits before "What pet is this then?": the rock comes with the last line instead. */
   function rockOnLastLine(event) {
     event.handled = true;
@@ -321,7 +334,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
 
   function rockAgain(event) {
     const { player } = event;
-    if (!ctx.held(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1);
+    giveRock(player);
     setBard(player, BIT_ROCK_GIVEN);
     sendRockVarbit(player);
     event.handled = true;

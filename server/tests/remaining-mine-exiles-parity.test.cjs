@@ -148,7 +148,7 @@ function setup(pluginPath, questKey, options = {}) {
       forceAdd(_player, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
     }),
     getEquipment: waterbirth
-      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
+      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getAmount: (id) => Number(weaponId > 0 && id === weaponId), getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
       : () => ({ get: () => ({ getId: () => -1 }), getAmount: () => 0, getValidItems: () => [] }),
     getBank: () => ({ contains: () => false }), getBanks: () => [],
     ...(waterbirth ? {

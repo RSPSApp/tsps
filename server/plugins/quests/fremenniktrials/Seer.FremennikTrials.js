@@ -237,6 +237,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     vaseCold: "Your empty vase gets very cold on the icy table.", // Wiki
     vaseFreezes: "The icy table immediately freezes the water in your vase.", // Wiki
     vaseSteam: "You place the frozen vase on the range. The ice turns to steam.", // Wiki
+    noSpace: "You need another free inventory space.", // Ours
     magnetChest: "You use the magnet on the chest. The scale wobbles a bit.", // Wiki
     magnetVase: "You use the magnet on the vase. The metallic object inside moves.", // Wiki
     magnetVase2: "The neck of the vase is too thin for the object to come out of the vase.", // Wiki
@@ -643,15 +644,26 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     ctx.laterStaying(player, 1, () => { if (inHouse(player)) swapLoc(player, object, closer.shut); });
   }
 
-  /** "You search the X...", then four ticks later the find, or nothing (1002236 t10042-10046). */
+  /**
+   * "You search the X...", then four ticks later the find, or nothing (1002236 t10042-10046). Ours: with a full
+   * pack the find stays where it is.
+   */
   function search(player, opening, find) {
     player.sendMessage(opening);
     ctx.laterStaying(player, SEARCH_TICKS, () => {
       if (!inHouse(player)) return;
       const found = find?.();
+      if (found && noRoom(player)) return;
       if (found) give(player, found.item);
       player.sendMessage(found ? found.text : TEXT.nothing);
     });
+  }
+
+  /** Whether the pack has no room for one more item; the player is told. */
+  function noRoom(player) {
+    if (ctx.freeSlots(player) > 0) return false;
+    player.sendMessage(TEXT.noSpace);
+    return true;
   }
 
   /** The cupboard's bucket: again while holding one, nothing. Ours: a lost bucket can be found again. */
@@ -690,7 +702,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   /**
    * The heads' eyes (1002236 t10050-10055, t10063; 1001646 t3125, t3143, t3259): two message boxes,
    * the disk given as the second opens. Again while holding it: the first box, then a game message.
-   * The bull's again after its disk went into the mural: one box about the hole.
+   * The bull's again after its disk went into the mural: one box about the hole. Ours: with a full pack the disk stays.
    */
   function studyHead(player, unicorn) {
     if (unicorn) {
@@ -699,6 +711,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
         return;
       }
       mesboxes(player, [TEXT.unicorn], () => {
+        if (noRoom(player)) return;
         give(player, I.OLD_RED_DISK);
         mesboxes(player, [TEXT.unicornTake]);
       });
@@ -713,6 +726,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
       return;
     }
     mesboxes(player, [TEXT.bull], () => {
+      if (noRoom(player)) return;
       give(player, I.WOODEN_DISK);
       mesboxes(player, [TEXT.bullTake]);
     });
@@ -883,7 +897,8 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   /** The range (1002236 t10109, t10242; frozen vessels Wiki). */
   function onRange(player, itemId, slot) {
     if (itemId === I.RED_HERRING) {
-      // The herring keeps its slot, the goop takes a new one; a message box (1002236 t10109).
+      // The herring keeps its slot, the goop takes a new one; a message box (1002236 t10109). Ours: with none free it stays raw.
+      if (noRoom(player)) return true;
       swapInSlot(player, itemId, I.HERRING, slot);
       give(player, I.STICKY_RED_GOOP);
       mesboxes(player, [TEXT.herringCooked]);
@@ -987,10 +1002,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     const { player, itemId, slot } = event;
     if (itemId !== I.SEALED_VASE && itemId !== I.SEALED_VASE_3) return false;
     event.handled = true;
-    if (ctx.freeSlots(player) < 1) {
-      player.sendMessage("You need another free inventory space.");
-      return true;
-    }
+    if (noRoom(player)) return true;
     swapInSlot(player, itemId, itemId === I.SEALED_VASE ? I.VASE_2 : I.VASE_OF_WATER, slot);
     give(player, I.VASE_LID);
     return true;

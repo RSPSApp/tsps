@@ -25,7 +25,7 @@
  * still talked).
  *
  * Wiki: a lost chain item means starting again from Askeladden for another 5,000 gp. With every
- * request heard and no chain item held, Askeladden sells the note again.
+ * request heard and no chain item left (carried, banked or on the ground), Askeladden sells the note again.
  *
  * Ours: an NPC asked before its turn plays the chain's flower question while Sigmund's flower is
  * all the player knows of (requests 0-4) and the bowstring question while Sigli's bowstring is
@@ -165,12 +165,15 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
     return -1;
   }
 
+  /** Whether any chain item is still the player's, wherever they keep it: Askeladden sells no second note. */
+  const ownsChainItem = (player) => LINKS.some(({ out }) => ctx.ownsStill(player, out));
+
   /** What link `index` says now: { kind, variant } (variant undefined = not the chain's). */
   function phase(player, index) {
     const link = LINKS[index];
     if (link.in !== undefined && ctx.held(player, link.in)) return { kind: "give", variant: link.give };
     const holding = heldLink(player);
-    if (holding >= 0 && holding <= index) return { kind: "after", variant: link.after };
+    if ((holding >= 0 && holding <= index) || (link.in === undefined && ownsChainItem(player))) return { kind: "after", variant: link.after };
     const count = asked(player);
     if (index === count) return { kind: "ask", variant: link.ask };
     const bowPhase = count >= BOW_PHASE[0] && count <= BOW_PHASE[1];
@@ -261,7 +264,7 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
   function sellNote(event) {
     const { player } = event;
     event.handled = true;
-    if (!chainActive(player) || !ctx.held(player, COINS, ASKELADDEN_PRICE) || ctx.held(player, I.PROMISSORY_NOTE)) return;
+    if (!chainActive(player) || !ctx.held(player, COINS, ASKELADDEN_PRICE) || ownsChainItem(player)) return;
     ctx.take(player, COINS, ASKELADDEN_PRICE);
     // The talk checks for space first; a pack filled since then leaves the note at the player's feet.
     ctx.giveReward(player, I.PROMISSORY_NOTE, 1);

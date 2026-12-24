@@ -22,6 +22,7 @@ function createFremennikTrialsState(api) {
   const { startTranscript } = QuestRuntime;
   const { taken } = require("../../world/Landing");
   const { staying } = require("./Talk.FremennikTrials");
+  const { ownsAnywhere } = require("./Owned.FremennikTrials");
 
   const PAGE = "The Fremennik Trials";
   const VARP = 347;
@@ -92,6 +93,8 @@ function createFremennikTrialsState(api) {
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   /** Carried, worn or banked; a bank placeholder is not the item. */
   const owns = (player, itemIds) => api.core.Bank.owns(player, itemIds);
+  /** That, or lying where the player dropped it. */
+  const ownsStill = (player, itemId) => ownsAnywhere(api.core, player, itemId);
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   /** A trial's one-off reward: what does not fit in the inventory goes on the floor (QuestRuntime giveReward). */
@@ -263,7 +266,7 @@ function createFremennikTrialsState(api) {
     SWENSEN_FAVOR,
     get quest() { return quest; },
     setQuest(value) { quest = value; },
-    held, owns, give, giveReward, take, skill, freeSlots, swapInSlot, readAttribute, trialState, setTrialState, flag, setFlag,
+    held, owns, ownsStill, give, giveReward, take, skill, freeSlots, swapInSlot, readAttribute, trialState, setTrialState, flag, setFlag,
     votesFor, nativeProgress, completeTrial, inBox, inRellekka, carryingAnything, play, stepsById, later,
     staying, laterStaying, laterHere, release, everyTick,
     registry,

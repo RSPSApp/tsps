@@ -1,0 +1,14 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A pet rock or a chain item that was banked or dropped counted as lost, so another was given or sold, and the finds in Peer's house were lost to a full pack. The pack, the bank and the ground count now; for the golden fleece and Sigli's talisman only the pack and the bank, as the Wiki (Golden fleece, Hunters' talisman) has players drop theirs to be given more. Ours: with a full pack the house's finds stay where they are and the herring stays raw.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Owned.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Hunter.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Merchant.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Seer.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/State.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/tests/fremennik-trials-hand-outs.test.cjs"
+  ]
+}

@@ -14,6 +14,7 @@
  */
 const QuestRuntime = require("../QuestRuntime");
 const { createTalkGuard } = require("./Talk.FremennikTrials");
+const { ownsAnywhere } = require("./Owned.FremennikTrials");
 
 const QUEST_KEY = "fremennik_trials";
 const QUEST_PAGE = "The Fremennik Trials";
@@ -205,7 +206,7 @@ const freeSlots = (player) => inventory(player).getFreeSlots();
 const unnoted = (item) => item?.getDefinition?.()?.isNoted?.() !== true;
 const holdsNamed = (player, name) => inventory(player).getValidItems().some((item) =>
   unnoted(item) && String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
-const petRockKept = (player) => core.Bank.owns(player, core.ItemIdentifiers.PET_ROCK);
+const petRockKept = (player) => ownsAnywhere(core, player, core.ItemIdentifiers.PET_ROCK);
 
 /**
  * Askeladden on Waterbirth after the quest (Transcript:Askeladden): kegs of beer for 700 coins each, and
@@ -289,8 +290,8 @@ function answerCondition({ player, npcId, text }) {
 
 /** Hand-outs by step id: Askeladden's new pet rock, Lalli's fleece for 1,000 coins (Wiki: The Fremennik Trials). */
 const ACTIONS = new Map([
-  ["JdNEob", (player) => inventory(player).adds(core.ItemIdentifiers.PET_ROCK, 1)],
-  ["8crW88", (player) => inventory(player).adds(core.ItemIdentifiers.PET_ROCK, 1)],
+  ["JdNEob", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
+  ["8crW88", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
   ["-DoHQL", (player) => inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE)],
   // What does not fit goes on the floor: the coins are already paid (QuestRuntime.giveReward).
   ["7l2lk5", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1)],

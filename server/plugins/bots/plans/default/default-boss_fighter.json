@@ -1292,6 +1292,165 @@
                 "Swordfish"
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "thermonuclear-smoke-devil",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 99
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 95
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Slayer helmet (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "thermonuclear-smoke-devil",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 93
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 95
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Slayer helmet (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "thermonuclear-smoke-devil",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 93
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 95
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Slayer helmet"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
           }
         ]
       }

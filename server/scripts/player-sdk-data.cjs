@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
-  "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/Sarachnis.plugin",
+  "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/ThermonuclearSmokeDevil.plugin", "bosses/Sarachnis.plugin",
   "bosses/Scurrius.plugin",
   "bosses/wildernessbosses/Scorpia.WildernessBosses",
 ];
@@ -95,6 +95,7 @@ async function build() {
     exit: way(fight.exit),
     calledBy: way(fight.calledBy),
     haunts: fight.haunts?.map(tile),
+    centre: fight.centre && tile(fight.centre),
     ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 

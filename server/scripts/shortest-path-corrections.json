@@ -470,6 +470,22 @@
     },
     {
       "table": "transports",
+      "from": [2412, 3060, 0],
+      "to": [2404, 9415, 0],
+      "menu": "Enter Smoky cave",
+      "id": 30176,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2404, 9415, 0],
+      "to": [2412, 3060, 0],
+      "menu": "Use Crevice",
+      "id": 534,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
       "from": [2278, 3610, 0],
       "to": [2276, 9988, 0],
       "menu": "Enter Cave Entrance",

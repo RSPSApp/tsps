@@ -405,7 +405,19 @@
       "covers": [
         "Bosses/Thermonuclear smoke devil"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit walked from Castle Wars through the smoky cave, killed the devil five times, left low on supplies, packed again at Castle Wars and killed it a sixth time."
+      },
+      "notes": "Expert 20 of 20, average and learner 8 of 8. Melee with a Slayer helmet; its one attack ignores protection prayers. The plan's setup gives the Slayer task (smoke devils) and level 93."
     },
     {
       "id": "venenatis",

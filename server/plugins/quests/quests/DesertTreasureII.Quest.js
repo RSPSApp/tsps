@@ -3407,6 +3407,7 @@ module.exports = function registerDesertTreasureII(api) {
     scarLive.later(p, first ? 16 : 3, () => {
       // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
       if (!stillComing()) return scarLive.reopen(p);
+      p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true); // dt2_scar 4 -> 6 on landing, tick 4872: who leaves on the way was never there
       enterScar(p);
       scarLive.fade(p, false);
     });
@@ -4121,10 +4122,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     const first = event.text === "Then may your death come quick, human. Good luck.";
     if (first || event.text === "Very well. Good luck.") {
-      event.after = () => {
-        event.player.setAttribute(SCAR_GUARDIAN_ACCEPTED, true);
-        rideToTheScar(event.player, first);
-      };
+      event.after = () => rideToTheScar(event.player, first);
     }
   }
 

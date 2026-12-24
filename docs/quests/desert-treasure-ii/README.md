@@ -64,6 +64,7 @@ Newest first.
   ends it too; the argument used to stay open after the respawn. The next visit plays the cutscene and the fight. Not recorded.
 - **fixed** (2026-12-24) The Catalytic Guardian's ride back into the Scar takes the player 3 ticks after the screen fades, without the
   title (1703 ticks 8235-8238, by the talk; Travel does the same). It took 16 ticks, like the first ride (4856-4872).
+  A player who leaves during the first ride was never in the Scar: the Guardian's next talk is the first one again, with the title.
 - **fixed** (2026-12-22) Seven faults in the four chapters.
   - Graves: a death in a private room of the quest leaves its grave where that room lets out (Wiki, Grave,
     rev 15352580: "either at the spot the player died or outside the instance"). It went to Lumbridge. The

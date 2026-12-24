@@ -141,8 +141,10 @@ test("in the quest's chapter Travel is the ride itself, and leaves a player who 
   await rider.talk("Travel");
   assert.deepEqual(rider.messages, [NOTHING], "before he has said yes to them");
   rider.player.setAttribute("desert-treasure-ii:scar-guardian-accepted", true);
-  await rider.talk("Travel");
-  await rider.ticks(20);
+  await rider.talk("Travel"); // the click's own tick is the first of three
+  await rider.ticks(1);
+  assert.ok(!rider.player.getPrivateArea(), "the screen is still fading");
+  await rider.ticks(1);
   assert.ok(rider.player.getPrivateArea(), "in their own copy of the Scar");
   const leaver = await chapter();
   leaver.player.setAttribute("desert-treasure-ii:scar-guardian-accepted", true);

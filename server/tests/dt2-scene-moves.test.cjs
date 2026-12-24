@@ -217,7 +217,7 @@ for (const [who, leave] of Object.entries(WAYS_OUT)) {
 /** The Catalytic Guardian's last word before the rift: it takes the player 16 ticks on the first time, 3 on the way back in. */
 const RIDES = { "the first time": ["Then may your death come quick, human. Good luck.", 16], "on the way back in": ["Very well. Good luck.", 3] };
 async function atRift(t, ride) {
-  const v = await visit(t, [3213, 3424], {});
+  const v = await visit(t, [3213, 3424], ride === "the first time" ? {} : { "scar-guardian-accepted": true });
   v.titles = 0;
   const sender = v.player.getPacketSender();
   const { sendString } = sender;
@@ -237,6 +237,7 @@ for (const [ride, [, ticks]] of Object.entries(RIDES)) {
     v.ticks(1);
     assert.ok(!outside(v), "they are in the Scar");
     assert.equal(v.titles > 0, ticks === 16, "the title is for the first ride");
+    assert.equal(v.player.getAttribute(PREFIX + "scar-guardian-accepted"), true, "from now on he asks how they survived it");
   });
 
   for (const [who, leave] of Object.entries(WAYS_OUT)) {
@@ -246,6 +247,7 @@ for (const [ride, [, ticks]] of Object.entries(RIDES)) {
       v.ticks(24);
       assert.ok(outside(v), "the rift does not take them");
       v.neverInArea("they were never in the Scar");
+      assert.equal(v.player.getAttribute(PREFIX + "scar-guardian-accepted") === true, ride !== "the first time", "the next ride is still their first");
       v.screenOpen("after the rift");
     });
   }

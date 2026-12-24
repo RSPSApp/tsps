@@ -606,16 +606,15 @@ const MUSPAH_UNIQUE = "phantom_muspah_unique";
 const MUSPAH_SUPPLIES = [[3026, 139], [26342, 169], [385, 7218]];
 /** Kwuarm, dwarf weed, cadantine, lantadyme: the combat herb table's rows. */
 const MUSPAH_HERBS = new Set([213, 217, 215, 2485]);
-/** Raw shark 3/8, shark lure 3/8 and manta ray 2/8 of the shark table's 10/235. */
-const MUSPAH_SHARK_TABLE = new Map([[383, 3.75], [30900, 3.75], [391, 2.5]]);
 
 /**
  * The Phantom Muspah (Wiki, Drops). A kill has one roll of 100 among the uniques, whose rows fill it, and "two rolls on
  * the Phantom Muspah's secondary drop table". "There is a 2/9 chance to roll the supplies table. It replaces one of the
  * normal loot rolls" and gives three items, one of each pair in MUSPAH_SUPPLIES. Every recorded kill (Leagues worlds)
  * has one unique, and nearly all then two regular items, or one with the three supplies (rsprox 227/01767, 235/03329).
- * The export has every unique, supply and combat herb as a separate roll and the main table once, with the shark table's
- * rows rounded up. The shared 5/235 combat herb access is part of the main roll, which then fills its 235.
+ * The export has every unique, supply and combat herb as a separate roll and the main table once, over 940: the page's
+ * 235 in quarters, for the shark table's 3.75. The shared 5/235 combat herb access is part of the main roll, which then
+ * fills it.
  * The two larger essence amounts come in multiples of 5 and 10 (Wiki, and every recorded amount).
  */
 function correctPhantomMuspah(table) {
@@ -634,8 +633,6 @@ function correctPhantomMuspah(table) {
     } else if (entry.section === "Herbs" && MUSPAH_HERBS.has(entry.item_id)) {
       delete entry.separate_roll;
       Object.assign(entry, { weight: entry.weight * table.main_max_roll / entry.out_of, out_of: table.main_max_roll });
-    } else if (entry.section === "Shark drop table") {
-      entry.weight = MUSPAH_SHARK_TABLE.get(entry.item_id) ?? entry.weight;
     }
   }
   const [restores, potions, foods] = supplies;

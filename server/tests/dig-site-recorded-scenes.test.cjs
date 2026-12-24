@@ -32,6 +32,17 @@ const actor = (t, options = {}) => {
   f.messages.length = f.animations.length = f.calls.length = 0;
   return f;
 };
+const PLAYER_HEAD = (217 << 16) | 2;
+/** Every head animation and sound the client is sent from here on. */
+function watch(f) {
+  const sender = f.player.getPacketSender(), seen = { heads: {}, sounds: [] };
+  const animate = sender.sendInterfaceAnimation.bind(sender), sound = sender.sendSound.bind(sender);
+  sender.sendInterfaceAnimation = (uid, animation) => { seen.heads[uid] = animation; return animate(uid, animation); };
+  sender.sendSound = (id, ...rest) => { seen.sounds.push({ tick: f.tick, id }); return sound(id, ...rest); };
+  return seen;
+}
+/** The object of the item box on screen, as [item, zoom]. */
+const boxItem = (f) => f.calls.findLast(({ name }) => name === "sendItemOnInterfaces")?.args.slice(1, 3);
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const bit = (f, id) => f.player.getPacketSender().getVarbit(id);
 /** The chat's game messages, without the lines and boxes the chat repeats. */
@@ -156,4 +167,16 @@ test("the first exam's trowel lands before its certificate as the result shows (
   assert.match(h.shown(f).text, /^You got all/);
   assert.equal(h.stage(f), 3);
   assert.deepEqual([0, 1].map((slot) => f.player.getInventory().forSlot(slot).getId()), [676, 691]);
+});
+
+test("the bush gives the teddy, the player's line, then the box (f363cd11 t1023-1027)", async (t) => {
+  const f = actor(t, { stage: 2, at: [3357, 3371, 0] }), seen = watch(f);
+  await h.clickObject(f, 2358, [3357, 3372]);
+  assert.deepEqual(said(f), ["You search the bush..."]);
+  assert.equal(count(f, TEDDY), 1);
+  assert.equal(f.animations.at(-1).id, 832);
+  assert.deepEqual([h.shown(f).who, h.shown(f).text, seen.heads[PLAYER_HEAD]], ["PLAYER", "Hey, something has been dropped here...", 567]);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "You find... something.");
+  assert.deepEqual(boxItem(f), [TEDDY, 400]);
 });

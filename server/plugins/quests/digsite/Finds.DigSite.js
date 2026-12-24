@@ -47,6 +47,7 @@ const SHUT_CUPBOARD_SOUND = 57;
 /** No capture shows a Dig Site trowel dig: the farming trowel animation is ours. */
 const DIG_ANIMATION = 2272;
 
+const HAPPY_CHAT_EXPRESSION = 567; // chathap1, rsprox.com f363cd11 tick 1023
 const EMPTY_TRAY_CHAT_EXPRESSION = 554; // chatquiz1, rsprox 232/03231 tick 3074
 const FULL_TRAY_CHAT_EXPRESSION = 576; // chatcon2, rsprox 232/03231 tick 3463
 
@@ -80,8 +81,10 @@ function searchTeddyBush({ player, objectId }) {
   } else if (player.getInventory().getFreeSlots() === 0) {
     player.getInventory().full();
   } else {
+    // f363cd11 ticks 1023-1027: the teddy with the search, the player's line, then the box.
     player.getInventory().adds(I.TEDDY, 1);
-    S.dialogue(player, S.itemBox(I.TEDDY, "You find a teddy bear."));
+    S.dialogue(player, S.playerSays("Hey, something has been dropped here...", HAPPY_CHAT_EXPRESSION),
+      S.itemBox(I.TEDDY, "You find... something."));
   }
   return true;
 }

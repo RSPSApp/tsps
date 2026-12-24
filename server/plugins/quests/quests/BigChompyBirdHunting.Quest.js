@@ -121,6 +121,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const RANTZ_ARROW_LAUNCH = 243;
   const RANTZ_ARROW_LAUNCH_HEIGHT = 96;
   const RANTZ_ARROW_TRAVEL = 242;
+  /** Client cycles: the arrow leaves at 41 and lands 5 later, plus 5 a tile. */
+  const RANTZ_ARROW_START = 41;
+  const RANTZ_ARROW_LEAD = 5;
+  const RANTZ_ARROW_PER_TILE = 5;
   const RANTZ_BOW_SOUND = 1452;
   const RANTZ_BOW_SOUND_RANGE = 10;
 
@@ -135,8 +139,6 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const DEMO_SPEAK_TICKS = 6;
   const DEMO_SHOOT_TICKS = 2;
   const DEMO_MISS_TICKS = 3;
-  /** Ours: the stage still moves on if the bird never finishes eating (the capture's ate 4 ticks after the miss). */
-  const DEMO_FALLBACK_TICKS = 8;
   /** The clearing's hint arrow lasts 50 ticks (786-836). */
   const BAIT_HINT_TICKS = 50;
   const MAX_BLOATED_TOADS = 3;
@@ -257,7 +259,6 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   let quest;
   const hunt = require("./Hunt.BigChompyBirdHunting")(api, {
     onAttracted: handleAttracted,
-    onBaitEaten: handleBaitEaten,
     onBirdLeft: handleBirdLeft,
   });
   const chest = require("./Chest.BigChompyBirdHunting")(api, {
@@ -699,7 +700,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
    * later; six more and Rantz says "Hey, dere's da chompy, I's gonna shoot it." (overhead and in chat); two more
    * and he shoots (ogre_longbow, the ogre arrow launch at height 96, sound 1452 range 10, the ogre arrow at the
    * bird); three more and "Rantz keeps missing the chompy bird..." with his "Grrr...de'ese arrows are rubbish.".
-   * The bird eats the bait meanwhile and the quest moves to 40 as the bait goes. No camera moves.
+   * The quest moves to 40 with that line, whether the bait is eaten by then or not (README, "The demonstration").
+   * No camera moves.
    */
   function startDemonstration(player, npc) {
     if (demonstrations.has(player)) return;
@@ -717,7 +719,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
             player.sendMessage("Rantz keeps missing the chompy bird...");
             player.sendMessage("Rantz: Grrr...de'ese arrows are rubbish.");
             rantz?.forceChat?.("Grrr...de'ese arrows are rubbish.");
-            demoStep(demo, DEMO_FALLBACK_TICKS, () => demonstrationOver(player));
+            demonstrationOver(player);
           });
         });
       });
@@ -731,8 +733,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     const at = rantz.getLocation();
     Sounds.playAreaSound({ soundId: RANTZ_BOW_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(),
       radius: RANTZ_BOW_SOUND_RANGE, source: rantz });
-    // Captured flight: client cycles 41 -> 116, heights 155 -> 146 on the wire (quarter units here), angle 5.
-    api.core.Projectile.createProjectile(rantz, npc, RANTZ_ARROW_TRAVEL, 41, 116, 38.75, 36.5)
+    // Heights 155 -> 146 on the wire (quarter units here), angle 5; the flight's end follows the distance (README).
+    const to = npc.getLocation();
+    const distance = Math.max(Math.abs(to.getX() - at.getX()), Math.abs(to.getY() - at.getY()));
+    const lands = RANTZ_ARROW_START + RANTZ_ARROW_LEAD + RANTZ_ARROW_PER_TILE * distance;
+    api.core.Projectile.createProjectile(rantz, npc, RANTZ_ARROW_TRAVEL, RANTZ_ARROW_START, lands, 38.75, 36.5)
       .withAngle(5).withProgress(11).sendProjectile();
   }
 
@@ -751,11 +756,6 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     }
     // The hunt's bird gets the hint arrow while the quest asks for it (tick 1323; cleared at the kill, 1339).
     if (stage === STAGE_GIVEN_BOW) hint(player, true).sendEntityHint(npc);
-  }
-
-  function handleBaitEaten({ player, npc }) {
-    const demo = demonstrations.get(player);
-    if (demo?.npc === npc && quest.getStage(player) === STAGE_CHOMPY_MISSED) demonstrationOver(player);
   }
 
   /** Ours: the arrow comes off a bird that flies away unkilled (no capture shows that). */

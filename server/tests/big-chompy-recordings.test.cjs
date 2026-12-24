@@ -46,3 +46,97 @@ test("the reward scroll: the bow's size and place, and the jingle", async (t) =>
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL)
     .map(({ args }) => args.slice(1)), [[I.OGRE_BOW, 400]]);
 });
+
+const npcs = (f, id) => [...core.World.getNpcs()].filter((npc) => npc?.getId?.() === id && npc.getOwner?.() === f.player);
+const BAIT = [2636, 2966, 0], AWAY = [2630, 2976, 0];
+const lines = (f) => f.messages.map(({ tick, text }) => [tick, String(text)]);
+
+/** The inventory op the cache names `option` on `itemId`, as the client sends it. */
+async function itemOp(f, itemId, option) {
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const at = f.player.getInventory().getItems().findIndex((item) => item?.getId?.() === itemId);
+  const op = [2, 3, 4, 5, 6, 7].find((n) => ItemActionPacketListener.resolveInventoryWidgetAction(itemId, n)?.option === option);
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: op, slot: at, itemId });
+}
+
+/** A toad dropped on the clearing at stage 25, and the bird its `roll`th try calls down. */
+async function lure(t, roll = 1) {
+  const f = actor(t, { stage: 25, items: [[I.BLOATED_TOAD, 1]], at: BAIT });
+  h.spawn(f, RANTZ, RANTZ_AT);
+  let chance = 0.99;
+  t.mock.method(Math, "random", () => chance);
+  await itemOp(f, I.BLOATED_TOAD, "Drop");
+  f.player.moveTo(new core.Location(...AWAY));
+  const [toad] = npcs(f, core.NpcIdentifiers.BLOATED_TOAD);
+  assert.ok(toad, "the bait is down");
+  h.ticks(f, 25 * roll - 5);
+  chance = 0.01;
+  for (let i = 0; i < 8 && !npcs(f, core.NpcIdentifiers.CHOMPY_BIRD).length; i++) h.tick(f);
+  const [bird] = npcs(f, core.NpcIdentifiers.CHOMPY_BIRD);
+  assert.ok(bird, "a bird landed");
+  return { f, bird, toad, landed: f.tick };
+}
+
+const SHOOTS = "Rantz: Hey, dere's da chompy, I's gonna shoot it.", MISSES = "Rantz keeps missing the chompy bird...";
+
+/**
+ * The ticks after the landing of each stage, of Rantz's two lines and of the bait going. The bird is beside its bait from
+ * tick `arrives` on (the harness moves no NPCs), and three tiles off until then.
+ */
+function demonstration({ f, bird, toad, landed }, arrives) {
+  const at = {};
+  bird.moveTo(new core.Location(2636, 2963, 0));
+  for (let i = 1; i <= 40 && at[40] === undefined; i++) {
+    if (i === arrives) bird.moveTo(new core.Location(2636, 2965, 0));
+    h.tick(f);
+    at[h.stage(f)] ??= i;
+    if (!toad.isRegistered()) at.gone ??= i;
+  }
+  for (const [tick, text] of lines(f)) if (text === SHOOTS || text === MISSES) at[text === SHOOTS ? "shoots" : "misses"] = tick - landed;
+  return at;
+}
+
+for (const [arrives, eaten] of [[1, "before the quest is at 35"], [12, "before he shoots"]]) {
+  test(`a bird that eats its bait ${eaten} doesn't cut Rantz's show short: 35 at +11, his lines at +17 and +22, 40 with the miss`, async (t) => {
+    const at = demonstration(await lure(t), arrives);
+    assert.ok(arrives === 1 ? at.gone < 11 : at.gone > 11 && at.gone < 22, `eaten at +${at.gone}`);
+    assert.deepEqual([at[35], at.shoots, at.misses, at[40]], [11, 17, 22, 22]);
+  });
+}
+
+test("a bait that bursts as the bird lands: the show goes on and ends with the miss", async (t) => {
+  const at = demonstration(await lure(t, 4));
+  assert.ok(at.gone <= 1);
+  assert.deepEqual([at[35], at.shoots, at.misses, at[40]], [11, 17, 22, 22]);
+});
+
+for (const [tiles, lands] of [[15, 121], [14, 116], [12, 106]]) {
+  test(`Rantz's arrow over ${tiles} tiles: from client cycle 41 to ${lands}`, async (t) => {
+    const { f, bird } = await lure(t);
+    const flights = sent(f, "sendProjectile");
+    for (let i = 1; i <= 19; i++) {
+      bird.moveTo(new core.Location(RANTZ_AT[0], RANTZ_AT[1] - tiles, 0));
+      h.tick(f);
+    }
+    assert.deepEqual(flights.map(({ args }) => [args[4], args[8], args[3]]), [[242, 41, lands]]);
+  });
+}
+
+test("a toad being eaten croaks aloud (sound 1458) as it says so", async (t) => {
+  const { f, bird, toad } = await lure(t);
+  const played = [], play = core.Sounds.playAreaSound;
+  t.mock.method(core.Sounds, "playAreaSound", (sound) => { played.push([f.tick, sound.soundId, sound.radius]); return play.call(core.Sounds, sound); });
+  let croaked;
+  const speak = toad.forceChat.bind(toad);
+  toad.forceChat = (text) => { croaked = f.tick; return speak(text); };
+  bird.moveTo(new core.Location(2636, 2965, 0));
+  h.ticks(f, 12);
+  assert.ok(croaked);
+  assert.deepEqual(played.filter(([, id]) => id === 1458), [[croaked, 1458, 5]]);
+});
+
+test("a bait still down when Rantz misses doesn't hold the quest back", async (t) => {
+  const at = demonstration(await lure(t), 20);
+  assert.equal(at.gone, undefined);
+  assert.deepEqual([at[35], at.shoots, at.misses, at[40]], [11, 17, 22, 22]);
+});

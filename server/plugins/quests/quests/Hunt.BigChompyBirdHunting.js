@@ -21,6 +21,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
   const EAT_CROAK_TICK = 4;
   const EAT_DONE_TICK = 5;
   const SQUAWK_SOUND = 1453;
+  const CROAK_SOUND = 1458;
   const BURST_SOUND = 1457;
   const BURST_SOUND_RANGE = 5;
   const EFFECT_DELAY = 30;
@@ -223,12 +224,13 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     if (bird.eating === EAT_ATTACK_TICK) bird.npc.performAnimation(new Animation(eating.id));
     else if (bird.eating === EAT_CROAK_TICK) {
       bait.npc.forceChat("!!Croak!!");
+      Sounds.playAreaSound({ soundId: CROAK_SOUND, x: bait.at.getX(), y: bait.at.getY(), level: bait.at.getZ(),
+        radius: BURST_SOUND_RANGE, source: bait.npc });
       bird.npc.forceChat("Gobble!");
     } else if (bird.eating >= EAT_DONE_TICK) {
       bait.eaten = true;
       removeBait(bait);
       bird.eating = -1;
-      callbacks.onBaitEaten?.({ player: bird.player, npc: bird.npc });
     }
   }
 

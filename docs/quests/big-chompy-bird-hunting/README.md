@@ -59,11 +59,30 @@ rsprox.com recordings of normal worlds that play the quest from its start to its
 | `02541b7d88214cfc913245b3e8d13750` | 243, 2026-12-19 | 397-1629 |
 | `f918e1293cbf419f9d0074755fabbae4` | 243, 2026-12-13 | 392-1139 |
 | `b165e47ccfc4476ba94c1e1085ac7747` | 242, 2026-11-18 | 610-2154 |
+| `60044141b7174d7f9a7f733c17f1a593` | 242, 2026-11-18 | 816-2428 |
 
 ### The reward scroll
 
 The bow is drawn at zoom 400 and placed at (78, 128), and the jingle is 154 ("quest complete 3"): on the completion tick of
 every recording above.
+
+### The demonstration
+
+Rantz's show runs to its end whatever happens to the bait: 293 = 35 eleven ticks after the landing, his line at +17, the shot
+at +19, the miss at +22 and 293 = 40 with it, whether the bait has been eaten, has burst or is still down. This server first
+waited for the bait to go, from a reading of the capture's ticks 1014-1018.
+
+| Recording | Landing | Bait gone | 35 | Line | Shot | Miss and 40 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `02541b7d88214cfc913245b3e8d13750` | 1213 (the bird's spawn cycle; out of view until 1220) | 1230, eaten | 1224 | 1230 | 1232 | 1235 |
+| `f918e1293cbf419f9d0074755fabbae4` | 762 | 782, eaten | 773 | 779 | 781 | 784 |
+| `b165e47ccfc4476ba94c1e1085ac7747` | 1263 | 1264, burst | 1274 | 1280 | 1282 | 1285 |
+| `60044141b7174d7f9a7f733c17f1a593` | 1794 | 1819, eaten | 1805 | 1811 | 1813 | 1816 |
+
+His arrow (projectile 242) starts at client cycle 41 and lands at 46 plus 5 a tile between him and the bird: 121 at 15 tiles
+(02541b7d, f918e129), 116 at 14 (60044141), 106 at 12 (b165e47c).
+
+The toad's "!!Croak!!" comes with toad_croak (1458, range 5) on its tile (02541b7d 1229, f918e129 781, 2a829bf8 10326).
 
 ### Recorded differences (Wiki kept)
 
@@ -84,7 +103,6 @@ every recording above.
   into the bank if it ends at logout.
 - The chest locks again 100 ticks after it is opened (Wiki: "it may lock again"); Unlock before stage 15 says
   "Nothing interesting happens."; using bellows on the bubbles keeps its old two lines.
-- The demonstration moves on to 40 eight ticks after Rantz's miss if the bird never reaches the bait.
 - The hunting hint arrow is cleared if the bird flies off unkilled.
 - A bird lands only on a tile a walk out from the bait reaches inside the 3-10 tile landing square, never on
   water (#6281). The sea east of Rantz is water overlay with no collision, so a blocked-tile check alone put

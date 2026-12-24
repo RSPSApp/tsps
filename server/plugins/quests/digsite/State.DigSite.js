@@ -7,7 +7,7 @@
  * the bricks, 8 the bricks are blown, 9 complete.
  */
 const { aboard, onTheWay } = require("../../world/Landing");
-const { afterArrival } = require("../../objects/ArriveDelay");
+const { ignoreInputNow } = require("../../objects/ArriveDelay");
 
 const STAGE = Object.freeze({
   NOT_STARTED: 0,
@@ -50,6 +50,10 @@ const LEARNT_ATTRIBUTES = Object.freeze({
   purple: "dig-site:learnt-purple",
   orange: "dig-site:learnt-orange",
 });
+
+/** Set from the click that paid for a climb down or a dig until it is through (payOnce). */
+const CLIMB_PAID_ATTRIBUTE = "dig-site:climb-paid";
+const DIG_PAID_ATTRIBUTE = "dig-site:dig-paid";
 
 const STATE_VERSION = 2;
 /** The old layout's stages 2-4 passed the three exams; 7 and 8 held Terry's handouts, before any digging. */
@@ -134,6 +138,8 @@ function takeOne(player, itemId) {
   return true;
 }
 
+const hasRoom = (player) => player.getInventory().getFreeSlots() > 0;
+
 function dialogue(player, ...entries) {
   const builder = new shared.core.DialogueChainBuilder();
   entries.forEach((entry, index) => builder.add(entry(index)));
@@ -144,52 +150,86 @@ const playerSays = (text, expression) => (index) => new shared.core.PlayerDialog
 const npcSays = (npcId, text) => (index) => new shared.core.NpcDialogue(index, npcId, text);
 const itemBox = (itemId, text) => (index) => new shared.core.ItemStatementDialogue(index, itemId, text);
 
-/** Runs `action` after `ticks`, unless the player has left. */
-function later(player, ticks, action) {
+/** A check for later: whether the player is alive, not moved by a teleport since and not setting off on one. */
+function unmoved(player) {
+  const notMoved = onTheWay(player);
+  return () => notMoved() && !player.isTeleportingReturn();
+}
+
+/** The same for one who must also still stand where they are now. */
+function stays(player) {
+  const here = aboard(player), notMoved = unmoved(player);
+  return () => here() && notMoved();
+}
+
+/** Whether a talk, menu or box is open: a chain of the dialogue manager's, or a chatbox without one (a lone message box, a menu). */
+const inChat = (player) => player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0;
+
+/** A check for later: whether another chat has opened since. One open now (the level a step's own experience gave) isn't counted. */
+function otherChat(player) {
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  const opens = sender.getInterruptibleInterfaceOpens(), shown = manager.getCurrent();
+  return () => inChat(player) && (sender.getInterruptibleInterfaceOpens() !== opens || manager.getCurrent() !== shown);
+}
+
+/** Players at a timed step of the quest, each with it. */
+const steps = new WeakMap();
+const isWorking = (player) => steps.has(player);
+/** Whether the player is held at their step. */
+const isHeld = (player) => steps.get(player)?.hold === true && steps.get(player).still();
+/** No step starts during another, nor behind a chat that opened while the player walked up: that chat is not the step's. */
+const mayStart = (player) => !isWorking(player) && !inChat(player);
+
+/** Ends the player's step and lets go of them at once: `cut` when it is not through, which also stops its animation. */
+function endStep(player, cut = true) {
+  const step = steps.get(player);
+  if (!step) return;
+  steps.delete(player);
+  if (step.hold) player.endDelay();
+  step.onEnd?.();
+  if (cut && step.unmoved()) player.performAnimation(new shared.core.Animation(-1));
+}
+
+/** The player logs out or dies: at once, since the step's task would come a tick later or never. */
+const leaveStep = ({ player }) => endStep(player);
+
+/**
+ * A timed step: `action` after `ticks` for a player who stays and opens no other chat; one who doesn't is let go within the
+ * tick, with nothing done. `onTick` each tick until then, `onEnd` before the action or as the step is cut short. `hold`: a
+ * step that pays its experience on the click keeps the player at it, as live does (busy, varp 3077 bit 16, and no run
+ * energy: rsprox.com f363cd11 ticks 3564-3566 and 2660-2665); QuestScenes' holdSceneClicks and teleport:can-start ask isHeld (Shafts).
+ */
+function work(player, ticks, action, { onTick, onEnd, hold = false } = {}) {
   const { Task, TaskManager } = shared.core;
+  const stayed = stays(player), chatted = otherChat(player);
+  const step = { hold, onEnd, unmoved: unmoved(player), still: () => stayed() && !chatted() };
+  steps.set(player, step);
+  if (hold) player.delayFor(ticks);
+  let passed = 0;
   TaskManager.submit(new (class extends Task {
-    constructor() { super(ticks, player, false); }
+    constructor() { super(1, player, false); }
     execute() {
+      if (steps.get(player) !== step) return this.stop();
+      const still = player.isRegistered() && step.still();
+      if (still && ++passed < ticks) return void onTick?.(passed);
       this.stop();
-      if (player.isRegistered()) action();
+      endStep(player, !still);
+      if (still) action();
     }
   })());
 }
 
-/** `later`, skipped when the player has left the tile meanwhile (walked off or teleported). */
-function laterIfStill(player, ticks, action) {
-  const start = player.getLocation().clone();
-  later(player, ticks, () => {
-    if (player.getLocation().equals(start)) action();
-  });
+/** A step's experience, paid on the click: not again for the next try when a death or a logout cut this one short. */
+function payOnce(player, attribute, skill, experience) {
+  if (player.getAttribute(attribute) === true) return;
+  player.setAttribute(attribute, true);
+  player.getSkillManager().addExperiences(skill, experience);
 }
 
-/** Players at a timed step of the quest: a second click starts no second one. */
-const working = new WeakSet();
-const isWorking = (player) => working.has(player);
-
-/** A check for later: whether the player still stands where they are now, alive and not moved away and back. */
-function stays(player) {
-  const here = aboard(player), notMoved = onTheWay(player);
-  return () => here() && notMoved();
-}
-
-/** A timed step: `action` after `ticks` for a player who stays, `onEnd` before it either way. */
-function work(player, ticks, action, onEnd) {
-  const still = stays(player);
-  working.add(player);
-  later(player, ticks, () => {
-    working.delete(player);
-    onEnd?.();
-    if (still()) action();
-  });
-}
-
-/** `action` at once for a player who stood at the loc, a tick later for one who walked up (objects/ArriveDelay.js). */
+/** `action` at once for a player who stood at the loc, a tick later for one who walked up, whose clicks are ignored then (objects/ArriveDelay.js). */
 function onArrival(player, action) {
-  working.add(player);
-  later(player, 1, () => working.delete(player));
-  afterArrival(shared.core, player, action);
+  if (!player.getMovementQueue().didMovePreviousCycle()) return void action();
+  work(player, 1, action, { onEnd: () => ignoreInputNow(shared.core, player) });
 }
 
 function init(api, quest) {
@@ -203,7 +243,7 @@ module.exports = {
   STAMPED_ATTRIBUTE, DELIVERED_ATTRIBUTE, VERSION_ATTRIBUTE, PANNING_PERMISSION_ATTRIBUTE,
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
   BRICKS_SEARCHED_ATTRIBUTE, TABLET_TAKEN_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
-  STATE_VERSION,
-  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne,
-  dialogue, playerSays, npcSays, itemBox, later, laterIfStill, isWorking, stays, work, onArrival,
+  CLIMB_PAID_ATTRIBUTE, DIG_PAID_ATTRIBUTE, STATE_VERSION,
+  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom,
+  dialogue, playerSays, npcSays, itemBox, isWorking, isHeld, inChat, mayStart, leaveStep, unmoved, stays, work, payOnce, onArrival,
 };

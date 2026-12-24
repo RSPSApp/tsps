@@ -120,11 +120,12 @@ function itemOnBarrel(player, itemId, slot) {
 }
 
 /**
- * The key in the chest, as recordings 243/920849 (ticks 3741-3743), 923068, 923198 and 923372 show:
- * the message and the locked sound, the opening animation and chest sound a tick later, then the
- * key is used up as the chest opens. Doug hands over another key to anyone without one.
+ * The key in the chest: the message and the locked sound, the opening animation and chest sound with them for a player
+ * who stood there (rsprox.com 996209c9 ticks 5656-5657) and a tick later for one who walked up (f363cd11 ticks
+ * 3740-3743), then the key is used up as the chest opens. Doug hands over another key to anyone without one.
  */
 function useKeyOnChest({ player, object }) {
+  if (!S.mayStart(player)) return;
   const I = items();
   if (!S.held(player, I.CHEST_KEY_2)) {
     player.sendMessage("The chest is locked.");
@@ -135,11 +136,11 @@ function useKeyOnChest({ player, object }) {
   const stillShut = () => S.shared.core.MapObjects.get(CHEST_SHUT_ID, at) != null;
   player.sendMessage("You use the key in the chest.");
   player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
-  S.later(player, 1, () => {
+  S.onArrival(player, () => {
     if (!stillShut() || !S.held(player, I.CHEST_KEY_2)) return;
     player.performAnimation(new S.shared.core.Animation(CHEST_OPEN_ANIMATION));
     player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 0);
-    S.later(player, 1, () => {
+    S.work(player, 1, () => {
       if (stillShut() && S.takeOne(player, I.CHEST_KEY_2)) unlockChest(at);
     });
   });

@@ -543,18 +543,14 @@ test("the Dig Site chest key item packet opens the chemical chest and permits Se
   t.mock.method(f.player.getPacketSender(), "sendSound", (id) => { sounds.push(id); return f.player.getPacketSender(); });
   t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
   await f.use(I.CHEST_KEY_2);
-  // 243/920849 ticks 3741-3743 (and 923068, 923198, 923372): message and locked sound, then the
-  // opening animation and chest sound, then the open chest with the key gone.
+  // Standing by it (rsprox.com 996209c9 ticks 5656-5657): message, both sounds and the opening animation, then the
+  // open chest with the key gone. dig-site-recorded-scenes has the walk up to it.
   for (let i = 0; i < 12 && !f.messages.includes("You use the key in the chest."); i++) f.cycle();
   assert.ok(f.messages.includes("You use the key in the chest."));
-  assert.deepEqual(sounds, [2402]);
-  assert.deepEqual(anims, []);
-  assert.ok(f.chest(2361), "still shut on the message tick");
-  assert.equal(count(f, I.CHEST_KEY_2), 1);
-  f.cycle();
   assert.deepEqual(sounds, [2402, 52]);
   assert.deepEqual(anims, [536]);
-  assert.ok(f.chest(2361), "still shut on the animation tick");
+  assert.ok(f.chest(2361), "still shut on the message tick");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
   f.cycle();
   assert.ok(f.chest(2360), "key-on-chest opens the real map object");
   assert.equal(f.chest(2361), null, "the closed chest is replaced");

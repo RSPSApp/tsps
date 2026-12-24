@@ -351,6 +351,28 @@ test("the barrel opens after \"Great! It's opened.\" and shuts with its message 
   assert.deepEqual([said(f), bit(f, BARREL)], [["You put the lid back on the barrel just in case it's dangerous."], 0]);
 });
 
+test("grinding charcoal under the vial's box closes it, and the barrel stays open (f363cd11 t3788-3793, still open at t4311)", async (t) => {
+  const f = actor(t, { stage: 6, at: TENT, items: [VIAL, 233, 973], attributes: { [BARREL_OPEN]: true } });
+  await useOnLoc(f, 0, 2359, BARREL_TILE);
+  assert.equal(h.shown(f).text, "You fill the vial with the liquid.");
+  await h.dispatch(f, { type: "inventory_use_on", slot: 1, itemId: 233, widgetId: 149 << 16, target: { kind: "inventory", slot: 2, itemId: 973, widgetId: 149 << 16 } });
+  h.ticks(f, 3);
+  assert.deepEqual([h.shown(f), inSlot(f, 0), count(f, GROUND_CHARCOAL), f.player.getAttribute(BARREL_OPEN)], [null, LIQUID, 1, true]);
+  assert.ok(!said(f).some((text) => /lid/.test(text)));
+});
+
+test("the chest's key turns as the player arrives, the lid lifts a tick later (f363cd11 t3739-3743)", async (t) => {
+  const f = actor(t, { stage: 6, at: [3371, 3378, 0], items: [709] }), seen = watch(f);
+  await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16, objectId: 2361, itemId: 709, slot: 0, x: 3374, y: 3378 }]);
+  for (let i = 0; i < 8 && !f.messages.length; i++) h.tick(f);
+  const turned = f.tick, lid = () => h.core.MapObjects.get(2360, new h.core.Location(3374, 3378, 0)) != null;
+  assert.deepEqual([said(f), seen.sounds, f.animations], [["You use the key in the chest."], [{ tick: turned, id: 2402 }], []]);
+  h.tick(f);
+  assert.deepEqual([f.animations, seen.sounds.slice(1), count(f, 709), lid()], [[{ tick: turned + 1, id: 536 }], [{ tick: turned + 1, id: 52 }], 1, false]);
+  h.tick(f);
+  assert.deepEqual([count(f, 709), lid()], [0, true]);
+});
+
 test("a player who walks off after filling the vial leaves the barrel open (f363cd11 t3788)", async (t) => {
   const f = actor(t, { stage: 6, at: TENT, items: [VIAL], attributes: { [BARREL_OPEN]: true } });
   await useOnLoc(f, 0, 2359, BARREL_TILE);

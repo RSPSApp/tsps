@@ -127,7 +127,8 @@ test('F2P-only registration preserves house storage through real saved-player hy
 test('canonical held reward retains entitlement mask for native inventory-transmit loss updates',()=>{
  const {encodeRunClientScript}=require('../dist/net/protocol/ClientProtocol');
  const {p,packets}=fixture();unlock(p);p.getInventory().addItem(new core.Item(bobble,1));open(p);
- const expected=encodeRunClientScript(450,["Diango's Holiday Item Retrieval",1<<20,0,0,0,0,0,0,0]);
+ // Slots 85 and 97 (Runefest shield, Oculus orb) are every account's: set in the lists of recordings 229/259 and 232/3200.
+ const expected=encodeRunClientScript(450,["Diango's Holiday Item Retrieval",1<<20,0,1<<21,1<<1,0,0,0,0]);
  assert.ok(packets.some(packet=>packet.equals(expected)),'script450 receives the unlocked bit even while its own inventory check hides the item');
  take(p);assert.equal(p.getInventory().getAmount(bobble),1);
 });

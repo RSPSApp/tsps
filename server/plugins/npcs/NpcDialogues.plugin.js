@@ -1123,7 +1123,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const { step, rest, record } = menu;
     context.currentMenu = menu;
     const notice = {
-      player, npcId, definition, prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
+      player, npc: event.npc, npcId, definition, playing: context.playing,
+      prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
       leaveOut, history: context.menuHistory, via, chosen: context.lastChoice ?? null,
     };
     api.emitCustomEvent("npc-dialogue:menu", notice);
@@ -1550,7 +1551,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             if (!message.handled) player.sendMessage(formatPlayerText(String(message.text ?? ""), player));
             return;
           }
-          if (message.end) return close();
+          // A main interface the handler opened (a bank PIN keypad) has already ended the talk: leave it open.
+          if (message.end) return previous && !replacement && player.getInterfaceId() > 0 ? undefined : close();
           // A handler can replace a message-only step with transcript speech (the
           // Wiki's refusal lines), then continue the step's own tail.
           if (Array.isArray(message.steps) && message.steps.length) {

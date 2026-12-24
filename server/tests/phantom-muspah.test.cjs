@@ -10,7 +10,7 @@ const { Bank } = require("../dist/game/model/container/impl/Bank");
 const { Item } = require("../dist/game/model/Item");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 
-const ITEMS = { FROZEN_CACHE: 27622, ANCIENT_ICON: 27627, VENATOR_SHARD: 27614, ANCIENT_ESSENCE: 27616, CHARGED_ICE: 27643 };
+const ITEMS = { FROZEN_CACHE: 27622, ANCIENT_ICON: 27627, VENATOR_SHARD: 27614, ANCIENT_ESSENCE: 27616, CHARGED_ICE: 27643, NATURE_TALISMAN: 1462, CHAOS_TALISMAN: 1452 };
 const hooks = { custom: {} };
 const fakeApi = {
   core: { Bank, ItemIdentifiers: new Proxy(ITEMS, { get: (items, name) => items[name] ?? 1000 + String(name).length }) },
@@ -120,6 +120,8 @@ test("a Venator shard comes without the main table's loot", () => {
     drops: [
       { itemId: ITEMS.VENATOR_SHARD, amount: 1 },
       { itemId: 1201, amount: 3, noted: true }, // Rune kiteshield, main table
+      { itemId: 5321, amount: 49 }, // Watermelon seed, tree and herb seed table
+      { itemId: 1462, amount: 1 }, // Nature talisman, gem table of the rare drop table
       { itemId: ITEMS.ANCIENT_ESSENCE, amount: 560 }, // separate roll
       { itemId: 2722, amount: 1 }, // hard clue, tertiary
     ],

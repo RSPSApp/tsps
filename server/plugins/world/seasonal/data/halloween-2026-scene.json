@@ -1,0 +1,66 @@
+{
+  "_source": "server/docs/halloween-2026-source.md says where each value comes from, and which ones have no source.",
+  "actors": [
+    { "role": "child", "index": 0, "symbol": "hw26_trickortreater_child_1_multi", "x": 2956, "y": 3209 },
+    { "role": "child", "index": 1, "symbol": "hw26_trickortreater_child_2_multi", "x": 2959, "y": 3215 },
+    { "role": "child", "index": 2, "symbol": "hw26_trickortreater_child_3_multi", "x": 2961, "y": 3218 },
+    { "role": "child", "index": 3, "symbol": "hw26_trickortreater_child_4_multi", "x": 2961, "y": 3207 },
+    { "role": "child", "index": 4, "symbol": "hw26_trickortreater_child_5_multi", "x": 2952, "y": 3209 },
+    { "role": "adult", "index": 0, "symbol": "hw26_trickortreater_adult_1_multi", "x": 2954, "y": 3217 },
+    { "role": "adult", "index": 1, "symbol": "hw26_trickortreater_adult_2_multi", "x": 2962, "y": 3207 },
+    { "role": "adult", "index": 2, "symbol": "hw26_trickortreater_adult_3_multi", "x": 2960, "y": 3218 },
+    { "role": "adult", "index": 3, "symbol": "hw26_trickortreater_adult_4_multi", "x": 2955, "y": 3209 },
+    { "role": "adult", "index": 4, "symbol": "hw26_trickortreater_adult_5_multi", "x": 2948, "y": 3214 }
+  ],
+  "wander": 3,
+  "dog": { "symbol": "hw24_straydog", "x": 2953, "y": 3207 },
+  "examines": {
+    "npc": {
+      "hw26_trickortreater_child": "They're on the hunt for candy.",
+      "hw26_trickortreater_adult": "They're a bit old for all this, really."
+    }
+  },
+  "costumeItems": 3,
+  "sounds": { "smash": 4393, "crate": 2582, "sugar": 12845, "dip": 3299, "eat": 2393 },
+  "seqs": { "smash": "human_unarmedkick", "spook": "emote_trick", "crate": "human_pickuptable", "melt": "human_firecooking" },
+  "smash": { "spotanim": "barbassault_egg_01_stomp_spotanim", "delay": 22, "ticks": 1 },
+  "riddle": { "prompt": "What is your answer?", "answer": 92 },
+  "shoutsBeyondTheTranscript": ["Don't let it get me!"],
+  "flee": { "seq": "human_running_60", "tiles": 5, "moveCycles": 60, "fadeCycles": [60, 120], "ticks": 4 },
+  "sick": {
+    "eatSeq": "human_eat", "eatTicks": 3, "seq": "myq6_veliaf_throw_up_full_quick", "spotanim": "vfx_veliaf_sick_01",
+    "spotanimDelay": 32, "fadeCycles": [180, 240], "ticks": 11, "lineTicks": 1
+  },
+  "cutscene": {
+    "sourceChunk": [364, 396],
+    "size": 13,
+    "bounds": [2944, 2991, 3200, 3223, 0],
+    "player": [2984, 3213, 0],
+    "npcViewDistance": 24,
+    "angel": { "symbol": "hw18_girl", "at": [2965, 3211, 0], "window": [2963, 3211, 0] },
+    "henja": { "symbol": "hw18_boy", "at": [2964, 3210, 0] },
+    "puddle": { "symbol": "toa_zebak_vomit02", "x": 2960, "y": 3211 },
+    "think": "emote_think",
+    "ticks": { "open": 2, "room": 3, "glide": 4, "gone": 7, "lanterns": 12, "puddle": 16, "yeah": 20, "fadeOut": 24, "end": 26 },
+    "views": {
+      "room": { "from": [2970, 3211, 300], "lookAt": [2955, 3211, 100], "glide": [2967, 3211, 300], "rates": { "rate": 2, "rate2": 2 } },
+      "lanterns": { "from": [2956, 3210, 300], "lookAt": [2955, 3206, 1] },
+      "puddle": { "from": [2958, 3209, 200], "lookAt": [2960, 3211, 1] },
+      "yeah": { "from": [2963, 3210, 300], "lookAt": [2968, 3210, 300], "glide": [2965, 3210, 300], "rates": { "rate": 1, "rate2": 1 } }
+    }
+  },
+  "rewards": {
+    "title": "All trick, no treats",
+    "scroll": ["Vampyre costume top", "Vampyre costume legs", "Vampyre monocle", "Vampyre costume cape"],
+    "farewell": "The Old School team wishes you a Happy Halloween!",
+    "titleColour": "245924",
+    "model": { "symbol": "hw26_candy_onion", "zoom": 400 },
+    "typeModel": { "symbol": "hw19_pumpkin_lantern", "zoom": 600 },
+    "jingle": 152,
+    "unlocked": "All current and previous Halloween event rewards have been unlocked at Diango in Draynor village.",
+    "items": ["hw26_reward_top", "hw26_reward_legs", "hw26_reward_head", "hw26_reward_cape"],
+    "tradeables": ["cert_pumpkin", "cert_halloweenmask_red", "cert_halloweenmask_green", "cert_halloweenmask_blue"],
+    "tradeableAmount": 2,
+    "tradeablePlaySeconds": 86400
+  }
+}

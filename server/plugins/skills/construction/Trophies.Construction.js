@@ -46,10 +46,19 @@ const TROPHIES = [...CacheDefinitions.getEnumValues(5215)].sort(([a], [b]) => a 
 const MENU = Ids.iface("poh_trophy_menu");
 const SIDE = Ids.iface("poh_trophy_side");
 const TIER_COMPONENTS = new Set([4, 5, 6]);
-const SIDE_ITEMS = 0;
+const SIDE_ITEMS_CHILD = 0;
+const SIDE_ITEMS = Ids.component("poh_trophy_side:items");
 const MAIN_MODAL_UID = Ids.component("toplevel_osrs_stretch:mainmodal");
 const SIDE_MODAL_UID = Ids.component("toplevel_osrs_stretch:sidemodal");
 const SIDE_MODAL_TYPE = 3;
+// CS2 7854 names Mount (op 1) and Examine (op 10) on each inventory copy, and 7850 names Display
+// (op 1) and Examine (op 10) on each menu row. Those scripts do not set transmit flags, so the
+// client shows the ops and still withholds the click until the server enables them (as costume
+// storage does for Store on poh_costumes_side:items). Inventory 93 has 28 slots; a trophy tier
+// draws a header plus its rows (enum 5213 has 9 heads, 5214 10 fish).
+const OP1 = 1 << 1, OP10 = 1 << 10;
+const INVENTORY_SLOTS = 28;
+const MENU_SLOTS = 16;
 const VARP_TIER = Ids.varp("if1");
 const VARP_SHOWN = Ids.varp("if2");
 const VARP_TYPE = Ids.varp("if3");
@@ -135,6 +144,9 @@ function openMenu(player, found) {
   sender.sendConfig(VARP_MOUNTED, bits);
   sender.sendInterface(MENU);
   sender.sendSubInterface(SIDE_MODAL_UID, SIDE, SIDE_MODAL_TYPE);
+  sender.sendInterfaceFlagsRange(SIDE_ITEMS, 0, INVENTORY_SLOTS - 1, OP1 | OP10);
+  for (const child of TIER_COMPONENTS) sender.sendInterfaceFlagsRange((MENU << 16) | child, 0, MENU_SLOTS - 1, OP1 | OP10);
+  player.getInventory().refreshItems();
 }
 
 function closeMenu(player) {
@@ -146,14 +158,22 @@ function closeMenu(player) {
 /** The menu's tiers (Display/Examine) and the side panel's stuffed items (mount). */
 function interfaceClick(event) {
   const menu = event.groupId === MENU && TIER_COMPONENTS.has(event.childId);
-  const side = event.groupId === SIDE && event.childId === SIDE_ITEMS;
+  const side = event.groupId === SIDE && event.childId === SIDE_ITEMS_CHILD;
   if (!menu && !side) return;
   event.handled = true;
   const player = event.player;
   const found = openFor.get(player);
   if (!found || House.houseFor(player) !== found.house) return closeMenu(player);
   if (side) {
-    const trophy = byItem.get(event.itemId);
+    // The click names the inventory slot the side panel copied (CS2 7851 from inv 93).
+    const inventory = player.getInventory(), slot = event.slot ?? -1, held = inventory.getItems()[slot];
+    const itemId = held?.getId?.() ?? -1;
+    if (itemId <= 0 || (event.itemId > 0 && event.itemId !== itemId)) return player.sendMessage("You can't mount that here.");
+    if ((event.opId ?? event.action ?? 1) === 10) {
+      const definition = CacheDefinitions.getItem(itemId);
+      return player.sendMessage(definition?.examine || definition?.name || "");
+    }
+    const trophy = byItem.get(itemId);
     if (trophy) mount(player, found, trophy);
     else player.sendMessage("You can't mount that here.");
     return;

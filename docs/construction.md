@@ -507,12 +507,25 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
   the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
-  displays (upgrades keep the trophy). Trophies opens `poh_trophy_menu` (912) and
-  `poh_trophy_side` (911) with varps 261 (wood), 262 (shown), 263 (2 heads, 4 fish) and 264
-  (mounted bits). A stuffed item clicked in the side panel is mounted for good with its
-  experience (Wiki; the basilisk's Slayer 341 is captured), boss heads asking first about their
-  combat experience; Display shows a mounted one if the wood allows. Old-system trophies become
-  the display of their first wood showing that trophy.
+  displays (upgrades keep the trophy). Combat room and achievement gallery have no head stand;
+  stuffed heads go on the skill hall Head trophy space displays (loc 56110 teak, Trophies op).
+  Jagex, [Game Jam: POH Improvements](https://oldschool.runescape.wiki/w/Update:Game_Jam:_POH_Improvements)
+  (26 Feb 2025): in building mode, Trophies opens Mounted Trophies, then a stuffed head in the
+  inventory is mounted. Wiki [Head trophy space](https://oldschool.runescape.wiki/w/Head_trophy_space)
+  and [Teak display (head trophy)](https://oldschool.runescape.wiki/w/Teak_display_(head_trophy)).
+  Trophies opens `poh_trophy_menu` (912) and `poh_trophy_side` (911) with varps 261 (wood), 262
+  (shown), 263 (2 heads, 4 fish) and 264 (mounted bits). CS2 7851 copies inventory 93 onto
+  `poh_trophy_side:items`; 7854 names Mount and Examine on each copy; 7850 names Display and
+  Examine on the menu rows. Those scripts do not set transmit flags, so opening the menu also
+  enables op 1 and op 10 on the side-panel slots and the three tier lists. Mount reads the
+  clicked inventory slot. A stuffed item is mounted for good with its experience (Wiki; the
+  basilisk's Slayer 341 is captured), boss heads asking first about their combat experience;
+  Display shows a mounted one if the wood allows. Old-system trophies become the display of
+  their first wood showing that trophy. No public rsprox capture of this menu was found
+  (rsprox.com searches for the interfaces, loc 56110 and the Mounted Trophies title returned
+  none). Using a stuffed head on the display is the pre-2025 interaction and is not handled.
+  Whether live refuses Trophies outside building mode is unrecorded; the loc still offers
+  Trophies, and the menu still opens.
 - **Clocks:** "It's Rune o'clock." (captures).
 - **Adventure logs:** the owner's log menu; Collection log opens the collection log.
 

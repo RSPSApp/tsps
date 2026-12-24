@@ -206,7 +206,11 @@ module.exports = function attachGhetto(context) {
     CITIZEN: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen",
     CITIZEN_QUIET: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen-after-quietly-asking-about-the-myreque",
     CITIZEN_INSIST: "contact-with-the-sanguinesti-region-talking-to-a-meiyerditch-citizen-after-insisting-to-meet-the-myreque",
-    CITIZEN_AFTER: "standard-dialogue-after-darkness-of-hallowvale-meiyerditch", // "Meiyerditch citizen" page
+    // The "Meiyerditch citizen" page's
+    CITIZEN_AFTER: "standard-dialogue-after-darkness-of-hallowvale-meiyerditch",
+    CITIZEN_FREED: "standard-dialogue-after-the-blood-moon-rises-meiyerditch",
+    CITIZEN_TO_NOBLE: "if-the-player-is-wearing-vyre-noble-clothing",
+    CITIZEN_TO_STRANGER: "if-the-player-improperly-accesses-meiyerditch",
     CHILD: "contact-with-the-sanguinesti-region-talking-to-a-child",
     VYREWATCH: "contact-with-the-sanguinesti-region-talking-to-a-vyrewatch",
     RAL: "contact-with-the-sanguinesti-region-talking-to-old-man-ral",
@@ -1057,12 +1061,19 @@ module.exports = function attachGhetto(context) {
     return citizenConversation().menus.find(([from]) => s >= from)[1];
   }
 
+  /** Who a citizen takes the player for when they aren't asking for the Myreque: their page's own talks. */
+  function citizenVariant(player) {
+    if (common.wearsNobleClothing(player)) return V.CITIZEN_TO_NOBLE;
+    if (common.questComplete(player, "the_blood_moon_rises")) return V.CITIZEN_FREED;
+    return stage(player) < STAGE.ARRIVED ? V.CITIZEN_TO_STRANGER : V.CITIZEN_AFTER;
+  }
+
   function talkCitizen(event) {
     const { player } = event;
-    if (!during(player, STAGE.ARRIVED) || !inGhetto(event.npc?.getLocation?.() ?? player.getLocation())) return false;
+    if (!inGhetto(event.npc?.getLocation?.() ?? player.getLocation())) return false;
     const npcId = npcIdOf(event);
-    if (stage(player) >= STAGE.RAL_INTRODUCED) {
-      return common.play(player, npcId, V.CITIZEN_AFTER, null, PAGES.CITIZEN, event.npc);
+    if (!during(player, STAGE.ARRIVED, STAGE.RAL_INTRODUCED)) {
+      return common.play(player, npcId, citizenVariant(player), null, PAGES.CITIZEN, event.npc);
     }
     const { greeting, top } = citizenConversation();
     return common.play(player, npcId, V.CITIZEN, () => [greeting, top], PAGE, event.npc);

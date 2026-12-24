@@ -277,6 +277,23 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   return ids.includes(named) ? named : ids[0];
 }
 
+/** "Mord" on Maria Gunnars' page is the Mord Gunnars it names in full on another line. */
+function fullNameSpeakerId(speaker, pageLines) {
+  const ids = new Map();
+  for (const [line] of pageLines?.values() ?? []) {
+    if (line.speaker_ids?.length && line.speaker.startsWith(`${speaker} `)) ids.set(line.speaker, line.speaker_ids[0]);
+  }
+  return ids.size === 1 ? [...ids.values()][0] : undefined;
+}
+
+/** A speaker with no transcript page of their own (Pipistrelle Draynar talks on Caninelle's): the one the player sees there. */
+function seenSpeakerId(api, player, speaker) {
+  const seen = player.getLocalNpcs?.().find((npc) => npc.getCurrentDefinition(player)?.getName() === speaker);
+  if (!seen) return undefined;
+  const id = seen.getContentId(player);
+  return api.core.CacheDefinitions.getNpc(id)?.chatheadModelIds?.length ? id : undefined;
+}
+
 /**
  * The dialogue index entry for a talked-to actor: its own id, the spawned
  * definition's id, a retired predecessor, the spawned parent, or an indexed
@@ -758,6 +775,15 @@ function firstSpokenText(steps) {
     if (typeof step?.npc === "string") return step.npc;
   }
   return "";
+}
+
+/**
+ * The dump leaves "unavailable" where a transcript opens with an editor's note ("All 3 share the same dialogue") or a
+ * broken heading. The conversation starts at the first step after it; with nothing after it the marker stands.
+ */
+function withoutOpeningNotes(steps) {
+  const first = steps.findIndex((step) => step?.type !== "unavailable");
+  return first > 0 ? steps.slice(first) : steps;
 }
 
 function startDialogue(api, event, steps, branches = {}, context = {}) {
@@ -1442,7 +1468,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // paired NPC talking to them, a cutscene actor) gets that speaker's head.
         // An item's own transcript has no NPC; a named speaker still gets their head.
         const speakerId = request.speakerId ?? (!isPlayer && typedLine && step.speaker && step.speaker !== definition?.getName()
-          ? (listedSpeakerId(step, definition, context.speakerIdByName) ?? context.speakerIdByName?.get(step.speaker) ?? definition?.getId())
+          ? (listedSpeakerId(step, definition, context.speakerIdByName) ?? context.speakerIdByName?.get(step.speaker)
+            ?? fullNameSpeakerId(step.speaker, context.pageLines) ?? seenSpeakerId(api, player, step.speaker) ?? definition?.getId())
           : definition?.getId());
         if (typeof request.before === "function") {
           chain.add(new ActionDialogue(index++, { execute: () => {
@@ -1757,7 +1784,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     chain.add(new ActionDialogue(index, { execute: close }));
     startChain(chain);
   }
-  run(steps, undefined);
+  run(withoutOpeningNotes(steps), undefined);
   return cancel;
 }
 

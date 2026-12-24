@@ -74,6 +74,8 @@ module.exports = function attachHassle(context) {
   }
   const MINE_GUARDS = new Set([core.NpcIdentifiers.VAMPYRE_JUVINATE_8, core.NpcIdentifiers.VAMPYRE_JUVINATE_17]); // 3690, 3691
   const BANK_GUARD = 8251; // myq4_bank_guard
+  const { VYREWATCH_54, VYREWATCH_61 } = core.NpcIdentifiers; // 8300-8307
+  const inSlepe = (npcId) => npcId >= VYREWATCH_54 && npcId <= VYREWATCH_61;
   const MINERS = new Set([3819, 3820, 3821, 3822, 3823, 3824]); // myreque_pt3_miner1-6
   const MINE_CART = 18119; // area_sanguine_minecart_multiloc (2588: 17966 empty, 17967-17969 loading)
   const MINE_CART_FORMS = new Set([MINE_CART, 17966, 17967, 17968, 17969]);
@@ -152,6 +154,7 @@ module.exports = function attachHassle(context) {
     guardAfterBloodMoon: "after-the-blood-moon-rises",
     cart: "sanguinesti-diplomacy-being-sent-to-the-mines-inspecting-the-mine-cart",
     minerOverheads: "overhead-dialogue",
+    slepe: "standard-dialogue-in-slepe",
     bankTolerated: "standard-dialogue-when-wearing-vyre-noble-clothing-or-if-the-blood-moon-rises-has-been-completed",
   });
   /** The quest page's and the Vyrewatch page's step ids this unit answers. */
@@ -166,6 +169,7 @@ module.exports = function attachHassle(context) {
     MINES_TALK: "QOGfxG",
     BANK_MINES: "hwpur6", BANK_MINES_TOLERATED: "HojRNI",
     BUSY: "dfepMT", FIGHTING: "P9wefO",
+    SLEPE_PLAIN: "oy7-tN", SLEPE_DISGUISE: "yPckJd",
     // the guard
     GUARD_PLAIN: "bYyur2", GUARD_DISGUISE: "qo5y3t", CART_SHORT: "uwT4k-", CART_FULL: "epWpcK", RELEASED: "J8VNXc", LED_OUT: "ellX6c",
     // the cart (quest page)
@@ -270,17 +274,7 @@ module.exports = function attachHassle(context) {
   // Who the vyrewatch leave alone
   // ---------------------------------------------------------------------------
 
-  function questComplete(player, key) {
-    const request = { player, key, complete: null };
-    api.emitCustomEvent("quest:is-complete", request);
-    return request.complete === true;
-  }
-
-  const wornNames = (player) => (player.getEquipment?.()?.getItems?.() ?? [])
-    .filter((item) => item && item.getId() > 0).map((item) => String(CacheDefinitions.getItem(item.getId())?.name ?? ""));
-
-  /** Wiki Vyrewatch: a full set of vyre noble clothing (top, legs, shoes) makes every vyrewatch tolerant. Ours: any three pieces. */
-  const wearsNobleClothing = (player) => wornNames(player).filter((name) => name.startsWith("Vyre noble")).length >= 3;
+  const { questComplete, wornNames, wearsNobleClothing } = common;
   const outfitPieces = (player) => wornNames(player).filter((name) => /^Vyrewatch (top|legs|shoes)$/.test(name)).length;
 
   /** Wiki: tolerant after The Blood Moon Rises (its third Drakan fight; ours: its completion). */
@@ -777,9 +771,26 @@ module.exports = function attachHassle(context) {
     return true;
   }
 
+  /** The bank's vyrewatch, and the ones patrolling Slepe: their page's first talk is Meiyerditch's. */
+  function vyrewatchVariant({ player, npcId }) {
+    if (inSlepe(npcId)) return { page: VYREWATCH_PAGE, variant: VARIANT.slepe };
+    return npcId === BANK_GUARD && tolerated(player) ? VARIANT.bankTolerated : null;
+  }
+
+  /** Slepe's own words (rsprox 391, 12 clicks on 8300 and 8307). The Wiki gives them the lines of Meiyerditch's vyrewatch (rsprox 401, 403). */
+  const SLEPE_LINES = new Map([
+    ["Get out of my face, meat sack, I don't 'play' with my food.", "Get out of my face, food sack, I don't 'play' with my food."],
+    ["Get about your business, meat sack, before I perforate you real good!", "Go away!"],
+  ]);
+  function slepeLine(request) {
+    if (request.playing?.variant === VARIANT.slepe) request.text = SLEPE_LINES.get(request.text) ?? request.text;
+  }
+
   function answerCondition({ player, stepId }) {
     if (!player) return null;
     switch (stepId) {
+      case STEP.SLEPE_PLAIN: return !wearsNobleClothing(player);
+      case STEP.SLEPE_DISGUISE: return wearsNobleClothing(player);
       case STEP.GUARD_PLAIN: return !wearsNobleClothing(player);
       case STEP.GUARD_DISGUISE: return wearsNobleClothing(player);
       case STEP.CART_SHORT: return cartCount(player) < CART_CAPACITY;
@@ -959,8 +970,9 @@ module.exports = function attachHassle(context) {
   api.onNpcInteraction("Vampyre Juvinate", { "Talk-to": talkGuard });
   api.onItemOnObject("Daeyalt ore", "Mine cart", useCart);
   api.onObjectInteraction("Mine cart", { Inspect: useCart });
-  api.onNpcDialogueVariant(({ player, npcId }) => (npcId === BANK_GUARD && tolerated(player) ? VARIANT.bankTolerated : null));
+  api.onNpcDialogueVariant(vyrewatchVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:line", slepeLine);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onCustomEvent("darkness-of-hallowvale:send-to-mines", sendToMinesRequest);

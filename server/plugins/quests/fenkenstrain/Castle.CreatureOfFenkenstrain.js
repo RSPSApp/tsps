@@ -72,7 +72,8 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const stage = stageOf(player);
     if (stage === STAGE.NOT_STARTED) return "dr-fenkenstrain-talking-to-dr-fenkenstrain";
     if (stage === STAGE.PARTS) {
-      return heldAny(player, PART_ITEMS)
+      // Every part given but the talk cut short before he said so: it is that talk he still has to finish (ours).
+      return heldAny(player, PART_ITEMS) || allPartsGiven(player)
         ? "talking-to-dr-fenkenstrain-with-the-body-parts"
         : "dr-fenkenstrain-talking-to-dr-fenkenstrain-talking-to-dr-fenkenstrain-again";
     }

@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-24, branch fix/quests-weiss-shore: after the quest the cave entrance on the shore leads to the town fence, the fence is a one-tile squeeze and the cliff path is climbed both ways. Verified by server/tests/weiss-shore-cave.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js",
+    "server/tests/weiss-shore-cave.test.cjs"
+  ],
+  "item": "Quests/Making Friends with My Arm"
+}

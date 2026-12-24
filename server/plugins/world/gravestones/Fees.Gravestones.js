@@ -21,14 +21,8 @@ const Storage = require("./Storage.Gravestones");
  * tradeable new version of a used one (osrsreboxed-db `docs/untradeable-components.json`).
  */
 const COMPONENTS = require("../../../data/definitions/untradeable-components.json");
-const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
-
-/** Charged or restyled untradeable item id -> the tradeable item it is without that (`riskWorth`). */
-const TRADEABLE_FORMS = new Map(Object.entries(require("../../items/data/tradeable-forms.json").forms).map((names) => {
-  const ids = names.map((name) => ItemIdentifiers[name]);
-  if (!ids.every(Number.isInteger)) throw new Error(`tradeable-forms.json: unknown item in ${names.join(": ")}`);
-  return ids;
-}));
+/** What the guide risk value counts some untradeables as, by ItemIdentifiers name (`riskValues`). */
+const RISK_VALUES = require("../data/guide-risk-values.json");
 
 /** Ornamented item id -> its plain item and kit (`riskWorth`), for the ones COMPONENTS leaves out. */
 const KIT_PARTS = new Map(require("../../items/data/ornament-kits.json").kits
@@ -58,6 +52,26 @@ const REPAIR_COST_NOT_WORTH = new Set([8842, 24182, 21898, 24135]);
  * and the Eternal teleport crystal (237/04060, 238/01240, 238/01244), with their other ids.
  */
 const PARTS_NOT_WORTH = new Set([12791, 24416, 27086, 23946]);
+
+let riskIds = null;
+
+/**
+ * RISK_VALUES by item id, looked up on first use, when Common has the api: `recorded`, the value a recording shows, and
+ * `forms`, a charged or restyled untradeable -> the tradeable item it is without that.
+ */
+function riskValues() {
+  if (riskIds) return riskIds;
+  const { ItemIdentifiers } = Common.core();
+  const idOf = (name) => {
+    if (!Number.isInteger(ItemIdentifiers[name])) throw new Error(`guide-risk-values.json: unknown item ${name}`);
+    return ItemIdentifiers[name];
+  };
+  riskIds = {
+    recorded: new Map(Object.entries(RISK_VALUES.recorded).map(([name, worth]) => [idOf(name), worth])),
+    forms: new Map(Object.entries(RISK_VALUES.forms).map(([name, form]) => [idOf(name), idOf(form)])),
+  };
+  return riskIds;
+}
 
 function discount(fee, iron) {
   return iron ? Math.floor(fee / 2) : fee;
@@ -113,7 +127,8 @@ function partValue(id, seen, risk) {
  */
 function riskParts(id, definition) {
   if (definition.isStackable()) return [];
-  if (TRADEABLE_FORMS.has(id)) return [[TRADEABLE_FORMS.get(id), 1]];
+  const { forms } = riskValues();
+  if (forms.has(id)) return [[forms.get(id), 1]];
   if (COMPONENTS[id]) return COMPONENTS[id].components; // first: Echo Ahrim's pieces are Barrows ones with a kit
   const { Barrows } = Common.core();
   const base = Barrows.baseItemId(id);
@@ -121,13 +136,18 @@ function riskParts(id, definition) {
 }
 
 /**
- * What an untradeable adds to the Items Kept on Death screen's guide risk value: worked out as its fee value is, but from
- * `riskParts`. The fees leave a charged item at its cache value: a Scythe of vitur is 4,000,000 to a grave, and 954m to
- * the player who loses it.
+ * What an untradeable adds to the Items Kept on Death screen's guide risk value: what a recording shows or, without one,
+ * what its fee value works out to from `riskParts`, or the price a death ranks it by (its Grand Exchange price, else its
+ * alchemy value) if that is more: blood money. A tradeable item adds the price a death ranks it by. The fees leave a
+ * charged item at its cache value: a Scythe of vitur is 4,000,000 to a grave, and 954m to the player who loses it.
  */
 function riskWorth(id) {
+  const recorded = riskValues().recorded.get(id);
+  if (recorded != null) return recorded;
+  const { Item, PlayerDeathTask } = Common.core();
   const definition = Common.definition(id);
-  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, new Set(), true);
+  const ranked = Math.max(0, Number(PlayerDeathTask.keepValue(new Item(id, 1))) || 0);
+  return definition.isTradeable() ? ranked : Math.max(ranked, untradeableValue(id, definition, new Set(), true));
 }
 
 function isPaid(id) {

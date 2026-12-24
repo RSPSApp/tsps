@@ -4,6 +4,6 @@
   "implementedIn": [
     "server/plugins/interface/ItemsKeptOnDeath.plugin.js",
     "server/plugins/world/gravestones/Fees.Gravestones.js",
-    "server/plugins/items/data/tradeable-forms.json"
+    "server/plugins/world/data/guide-risk-values.json"
   ]
 }

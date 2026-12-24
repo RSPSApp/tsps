@@ -196,6 +196,8 @@ test('the guide risk value counts every item not kept: untradeables, and coins a
   };
   custom.set('ironman:mode', query => { query.mode = null; });
   require('../plugins/world/gravestones/Death.Gravestones').attach(api);
+  const Fees = require('../plugins/world/gravestones/Fees.Gravestones');
+  custom.set('gravestones:risk-worth', query => { query.worth = Fees.riskWorth(query.itemId); });
   require('../plugins/interface/ItemsKeptOnDeath.plugin').register(api);
   const coins = new Item(I.COINS, 119_000_000);
   const gloves = new Item(I.BARROWS_GLOVES, 1);

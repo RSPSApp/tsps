@@ -9,10 +9,14 @@ const World = require("./helpers/boss-world.cjs");
 const TOWN = [3222, 3230];
 const WILDERNESS = [3160, 3544]; // level 4
 const COSMETIC_PROTECTION_OFF = 10987;
+// The screen's toggles.
+const PROTECT_ITEM = 0;
+const PLAYER_KILL = 2;
 
 let core, I, Fees;
+let api;
 before(async () => {
-  ({ core } = await World.start([TOWN, WILDERNESS]));
+  ({ core, api } = await World.start([TOWN, WILDERNESS]));
   I = core.ItemIdentifiers;
   Fees = require("../plugins/world/gravestones/Fees.Gravestones");
 });
@@ -21,10 +25,16 @@ after(() => World.stop());
 const nameOf = (id) => `${core.CacheDefinitions.getItem(id).name}#${id}`;
 const definitionOf = (id) => core.ItemDefinition.forId(id);
 const price = (id) => core.PlayerDeathTask.keepValue(new core.Item(id, 1));
+/** What the real plugins answer other plugins: the event the screen asks. */
+const asked = (itemId) => {
+  const query = { itemId, worth: 0 };
+  api.emitCustomEvent("gravestones:risk-worth", query);
+  return query.worth;
+};
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-/** The guide risk value shown to a skulled player who carries `ids`, for a player's kill or a monster's. */
-async function risk(it, playerKill) {
+/** The guide risk value the screen shows, opened as a click does; `toggles` are the ones pressed then (0 is Protect Item). */
+async function risk(it, toggles = []) {
   let shown = null;
   const sender = it.getPacketSender();
   const { sendString } = sender;
@@ -34,8 +44,8 @@ async function risk(it, playerKill) {
   };
   await World.click(it, 387, 5, -1);
   World.tick();
-  if (playerKill) {
-    await World.send(it, { type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex: 2 });
+  for (const childIndex of toggles) {
+    await World.send(it, { type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex });
     World.tick();
   }
   sender.sendString = sendString;
@@ -55,7 +65,7 @@ async function lose(t, ids, { playerKill = true } = {}) {
   sender.getVarbit = (id) => (id === COSMETIC_PROTECTION_OFF && !playerKill ? 1 : getVarbit(id));
   ids.forEach((id, slot) => it.getInventory().setItem(slot, new core.Item(...[id, 1].flat().slice(0, 2))));
   core.CombatFactory.skull(it, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
-  const shown = await risk(it, playerKill);
+  const shown = await risk(it, playerKill ? [PLAYER_KILL] : []);
   const killer = playerKill ? World.player(t, tile) : null;
   const loot = [];
   const register = core.ItemOnGroundManager.registerLocation;
@@ -117,11 +127,27 @@ test("the risk value has the prices the recordings show for untradeables", async
   assert.equal((await lose(t, [I.INFERNAL_MAX_CAPE_2])).shown, 225_000);
   // Untradeable with a guide price of its own: that stays, over a cache value of 1.
   assert.equal((await lose(t, [I.BLOOD_MONEY], { playerKill: false })).shown, price(I.BLOOD_MONEY));
-  assert.ok(price(I.BLOOD_MONEY) > Fees.riskWorth(I.BLOOD_MONEY));
+  assert.ok(price(I.BLOOD_MONEY) > definitionOf(I.BLOOD_MONEY).getValue());
+});
+
+test("Protect Item takes a recorded 74,400 off for Barrows gloves, and other plugins get the screen's numbers", async (t) => {
+  // rsprox_transcripts/232/00435.txt, revision 232, world 367: 269,354 at t407, 194,954 at t413 with Protect Item on, which
+  // keeps the gloves as the fourth item, after Osmumten's fang, an Avernic defender and a max cape.
+  const it = World.player(t, TOWN);
+  const kept = [I.ABYSSAL_WHIP, I.DRAGON_BOOTS, I.BERSERKER_RING];
+  [...kept, I.BARROWS_GLOVES, I.BLACK_DHIDE_BODY].forEach((id, slot) => it.getInventory().setItem(slot, new core.Item(id, 1)));
+  assert.equal(await risk(it), 74_400 + price(I.BLACK_DHIDE_BODY));
+  assert.equal(await risk(it, [PROTECT_ITEM]), price(I.BLACK_DHIDE_BODY));
+
+  for (const id of [I.BARROWS_GLOVES, I.BLOOD_MONEY, I.AMULET_OF_TORTURE_OR_, I.SCYTHE_OF_VITUR, I.INFERNAL_MAX_CAPE_2, I.BROAD_ARROWS_2]) {
+    assert.equal(asked(id), (await lose(t, [id], { playerKill: false })).shown, nameOf(id));
+  }
+  // The fees have their own values.
+  assert.deepEqual([I.BARROWS_GLOVES, I.SCYTHE_OF_VITUR].map(Fees.feeValue), [100_000, 4_000_000]);
 });
 
 test("a listed charged or restyled item counts at its tradeable form, not at its recipe", () => {
-  const { forms } = require("../plugins/items/data/tradeable-forms.json");
+  const { forms } = require("../plugins/world/data/guide-risk-values.json");
   for (const [name, form] of Object.entries(forms)) {
     assert.deepEqual([I[name], I[form]].map((id) => definitionOf(id).isTradeable()), [false, true], name);
     assert.equal(Fees.riskWorth(I[name]), Math.max(definitionOf(I[name]).getValue(), price(I[form])), name);

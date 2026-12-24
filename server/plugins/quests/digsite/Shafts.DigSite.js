@@ -376,6 +376,7 @@ function itemOnBricks(player, itemId) {
   const stage = S.stageOf(player);
   if (itemId === I.CHEMICAL_COMPOUND && stage === STAGE.SHAFTS) {
     S.takeOne(player, itemId);
+    player.getInventory().adds(items().VIAL, 1); // f363cd11 tick 4010, 97746f92 tick 1051
     player.performAnimation(new S.shared.core.Animation(POUR_COMPOUND_ANIMATION));
     S.setStage(player, STAGE.FUSE);
     play(player, DOUG_NPC_ID, "making-a-discovery-spreading-the-mixture");

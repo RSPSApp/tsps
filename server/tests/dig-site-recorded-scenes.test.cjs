@@ -19,6 +19,7 @@ const TABLET = 699, KEY = 709, GOLD_BAR = 2357;
 const TROWEL = 676, VIAL = 229, LIQUID = 702, NITROGLYCERIN = 703, POWDER = 700, NITRATE = 701;
 const BARREL = 2547, BARREL_OPEN = "dig-site:barrel-open", BARREL_TILE = [3364, 3378], TENT = [3364, 3379, 0];
 const FOUL = 705, FOULER = 706, COMPOUND = 707, GROUND_CHARCOAL = 704, ROOT = 708, TINDERBOX = 590;
+const BRICKS = 2362, PLINTH_BARE = 2548;
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -436,4 +437,11 @@ test("the compound asks for level 10 Herblore again on the Continue, and takes t
   assert.deepEqual([0, 1, 2].map((slot) => inSlot(f, slot)), [FOULER, COMPOUND, -1]);
   await mix(f, 0, 1);
   assert.equal(h.shown(f), null);
+});
+
+test("pouring the compound on the bricks gives the empty vial back, in the first free slot (f363cd11 t4010, 97746f92 t1051)", async (t) => {
+  const f = actor(t, { stage: 6, at: [3378, 9825, 0], items: [1205, COMPOUND] });
+  f.player.getInventory().deleteAtSlot(0);
+  await useOnLoc(f, 1, BRICKS, [3378, 9824]);
+  assert.deepEqual([inSlot(f, 0), inSlot(f, 1), h.stage(f)], [VIAL, -1, 7]);
 });

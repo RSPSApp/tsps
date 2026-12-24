@@ -28,7 +28,7 @@ const OUTSIDE_TILE = [3269, 3039];
 
 const CLIMB_FAIL_CHANCE = 1 / 4;
 
-function createCell(api) {
+function createCell(api, { stopsAtWindow }) {
   const { core } = api;
   const { CacheDefinitions, ItemIdentifiers } = core;
   const seq = (name) => CacheDefinitions.getSeqId(name);
@@ -69,6 +69,7 @@ function createCell(api) {
     const { player, object, objectId } = event;
     if (objectId !== WINDOW_ID || !inCell(player.getLocation())) return false;
     event.handled = true;
+    if (stopsAtWindow(player)) return true;
     return run(player, object, [
       { face: YARD_TILE }, { msg: "You prepare to squeeze through the bars." }, ...play(squeeze), { tele: YARD_TILE },
     ]);

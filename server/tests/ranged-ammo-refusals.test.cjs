@@ -81,7 +81,11 @@ test("an ammo-slot item no launcher fires is the wrong ammo, not an empty quiver
     [I.CROSSBOW, I.HONOURABLE_BLESSING, "crossbow"],
     [I.MAGIC_SHORTBOW, I.HOLY_BLESSING, "bow"],
     [I.MAPLE_SHORTBOW, I.BRONZE_FIRE_ARROW, "bow"], // unlit: only the lit ones (942) fire
-    [I.MAGIC_SHORTBOW, I.MITH_GRAPPLE_2, "bow"], // no recording of a bow with one
+    // No recording of a bow with a grapple. The last three fire no ordinary arrows, but aren't crossbows.
+    [I.MAGIC_SHORTBOW, I.MITH_GRAPPLE_2, "bow"],
+    [I.OGRE_BOW, I.MITH_GRAPPLE_2, "bow"],
+    [I.TRAINING_SHORTBOW, I.MITH_GRAPPLE_2, "bow"],
+    [I.ROSEWOOD_BLOWPIPE, I.MITH_GRAPPLE_2, "bow"],
   ];
   for (const [weapon, ammo, launcher] of cases) {
     const { p, messages } = archer(t, weapon, ammo);

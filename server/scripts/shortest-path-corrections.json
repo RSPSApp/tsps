@@ -470,6 +470,22 @@
     },
     {
       "table": "transports",
+      "from": [2278, 3610, 0],
+      "to": [2276, 9988, 0],
+      "menu": "Enter Cave Entrance",
+      "id": 30177,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2276, 9988, 0],
+      "to": [2278, 3610, 0],
+      "menu": "Leave Cave Exit",
+      "id": 30178,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
       "from": [3682, 3717, 0],
       "to": [3682, 3715, 0],
       "menu": "Climb Decaying trunk",

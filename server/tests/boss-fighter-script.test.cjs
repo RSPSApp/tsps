@@ -8,7 +8,7 @@ const { scenario: world } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
-const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { attackDue, newVisit, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
 const { bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
@@ -114,6 +114,23 @@ test("leaving: a boss up again at full health is no reason to stay", () => {
   assert.equal(reasonToLeave({ ...low, enoughKills: true, looting: true }), null);
 });
 
+test("attacking: another target at once; the one it faces again only when no blow has been struck for a while", () => {
+  // Live: the Kraken comes up as the pool the player disturbed, so they face it already, and nothing strikes it.
+  let delay = 0;
+  const sdk = { client: { read: { self: () => null }, queries: { attackDelay: () => delay } } };
+  const visit = newVisit();
+  const boss = { index: 751 };
+  const due = (tick, targetIndex = 751) => attackDue(sdk, visit, { targetIndex }, boss, tick);
+  assert.equal(due(100, 12), true);
+  assert.deepEqual([101, 102, 103].map((tick) => due(tick)), [false, false, false]);
+  assert.equal(due(104), true, "it faces the boss and does not strike it");
+  delay = 3;
+  assert.equal(due(108), false, "it strikes");
+  delay = 0;
+  assert.deepEqual([109, 110, 111].map((tick) => due(tick)), [false, false, false]);
+  assert.equal(due(112), true);
+});
+
 test("restocking: a part-used potion comes back as a full one", () => {
   const sdk = { client: { read: { getBankItems: () => [{ name: "Prayer potion(4)" }, { name: "Shark" }] } } };
   assert.equal(Supplies.bankName(sdk, "Prayer potion(2)"), "Prayer potion(4)");
@@ -203,4 +220,15 @@ test("with no food it says what to pack instead of setting out", async (t) => {
   const run = await s.runScript("boss_fighter", {}, { maxTicks: 20 });
   assert.equal(run.status, "finished", run.why);
   assert.ok(run.logs.some((line) => line.includes("food")), run.logs.join("\n"));
+});
+
+test("a powered staff fights from range: the client works out magic at its seven tiles, nine on Longrange", async (t) => {
+  const s = await scenario(t, { at: AT_THE_BARS, skills: { magic: 99 }, equipment: ["Trident of the seas (full)"] });
+  const reach = () => s.sdk.client.queries.attackReach(s.sdk.client.read.self());
+  const LONGRANGE = 3; // the button on the combat tab; a staff has no button 2
+  await s.ticks(2);
+  assert.deepEqual(reach(), { style: "magic", distance: 7 });
+  const run = await s.run(async (sdk) => { sdk.client.write.setCombatStyle(LONGRANGE); await sdk.client.actions.waitForTicks(2); }, { maxTicks: 10 });
+  assert.equal(run.status, "finished", run.why);
+  assert.deepEqual(reach(), { style: "magic", distance: 9 });
 });

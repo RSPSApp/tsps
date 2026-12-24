@@ -1107,6 +1107,191 @@
                 ]
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "kraken",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 99,
+                "slayer": 99
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 92
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Ancestral hat",
+                "Occult necklace",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Tormented bracelet",
+                "Eternal boots",
+                "Mage's book"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "kraken",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 85,
+                "slayer": 87
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 92
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Ahrim's hood",
+                "Amulet of glory(4)",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Barrows gloves",
+                "Infinity boots",
+                "Mage's book"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "kraken",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 75,
+                "slayer": 87
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 92
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Mystic hat",
+                "Amulet of glory(4)",
+                "Mystic robe top",
+                "Mystic robe bottom",
+                "Mystic gloves",
+                "Mystic boots",
+                "Unholy book"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
           }
         ]
       }

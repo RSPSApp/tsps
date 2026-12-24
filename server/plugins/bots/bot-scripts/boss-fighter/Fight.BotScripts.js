@@ -13,6 +13,10 @@ const SIGHT = 25;
 const CLICK_AGAIN_TICKS = 3;
 /** Loot is looked for this long after a kill, and one item tried this many times. */
 const LOOT_TICKS = 60;
+/** Ready to strike and not striking for this long: the last click came to nothing (a pool it disturbed is the boss it now faces). */
+const IDLE_TICKS = 4;
+/** How long after its last blow a boss may take to sink and leave its loot: nobody walks out before that. */
+const LOOT_LANDS_TICKS = 10;
 const LOOT_TRIES = 6;
 const HEAL_BELOW_RATIO = 0.75;
 const HEAL_TRIES = 5;
@@ -36,7 +40,7 @@ const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer());
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
-  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set() };
+  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set(), struckAt: -Infinity };
 }
 
 /** Whether a click of this kind may be made now (not again until it has had time to work). */
@@ -68,15 +72,15 @@ function look(sdk, boss, visit, me, mode, tick) {
   return { main, minions, attackers };
 }
 
-/** Protects against `style` (null: nothing) and keeps the offensive prayer for its own style with it. */
-function pray(sdk, state, style, own, skill) {
+/** Protects against `style` (null: nothing to protect from) and, while it fights, keeps the offensive prayer for its own style on. */
+function pray(sdk, state, { style, fighting }, own, skill) {
   const P = sdk.data.server.prayers;
   const me = sdk.client.read.self();
   const canUse = (id) => Prayers.isOn(sdk, state, id) || sdk.client.queries.canPray(me, id);
   const offensive = { melee: [P.PIETY, P.CHIVALRY, P.ULTIMATE_STRENGTH], ranged: [P.RIGOUR, P.EAGLE_EYE, P.HAWK_EYE], magic: [P.AUGURY, P.MYSTIC_MIGHT, P.MYSTIC_LORE] };
   const wanted = [
     style && sdk.data.server.protectingPrayer(style),
-    style && skill.offensivePrayer ? (offensive[own] ?? []).find(canUse) : null,
+    fighting && skill.offensivePrayer ? (offensive[own] ?? []).find(canUse) : null,
   ].filter((id) => Number.isInteger(id) && canUse(id));
   for (const id of Prayers.managed(sdk)) if (!wanted.includes(id)) Prayers.set(sdk, state, id, false);
   for (const id of wanted) Prayers.set(sdk, state, id, true);
@@ -142,6 +146,13 @@ function holder(sdk, visit, main, attackers) {
 function clickObject(sdk, visit, kind, { object, option }, tick, every) {
   const at = sdk.client.read.findNearbyLoc(object, { radius: SIGHT, option });
   if (at && clickDue(visit, kind, tick, every)) sdk.client.write.interactLoc(at.x, at.y, at.id, option);
+}
+
+/** Wakes a boss that lies under water until its pools are disturbed: the first of the pools (`wokenBy`, by NPC id) still there. */
+function wake(sdk, boss, visit, tick) {
+  const pools = sdk.client.read.getNearbyNpcs({ radius: SIGHT });
+  const pool = boss.wokenBy.npcs.flatMap((id) => pools.filter((npc) => npc.id === id))[0];
+  if (pool && clickDue(visit, `wake ${pool.index}`, tick, WAY_TICKS)) sdk.client.write.interactNpc(pool.index, boss.wokenBy.option);
 }
 
 /** Minions only one kind of weapon kills: takes it from the bag to hand; true when it clicked. */
@@ -221,6 +232,12 @@ function clickExit(sdk, boss, visit, me, tick) {
   else clickObject(sdk, visit, "exit", boss.exit, tick);
 }
 
+/** Whether an attack is due: another target than the one it faces, or the same with no blow struck for a while. */
+function attackDue(sdk, visit, me, target, tick) {
+  if (sdk.client.queries.attackDelay(sdk.client.read.self()) > 0 || me.targetIndex !== target.index) visit.struckAt = tick;
+  return me.targetIndex !== target.index || (tick - visit.struckAt >= IDLE_TICKS && clickDue(visit, "attack", tick, IDLE_TICKS));
+}
+
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
 function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills }) {
   if (hurt && food === 0) return "out of food";
@@ -253,8 +270,8 @@ function turn(ctx, boss, skill, random = Math.random) {
     visit.searched.clear();
   }
   const fighting = !!main || attackers.length > 0 || minions.length > 0 || visit.memory.attacks.length > 0;
-  const own = Gear.styleOf(sdk, read.self()) ?? "melee";
-  pray(sdk, state, fighting ? Cues.incomingStyle(visit.memory, boss, tick) : null, own, skill);
+  const { style: own, distance: reach = 1 } = queries.attackReach(read.self());
+  pray(sdk, state, { style: fighting ? Cues.incomingStyle(visit.memory, boss, tick) : null, fighting }, own, skill);
 
   const eatAt = Math.min(me.maxHitpoints * 0.75, Math.max(boss.safeHitpoints, me.maxHitpoints * skill.eatAtRatio));
   const hurt = me.hitpoints <= eatAt;
@@ -264,7 +281,6 @@ function turn(ctx, boss, skill, random = Math.random) {
   const pruning = boss.minionWeapon && minions.length > 0 && !visit.leaving;
   if (pruning ? wieldFor(sdk, boss.minionWeapon) : Supplies.wearAgain(sdk, state.worn)) return;
 
-  const reach = queries.attackReach(read.self()).distance ?? 1;
   const step = Cues.dodgeTile(visit.memory, boss, {
     tick, me, corner: main, reach,
     blocked: (tile) => queries.tileBlocked(read.self(), tile),
@@ -275,9 +291,10 @@ function turn(ctx, boss, skill, random = Math.random) {
   }
 
   const looting = !main && !visit.leaving && loot(sdk, boss, visit, me, params.lootValue, tick);
+  const awaited = !main && tick - visit.killedAt < LOOT_LANDS_TICKS;
   const why = visit.leaving ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
-    fighting: visit.wounded && (!!main || !!boss.haunts), looting, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
+    fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
     enoughKills: params.kills > 0 && state.kills >= params.kills,
   });
   if (why) {
@@ -294,15 +311,16 @@ function turn(ctx, boss, skill, random = Math.random) {
     clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
   } else if (!target) {
     healAtLair(sdk, boss, visit, me, tick);
+    if (boss.wokenBy) wake(sdk, boss, visit, tick);
     if (boss.calledBy) clickObject(sdk, visit, "call", boss.calledBy, tick, CALL_TICKS);
     if (boss.haunts) search(sdk, boss, visit, me, tick);
     else goToCentre(sdk, boss, visit, me, tick);
   } else if (longWayTo(sdk, boss, me, target, reach)) {
     walkTowards(sdk, visit, me, target, tick);
-  } else if (me.targetIndex !== target.index && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
+  } else if (attackDue(sdk, visit, me, target, tick) && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
 }
 
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { turn, lairOf, rest, inLair, newVisit, reasonToLeave, wantsLoot, look };
+module.exports = { turn, lairOf, rest, inLair, newVisit, attackDue, reasonToLeave, wantsLoot, look };

@@ -20,6 +20,7 @@ const FIGHTS = {
   sarachnis: { at: [1842, 9914], boss: 8713 },
   "giant-mole": { at: [2987, 3385], boss: 5779 },
   "deranged-archaeologist": { at: [3682, 3715], boss: 7806 },
+  kraken: { at: [2280, 10016], boss: 496 },
 };
 
 test("every boss of the script has its fight here", () => {
@@ -34,9 +35,10 @@ for (const [id, fight] of Object.entries(FIGHTS)) {
 }
 
 /** Runs a boss's trips from its bank until the bot has gone in a second time; the food it had each time. */
-async function twoTrips(t, id, { at, minFood, maxTicks = 4000 }) {
+async function twoTrips(t, id, { at, minFood, maxTicks = 4000, banker = null }) {
   const params = { boss: id, skill: "expert", minFood };
   const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss });
+  if (banker) s.core.PluginManager.spawnNpc({ z: 0, wanderRadius: 0, ...banker }, "BossScenario");
   const { lair } = bossTable(s.sdk.data, id);
   const food = [];
   let inside = false;
@@ -71,6 +73,23 @@ test("a whole trip: from Falador down a mole hill with a spade to the Giant Mole
 test("a whole trip: from the bank island by rowboat and through the Tar Swamp to the Deranged archaeologist, home and back", async (t) => {
   const food = await twoTrips(t, "deranged-archaeologist", { at: [3766, 3899], minFood: 19 });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from the Piscatoris colony into the Kraken Cove, its pools woken kill after kill, home to Arnold and back", async (t) => {
+  const food = await twoTrips(t, "kraken", { at: [2329, 3689], minFood: 21, banker: { id: 4293, x: 2330, y: 3691 } });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {
+  for (const id of ["kraken", "obor", "giant-mole"]) {
+    const params = { boss: id, skill: "expert", kills: 1, lootValue: 0 };
+    const s = await bossScenario(t, { ...FIGHTS[id], seed: 1, params, respawns: false });
+    const run = await s.runScript("boss_fighter", params, { maxTicks: 1500 });
+    assert.equal(run.status, "finished", run.why);
+    await s.ticks(12);
+    assert.deepEqual(s.sdk.client.read.getGroundItems({ radius: 30 }).map((item) => item.name), [], id);
+    s.clear();
+  }
 });
 
 test("Bryophyta: called back from her chest, kill after kill, her growthlings pruned with the axe it carries", async (t) => {

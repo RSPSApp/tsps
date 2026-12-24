@@ -208,4 +208,4 @@ function attach(api) {
   api.onObjectInteraction("Crevice", { Enter: enter, Use: use, Private: privateEntry });
 }
 
-module.exports = { attach, enter, use };
+module.exports = { attach, enter, use, COVE_SIDE_TILE };

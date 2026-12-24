@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "0ec1575bcc6b40c86c2664d624a6c7d1cbb1221244586b5309fce66da35a7803"
+      "sha256": "78d0dfbdb50d87c838a367039b976c9c334f0b3c8117e66e9d73e3a6a3fd2685"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6674,6 +6674,8 @@
       [[3670,3745,0],[3670,3748,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
       [[3680,3743,0],[3677,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
       [[3677,3743,0],[3680,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[2278,3610,0],[2276,9988,0],"Enter Cave Entrance",30177,null,null,null,null,null,3],
+      [[2276,9988,0],[2278,3610,0],"Leave Cave Exit",30178,null,null,null,null,null,3],
       [[3682,3717,0],[3682,3715,0],"Climb Decaying trunk",31842,null,null,null,null,null,3],
       [[3682,3715,0],[3682,3717,0],"Climb Decaying trunk",31842,null,null,null,null,null,3],
       [[2709,3495,0],[2709,3496,0],"Open Odd looking wall",26115,null,"2887=1|4446=1",null,null,null,2],

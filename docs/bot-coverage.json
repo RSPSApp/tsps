@@ -246,7 +246,19 @@
       "covers": [
         "Bosses/Kraken"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit walked from the Piscatoris colony into the cove, woke the pools and killed the Kraken four times, left low on supplies, packed again at Arnold and went back in to fight."
+      },
+      "notes": "Expert 20 of 20, average and learner 8 of 8. Magic: a trident of the seas. The plan's setup gives the Slayer task (cave krakens) and level 87. It fights in the public room; the 25,000 coin private room is not used."
     },
     {
       "id": "the-mimic",

@@ -10,6 +10,7 @@ const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
+const { withDoses } = require("../../items/ItemCopies");
 
 const { data } = Common;
 const { combo } = data;
@@ -36,7 +37,7 @@ const comboSession = (player) => {
 const kit = () => [...Common.core.CacheDefinitions.getEnumValues(combo.kitEnum)].map(([slot, id]) => [Number(slot), Number(id)]);
 
 /** Everything the kit is or can become: its brews pour together into fuller ones, and leave a vial. */
-const handsOut = () => new Set([...kit().map(([, id]) => id), ...[...combo.brew.doses, combo.brew.emptyVial].map(objId)]);
+const handsOut = () => withDoses(Common.core, kit().map(([, id]) => id));
 
 const stageOf = (session) => combo.stages[session.stage - 1];
 
@@ -252,16 +253,9 @@ function openCrate({ player, itemId }) {
   return true;
 }
 
-/** The kit's brew is a copy the Potions plugin has to know; Last Man Standing registers it too, and may be off. */
-function registerBrew() {
-  const { name, doses, emptyVial } = combo.brew;
-  Common.api.emitCustomEvent("potions:register-copy", { name, chain: doses.map(objId), emptyItemId: objId(emptyVial) });
-}
-
 function attachCombo(api) {
-  api.onServerStartup(registerBrew);
   api.onCustomEvent("potions:drunk", capBrew);
   api.onItemAction("Supply crate", { [OPEN]: openCrate });
 }
 
-module.exports = { NAME, attachCombo, begin, _test: { EXTENDED, kit, handsOut, registerBrew } };
+module.exports = { NAME, attachCombo, begin, _test: { EXTENDED, kit, handsOut } };

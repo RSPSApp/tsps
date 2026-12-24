@@ -194,3 +194,12 @@ test("Rupert's beard is climbed at the tower's foot, he talks at his window, and
   assert.deepEqual(where(f), [2968, 3464, 0]);
   assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
 });
+
+test("the drain pipe leads up the beard only while it hangs", async (t) => {
+  for (const [stage, end] of [[3, [2969, 3467, 2]], [6, [2966, 3464, 0]], [STAGE.COMPLETE, [2966, 3464, 0]]]) {
+    const f = actor(t, stage, [2966, 3464, 0]);
+    f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+    await clickObject(f, { id: 24723, x: 2966, y: 3465 }, 3);
+    assert.deepEqual(where(f), end, `stage ${stage}: Rupert's window has no way down once he is free`);
+  }
+});

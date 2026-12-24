@@ -882,6 +882,9 @@ module.exports = function registerGrimTalesQuest(api) {
     setBit(player, BIT_RUPERT_SPOKEN);
   }
 
+  /** The beard hangs from the moment Rupert lets it down until he is free. */
+  const beardHangs = (player) => hasBit(player, BIT_BEARD_DOWN) && quest.getStage(player) < STAGE_RUPERT_FREED;
+
   function climbBeard(event) {
     const { player, location } = event;
     event.handled = true;
@@ -891,7 +894,7 @@ module.exports = function registerGrimTalesQuest(api) {
       syncQuestHelperState(player);
       return;
     }
-    if (!hasBit(player, BIT_BEARD_DOWN)) return;
+    if (!beardHangs(player)) return;
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
@@ -1218,7 +1221,7 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (objectId === DRAIN_PIPE_OBJECT_ID) {
       if (event.clickType === 3) {
-        if (hasBit(player, BIT_BEARD_DOWN)) climbBeard(event);
+        if (beardHangs(player)) climbBeard(event);
         return;
       }
       talkIntoPipe(event);

@@ -67,6 +67,8 @@ test("no Deadman hook is registered: the kept count, grave routing and Protect I
   const rules = { player: p, killer: null, tradeablesToFloor: false, untradeablesToGrave: null };
   PM.emitCustomEvent("gravestones:rules", rules);
   assert.deepEqual([rules.tradeablesToFloor, rules.untradeablesToGrave], [false, null]);
+  p.setLocation(new core.Location(3190, 3270, 0));
+  assert.equal(PlayerDeathTask.isPvpDeath(p, character(t)), false, "the fields near Lumbridge are no PvP ground");
   const rule = { player: p, killer: null, playerKill: true, count: 3 };
   PM.emitCustomEvent("player-death:kept-count", rule);
   assert.equal(rule.count, 3);

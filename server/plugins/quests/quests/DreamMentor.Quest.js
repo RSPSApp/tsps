@@ -1486,7 +1486,7 @@ module.exports = function registerDreamMentorQuest(api) {
     stage |= 0;
     if (stage >= STAGE_COMPLETE) return 28;
     if (stage >= STAGE_DEFEATED) return 26;
-    if (stage >= STAGE_POTION) return 24;
+    if (stage >= STAGE_VIAL) return 24; // from the empty vial on
     if (stage === STAGE_DRESSED && player?.getAttribute && !restored(player)) return STAGE_ARMOUR;
     if (stage === STAGE_NAMED) return 12;
     if (stage !== STAGE_STARTED) return stage;

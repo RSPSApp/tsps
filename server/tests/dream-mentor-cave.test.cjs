@@ -83,4 +83,6 @@ test("his recovery sends the guide's steps: fed awake, talked to, fed to 40 and 
   await h.talk(f, man);
   await h.choose(f, MultiChatboxPrompt.getPending(f.player).options[0]);
   assert.equal(guide(), 18, "well again: he has something to tell");
+  h.quest().setStage(f.player, 22);
+  assert.equal(guide(), 24, "the vial is in hand: the potion is next");
 });

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-23, branch fix/dt2-lassar-and-ritual-clicks: another click on the ritual site's rocks no longer starts a second cutscene beside the first, a login in Lassar's Shadow Realm has the sanity HUD again (inferred: no recording logs in there), and a puddle or the blackstone fragment no longer takes a player who was moved elsewhere in the tick before its move. Verified by server/tests/dt2-lassar-and-ritual-clicks.test.cjs. Status unchanged.",
+  "note": "2026-12-23, branch fix/dt2-lassar-and-ritual-clicks: another click on the ritual site's rocks no longer starts a second cutscene beside the first, a login in Lassar's Shadow Realm has the sanity HUD again (inferred: no recording logs in there), and a puddle or the blackstone fragment no longer takes a player who was moved elsewhere in the tick before its move. Back from the Shadow Realm the sanity HUD now stays until sanity is full and closes three ticks later, and sanity returns from the ninth tick after the last loss (rsprox 1703). Verified by server/tests/dt2-lassar-and-ritual-clicks.test.cjs. Status unchanged.",
   "implementedIn": [
     "server/tests/dt2-lassar-and-ritual-clicks.test.cjs"
   ]

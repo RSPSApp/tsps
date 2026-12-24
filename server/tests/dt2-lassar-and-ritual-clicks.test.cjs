@@ -185,6 +185,79 @@ test("the puddle and the fragment take a player who stays there and back", (t) =
   v.ticks(8);
   assert.deepEqual(v.at(), [2618, 6406, 0]);
   assert.equal(v.lassar().inShadow, false);
+});
+
+// Ticks counted from the fragment's click, as recorded in 226/01703.
+/** Into the Shadow Realm and out again, `sanity` left; then the HUD and the sanity of each tick after the click's own. */
+function backWith(t, sanity, sinceLoss = 0) {
+  const v = byPuddle(t);
+  usePuddle(v);
+  v.ticks(8);
+  v.player.setAttribute(LASSAR, { ...v.lassar(), sanity: sanity + 1 });
+  if (sinceLoss) {
+    v.ticks(1);
+    // A shadow blocker beside the player holds the drain (devices are kept by their material tile).
+    v.player.setAttribute(LASSAR, { ...v.lassar(), placed: { "2619,6406": I.SHADOW_BLOCKER } });
+    v.ticks(sinceLoss - 1);
+  }
+  useFragment(v);
+  v.watch = (ticks) => Array.from({ length: ticks }, () => { v.ticks(1); return [v.overlay() === SANITY_HUD, v.lassar().sanity]; });
+  return v;
+}
+const from = (seen, tick) => seen.slice(tick - 1).map(([, sanity]) => sanity);
+const hudTicks = (seen) => seen.flatMap(([up], i) => up ? [i + 1] : []);
+const span = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
+
+test("back from the Shadow Realm sanity returns by tens and the HUD closes three ticks after it is full", (t) => {
+  // 262004-263059: used at 24 on tick 12520, the HUD back on 12524, 34 on 12529, 100 on 12536, closed on 12539.
+  const v = backWith(t, 24);
+  assert.equal(v.lassar().sanity, 24);
+  const seen = v.watch(24);
+  assert.deepEqual(from(seen, 1).slice(0, 8), Array(8).fill(24));
+  assert.deepEqual(from(seen, 9).slice(0, 9), [34, 44, 54, 64, 74, 84, 94, 100, 100]);
+  assert.deepEqual(hudTicks(seen), span(4, 18));
+  assert.equal(v.overlay(), undefined);
+});
+
+test("sanity the realm has left alone for a while returns as the HUD does", (t) => {
+  // 309171-309778: used at 64 on tick 14856, ten ticks after the last loss: 74 on 14860, 100 on 14863, closed on 14866.
+  const seen = backWith(t, 64, 10).watch(14);
+  assert.deepEqual(from(seen, 1).slice(0, 8), [64, 64, 64, 74, 84, 94, 100, 100]);
+  assert.deepEqual(hudTicks(seen), span(4, 9));
+});
+
+test("a puddle used before the HUD has closed keeps it for the second trip", (t) => {
+  // 266717-267325: full on tick 12657, the puddle used on 12659, the HUD back on 12664.
+  const v = backWith(t, 74);
+  v.watch(12);
+  assert.equal(v.lassar().sanity, 100);
+  assert.equal(v.overlay(), SANITY_HUD);
+  v.move(BY_PUDDLE);
+  v.ticks(1);
+  usePuddle(v);
+  const seen = v.watch(20);
+  assert.deepEqual(v.at(), IN_SHADOW);
+  assert.deepEqual(hudTicks(seen), span(4, 20), "nothing closes it in the Shadow Realm");
+});
+
+test("the HUD goes with a player who leaves Lassar while sanity returns, and stays gone", (t) => {
+  // 234/03281 and two more close it on the tick of the teleport's landing, 226/01703 as the house loads.
+  const v = backWith(t, 24);
+  v.watch(10);
+  assert.equal(v.overlay(), SANITY_HUD);
+  v.move(ELSEWHERE);
+  v.ticks(1);
+  assert.equal(v.overlay(), undefined);
+  assert.deepEqual(hudTicks(v.watch(15)), []);
+});
+
+test("a login with sanity still returning goes on without the HUD", async (t) => {
+  let v = backWith(t, 24);
+  v.watch(10);
+  v = await relog(v);
+  assert.equal(v.lassar().inShadow, false);
+  v.ticks(12);
+  assert.equal(v.lassar().sanity, 100);
   assert.equal(v.overlay(), undefined);
 });
 

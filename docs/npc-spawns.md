@@ -264,6 +264,36 @@ A handful of rev 230 recordings (local development servers and a few world-367 s
 
 The Coral Nurseries' leprechaun wears diving gear, so he is Fossil Island's 7757. No recording on rsprox.net or rsprox.com goes there and the Wiki has no map pin for him; its picture of the nurseries has him on 3294,8863,1, worked out from the two patches and the rocks around him (#10094).
 
+## The Great Conch's wildlife
+
+The Wiki's Great Conch lists for these creatures are missing or incomplete, and its scorpion, snake and flies pins carry no
+version, so the sync had given the island's scorpions the level 14 `3024` and its snakes and flies the ordinary `2845` and `758`.
+The rows now follow 35 public RSProx recordings (all of them show crabs; 939, 3456 and 3724 most of the rest) and one unindexed
+recording of the whole island by a contributor:
+
+| Creature | Id | Rows | `wanderRadius` | Before |
+| --- | --- | --- | --- | --- |
+| Scorpion, level 1 | `tinyscorpion` 14940 | 12 | 6 | 10 × 3024, level 14 |
+| Snake, dry ground | `varlamore_snake_savannah` 13002 | 16 | 5 | 4 × 2845 |
+| Snake, southern jungle | `varlamore_snake_rainforest` 14916 | 8 | 5 | 8 × 2845 |
+| Flies | `varlamore_flies` 13007 | 16 | 7 | 16 × 758 |
+| Crab | `crab_1` 1553 | 25 | 6 | none |
+| Crab | `crab_3` 14939 | 11 | 4 | none |
+| Green skink, large and small | 12972, 12973 | 8, 6 | 8, 7 | none |
+| Eagle | `conch_eagle_winged_land` 286 | 5 | 5 | none |
+| Tool Leprechaun, by Guppa's patch | `farming_tools_leprechaun` 0 | 1, at 3128,2409 facing south | 0 | none |
+
+- **One creature, several recordings:** live numbers a map square's NPCs in one fixed order each time it loads (three southern
+  beach crabs are 11118, 11122 and 11126 in one session, 23814, 23818 and 23822 in another), so sightings with the same place in
+  that order are one creature. Two snakes sighted around 3171,2493 are one place apart but count as one here.
+- **Home:** the Wiki's pin where every recorded tile lies within the radius of it, else the middle of the recorded tiles. Ours:
+  a wanderer's spawn tile is never sent.
+- **Radius:** half the widest range any of that id was seen over. The best-recorded crabs fill it exactly: 12 tiles across for
+  `crab_1`, 8 for `crab_3`.
+- **`source`:** `rsprox:<recording>` where a public one has the creature; plain `rsprox` rows (31) have only the unindexed one.
+
+`great-conch-wildlife.test.cjs` has every creature's recorded range and each public recording's tick.
+
 ## Labelled and several maps on one line
 
 The sync read a map line only when it began with `{{Map}}`, and only its first map. Pages that label their places, or give several on one line, lost some or all of their spawns: 35 pages in the Wiki authoring cache gain maps (Cabin Boy Herbert, Veos, Zanik, Captain Barnaby, Jenny Blade, the Gamer and others). They show up on their next sync; none was synced with the fix.

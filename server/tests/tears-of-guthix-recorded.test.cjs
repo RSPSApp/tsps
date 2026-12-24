@@ -108,3 +108,10 @@ test("ours: a death on the way ends the float's stance at once, and the respawn 
     assert.ok(home(f));
   });
 });
+
+// tick 5779
+test("the player and the creature turn to the way across the tick before the float", async (t) => {
+  const { ticks, up } = await cross(t);
+  assert.deepEqual([ticks[up - 1].face, ticks[up - 1].creatureFace], [[3231, 9519], [3231, 9519]]);
+  assert.notDeepEqual(ticks[up - 2].face, [3231, 9519], "not before");
+});

@@ -111,7 +111,10 @@ the stories for other quests than the eleven told.
 - The lit lantern on a creature (19492; 1002071 5774) sends "The light creature is attracted to
   your beam and comes towards you...". The creature comes a tile a tick onto the player's tile,
   diagonally until in line, then straight (3228,9522 to 3231,9527 from the next tick; 1002071 from
-  the same tick). The player floats up two ticks after it arrives (19499).
+  the same tick). The tick after it arrives both turn to the way across, to the tile ten
+  south of the player (19498; 1002071 5779, 100229f7 470, 97d9f5be 584, effb0007 20432), and the player floats up the
+  tick after that (19499). Live turns the creature again as it grows and two ticks on, which is the same way; ours
+  turns it once.
 - The float: `tog_player_float_up` (2046) with a still exact move (50 cycles, facing south). The
   creature telejumps south-west of the player, plays `light_creature_grow`, becomes
   `tog_light_creature_transition` (13429) with synth 1799, and the next tick

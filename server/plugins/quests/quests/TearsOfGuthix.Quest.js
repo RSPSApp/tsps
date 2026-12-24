@@ -152,6 +152,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
    * seven ticks 1001964 took in all.
    */
   const TOG_FLOAT_AFTER_ARRIVAL_TICKS = 2;
+  const FACE_AHEAD_TILES = 10;
   const LIGHT_CREATURE_APPROACH_LIMIT = 20;
   const TOG_FLOAT_DELAY_TICKS = 7;
   /**
@@ -649,8 +650,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /**
    * The creature comes and carries the player off. Picked from the menu, or down in While Guthix Sleeps, it takes its
-   * first step with the message, and both turn to face the way they go the tick after it arrives (226/1696 t404-412,
-   * 226/1698 t6858-6864, 227/910655 t2859); `quest`: this quest's own crossing starts a tick later (1001964).
+   * first step with the message (226/1696 t404-412, 226/1698 t6858-6864, 227/910655 t2859); `quest`: this quest's own
+   * crossing starts a tick later (1001964). Both turn to face the way they go the tick after it arrives, in this quest
+   * too (55eb9510 t5779, 100229f7 t470, 97d9f5be t584, effb0007 t20432).
    */
   function attractCreature(player, creature, { into = false, quest: inQuest = false } = {}) {
     const southSide = player.getLocation().getY() <= CHASM_MIDDLE_Y;
@@ -701,8 +703,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           return;
         }
         const waited = carrier ? tick - arrivedTick : tick;
-        if (carrier && !inQuest && waited === 1) {
-          const ahead = new Location(start.getX(), start.getY() + (southSide ? 10 : -10), start.getZ());
+        if (carrier && waited === 1) {
+          const ahead = new Location(start.getX(), start.getY() + (southSide ? FACE_AHEAD_TILES : -FACE_AHEAD_TILES), start.getZ());
           player.setPositionToFace(ahead);
           carrier.setPositionToFace(ahead);
         }

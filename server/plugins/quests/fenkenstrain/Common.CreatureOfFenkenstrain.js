@@ -98,6 +98,7 @@ module.exports = function createCommon(api, state) {
     DIG: seq("human_dig_long"), // 831
     POKE: seq("fenk_human_poke"), // 1633, the brush up the chimney
     OPEN_HIGH_CUPBOARD: seq("human_openhighcupboard"), // 542
+    CLOSE_HIGH_CUPBOARD: seq("human_closehighcupboard"), // 541
     BOOKCASE_OPEN: seq("fenk_bookcase_open"), // 1621, a loc anim
     CAPSTONE: seq("fenk_capstone_moves"), // 1620, a loc anim
     LIGHTNING: seq("fenk_lightning"), // 1632, a loc anim
@@ -111,6 +112,7 @@ module.exports = function createCommon(api, state) {
     LIGHTNING: 1471, // lightning
     LOCKED: 2402, // locked, as a locked quest door opens
     CUPBOARD_OPEN: 58, // cupboard_open
+    CUPBOARD_CLOSE: 57, // cupboard_close
   });
 
   const BUSY_VARBIT = 12393;

@@ -6,7 +6,7 @@
 module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, holdFor, at } = common;
-  const { Skill, Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
+  const { Skill, Animation, GameObject, Location, MapObjects, ObjectManager, CountdownTask, Task, TaskManager } = api.core;
   const { giveReward } = require("../QuestRuntime");
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
@@ -185,28 +185,36 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   // The broom cupboard and the canes
   // ------------------------------------------------------------------------------------------
 
-  function swap(object, id) {
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()),
-      object.getType(), object.getFace(), object.getPrivateArea?.() ?? null), true);
+  /** The cupboard while its doors move, so a second click on the same tick, by anyone, moves them once. */
+  const moving = new WeakSet();
+
+  /** The reach and its sound, and the doors a tick later, whatever becomes of the player. */
+  function swapCupboard(player, object, id, animation, sound) {
+    if (moving.has(object)) return;
+    moving.add(object);
+    player.performAnimation(new Animation(animation));
+    player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    TaskManager.submit(new CountdownTask(null, 1, () => {
+      moving.delete(object);
+      const area = object.getPrivateArea?.() ?? null;
+      if (MapObjects.get(object.getId(), object.getLocation(), area) == null) return;
+      ObjectManager.replaceInPlace(object, new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), area));
+    }));
   }
 
-  /** The reach, then the doors open a tick later (ticks 1517-1520). */
+  /** Ticks 1517-1520; rsprox.net 369 ticks 2794-2795. */
   function openCupboard(event) {
     const { player, objectId, object } = event;
     if (objectId !== LOC.CUPBOARD || !object) return false;
-    player.performAnimation(new Animation(SEQ.OPEN_HIGH_CUPBOARD));
-    player.getPacketSender().sendSoundEffect(SOUND.CUPBOARD_OPEN, 1, 0);
-    later(player, 1, () => swap(object, LOC.CUPBOARD_OPEN));
+    swapCupboard(player, object, LOC.CUPBOARD_OPEN, SEQ.OPEN_HIGH_CUPBOARD, SOUND.CUPBOARD_OPEN);
     return true;
   }
 
-  /** Ours: no capture shuts it; the doors close with no sound. */
+  /** rsprox.net 369 ticks 2724-2725. */
   function shutCupboard(event) {
-    const { objectId, object } = event;
+    const { player, objectId, object } = event;
     if (objectId !== LOC.CUPBOARD_OPEN || !object) return false;
-    swap(object, LOC.CUPBOARD);
+    swapCupboard(player, object, LOC.CUPBOARD, SEQ.CLOSE_HIGH_CUPBOARD, SOUND.CUPBOARD_CLOSE);
     return true;
   }
 

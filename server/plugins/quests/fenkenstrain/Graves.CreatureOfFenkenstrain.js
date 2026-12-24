@@ -214,7 +214,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (objectId !== LOC.MEMORIAL) return false;
     player.sendMessage(at(location, ...STAR_MEMORIAL)
       ? "You find a depression in the memorial stone in the shape of a six-pointed star."
-      : "You find nothing remarkable about the memorial stone.");
+      : "You find nothing remarkable about the memorial stone. "); // the space is live's (rsprox.net 370 ticks 1922, 4313)
     return true;
   }
 

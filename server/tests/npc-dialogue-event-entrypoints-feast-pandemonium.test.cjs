@@ -1699,14 +1699,14 @@ test('Pandemonium native full bag refuses new salvage but permits a carried-cup 
   assert.equal(restored.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
 });
 
-test('Pandemonium native Close clears the flushed looping shore pose', async t => {
+test('Pandemonium a chat closed by other content clears the flushed looping shore pose', async t => {
   const f=pandemoniumCinematicFixture(t);
   await pandemoniumDeploy(f);f.tick(SCENE_OPENING);
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
   assert.equal(f.player.getAnimation(),null,'the real update flush has consumed its animation mask');
   const start=f.poses.length;
-  await f.connection.dispatch([{type:'interface_close'}]);f.connection.processTurnPackets();f.tick();
+  f.player.closeInterruptibleInterfaces();f.tick();
   assert.equal(f.quest.getStage(f.player),14);
   assert.ok(f.poses.slice(start).some(pose=>pose.id===core.Animation.DEFAULT_RESET_ANIMATION.getId()),'leaving cannot retain the captured looping floor pose');
 });
@@ -1734,7 +1734,7 @@ test('Pandemonium closing the final shore fade cancels its saved stage commit an
   const area = f.player.getPrivateArea();
   assert.ok(area instanceof core.TemplatedInstanceArea);
   assert.equal(f.quest.getStage(f.player), 14);
-  await f.connection.dispatch([{ type: 'interface_close' }]); f.connection.processTurnPackets();
+  f.player.closeInterruptibleInterfaces(); // As other content's interface does; the client's own close is held here.
   await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 }]);
   f.connection.processTurnPackets(); f.tick(15);
   assert.equal(area.isDestroyed(), true);

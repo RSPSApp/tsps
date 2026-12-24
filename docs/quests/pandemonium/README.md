@@ -33,7 +33,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
   please wait"). Every faded teleport had this. The fade now waits for the new
   map, as live's does, and so does the server's close of it (for up to 10 seconds).
-- **fixed** Walking away during one of Jim's two camera shots left the camera there.
+- **fixed** Walking away during one of Jim's camera shots left the camera there, and so did a move by the server, with the
+  narrow view, the hidden menus and the arrow. Another dialogue in the box's place gives them back too, and is left alone
+  (ours; no public recording).
 - **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
   from the map. Seen in a slow software-rendered client.
 - **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
@@ -55,6 +57,15 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The helm step waited for the player to continue, and the crew's first heading and two HUD steps came a tick
   early. None of them comes any more to a player who has left the helm or the ship, or is dying (ours; no public
   recording).
+- **fixed** Escape, the run orb, an emote, a side tab or a walk click broke off the salvage scene; they do nothing while a
+  scene holds the player now (ours; no public recording).
+- **fixed** A death or a teleport in the dark still carried the player into the pub, aboard, to the shipyard or into the
+  shop, and let a dying player walk. Each lets go of the player now (ours; no public recording). The same for a player
+  something moves out of the salvage set, who heard its next line; and a ship that stops at the wreck as its player dies
+  or teleports away has not arrived, also by the side panel's Stop. Whoever was moved off the ship or out of the set stays
+  where they are after a login (ours).
+- **fixed** Steve's shop and Will's explanation at the wreck took the place of a dialogue something else had just opened. The
+  shop stays shut then, and Will waits (ours; no public recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
@@ -152,6 +163,9 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   briefing's last line shows), 2 heading (with the crew's first line, a tick after the helm is taken), 3 stop
   (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 a tick after the arrival,
   7 hook, then at the shipyard 8 saws, 9 hammers, 10 gangplank, 11 hotspot, -1 once built.
+- **Leaving a scene** (ours; no public recording does it): on the way into the pub a death, a
+  teleport or a logout ends the scene at once with the screen and controls back, and never moves the player or opens a
+  talk. Stage 16 and the cup stay.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.

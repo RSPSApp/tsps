@@ -187,7 +187,16 @@ function setup() {
     restoreState(saved);
     for (const fn of hooks.login) fn({ player });
   };
-  const emit = (name, event) => { const full = { player, ...event }; api.emitCustomEvent(name, full); if (name === 'npc-dialogue:line') lastLineSpeakerId = full.speakerId ?? null; return full; };
+  // What the dialogue player gives with every line and action: the step, the page being played and where its talk began.
+  const complete = (name, { stepId, text, pages }) => (/^npc-dialogue:(line|action)$/.test(name)
+    ? { step: stepId ? { type: 'action', id: stepId, text } : { text }, playing: { page: pages?.[0]?.page ?? player.page }, startedOn: player.getLocation().clone() } : {});
+  const emit = (name, event) => {
+    const given = Object.fromEntries(Object.entries(event).filter(([, value]) => value !== undefined));
+    const full = { player, ...complete(name, event), ...given };
+    api.emitCustomEvent(name, full);
+    if (name === 'npc-dialogue:line') lastLineSpeakerId = full.speakerId ?? null;
+    return full;
+  };
   const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId });
   // A line's event comes as its chain is built; `before` runs as it shows, as the dialogue player does.
   const line = (npcId, text, step) => { const full = emit('npc-dialogue:line', { npcId, text, step }); full.before?.(); return full; };
@@ -247,7 +256,9 @@ const isShipTarget = (camera) => camera[0] === 'target' && Number.isInteger(came
 
 function load(harness, file) {
   require(path.join(__dirname, '..', 'plugins', 'quests', 'quests', file))(harness.api);
-  return runtime.getRegisteredQuests().find((quest) => file.startsWith(quest.name.replace(/\s/g, '')) || file.toLowerCase().startsWith(quest.key.split('_').map((w) => w[0]).join(''))) ?? runtime.getRegisteredQuests().at(-1);
+  const loaded = runtime.getRegisteredQuests().find((quest) => file.startsWith(quest.name.replace(/\s/g, '')) || file.toLowerCase().startsWith(quest.key.split('_').map((w) => w[0]).join(''))) ?? runtime.getRegisteredQuests().at(-1);
+  harness.player.page = loaded.name;
+  return loaded;
 }
 
 test('Pandemonium uses the captured varbit stages and the real raft cargo route', () => {
@@ -762,6 +773,7 @@ test('Pandemonium Jim\'s camera shots narrow the view, and walking away gives it
     let current = {};
     h.player.getDialogueManager = () => ({ isActive: () => !!current, getCurrent: () => current });
     const board = h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.JUNIOR_JIM_2, stepId: 'VOIS_P', kind: 'message' });
+    board.opened(current);
     for (let i = 0; i < 5; i++) h.tickOnce();
     assert.equal(h.varbits.get(4606), 4, `${ending}: fov_clamp while the box is up`);
     assert.deepEqual(hidden, [true]);

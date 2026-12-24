@@ -502,6 +502,27 @@ test("the docking-point box has its camera and arrow", async (t) => {
   assert.equal(arrows.length, 1);
 });
 
+// Ours: no public recording moves a player out of one.
+test("a player moved away from the docking-point box has the camera, the view, the menus and the arrow back", async (t) => {
+  const f = actor(t, { stage: 30, at: DOCK });
+  const hidden = [], sender = f.player.getPacketSender(), reset = sender.sendCameraReset;
+  let resets = 0;
+  sender.sendCameraReset = function (...args) { resets++; return reset.apply(this, args); };
+  for (const name of ["sendHideNpcOps", "sendHideObjOps"]) {
+    const real = sender[name];
+    sender[name] = function (on) { hidden.push(on); return real.call(this, on); };
+  }
+  await talk(f, dockJim(f), DOCK);
+  await read(f, { done: () => f.cameras.length > 0 });
+  const view = () => [4606, 14192].map((id) => Number(sender.getVarbit(id)) || 0);
+  assert.ok(view().every((value) => value > 0), `${view()}`);
+  assert.deepEqual([hidden, resets], [[true, true], 0]);
+  f.player.moveTo(new core.Location(...LUMBRIDGE));
+  h.ticks(f, 2);
+  assert.deepEqual([view(), hidden, resets], [[0, 0], [true, true, false, false], 1]);
+  assert.equal(h.shown(f)?.text || undefined, undefined);
+});
+
 test("Jim's thanks, Old Grog and Steve's reward", async (t) => {
   const f = actor(t, { stage: 44, at: DOCK });
   await talk(f, dockJim(f), DOCK);
@@ -784,3 +805,133 @@ for (const [name, leave] of [["a death", (f) => die(f)], ["a teleport", (f) => f
     assert.deepEqual(shown, []);
   });
 }
+
+/** The client's own ways to close a chat or act beside it, none of which a held scene lets through. */
+const HELD_CLICKS = {
+  Escape: () => ({ type: "interface_close" }),
+  "the run orb": () => ({ type: "varp_transmit", varpId: 173, value: 1 }),
+  "an emote": () => ({ type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, slot: 0, itemId: -1 }),
+  "a side tab": () => ({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, slot: 0, itemId: I.TINDERBOX }),
+  "a move": (f) => ({ type: "move", worldX: tile(f)[0], worldY: tile(f)[1] - 1, modifierFlags: 0, run: false }),
+};
+
+test("nothing the client can close or click breaks the salvage scene or the way into the pub", async (t) => {
+  for (const [name, packet] of Object.entries(HELD_CLICKS)) {
+    const f = actor(t, { stage: 14, items: [I.TINDERBOX] });
+    await deploy(f);
+    const press = async () => {
+      const current = f.player.getDialogueManager().getCurrent();
+      await f.connection.dispatch([packet(f)]);
+      assert.equal(f.player.getDialogueManager().getCurrent(), current, name);
+    };
+    await press();
+    for (let i = 0; i < 260 && h.stage(f) !== 16; i++) {
+      await press();
+      if (h.shown(f)?.text) await h.continueLine(f); else h.tick(f);
+    }
+    assert.equal(h.stage(f), 16, name);
+    for (let i = 0; i < 3; i++) { await press(); h.tick(f); }
+    h.tick(f);
+    assert.match(h.shown(f)?.text ?? "", /./, `${name}: Steve's greeting`);
+    assert.deepEqual([cups(f), tile(f)], [1, [3050, 2968]], name);
+    f.player.getPacketSender().sendInterfaceRemoval();
+  }
+});
+
+/** Every way out of a scene that no click makes. */
+const WAYS_OUT = {
+  "a spell": (f) => teleport(f),
+  "a teleport tab": (f) => core.TeleportHandler.teleport(f.player, new core.Location(...LUMBRIDGE), core.TeleportType.TELE_TAB, false),
+  "a move by the server": (f) => f.player.moveTo(new core.Location(...LUMBRIDGE)),
+  "a death": die,
+};
+const letGo = (f, name, { fading = false } = {}) => {
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${name}: free to walk`);
+  assert.equal(f.player.isUntargetable(), false, name);
+  assert.equal(minimap(f), 0, `${name}: the minimap`);
+  if (!fading) assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined, `${name}: the dark`);
+};
+
+test("a player who leaves on the way into the pub is let go, and Steve waits to be asked", async (t) => {
+  for (const [name, leave] of Object.entries(WAYS_OUT)) for (const wait of [0, 1, 2, 3]) {
+    const f = actor(t, { stage: 14 });
+    await deploy(f);
+    await read(f, { quiet: 30, done: () => h.stage(f) === 16 });
+    h.ticks(f, wait);
+    leave(f);
+    const from = f.said.length;
+    let dying = 0;
+    for (let i = 0; i < 15; i++) {
+      h.tick(f);
+      if (f.player.isDying && ++dying > 1) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "a dying player stays put");
+    }
+    letGo(f, `${name} after ${wait}`);
+    assert.deepEqual(f.said.slice(from).filter(({ text }) => text), [], `${name} after ${wait}`);
+    assert.deepEqual([h.stage(f), cups(f)], [16, 1]);
+    assert.ok(Math.abs(tile(f)[0] - PUB[0]) > 20, "not brought back");
+  }
+});
+
+test("a player gone before the ship, the shipyard or the shop is not brought to it", async (t) => {
+  for (const [name, leave] of [["moved", WAYS_OUT["a move by the server"]], ["dead", die], ["teleporting", WAYS_OUT["a spell"]]]) {
+    const f = actor(t);
+    await talk(f, h.spawn(f, N.WILL, [3025, 3208, 0]));
+    await read(f, { picks: ["Yes.", "I guess I'm ready..."], done: () => minimap(f) === 2 || ship(f) });
+    if (!ship(f)) {
+      leave(f);
+      h.ticks(f, 15);
+      assert.equal(ship(f), undefined, `${name}: no ship`);
+      assert.ok(h.stage(f) < 6, name);
+      letGo(f, name);
+    } else assert.fail("boarded at once");
+
+    const g = actor(t, { stage: 26, at: DOCK, items: [I.OLD_CUP] });
+    await talk(g, dockJim(g), DOCK);
+    await read(g, { quiet: 12, done: () => minimap(g) === 2 });
+    leave(g);
+    h.ticks(g, 15);
+    assert.ok(tile(g)[1] > 2800, `${name}: not at the shipyard`);
+    assert.equal(g.player.getDialogueManager().isActive(), false, name);
+    letGo(g, name);
+  }
+  const { ShopManager } = core, open = ShopManager.open, opened = [];
+  ShopManager.open = (...args) => { opened.push(args[1]); };
+  try {
+    for (const [leave, count] of [[() => {}, 1], [WAYS_OUT["a move by the server"], 1], [die, 1]]) {
+      const f = actor(t, { stage: 24, at: PUB });
+      h.PM.emitCustomEvent("npc-dialogue:action", {
+        player: f.player, npcId: N.SQUAWKING_STEVE_BEANIE, stepId: "n-AhO0", step: { type: "action", id: "n-AhO0" },
+        playing: { page: "Pandemonium" }, startedOn: f.player.getLocation().clone() });
+      leave(f);
+      h.ticks(f, 2);
+      assert.equal(opened.length, count);
+    }
+  } finally { ShopManager.open = open; }
+});
+
+test("a player moved off the deck in the dark is not brought to the salvage, to Port Sarim or into the crew's talk", async (t) => {
+  const starts = {
+    "the hook": async () => { const f = actor(t, { stage: 14 }); await deploy(f); h.tick(f); return f; },
+    "going ashore": async () => {
+      const f = actor(t, { stage: 8 });
+      h.PM.emitCustomEvent("sailing:disembark-supplied", { player: f.player, boat: ship(f).boat, dock: { id: "port_sarim", theName: "Port Sarim" } });
+      return f;
+    },
+    "the welcome aboard": async () => {
+      const f = actor(t);
+      await talk(f, h.spawn(f, N.WILL, [3025, 3208, 0]));
+      await read(f, { picks: ["Yes.", "I guess I'm ready..."], done: () => ship(f) });
+      h.tick(f);
+      return f;
+    },
+  };
+  for (const [name, start] of Object.entries(starts)) {
+    const f = await start();
+    assert.ok(ship(f), name);
+    f.player.moveTo(new core.Location(...LUMBRIDGE));
+    h.ticks(f, 15);
+    assert.deepEqual(tile(f), LUMBRIDGE.slice(0, 2), name);
+    assert.equal(h.shown(f)?.text || undefined, undefined, name);
+    letGo(f, name);
+  }
+});

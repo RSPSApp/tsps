@@ -21,13 +21,16 @@ const SILVER_PARTYHAT = "Silver partyhat";
 /** The buffalo's own spawn (npc-spawns.json): two tiles wide, its north-east tile is the Wiki's 1614,3092. */
 const BUFFALO_SPAWN = [1613, 3091, 0];
 const DIG_TILE = [1500, 3064, 0];
+/** Any dig's (items/Spade.plugin.js), which doesn't run once a dig is claimed. */
+const DIG_ANIMATION = 830;
+const DIG_SOUND = 1470;
 const DUG_UP = "You dig up a small token.";
 const TRACK = "Scape Main";
 const CALCIFIED_ROCKS = "Calcified rocks";
 const CITIZEN = "Citizen";
 const CITIZEN_TILE = [1691, 3130, 0];
-/** Neypotzli's west bream spot: the Streambound Cavern (Wiki map pin 1503,9694). */
-const STREAMBOUND_SPOT = [1501, 9698];
+/** The Streambound Cavern's two bream spots (Wiki, Fishing spot (river)). */
+const STREAMBOUND_SPOTS = [[1501, 9698], [1521, 9689]];
 const SORT_VARBIT = "questlist_sort_type";
 /** "Storyline" in the setting's own list (cache enum 4244). */
 const SORT_STORYLINE = 5;
@@ -62,7 +65,9 @@ function onBuffaloDrops({ player, npc, drops }) {
 /** Returns false (the click goes on to other digs) unless a token came up. */
 function onDig({ player }) {
   if (!isAt(player.getLocation(), DIG_TILE) || !Common.find(player, "digging")) return false;
-  const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = Common.core();
+  const { Animation, DialogueChainBuilder, ItemStatementDialogue, EndDialogue, Sound, Sounds } = Common.core();
+  player.performAnimation(new Animation(DIG_ANIMATION));
+  Sounds.sendSound(player, new Sound(DIG_SOUND, 1, 0, 0));
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()
     .add(new ItemStatementDialogue(0, Common.tokenOf("digging"), DUG_UP))
     .add(new EndDialogue(1)));
@@ -83,7 +88,7 @@ function onPickpocketed({ player, npc }) {
 }
 
 function onBreamCaught({ player, spot }) {
-  if (spot.tile[0] !== STREAMBOUND_SPOT[0] || spot.tile[1] !== STREAMBOUND_SPOT[1]) return;
+  if (!STREAMBOUND_SPOTS.some(([x, y]) => spot.tile[0] === x && spot.tile[1] === y)) return;
   const sort = player.getPacketSender().getVarbit(Common.core().CacheDefinitions.getVarbitId(SORT_VARBIT));
   if (sort === SORT_STORYLINE) Common.find(player, "fishing", "You find a small token while fishing.");
 }

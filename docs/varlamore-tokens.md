@@ -20,6 +20,8 @@ counted). A one-letter name has this order from Monday on, and each letter more 
 | 6 | Bream in the Streambound Cavern | with the Quest List sorted by Storyline |
 | 7 | Breaking down blessed bat bones | anywhere |
 
+The buffalo's row in the drop dump (any buffalo, an assumed 1/128) is taken out in `npc-drop-overrides.json`.
+
 A source gives no second token while its first is in the inventory. One in the bank doesn't matter.
 
 Other plugins report what happened through events: `drops:rolled` (now with the Colosseum's `wave`), `npc-drops:add`,

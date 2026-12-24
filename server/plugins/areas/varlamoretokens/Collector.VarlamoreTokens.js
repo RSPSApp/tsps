@@ -15,7 +15,7 @@ const WAVE = 863; // emote_wave, the Wave emote's
 const CLUE_ITEMS = ["Emerald necklace", "Blue skirt", "Turquoise robe top"];
 /** The building inside its walls, on all its floors; its front is set back between the two wings. */
 const MUSEUM = { x: [1702, 1722], y: [3155, 3168], maxZ: 2 };
-const PORCH = { x: [1707, 1717], y: [3155, 3157] };
+const PORCH = { x: [1707, 1717], y: [3155, 3158] };
 const STAY_TICKS = 100;
 const LEAVE_TICKS = 2;
 const GONE = "The Collector waves at the player and disappears.";
@@ -100,12 +100,12 @@ const isVisitor = (player, npc) => npc != null && visits.get(player)?.npc === np
 function talkTo({ player, npc, npcId }) {
   if (!isVisitor(player, npc)) return false;
   if (visits.get(player).leaving) return true;
-  Common.api().emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: TALK, exact: true });
+  Common.api().emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: TALK, exact: true, whileTalking: true });
   return true;
 }
 
-function answerBranch({ player, npc, stepId, playing }) {
-  const branch = playing?.page === PAGE && isVisitor(player, npc) ? BRANCHES.get(stepId) : null;
+function answerBranch({ player, stepId, playing }) {
+  const branch = playing?.page === PAGE ? BRANCHES.get(stepId) : null;
   return branch ? branch(Common.different(player, Common.RED)) : null;
 }
 
@@ -130,7 +130,8 @@ function waveGoodbye(player, visit) {
 
 function onTalkAction(event) {
   const { player, npc, playing, stepId } = event;
-  if (event.handled || playing?.page !== PAGE || !isVisitor(player, npc)) return;
+  if (event.handled || playing?.page !== PAGE || !(stepId === SHOWN || stepId === HANDED_OVER || event.text === GONE)) return;
+  if (!isVisitor(player, npc)) { event.end = true; return; }
   if (stepId === SHOWN) event.box = { items: [Common.RED[0], Common.RED[0]] };
   else if (stepId === HANDED_OVER) handOver(event);
   else if (event.text === GONE) { event.handled = true; waveGoodbye(player, visits.get(player)); }

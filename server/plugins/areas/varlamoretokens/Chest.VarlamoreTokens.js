@@ -11,7 +11,7 @@ const LocRevert = require("../../objects/LocRevert");
 const CHEST = "varlamore_nice_chest";
 const CHEST_OPEN = "varlamore_nice_chest_open";
 const OPEN_TICKS = 5;
-const RIGHT_CHEST = "varlamore-tokens:nice-chest";
+const RIGHT_CHEST_ATTRIBUTE = "varlamore-tokens:nice-chest";
 const STUCK = "You put your nice key into the lock and give it a wiggle, but it just won't quite budge.";
 const FOUND = "You find something nice.";
 const PLEASED = "Wow, this is really nice.";
@@ -20,10 +20,10 @@ const CHESTS = ["1623,3162,0", "1637,3110,0", "1665,3082,0", "1694,3121,0", "174
   "1629,3094,1", "1657,3142,1", "1743,3173,1", "1769,3099,1", "1716,3117,2", "1654,9572,0"];
 
 function rightChest(player, random = Math.random) {
-  const known = player.getAttribute(RIGHT_CHEST);
+  const known = player.getAttribute(RIGHT_CHEST_ATTRIBUTE);
   if (CHESTS.includes(known)) return known;
   const drawn = CHESTS[Math.floor(random() * CHESTS.length)];
-  player.setAttribute(RIGHT_CHEST, drawn);
+  player.setAttribute(RIGHT_CHEST_ATTRIBUTE, drawn);
   return drawn;
 }
 
@@ -48,7 +48,7 @@ function useKey({ player, itemId, object }) {
   if (!inventory.contains(itemId)) return true;
   inventory.deleteNumber(itemId, 1);
   inventory.add(new Item(ItemIdentifiers.UNCUT_RED_TOPAZ, 1), true);
-  player.setAttribute(RIGHT_CHEST, "");
+  player.setAttribute(RIGHT_CHEST_ATTRIBUTE, "");
   openChest(object);
   player.sendMessage(FOUND);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, PLEASED)).add(new EndDialogue(1)));
@@ -56,8 +56,8 @@ function useKey({ player, itemId, object }) {
 }
 
 function attach(api) {
-  api.persistAttribute(RIGHT_CHEST, "");
+  api.persistAttribute(RIGHT_CHEST_ATTRIBUTE, "");
   api.onItemOnObject("A nice key", "Chest", useKey);
 }
 
-module.exports = { attach, CHESTS, RIGHT_CHEST };
+module.exports = { attach, CHESTS, RIGHT_CHEST_ATTRIBUTE };

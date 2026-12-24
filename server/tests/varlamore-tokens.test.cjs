@@ -8,6 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 const Common = require("../plugins/areas/varlamoretokens/Common.VarlamoreTokens");
 const Collector = require("../plugins/areas/varlamoretokens/Collector.VarlamoreTokens");
 const Chest = require("../plugins/areas/varlamoretokens/Chest.VarlamoreTokens");
+const Cobado = require("../plugins/areas/varlamoretokens/Cobado.VarlamoreTokens");
 
 const INVENTORY = 149 << 16;
 const EMOTES = (216 << 16) | 2;
@@ -23,7 +24,7 @@ let I;
 let core;
 
 before(async () => {
-  await h.setup([[1500, 3064], [1613, 3091], [1691, 3130], [1712, 3163], [1501, 9698], [1623, 3162], [1497, 9540]], { definitions: true });
+  await h.setup([[1500, 3064], [1613, 3091], [1691, 3130], [1712, 3163], [1501, 9698], [1521, 9689], [1623, 3162], [1497, 9540]], { definitions: true });
   core = h.core;
   I = core.ItemIdentifiers;
 });
@@ -66,6 +67,7 @@ test("digging: the tile, the day, no second while the first is carried, and a fu
   h.ticks(f, 3);
   assert.equal(has(f, token("digging")), 1);
   assert.match(h.shown(f)?.text ?? "", /You dig up a small token\./);
+  assert.ok(f.animations.some((animation) => animation.id === 830), "dug, not only found");
   await h.continueLine(f);
   await items(f, I.SPADE, "Dig");
   h.ticks(f, 3);
@@ -147,6 +149,8 @@ async function kill(f, npc) {
 
 test("the buffalo: its pen's own, in gloves that keep nettles off, killed by a real attack", async (t) => {
   onDayOf(t, "buffalo");
+  const random = Math.random;
+  t.mock.method(Math, "random", () => /NpcDrops\.plugin/.test(new Error().stack) ? 0 : random()); // any row with a chance drops
   for (const [spawn, gloves, expected] of [
     [[1613, 3091, 0], I.LEATHER_GLOVES, true], [[1613, 3091, 0], null, false], [[1610, 3091, 0], I.LEATHER_GLOVES, false],
   ]) {
@@ -156,6 +160,8 @@ test("the buffalo: its pen's own, in gloves that keep nettles off, killed by a r
     const dropped = core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), token("buffalo"), at, null);
     assert.equal(dropped != null, expected, `${spawn} ${gloves}`);
     assert.equal(heard(f, "The buffalo drops a small token."), expected ? 1 : 0);
+    const others = Common.RED.filter((red) => red !== token("buffalo"));
+    assert.deepEqual(others.filter((red) => core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), red, at, null)), [], "nor another source's");
     if (dropped) core.ItemOnGroundManager.deregister(dropped);
   }
 });
@@ -194,9 +200,9 @@ test("the Colosseum: wave 3's loot has one for a partyhat, whatever its colour b
   assert.equal(rolled(4, I.RED_PARTYHAT), false);
 });
 
-/** Fishes the west bream spot until something is caught, moving to each lane as needed. */
-async function fishBream(f) {
-  await h.dispatch(f, { type: "object_option", id: 62193, x: 1501, y: 9698, clickType: 1 });
+/** Fishes a bream spot until something is caught, moving to each lane as needed. */
+async function fishBream(f, [x, y]) {
+  await h.dispatch(f, { type: "object_option", id: 62193, x, y, clickType: 1 });
   const before = f.player.getInventory().getValidItems().length;
   for (let i = 0; i < 400; i++) {
     h.tick(f);
@@ -220,12 +226,14 @@ async function sortQuestList(f, option) {
 
 test("fishing: bream with the quest list sorted by Storyline", async (t) => {
   onDayOf(t, "fishing");
-  for (const [sort, expected] of [[5, 1], [1, 0]]) {
-    const f = h.actor(t, { at: [1501, 9699, 0], items: [I.BIG_FISHING_NET], done: ["lost_city", "perilous_moons"] });
+  for (const [sort, expected, spot, at] of [
+    [5, 1, [1501, 9698], [1501, 9699, 0]], [1, 0, [1501, 9698], [1501, 9699, 0]], [5, 1, [1521, 9689], [1520, 9689, 0]],
+  ]) {
+    const f = h.actor(t, { at, items: [I.BIG_FISHING_NET], done: ["lost_city", "perilous_moons"] });
     f.player.getSkillManager().setMaxLevels(core.Skill.FISHING, 99);
     f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99, false);
     await sortQuestList(f, sort);
-    assert.equal(await fishBream(f), true, "a bream");
+    assert.equal(await fishBream(f, spot), true, "a bream");
     assert.equal(has(f, token("fishing")), expected);
     assert.equal(heard(f, "You find a small token while fishing."), expected);
   }
@@ -264,8 +272,10 @@ test("a yawn in the Grand Museum calls the Collector to a player in one or two o
   assert.equal(await yawn(three), null, "all three are the clue's");
   const none = h.actor(t, { at: MUSEUM });
   assert.equal(await yawn(none), null, "none");
-  const outside = visitor(t, { at: [1712, 3156, 0] });
-  assert.equal(await yawn(outside), null, "in front of the doors");
+  for (const y of [3156, 3158]) {
+    const outside = visitor(t, { at: [1712, y, 0] });
+    assert.equal(await yawn(outside), null, "in front of the doors");
+  }
 });
 
 test("seven tokens for a nice key, and he goes", async (t) => {
@@ -310,6 +320,17 @@ test("six tokens, none, or a refusal keep everything; and a token lost mid-talk 
   assert.equal(Common.different(cheat.player, Common.RED), 6);
 });
 
+test("a player moved away mid-talk hands over nothing and is told nothing", async (t) => {
+  const f = visitor(t, { items: [...Common.RED] });
+  const npc = await yawn(f);
+  await h.converse(f, () => h.talk(f, npc), ["Yes, here they are."]);
+  f.player.setLocation(new core.Location(1712, 3110, 0));
+  h.ticks(f, 2);
+  const said = await h.converse(f, async () => h.choose(f, "Yes, I suppose you can."));
+  assert.equal(said.some((line) => /You hand your collection/.test(line)), false, JSON.stringify(said));
+  assert.deepEqual([has(f, I.A_NICE_KEY), Common.different(f.player, Common.RED)], [0, 7]);
+});
+
 test("he leaves with his player, and after a minute untalked to", async (t) => {
   const f = visitor(t);
   const npc = await yawn(f);
@@ -338,13 +359,13 @@ test("a nice key opens the one chest that is the player's, and no other", async 
   const loc = core.CacheDefinitions.getLocId("varlamore_nice_chest");
   const here = Chest.CHESTS[0].split(",").map(Number);
   const f = h.actor(t, { at: [here[0], here[1] + 1, 0], items: [I.A_NICE_KEY] });
-  f.player.setAttribute(Chest.RIGHT_CHEST, Chest.CHESTS[5]);
+  f.player.setAttribute(Chest.RIGHT_CHEST_ATTRIBUTE, Chest.CHESTS[5]);
   await useOnLoc(f, I.A_NICE_KEY, loc, here);
   h.ticks(f, 3);
   assert.equal(heard(f, "You put your nice key into the lock and give it a wiggle, but it just won't quite budge."), 1);
   assert.equal(has(f, I.A_NICE_KEY), 1);
 
-  f.player.setAttribute(Chest.RIGHT_CHEST, Chest.CHESTS[0]);
+  f.player.setAttribute(Chest.RIGHT_CHEST_ATTRIBUTE, Chest.CHESTS[0]);
   await useOnLoc(f, I.A_NICE_KEY, loc, here);
   h.ticks(f, 2);
   assert.equal(heard(f, "You find something nice."), 1);
@@ -354,7 +375,7 @@ test("a nice key opens the one chest that is the player's, and no other", async 
   assert.equal(at(), core.CacheDefinitions.getLocId("varlamore_nice_chest_open"));
   h.ticks(f, 8);
   assert.equal(at(), loc, "shut again");
-  assert.equal(f.player.getAttribute(Chest.RIGHT_CHEST), "", "drawn anew for the next key");
+  assert.equal(f.player.getAttribute(Chest.RIGHT_CHEST_ATTRIBUTE), "", "drawn anew for the next key");
 });
 
 // ------------------------------------------------------------------ Cobado
@@ -369,12 +390,12 @@ function shopper(t, held) {
 }
 
 /** Asks about the orange on his head, whichever menu it takes. */
-async function askAboutOrange(f) {
+async function askAboutOrange(f, chosen = () => {}) {
   const from = f.said.length;
   await h.talk(f, f.cobado);
   for (let i = 0; i < 40 && h.shown(f); i++) {
     const line = h.shown(f);
-    if (line.who === "menu") await h.choose(f, line.text.split("|").find((option) => /orange|head|token/i.test(option)) ?? line.text.split("|").at(-1));
+    if (line.who === "menu") { await h.choose(f, line.text.split("|").find((option) => /orange|head|token/i.test(option)) ?? line.text.split("|").at(-1)); chosen(); }
     else await h.continueLine(f);
   }
   return f.said.slice(from).map((line) => line.text).join("\n");
@@ -400,4 +421,10 @@ test("Cobado: one coin, once, for the purple token without the rest; nothing wit
   const bare = shopper(t, [...Common.RED]);
   await askAboutOrange(bare);
   assert.equal(has(bare, I.COINS), 0);
+});
+
+test("Cobado: a player moved away mid-talk gets nothing", async (t) => {
+  const f = shopper(t, [...Common.RED, ...Common.NASTY.slice(0, 4), Common.PURPLE[0]]);
+  await askAboutOrange(f, () => f.player.setLocation(new core.Location(1712, 3110, 0)));
+  assert.deepEqual([has(f, I.COINS), has(f, I.BLUEBERRY_MUFFIN), Boolean(f.player.getAttribute(Cobado.REWARDED_ATTRIBUTE))], [0, 0, false]);
 });

@@ -41,7 +41,7 @@ function craft(api, event) {
     player.sendMessage(`You need a Runecrafting level of at least ${LEVEL} to craft this.`);
     return;
   }
-  const { slots: essence, daeyalt } = Shared.essence(api, player, Shared.standIns(api, player));
+  const { slots: essence, daeyalt } = Shared.essence(api, player, objectId, Shared.standIns(api, player));
   const fireRunes = Shared.takeable(inventory, I.FIRE_RUNE), splinters = Shared.takeable(inventory, I.SUNFIRE_SPLINTERS);
   const missing = [["pure essence", essence], ["fire runes", fireRunes], ["sunfire splinters", splinters]]
     .find(([, slots]) => slots.length === 0);

@@ -1,0 +1,11 @@
+{
+  "item": "Minigames/Guardians of the Rift",
+  "note": "2026-12-24, branch feat/rift-combination-stones: combination runes and aether runes can be made from guardian essence, for a polyelemental or polycatalytic stone each time one binds, with the altar's own cell charge and portal talisman chance. The abyssal lantern's other logs work, worn or carried: normal, coloured and maple logs find more portal talismans, and oak, yew and redwood logs have a 5% or 10% chance to double a gain of energy and raise a game's 1,200 as much. Sources: Wiki pages Guardians of the Rift (and Strategies) and Abyssal lantern, and the doubled gains in 26 rsprox.com recordings; no recording of a combination rune made in the Rift was found. Verified by server/tests/rift-combination-runes.test.cjs through the real clicks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/guardiansoftherift/Altars.GuardiansOfTheRift.js",
+    "server/plugins/minigames/guardiansoftherift/Game.GuardiansOfTheRift.js",
+    "server/plugins/skills/runecrafting/Combination.Runecrafting.js",
+    "server/plugins/skills/runecrafting/Lantern.Runecrafting.js",
+    "server/tests/rift-combination-runes.test.cjs"
+  ]
+}

@@ -71,12 +71,19 @@ function spent(inventory, slots, amount) {
 }
 
 /**
- * `{ slots, daeyalt }`: the essence the next use binds, with `others` in place of pure essence. Wiki (Daeyalt essence): daeyalt binds first, for 1.5 times the
- * experience; pure essence takes a second use, and what binds in place of pure essence goes with it, after it.
+ * `{ slots, daeyalt, stone }`: the essence the next use on `objectId` binds, with `others` in place of pure essence. Wiki
+ * (Daeyalt essence): daeyalt binds first, for 1.5 times the experience; pure essence takes a second use, and what binds in
+ * place of pure essence goes with it, after it.
+ * "runecrafting:minigame-essence" { player, objectId, itemId, stone }: a minigame sets the essence of its own that binds at
+ * this altar, before any other and alone, and the item each one that binds gives besides its rune (Guardians of the Rift).
  */
-function essence(api, player, others) {
+function essence(api, player, objectId, others) {
   const { DAEYALT_ESSENCE, PURE_ESSENCE } = api.core.ItemIdentifiers;
   const inventory = player.getInventory();
+  const minigame = { player, objectId, itemId: null, stone: null };
+  api.emitCustomEvent("runecrafting:minigame-essence", minigame);
+  const own = takeable(inventory, minigame.itemId);
+  if (own.length > 0) return { slots: own, daeyalt: false, stone: minigame.stone };
   const daeyalt = takeable(inventory, DAEYALT_ESSENCE);
   if (daeyalt.length > 0) return { slots: daeyalt, daeyalt: true };
   const ids = [PURE_ESSENCE, ...others.filter((id) => id !== PURE_ESSENCE && id !== DAEYALT_ESSENCE)];

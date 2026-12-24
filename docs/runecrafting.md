@@ -208,6 +208,8 @@ Bloodbark armour; rsprox captures 1632 and 1636, rev 226).
   the Eye fit (rsprox local 1002415, 1002458, 1002459, 1002467; rev 241-242, Runecraft 98): the line came 27 times,
   27.8 expected. They give no experience, count toward the diary tasks (Wiki: Falador and Varrock Diary), and aren't
   taken on runic extracts or blood essence.
+- **In the Rift:** the other logs raise the chance of a portal talisman or double energy
+  ([guardians-of-the-rift.md](guardians-of-the-rift.md)).
 - It works worn or carried, and outside the Rift too (Wiki). The Wiki disagrees with itself on carrying: the Abyssal
   lantern page says it "does not have to be equipped", the Runecraft page says "when equipped" for the magic and
   blisterwood ones. The item's own page is followed; none of the four recordings above shows a craft

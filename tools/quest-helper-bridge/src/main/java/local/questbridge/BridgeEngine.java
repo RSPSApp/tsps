@@ -179,6 +179,7 @@ public final class BridgeEngine implements AutoCloseable {
       try (var projection = new SnapshotProjection(s.snapshot)) {
         if (!s.started) {
           s.snapshot.deltaEvents.clear();
+          s.snapshot.variableEvents.clear();
           s.start();
           s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
@@ -205,6 +206,7 @@ public final class BridgeEngine implements AutoCloseable {
         }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
+        s.tellVariables();
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
         s.services.flush();
@@ -400,12 +402,25 @@ public final class BridgeEngine implements AutoCloseable {
         shortestPath = services.config.useShortestPath();
         helper.init();
         helper.startUp(services.config);
+        renumberNpcs();
         services.bus.register(helper);
         services.flush();
       } catch (RuntimeException error) {
         abortCurrentStep(error);
         services.bus.unregister(helper);
         throw error;
+      }
+    }
+
+    /** Revision 242 gave Crab Quest's floatsam (16475-16477) new ids; the pinned helper's are someone else's now. */
+    private void renumberNpcs() {
+      if (!key.equals("crab_quest")) return;
+      for (var member : helper.getClass().getDeclaredFields()) {
+        if (!NpcStep.class.isAssignableFrom(member.getType())) continue;
+        NpcStep step = (NpcStep) field(helper, member.getName());
+        if (step == null || !step.allIds().contains(16475)) continue;
+        step.addAlternateNpcs(16817, 16818, 16819);
+        if (helper.getCurrentStep() != null && helper.getCurrentStep().getActiveStep() == step) step.scanForNpcs();
       }
     }
 
@@ -567,6 +582,17 @@ public final class BridgeEngine implements AutoCloseable {
       } finally {
         services.releaseMocks();
       }
+    }
+
+    /**
+     * Tells the steps of changed variables: puzzle steps work out their next click only then. A step's own exception is
+     * dropped, as RuneLite's event bus logs it and goes on; a missing definition is asked for and the changes told again.
+     */
+    void tellVariables() {
+      for (var event : snapshot.variableEvents) services.bus.post(event);
+      services.eventErrors.removeIf(error -> !(error instanceof BridgeFailure));
+      services.flush();
+      snapshot.variableEvents.clear();
     }
 
     void event(JsonObject e) {

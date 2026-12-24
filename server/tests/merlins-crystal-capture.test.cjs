@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { encodePlayJingle, encodeSound, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
 const KEY = "merlins_crystal";
@@ -66,6 +67,15 @@ function landHit(attacker, target, damage) {
   const hit = new h.core.PendingHit(attacker, target, h.core.CombatFactory.MELEE_COMBAT,
     { delay: 0, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
   target.getCombat().getHitQueue().addPendingHit(hit, 0);
+}
+
+/** Keeps every packet the client is sent; the returned function counts the ones equal to `packet`. */
+function recordPackets(f) {
+  const packets = [];
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { packets.push(Buffer.from(packet)); return send(packet); };
+  return (packet) => packets.filter((sent) => sent.equals(Buffer.from(packet))).length;
 }
 
 const quest = () => h.quest(KEY);
@@ -341,13 +351,16 @@ test("t854-971: the crate ride: the fade, the copy with no minimap or tabs, the 
   assert.deepEqual(h.shown(f)?.text, "The crate is empty. It's just about big enough to hide inside.");
   await h.continueLine(f);
   await h.choose(f, "Yes.");
-  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.");
+  const boxText = () => f.calls.filter((c) => c.name === "sendString" && c.args[1] === ((229 << 16) | 3)).at(-1)?.args[0];
+  assert.equal(boxText(), "You climb inside the crate and wait.");
   assert.deepEqual(f.animations.map((a) => a.id), [827]);
   const fades = () => f.calls.filter((c) => c.name === "mountSubInterface" && c.args[1] === 174)
     .map((c) => c.args[3]?.postScripts?.[0]?.args);
   assert.deepEqual(fades(), [[0, 255, 0, 0, 50]], "the fade out with Yes (tick 926)");
+  const CONTINUE = (229 << 16) | 4;
+  const continueText = () => f.calls.filter((c) => c.name === "sendString" && c.args[1] === CONTINUE).at(-1)?.args[0];
+  assert.equal(continueText(), "", "no Continue while the screen is dark");
   h.ticks(f, 2);
-  assert.deepEqual(fades().at(-1), [0, 0, 0, 255, 50], "the fade in with the copy (928)");
   assert.ok(f.calls.some((c) => c.name === "sendHideNpcOps" && c.args[0] === true), "NPC menus hidden (928)");
   // The copy of 2776,9848, the minimap off and cutscene_status on.
   const inside = f.player.getLocation();
@@ -361,13 +374,28 @@ test("t854-971: the crate ride: the fade, the copy with no minimap or tabs, the 
   }
   assert.equal(varbit(f, MINIMAP_STATE), 2);
   assert.equal(varbit(f, CUTSCENE_STATUS), 1);
-  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.", "the box is still up after the copy");
+  // A continue in the dark is not taken.
+  await h.continueLine(f);
+  assert.equal(boxText(), "You climb inside the crate and wait.");
+  for (let i = 0; i < 10 && fades().length === 1; i++) {
+    assert.equal(continueText(), "");
+    h.tick(f);
+  }
+  const fadeTicks = f.calls.filter((c) => c.name === "mountSubInterface" && c.args[1] === 174).map((c) => c.tick);
+  assert.equal(fadeTicks[1] - fadeTicks[0], 5, "five ticks of dark");
+  assert.deepEqual(fades().at(-1), [0, 0, 0, 255, 50], "the fade in, five ticks after Yes");
+  assert.equal(continueText(), "Click here to continue", "and the box can be continued");
+  assert.equal(h.shown(f)?.text, "You climb inside the crate and wait.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "And wait...");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "And wait...", "twice before the voices");
   const said = await play(f, null, ["No.", "Yes."], { pace: 1 });
-  assert.deepEqual(said.slice(0, 3), ["StatementDialogue: And wait...",
-    "StatementDialogue: You hear voices outside the crate. Is this your crate, Arhein?",
+  assert.deepEqual(said.slice(0, 2), ["StatementDialogue: You hear voices outside the crate. Is this your crate, Arhein?",
     "StatementDialogue: Yeah, I think so. Pack it aboard soon as you can. I'm on a tight schedule for deliveries!"]);
   assert.ok(said.includes("MENU[Would you like to get back out of the crate?]: Yes.|No."), said.join("\n"));
   assert.ok(said.includes("StatementDialogue: You wait."), said.join("\n"));
+  assert.equal(said.filter((line) => line === "StatementDialogue: And wait...").length, 2, "once in the hold, once after No");
   assert.equal(said.at(-1), "StatementDialogue: You climb out of the crate.");
   assert.deepEqual(at(f), [2778, 3401, 0]);
   assert.deepEqual(fades().slice(-2), [[0, 255, 0, 0, 15], [0, 0, 0, 255, 50]], "the quick fade out, then in with the box (965, 971)");
@@ -539,7 +567,9 @@ test("t1338-1357: the candle maker asks for wax, the second talk swaps it for a 
 test("t1937: a tinderbox lights the black candle in its slot, with no message", async (t) => {
   const f = actor(t, { stage: S.MORGAN, items: [[I.TINDERBOX, 1], [I.BLACK_CANDLE, 1]] });
   const slot = slotOf(f, I.BLACK_CANDLE);
+  const sent = recordPackets(f);
   await useItems(f, I.TINDERBOX, I.BLACK_CANDLE);
+  assert.equal(sent(encodeSound(3226, { loops: 1, delay: 0 })), 1, "the lighting's sound");
   assert.equal(slotOf(f, I.LIT_BLACK_CANDLE), slot);
   assert.equal(count(f, I.BLACK_CANDLE), 0);
   assert.deepEqual(texts(f), []);
@@ -734,6 +764,7 @@ test("Excalibur used on the crystal from the bag shatters it (the Wiki's walkthr
   await useOnObject(f, LOC.CRYSTAL, [2767, 3493], I.EXCALIBUR);
   assert.ok(texts(f).includes("... and it shatters under the force of Excalibur!"), JSON.stringify(texts(f)));
   assert.equal(stage(f), S.FREED);
+  assert.deepEqual(f.animations.map((a) => a.id), [], "no swing: only Smash has one");
 });
 
 test("the crystal without the boon, without the sword, with a hammer (Wiki); after the quest 'already freed' (t2263)", async (t) => {
@@ -762,6 +793,7 @@ test("the crystal without the boon, without the sword, with a hammer (Wiki); aft
 test("t2093-2103: King Arthur dubs the player: 6 quest points, 1,000 Firemaking XP, the scroll; once", async (t) => {
   const f = actor(t, { stage: S.FREED });
   const arthur = h.spawn(f, NPC.ARTHUR, [2766, 3513, 0]);
+  const sent = recordPackets(f);
   const xp = f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING);
   const said = await play(f, () => h.talk(f, arthur));
   assert.deepEqual(said.slice(0, 2), ["PLAYER: I have freed Merlin from his crystal!",
@@ -771,6 +803,10 @@ test("t2093-2103: King Arthur dubs the player: 6 quest points, 1,000 Firemaking 
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING) - xp, 1000);
   assert.ok(texts(f).some((text) => /^Congratulations, you've completed a quest: .*Merlin's Crystal/.test(text)));
   assert.deepEqual(h.QuestRuntime.rewardLines(quest(), f.player).slice(1, 4), ["6 Quest Points", "1,000 Firemaking XP", "Excalibur"]);
+  const MODEL = (153 << 16) | 5;
+  assert.equal(sent(encodeWidgetSetItem(MODEL, I.EXCALIBUR, 400)), 1, "Excalibur at zoom 400");
+  assert.equal(sent(encodeWidgetSetPosition(MODEL, 78, 128)), 1, "placed at 78,128");
+  assert.equal(sent(encodePlayJingle(153, 0)), 1, "jingle 153");
   const again = await play(f, () => h.talk(f, arthur), ["I am weary of questing for the time being..."]);
   assert.equal(again[0], "PLAYER: Now I am a knight of the round table, do you have any more quests for me?");
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING) - xp, 1000, "rewarded once");
@@ -786,17 +822,23 @@ test("t2185: Merlin's workshop door won't open after the quest with Holy Grail n
 
 test("the beehive: stung without repellent; repellent then the bucket fills it, the repellent kept", async (t) => {
   const f = actor(t, { stage: S.MORGAN, tile: [2763, 3443, 0], items: [[I.BUCKET, 1], [I.INSECT_REPELLENT, 1]] });
+  const sounds = [];
+  const sendSound = f.player.getPacketSender().sendSound.bind(f.player.getPacketSender());
+  f.player.getPacketSender().sendSound = (...args) => { sounds.push(args); return sendSound(...args); };
   f.player.setAttribute("admin:infinite-health", true);
   await useOnObject(f, LOC.HIVE, [2762, 3443], I.BUCKET);
   assert.deepEqual(texts(f), ["Bees fly out of the hive and sting you!", "Maybe you can find something to drive them away briefly."]);
   clear(f);
   await useOnObject(f, LOC.HIVE, [2762, 3443], I.INSECT_REPELLENT);
   assert.equal(h.shown(f)?.text, "You pour insect repellent on the beehive. You see bees leaving the hive.");
+  assert.deepEqual(sounds, [[819, 0, 10]], "the bees leaving");
   await h.continueLine(f);
   const bucketSlot = slotOf(f, I.BUCKET);
   const said = await play(f, () => useOnObject(f, LOC.HIVE, [2762, 3443], I.BUCKET));
   assert.deepEqual(said, ["ItemStatementDialogue: You try to get some wax from the beehive...",
     "ItemStatementDialogue: You succeed in filling your bucket! Meanwhile, the bees fly back to the hive as the repellent wears off."]);
+  assert.deepEqual(sounds, [[819, 0, 10], [819, 0, 10]], "and coming back");
+  assert.deepEqual(f.animations.map((a) => a.id), [832], "as the bucket fills");
   assert.equal(count(f, I.BUCKET_OF_WAX), 1);
   assert.equal(slotOf(f, I.BUCKET_OF_WAX), bucketSlot, "the wax in the bucket's slot");
   assert.equal(count(f, I.INSECT_REPELLENT), 1);
@@ -1129,4 +1171,252 @@ test("'No. He deserves to die.' kills him even while another player's plea is up
   mordred.performAnimation = (animation) => { dying.push(animation.getId()); return animate(animation); };
   await play(f, null, ["No. He deserves to die."]);
   assert.ok(dying.includes(6490), `he dies: ${dying}`);
+});
+
+// --- Cut short ------------------------------------------------------------------------------------
+
+const HOME = [3222, 3218, 0];
+/** A teleport: the move and the interfaces it closes. */
+function teleportAway(f) {
+  f.player.moveTo(new h.core.Location(...HOME));
+  f.player.getPacketSender().sendInterfaceRemoval();
+}
+function killPlayer(f) {
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+}
+/** Follows the black overlay: "none", "shown" or "closed". */
+function watchFade(f) {
+  let state = "none";
+  const sender = f.player.getPacketSender();
+  const mount = sender.mountSubInterface.bind(sender);
+  sender.mountSubInterface = (...args) => { if (args[1] === 174) state = "shown"; return mount(...args); };
+  const FADE_UID = (161 << 16) | 1;
+  for (const name of ["closeSubInterface", "closeSubInterfaceMount"]) {
+    const close = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      const uid = typeof args[0] === "object" ? args[0]?.targetUid ?? args[0]?.uid : args[0];
+      if (uid === FADE_UID) state = "closed";
+      return close(...args);
+    };
+  }
+  return () => state;
+}
+const letGoOf = (f, fade, place) => ({
+  at: at(f), held: f.player.getMovementQueue().isMovementBlocked(), fade: fade(), minimap: varbit(f, MINIMAP_STATE),
+  cutscene: varbit(f, CUTSCENE_STATUS), private: !!f.player.getPrivateArea?.(), place,
+});
+
+async function chooseYes(f, title) {
+  for (let i = 0; i < 80 && !(h.shown(f)?.who === "menu" && h.shown(f).title === title); i++) {
+    const line = h.shown(f);
+    if (line && !["menu", "ActionDialogue"].includes(line.who)) await h.continueLine(f); else h.tick(f);
+  }
+  await h.choose(f, "Yes.");
+}
+const GET_IN = "Would you like to hide inside the crate?";
+const GET_OUT = "Would you like to get back out of the crate?";
+
+for (const [way, prompts] of [["into the crate", [GET_IN]], ["out of the crate", [GET_IN, GET_OUT]]]) {
+  for (const [how, cut] of [["a teleport", teleportAway], ["a death", killPlayer],
+    ["the engine's teleport", (f) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...HOME), h.core.TeleportType.NORMAL, false)]]) {
+    test(`${how} on any tick of the way ${way} is final: free, in view, and not carried on`, async (t) => {
+      for (let tick = 0; tick <= 9; tick++) {
+        const f = actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] });
+        const fade = watchFade(f);
+        await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+        for (const prompt of prompts) await chooseYes(f, prompt);
+        h.ticks(f, tick);
+        cut(f);
+        h.ticks(f, 30);
+        assert.deepEqual(letGoOf(f, fade, tick),
+          { at: HOME, held: false, fade: "closed", minimap: 0, cutscene: 0, private: false, place: tick });
+        assert.equal(stage(f), S.LANCELOT);
+      }
+    });
+  }
+}
+
+test("a logout on any tick of the way into or out of the crate: back by the crates or at the keep, free and in view", async (t) => {
+  for (const prompts of [[GET_IN], [GET_IN, GET_OUT]]) {
+    for (let tick = 0; tick <= 8; tick++) {
+      const f = actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] });
+      await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+      for (const prompt of prompts) await chooseYes(f, prompt);
+      h.ticks(f, tick);
+      const g = reload(t, f);
+      h.ticks(g, 10);
+      const name = `${prompts.length === 1 ? "in" : "out"}, tick ${tick}`;
+      const place = at(g).join();
+      assert.ok(place === "2801,3443,0" || (prompts.length === 2 && place === "2778,3401,0"), `${name}: ${place}`);
+      assert.equal(g.player.getMovementQueue().isMovementBlocked(), false, name);
+      assert.equal(varbit(g, MINIMAP_STATE), 0, name);
+      assert.equal(varbit(g, CUTSCENE_STATUS), 0, name);
+      assert.equal(stage(g), S.LANCELOT, name);
+    }
+  }
+});
+
+test("two players in the crate at once: each has a copy, and one getting out leaves the other inside", async (t) => {
+  const riders = [actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] }), actor(t, { stage: S.LANCELOT, tile: [2801, 3443, 0] })];
+  for (const f of riders) {
+    await click(f, LOC.CRATE, [2801, 3442, 0], 2);
+    await chooseYes(f, GET_IN);
+    h.ticks(f, 6);
+  }
+  const [first, second] = riders;
+  assert.notDeepEqual(at(first), at(second));
+  const inside = at(second);
+  await chooseYes(first, GET_OUT);
+  h.ticks(first, 8);
+  assert.deepEqual(at(first), [2778, 3401, 0]);
+  assert.deepEqual(at(second), inside);
+  assert.equal(varbit(second, MINIMAP_STATE), 2);
+  await chooseYes(second, GET_OUT);
+  h.ticks(second, 8);
+  assert.deepEqual(at(second), [2778, 3401, 0]);
+  assert.equal(varbit(second, MINIMAP_STATE), 0);
+});
+
+test("the stage moves with the line, not with the option: a chat closed before it leaves stages 2 and 4", async (t) => {
+  const f = actor(t, { stage: S.GAWAIN, tile: [2760, 3513, 1] });
+  const lancelot = h.spawn(f, NPC.LANCELOT, [2759, 3513, 1]);
+  await h.talk(f, lancelot);
+  await h.continueLine(f);
+  await h.choose(f, "Any ideas on how to get into Morgan Le Faye's stronghold?");
+  for (let i = 0; i < 10 && !h.shown(f)?.text.startsWith("There are two ways"); i++) {
+    assert.equal(stage(f), S.GAWAIN, h.shown(f)?.text);
+    await h.continueLine(f);
+  }
+  assert.equal(stage(f), S.LANCELOT, "with the line");
+
+  for (const how of ["dropped candle", "teleport"]) {
+    const g = ritualActor(t);
+    await dropItem(g, I.BAT_BONES);
+    h.ticks(g, 3);
+    await h.continueLine(g);
+    for (let i = 0; i < 10 && !h.shown(g)?.text.includes("Snarthon Candtrick Termanto"); i++) await h.continueLine(g);
+    await h.choose(g, "Snarthon Candtrick Termanto");
+    await h.continueLine(g);
+    assert.equal(h.shown(g)?.text, "Candtrick...");
+    if (how === "teleport") teleportAway(g); else await dropItem(g, I.LIT_BLACK_CANDLE);
+    h.ticks(g, 40);
+    assert.equal(h.shown(g), null, how);
+    assert.equal(stage(g), S.MORGAN, `${how}: nothing is bound`);
+    assert.equal(npcsNear(g, NPC.THRANTAX, [2780, 3515, 0]).filter((npc) => npc.getOwner() === g.player).length, 0, how);
+  }
+});
+
+test("Mordred brought to 0 by a ring of recoil or Vengeance alone: Morgan appears (Wiki, Sir Mordred)", async (t) => {
+  for (const how of ["recoil", "vengeance"]) for (const otherStage of [null, S.STARTED, S.LANCELOT]) {
+    const { f, mordred } = fightActor(t);
+    // Another player who hit him last does not take her away.
+    const other = otherStage === null ? null : actor(t, { stage: otherStage, tile: [2768, 3403, 2] });
+    if (other) { mordred.setHitpoints(20); landHit(other.player, mordred, 5); h.ticks(f, 1); }
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99);
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+    if (how === "recoil") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_RECOIL, 1));
+    else f.player.setHasVengeance(true);
+    mordred.hitpoints = 1;
+    mordred.getCombat().attack(f.player);
+    f.player.getCombat().getHitQueue().addPendingHit(
+      new h.core.PendingHit(mordred, f.player, h.core.CombatFactory.MELEE_COMBAT, { delay: 0, damage: 5, rollAccuracy: false }), 0);
+    h.ticks(f, 3);
+    assert.equal(npcsNear(f, NPC.MORGAN).filter((npc) => npc.getOwner() === f.player).length, 1, how);
+    assert.notEqual(mordred.isDyingFunction(), true, how);
+    assert.ok(h.shown(f)?.text.startsWith("STOP!"), `${how}: ${h.shown(f)?.text}`);
+    if (other) assert.equal(npcsNear(other, NPC.MORGAN).filter((npc) => npc.getOwner() === other.player).length, 0, how);
+  }
+});
+
+const RUSTY_ANCHOR_BARTENDER = 1313;
+
+/** Plays a talk, answering menus with `picks` (then "Yes."): every spoken line with the head animation it shows. */
+async function talkWithHeads(f, npc, picks, onLine) {
+  const HEADS = [231, 217].map((chat) => (chat << 16) | 2);
+  const lines = [];
+  let head = null;
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation;
+  sender.sendInterfaceAnimation = (uid, animation) => {
+    if (HEADS.includes(uid)) head = animation;
+    return animate.call(sender, uid, animation);
+  };
+  await h.talk(f, npc);
+  for (let i = 0, idle = 0; i < 80 && idle < 8; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who === "menu") { await h.choose(f, picks.shift() ?? "Yes."); continue; }
+    // The warning about the combat level is a box, with no head.
+    if (line.who !== "StatementDialogue") lines.push([line.who, line.text, head]);
+    onLine?.(line.text);
+    await h.continueLine(f);
+  }
+  sender.sendInterfaceAnimation = animate;
+  return lines;
+}
+
+test("after the quest: the Lady's price for a lost Excalibur, paid and refused, every line with its recorded chat head", async (t) => {
+  const PRICE = [
+    ["The Lady of the Lake", "Good day to you.", 588],
+    ["PLAYER", "I seek the sword Excalibur.", 575],
+    ["The Lady of the Lake", "Aye, I have that artefact in my possession.", 588],
+    ["The Lady of the Lake", "'Tis very valuable, and not an artefact to be given away lightly.", 589],
+    ["The Lady of the Lake", "I would want to give it away only to one who is worthy and good.", 589],
+    ["The Lady of the Lake", "...But you have already proved thyself to be worthy of wielding it once already. I shall return it to you if you can prove yourself to still be worthy.", 590],
+    ["PLAYER", "...And how can I do that?", 554],
+    ["The Lady of the Lake", "Why, by proving yourself to be above material goods.", 588],
+    ["PLAYER", "...And how can I do that?", 554],
+    ["The Lady of the Lake", "500 gold coins ought to do it.", 567],
+  ];
+  const f = actor(t, { stage: S.COMPLETE, tile: [2924, 3405, 0], items: [[I.COINS, 600]] });
+  const lady = h.spawn(f, NPC.LADY, [2925, 3405, 0]);
+  // The sword and the coins change hands as her last line is continued.
+  const paid = await talkWithHeads(f, lady, ["I seek the sword Excalibur."], () => {
+    assert.equal(count(f, I.EXCALIBUR), 0);
+    assert.equal(count(f, I.COINS), 600);
+  });
+  assert.deepEqual(paid, [...PRICE,
+    ["PLAYER", "Ok, here you go.", 567],
+    ["The Lady of the Lake", "You are still worthy to wield Excalibur! And thanks for the cash! I felt like getting a new haircut!", 568],
+  ]);
+  assert.equal(count(f, I.EXCALIBUR), 1);
+  assert.equal(count(f, I.COINS), 100);
+
+  const g = actor(t, { stage: S.COMPLETE, tile: [2924, 3405, 0], items: [[I.COINS, 499]] });
+  const refused = await talkWithHeads(g, h.spawn(g, NPC.LADY, [2925, 3405, 0]), ["I seek the sword Excalibur."]);
+  assert.deepEqual(refused, [...PRICE,
+    ["PLAYER", "I don't have that kind of money...", 610],
+    ["The Lady of the Lake", "Well, come back when you do.", 588],
+  ]);
+  assert.equal(count(g, I.EXCALIBUR), 0);
+  assert.equal(count(g, I.COINS), 499);
+});
+
+test("a beer at the Rusty Anchor: the player's \"Ok, here you go.\" has the same head as at the Lady", async (t) => {
+  const f = actor(t, { tile: [3045, 3256, 0], items: [[I.COINS, 10]] });
+  const lines = await talkWithHeads(f, h.spawn(f, RUSTY_ANCHOR_BARTENDER, [3045, 3257, 0]), ["Could I buy a beer please?"]);
+  assert.deepEqual(lines.slice(-2).map(([, text]) => text), ["Sure, that will be 2 gold coins please.", "Ok, here you go."]);
+  assert.deepEqual(lines.at(-1), ["PLAYER", "Ok, here you go.", 567]);
+  assert.equal(count(f, I.COINS), 8);
+});
+
+test("after the quest: King Arthur's Holy Grail talk, every line with its recorded chat head", async (t) => {
+  const f = actor(t, { stage: S.COMPLETE });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.ATTACK, 20); // Holy Grail's requirement
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.ATTACK, 20, false);
+  const arthur = h.spawn(f, NPC.ARTHUR, [2766, 3513, 0]);
+  const lines = await talkWithHeads(f, arthur, ["Tell me of this quest."]);
+  assert.deepEqual(lines, [
+    ["PLAYER", "Now I am a knight of the round table, do you have any more quests for me?", 589],
+    ["King Arthur", "Aha! I'm glad you are here! I am sending out various knights on an important quest. I was wondering if you too would like to take up this quest?", 590],
+    ["PLAYER", "Tell me of this quest.", 554],
+    ["King Arthur", "Well, we recently found out that the Holy Grail has passed into Gielinor.", 589],
+    ["King Arthur", "This is most fortuitous!", 588],
+    ["King Arthur", "None of my knights ever did return with it last time. Now we have the opportunity to give it another go, maybe this time we will have more luck!", 590],
+    ["PLAYER", "I'd enjoy trying that.", 588],
+    ["King Arthur", "Go speak to Merlin. He may be able to give a better clue as to where it is now you have freed him from that crystal.", 590],
+    ["King Arthur", "He has set up his workshop in the room next to the library.", 589],
+  ]);
 });

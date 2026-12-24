@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: stages 3 and 5 come as Lancelot's and Thrantax's lines show, not when the option before them is picked, so a chat closed mid-words binds nothing (rsprox.com 6334ae12 t1428, 80cba5f1 t1480). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
-  ]
-}

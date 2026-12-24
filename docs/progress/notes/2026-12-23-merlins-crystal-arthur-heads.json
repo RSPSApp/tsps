@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: King Arthur's talk after the quest, which offers Holy Grail, has live's chat heads on every line, as rsprox.com da9e4dcf (t185-228). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/chathead-animations.json"
-  ]
-}

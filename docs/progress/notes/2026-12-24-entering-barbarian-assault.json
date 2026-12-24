@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Barbarian Assault",
-  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: joining a team is refused during combat with another player, until 16 ticks after their last attack, and the team doesn't start with a member who is still in one. Ours: live's answer there isn't recorded. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/barbarianassault/Lobby.BarbarianAssault.js",
-    "server/tests/entering-safe-activities-during-combat.test.cjs"
-  ]
-}

@@ -1842,7 +1842,7 @@
       }
     },
     "Quests/Getting Ahead": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Getting_Ahead",
         "revid": 15408298,
@@ -1850,7 +1850,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Getting Ahead",
+        "query": "varp:2851 OR npc:10506 OR text:Getting Ahead",
         "totalHits": 2,
         "qualifyingHits": 2,
         "newestQualifyingId": "1692",

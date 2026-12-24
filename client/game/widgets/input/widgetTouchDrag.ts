@@ -1,0 +1,45 @@
+import type { WidgetManager } from "../../../widgets/WidgetManager";
+import type { TouchItemDrag } from "../../input/TouchGestureRecognizer";
+import { isWidgetDraggable } from "../interaction/widgetDragHelpers";
+import { offersMenuOp } from "./widgetClickInput";
+import { isInTouchScrollLayer } from "./widgetTouchScrollInput";
+
+/** cc_settrans: the hover script (onMouseRepeat) that fades a window's resize handle in. */
+const FADE_IN_SCRIPT = 244;
+
+/**
+ * A window's resize handle: a sprite at its edge that shows only while the pointer is on it. A
+ * finger leaves it alone, as the cache's can_resize_interface does on mobile: on a phone the world
+ * map fills the screen, and a swipe from its edge would shrink it. Its transparency does not tell:
+ * a tap on the edge has just faded it in for the next swipe, and the mobile hotkey list and ranked
+ * poll rows are dragged by an invisible rectangle.
+ */
+function isResizeHandle(widget: any): boolean {
+    const listener = widget.onMouseRepeat;
+    return widget.eventHandlers?.onMouseRepeat?.scriptId === FADE_IN_SCRIPT ||
+        (Array.isArray(listener) && listener[0] === FADE_IN_SCRIPT);
+}
+
+/**
+ * How a finger that lands on `hits` (bottom to top) drags what is under it: an item, or anything
+ * else a mouse can drag, such as a puzzle piece, a slider or a scrollbar's thumb.
+ */
+export function touchDragAt(hits: readonly any[], widgetManager: WidgetManager): TouchItemDrag {
+    let buttonAbove = false;
+    for (let i = hits.length - 1; i >= 0; i--) {
+        const widget = hits[i];
+        if (widgetManager.isEffectivelyHidden(widget.uid)) continue;
+        const isItem = widget.itemId >= 0;
+        if (isWidgetDraggable(widgetManager, widget) && (isItem || (!buttonAbove && !isResizeHandle(widget)))) {
+            // Scrolling lists (the bank) keep swipe scrolling; what is in them drags after a short hold.
+            return isInTouchScrollLayer(widget, widgetManager) ? "afterHold" : true;
+        }
+        // A press goes to the button over a draggable thing, so a swipe that starts there must not press it.
+        buttonAbove ||= offersMenuOp(
+            widget,
+            (w) => widgetManager.getWidgetFlags(w),
+            (w) => widgetManager.getWidgetOpMask(w),
+        );
+    }
+    return false;
+}

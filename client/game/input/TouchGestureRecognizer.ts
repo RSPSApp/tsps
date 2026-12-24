@@ -12,7 +12,7 @@ export type TouchGestureIntent =
     | { type: "scrollSample"; y: number; deltaY: number; deltaTimeMs: number }
     | { type: "cancel" };
 
-/** How a touch on an item drags it: at once, after a short hold (scrolling lists), or not at all. */
+/** How a touch on an item or another draggable widget drags it: at once, after a short hold (scrolling lists), or not at all. */
 export type TouchItemDrag = boolean | "afterHold";
 
 type Phase = "idle" | "pending" | "longPressed" | "orbiting" | "dragging" | "widgetDragging";
@@ -61,8 +61,8 @@ export class TouchGestureRecognizer {
     }
 
     /**
-     * Finger down — draggable items hold LEFT; other gestures wait for release. `orbitOnly` (the finger left on
-     * the screen after a pinch) may still orbit or drag, but never taps or long-presses. Items in a scrolling
+     * Finger down — draggable widgets hold LEFT; other gestures wait for release. `orbitOnly` (the finger left on
+     * the screen after a pinch) may still orbit or drag, but never taps or long-presses. Those in a scrolling
      * list (`"afterHold"`) press LEFT only when the finger moves after resting for `itemDragHoldMs`.
      */
     fingerDown(x: number, y: number, timeMs: number, orbitOnly = false, widgetDrag: TouchItemDrag = false): TouchGestureIntent[] {

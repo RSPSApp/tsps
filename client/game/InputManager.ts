@@ -489,8 +489,8 @@ export class InputManager {
     isTouch: boolean = false;
 
     /**
-     * Reports whether this gesture starts on a draggable item (canvas coordinates), and whether
-     * it drags at once or after a short hold (items in a scrolling list).
+     * Reports whether this gesture starts on something draggable (canvas coordinates), and whether
+     * it drags at once or after a short hold (in a scrolling list).
      */
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
     /** A long press, before its right-click is queued for the next UI frame. */

@@ -36,7 +36,8 @@ class QueriesDataSkilling {
    * `{ minions, minionWeapon?, healers?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, entrance?, exit?, arena?, calledBy?, wokenBy?, haunts?, healing?, quest? }`. `projectiles` and
    * `fallingGraphics` are by id: the `style` to protect from, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
-   * whoever stands on them. `animations` are the boss's wind-ups by id: a `style`, or the `shape` of what it hits (`front`: the tiles
+   * whoever stands on them. `fromAfar`: the style it uses on a player
+   * out of its melee reach. `oneKill`: it comes up once each time the player goes in. `animations` are the boss's wind-ups by id: a `style`, or the `shape` of what it hits (`front`: the tiles
    * before it, `dash`: `length` tiles it runs over), and `landsAfter`. `entrance` and `exit` are the objects and options to click. `centre` is where to wait for a boss that is out
    * of sight. `arena` is the part of the lair the boss
    * is fought in, with the object that is the way in and out of it; `calledBy` the object that brings the boss back after a kill;

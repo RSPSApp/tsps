@@ -26,6 +26,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/count-draynor.json"),
   require("./boss-fighter/data/elvarg.json"),
   require("./boss-fighter/data/amoxliatl.json"),
+  require("./boss-fighter/data/skotizo.json"),
   require("./boss-fighter/data/thermonuclear-smoke-devil.json"),
 ].map((boss) => [boss.id, boss])));
 
@@ -98,10 +99,11 @@ async function enter(ctx, boss) {
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
     const item = entrance.item && read.getInventory().find((held) => held.name === entrance.item);
-    if (item) write.useItem(item.slot, option);
-    const way = entrance.object && read.findNearbyLoc(entrance.object, { option });
+    const way = entrance.object && read.findNearbyLoc(entrance.object, entrance.item ? {} : { option });
+    if (item && way) write.useItemOnLoc(item.slot, way.x, way.y, way.id);
+    else if (item) write.useItem(item.slot, option);
     // A lever someone just pulled has no options until it is up again.
-    if (way) write.interactLoc(way.x, way.y, way.id, option);
+    else if (way && !entrance.item) write.interactLoc(way.x, way.y, way.id, option);
     for (let waited = 0; waited < 10; waited++) {
       await actions.waitForTicks(1);
       lookAfter(ctx);
@@ -196,7 +198,11 @@ const bossFighter = {
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
         if (leaving === "kills done" || leaving === Fight.CANNOT_HURT || !ctx.params.restock) return "stop";
-        ctx.state.needsRestock = true;
+        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
+        const { sdk, params } = ctx;
+        const { item } = bossOf(ctx).entrance;
+        const ready = Supplies.foodCount(sdk) >= params.minFood && (!item || sdk.client.read.getInventory().some((held) => held.name === item));
+        ctx.state.needsRestock = leaving !== Fight.KILLED || !ready;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },
@@ -233,7 +239,7 @@ const bossFighter = {
       when: ({ state }) => state.needsRestock,
       async run(ctx) {
         const { sdk, state, log } = ctx;
-        await walkTo(ctx, bossOf(ctx).bank, 4, "the bank");
+        await walkTo(ctx, bossOf(ctx).bank, 1, "the bank");
         if (state.diedAt !== null) return undefined;
         await mend(ctx);
         let short = await Supplies.restock(sdk, state.packed);

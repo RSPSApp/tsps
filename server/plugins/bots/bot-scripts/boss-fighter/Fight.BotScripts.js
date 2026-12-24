@@ -19,7 +19,7 @@ const EXIT_SIGHT = 50;
 /** Ready to strike and not striking for this long: the last click came to nothing (a pool it disturbed is the boss it now faces). */
 const IDLE_TICKS = 4;
 /** How long after its last blow a boss may take to sink and leave its loot: nobody walks out before that. */
-const LOOT_LANDS_TICKS = 10;
+const LOOT_LANDS_TICKS = 17;
 const LOOT_TRIES = 6;
 const HEAL_BELOW_RATIO = 0.75;
 const HEAL_TRIES = 5;
@@ -34,6 +34,8 @@ const CALL_TICKS = 25;
 const SLAYER_TOO_LOW = "You need a higher Slayer level to know how to wound this monster.";
 /** Why it left, when another trip would end the same way. */
 const CANNOT_HURT = "its Slayer level is too low for this boss";
+/** A lair whose boss comes up once each time the player goes in (`oneKill`). */
+const KILLED = "it is dead for this visit";
 const UNDER_ATTACK = "I'm already under attack.";
 const BAG_SLOTS = 28;
 
@@ -109,7 +111,7 @@ function look(sdk, boss, visit, me, mode, tick) {
     visit.searched.clear();
     main = null;
   }
-  const minions = npcs.filter((npc) => npc.hitpoints > 0 && (boss.healers?.includes(npc.name) || (boss.minions.includes(npc.name)
+  const minions = npcs.filter((npc) => npc.hitpoints > 0 && fightable(npc) && (boss.healers?.includes(npc.name) || (boss.minions.includes(npc.name)
     && (mode === "private" || (npc.interactingPlayer && npc.interactingIndex === me.index)))));
   const attackers = npcs.filter((npc) => npc.hitpoints > 0 && npc !== body && npc.interactingPlayer && npc.interactingIndex === me.index);
   return { main, minions, attackers };
@@ -289,10 +291,11 @@ function refused(sdk, visit) {
 }
 
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
-function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills }) {
+function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills, killed = false }) {
   if (hurt && food === 0) return "out of food";
   if (looting) return null;
   if (enoughKills) return "kills done";
+  if (killed) return KILLED;
   if (fighting) return null;
   return food < minFood ? "supplies are low" : null;
 }
@@ -326,7 +329,8 @@ function turn(ctx, onMap, skill, random = Math.random) {
   }
   const fighting = !!main || attackers.length > 0 || minions.length > 0 || visit.memory.attacks.length > 0;
   const { style: own, distance: reach = 1 } = queries.attackReach(read.self());
-  pray(sdk, state, { style: fighting ? Cues.incomingStyle(visit.memory, boss, tick) : null, fighting }, own, skill);
+  const afar = !!main && !Cues.inReach(me, main, boss.size, 1);
+  pray(sdk, state, { style: fighting ? Cues.incomingStyle(visit.memory, boss, tick, afar) : null, fighting }, own, skill);
 
   const eatAt = Math.min(me.maxHitpoints * 0.75, Math.max(boss.safeHitpoints, me.maxHitpoints * skill.eatAtRatio));
   const hurt = me.hitpoints <= eatAt;
@@ -350,6 +354,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const why = visit.leaving ?? (refused(sdk, visit) ? CANNOT_HURT : null) ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
     fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
+    killed: !!boss.oneKill && visit.killedAt > -Infinity,
     enoughKills: (params.kills > 0 && state.kills >= params.kills) || beaten(sdk, boss) || (!!boss.quest && (state.kills > 0 || gone(visit, main, tick))),
   });
   if (why) {
@@ -378,4 +383,4 @@ function turn(ctx, onMap, skill, random = Math.random) {
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { CANNOT_HURT, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };
+module.exports = { CANNOT_HURT, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };

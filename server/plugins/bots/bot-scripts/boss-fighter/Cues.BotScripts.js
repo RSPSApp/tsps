@@ -121,12 +121,12 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   for (const [key, at] of memory.seen) if (tick - at > 30) memory.seen.delete(key);
 }
 
-/** The style to protect against now: the next noticed attack to land, else what the boss does between them. */
-function incomingStyle(memory, boss, tick) {
+/** The style to protect against now: the next noticed attack to land, else what the boss does between them (`afar`: to one out of its reach). */
+function incomingStyle(memory, boss, tick, afar = false) {
   const next = memory.attacks
     .filter((attack) => attack.noticedAt <= tick && attack.landsAt >= tick)
     .sort((a, b) => a.landsAt - b.landsAt)[0];
-  return next?.style ?? boss.restingStyle;
+  return next?.style ?? ((afar && boss.fromAfar) || boss.restingStyle);
 }
 
 /** The ticks until something the player noticed lands on a tile (0: it already hurts there), or null when the tile is safe. */

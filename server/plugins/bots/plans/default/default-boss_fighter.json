@@ -1957,6 +1957,159 @@
                 "Swordfish"
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "skotizo",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "attack": 99
+              },
+              "equipment": [
+                "Emberlight"
+              ],
+              "inventory": [
+                "Dark totem",
+                "Dark totem",
+                "Dark totem",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Dark totem",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "skotizo",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Arclight"
+              ],
+              "inventory": [
+                "Dark totem",
+                "Dark totem",
+                "Dark totem",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Dark totem",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "skotizo",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Arclight"
+              ],
+              "inventory": [
+                "Dark totem",
+                "Dark totem",
+                "Dark totem",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Dark totem",
+                  50
+                ]
+              ],
+              "skills": {
+                "attack": 75
+              }
+            }
           }
         ]
       }

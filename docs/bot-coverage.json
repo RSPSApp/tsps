@@ -427,7 +427,19 @@
       "covers": [
         "Bosses/Skotizo"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot went from the statue in Kourend Castle's yard into the Catacombs, used a dark totem on the altar and killed Skotizo three times, one totem a kill, then walked up to the castle's bank for more."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8. Beside him it protects from melee, out of his reach from magic; it breaks each altar that wakes with Emberlight or Arclight and leaves his spawns and the ankou alone. A learner loses (0 of 8). Totems come from the plan's bank."
     },
     {
       "id": "tempoross",

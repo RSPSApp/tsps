@@ -28,6 +28,7 @@ const FIGHTS = {
   "count-draynor": { at: [3115, 3356] },
   elvarg: { at: [2845, 9636] },
   amoxliatl: { at: [1602, 9631] },
+  skotizo: { at: [1662, 10049] },
   "thermonuclear-smoke-devil": { at: [2379, 9452], boss: 499 },
 };
 
@@ -154,6 +155,23 @@ test("Amoxliatl: from Quetzacalli Gorge down the lift into her chamber and back;
   const run = await low.runScript("boss_fighter", params, { maxTicks: 100 });
   assert.equal(run.status, "finished", run.why);
   assert.match(run.logs.at(-1), /Slayer level is too low/);
+});
+
+test("Skotizo: a dark totem a kill, straight back in while it has one, then home to Kourend for more", async (t) => {
+  const params = { boss: "skotizo", skill: "expert", minFood: 1, kills: 4 };
+  const s = await bossScenario(t, { at: [1612, 3681, 2], seed: 2, params });
+  applySetup(s.player, { skills: { hitpoints: 99 } }, s.core);
+  const banked = [];
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 5000,
+    until: (sdk) => {
+      if (sdk.client.read.getBankItems().length && banked.at(-1) !== s.sdk.client.read.countInventoryItems(/^Dark totem$/)) banked.push(s.sdk.client.read.countInventoryItems(/^Dark totem$/));
+      return false;
+    },
+  });
+  assert.equal(run.status, "finished", run.why);
+  assert.equal(run.logs.filter((line) => /^Kill/.test(line)).length, 4, run.logs.join("; "));
+  assert.equal(banked.at(-1), 3, "it packed three totems again");
 });
 
 test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {

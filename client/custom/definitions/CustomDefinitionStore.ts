@@ -4,7 +4,8 @@ import type { TypeLoader } from "../../rs/config/TypeLoader";
 import { crc32 } from "../../rs/util/Crc32";
 
 export type CustomDefinitionKind = "npc" | "loc" | "item";
-export type CustomDefinitionRow = { kind: CustomDefinitionKind; id: number; baseId: number | null; fields: Record<string, unknown> };
+/** `override`: the row changes a definition of the cache itself, under the cache's own id. */
+export type CustomDefinitionRow = { kind: CustomDefinitionKind; id: number; baseId: number | null; fields: Record<string, unknown>; override?: boolean };
 let rows: CustomDefinitionRow[] = [];
 let revision = 0;
 let key = "";
@@ -15,8 +16,8 @@ export function parseCustomDefinitions(input: unknown): CustomDefinitionRow[] {
     const copy: CustomDefinitionRow[] = JSON.parse(JSON.stringify(input));
     const seen = new Set<string>();
     for (const row of copy) {
-        if (!row || !["npc", "loc", "item"].includes(row.kind) || !Number.isInteger(row.id) || row.id < 50000 || row.id >= 65535 ||
-            (row.baseId !== null && (!Number.isInteger(row.baseId) || row.baseId < 0 || row.baseId >= 65535 || row.id === row.baseId)) ||
+        if (!row || !["npc", "loc", "item"].includes(row.kind) || !Number.isInteger(row.id) || row.id < (row.override === true ? 0 : 50000) || row.id >= 65535 ||
+            (row.baseId !== null && (!Number.isInteger(row.baseId) || row.baseId < 0 || row.baseId >= 65535 || (row.id === row.baseId && row.override !== true))) ||
             !row.fields || typeof row.fields !== "object" || Array.isArray(row.fields) || Object.keys(row.fields).some(name => forbidden.has(name))) {
             throw new Error("Invalid custom definition");
         }

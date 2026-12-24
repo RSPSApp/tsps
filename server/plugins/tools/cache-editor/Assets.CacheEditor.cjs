@@ -54,9 +54,9 @@ function libraryRoot(root) {
     return path.join(root, "data", "models");
 }
 
-/** The asset rows of the overlay document, next to the definition rows. */
+/** The asset rows of the overlay document, next to the definition rows, and those of the addins (addins/README.md). */
 function assetsOf(root) {
-    return Document.read(root).assets ?? [];
+    return [...(Document.read(root).assets ?? []), ...(globalThis.__tspsAddins?.assets ?? [])];
 }
 
 function isCacheModel(bytes) {

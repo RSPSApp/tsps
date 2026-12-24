@@ -1,3 +1,5 @@
+// First: addins can extend everything that is loaded after this.
+import "./AddinStart";
 // Provide minimal browser globals for libs that expect window (e.g., phaser).
 (global as any).window = (global as any).window ?? {};
 (global as any).document = (global as any).document ?? { documentElement: {}, createElement: () => ({ canPlayType: () => "", getContext: () => ({ fillRect: () => {}, drawImage: () => {}, getImageData: () => ({ data: [0,0,0,0] }), putImageData: () => {} }) }) };
@@ -11,6 +13,7 @@ import * as fs from "fs";
 import Module = require("module");
 import { GameBuilder } from "./game/GameBuilder";
 import { GameConstants } from "./game/GameConstants";
+import { applyAddinDefinitions } from "./game/cache/AddinDefinitions";
 import { CachePipeline } from "./game/cache/CachePipeline";
 import { World } from "./game/World";
 import { ObjectManager } from "./game/entity/impl/object/ObjectManager";
@@ -351,6 +354,7 @@ export class Server {
 
       const cache = await CachePipeline.initialize();
       console.info(`[cache] active ${cache.name} (revision ${cache.revision})`);
+      applyAddinDefinitions();
 
       PluginManager.loadFromDirectory(path.join(process.cwd(), "plugins"));
       GameConstants.PLAYER_PERSISTENCE.opened?.();

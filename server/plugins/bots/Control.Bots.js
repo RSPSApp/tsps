@@ -282,6 +282,7 @@ function restartScripts(ids) {
  */
 function reloadScripts() {
   scripts(); // collected once before anything is replaced
+  globalThis.__tspsAddins?.refresh(); // scripts and plans that were added to an addin, or left it
   const { changed, added, removed, plans } = ScriptFiles.reload((next) => {
     const orphans = Host.entryList().filter((entry) => next.removed.includes(entry.script?.id)).map((entry) => `${entry.username} (${entry.script.id})`);
     if (orphans.length) throw new Error(`${orphans.join(", ")} still run a script whose file is gone: stop their plan first`);

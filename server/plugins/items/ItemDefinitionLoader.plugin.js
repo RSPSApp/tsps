@@ -82,6 +82,14 @@ function hydrateEquipmentType(raw) {
   return EquipmentType.NONE;
 }
 
+/** An item's server-side fields as written in JSON, with the names of its equipment type and weapon interface looked up. */
+function hydrateItemDef(itemDef) {
+  const props = { ...(itemDef ?? {}) };
+  if (typeof props.equipmentType === "string") props.equipmentType = hydrateEquipmentType(props.equipmentType);
+  if (typeof props.weaponInterface === "string") props.weaponInterface = hydrateWeaponInterface(props.weaponInterface);
+  return props;
+}
+
 function hydrateWeaponInterface(raw) {
   if (raw == null) {
     return null;
@@ -459,10 +467,7 @@ function buildItemDefinitions(policy) {
   CacheDefinitions.registerCustomItems(customRows);
   CacheDefinitions.setCustomModels(customModels);
   for (const row of CacheDefinitions.getCustomItems()) {
-    const props = { ...(row.itemDef ?? {}) };
-    if (typeof props.equipmentType === "string") props.equipmentType = hydrateEquipmentType(props.equipmentType);
-    if (typeof props.weaponInterface === "string") props.weaponInterface = hydrateWeaponInterface(props.weaponInterface);
-    ItemDefinition.registerCustom(row.id, row.baseItemId ?? -1, props);
+    ItemDefinition.registerCustom(row.id, row.baseItemId ?? -1, hydrateItemDef(row.itemDef));
     if (row.specialAttack) {
       getCombatSpecial().setItemSpecial(row.id, { from: row.specialAttack.from, drainAmount: row.specialAttack.energy });
     }
@@ -524,6 +529,7 @@ function sendCustomItems({ player }) {
 module.exports = {
   name: "ItemDefinitionLoader",
   description: "Loads custom item definitions and models from the custom-items and custom-models content files and sends the custom items to players at login.",
+  hydrateItemDef,
   _test: { loadItemPrices, loadItemGuidePrices, loadItemAlch, applyItemOverrides, validateSpecialAttack, itemAlchemyResource },
   register(api) {
     const startedAt = Date.now();

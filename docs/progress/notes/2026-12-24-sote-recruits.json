@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-24, branch fix/quests-sote-recruits: varbit sote (9016) goes from 40 to 42 with the 80th recruit, and each recruit gives live's count message (rsprox 236/911323 ticks 2500 and 2517). At 80, the player says to go back to Elena (player chat 217:6, Wiki transcript section 6.3). Verified by server/tests/song-of-the-elves-recruits.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SongOfTheElves.Quest.js"
+  ]
+}

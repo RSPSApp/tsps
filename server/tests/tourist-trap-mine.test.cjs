@@ -1,17 +1,18 @@
 // Run after `yarn build`: node --test tests/tourist-trap-mine.test.cjs
 //
 // The Tourist Trap: the big doors of the mine (rsprox.com c4d5249a, rev 243, ticks 15322-15329, 15504-15506 and
-// 16431-16433), over real packets with every plugin loaded.
+// 16431-16433) and the pineapple for the guard by the cave (ticks 16492-16515), over real packets with every plugin.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, enter, where, writtenAt, saidAt, until, LEAVING, letGo, clickLoc } = require("./tourist-trap-harness.cjs");
+const { h, setup, enter, where, has, writtenAt, saidAt, until, play, LEAVING, letGo, useOnNpc, clickLoc } = require("./tourist-trap-harness.cjs");
 before(setup);
 after(h.teardown);
 
-const AT_DOOR = [3302, 3035, 0], IN_DOORWAY = [3278, 9426, 0], BEHIND_DOORS = [3278, 9427, 0], IN_CAMP = [3301, 3036, 0];
+const AT_DOOR = [3302, 3035, 0], IN_DOORWAY = [3278, 9426, 0], BEHIND_DOORS = [3278, 9427, 0], IN_CAMP = [3301, 3036, 0], BY_CAVE = [3279, 9415, 0];
 const DOOR_IN = [2676, [3302, 3036]], DOOR_OUT = [2690, [3278, 9426]];
 const CELL = [3285, 3034, 0], CAVE_GUARD = 4667, DOOR_SOUND = 46, SOME_TICKS = 14;
 const TUNNEL = "The huge doors open into a dark, dank and smelly tunnel. The associated smells of a hundred sweaty miners greets your nostrils. And your ears ring with the 'CLANG CLANG CLANG' as metal hits rock.";
+const HANDS_OVER = "You show the Tenti pineapple to the guard.";
 const open = (f, [id, at]) => clickLoc(f, id, at);
 const inMine = (f) => where(f)[1] > 9000;
 const sounded = (f, id) => f.calls.filter(({ name, args }) => /Sound/.test(name) && args[0] === id).map(({ tick }) => tick);
@@ -97,3 +98,28 @@ for (const [name, stage, at, door] of [["in", 8, AT_DOOR, DOOR_IN], ["out", 12, 
     });
   }
 }
+
+async function offer(t) {
+  const f = enter(t, { stage: 16, at: BY_CAVE, robes: true, items: ["TENTI_PINEAPPLE"] });
+  await useOnNpc(f, "TENTI_PINEAPPLE", h.spawn(f, CAVE_GUARD, [3279, 9416, 0]));
+  return f;
+}
+
+test("the pineapple: shown in an item box, and taken with stage 17 as that is continued", async (t) => {
+  const f = await offer(t);
+  const lines = await play(f, [], ({ text }) => text === HANDS_OVER);
+  assert.equal(lines.at(-1).item, h.core.ItemIdentifiers.TENTI_PINEAPPLE);
+  assert.deepEqual([has(f, "TENTI_PINEAPPLE"), h.stage(f)], [1, 16]);
+  const thanks = await play(f);
+  assert.ok(thanks.length > 1);
+  assert.deepEqual([has(f, "TENTI_PINEAPPLE"), h.stage(f)], [0, 17]);
+});
+
+test("the pineapple dropped with its box open: no stage and no thanks", async (t) => {
+  const f = await offer(t);
+  await play(f, [], ({ text }) => text === HANDS_OVER);
+  f.player.getInventory().deleteNumber(h.core.ItemIdentifiers.TENTI_PINEAPPLE, 1);
+  const rest = await play(f);
+  assert.equal(h.stage(f), 16);
+  assert.deepEqual(rest.filter(({ text }) => text !== HANDS_OVER).map(({ text }) => text), []);
+});

@@ -155,9 +155,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const SCROLL_DART_POSITION = [78, 128];
   const COMPLETION_JINGLE = 154; // quest complete 3
 
-  /** Hand-ins live shows in a box with the item (rsprox.com 8292afa5 t6173). */
-  const ITEM_BOXES = new Map([[PINEAPPLE_HANDOVER_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID]]);
-
   let quest;
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
@@ -424,7 +421,6 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
-    if (ITEM_BOXES.has(stepId)) event.box = { items: [ITEM_BOXES.get(stepId)] };
     if (npcId === BEDABIN_GUARD_NPC_ID && event.kind === "message" && event.playing?.page === "The Tourist Trap"
       && ((event.playing.variant === TENT_ENTER_VARIANT && stepId === "kmKlpr")
         || (event.playing.variant === TENT_EXIT_VARIANT && stepId === "g5FDvo"))) {
@@ -453,11 +449,20 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (stepId === PINEAPPLE_HANDOVER_MESSAGE_ID) {
       if (!MINE_GUARD_NPC_IDS.has(npcId) || stageOf(player) !== Stage.HAS_PINEAPPLE) return;
-      if (!held(player, TENTI_PINEAPPLE_ITEM_ID)) return;
-      player.getInventory().deleteNumber(TENTI_PINEAPPLE_ITEM_ID, 1);
-      advance(player, Stage.GUARD_DISTRACTED);
+      event.box = { items: [TENTI_PINEAPPLE_ITEM_ID] };
+      event.after = () => {
+        if (!held(player, TENTI_PINEAPPLE_ITEM_ID)) return;
+        player.getInventory().deleteNumber(TENTI_PINEAPPLE_ITEM_ID, 1);
+        advance(player, Stage.GUARD_DISTRACTED);
+      };
       return;
     }
+  }
+
+  /** The guard thanks nobody for a pineapple dropped before he was given it. */
+  function skipPineappleThanks(event) {
+    if (event.playing?.page !== "The Tourist Trap" || event.playing.variant !== PINEAPPLE_HANDOVER_VARIANT) return;
+    if (stageOf(event.player) < Stage.GUARD_DISTRACTED && !held(event.player, TENTI_PINEAPPLE_ITEM_ID)) event.skip = true;
   }
 
   function handleNpcDeath(event) {
@@ -752,6 +757,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", skipPineappleThanks);
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
   api.onItemOnNpc(handleItemOnNpc);

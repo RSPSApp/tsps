@@ -8,16 +8,14 @@
  * Completing the eighth (Sir Lancelot) unlocks Chivalry and Piety and the Camelot respawn.
  *
  * The units are in ./knightwaves/:
- * - Common: room bounds, wave table, attribute/varbit and shared helpers;
- * - Room: the area, spawn/despawn lifecycle, wave progression and death recovery;
- * - Combat: the stat drains each knight's damaging hit causes;
- * - Restrictions: the melee-only and no-Prayer rules;
+ * - Common: tiles, wave table, attributes and shared helpers;
+ * - Room: the player's own copy of the room, its knights, the doors, deaths and the victory;
+ * - Combat: the stat drains, and the melee-only and no-Prayer rules;
  * - Squire: the activity's conversation outside the room;
- * - Rewards: the XP, prayer and Camelot-respawn rewards.
+ * - Rewards: the XP, prayers and Camelot respawn.
  *
- * Sources: the OSRS Wiki activity page (waves, hitpoints, weaknesses, drains, rewards), the
- * individual knight pages, and the pinned cache for every id. The wave NPCs 4361 to 4354 carry
- * their full combat definitions.
+ * Sources: recording local 1003266 (revision 243) for the room and its timing, the OSRS Wiki activity and knight pages,
+ * and the pinned cache for every id.
  */
 const Common = require("./knightwaves/Common.KnightWaves");
 const Room = require("./knightwaves/Room.KnightWaves");
@@ -35,9 +33,9 @@ module.exports = {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Common.init(api);
     api.persistAttribute(Common.WAVE_ATTRIBUTE, 0);
+    api.persistAttribute(Common.INSTRUCTED_ATTRIBUTE, false);
     api.onCustomEvent("knight-waves:is-complete", Common.answerComplete);
     api.onCustomEvent("knight-waves:progress", Common.answerProgress);
-    require("./knightwaves/Restrictions.KnightWaves").attachRestrictions(api);
     require("./knightwaves/Combat.KnightWaves").attachCombat(api);
     Room.attachRoom(api);
     require("./knightwaves/Squire.KnightWaves").attachSquire(api);

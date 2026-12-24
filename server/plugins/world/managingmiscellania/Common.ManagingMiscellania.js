@@ -48,7 +48,8 @@ function resolveIds(cache) {
   };
   const items = {};
   for (const name of ["MAPLE_LOGS", "COAL", "RAW_TUNA", "RAW_SWORDFISH", "TUNA", "SWORDFISH", "FLAX",
-    "MAHOGANY_LOGS", "TEAK_LOGS", "COINS", "TRAIL_CLUE_EASY_SIMPLE001", "RAW_LOBSTER"]) items[name] = item(name);
+    "MAHOGANY_LOGS", "TEAK_LOGS", "COINS", "TRAIL_CLUE_EASY_SIMPLE001", "RAW_LOBSTER",
+    "RAKE", "WEEDS", "BUCKET_COMPOST", "BUCKET_SUPERCOMPOST", "BUCKET_EMPTY"]) items[name] = item(name);
   const tables = {};
   for (const [key, rows] of Object.entries(DATA.tables)) {
     tables[key] = rows.map(([name, weight, max]) => ({
@@ -173,6 +174,17 @@ function workersBusy(kingdom) {
 // --- The day's work (pure)
 
 /**
+ * The favour after one more day. Above 32 (25%) it falls towards it; below, where thefts and kills can take it, it climbs
+ * back. The steps are live's: in rsprox 948 (rev 235, world 367, tick 9690, after Royal Trouble) a bottle of the endless
+ * night takes 32 to 8, and the same tick has 12, 17, 23, 30 and 32, read here as days owed. Ours: the formula through
+ * those five steps, so also every step from another value (none is recorded below 8), and the climb before Royal Trouble.
+ */
+function nextDaysFavour(favourNow, subtraction) {
+  if (favourNow < DATA.favourFloor) return Math.min(DATA.favourFloor, favourNow + Math.ceil((favourNow + 12) / 5));
+  return Math.max(DATA.favourFloor, favourNow - Math.ceil((subtraction - favourNow) / 15));
+}
+
+/**
  * Pays every day since the last one, up to 30 days after the last visit; or, with `rates.hour`
  * (the current hour, for subjects paid by the hour), every hour since the last, each a full pay
  * and a full day's work. Returns the new kingdom and favour; the input is not changed.
@@ -199,9 +211,7 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
     next.coffer -= coins;
     const effectiveness = Math.floor((paid * 100) / 8333);
     next.points = Math.min(DATA.resourcePointCap, next.points + Math.floor((effectiveness * currentFavour) / 100));
-    if (!fixedFavour && currentFavour > DATA.favourFloor) {
-      currentFavour = Math.max(DATA.favourFloor, currentFavour - Math.ceil((cap.favourSubtraction - currentFavour) / 15));
-    }
+    if (!fixedFavour) currentFavour = nextDaysFavour(currentFavour, cap.favourSubtraction);
   }
   next.lastDay = Math.max(next.lastDay, day);
   if (hourly) next.lastHour = Math.max(next.lastHour ?? rates.hour, rates.hour);
@@ -304,7 +314,7 @@ function onIslands(player) {
 }
 
 /**
- * Brings the kingdom up to today: pays the days owed (favour falls with them) and, when the
+ * Brings the kingdom up to today: pays the days owed (favour moves towards 25% with them) and, when the
  * player is on the islands, records the visit. Only for regents.
  */
 function catchUp(player, day = today(), nowMs = Date.now()) {

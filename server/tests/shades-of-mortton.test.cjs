@@ -119,7 +119,7 @@ test("the hillside's wooden doors: refused without a key; with one, \"You use yo
   const door = loc('shadelairentrancel', 3485, 3320);
   const p = fakePlayer();
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
-  assert.ok(p.messages.includes('You need a key to open this door.'));
+  assert.ok(p.messages.includes('The door seems locked. Perhaps you need a key.'));
   p.inventory.add(new core.Item(key('bronze', 'bloodred'), 1));
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
   assert.ok(p.messages.includes('You use your Shade key to unlock the door.'));
@@ -232,6 +232,14 @@ test('remains need wood good enough (Riyl: willow or better), and the quest step
   early.inventory.add(new core.Item(Common.objId('logs_pyre'), 1));
   hooks.itemOnObject({ player: early, object: new core.GameObject(Common.locId('temple_pyre'), new Location(3477, 3268, 0), 10, 0, null), itemId: Common.objId('logs_pyre'), handled: false });
   assert.equal(early.messages.at(-1), Common.message('needQuest'));
+});
+
+test('Build without pyre logs says so and leaves the pyre empty (rsprox.com b5bbd1948aff454991da6dec76adf5d9 t18867)', () => {
+  Pyres.pyres.clear();
+  const p = burner();
+  assert.equal(hooks.objects.get('Funeral Pyre:Build')({ player: p, object: pyre('temple_pyre') }), true);
+  assert.deepEqual(p.messages, ['You do not have any suitable pyre logs for building a funeral pyre here.']);
+  assert.equal(Pyres.pyres.size, 0);
 });
 
 test('the reward (Wiki): a key from the remains\' groups, else 21% coins', () => {
@@ -1009,6 +1017,7 @@ describe('native Shade Catacombs exit', () => {
     const f = actor(t);
     await open(f);
     assert.deepEqual(position(f), OUTSIDE);
+    assert.ok(f.messages.some(({ text }) => text === 'You make your way back out of the Shade tombs.'));
   });
 
   for (const [x, toX] of [[3482, 3481], [3504, 3505]]) {

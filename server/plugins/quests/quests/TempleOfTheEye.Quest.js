@@ -101,6 +101,7 @@
  *   completion, and on the next login of a completed save; the tutorial's buckets,
  *   tea and cells are consumed by their steps.
  */
+const { died, onTheWay } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerTempleOfTheEyeQuest(api) {
@@ -2190,6 +2191,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function castTeleport(player, caster, line, area, bit, varbit) {
     if (teleporting.has(player) || (teleports(player) & bit) !== 0) return;
     teleporting.add(player);
+    const onWay = onTheWay(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     const sound = (id) => player.getPacketSender().sendSound(id, 1, 0);
     Scenes.later(player, 1, () => {
@@ -2206,6 +2208,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     Scenes.later(player, 6, () => {
       teleporting.delete(player);
       player.getMovementQueue().setBlockMovement(false);
+      if (!onWay()) return;
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | bit);
       player.getPacketSender().sendVarbit(varbit, 1);
@@ -3834,6 +3837,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     sender.sendSound(SOUND_PORTAL, 1, 0);
     Scenes.later(player, 2, () => {
       if (!player.isRegistered()) return;
+      if (died(player)) return sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       spam(player, message);
       // The altars are real map; the tutorial's copy is re-entered on the way back.
       const source = TUTORIAL_SCENE_SOURCE;

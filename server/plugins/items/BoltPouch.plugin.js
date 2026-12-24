@@ -396,7 +396,7 @@ const deathContainer = {
 };
 
 function isPvpDeath({ player, killer }) {
-  return !!killer && killer !== player;
+  return core.PlayerDeathTask.costsAsPvp(player, killer);
 }
 
 /** The pouch is never one of the items kept on death (Wiki). */
@@ -410,6 +410,11 @@ function shouldKeepPouch(event) {
  */
 function deathItemDrop(event) {
   if (isPouch(event.item) && isPvpDeath(event) && event.shouldDropItems !== false) event.handled = true;
+}
+
+/** `items:lost-to-pvp-killer` { item, lost }, for the Items Kept on Death screen: what deathItemDrop destroys. */
+function answerLostToPvpKiller(query) {
+  if (isPouch(query.item)) query.lost = true;
 }
 
 function login({ player }) {
@@ -435,6 +440,7 @@ module.exports = {
     api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
     api.onShouldKeepItemOnDeath(shouldKeepPouch);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onGroundItemPickup(pickupIntoPouch);
   },
   BOLTS_ATTRIBUTE,

@@ -1,5 +1,5 @@
 {
- "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. The Fremennik graceful ornament kit (35027) redesigns one plain graceful piece and is used up (https://oldschool.runescape.wiki/w/Fremennik_graceful_ornament_kit); the cache gives the Fremennik pieces (35039-35056) no Revert option. Applying a kit consumes it and swaps the base item id for the ornamented id. Ancient fabric (34641) turns an imbued god cape, or its Deadman version, into the ancient one for good (https://oldschool.runescape.wiki/w/Ancient_fabric); on a max cape it is plugins/items/data/skillcapes.json's `fabric`. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were.",
+ "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. The Fremennik graceful ornament kit (35027) redesigns one plain graceful piece and is used up (https://oldschool.runescape.wiki/w/Fremennik_graceful_ornament_kit); the cache gives the Fremennik pieces (35039-35056) no Revert option. Applying a kit consumes it and swaps the base item id for the ornamented id. Ancient fabric (34641) turns an imbued god cape, or its Deadman version, into the ancient one for good (https://oldschool.runescape.wiki/w/Ancient_fabric); on a max cape it is plugins/items/data/skillcapes.json's `fabric`. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were. \"applies\": false is a form the kit is not used to make (a poisoned, locked, uncharged or restyled one): it only comes apart. \"needle\": true asks for a needle or costume needle both ways. \"hood\" is a max cape's hood, which the kit needs in the inventory and turns into the ornamented one's. \"revertable\": false is one without a Dismantle option; with \"refund\" its kit still comes off in a death to a player. \"attached\" and \"dismantled\" are the boxes shown.",
  "source": "https://oldschool.runescape.wiki/w/Ornament_kit",
  "kits": [
   {
@@ -802,19 +802,38 @@
    "kit": 27248,
    "base": 26219,
    "result": 27246,
-   "name": "Cursed phalanx"
+   "name": "Cursed phalanx",
+   "refund": true,
+   "attached": "You carefully attach the phalanx to the fang. Its bony structure expands, completely overtaking the weapon."
   },
   {
    "kit": 27255,
    "base": 27251,
    "result": 27253,
-   "name": "Menaphite ornament kit"
+   "name": "Menaphite ornament kit",
+   "refund": true,
+   "attached": "You carefully drip the dye over the ward. It quickly spreads in veins through the ward, pulsing to reach every inch of it."
   },
   {
    "kit": 27372,
    "base": 22109,
    "result": 27374,
-   "name": "Masori crafting kit"
+   "name": "Masori crafting kit",
+   "refund": true,
+   "needle": true,
+   "attached": "You carefully thread the pieces of crocodile skin into the assembler and over time work the undead dragon, chicken thing into colours more suiting Masori equipment.",
+   "dismantled": "You dismantle your masori assembler."
+  },
+  {
+   "kit": 27372,
+   "base": 21898,
+   "result": 27363,
+   "name": "Masori crafting kit",
+   "refund": true,
+   "revertable": false,
+   "needle": true,
+   "hood": { "base": 21900, "result": 27366 },
+   "attached": "You carefully thread the pieces of crocodile skin into the assembler and over time work the undead dragon, chicken thing into colours more suiting Masori equipment."
   },
   {
    "kit": 25742,
@@ -1189,7 +1208,7 @@
   },
   {
    "kit": 28017,
-   "base": 11732,
+   "base": 11840,
    "result": 28055,
    "name": "Bounty hunter ornament kit",
    "refund": true
@@ -1361,7 +1380,6 @@
    "result": 28254,
    "name": "Ancient blood ornament kit",
    "consumeKit": false,
-   "revertable": false,
    "materials": [{ "id": 565, "amount": 20000, "name": "blood runes" }]
   },
   {
@@ -1370,7 +1388,6 @@
    "result": 28256,
    "name": "Ancient blood ornament kit",
    "consumeKit": false,
-   "revertable": false,
    "materials": [{ "id": 565, "amount": 20000, "name": "blood runes" }]
   },
   {
@@ -1379,7 +1396,6 @@
    "result": 28258,
    "name": "Ancient blood ornament kit",
    "consumeKit": false,
-   "revertable": false,
    "materials": [{ "id": 565, "amount": 20000, "name": "blood runes" }]
   },
   {
@@ -1440,7 +1456,7 @@
   },
   {
    "kit": 33305,
-   "base": 25484,
+   "base": 28338,
    "result": 33335,
    "name": "Demonic axe ornament kit",
    "refund": true
@@ -1761,6 +1777,238 @@
    "name": "Purifying sigil",
    "consumeKit": false,
    "materials": [{ "id": 30843, "amount": 2500, "name": "aether runes" }]
+  },
+  {
+   "kit": 28017,
+   "base": 1231,
+   "result": 28021,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 28017,
+   "base": 5680,
+   "result": 28023,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 28017,
+   "base": 5698,
+   "result": 28025,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 28017,
+   "base": 1263,
+   "result": 28043,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 28017,
+   "base": 5716,
+   "result": 28045,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 28017,
+   "base": 5730,
+   "result": 28047,
+   "name": "Bounty hunter ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24177,
+   "result": 27000,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24179,
+   "result": 27001,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24182,
+   "result": 27002,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24178,
+   "result": 27003,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24180,
+   "result": 27004,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24183,
+   "result": 27005,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24184,
+   "result": 27006,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 26479,
+   "base": 24185,
+   "result": 27007,
+   "name": "Shattered relics void ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 20143,
+   "base": 24143,
+   "result": 27008,
+   "name": "Dragon defender ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 23227,
+   "base": 24142,
+   "result": 27009,
+   "name": "Rune defender ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 21028,
+   "result": 30349,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 11920,
+   "result": 30351,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 6739,
+   "result": 30352,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 21031,
+   "result": 30342,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13243,
+   "result": 30345,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13241,
+   "result": 30347,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 21033,
+   "result": 25367,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13244,
+   "result": 25369,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13242,
+   "result": 25371,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 21033,
+   "result": 30343,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13244,
+   "result": 30346,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 25090,
+   "base": 13242,
+   "result": 30348,
+   "name": "Trailblazer tool ornament kit",
+   "refund": true,
+   "applies": false
+  },
+  {
+   "kit": 33308,
+   "base": 1410,
+   "result": 33333,
+   "name": "Demonic staff ornament kit",
+   "refund": true,
+   "applies": false
   }
  ]
 }

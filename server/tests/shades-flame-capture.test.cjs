@@ -43,6 +43,8 @@ async function actor(t, items, sanctity) {
   f.player.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false);
   f.player.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 99);
   f.player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 99, false);
+  f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 15);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 15, false);
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   if (!lit()) {
@@ -246,7 +248,7 @@ test("dying between two vials ends it: the serum, the sanctity and the death ani
   const at = await useOnFlame(f, I.OLIVE_OIL_4_);
   f.player.setHitpoints(0);
   h.ticks(f, 4);
-  assert.deepEqual(reaches(f, at), [[0, 832], [1, 836]]);
+  assert.deepEqual(reaches(f, at), [[0, 832], [3, 836]]);
   assert.deepEqual(pours(f, at).filter(([, sound]) => sound === 1772), [[0, 1772]]);
   assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE]]);
   assert.equal(count(f, I.SERUM_208_3_), 0);
@@ -286,4 +288,25 @@ test("sacred oil on logs: a spam line and the pour, with no animation (ea271680 
   assert.deepEqual(f.messages.filter((m) => m.tick >= from).map((m) => [m.type, m.text]), [[core.ChatType.SPAM, "You use the sacred oil on the logs and get pyre logs."]]);
   assert.deepEqual(pours(f, from), [[0, 1772]]);
   assert.deepEqual(reaches(f, from), []);
+});
+
+test("below 10% the oil is refused in a message box and kept (rsprox 227/1000574 t71)", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_], 99);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  h.ticks(f, 8);
+  assert.deepEqual(f.messages.filter((m) => m.tick >= at && /sanctity|sanctify/.test(m.text)).map((m) => [m.type, m.text]), [[core.ChatType.MESBOX,
+    "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity."]]);
+  assert.equal(count(f, I.OLIVE_OIL_4_), 1);
+});
+
+test("serum 208 needs 15 Herblore, a boost counting (Wiki)", async (t) => {
+  for (const [level, made] of [[14, 0], [15, 1]]) {
+    const f = await actor(t, [I.SERUM_207_2_], 500);
+    f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 14);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, level, false);
+    await useOnFlame(f, I.SERUM_207_2_);
+    h.ticks(f, 6);
+    assert.deepEqual([count(f, I.SERUM_207_2_), count(f, I.SERUM_208_2_)], [1 - made, made], `level ${level}: ${JSON.stringify(f.messages.slice(-2))}`);
+    assert.equal(f.messages.some(({ text }) => text === "You need a Herblore level of 15 to make serum 208."), !made);
+  }
 });

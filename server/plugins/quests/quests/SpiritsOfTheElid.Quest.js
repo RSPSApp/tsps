@@ -989,7 +989,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
-    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID) return;
+    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID || event.source === "telegrab") return;
     // The key sits in the shrine's alcove: OSRS requires Telekinetic Grab.
     event.handled = true;
     player.sendMessage("You can't reach that from here.");

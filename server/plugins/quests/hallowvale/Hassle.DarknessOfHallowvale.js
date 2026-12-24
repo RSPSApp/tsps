@@ -44,6 +44,7 @@ module.exports = function attachHassle(context) {
     DialogueChainBuilder, StatementDialogue, World, Sounds, CacheDefinitions, Skill, RegionManager, ItemIdentifiers } = core;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { onTheWay } = require("../../world/Landing");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -823,8 +824,10 @@ module.exports = function attachHassle(context) {
     closeChat(player);
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const leaving = onTheWay(player);
     common.later(player, T.EXIT_MINIMAP, (p) => Scenes.controls(p, true));
     common.later(player, T.EXIT_TELEPORT, (p) => {
+      if (!leaving()) return;
       state.set(p, VARBIT.MINE_PUNISHED, 1);
       p.moveTo(new Location(...MINE_EXIT));
     });
@@ -847,6 +850,9 @@ module.exports = function attachHassle(context) {
   const MINE_BOUNDS = [new Boundary(2368, 2407, 4600, 4655, 2)];
 
   class MeiyerditchHassleArea extends core.Area {
+    /** The vyrewatch leave a player alone for a number of ticks. */
+    runsEveryTurnForBots() { return true; }
+
     getName() { return "Darkness of Hallowvale: Meiyerditch"; }
     process(mobile) {
       if (mobile?.isPlayer?.()) meiyerditchTick(mobile.getAsPlayer?.() ?? mobile);

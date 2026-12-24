@@ -89,7 +89,10 @@ function random(t, value) {
 
 // ---- growing ------------------------------------------------------------------------------------------------
 
+/** Wiki: 40 to 243 in 256 from level 1 to 99, so a low roll always plants. */
+const PLANTED = 0;
 test("planting: the baby at once, the seed two ticks in, the sapling at four, free at six (t7717-7723)", async (t) => {
+  random(t, PLANTED);
   const f = player(t, { items: [[ITEM.YOMMI_SEEDS_GERMINATED, 3], ITEM.BLESSED_BOWL_PURE] });
   const planted = await useOn(f, ITEM.YOMMI_SEEDS_GERMINATED, LOC.FERTILE_SOIL);
   assert.deepEqual(msgs(f).map((m) => [m.tick - planted, m.text]), [[0, "You plant the Yommi tree seed in the soil."]]);
@@ -105,6 +108,28 @@ test("planting: the baby at once, the seed two ticks in, the sapling at four, fr
   assert.equal(form(f), LOC.YOMMI_SAPLING);
   assert.ok(core.MapObjects.get(LOC.FERTILE_SOIL, new core.Location(...SOIL, 0), null), "the world's soil is untouched");
   assert.equal(stage(f), STAGE.SOURCE_WATER);
+});
+
+test("a seed planted wrongly is lost, with nothing grown, as often as the Wiki's chance says", async (t) => {
+  for (const [herblore, chance] of [[45, 132 / 256], [50, 143 / 256], [99, 244 / 256]]) {
+    for (const [roll, grows] of [[chance - 0.001, true], [chance, false]]) {
+      const original = Math.random;
+      const f = player(t, { items: [[ITEM.YOMMI_SEEDS_GERMINATED, 3], ITEM.BLESSED_BOWL_PURE], levels: { HERBLORE: herblore } });
+      Math.random = () => roll;
+      try {
+        await useOn(f, ITEM.YOMMI_SEEDS_GERMINATED, LOC.FERTILE_SOIL);
+        H.ticks(f, 7);
+      } finally {
+        Math.random = original;
+      }
+      const say = `${herblore} Herblore, roll ${roll}`;
+      assert.equal(count(f, ITEM.YOMMI_SEEDS_GERMINATED), 2, say);
+      assert.equal(count(f, ITEM.BLESSED_BOWL_PURE), 1, say);
+      assert.equal(form(f), grows ? LOC.YOMMI_SAPLING : 0, say);
+      assert.deepEqual(boxes(f), grows ? [] : ["You planted the seed incorrectly in the fertile soil. The plant withers and dies."], say);
+      if (!grows) assert.deepEqual([shown(f), texts(f)], [[], []], say);
+    }
+  }
 });
 
 test("planting needs 45 Herblore and the pure water at hand (Wiki)", async (t) => {

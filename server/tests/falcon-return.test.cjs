@@ -151,9 +151,8 @@ test("a miss sends the recorded out-and-back pair, launch sounds 2633/2634, and 
     Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
     assert.equal(recording.sent.length, 6);
     PM.emitPlayerLogout({ player, username: player.getUsername() });
-    for (let i = 0; i < 4; i++) tick();
-    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
-      "cleanup cancels a pending return instead of putting the glove back on");
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2,
+      "a logout on the grounds ends the flight with the falcon back on the glove");
   } finally {
     Math.random = random;
     recording.restore();
@@ -316,6 +315,7 @@ test("leaving the falconry grounds mid-flight cancels the pending catch and rele
   const { player, tick } = harness(t);
   const random = Math.random;
   const recording = recordProjectiles();
+  const log = recordHints(player);
   Math.random = () => 0;
   try {
     const kebbit = spawnKebbit();
@@ -327,10 +327,28 @@ test("leaving the falconry grounds mid-flight cancels the pending catch and rele
     assert.equal(Context.H.reserved.has(kebbit), false, "kebbit reservation released on leave");
     assert.equal(ownFalcon(player), undefined, "no falcon spawned after leaving grounds");
     assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "glove removed outside grounds");
+    assert.deepEqual(log.filter(([kind]) => kind === "message"), [["message", "As you leave, Matthias' falcon flies back to him."]], "said once (ee08cc19 t25259)");
   } finally {
     Math.random = random;
     recording.restore();
   }
+});
+
+test("a teleport out says the falcon flies back on the tick it lands, with the glove gone", (t) => {
+  const { player, tick } = harness(t);
+  Catching.login({ player });
+  const log = recordHints(player);
+  const lines = () => log.filter(([kind]) => kind === "message").map(([, text]) => text);
+  core.TeleportHandler.teleport(player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+  for (let i = 0; i < 10 && player.getLocation().getX() !== 3222; i++) {
+    assert.deepEqual(lines(), [], "nothing before the landing");
+    tick();
+  }
+  assert.equal(player.getLocation().getX(), 3222, "landed");
+  assert.deepEqual(lines(), ["As you leave, Matthias' falcon flies back to him."], "on the landing tick (ee08cc19 t25259)");
+  assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "with the glove gone");
+  for (let i = 0; i < 4; i++) tick();
+  assert.equal(lines().length, 1, "said once");
 });
 
 test("the hint arrow is cleared and game message sent when the falcon leaves its prey at 101 ticks", (t) => {

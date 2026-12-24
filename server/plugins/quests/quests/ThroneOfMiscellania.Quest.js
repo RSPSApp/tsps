@@ -53,9 +53,9 @@
  *  - Public support starts at native 32 (25%) when the pen is signed, matching
  *    capture 91's varbit; each mining/woodcutting/fishing success or raw lobster
  *    handed to Fisherman Frodi adds one native point. Quest Helper requires
- *    native 96 for 75% (floor(96*100/127) = 75). Raking flax/herbs is not
- *    hooked because farming emits no rake event; capture 91 support came from
- *    lobster fishing, which this server reaches through the Frodi hand-in.
+ *    native 96 for 75% (floor(96*100/127) = 75). Raking the flax or
+ *    the herbs adds one a weed too ("miscellania:tended"); capture 91 support came
+ *    from lobster fishing, which this server reaches through the Frodi hand-in.
  *  - Saves written before the native scale stored 0..100 percent under the
  *    legacy approval attribute; the first read upgrades that to the equivalent
  *    native value so the displayed percentage (and progress) is unchanged.
@@ -1501,6 +1501,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   api.onCustomEvent("mining:success", handleSkillingSuccess);
   api.onCustomEvent("woodcutting:success", handleSkillingSuccess);
   api.onCustomEvent("fishing:success", handleSkillingSuccess);
+  // A weed raked from the flax or the herbs (Managing Miscellania counts it once the quest is complete).
+  api.onCustomEvent("miscellania:tended", handleSkillingSuccess);
   api.onCustomEvent("miscellania:get-approval", handleGetApproval);
   api.onCustomEvent("miscellania:set-approval", handleSetApproval);
   api.onPlayerLogin(handleLogin);

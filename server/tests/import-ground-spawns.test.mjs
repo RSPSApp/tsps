@@ -531,3 +531,11 @@ test("the committed spawns all come back after a pickup, bar the ones a plugin k
  assert.deepEqual(staleSpawnCorrections(definitions),[]);
  assert.equal(definitions.some(d=>d.location.y>20000),false,"no tile runs two coordinates together");
 });
+test("the Summer Shore's keepsakes are imported without a Wiki timer; other rows without one stay held",()=>{
+ const keepsake=(extra={})=>row({page:"Broken hasta (tortugan)",id:31251,x:3172,y:2428,quantity:1,members:true,infobox_respawn_ticks:null,unresolved_reasons:["missing-positive-infobox-respawn"],...extra});
+ const result=importSpawns(source([keepsake(),keepsake({x:3173})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.amt,d.respawn,d.members]),[[31251,3172,1,100,true]]);
+ assert.equal(result.report.counts["unresolved-source"],1);
+ assert.deepEqual(committed().filter(d=>d.id>=31251&&d.id<=31254).map(d=>[d.id,d.location.x,d.location.y,d.location.z]).sort((a,b)=>a[0]-b[0]),
+  [[31251,3172,2428,0],[31252,3167,2423,0],[31253,3168,2399,0],[31254,3133,2413,1]]);
+});

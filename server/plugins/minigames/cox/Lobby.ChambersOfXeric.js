@@ -19,6 +19,7 @@
  *   and no one can enter once it has started.
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
 const { Raid, raidOf } = require("./RaidState.ChambersOfXeric");
@@ -162,11 +163,15 @@ function viewedParty(player) {
   return party && Parties.all().includes(party) ? party : null;
 }
 
-/** The party of the viewer's own channel, for the leader's buttons; null with a reason given. */
+/** The party of the viewer's own channel, for the leader's buttons; null if they don't lead one. */
 function ownParty(player) {
   const party = Parties.partyOf(player);
   if (!party) {
     Shared.statement(player, "That party is no longer recruiting.");
+    return null;
+  }
+  if (!party.isLeader(player)) {
+    openParty(player, party);
     return null;
   }
   return party;
@@ -324,6 +329,7 @@ function enterChambers(event) {
   const lock = { player, name: "Great Olm", notify: true, locked: false };
   Shared.api().emitCustomEvent("league:boss-locked", lock);
   if (lock.locked) return true;
+  if (Entering.refused(player)) return true;
   if (!player.getAttribute(Shared.ATTR.WARNED)) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(

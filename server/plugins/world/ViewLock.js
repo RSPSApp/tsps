@@ -36,13 +36,13 @@ function clickedPlayer(packet) {
  * buttons and close (Escape too) are taken; without one the view ends by the chatbox line it opened, which Escape leaves.
  */
 function lockViews(api, viewing, { controls = null } = {}) {
-  const { CacheDefinitions, World } = api.core;
+  const { CacheDefinitions, Misc, World } = api.core;
   const own = controls ? CacheDefinitions.getInterfaceId(controls) : -1;
   const open = new Set(OPEN_INTERFACES.map((name) => CacheDefinitions.getInterfaceId(name)).filter((id) => id > 0));
 
   function taken(player, packet) {
     switch (packet.type) {
-      case "chat": return !String(packet.text ?? "").replace(/[<>]/g, "").trim().startsWith("::");
+      case "chat": return !Misc.commandText(packet.text).startsWith("::");
       case "dialogue_continue": return player.getPacketSender().isChatboxInterface(packet.widgetId >>> 16);
       case "widget_action": return packet.groupId === own || open.has(packet.groupId)
         || player.getPacketSender().isChatboxInterface(packet.groupId);

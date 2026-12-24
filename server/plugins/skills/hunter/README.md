@@ -26,7 +26,11 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   local 1000275/1000405/1000412, rev 227/237, Leagues V/VI worlds only) or "Your scent lingers around this trap." (deadfall,
   local 1002597/1002600, rev 242). The lines for a baited or smoked trap are not recorded (ours).
 - **Tracking** (`Tracking.Hunter.js`): five pursuit species, noose wand catches, ring of pursuit with
-  10 persisted charges, trail varbits sent to the client.
+  10 persisted charges, trail varbits sent to the client. The wand must be worn: without it the kebbit runs off and the
+  trail is gone (Wiki, Noose wand; rsprox 75, tick 14749). The polar kebbit's lines, animation, sounds and catch in one tick
+  are from rsprox 75 (rev 227, Leagues V, ticks 14704-14805); the other creatures' are ours. Live also has the player
+  inspect the tunnel the tracks come out of; here the next tracks show at once. An Inspect there
+  plays animation 5216 and answers two ticks later; here it answers at once, without it.
 - **Catching** (`Catching.Hunter.js`, `LuckyLoot.Hunter.js`): falconry, four butterflies, sunlight/moonlight
   moths with barehand and net curves, twelve impling species with rebuilt Wiki loot tables,
   released-butterfly boosts, and Lucky jars resolved through `hunter:lucky-loot` or the local

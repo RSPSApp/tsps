@@ -9,6 +9,8 @@
  *
  * The refusals for too low a Crafting level and for the bank have no capture.
  */
+const { landing } = require("../world/Landing");
+
 const REQUIRED_LEVEL = 40;
 const BANK_LEVEL = 99;
 const NO_APRON_VARIANT = "when-trying-to-enter-the-guild-without-wearing-a-brown-apron-or-crafting-cape";
@@ -85,8 +87,8 @@ function crossDoor(player, door, entering) {
   ObjectManager.deregister(door, true);
   ObjectManager.register(blocker, true);
   ObjectManager.register(open, true);
-  core.TaskManager.submit(new ForceMovementTask(player, 2,
-    new ForceMovement(from.clone(), new Location(dx, dy), 0, 30, direction, WALK_ANIMATION)));
+  core.TaskManager.submit(landing(new ForceMovementTask(player, 2,
+    new ForceMovement(from.clone(), new Location(dx, dy), 0, 30, direction, WALK_ANIMATION)), player));
   later(DOOR_CLOSE_TICKS, () => {
     ObjectManager.deregister(open, true);
     ObjectManager.deregister(blocker, true);

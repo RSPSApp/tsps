@@ -35,11 +35,23 @@ is how a player stops autocasting.
   slot. `WeaponInterfaceManager.changeCombatStyle` writes the clicked slot;
   `WeaponInterfaceManager.assign` puts the category's own slot back whenever the sidebar is rebuilt
   (weapon change, bank deposit, login) and remembers the slot it settled on. The map is persisted by
-  `PlayerSave` and applied by `Player.onLogin`.
+  `PlayerSave` and applied by `Player.onLogin`. A minigame that lends its own weapons (Last Man Standing, Pete Kayer's
+  Challenges) puts it aside with the player's things (`minigames/belongings/Stash.Belongings.js`).
 - **Autocast.** `Combat.autoCastSpell` is the active spell, saved as `autocastSpellId`. It survives
   a bow, a blowpipe or an unequip and comes back with the staff
   (`EquipPacketListener.resetWeapon`). `Autocasting.setAutocast` drops it only when the wielded
   staff cannot cast it; `Autocasting.isActive` is "a staff is wielded and a spell is set".
+- **A spell cast by hand.** `Combat.castSpellOn` keeps the clicked spell in `Combat.castSpell` until the
+  attack cooldown lets it go. The player's next action drops it: an Attack click, a walk or any walk-to
+  click (`MovementQueue.walkToReset`), an inventory item (`Player.clearPendingAction`) or an interface that
+  stops them (`Player.stopAction`). It is for the target it was clicked on: fighting back at another, once that
+  one has died, left or can't be reached, drops it as well (`Combat.attack`). A fight taken up again for the
+  player (a teleported imp, a knockback) keeps it. Two recordings, both Leagues V, have a second cast waiting
+  when Attack is clicked on another monster: rsprox 552, cast at tick 3743, the next clicked at 3747, Attack at
+  3748, ranged experience at 3749; rsprox 553, cast at 12606, the next clicked at 12610, Attack and ranged
+  experience at 12611. Two more have it on the same monster: rsprox 553, cast at 15032, the next clicked at
+  15034, Attack at 15035; rsprox 2283, at normal experience rates, cast at 1599, the next clicked at 1603, Attack
+  at 1604, melee experience only. None of the second casts goes off.
 - **The variant.** The shield button sets the weapon's defensive style (Focus on a staff, Fend on a
   bladed staff) and the plain button its aggressive one; the style the spell was set with is kept on
   `Combat.autoCastDefensive` and saved with the spell, because that style decides the hit's skills and
@@ -79,7 +91,8 @@ is how a player stops autocasting.
 - `server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts`: `resetWeapon`.
 - `server/plugins/minigames/duelarena/Stash.DuelArena.js`: the arena stash puts the spell and its variant
   aside, and a save taken mid-duel writes both.
-- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/weapon-style-memory.test.cjs`.
+- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/weapon-style-memory.test.cjs`,
+  `server/tests/attack-click-drops-a-waiting-spell.test.cjs`.
 
 ## Still open
 

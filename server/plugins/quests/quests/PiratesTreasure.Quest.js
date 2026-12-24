@@ -3,6 +3,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
   const { Equipment, Item, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, GameObject, Animation, Task, TaskManager, CountdownTask, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -819,10 +820,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
     player.setUntargetable(true);
     sender.sendSong(SEA_SONG).sendJingle(SEA_JINGLE, 0);
     sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 255, 0, 0, FADE_CYCLES] }] });
+    const stillAboard = aboard(player);
     const trip = { landed: false };
     trip.land = () => {
       if (trip.landed) return;
       trip.landed = true;
+      if (!stillAboard()) return;
       player.moveTo(destination);
       api.emitCustomEvent("ferries:arrived", { player, route });
     };

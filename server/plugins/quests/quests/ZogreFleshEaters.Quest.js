@@ -749,12 +749,13 @@ module.exports = function registerZogreFleshEatersQuest(api) {
           setFlag(player, ATTRIBUTES.PRISM_SOLD);
         }
         return;
+      // The backpack goes as its things come, a box after Open (as recorded): a blow that closes the first box loses nothing.
       case "6ce-Aa":
       case "j2cFmu":
-        if (!has(player, DRAGON_INN_TANKARD)) give(player, DRAGON_INN_TANKARD);
-        return;
       case "f6No5O":
       case "DdQesI":
+        if (has(player, RUINED_BACKPACK)) take(player, RUINED_BACKPACK);
+        if (!has(player, DRAGON_INN_TANKARD)) give(player, DRAGON_INN_TANKARD);
         if (!has(player, KNIFE)) give(player, KNIFE);
         if (!has(player, ROTTEN_FOOD)) give(player, ROTTEN_FOOD);
         return;
@@ -832,7 +833,6 @@ module.exports = function registerZogreFleshEatersQuest(api) {
       else if (itemId === DRAGON_INN_TANKARD) variant = "entering-jiggig-look-at-dragon-inn-tankard";
       else if (itemId === SIGNED_PORTRAIT) variant = "investigating-b-vahn-look-at-signed-portrait";
     } else if (option === "open" && itemId === RUINED_BACKPACK) {
-      take(player, RUINED_BACKPACK);
       startTranscript(api, player, GRISH_NPC_ID, PAGE, "entering-jiggig-open-ruined-backpack");
       event.handled = true;
       return;

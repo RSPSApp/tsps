@@ -248,9 +248,11 @@ beforeEach(() => {
       GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
       PlayerRights,
       ItemIdentifiers: require('../dist/util/ItemIdentifiers').ItemIdentifiers,
+      Misc: require('../dist/util/Misc').Misc,
       NpcIdentifiers: require('../dist/util/NpcIdentifiers').NpcIdentifiers,
       Skill: { values: () => [{ id: 0 }, { id: 1 }] },
       CacheDefinitions: {
+        getNpcId: (name) => name,
         getEnumValues: (id) => new Map(id === 3799 ? [[0, 500]] : id === 3792 ? [[-1, 'x'], [0, 'F2P'], [5, 'PvP']] : [[-1, 'x'], [0, `A${id}`], [1, `B${id}`]]),
         getStructParams: () => new Map([[1236, (698 << 16) | 9], [1239, 2000]]),
       },
@@ -368,6 +370,7 @@ beforeEach(() => {
     emitCustomEvent: (name, payload) => {
       hooks.emitted.push([name, payload]);
       if (name === 'ironman:mode') payload.mode = payload.player.ironman ?? 'none';
+      if (name === 'player:can-answer' && !hooks.noBots) require('../plugins/bots/Spawn.Bots').answerForBot(payload);
       if (name === 'bank-pin:guard' && payload.player.pinLocked) payload.locked = true;
       if (name === 'collection-log:kill-count') payload.count = hooks.killCounts?.[payload.category] ?? 0;
       // SideChannels mounting the panel at once, as it does when the tab is up.
@@ -462,6 +465,30 @@ test('a clan line never starts with "|", which marks a Group Ironman group\'s li
     .toString('latin1')]);
   say(owner, '|');
   assert.equal(chatText(member).length, before + 1, 'nothing left to say');
+});
+
+test('brackets in a clan line are escaped, not stripped, for members and guests', () => {
+  const owner = player('Owner');
+  const member = player('Member');
+  const guest = player('Guest');
+  createClan(owner);
+  addMember(owner, member);
+  seek(guest, 'Blur');
+  clickGroup(guest, 702, 8);
+  runTicks(3);
+  const line = (type) => protocol.encodeChatMessage('clan', '1 <lt> 2 <lt>img=1<gt>', 'Owner', 'Blur', owner.getIndex(), type).toString('latin1');
+  say(owner, '1 < 2 <img=1>');
+  assert.equal(chatText(member).at(-1), line(41));
+  assert.equal(chatText(guest).at(-1), line(44));
+  say(owner, '@red@ @ 5');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', '<at>red<at> <at> 5', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'an @ is shown as typed');
+  say(owner, 'one\ntwo');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', 'one two', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'a chat line stays one line');
+  say(owner, '<|hi');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', '<lt>|hi', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'still not a line that starts with "|"');
 });
 
 test('// outside a channel is refused, and another clan type is left to its own content', () => {
@@ -724,6 +751,27 @@ test('Recruit needs a rank, a place, and a target accepting aid, then adds them 
   assert.equal(recruit.varbits.get(933), 3);
   hooks.playerOption({ player: recruit, target: later, option: 5 });
   assert.equal(recruit.messages.at(-1), 'You are not a high enough rank to recruit.');
+});
+
+test('a bot is not asked to join or to found a clan: nothing opens on it', () => {
+  const owner = player('Owner');
+  const bot = player('Roamer');
+  bot.isPlayerBot = () => true;
+  login(owner);
+  createClan(owner);
+  owner.equipment = [25721];
+  hooks.playerOption({ player: owner, target: bot, option: 5 });
+  assert.equal(owner.messages.at(-1), 'Roamer is not accepting aid.');
+  assert.equal(bot.dialogue, undefined);
+  const [founder] = founders(1);
+  startForming(founder);
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Roamer is busy at the moment.');
+  assert.equal(bot.dialogue, undefined);
+  hooks.noBots = true; // without the bots plugin nobody is refused
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Inviting Roamer to found your clan...');
+  assert.ok(bot.dialogue);
 });
 
 test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor written', () => {
@@ -2026,10 +2074,10 @@ test('an online applicant isn\'t accepted past the member cap, and stays an appl
   assert.equal(clan.applicants.length, 1);
 });
 
-test("the hall's staff are its own, by the identifiers' names", () => {
+test("the hall's staff are its own, by the cache's names", () => {
   const { owner } = clanOfThree();
   inHall(owner);
-  assert.deepEqual(hooks.spawned.map((npc) => npc.id), [10734, 11651, 10739, 10748, 10756]);
+  assert.deepEqual(hooks.spawned.map((npc) => npc.id), ['clan_hall_banker_0', 'clan_medieval_stool_cat', 'clan_hall_bartender_0', 'clan_hall_bartender_1', 'clan_hall_gardener']);
 });
 
 test('a hall that refuses its visitor spawns nothing', () => {
@@ -2628,8 +2676,6 @@ test('hall furniture answers only in a hall', () => {
   assert.equal(Dummy.Attack({ player: owner }), false);
   assert.equal(Bookcase.Search({ player: owner }), false);
   inHall(owner);
-  assert.equal(Stool['Sit-on']({ player: owner }), true);
-  assert.equal(owner.animation, 1137);
   assert.equal(Dummy.Attack({ player: owner }), true);
   assert.equal(Bookcase.Search({ player: owner }), true);
 });

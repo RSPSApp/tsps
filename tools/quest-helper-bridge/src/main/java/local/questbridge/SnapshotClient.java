@@ -28,6 +28,7 @@ public final class SnapshotClient {
   private final Map<Integer, NPC> previousNpcsByEcs = new HashMap<>();
   private final Map<Integer, Widget> widgets = new HashMap<>();
   private int[] scriptStack = new int[1];
+  private static final int NEARBY_TILES = 24;
   private Tile[][][] tiles;
   private final Map<String, List<TileObject>> tileObjects = new HashMap<>();
   /** The tile each object was sent on: its south-west one, which getWorldLocation is not for a large object. */
@@ -40,6 +41,8 @@ public final class SnapshotClient {
   // The NPCs the helper knows of: the actor at each index, and the id it had then.
   private final Map<Integer, NPC> toldNpcs = new HashMap<>();
   private final Map<Integer, Integer> toldNpcIds = new HashMap<>();
+  /** Variables changed since the steps were last told; kept while a snapshot still lacks what they ask for. */
+  final List<net.runelite.api.events.VarbitChanged> variableEvents = new ArrayList<>();
 
   private Map<String, TileObject> objectIdentities() {
     Map<String, TileObject> result = new LinkedHashMap<>();
@@ -223,6 +226,7 @@ public final class SnapshotClient {
       int x = p.getX() - number("baseX"), y = p.getY() - number("baseY");
       if (x >= 0 && y >= 0 && x < 104 && y < 104) previousTiles.put(o, tiles[p.getPlane()][x][y]);
     }
+    variableChanges(state, snapshot);
     state = snapshot;
     tiles = new Tile[4][104][104];
     widgets.clear();
@@ -288,6 +292,17 @@ public final class SnapshotClient {
             d.addProperty("plane", p);
             tile(d);
           }
+    } else {
+      // The game has a tile wherever the scene is loaded; a snapshot that does not say where has the ones round the player.
+      int here = local.get("x").getAsInt(), there = local.get("y").getAsInt();
+      for (int x = here - NEARBY_TILES; x <= here + NEARBY_TILES; x++)
+        for (int y = there - NEARBY_TILES; y <= there + NEARBY_TILES; y++) {
+          JsonObject d = new JsonObject();
+          d.addProperty("x", x);
+          d.addProperty("y", y);
+          d.addProperty("plane", local.get("plane").getAsInt());
+          tile(d);
+        }
     }
     deltaEvents.clear();
     var currentObjects = objectIdentities();
@@ -337,6 +352,39 @@ public final class SnapshotClient {
     toldNpcIds.clear();
     toldNpcs.putAll(npcIdentities);
     npcIdentities.forEach((index, npc) -> toldNpcIds.put(index, npc.getId()));
+  }
+
+  /**
+   * RuneLite's VarbitChanged for what differs between two snapshots: one per varp (varbitId -1) and one per varbit. A varbit
+   * only one of them holds was not asked for before, which is no change; varps are sparse, so one left out is zero.
+   */
+  private void variableChanges(JsonObject before, JsonObject after) {
+    JsonObject empty = new JsonObject();
+    JsonObject oldVarps = before.has("varps") ? before.getAsJsonObject("varps") : empty;
+    JsonObject newVarps = after.has("varps") ? after.getAsJsonObject("varps") : empty;
+    Set<String> ids = new LinkedHashSet<>(oldVarps.keySet());
+    ids.addAll(newVarps.keySet());
+    for (String id : ids) {
+      int value = newVarps.has(id) ? newVarps.get(id).getAsInt() : 0;
+      if (value != (oldVarps.has(id) ? oldVarps.get(id).getAsInt() : 0)) variableChanged(Integer.parseInt(id), -1, value);
+    }
+    JsonObject oldVarbits = before.has("varbits") ? before.getAsJsonObject("varbits") : empty;
+    JsonObject newVarbits = after.has("varbits") ? after.getAsJsonObject("varbits") : empty;
+    JsonObject definitions = after.has("varbitDefinitions") ? after.getAsJsonObject("varbitDefinitions") : empty;
+    for (var entry : newVarbits.entrySet()) {
+      String id = entry.getKey();
+      int value = entry.getValue().getAsInt();
+      if (!oldVarbits.has(id) || oldVarbits.get(id).getAsInt() == value) continue;
+      variableChanged(definitions.has(id) ? definitions.getAsJsonObject(id).get("varp").getAsInt() : -1, Integer.parseInt(id), value);
+    }
+  }
+
+  private void variableChanged(int varp, int varbit, int value) {
+    var event = new net.runelite.api.events.VarbitChanged();
+    event.setVarpId(varp);
+    event.setVarbitId(varbit);
+    event.setValue(value);
+    variableEvents.add(event);
   }
 
   Object objectEvent(TileObject object, Tile tile, boolean spawn) {
@@ -1033,13 +1081,15 @@ public final class SnapshotClient {
     String type = d.has("type") ? d.get("type").getAsString() : "game";
     if (!Set.of("game", "10", "11").contains(type)) return 1;
     boolean turned = d.has("orientation") && (d.get("orientation").getAsInt() & 1) == 1;
+    if (d.has("sizeX") && d.has("sizeY"))
+      return Math.max(1, d.get(x == turned ? "sizeY" : "sizeX").getAsInt());
     var definition =
         definition(ObjectComposition.class, "objectDefinitions", d.get("id").getAsInt());
     return Math.max(1, x == turned ? definition.getSizeY() : definition.getSizeX());
   }
 
   void addTileObject(JsonObject d) {
-    tile(d);
+    if (tile(d) == null) return; // past the scene's edge: a client has no tile there to hold it
     String type = d.has("type") ? d.get("type").getAsString() : "game";
     if (type.matches("[0-9]+")) {
       int shape = Integer.parseInt(type);
@@ -1108,6 +1158,16 @@ public final class SnapshotClient {
                   });
     stableObjects.put(stableKey, o);
     objectTiles.put(o, wp(d));
-    tileObjects.computeIfAbsent(tileKey(d), k -> new ArrayList<>()).add(o);
+    // On every tile it covers, as a client's scene has it, when the snapshot says how many.
+    boolean sized = cls == GameObject.class && d.has("sizeX") && d.has("sizeY");
+    int across = sized ? objectSize(d, true) : 1, up = sized ? objectSize(d, false) : 1;
+    for (int dx = 0; dx < across; dx++)
+      for (int dy = 0; dy < up; dy++) {
+        JsonObject at = new JsonObject();
+        at.addProperty("x", d.get("x").getAsInt() + dx);
+        at.addProperty("y", d.get("y").getAsInt() + dy);
+        at.addProperty("plane", d.get("plane").getAsInt());
+        if (tile(at) != null) tileObjects.computeIfAbsent(tileKey(at), k -> new ArrayList<>()).add(o);
+      }
   }
 }

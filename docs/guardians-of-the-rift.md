@@ -537,8 +537,9 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
   - Abyssal pearls used on the Rewards Guardian: 25 buy one roll (Wiki: "use 25 pearls on the
     Rewards Guardian for an additional loot roll"), searched like a single Search. With fewer,
     "You need 25 abyssal pearls to search the rift with them." (ours: no capture or Wiki text).
-  - A search is rolled first and given only if the whole roll fits. Otherwise the inventory-full
-    message shows and the points stay.
+  - Every search needs two free slots, asked before it is rolled: "You'll need two free inventory spaces
+    to keep searching the rift." as a mesbox. rsprox 1840 t9559: a Big-search stops there after its third
+    reward. The rare and main tables fill one each; the Pets plugin places a pet itself.
 - **Loot** (Wiki; `server/plugins/minigames/data/guardians-of-the-rift-rewards.json`):
   - The main table out of 140: pouches, runes, talismans, pearls, the intricate pouch, ashes and
     the needle. Its 14-16 pearls go to the inventory like any other roll.

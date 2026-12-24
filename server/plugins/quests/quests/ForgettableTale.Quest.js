@@ -59,6 +59,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
 
@@ -287,6 +288,9 @@ module.exports = function registerForgettableTaleQuest(api) {
   const REQUEST_TIME_ATTRIBUTE = "quest.forgettable_tale.item-request-at";
   const STOUT_ATTRIBUTE = "quest.forgettable_tale.had-stout";
   const CONDUCTOR_ATTRIBUTE = "quest.forgettable_tale.conductor";
+/** Set when the Red Axe scene has ended: live sends 105 while it plays and 110 after (rsprox 921059 ticks 15428 and 15556, 911712). */
+const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
+const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
@@ -693,7 +697,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     }
     if (stage >= STAGE_REPORTED) return "finishing-up-talking-to-veldaban-again";
     if (stage >= STAGE_WITNESSED) return "finishing-up-talking-to-veldaban";
-    if (stage >= STAGE_VELDABAN_BRIEFED) {
+    if (stage >= STAGE_STORY_HEARD) {
       if (boardingRemoved(player)) {
         return "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-veldaban-after-talking-to-the-company-director";
       }
@@ -702,7 +706,6 @@ module.exports = function registerForgettableTaleQuest(api) {
       }
       return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     }
-    if (stage >= STAGE_STORY_HEARD) return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     return "starting-out-talking-to-commander-veldaban-again";
   }
 
@@ -802,7 +805,8 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function conductorVariant(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    // The dwarf's story is enough, without a word with Veldaban first (rsprox 921059 ticks 14886-14970, 911712).
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return null;
     }
     return boardingRemoved(player)
@@ -895,6 +899,14 @@ module.exports = function registerForgettableTaleQuest(api) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
 
+    // The player's closing line ends the scene: live moves the progress on from 105 to 110 after it.
+    if (event.playing?.variant === LISTENING_VARIANT && raw.startsWith("Pesky human, huh?")) {
+      event.after = () => {
+        if (stageOf(player) !== STAGE_EAVESDROPPED) return;
+        player.setAttribute(OVERHEARD_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
+      };
+    }
     if (npcId === RIND && raw.startsWith("That's a little clumsy")) {
       if (!held(player, LETTER) && letterState(player) === LETTER_OFFERED) {
         giveReward(player, LETTER, 1);
@@ -928,7 +940,7 @@ module.exports = function registerForgettableTaleQuest(api) {
       return;
     }
     if (option === "Can you help me with a boarded up tunnel?" && DIRECTOR_IDS.has(npcId)) {
-      if (stageOf(player) >= STAGE_VELDABAN_BRIEFED && stageOf(player) < STAGE_TUNNEL_OPENED) {
+      if (stageOf(player) >= STAGE_STORY_HEARD && stageOf(player) < STAGE_TUNNEL_OPENED) {
         setBoardingRemoved(player);
         quest.setStage(player, STAGE_TUNNEL_OPENED);
         refreshObject(player, BOARDED_TUNNEL, BOARDING_TILE[0], BOARDING_TILE[1], BOARDING_TILE[2]);
@@ -970,6 +982,7 @@ module.exports = function registerForgettableTaleQuest(api) {
         );
         return;
       case "KmAed5":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (stageOf(player) === 0) {
           if (missingSkillRequirements(player).length > 0) {
@@ -1098,7 +1111,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     const { player, npcId } = event;
     if (!CONDUCTOR_IDS.has(npcId)) return false;
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return false; // the normal cart-conductor dialogue
     }
     event.handled = true;
@@ -1234,9 +1247,11 @@ module.exports = function registerForgettableTaleQuest(api) {
     const phase = puzzle(player);
     if (phase === PUZZLE_ROOM1_SET) {
       setPuzzle(player, PUZZLE_LISTENING);
+      player.setAttribute(OVERHEARD_ATTRIBUTE, false);
       quest.setStage(player, STAGE_EAVESDROPPED);
+      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
       player.moveTo(LISTENING_TILE);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe");
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, LISTENING_VARIANT);
       return;
     }
     if (phase === PUZZLE_FINAL_SET) {
@@ -1692,12 +1707,15 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.persistAttribute(REQUEST_TIME_ATTRIBUTE);
   api.persistAttribute(STOUT_ATTRIBUTE);
   api.persistAttribute(CONDUCTOR_ATTRIBUTE);
+  api.persistAttribute(OVERHEARD_ATTRIBUTE);
 
   // QH 06da90's forget_quest brewing/tunnel/memory phases; cache DB completes at 140.
   // The authored compact stages and existing side-varbit saves remain unchanged.
   function nativeProgress(stage, player) {
     stage |= 0;
-    if (stage === STAGE_VELDABAN_BRIEFED && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    if ((stage === STAGE_STORY_HEARD || stage === STAGE_VELDABAN_BRIEFED) && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    // 105 while the Red Axe scene plays, 110 once it has ended (and in saves from before, which had 105 throughout).
+    if (stage === STAGE_EAVESDROPPED) return player.getAttribute(OVERHEARD_ATTRIBUTE) ? 110 : 105;
     const phases = [0, 10, 20, 30, 30, 40, 40, 50, 50, 60, 70, 70, 100, 100, 105, 118, 120, 130, 140];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
   }

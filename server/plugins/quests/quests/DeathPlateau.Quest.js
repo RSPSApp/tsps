@@ -387,7 +387,8 @@ module.exports = function registerDeathPlateauQuest(api) {
           ? "finding-the-combination-talking-to-harold-while-still-holding-the-iou-if-harold-is-drunk"
           : "finding-the-combination-talking-to-harold-while-still-holding-the-iou-if-harold-is-not-drunk";
       }
-      if (player.getAttribute(DRUNK_ATTRIBUTE) === true) return "finding-the-combination-talking-to-harold-after-giving-him-a-blurberry-special";
+      // His first two talks offer the drink too: drunk before his ale, he is still asked about the guard duty, or the quest stops there.
+      if (stage >= STAGE_ALE && player.getAttribute(DRUNK_ATTRIBUTE) === true) return "finding-the-combination-talking-to-harold-after-giving-him-a-blurberry-special";
       if (stage >= STAGE_ALE) return "finding-the-combination-talking-to-harold-after-giving-him-an-asgarnian-ale";
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-harold-after-learning-his-weakness";
       if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-harold-again";
@@ -540,7 +541,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   function boxes() {
     const I = ItemIdentifiers;
     const box = (items, chat = true, also = []) => ({ items, chat, also });
-    const statement = (chat) => ({ statement: true, chat });
+    const statement = (chat) => ({ statement: true, chat, also: [] });
     return new Map([
       ["V7kRZ2", statement(false)], ["iNb2x7", statement(false)], ["fFxxw6", statement(false)],
       ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])],

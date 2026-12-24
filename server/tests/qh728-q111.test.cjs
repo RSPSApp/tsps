@@ -14,6 +14,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const core = PluginManager.getCoreApi();
 const noop = () => {};
 
@@ -49,17 +50,27 @@ const ITEM = {
   HISTORY_AND_HEARSAY: core.ItemIdentifiers.HISTORY_AND_HEARSAY,
   COINS: core.ItemIdentifiers.COINS,
 };
-const START_HOOK = 'quest:tale-of-the-righteous:start';
+/** The line each stage comes with; server/tests/tale-of-the-righteous-stages.test.cjs plays the talks. */
+const LINE = {
+  START: 'We need to find out more about that expedition. The Library Historical Archive should have records on it.',
+  PRISON: "Well the prison is abandoned and has been for many years, so I suppose there's no harm in letting you see it.",
+  REPORTED: "First things first, you'll need to talk to Lord Shayzien. He's ordered that any research work be approved.",
+  PERMISSION: 'Excellent. Consider your research approved.',
+  CREVICE: 'We recently found a small crevice on the western face of the mountain.',
+  ALTAR: "Oh well, I may as well go and tell Historian Duffy what I've found.",
+  GNOSI: 'Hmm, I can see why he would take an interest. Very well, go let him know what we\'ve found.',
+  PARCEL: 'Well you need to find out. Go to Phileas Rimor and retrieve this parcel. I need to see it for myself.',
+};
 const ACTION = {
   SKELETON: 'oYSkWr',
-  ALTAR: '7bxu8Q',
   COMPLETE: 'Iz9UXn',
   ARCHEIO_TELEPORT: 'CggcE8',
 };
-const HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
+const HOUSE_ZONE = { minX: 1541, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
 
 let transcriptCalls = [];
 const originalStartTranscript = runtime.startTranscript;
+const originalTeleport = core.TeleportHandler.teleport;
 let harnesses = 0;
 // The walk itself is played with real packets in tale-of-the-righteous-gate.test.cjs.
 const ObstacleRunner = require('../plugins/skills/agility/ObstacleRunner.Agility');
@@ -69,6 +80,8 @@ ObstacleRunner.run = ({ player }, steps) => player.moveTo(new core.Location(...s
 let kourendComplete = false;
 
 before(() => {
+  // The cast itself is played with real packets in tale-of-the-righteous-teleports.test.cjs.
+  core.TeleportHandler.teleport = (player, tile) => player.moveTo(tile);
   runtime.startTranscript = (_api, _player, npcId, page, variant) => {
     transcriptCalls.push({ npcId, page, variant });
     return true;
@@ -160,9 +173,16 @@ function makePlayer() {
     isPlayer: () => true,
     isNpc: () => false,
     isPlayerBot: () => false,
+    isTeleportingReturn: () => false,
   };
-  return player;
+  return freeToAct(player);
 }
+
+/** The delays themselves are played with real packets in tale-of-the-righteous-house.test.cjs. */
+class InstantTask {
+  constructor(key, ticks, run) { this.run = run; }
+}
+const instantTasks = { CountdownTask: InstantTask, TaskManager: { submit: (task) => task.run(), cancelTasks: noop } };
 
 function harness() {
   const events = new Map();
@@ -208,7 +228,7 @@ function harness() {
     return npc;
   };
   const api = new Proxy({
-    core: { ...core, CountdownTask: undefined, TaskManager: undefined },
+    core: { ...core, ...instantTasks },
     persistAttribute: noop,
     registerArea: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
@@ -258,9 +278,9 @@ function harness() {
     line(npcId, text) {
       const event = { player, npcId, text };
       h.emit('npc-dialogue:line', event);
+      event.before?.();
       event.after?.();
     },
-    hook(npcId, hook = START_HOOK) { h.emit('npc-dialogue:hook', { player, npcId, hook }); },
     choice(npcId, option) { h.emit('npc-dialogue:choice', { player, npcId, option }); },
     /** Answers the crevice's own menu: the last step of the player's open chat. */
     answer(option) {
@@ -285,6 +305,12 @@ function harness() {
     exitZone() { for (const { handler } of zoneExits) handler({ player }); },
     login() { for (const handler of logins) handler({ player }); },
     logout() { for (const handler of logouts) handler({ player }); },
+    /** A line the player continues past. */
+    continued(npcId, text) {
+      const event = { player, npcId, text, startedOn: player.getLocation() };
+      h.emit('npc-dialogue:line', event);
+      event.after?.();
+    },
     bootstrap() { h.emit('player:bootstrap-complete', { player }); },
     click(npcId, clickType) {
       const entry = npcClicks.find((click) => click.clickType === clickType && click.ids.includes(npcId));
@@ -305,27 +331,27 @@ function varbits(player, id) {
   return player.calls.filter((call) => call.kind === 'varbit' && call.id === id);
 }
 
-test('Quest Helper setup requirements gate the Phileas start hook', () => {
+test('Quest Helper setup requirements gate the start', () => {
   const h = harness();
   h.setStage(0);
   h.player.getSkillManager().getMaxLevel = (skill) =>
     String(skill?.getName?.() ?? skill?.name ?? skill).toUpperCase() === 'STRENGTH' ? 15 : 99;
   h.setKourend(true);
-  h.hook(NPC.PHILEAS);
+  h.line(NPC.PHILEAS, LINE.START);
   assert.equal(h.stage(), 0, '15 Strength must not start the quest');
 
   h.player.getSkillManager().getMaxLevel = (skill) =>
     String(skill?.getName?.() ?? skill?.name ?? skill).toUpperCase() === 'MINING' ? 9 : 99;
-  h.hook(NPC.PHILEAS);
+  h.line(NPC.PHILEAS, LINE.START);
   assert.equal(h.stage(), 0, '9 Mining must not start the quest');
 
   h.player.getSkillManager().getMaxLevel = (skill) => (String(skill?.name ?? skill).toUpperCase() === 'MINING' ? 10 : 99);
   h.setKourend(false);
-  h.hook(NPC.PHILEAS);
+  h.line(NPC.PHILEAS, LINE.START);
   assert.equal(h.stage(), 0, 'Client of Kourend must be complete');
 
   h.setKourend(true);
-  h.hook(NPC.PHILEAS);
+  h.line(NPC.PHILEAS, LINE.START);
   assert.equal(h.stage(), 1, 'requirements answered -> started');
 });
 
@@ -340,17 +366,17 @@ test('durable stages 3-7 transmit the canonical varbit values at their handler e
   assert.equal(lastVarbit(h.player, VARBIT).value, 5, 'skeleton found is varbit 5');
 
   h.setStage(3);
-  h.line(NPC.PHILEAS, "I guess I'll be on my way then.");
+  h.line(NPC.PHILEAS, LINE.REPORTED);
   assert.equal(h.stage(), 4);
   assert.equal(lastVarbit(h.player, VARBIT).value, 6, 'reported to Phileas is varbit 6');
 
   h.setStage(4);
-  h.line(NPC.LORD, 'Good luck citizen.');
+  h.line(NPC.LORD, LINE.PERMISSION);
   assert.equal(h.stage(), 5);
   assert.equal(lastVarbit(h.player, VARBIT).value, 7, 'Lord permission is varbit 7');
 
   h.setStage(5);
-  h.line(NPC.DUFFY_SURFACE, "Alright, I'll start there.");
+  h.line(NPC.DUFFY_SURFACE, LINE.CREVICE);
   assert.equal(h.stage(), 6);
   assert.equal(lastVarbit(h.player, VARBIT).value, 8, 'Duffy told is varbit 8');
 
@@ -380,22 +406,28 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   h.setStage(0);
   h.player.setLocation(1542, 3571, 0);
 
-  h.hook(NPC.PHILEAS);
+  h.line(NPC.PHILEAS, LINE.START);
   assert.equal(h.stage(), 1);
   assert.equal(h.variant(NPC.PHILEAS), 'getting-started-talking-to-phileas-talking-to-phileas-again');
 
+  h.line(NPC.PAGIDA, LINE.PRISON);
+  assert.equal(h.stage(), 2, 'the prison offer comes with its line');
+  assert.equal(lastVarbit(h.player, VARBIT).value, 3, 'the prison offer is varbit 3');
+
   h.choice(NPC.PAGIDA, 'Yes please.');
   assert.equal(h.stage(), 2);
-  assert.deepEqual(h.player.moves.at(-1), [1577, 10199, 0]);
+  assert.equal(h.player.moves.length, 0, 'the choice alone moves nobody');
+  h.continued(NPC.PAGIDA, 'Very well, prepare yourself.');
+  assert.deepEqual(h.player.moves.at(-1), [1588, 10199, 0]);
 
   h.action(ACTION.SKELETON);
   assert.equal(h.stage(), 3);
-  h.line(NPC.PHILEAS, "I guess I'll be on my way then.");
+  h.line(NPC.PHILEAS, LINE.REPORTED);
   assert.equal(h.stage(), 4);
-  h.line(NPC.LORD, 'Good luck citizen.');
+  h.line(NPC.LORD, LINE.PERMISSION);
   assert.equal(h.stage(), 5);
   assert.equal(h.variant(NPC.DUFFY_SURFACE), 'another-expedition-talking-to-historian-duffy');
-  h.line(NPC.DUFFY_SURFACE, "Alright, I'll start there.");
+  h.line(NPC.DUFFY_SURFACE, LINE.CREVICE);
   assert.equal(h.stage(), 6);
   assert.equal(h.variant(NPC.DUFFY_SURFACE), 'another-expedition-returning-to-duffy');
 
@@ -420,7 +452,7 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   assert.deepEqual(h.player.moves.at(-1), [1171, 9945, 0]);
   h.object(OBJ.ALTAR);
   assert.equal(transcriptCalls.at(-1).variant, 'another-expedition-inspecting-the-unstable-altar');
-  h.action(ACTION.ALTAR);
+  h.line(NPC.VOICE, LINE.ALTAR);
   assert.equal(h.stage(), 11);
 
   h.object(OBJ.CAVE_ROPE);
@@ -434,14 +466,15 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   assert.deepEqual(h.player.moves.at(-1), [1169, 9973, 0]);
   h.line(NPC.DUFFY_CAVE, "Anyway, I'm going to carry on with my research. I'd recommend you talk to Gnosi.");
   assert.equal(h.stage(), 13);
-  h.line(NPC.GNOSI, 'Will do, see you later.');
+  h.line(NPC.GNOSI, LINE.GNOSI);
   assert.equal(h.stage(), 14);
   assert.equal(h.variant(NPC.LORD), 'finishing-up-reporting-to-lord-shayzien');
 
-  h.line(NPC.LORD, "Eugh, so much walking. Fine, I'll go see Phileas.");
+  h.line(NPC.LORD, LINE.PARCEL);
   assert.equal(h.stage(), 15);
   assert.equal(h.variant(NPC.LORD), 'finishing-up-reporting-to-lord-shayzien-talking-to-lord-shayzien-again');
 
+  Object.assign(h.player, { getHitpoints: () => 10, isDyingReturn: () => false, isTeleportingReturn: () => false });
   h.player.setLocation(1542, 3571, 0);
   h.enterZone();
   assert.equal(h.stage(), 16);
@@ -538,5 +571,6 @@ test('post-quest Duffy and Gnosi use their canonical after-completion pages', ()
 });
 
 after(() => {
+  core.TeleportHandler.teleport = originalTeleport;
   runtime.startTranscript = originalStartTranscript;
 });

@@ -10,6 +10,7 @@
 // the line). A cannon is for attacking and is none of these. The click is answered before Combat gets it, since
 // Combat resets the sequence and the facing of an attack it refuses; canAttack has the spells and what is no click.
 const common = require("./Common.SeaCombat");
+const { fightOf } = require("./Creatures.SeaCombat");
 const { isSalvaging } = require("../Salvaging.Sailing");
 const { BUSY_AT_FACILITY, later } = require("../SailingContent.Sailing");
 const { isWorking } = require("../trawling/Operate.Trawling");
@@ -22,7 +23,8 @@ const CANT_REACH = "I can't reach that!";
 const FACILITY_LINE_RANGE = 10;
 
 function atHelm(player) {
-  return common.core().BoatManager.getBoatAboard(player)?.helmPlayerId === player.getIndex();
+  const boat = common.core().BoatManager.getBoatAboard(player);
+  return !!boat && boat.helmPlayerId === player.getIndex();
 }
 
 function atFacility(player) {
@@ -60,8 +62,24 @@ function interactionCleared({ player, reason }) {
   if (reason === "attack" && atFacility(player)) turnBack(player);
 }
 
+/**
+ * A sea creature attacks someone ashore only in retaliation (Wiki, Bull shark: "they will not attack except in
+ * retaliation"). Inferred for the aggressive kinds: rsprox 1203, 3998 and 1211 have a player ashore 12 and 13 tiles from
+ * krakens for some 260 ticks, unattacked, where they fire at a boat from 13; none comes nearer. One fighting a boat
+ * (Creatures.SeaCombat.js) stays at that.
+ */
+function fightsBack(creature, player) {
+  if (fightOf(creature)) return false;
+  const combat = creature.getCombat();
+  return combat.getAttacker() === player || combat.getTarget() === player;
+}
+
 function canAttack(event) {
   const { attacker, target, method } = event;
+  if (attacker?.isNpc?.() && target?.isPlayer?.() && common.creatureOf(attacker)) {
+    if (!fightsBack(attacker, target)) event.allow = false;
+    return;
+  }
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
   const line = facilityRefusal(attacker, target);
   if (line) {

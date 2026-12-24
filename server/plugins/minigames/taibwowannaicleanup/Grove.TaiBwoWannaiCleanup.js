@@ -20,6 +20,7 @@
  * mesbox (01102 tick 17313). The walk happens one tick after the click or the dialogue's last
  * continue (live: the same tick for the dialogue). Fewer than 100 sticks: our own message.
  */
+const { died, landing } = require("../../world/Landing");
 const Common = require("./Common.TaiBwoWannaiCleanup");
 
 /** The step's force-movement facing (0 north, 1 east, 2 south, 3 west) and its client speed, as CooksGuild's. */
@@ -83,7 +84,7 @@ function walkThrough(player, fee = 0) {
     const start = player.getLocation();
     const atDoor = start.getZ() === grove().doorTiles[0][2] && grove().doorTiles.some(([x, y]) =>
       Math.abs(start.getX() - x) <= 1 && Math.abs(start.getY() - y) <= 1);
-    if (!atDoor) return done();
+    if (!atDoor || died(player)) return done();
     const inventory = player.getInventory();
     if (fee > 0) {
       if (inventory.getAmount(sticksId()) < fee) {
@@ -104,7 +105,7 @@ function walkThrough(player, fee = 0) {
     if (!here.equals(from)) player.moveTo(from.clone());
     const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
     const offset = new Location(to.getX() - from.getX(), to.getY() - from.getY());
-    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), offset, 0, STEP_SPEED, leaving ? FACING_WEST : FACING_EAST, Common.seqId("human_walk_f"))));
+    TaskManager.submit(landing(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), offset, 0, STEP_SPEED, leaving ? FACING_WEST : FACING_EAST, Common.seqId("human_walk_f"))), player));
     Common.later(player, grove().closeTicks, () => {
       close();
       done();

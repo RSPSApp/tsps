@@ -2,6 +2,8 @@
  * Warriors' Guild: what the rooms share - the token ledger the staff pay out from, the ids every
  * room names, and small helpers for timing, speech and walking through the guild's doors.
  */
+const { landing } = require("../../world/Landing");
+
 let core;
 let pluginApi;
 
@@ -178,8 +180,8 @@ function crossDoor(player, door, to) {
   player.getPacketSender().sendObjectRemoval(door);
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
   // 30 client cycles is one tick; the task moves the player once it has played out.
-  core.TaskManager.submit(new core.ForceMovementTask(player, 2,
-    new core.ForceMovement(from, tile(dx, dy), 0, 30, direction, WALK_ANIMATION)));
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, 2,
+    new core.ForceMovement(from, tile(dx, dy), 0, 30, direction, WALK_ANIMATION)), player));
   later(player, 3, () => player.getPacketSender().sendObject(door));
 }
 

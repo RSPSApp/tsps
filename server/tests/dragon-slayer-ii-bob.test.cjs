@@ -41,11 +41,16 @@ test('each step of the dream chapter shows Bob where the player is sent', (t) =>
   };
   assert.equal(bench(), 'Bench');
   said('dragon-slayer-ii:sphinx-dream-complete');
-  assert.deepEqual(shown(), [ON_LUNAR_BY_BRAZIER]);
+  assert.equal(sent, 100);
+  assert.deepEqual(shown(), [AT_SPHINX, ON_LUNAR_OTHER], 'sent on to the Oneiromancer');
+  player.getInventory().adds(core.ItemIdentifiers.DREAM_VIAL_EMPTY_, 1);
+  world.tick(2);
+  assert.equal(sent, 105);
+  assert.deepEqual(shown(), [AT_SPHINX, ON_LUNAR_BY_BRAZIER, ON_LUNAR_OTHER], 'with the vial');
   assert.equal(bench(), 'Item Chest', 'where a death to Robert the Strong leaves the items');
 
   sent = 0;
   PluginManager.emitPlayerLogin({ player, username: player.getUsername() });
   world.tick(2);
-  assert.deepEqual(shown(), [ON_LUNAR_BY_BRAZIER], 'after logging in again');
+  assert.deepEqual(shown(), [AT_SPHINX, ON_LUNAR_BY_BRAZIER, ON_LUNAR_OTHER], 'after logging in again');
 });

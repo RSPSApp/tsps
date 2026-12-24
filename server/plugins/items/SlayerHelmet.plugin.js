@@ -36,7 +36,7 @@
  * A mask the Nightmare Zone imbued (marked IMBUED_BY_NMZ_META, carried through a helmet and back)
  * refunds its whole price in points. Any other (a scroll of imbuing, or one imbued before the mark
  * existed) gives a scroll of imbuing back. No recording shows it, so the plain mask's prompt and
- * sound are used and no line is sent. The Soul Wars and Emir's Arena ids aren't built.
+ * sound are used and no line is sent. ScrollOfImbuing.plugin.js uncharges the Soul Wars and Emir's Arena masks.
  *
  * A black mask (i) a PvP death loses (PlayerDeathTask.isPvpDeath, not protected) loses its imbue:
  * it drops for the killer as the plain mask, charges kept, and the victim gets the imbue back as
@@ -639,7 +639,7 @@ function loseImbueOnPvpDeath(event) {
 
 /**
  * `onPlayerDeathDrops`: the recolour heads the PvP death took off its helmets join its untradeables, which go where the
- * death's other untradeables do (back to the victim, as a death with a killer makes no grave).
+ * death's other untradeables do (the grave).
  */
 function returnRecolourHeads({ player, untradeables }) {
   const heads = pendingDeathHeads.get(player);

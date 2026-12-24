@@ -364,7 +364,10 @@ test("Obor: knocked back up to 5 tiles, stopped by the pit's walls; Protect from
   const style = CombatFactory.applyStyleDamage;
   const prayer = PrayerHandler.isActivated;
   const hits = [{ damage: 0, setDamage(value) { this.damage = value; }, getDamage() { return this.damage; } }];
-  const hit = { getHits: () => hits, updateTotalDamage() {} };
+  const hit = {
+    getHits: () => hits, updateTotalDamage() {},
+    multiplyRolls(factor) { for (const part of hits) part.setDamage(Math.floor(part.getDamage() * factor)); },
+  };
   CombatFactory.applyStyleDamage = (rolled, max, options) => {
     assert.equal(options.bypassProtectionPrayer, true);
     rolled.getHits()[0].setDamage(max - 1);

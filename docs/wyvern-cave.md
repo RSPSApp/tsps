@@ -12,7 +12,7 @@ Attacking a wyvern in the northern cave without the task ends the attack on the 
 - Weve's chat head (`fossil_slayerdungeonguard`, animation `chatang3`) with `Hey! Leave them alone! My dad Steve will beat you up unless a Slayer Master has given you special permission.`;
 - the player's target is cleared; no attack, animation or hit of theirs follows.
 
-The wyverns keep attacking a player the guard stopped, and the capture shows no further message or dialogue on their later attacks. Our choice, so those attacks do not repeat the lines every tick: a fight the server starts as auto-retaliation is refused silently, and only the player's own click shows them. The same goes for permission probes (Leagues minion, target scans, dwarf cannon, agent `can_attack`): they get `false` with no message, because the lines are sent only when the player's combat target is that wyvern.
+The wyverns keep attacking a player the guard stopped, and the capture shows no further message or dialogue on their later attacks. He answers a click or a swing back, then keeps quiet for 100 ticks, clicks included, as the other Slayer guards do (`world/GuardRefusals.js`, [Task-only rooms](task-only-slayer-rooms.md)). That he answers a swing back is ours for him: it is recorded for Nieve, Slieve and Buggie. Permission probes stay silent (Leagues minion, target scans, dwarf cannon, agent `can_attack`): they get `false` with no message, because the lines are sent only when the player's combat target is that wyvern.
 
 The refusal comes on the click tick, since combat checks permission before pursuit and the denial is not transient, so the player stops where they clicked rather than on arrival as in the capture. Our difference, left as is.
 

@@ -4,6 +4,7 @@
  * tackle box; captured on the herb sack and seed box, which move everything into the bank
  * silently), death, and Destroy.
  */
+const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const Storage = require("./Common.StorageItems");
 
 /** The bank panel's op that the cache labels with param 595. */
@@ -17,9 +18,19 @@ const BANK_OP = 9;
 const BANK_FILL_VARP = 264;
 
 function bankRefreshed({ player }) {
+  sendFillOps(player);
+}
+
+/** "bank:deposit-box-refreshed": the deposit box's items take the same labels, for the families whose op works there. */
+function depositBoxRefreshed({ player }) {
+  sendFillOps(player, (family) => family.depositBox);
+}
+
+function sendFillOps(player, works = () => true) {
   let bits = 0;
   player.getInventory().getItems().forEach((item, slot) => {
-    if (Storage.familyOf(item)?.bankFills?.(player)) bits |= 1 << slot;
+    const family = Storage.familyOf(item);
+    if (family?.bankFills && works(family) && family.bankFills(player)) bits |= 1 << slot;
   });
   const sender = player.getPacketSender();
   if (sender.getVarp(BANK_FILL_VARP) !== bits) sender.sendConfig(BANK_FILL_VARP, bits);
@@ -31,6 +42,17 @@ function bankOp(event) {
   if (!family?.bankEmpty) return;
   family.bankEmpty(event.player);
   event.handled = true;
+}
+
+/** "bank:deposit-box-op" { player, item, slot, handled, deposited }: the same op on an item in the deposit box. */
+function depositBoxOp(event) {
+  const family = Storage.familyOf(event.item);
+  if (!family?.depositBox || Storage.membersOnly(event.item.getId())) return;
+  event.handled = true;
+  if (pluginApi.emitCanBank(event.player, "deposit-box") === false) return;
+  const before = Storage.total(event.player, family);
+  family.bankEmpty(event.player);
+  event.deposited = Storage.total(event.player, family) < before;
 }
 
 function emptyContainers({ player }) {
@@ -109,7 +131,7 @@ function intoBank(player, { id, amount }) {
 /**
  * What a death does with a container's contents (Wiki: Settings, "Always empty ... on death"):
  * - a PvP death always empties it, and the contents go to the killer with the rest of the loot;
- *   a fish barrel the death keeps, or gives back as an untradeable, keeps them;
+ *   a fish barrel the death keeps, or sends to the grave as an untradeable, keeps them;
  * - otherwise the contents stay in the container, kept or lost (a lost one goes to the grave
  *   with them), unless its "Always empty" setting is on: then they go to the grave as they are,
  *   even when the container is kept. A fish barrel heading for the floor takes them along; a tackle
@@ -119,7 +141,7 @@ function deathDrops(event) {
   if (handledDeaths.has(event)) return;
   handledDeaths.add(event);
   const { player, killer } = event;
-  const pvp = !!killer && killer !== player;
+  const pvp = PlayerDeathTask.costsAsPvp(player, killer);
   const lost = new Set([...event.items, ...event.untradeables]);
   const carried = [...new Set([
     ...(player.getInventory?.()?.getValidItems?.() ?? []),
@@ -129,7 +151,7 @@ function deathDrops(event) {
   for (const container of deathContainers()) {
     const held = carried.filter((item) => container.holds(item));
     if (held.length === 0) continue;
-    // A PvP death gives an untradeable back to the player, so that one is kept too.
+    // An untradeable is no loot of a PvP death: it goes to the player's own grave, or stays with them.
     const kept = held.some((item) => !event.items.includes(item));
     let empty;
     if (pvp) empty = !(container.keptInPvp && kept);
@@ -154,6 +176,8 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
   api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
+  api.onCustomEvent("bank:deposit-box-op", depositBoxOp);
+  api.onCustomEvent("bank:deposit-box-refreshed", depositBoxRefreshed);
   api.onCustomEvent("bank:empty-containers", emptyContainers);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);
   api.onCustomEvent("destroy-item:destroyed", Storage.destroyed);

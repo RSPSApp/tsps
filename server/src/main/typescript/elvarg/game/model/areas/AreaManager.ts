@@ -1,5 +1,6 @@
 import { Location } from "../Location";
 import { Mobile } from "../../entity/impl/Mobile";
+import type { NPC } from "../../entity/impl/npc/NPC";
 import { Area } from "./Area";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -104,6 +105,16 @@ export class AreaManager {
             z: hintZ,
         });
 
+    }
+
+    /**
+     * An NPC that left the world is in no area any more. Asks every area, not only the NPC's own: a pet
+     * brought to its owner is moved to their area without leaving the one it was in.
+     */
+    public static forgetNpc(npc: NPC): void {
+        for (const area of AreaManager.areas) {
+            area.forgetNpc(npc);
+        }
     }
 
     /** The only place the multi-combat (varbit 4605) and singles-plus icons are set; each is sent only on a change. */

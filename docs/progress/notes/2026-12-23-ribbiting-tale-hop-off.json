@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute",
-  "note": "2026-12-23, branch fix/ribbiting-tale-rest-rsprox-parity: the frog hop-off is a cutscene for the client: two ticks into the fade out cutscene_status goes on, the minimap and nine side tabs go, npc and ground item menus are hidden, the experience drops close and the view and area sound overrides are set; two ticks into the closing fade all of it is undone; the area's song is sent again at both ends; and a player moved, killed or logged out on any tick is let go. All four public rsprox.com recordings play it so (00f9e47ab3884a55b2c1fd82c66653b4 ticks 861 and 908, 5c233a3a07df4e2fa5e7d38ec2bddf4c 821 and 872, ebad4536d9a847b387ba6cc5a537950c 5029 and 5079, 1cd8a386473d4f2b84efdddabdd26aea 7830 and 7914). Verified by server/tests/ribbiting-tale-hop-off.test.cjs. Task statuses are unchanged."
-}

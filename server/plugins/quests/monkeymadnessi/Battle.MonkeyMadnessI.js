@@ -169,13 +169,15 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     const demon = spawn(player, DEMON, DEMON_TILE);
     if (!demon) return;
     battle.demon = demon;
+    // It stands its ground until the player moves, but casts at them from there (Wiki).
     battle.home = player.getLocation().clone();
+    demon.getMovementQueue().setBlockMovement(true);
     ownerOf.set(demon, player);
     player.getPacketSender().sendEntityHint(demon);
     demon.getCombat().attack(player);
   }
 
-  /** Back in the arena after a logout: the squad, and the demon if it still lives. */
+  /** Back in the arena after a logout or from under the platform: the squad, and the demon if it still lives. */
   function resume(player) {
     if (!inRoom(player)) return;
     clear(player);
@@ -198,8 +200,10 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     }
     const demon = battle.demon;
     if (!standing(demon)) return true;
-    // It stands its ground until the player moves (Wiki).
-    if (battle.home && !player.getLocation().equals(battle.home)) battle.home = null;
+    if (battle.home && !player.getLocation().equals(battle.home)) {
+      battle.home = null;
+      demon.getMovementQueue().setBlockMovement(false);
+    }
     if (demon.getCombat().getTarget?.() !== player) demon.getCombat().attack(player);
     for (const gnome of battle.squad) if (standing(gnome.npc)) fight(gnome, demon);
     return true;
@@ -291,10 +295,6 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     type() { return this.style; }
     attackSpeed() { return DEMON_SPEED; }
     attackDistance() { return this.style === CombatType.MELEE ? DEMON_REACH : DEMON_RANGE; }
-    canPursue(npc) {
-      const battle = battles.get(ownerOf.get(npc));
-      return !battle?.home;
-    }
     canAttack(npc, target) {
       return this.style !== CombatType.MELEE || separation(npc, target) <= DEMON_REACH;
     }
@@ -365,13 +365,14 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     if (standing(battle.demon)) api.removeNpc(battle.demon);
     if (logout) return;
     player.setUntargetable(false);
-    player.getMovementQueue().setBlockMovement(false);
+    // A trip out of the room holds the player until its fade in, and lets go of them itself.
+    if (!scenes.isPlaying(player)) player.getMovementQueue().setBlockMovement(false);
     player.getPacketSender().sendEntityHintRemoval();
     player.getPacketSender().sendCameraReset();
   }
   api.onPlayerLogout(({ player }) => clear(player, { logout: true }));
 
-  return { summon, unleash, resume, clear, isFighting: (player) => battles.has(player), inRoom };
+  return { landing: tileOf(PLAYER_TILE), summon, unleash, resume, clear, isFighting: (player) => battles.has(player), inRoom };
 };
 
 module.exports._test = { SQUAD, INTRO, PLAYER_TILE, DEMON_TILE, WAVES, DEMON };

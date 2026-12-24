@@ -3,6 +3,9 @@
  * way down to the Experiment cave, the cavern key and the mausoleum's door, the chest, and the pub's
  * pickled brain. Facts with capture ticks are in docs/quests/creature-of-fenkenstrain.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerGraves(api, { state, common, guide }) {
   const { STAGE, FIELD } = state;
   const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, hold, release, at } = common;
@@ -174,7 +177,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     player.getPacketSender().sendSoundEffect(SOUND.SCRAPE, 1, 0);
     later(player, PUSH_TICKS, () => {
       release(player, token);
-      player.moveTo(new Location(...destination));
+      if (!died(player)) player.moveTo(new Location(...destination));
     });
   }
 
@@ -334,7 +337,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
 
   /** Taking the jar on the bar is Roavar's sale (ticks 215-246); the jar stays on the bar. */
   function takeBrain(event) {
-    if (event.groundItemId !== ITEM.BRAIN) return;
+    // Wiki (Pickled brain): Telekinetic Grab takes one unpaid.
+    if (event.groundItemId !== ITEM.BRAIN || event.source === "telegrab") return;
     event.handled = true;
     startTranscript(api, event.player, NPC.ROAVAR, PAGE, "decapitated-head-finding-the-brains");
   }

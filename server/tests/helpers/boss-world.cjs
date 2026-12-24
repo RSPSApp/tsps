@@ -19,8 +19,11 @@ let core = null;
 let api = null;
 let named = 0;
 
-/** Loads the cache and every plugin, and starts the server's plugins. `tiles` are places to load maps for. */
-async function start(tiles = []) {
+/**
+ * Loads the cache and every plugin, and starts the server's plugins. `tiles` are places to load maps for.
+ * `questsDone: false` leaves quest progress as each player's own.
+ */
+async function start(tiles = [], { questsDone = true } = {}) {
   await CachePipeline.initialize(ROOT);
   PluginManager.loadFromDirectory(path.join(ROOT, 'plugins'));
   core = PluginManager.getCoreApi();
@@ -29,8 +32,10 @@ async function start(tiles = []) {
   for (const [x, y] of tiles) core.RegionManager.loadMapFiles(x, y, true);
   PluginManager.emitServerStartup({});
   // Every quest is done, so nothing worn or entered is refused.
-  api.onCustomEvent('quest:is-started', (request) => { request.started = true; });
-  api.onCustomEvent('quest:is-complete', (request) => { request.complete = true; });
+  if (questsDone) {
+    api.onCustomEvent('quest:is-started', (request) => { request.started = true; });
+    api.onCustomEvent('quest:is-complete', (request) => { request.complete = true; });
+  }
   watchAchievements();
   api.onCombatHitRoll(landFixed);
   api.onPlayerDealtDamage(rollFixed);

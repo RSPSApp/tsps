@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/departed-players-collected.test.cjs
 //
 // Nothing keeps the Player who left: not a quest's timer or private scene, not the monster they were
-// fighting, and not the players who saw them.
+// fighting, not the players who saw them, and not the areas their own monster or pet was in.
 // Real plugins, real Players, the real login and logout; the garbage collector is the judge.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -127,6 +127,49 @@ test("a private quest scene goes with the Player who logs out inside it", async 
     assert.equal(player.isRegistered(), false, "out of the world");
     assert.equal(scene.isDestroyed(), true);
     assert.ok(!core.World.getRemovedObjects().some((object) => object.getPrivateArea() === scene), "none of its objects is remembered");
+    return new WeakRef(player);
+  };
+  assert.equal(await stillHeld([await visit(), await visit(), await visit()]), 0);
+});
+
+test("a shared area doesn't keep the Player whose own monster was removed inside it", async () => {
+  const visit = async () => {
+    const player = await enterWorld();
+    player.moveTo(new core.Location(3100, 3560, 0));
+    const monster = core.NPC.create(core.NpcIdentifiers.GIANT_RAT, new core.Location(3101, 3560, 0));
+    monster.setOwner(player);
+    assert.equal(core.World.getNpcs().add(monster), true);
+    monster.process();
+    assert.ok(core.AreaManager.areas.includes(monster.getArea()), "in the Wilderness, an area everyone shares");
+    core.World.getRemoveNPCQueue().push(monster);
+    player.requestLogout();
+    await core.World.process();
+    assert.equal(player.isRegistered(), false, "out of the world");
+    return new WeakRef(player);
+  };
+  assert.equal(await stillHeld([await visit(), await visit(), await visit()]), 0);
+});
+
+test("the area a pet was taken out of doesn't keep its owner", async () => {
+  const visit = async () => {
+    const player = await enterWorld();
+    player.moveTo(new core.Location(3100, 3560, 0));
+    const pet = core.NPC.create(core.NpcIdentifiers.GIANT_RAT, new core.Location(3101, 3560, 0));
+    pet.setPet(true);
+    pet.setOwner(player);
+    pet.setFollowing(player);
+    assert.equal(core.World.getNpcs().add(pet), true);
+    pet.process();
+    const wilderness = pet.getArea();
+    // The owner's own turn takes them into Ferox Enclave; the pet is brought along on its next one.
+    player.moveTo(new core.Location(3135, 3632, 0));
+    core.AreaManager.process(player);
+    pet.process();
+    assert.notEqual(pet.getArea(), wilderness, "the pet came along");
+    core.World.getRemoveNPCQueue().push(pet);
+    player.requestLogout();
+    await core.World.process();
+    assert.equal(player.isRegistered(), false, "out of the world");
     return new WeakRef(player);
   };
   assert.equal(await stillHeld([await visit(), await visit(), await visit()]), 0);

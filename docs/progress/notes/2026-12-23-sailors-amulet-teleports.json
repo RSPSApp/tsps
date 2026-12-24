@@ -1,0 +1,7 @@
+{
+  "item": "Consumables/Charged jewellery",
+  "note": "2026-12-23, branch fix/sailors-amulet-teleports: the sailors' amulet teleports to The Pandemonium, Port Roberts, Red Rock and Deepfin Point, from the pack's submenu and worn, for one charge each and up to level 20 Wilderness; its last charge leaves the inert amulet. All but The Pandemonium open once the player has inspected the Sailors' Marker on that dock, which had no answer before (Wiki, Sailors' amulet revision 15429327 and Sailors' Marker revision 15329835; rsprox.net 907 ticks 1432, 6490 and 10004, 935 tick 639, 4152 tick 508). Verified by server/tests/sailors-amulet-teleports.test.cjs. With a rune missing, charging answers with the transcript's line (Transcript:Sailors' amulet, revision 15263181). I found none on rsprox.net or rsprox.com of the amulet's last charge, or of the refusal for a dock not yet found, whose line is the Wiki transcript's. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sailors-amulet-teleports.test.cjs"
+  ]
+}

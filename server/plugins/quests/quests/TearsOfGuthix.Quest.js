@@ -49,6 +49,8 @@
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerTearsOfGuthixQuest(api) {
   const { Animation, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
     ObjectIdentifiers, Location, Task, TaskManager } = api.core;
@@ -872,7 +874,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const to = new Location(rockX + (east ? 1 : -1), rockY, rockZ);
     player.getMovementQueue().reset();
     later(player, east ? CLIMB_DOWN_DELAY_TICKS : CLIMB_UP_DELAY_TICKS, () => {
-      if (!player.getLocation().equals(from)) return;
+      if (died(player) || !player.getLocation().equals(from)) return;
       climbOver(player, from, to, east ? CLIMB_DOWN_ANIMATION : CLIMB_UP_ANIMATION);
     });
   }

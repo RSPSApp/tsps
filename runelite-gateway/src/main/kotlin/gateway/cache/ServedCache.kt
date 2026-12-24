@@ -27,7 +27,12 @@ class ServedCache(
     var current: ClientCache = ClientCache(cache, additions = additions)
         private set
 
-    private val league = Resource("league content", source) { body ->
+    /** The archived definitions [current] is served with. */
+    @Volatile
+    var definitions: ArchivedDefinitions.Result = ArchivedDefinitions.Result.NONE
+        private set
+
+    private val league = Resource("league content", ContentPatches.Result(emptyList(), emptyList()), source) { body ->
         val (league, content) = parse(body)
         val result = ContentPatches.of(cache, content)
         if (league == null) {
@@ -39,14 +44,14 @@ class ServedCache(
             )
         }
         for (reason in content.skipped + result.skipped) println("JS5: left out $reason")
-        result.patches
+        result
     }
 
-    private val archived = Resource("archived definitions", archives) { body ->
-        val definitions = ArchivedDefinitions.of(body)
-        if (definitions.patches.isNotEmpty()) println("JS5: ${definitions.patches.size} archived definitions from tsps")
-        for (reason in definitions.skipped) println("JS5: left out $reason")
-        definitions.patches
+    private val archived = Resource("archived definitions", ArchivedDefinitions.Result.NONE, archives) { body ->
+        val result = ArchivedDefinitions.of(cache, body)
+        if (result.patches.isNotEmpty()) println("JS5: archived definitions from tsps: ${result.patches.size} files patched, ${result.models.size} models added")
+        for (reason in result.skipped) println("JS5: left out $reason")
+        result
     }
 
     @Synchronized
@@ -56,26 +61,28 @@ class ServedCache(
         val archivedChanged = archived.read()
         if (!leagueChanged && !archivedChanged) return current
         try {
-            current = ClientCache(cache, ClientCachePatches.ALL + league.patches + archived.patches, additions)
+            val installed = archived.value
+            current = ClientCache(cache, ClientCachePatches.ALL + league.value.patches + installed.patches, additions + installed.models)
+            definitions = installed
         } catch (e: Exception) {
             println("JS5: tsps's league content and archived definitions can't be served together, so the cache is served as before: ${e.toString().take(MAX_ERROR)}")
         }
         return current
     }
 
-    /** One tsps resource: the last body read (so a body is reported once) and the patches of the last one that could be read. */
-    private class Resource(private val name: String, private val fetch: () -> String?, private val patchesOf: (String) -> List<FilePatch>) {
+    /** One tsps resource: the last body read (so a body is reported once) and what the last one that could be read holds. */
+    private class Resource<T>(private val name: String, none: T, private val fetch: () -> String?, private val parse: (String) -> T) {
         private var body = ""
-        var patches: List<FilePatch> = emptyList()
+        var value: T = none
             private set
 
-        /** Whether a new body was read into [patches]; null (tsps unreachable) or an unreadable body keeps the last. */
+        /** Whether a new body was read into [value]; null (tsps unreachable) or an unreadable body keeps the last. */
         fun read(): Boolean {
             val next = fetch() ?: return false
             if (next == body) return false
             body = next
             return try {
-                patches = patchesOf(next)
+                value = parse(next)
                 true
             } catch (e: Exception) {
                 println("JS5: tsps's $name can't be read, so what it last served stays: ${e.toString().take(MAX_ERROR)}")

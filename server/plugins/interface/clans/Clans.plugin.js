@@ -99,6 +99,30 @@ function releaseGuest({ player }) {
   Core.removeGuestViewer(player);
 }
 
+/** The clan setting that holds who may "Initiate Clan Wars". */
+const SETTING_CLAN_WARS = 22;
+
+/**
+ * "clans:channel" - { player } or { key } -> reply `channel`: the clan channel the player talks in as a member, or the
+ * one of the clan with that key, or null: key, name, members (guests apart) and initiatesWars(member). The chat-channels'
+ * counterpart is "friends-chat:channel".
+ */
+function describeChannel(request) {
+  const channel = request.key ? Core.channelFor({ key: request.key }) : Core.channelOf(request.player);
+  if (!channel) {
+    request.channel = null;
+    return;
+  }
+  const { clan, users } = channel;
+  request.channel = {
+    key: clan.key,
+    name: clan.name,
+    members: users.filter((user) => !user.guest).map((user) => user.player),
+    initiatesWars: (member) => (Core.memberOf(clan, Core.accountOf(member))?.rank ?? Core.RANK_ANYONE)
+      >= Core.permissionRank(clan, SETTING_CLAN_WARS),
+  };
+}
+
 function logout({ player }) {
   Formation.endSession(player);
   Contents.playerGone(player);
@@ -220,7 +244,7 @@ function chat(event) {
   // filters (script 5501) and RuneLite file such a line under the group, so a clan's never has one.
   const text = FriendsChatManager.cleanMessage(packet.text, MAX_MESSAGE_LENGTH)?.replace(/^[|\s]+/, "");
   if (!text || !FriendsChatManager.allowChat(player, text)) return;
-  const line = (type) => core.encodeChatMessage("clan", text, player.getUsername(), channel.clan.name, player.getIndex(), type);
+  const line = (type) => core.encodeChatMessage("clan", core.Misc.escapeTags(text), player.getUsername(), channel.clan.name, player.getIndex(), type);
   const forMembers = line(CLAN_CHAT_MESSAGE_TYPE);
   const forGuests = line(GUEST_CHAT_MESSAGE_TYPE);
   for (const user of channel.users) {
@@ -335,7 +359,7 @@ function recruitClanMember(player, target) {
     player.sendMessage(`${target.getDisplayName()} is already in a clan.`);
     return;
   }
-  if (target.getAttribute("accept-aid") === false) {
+  if (target.getAttribute("accept-aid") === false || !Formation.canAnswer(target)) {
     player.sendMessage(`${target.getDisplayName()} is not accepting aid.`);
     return;
   }
@@ -452,6 +476,7 @@ module.exports = {
     api.onPlayerLogout(logout);
     api.onCustomEvent("clans:release-guest", releaseGuest);
     api.onCustomEvent("clans:name-taken", Store.answerNameTaken);
+    api.onCustomEvent("clans:channel", describeChannel);
     api.onSocialPacket(chat);
     api.onSocialPacket(channelAction);
     api.onInterfaceActionClick(clickYourClan);

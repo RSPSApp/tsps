@@ -1,0 +1,379 @@
+{
+ "_source": "The journal as recording local 1003265 (revision 243) sends it: each block shows from stage `from` to stage `to` (the saved stages). Blocks marked `ours` stand where the recording never opened the journal.",
+ "blocks": [
+  {
+   "from": 0,
+   "to": 0,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I can start this quest by speaking to @qj_highlight@Gossip@qj_normal@ outside the",
+    "@qj_normal@@qj_highlight@Sinclair Mansion@qj_normal@."
+   ]
+  },
+  {
+   "from": 5,
+   "lines": [
+    "<str>I told the Gossip I will investigate the disappearance of King",
+    "<str>Arthur and the Sinclairs."
+   ]
+  },
+  {
+   "from": 5,
+   "to": 5,
+   "lines": [
+    "@qj_normal@I need to speak to @qj_highlight@the guard@qj_normal@ in the @qj_highlight@Sinclair Mansion@qj_normal@ garden to",
+    "@qj_highlight@@qj_normal@find out more about the disappearances."
+   ]
+  },
+  {
+   "from": 10,
+   "lines": [
+    "<str>The guard said the Sinclairs left their mansion, and at the",
+    "<str>same time King Arthur and his knights mysteriously",
+    "<str>disappeared. I said I would help him gather evidence inside the",
+    "<str>mansion."
+   ]
+  },
+  {
+   "from": 10,
+   "to": 10,
+   "lines": [
+    "@qj_normal@I need to break into the @qj_highlight@Sinclair Mansion@qj_normal@ and look for evidence",
+    "@qj_highlight@@qj_normal@as to where they have gone."
+   ]
+  },
+  {
+   "from": 10,
+   "to": 10,
+   "evidence": "FORM",
+   "lines": {
+    "needed": [
+     "@qj_normal@I need proof that the Sinclairs have left the mansion",
+     "@qj_normal@permanently and aren't on holiday or something silly."
+    ],
+    "found": [
+     "@qj_normal@I should show the guard the form I found as evidence."
+    ],
+    "shown": [
+     "<str>I should show the guard the form I found as evidence."
+    ]
+   }
+  },
+  {
+   "from": 10,
+   "to": 10,
+   "evidence": "NOTE",
+   "lines": {
+    "needed": [
+     "@qj_normal@I need to present evidence that links the Sinclairs'",
+     "@qj_normal@disappearance to Camelot."
+    ],
+    "found": [
+     "@qj_normal@I should show the guard the note I found as evidence."
+    ],
+    "shown": [
+     "<str>I should show the guard the note I found as evidence."
+    ]
+   }
+  },
+  {
+   "from": 10,
+   "to": 10,
+   "evidence": "ARMOUR",
+   "lines": {
+    "needed": [
+     "@qj_normal@I need proof that the Sinclairs were planning to do something",
+     "@qj_normal@bad to King Arthur."
+    ],
+    "found": [
+     "@qj_normal@I should show the guard the armour I found as evidence."
+    ],
+    "shown": [
+     "<str>I should show the guard the armour I found as evidence."
+    ]
+   }
+  },
+  {
+   "from": 15,
+   "lines": [
+    "<str>I presented three pieces of evidence that prove the Sinclairs",
+    "<str>left the mansion to do harm to King Arthur and his knights.",
+    "<str>The guard agreed and asked me to look into the Sinclair family",
+    "<str>history."
+   ]
+  },
+  {
+   "from": 15,
+   "to": 20,
+   "lines": [
+    "@qj_normal@I need to find out more about the @qj_highlight@Sinclair family history@qj_normal@. I",
+    "@qj_highlight@@qj_normal@think I should ask the @qj_highlight@Gossip@qj_normal@ for advice."
+   ]
+  },
+  {
+   "from": 25,
+   "lines": [
+    "<str>I spoke to the Gossip about the Sinclairs.",
+    "<str>The Gossip told me Anna Sinclair is being held at the Seers'",
+    "<str>Village Courthouse."
+   ]
+  },
+  {
+   "from": 25,
+   "to": 25,
+   "lines": [
+    "@qj_normal@I think I should speak to @qj_highlight@Anna Sinclair@qj_normal@ at the Seers' Village",
+    "@qj_highlight@@qj_normal@Courthouse and ask her where her family is."
+   ]
+  },
+  {
+   "from": 30,
+   "lines": [
+    "<str>Anna Sinclair asked me to defend her in court in exchange for",
+    "<str>showing me a secret passage into Camelot. I accepted the",
+    "<str>deal."
+   ]
+  },
+  {
+   "from": 30,
+   "to": 30,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I need to gather evidence and defend @qj_highlight@Anna Sinclair@qj_normal@ in",
+    "@qj_normal@court. I should speak to the servants at the mansion, then go",
+    "@qj_normal@to the @qj_highlight@Seers' Village Courthouse@qj_normal@."
+   ]
+  },
+  {
+   "from": 35,
+   "lines": [
+    "<str>I defended Anna Sinclair in court and won the case!"
+   ]
+  },
+  {
+   "from": 35,
+   "to": 35,
+   "lines": [
+    "@qj_normal@I need to speak to @qj_highlight@Anna Sinclair@qj_normal@ and make sure she holds up",
+    "@qj_highlight@@qj_normal@her end of the bargain. She should tell me how to get into",
+    "@qj_normal@@qj_highlight@@qj_highlight@Camelot@qj_normal@."
+   ]
+  },
+  {
+   "from": 40,
+   "lines": [
+    "<str>Anna Sinclair told me how to get into Camelot."
+   ]
+  },
+  {
+   "from": 40,
+   "to": 40,
+   "lines": [
+    "@qj_normal@I need to find @qj_highlight@a statue@qj_normal@ at the back of @qj_highlight@Camelot.@qj_normal@ Apparently",
+    "@qj_highlight@@qj_normal@there is a secret handle which will open a passage that leads",
+    "@qj_highlight@@qj_normal@right into @qj_highlight@Camelot@qj_normal@."
+   ]
+  },
+  {
+   "from": 45,
+   "lines": [
+    "<str>Anna betrayed me! She and her brother plotted to use me to",
+    "<str>free Anna and then lured me into Camelot. Then Morgan Le",
+    "<str>Faye showed up and threw me in her dungeon."
+   ]
+  },
+  {
+   "from": 45,
+   "to": 45,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I should speak to @qj_highlight@Merlin@qj_normal@ about getting out of this cell."
+   ]
+  },
+  {
+   "from": 50,
+   "lines": [
+    "<str>Merlin said our goals were:",
+    "<str>Reclaim Camelot,",
+    "<str>retrieve the Holy Grail,",
+    "<str>and save King Arthur.",
+    "<str>I noticed a grate high in the ceiling of the cell. It looked like",
+    "<str>someone could squeeze through it."
+   ]
+  },
+  {
+   "from": 50,
+   "to": 55,
+   "ours": true,
+   "lines": [
+    "@qj_normal@Perhaps @qj_highlight@the vent@qj_normal@ is a way out for one of us."
+   ]
+  },
+  {
+   "from": 60,
+   "lines": [
+    "<str>We managed to get Merlin out of the cell. All the knights",
+    "<str>formed a human pyramid which Merlin then climbed up and into",
+    "<str>the grate from. The guard was too busy doing his hair to",
+    "<str>notice."
+   ]
+  },
+  {
+   "from": 60,
+   "to": 60,
+   "lines": [
+    "@qj_normal@Now I need to break myself and the knights out of this cell.",
+    "@qj_normal@The obvious way is through @qj_highlight@the door, but it's locked up tight.",
+    "@qj_normal@@qj_highlight@Perhaps the knights have some helpful ideas."
+   ]
+  },
+  {
+   "from": 65,
+   "lines": [
+    "<str>I unlocked the door. It was trickier than locks I've tried before.",
+    "<str>The knights all broke out and stormed the keep."
+   ]
+  },
+  {
+   "from": 65,
+   "to": 65,
+   "lines": [
+    "@qj_normal@I need to find @qj_highlight@the Holy Grail@qj_normal@. It's hidden somewhere in Keep Le",
+    "@qj_highlight@@qj_normal@Faye. @qj_highlight@Merlin@qj_normal@ said it would probably be transmogrified into",
+    "@qj_highlight@@qj_normal@something different."
+   ]
+  },
+  {
+   "from": 70,
+   "lines": [
+    "<str>I solved the riddle and found the Holy Grail! Morgan Le Faye",
+    "<str>transmogrified it into a jewellery box and hid it amongst",
+    "<str>others. I had to work out its position from clues she left."
+   ]
+  },
+  {
+   "from": 70,
+   "to": 70,
+   "lines": [
+    "@qj_normal@It's time to free @qj_highlight@King Arthur@qj_normal@! I need to go speak to @qj_highlight@Wizard",
+    "@qj_normal@@qj_highlight@Cromperty@qj_normal@ in @qj_highlight@East Ardougne@qj_normal@ to get his advice on",
+    "@qj_highlight@@qj_normal@transmogrifying rock."
+   ]
+  },
+  {
+   "from": 75,
+   "lines": [
+    "<str>I spoke to Wizard Cromperty. He gave me an Animate Rock",
+    "<str>spell scroll and some advice on how to free King Arthur."
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "lines": [
+    "@qj_normal@I need to sneak into the Black Knights' Fortress. I'll need:"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "item": "helm",
+   "lines": [
+    "a bronze med helm"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "item": "chainbody",
+   "lines": [
+    "an iron chainbody"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "lines": [
+    "@qj_normal@To get into the dungeon I'll need to sneak past the Black",
+    "@qj_normal@Knights. I should probably wear full black plate armour to fool",
+    "@qj_normal@them."
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "lines": [
+    "@qj_normal@To free King Arthur I need:"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "item": "granite",
+   "lines": [
+    "a piece of granite, any size"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "item": "grail",
+   "lines": [
+    "the Holy Grail"
+   ]
+  },
+  {
+   "from": 75,
+   "to": 75,
+   "item": "scroll",
+   "lines": [
+    "an Animate Rock spell scroll"
+   ]
+  },
+  {
+   "from": 80,
+   "lines": [
+    "<str>I snuck into the Black Knights' Fortress again. I had to wear a",
+    "<str>bronze medium helm and an iron chainbody to get past the",
+    "<str>guards. Then I had to wear full black plate armour to fool the",
+    "<str>rest of the Black Knights.",
+    "<str>Then I read the spell in front of the statue of King Arthur,",
+    "<str>freeing him."
+   ]
+  },
+  {
+   "from": 80,
+   "to": 80,
+   "disguised": false,
+   "lines": [
+    "@qj_normal@I need to disguise King Arthur so he can escape the Black",
+    "@qj_normal@Knights' Fortress safely."
+   ]
+  },
+  {
+   "from": 80,
+   "ours": true,
+   "lines": [
+    "<str>I disguised King Arthur as a guard so he could escape the",
+    "<str>Black Knights' Fortress."
+   ],
+   "disguised": true
+  },
+  {
+   "from": 80,
+   "to": 80,
+   "ours": true,
+   "disguised": true,
+   "lines": [
+    "@qj_normal@I should meet @qj_highlight@King Arthur@qj_normal@ back at @qj_highlight@Camelot@qj_normal@."
+   ]
+  },
+  {
+   "from": 85,
+   "ours": true,
+   "lines": [
+    "<str>King Arthur rewarded me for all my help."
+   ]
+  }
+ ]
+}

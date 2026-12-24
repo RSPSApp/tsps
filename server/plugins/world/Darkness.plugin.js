@@ -260,6 +260,9 @@ function refuseAttackInDarkness(event) {
 
 function createDarkArea(api, dark) {
   class DarkArea extends api.core.Area {
+    /** The insects bite every tick. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super(dark.bounds);
       this.dark = dark;

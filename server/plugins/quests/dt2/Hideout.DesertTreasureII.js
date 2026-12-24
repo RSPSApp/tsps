@@ -40,6 +40,8 @@
  * third, of his 85), and what a restart clears (every placed barricade and satchel, the supplies,
  * the chests).
  */
+const { onTheWay } = require("../../world/Landing");
+
 const HIDEOUT_TIMER_VARBIT = 15100;
 const HIDEOUT_KASONDE_HP_VARBIT = 15101;
 const HIDEOUT_CHESTS_VARBIT = 15102;
@@ -233,8 +235,11 @@ module.exports = function createHideout(api, ctx) {
    */
   function enter(p, build) {
     p.getMovementQueue?.()?.reset?.();
+    const stillComing = onTheWay(p);
     ghorrock.fadeOut(p);
     nextTicks(p, 3, () => {
+      // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p);
       const area = build();
       ghorrock.fadeIn(p);
       if (area.defended) return;

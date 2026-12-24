@@ -241,6 +241,15 @@ function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
 }
 
+/**
+ * `revenant-caves:counts-as-pvp` { player, pvp }: a league's death to no player in the caves makes a grave, as elsewhere
+ * (official, Chambers of Xeric Changes, 29 November 2023: "On Leagues worlds, dying to revenants no longer drops certain
+ * Inventory items to the ground instead of your gravestone"). Ours: in every league.
+ */
+function revenantDeath(request) {
+  if (Common.leagueOf(request.player) !== null) request.pvp = false;
+}
+
 /** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
 function wildernessAgility(rules) {
   if (!passive(rules.player, "wildernessAgilityFree")) return;
@@ -275,10 +284,16 @@ function pvpKeepsItems(event) {
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
 const pvpAsPvm = new WeakMap();
 
-/** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+/**
+ * `player-death:treat-as-pvm` { player, killer, preview, pvm }: a Wilderness PvP death is a PvM death (items to a grave).
+ * `preview`: only the Items Kept on Death screen asks. It has no PvP losses to show where such a death loses nothing either.
+ */
 function wildernessPvm(request) {
-  if (!passive(request.player, "lootKeysOff") || !isWildernessDeath(request.player)) return;
+  const { player, preview } = request;
+  if (!passive(player, "lootKeysOff") && !(preview && passive(player, "pvpKeepsItems"))) return;
+  if (!isWildernessDeath(player)) return;
   request.pvm = true;
+  if (preview) return;
   pvpAsPvm.set(request.player, { time: Date.now() });
 }
 
@@ -434,6 +449,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
   api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("revenant-caves:counts-as-pvp", revenantDeath);
   api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);
   api.onCanShop(disabledShop);

@@ -1007,6 +1007,7 @@ test('unclaimed vault loot is lost on starting another raid, and the vault roll 
   Parties.create(solo);
   const raid = Raid.begin(solo);
   raid.enter(solo);
+  ticks(4);
   assert.deepEqual(Rewards.lootOf(solo), [], 'entering a new raid loses the old loot');
   Rewards.setLoot(solo, [{ id: I.COINS, amount: 123 }]);
   raid.buildRoom('REWARDS');
@@ -1564,6 +1565,8 @@ test("the strategy table in the vault: each wave's time, the MVP, challenge and 
   const { raid, players: [ann, bob] } = startRaid(['Tia', 'Ulf']);
   const reader = realReader(t, 'Vel');
   raid.add(reader);
+  raid.party.members.push(reader);
+  raid.member(reader).tookPart = true;
   const fights = { MAIDEN: 149, BLOAT: 145, NYLOCAS: 395, SOTETSEG: 166, XARPUS: 200, VERZIK: 329 };
   for (const [key, fightTicks] of Object.entries(fights)) {
     // The plain room: each boss's own fight isn't what is being timed here.
@@ -2087,7 +2090,8 @@ function spectatorFixture(t) {
   assert.equal(new Set(ids).size, ids.length);
   let entered = 0;
   raid = { id: Number.MAX_SAFE_INTEGER, over: false, players: [member, other],
-    spectators: new Set([spectator]), area: { enter() { entered++; } }, room: null };
+    spectators: new Set([spectator]), members: new Map(), stopWatching: Raid.Raid.prototype.stopWatching,
+    area: { enter() { entered++; } }, room: null };
   Raid.raids.set(key, raid);
   hooks.customHandlers['tob:may-spectate'] = [];
   Spectate(hooks.api);

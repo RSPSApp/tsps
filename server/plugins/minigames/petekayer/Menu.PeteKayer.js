@@ -4,6 +4,7 @@
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
+const Entering = require("../../combat/EnteringInCombat");
 
 const { data } = Common;
 const MENU = "pvptut_ui";
@@ -38,7 +39,7 @@ function onStart({ player, slot }) {
   const name = Common.menuRows()[slot];
   const starter = starters.get(name);
   const row = starter ? Common.row(name) : null;
-  if (!row || locked(player, row)) return true;
+  if (!row || locked(player, row) || Entering.refused(player)) return true;
   sender.sendInterfaceRemoval();
   Session.start(player, row, starter);
   return true;

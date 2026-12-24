@@ -10,6 +10,7 @@
  * and a raid that ended while a player was logged out mid-challenge costing them their items.
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.FracturedArchive");
 const Parties = require("./Parties.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
@@ -61,7 +62,7 @@ function enterArchive({ player }) {
 
 function goIn(player) {
   const party = Parties.partyOf(player);
-  if (!party) return;
+  if (!party || Entering.refused(player)) return;
   const raid = party.raid ?? (party.isLeader(player) ? Raid.begin(player) : null);
   if (!raid) return;
   if (!raid.enter(player) && !raid.hasMember(player)) Shared.mesbox(player, LATE_MESSAGE);

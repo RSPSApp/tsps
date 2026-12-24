@@ -260,6 +260,9 @@ Evidence checked for this interaction:
   Choosing pottery the player doesn't carry answers with a message box, "You don't have any
   bowls which need firing." (recordings 1757, 1098; pots in 1098). In recording 1098 neither the
   wheel nor the oven offers a pot lid before One Small Favour teaches it.
+- **rsprox.com** `3fb34705c86849ce9aa3354f17c92055` t2675-t2778 (pie dishes) and
+  `7f3bb30ef5774ffe830869429df59511` t5343-t5361 (pot lids): their own shaping, put and remove lines,
+  on the spam channel. No recording shows a pot's or a plant pot's, so those two stay silent.
 - **Soft clay** (recordings 1692, 73, 86, 1098): water on clay sends "You mix the clay and
   water.<br>You now have some soft workable clay." on the spam channel.
 - The [unfired bowl creation table](https://oldschool.runescape.wiki/w/Unfired_bowl) gives

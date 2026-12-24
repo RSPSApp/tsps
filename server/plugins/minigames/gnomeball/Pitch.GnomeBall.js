@@ -463,6 +463,9 @@ function ballerTackle(player, ballers) {
 
 function createPitch() {
   class GnomeBallPitch extends core.Area {
+    /** The ballers try a tackle every few ticks. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();

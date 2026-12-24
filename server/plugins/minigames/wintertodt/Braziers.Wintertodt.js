@@ -13,11 +13,14 @@
  * the Wiki's Pyromancer outfit page lists no exclusion for Wintertodt, only for shade remains and
  * Dorgesh-Kaan lamps.
  * Captures (recordings 3254, 3262): lighting with a bruma torch is anim 7174 on the click and
- * lights 3 ticks later with synth 2596 ("You light the brazier."). Fixing is anim 3676 and synth
- * 930 a tick after the click, fixed on tick 3 ("You fix the brazier."). Feeding is anim 832 with
- * synth 2596 (delay 15) on the click; every 3 ticks one item burns with synth 2596, and the
- * animation starts again while fuel is left, or "You have run out of bruma roots." on that same
- * tick. Near-Reality: the tinderbox anim (733).
+ * lights 3 ticks later with synth 2596 ("You light the brazier."). Clicking Light again meanwhile only
+ * says so: it still lights 3 ticks after the first click (rsprox.com f74b0af3@878). Fixing is anim 3676
+ * and synth 930 on the click, fixed 3 ticks later ("You fix the brazier.", e6ecb2e2@5041-5044). Feeding
+ * is anim 832 with synth 2596 (delay 15) on the click; every 3 ticks one item burns with synth 2596,
+ * and the animation starts again while fuel is left, or "You have run out of bruma roots." on that same
+ * tick. A player who walks up starts the motion the tick after the last step, and all three count their
+ * 3 ticks from that step (f74b0af3@200-203 feeding, @2384-2387 lighting, e6ecb2e2@4777-4780 fixing).
+ * Near-Reality: the tinderbox anim (733).
  */
 
 const Shared = require("./Shared.Wintertodt");
@@ -27,8 +30,6 @@ const Corners = require("./Corners.Wintertodt");
 const CombatAchievements = require("./CombatAchievements.Wintertodt");
 
 const LIGHT_TICKS = 3;
-/** The hammer comes down a tick after the click. */
-const FIX_START_TICK = 1;
 const FIX_TICKS = 3;
 const FEED_TICKS = 3;
 /** The feed animation's synth plays partway through it (client cycles). */
@@ -94,6 +95,11 @@ function hasTorch(player) {
   return Shared.hasItem(player, Shared.ITEM.BRUMA_TORCH) || Shared.hasItem(player, Shared.ITEM.BRUMA_TORCH_OFFHAND);
 }
 
+/** Ticks already spent when the action starts: the core runs the click the tick after the last step. */
+function ticksSinceArrival(player) {
+  return player.getMovementQueue().didMovePreviousCycle() ? 1 : 0;
+}
+
 // ------------------------------------------------------------------ light
 
 function light(event) {
@@ -101,6 +107,10 @@ function light(event) {
   const index = cornerOf(event);
   if (index < 0) return false;
   if (quiet(player)) return true;
+  if (Shared.actionOf(player) === `light:${index}`) {
+    player.sendMessage("You're already lighting the brazier.");
+    return true;
+  }
   const c = Corners.corner(index);
   if (c.brazier === Shared.BRAZIER.BROKEN) {
     player.sendMessage("Fix the brazier before lighting it.");
@@ -118,8 +128,9 @@ function light(event) {
   }
   // Content may pace the lighting ("skills:action-interval", a league relic's 2 ticks).
   const lightTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FIREMAKING, "brazier", LIGHT_TICKS);
-  Shared.startAction(player, "light", (ticks) => {
-    if (ticks < lightTicks) return true;
+  const spent = ticksSinceArrival(player);
+  Shared.startAction(player, `light:${index}`, (ticks) => {
+    if (ticks + spent < lightTicks) return true;
     finishLighting(player, index);
     return false;
   });
@@ -166,15 +177,14 @@ function fix(event) {
     player.sendMessage("You need a hammer to fix this brazier.");
     return true;
   }
+  const spent = ticksSinceArrival(player);
   Shared.startAction(player, "fix", (ticks) => {
-    if (ticks === FIX_START_TICK) {
-      Shared.animate(player, Shared.ANIM.FIX);
-      Shared.sound(player, Shared.SOUND.FIX);
-    }
-    if (ticks < FIX_TICKS) return true;
+    if (ticks + spent < FIX_TICKS) return true;
     finishFixing(player, index);
     return false;
   });
+  Shared.animate(player, Shared.ANIM.FIX);
+  Shared.sound(player, Shared.SOUND.FIX);
   return true;
 }
 
@@ -243,9 +253,10 @@ function feed(event) {
     player.sendMessage("You have run out of bruma roots.");
     return true;
   }
+  const spent = ticksSinceArrival(player);
   Shared.startAction(player, `feed:${index}`, (ticks) => {
     if (!Round.isActive() || Corners.corner(index).brazier !== Shared.BRAZIER.LIT) return false;
-    if (ticks % FEED_TICKS !== 0) return true;
+    if ((ticks + spent) % FEED_TICKS !== 0) return true;
     return feedOne(player);
   });
   startFeeding(player);

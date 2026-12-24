@@ -287,8 +287,9 @@ function attach(api, { hasAccess, entry }) {
   const openChests = new Map([[O.CHEST_91, O.CHEST_92], [O.CHEST_93, O.CHEST_94]]);
   const unlockedChests = new WeakMap();
 
+  /** Every click passes through here: some objects have no options for this player. */
   function optionOf(event) {
-    return event.definition?.getActions?.()[event.clickType - 1];
+    return event.definition?.getActions?.()?.[event.clickType - 1];
   }
 
   function routeFor(event) {

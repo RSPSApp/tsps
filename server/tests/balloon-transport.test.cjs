@@ -399,6 +399,19 @@ test('login sends the opened routes; logging out mid-flight lands the player; dy
   assert.equal(Travel.flying(dying), false);
 });
 
+test('a server stop mid-flight lands the player once, with the map and the fade gone', () => {
+  const player = fakePlayer({ items: { logs: 1 } });
+  Travel.travel(player, station('entrana'), station('taverley'));
+  Travel.landEveryone();
+  assert.deepEqual(xy(player.getLocation()), [2941, 3420]);
+  assert.equal(player.fades.at(-1), 'closed');
+  assert.equal(player.blocked, false);
+  const said = player.messages.length;
+  tick(20);
+  assert.equal(player.messages.length, said);
+  assert.equal(Travel.flying(player), false);
+});
+
 test('one flight at a time, and a map pick only from an open map', () => {
   const player = fakePlayer({ items: { logs: 3 } });
   Travel.travel(player, station('entrana'), station('taverley'));

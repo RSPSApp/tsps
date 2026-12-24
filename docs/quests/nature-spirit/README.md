@@ -153,6 +153,9 @@ altar's middle star is always 106.
   item yet." with the pouch; three items, the first three in the pack, go in, one charge a
   fungus and two a stem: "You add five harvested items to your druid pouch."; with fewer, "You
   need at least three blossomed items to add something to the druid pouch.".
+- **Swamp decay**: coming into the map zone by the southern bridge (3424-3431, 3328-3335), which the way to the island and
+  back crosses, starts the two minutes again, from inside the swamp too: the strike is 201 ticks on (rsprox.net 1635 26-227, 1638
+  2108-2309, 4388-4589; f2d78b67 11236-11437, e4757109 1832-2033).
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,

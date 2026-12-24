@@ -4,7 +4,9 @@
  * Stepping into Mort Myre Swamp starts a two-minute timer. It runs on wherever the player goes,
  * except out through the north gate to Canifis, which stops it. When it runs out, a player still in
  * one of the swamp's map squares is struck for 1-3 and the timer starts again; anywhere else the
- * effect is over. A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
+ * effect is over. Coming into the map zone by the southern bridge, from the swamp too, starts it, or starts it again: the
+ * strike is 201 ticks on (rsprox 1635 t26-227, 1638 t2108-2309, t4388-4589, rsprox.com f2d78b67 t11236-11437, e4757109
+ * t1832-2033). A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
  * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }:
  * Filliman's camp, the Thousand-dragon ward).
  *
@@ -35,6 +37,8 @@ const SWAMP = { minX: 3392, maxX: 3518, minY: 3329, maxY: 3457 };
 /** The decay area is whole map squares: 53-54 x 52-53 (Wiki; rsprox 101, 1000230 and 1636 run timers east of x 3455). */
 const SQUARES = new Set(["53,52", "53,53", "54,52", "54,53"]);
 const GATE_X = [3443, 3444];
+/** The southern bridge's map zone, one of the Wiki's entrances. */
+const BRIDGE_ZONE = { x: 3424 >> 3, y: 3328 >> 3 };
 
 let core;
 let pluginApi;
@@ -45,6 +49,8 @@ let WARDS = [];
 const nearSwamp = new Set();
 /** Each decaying player's ticks left, and where they stood a tick ago. */
 const timers = new Map();
+/** Players standing in the bridge's zone. */
+const byBridge = new WeakSet();
 
 function inSwamp(location) {
   const x = location.getX();
@@ -60,6 +66,15 @@ function inDecayArea(location) {
 function leftByGate(before, after) {
   return before !== undefined && before.y <= SWAMP.maxY && after.getY() > SWAMP.maxY
     && after.getY() - before.y <= 2 && GATE_X.includes(after.getX());
+}
+
+/** Whether the player has come into the bridge's zone since the last tick. */
+function enteredByBridge(player, location) {
+  const there = location.getZ() === 0 && location.getX() >> 3 === BRIDGE_ZONE.x && location.getY() >> 3 === BRIDGE_ZONE.y;
+  const entered = there && !byBridge.has(player);
+  if (there) byBridge.add(player);
+  else byBridge.delete(player);
+  return entered;
 }
 
 function warded(player) {
@@ -94,11 +109,16 @@ function wound(player, random = Math.random) {
 
 /** One player's tick. A ward stops the timer from counting, including one already running. */
 function decay(player) {
+  const location = player.getLocation();
+  const entered = enteredByBridge(player, location);
   if (warded(player)) {
     timers.delete(player);
     return;
   }
-  const location = player.getLocation();
+  if (entered) {
+    timers.set(player, { left: TIMER_TICKS + 1, y: location.getY() });
+    return;
+  }
   const state = timers.get(player);
   if (!state) {
     if (inSwamp(location)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
@@ -137,7 +157,10 @@ function startTicking() {
 function follow({ player }) {
   const location = player.getLocation();
   if (SQUARES.has(`${location.getX() >> 6},${location.getY() >> 6}`)) nearSwamp.add(player);
-  else nearSwamp.delete(player);
+  else {
+    nearSwamp.delete(player);
+    byBridge.delete(player);
+  }
 }
 
 /** Wiki "Area effects": logging out drops the timer. */

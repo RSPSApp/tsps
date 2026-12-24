@@ -163,6 +163,25 @@ test("walking out through the north gate stops the decay timer; a teleport past 
   assert.equal(timers.has(teleporter), true);
 });
 
+test("coming into the southern bridge's zone starts the two minutes again, from inside the swamp too (rsprox 1635 t26-227, rsprox.com e4757109 t1832-2033)", () => {
+  const { decay } = SwampDecay._test;
+  for (const from of [[3432, 3327], [3423, 3335]]) {
+    const player = fakePlayer(3440, 3340);
+    repeat(150, () => decay(player));
+    player.at = new Location(...from, 0);
+    decay(player);
+    player.at = new Location(3425, 3334, 0);
+    decay(player);
+    player.at = new Location(3431, 3328, 0); // about inside it
+    repeat(200, () => decay(player));
+    assert.deepEqual(player.messages, [], String(from));
+    decay(player);
+    assert.deepEqual(player.messages, ["The swamp decays you!"], String(from));
+    repeat(200, () => decay(player));
+    assert.equal(player.messages.length, 2, "200 from strike to strike");
+  }
+});
+
 test("the cold drains every skill by 1 each ten ticks, never below 1, empties run first and special every time, and hits 1 a tick on", () => {
   const { chill } = Chill._test;
   const player = fakePlayer(2890, 3720);

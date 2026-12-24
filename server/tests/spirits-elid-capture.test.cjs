@@ -1044,6 +1044,83 @@ test("the cavern darkens by the light carried (278: 3bcd4d93 t1659-1771; rsprox.
   }
 });
 
+// --- The rope down the root ---
+
+test("a player who dies on the rope down the root is let go at once, on any tick, and never reaches the cave", async (t) => {
+  for (let wait = 1; wait <= 12; wait++) {
+    const f = actor(t, { stage: 20, at: [3371, 3129, 0], items: [ROPE] });
+    await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } }]);
+    for (let i = 0; i < 6 && !said(f).length; i++) h.tick(f);
+    assert.deepEqual(said(f), ["You tie the rope to the root and climb down into the cave."]);
+    h.ticks(f, wait);
+    if (tileOf(f)[1] > 9000) { assert.ok(wait >= 12, `landed after ${wait}`); continue; }
+    const stage = h.stage(f);
+    die(f);
+    for (let i = 0; i < DEATH_TICKS + 6; i++) {
+      assert.equal(varbit(f, 12393), 0, `busy ${i} ticks into a death after ${wait}`);
+      h.tick(f);
+      assert.ok(tileOf(f)[1] < 9000, `death after ${wait}: ${tileOf(f)}`);
+    }
+    assert.deepEqual([h.stage(f), f.player.getMovementQueue().isMovementBlocked(), f.player.getForceMovement()], [stage, false, null], `death after ${wait}`);
+  }
+});
+
+/** The rope used on the root from `from`, its first message shown: tick 0. */
+async function onTheRope(t, from = [3371, 3129], items = [ROPE]) {
+  const f = dressed(actor(t, { stage: 20, at: [...from, 0], items }));
+  f.cameras = [];
+  const sender = f.player.getPacketSender(), move = sender.sendCameraMoveTo.bind(sender);
+  sender.sendCameraMoveTo = (...args) => { f.cameras.push(f.tick); return move(...args); };
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: f.player.getInventory().getSlotForItemId(ROPE), itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } }]);
+  for (let i = 0; i < 6 && !said(f).length; i++) h.tick(f);
+  assert.deepEqual(said(f), ["You tie the rope to the root and climb down into the cave."]);
+  return f;
+}
+const free = (f) => [varbit(f, 12393), f.player.getMovementQueue().isMovementBlocked(), f.player.getForceMovement() ?? null];
+
+test("on the rope down the root: no emote, run orb, worn item, prayer, drop, teleport, walk or Escape gets through (ours; live marks the player busy)", async (t) => {
+  const clicks = [...HELD_CLICKS, ["drop the rope", { type: "inventory_action", widgetId: 149 << 16, slot: 2, itemId: ROPE, option: "Drop" }, (f) => has(f, ROPE)]];
+  for (const from of [[3371, 3129], [3372, 3129]]) {
+    for (let wait = 1; wait <= 11; wait++) {
+      for (const [name, packet, read] of clicks) {
+        if (name === "walk") continue; // below: the descent itself moves the player
+        const f = await onTheRope(t, from, [BRONZE_SWORD, 8007, ROPE, ...RUNES]);
+        h.ticks(f, wait);
+        assert.equal(varbit(f, 12393), 1);
+        const before = read(f), label = `${name}, tick ${wait}`;
+        await send(f, packet);
+        h.ticks(f, 13 - wait);
+        assert.deepEqual([read(f), tileOf(f), h.stage(f), has(f, ROPE)], [before, [3349, 9536], 25, 1], label);
+        assert.deepEqual(free(f), [0, false, null], label);
+        assert.equal(f.cameras.length, 1, label);
+      }
+      const f = await onTheRope(t, from);
+      h.ticks(f, wait);
+      await send(f, { type: "move", worldX: 3374, worldY: 3128, modifierFlags: 0, run: false });
+      h.ticks(f, 13 - wait);
+      assert.deepEqual([tileOf(f), h.stage(f)], [[3349, 9536], 25], `walk, tick ${wait}`);
+    }
+  }
+});
+
+test("the rope dropped, or a teleport cast, on the tick it is used: no descent, no stage and no camera", async (t) => {
+  const teleports = ["Varrock Teleport", "Varrock tablet"].map((name) => HELD_CLICKS.find((entry) => entry[0] === name)[1]);
+  for (const from of [[3371, 3129], [3372, 3129]]) {
+    for (const packet of [dropRope, ...teleports]) {
+      const f = await onTheRope(t, from, [BRONZE_SWORD, 8007, ROPE, ...RUNES]);
+      if (packet === dropRope) await dropRope(f); else await send(f, packet);
+      for (let i = 0; i < 20; i++) {
+        h.tick(f);
+        if (f.player.isTeleportingReturn()) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "the teleport's own hold stays");
+      }
+      assert.deepEqual([f.cameras, h.stage(f), has(f, ROPE)], [[], 20, packet === dropRope ? 0 : 1]);
+      assert.deepEqual(free(f), [0, false, null]);
+      if (packet === dropRope) assert.ok(Math.abs(tileOf(f)[0] - 3371) <= 1 && tileOf(f)[1] === 3129, String(tileOf(f)));
+      else assert.ok(Math.abs(tileOf(f)[1] - 3424) <= 3, String(tileOf(f)));
+    }
+  }
+});
+
 // --- The end ---
 
 test("the statuette on its plinth completes the quest: the scroll, its jingle and what is taken (3bcd4d93 t1816, 090b2699 t3997, 3b14d17c t9014, 79a10e32 t4491)", async (t) => {

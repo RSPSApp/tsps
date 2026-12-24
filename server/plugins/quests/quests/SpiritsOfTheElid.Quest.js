@@ -796,10 +796,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       const descent = { from: player.getLocation().clone() };
       ropeDescents.set(player, descent);
       player.getMovementQueue().reset();
+      // Until the lasso the player can still drop the rope or cast a teleport: no descent then (no public recording).
+      const mayDescend = (tile) => player.getLocation().equals(tile) && held(player, ROPE_ITEM_ID) && !died(player) && !player.isTeleportingReturn?.();
       Scenes.later(player, ROOT_STEP_DELAY_TICKS, () => {
         if (ropeDescents.get(player) !== descent) return;
         // Moved off (a teleport, a walk) before the step: no descent.
-        if (!player.getLocation().equals(descent.from)) return endRopeDescent(player, descent);
+        if (!mayDescend(descent.from)) return endRopeDescent(player, descent);
         setBusy(player, descent, true);
         if (descent.from.equals(ROOT_LASSO_TILE)) return;
         descent.stepping = true;
@@ -807,7 +809,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       });
       Scenes.later(player, ROOT_LASSO_DELAY_TICKS, () => {
         if (ropeDescents.get(player) !== descent) return;
-        if (!player.getLocation().equals(ROOT_LASSO_TILE)) return endRopeDescent(player, descent);
+        if (!mayDescend(ROOT_LASSO_TILE)) return endRopeDescent(player, descent);
         playRopeDescent(player, descent);
       });
       player.sendMessage("You tie the rope to the root and climb down into the cave.");
@@ -850,7 +852,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     ropeDescents.delete(player);
     setBusy(player, descent, false);
     clearClimb(player, descent);
-    player.getMovementQueue().setBlockMovement(false);
+    // Only the descent's own hold: a teleport under way keeps the player still itself.
+    const queue = player.getMovementQueue();
+    if (descent.tile && queue.getBlockMovementGeneration?.() === descent.generation) queue.setBlockMovement(false);
   }
 
   /**
@@ -871,9 +875,20 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }));
   }
 
+  /** A teleport or a death on the way: the player stays where that leaves them, with the screen and the camera their own again. */
+  function breakOffDescent(player, descent) {
+    const climbed = Boolean(descent.climb);
+    endRopeDescent(player, descent);
+    if (climbed) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    Scenes.closeFade(player);
+    player.getPacketSender().sendCameraReset();
+  }
+
   /** Capture 1788: lasso, descent camera, climb, fade, teleport to (3349,9536), reset and theme. */
   function playRopeDescent(player, descent) {
-    player.getMovementQueue().reset().setBlockMovement(true);
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    descent.generation = queue.getBlockMovementGeneration?.();
     player.performAnimation(new Animation(api.core.CacheDefinitions.getSeqId(ROPE_LASSO_SEQ), ROPE_LASSO_DELAY_CYCLES));
     Scenes.camera(player, [3368, 3134, 1175], [3372, 3130, 25], { rate: 1, rate2: 200 });
     player.getPacketSender().sendSound(ROPE_LASSO_SYNTH, 1, ROPE_LASSO_DELAY_CYCLES);
@@ -882,11 +897,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     const stillAtRoot = () => {
       if (ropeDescents.get(player) !== descent) return false;
       if (player.getLocation().equals(descent.tile)) return true;
-      const climbed = Boolean(descent.climb);
-      endRopeDescent(player, descent);
-      if (climbed) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-      Scenes.closeFade(player);
-      player.getPacketSender().sendCameraReset();
+      breakOffDescent(player, descent);
       return false;
     };
     const climbAt = ROPE_CLIMB_DELAY_TICKS;
@@ -1374,8 +1385,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return true;
   }
 
-  /** The killing blow lands seven ticks before onPlayerDeath, and the arrow takes six: both the shot and the work end here. */
+  /** The killing blow lands seven ticks before onPlayerDeath; the arrow takes six and the rope's scenes are as short: all end here. */
   function handleDeathBegan({ player }) {
+    const descent = ropeDescents.get(player);
+    if (descent) breakOffDescent(player, descent);
     shotAtTarget.delete(player);
     stopChannelWork({ player });
   }
@@ -1684,5 +1697,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onPlayerDeath(stopChannelWork);
   api.onPlayerLogout(stopChannelWork);
   api.onCustomEvent("player:world-input", handleChannelInput);
-  holdSceneClicks(api, (player) => heldAtChannel.has(player));
+  // On the rope from the lasso: a click made as the rope was used still acts, on the tick before, and may break it off.
+  holdSceneClicks(api, (player) => heldAtChannel.has(player) || Boolean(ropeDescents.get(player)?.tile));
 };

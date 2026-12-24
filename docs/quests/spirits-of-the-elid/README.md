@@ -34,6 +34,14 @@ spirits), [3199](https://rsprox.net/download/3199) (the crevice, with and withou
 
 Newest first.
 
+- **fixed (2026-12-24)** The rope down the root and what interrupts it. **Ours (no public recording):** all of this.
+  - A player who dies on it is let go: the hold, the climb, the fade and the camera end with the killing blow. The scene is as
+    short as a death, so the player used to be moved into the cave, or on to stage 25, while dying.
+  - From the lasso on the run orb, emotes, worn items, prayers, spells, drops and Escape do nothing.
+  - A click made as the rope is used acts on the tick between, as before: a step away ends the descent, and now so does the rope
+    dropped or a teleport cast, with no camera, no cave and no stage. Both used to go on.
+
+  Covered by `tests/spirits-elid-capture.test.cjs`.
 - **fixed (live capture, 2026-12-23)** Chat heads: the 125 lines the recordings show play live's animation
   (`plugins/quests/data/spirits-of-the-elid-chatheads.json`): 65 from the five above (the start, Ghaslor's ballad, the spirits,
   Awusah's crevice, the genie's deal and trade), and 60 said after the quest, at the ancestral doors and at the genie's lamp

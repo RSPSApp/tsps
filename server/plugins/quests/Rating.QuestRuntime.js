@@ -25,14 +25,15 @@ const SETTING = { id: 505, varbit: 16774 };
 
 const isOff = (player) => player.getPacketSender().getVarbit?.(SETTING.varbit) === 1;
 
-/** Opens the box for the quest whose scroll was just opened, unless the player turned it off. */
+/** Opens the box for the quest whose scroll was just opened, unless the player turned it off; whether it did. */
 function openRating(player, quest, cache) {
   const row = questMetadata(quest, cache);
-  if (!row || isOff(player)) return;
+  if (!row || isOff(player)) return false;
   const packets = player.getPacketSender();
   packets.sendConfig(CURRENT_QUEST_VARP, row.rowId);
   packets.sendChatboxInterface(RATING_GROUP);
   packets.sendString(row.displayname[0], TITLE);
+  return true;
 }
 
 function toggleSetting(api, { player }) {

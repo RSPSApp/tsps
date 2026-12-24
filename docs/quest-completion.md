@@ -41,7 +41,7 @@ cache's quest table (580bbfa5 tick 17271: 13, Client of Kourend).
 
 - **Closing** the box closes the scroll and the other way round (ec0ac4a8 tick 5024), and walking away closes both.
   A number closes them too (client script 3738). The official client sends IF_CLOSE first and the button second: the button
-  counts within a tick of it, once, and closes no other window.
+  counts within a tick of it, once, and closes no other window. With a scroll that has no box it does nothing.
 - **A quest that goes on** once its scroll is closed goes on after either button. A new one uses
   `afterCompletionScroll(player, run)` (`QuestRuntime.js`), or it takes the chatbox from the box.
 - **"Don't ask me this again"** is All Settings' "Show quest rating prompts" ([settings](settings.md)). The box stays

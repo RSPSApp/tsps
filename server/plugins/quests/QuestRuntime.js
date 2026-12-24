@@ -527,6 +527,8 @@ const preparingCompletionScrolls = new WeakSet();
 const scrollButtonCloses = new WeakMap();
 /** The cycle a client's IF_CLOSE closed the completion scroll, until the button it came with is in. */
 const scrollClientCloses = new WeakMap();
+/** Players whose last completion scroll had the rating box beside it. */
+const ratedScrolls = new WeakSet();
 /** What a quest does once its completion scroll is closed ({ run, asked }: whether the player closed it). */
 const afterScrolls = new WeakMap();
 
@@ -601,7 +603,7 @@ function openCompletedScroll(player, quest, questPoints) {
   for (let i = 0; i < COMPLETED_LINE_COUNT; i++) {
     setText((COMPLETED_GROUP << 16) | (COMPLETED_FIRST_LINE_CHILD + i), lines[i] ?? "");
   }
-  openRating(player, quest, coreApi?.CacheDefinitions);
+  if (openRating(player, quest, coreApi?.CacheDefinitions)) ratedScrolls.add(player);
 }
 
 /**
@@ -802,6 +804,16 @@ function closeScroll(event) {
   widgetsApi.emitCustomEvent("quest:completed-scroll-closed", { player, key: completionScrollKey(player) });
 }
 
+/** Each completion scroll starts without the box, those Recipe for Disaster's rescues and Hazeel Cult open themselves too. */
+function completionScrollOpened({ player, groupId }) {
+  if (groupId === COMPLETED_GROUP) ratedScrolls.delete(player);
+}
+
+/** A button of the rating box, which may be an earlier scroll's when the one open now has no box. */
+function closeRatedScroll(event) {
+  if (ratedScrolls.has(event.player)) closeScroll(event);
+}
+
 function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
@@ -827,13 +839,14 @@ function registerQuestWidgets(api) {
   );
   api.onInterfaceActionButton([JOURNAL_TEXTLAYER], selectJournal);
   api.onCustomEvent("interface:opened", endReplacedSelector);
+  api.onCustomEvent("interface:opened", completionScrollOpened);
   // Overview close / "Show on Map".
   api.onInterfaceActionButton([OVERVIEW_CLOSE], (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID));
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
   // Completion scroll close. A quest with something to say once the scroll is gone (Lady
   // Shauna's last line) listens for quest:completed-scroll-closed.
   api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], closeScroll);
-  api.onInterfaceActionButton(RATING_BUTTONS, closeScroll);
+  api.onInterfaceActionButton(RATING_BUTTONS, closeRatedScroll);
   registerRating(api);
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));

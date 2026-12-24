@@ -124,6 +124,41 @@ test("a button of a scroll that has closed leaves the window open now alone, and
   assert.equal(it.closed.length, 2);
 });
 
+test("a button of an earlier scroll's box leaves a scroll without one open", async (t) => {
+  const it = reader(t);
+  finish(it, "The Golem");
+  await World.click(it, RATING, DONT_ASK, 65535);
+  await World.click(it, SCROLL, SCROLL_CLOSE, 65535);
+  World.tick(4);
+  finish(it, "Waterfall Quest");
+  assert.deepEqual(isUp(it), [true, false], "no box this time");
+  for (const button of [BOX_CLOSE, RATE_NONE]) {
+    await World.click(it, RATING, button, 65535);
+    World.tick(1);
+    assert.deepEqual([isUp(it)[0], it.closed.length], [true, 1], `button ${button}`);
+  }
+  // Nor is it heard as that scroll's within a tick of the client closing it.
+  await World.send(it, { type: "interface_close" });
+  await World.click(it, RATING, BOX_CLOSE, 65535);
+  World.tick(1);
+  assert.deepEqual([isUp(it)[0], it.closed.length], [false, 1]);
+  finish(it, "Merlin's Crystal");
+  await World.click(it, SCROLL, SCROLL_CLOSE, 65535);
+  World.tick(1);
+  assert.deepEqual([isUp(it)[0], it.closed.length], [false, 2], "its own button still closes it");
+
+  // A scroll no quest here opens (a Recipe for Disaster rescue's), after one that had the box.
+  it.getPacketSender().sendVarbit(OFF_VARBIT, 0);
+  finish(it, "Client of Kourend");
+  assert.deepEqual(isUp(it), [true, true]);
+  await World.click(it, RATING, BOX_CLOSE, 65535);
+  World.tick(4);
+  it.getPacketSender().sendInterface(SCROLL);
+  await World.click(it, RATING, BOX_CLOSE, 65535);
+  World.tick(1);
+  assert.deepEqual([isUp(it)[0], it.closed.length], [true, 3]);
+});
+
 test("each number closes both", async (t) => {
   const it = reader(t);
   const quests = ["The Golem", "Merlin's Crystal", "Waterfall Quest", "Client of Kourend", "Animal Magnetism", "Enlightened Journey"];

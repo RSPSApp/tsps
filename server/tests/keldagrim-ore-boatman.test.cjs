@@ -25,6 +25,7 @@ let core, I, next = 400;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PM.emitServerStartup({});
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   core.RegionManager.init();
@@ -163,6 +164,40 @@ test("an Ultimate Ironman, or a full bank, gets his question about the space", a
   full.add(f.p);
   await talk(f, [SEND, "Yes."]);
   assert.deepEqual([carried(f), banked(f)], [0, 14]);
+});
+
+test("the bank needs room for what he brings there, not for his share as well", async (t) => {
+  const MOST = 2147483647;
+  for (const [pick, ore, shipped] of [[SEND, 10, 7], [CHARM, 10, 8]]) {
+    for (const room of [shipped, shipped - 1]) {
+      const f = customer(t, ore, { ring: true });
+      f.p.getBank(0).add(new core.Item(I.GOLD_ORE, MOST - room), false);
+      const { said } = await talk(f, room === shipped ? [pick, "Yes."] : [pick]);
+      if (room === shipped) assert.deepEqual([carried(f), banked(f)], [0, MOST], `${pick}: it fits exactly`);
+      else {
+        assert.deepEqual(said.slice(-2), NO_ROOM, `${pick}: one short`);
+        assert.deepEqual([carried(f), banked(f)], [ore, MOST - room]);
+      }
+    }
+    // Room taken up while he waits for the answer.
+    const f = customer(t, ore, { ring: true });
+    f.p.getBank(0).add(new core.Item(I.GOLD_ORE, MOST - shipped), false);
+    await talk(f, [pick, "Yes."], { 1: () => f.p.getBank(0).add(new core.Item(I.GOLD_ORE, 1), false) });
+    assert.deepEqual([carried(f), banked(f)], [ore, MOST - shipped + 1]);
+  }
+});
+
+test("he ships nothing once the two are no longer together", async (t) => {
+  for (const part of [
+    (f) => core.World.getNpcs().remove(f.npc),
+    (f) => f.p.setHitpoints(0),
+    (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0)),
+  ]) {
+    const f = customer(t, 12);
+    const { said } = await talk(f, [SEND, "Yes."], { 1: () => part(f) });
+    assert.equal(said.at(-1), "Yes, it does.", String(part));
+    assert.deepEqual([carried(f), banked(f)], [12, 0], String(part));
+  }
 });
 
 test("ore that is gone by the time the player agrees is not shipped, and he takes nothing", async (t) => {

@@ -18,6 +18,8 @@ const SHARE = 0.2;
 const CHARMED_SHARE = 0.1;
 /** A deposit without the bank's own screen, which asks for no PIN. */
 const SOURCE = "deposit-box";
+/** How far apart they can be and still do business (ours, as for the Combat Achievement rewards). */
+const TALK_DISTANCE = 5;
 
 let api;
 /** Player -> { ore, kept } he last named. */
@@ -27,6 +29,8 @@ const isHauler = (event) => event.playing?.page === PAGE;
 const gold = () => api.core.ItemIdentifiers.GOLD_ORE;
 const oreHeld = (player) => player.getInventory().getAmount(gold());
 const keeps = (ore, share) => Math.floor(ore * share) + 1;
+/** What reaches the bank of this much ore. */
+const ships = (ore, share) => ore - keeps(ore, share);
 
 function wearsCharos(player) {
   const { Equipment, ItemIdentifiers } = api.core;
@@ -50,14 +54,15 @@ function condition(event) {
     case "If the player has no gold ore:": return oreHeld(player) === 0;
     case "If the player has 1 gold ore:": return oreHeld(player) === 1;
     case "If the player is wearing the Ring of Charos(a):": return wearsCharos(player);
-    case NO_ROOM: return !hasRoom(player, oreHeld(player));
+    case NO_ROOM: return !hasRoom(player, ships(oreHeld(player), SHARE));
     default: return null;
   }
 }
 
 /** With no room the [Charm] option gets the other one's lines about it. */
 function charm(choice) {
-  if (!isHauler(choice) || choice.option !== CHARM || hasRoom(choice.player, oreHeld(choice.player))) return;
+  if (!isHauler(choice) || choice.option !== CHARM) return;
+  if (hasRoom(choice.player, ships(oreHeld(choice.player), CHARMED_SHARE))) return;
   choice.steps = noRoomSteps.get(choice.player) ?? [];
 }
 
@@ -81,11 +86,18 @@ function fillNumbers(line) {
   line.text = `${parts[0]}${kept}${parts[1]}${ore - kept}${parts[2]}`;
 }
 
-/** Ships the ore he named and takes his share; false when it is no longer all there, or none of it can be banked. */
-function ship(player) {
+/** Whether the two are still talking: a move other than a walk, a death or his leaving the world closes no chatbox. */
+function stillTogether(player, npc) {
+  return player.isRegistered() && player.getHitpoints() > 0 && npc?.isRegistered() === true && npc.getHitpoints() > 0
+    && player.getPrivateArea() === npc.getPrivateArea()
+    && player.getLocation().isWithinDistance(npc.getLocation(), TALK_DISTANCE);
+}
+
+/** Ships the ore he named and takes his share; false when they were parted, it is no longer all there, or it can't be banked. */
+function ship(player, npc) {
   const { ore, kept } = offers.get(player) ?? {};
   offers.delete(player);
-  if (!ore || oreHeld(player) < ore || !hasRoom(player, ore)) return false;
+  if (!ore || !stillTogether(player, npc) || oreHeld(player) < ore || !hasRoom(player, ore - kept)) return false;
   if (api.emitCanBank(player, SOURCE) === false) return false;
   const inventory = player.getInventory();
   const before = oreHeld(player);
@@ -97,7 +109,7 @@ function ship(player) {
 
 function speak(line) {
   if (!isHauler(line)) return;
-  if (line.text.startsWith(DEAL)) line.skip = !ship(line.player);
+  if (line.text.startsWith(DEAL)) line.skip = !ship(line.player, line.npc);
   else fillNumbers(line);
 }
 

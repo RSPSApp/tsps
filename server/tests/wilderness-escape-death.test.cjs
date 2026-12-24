@@ -1005,6 +1005,43 @@ test("the enchanted symbol and the Shadow sword can be protected; a weapon of th
   assert.deepEqual(byMonster(f).held, top);
 });
 
+/**
+ * Wiki, Dizana's quiver (revision 15376019): "Above level 20 Wilderness ... the quiver itself and its charges will be
+ * destroyed in the process"; locked, it stays. (l): in a PvM death "any locked items will stay with the player".
+ */
+test("the screen and a monster's kill agree on a Dizana's quiver at every Wilderness level", async (t) => {
+  const LEVEL_20 = [3100, 3679, 0], LEVEL_21 = [3100, 3680, 0];
+  const quivers = ["DIZANAS_QUIVER_UNCHARGED_", "DIZANAS_QUIVER", "BLESSED_DIZANAS_QUIVER"];
+  const locked = ["DIZANAS_QUIVER_L_UNCHARGED_", "DIZANAS_QUIVER_L_", "BLESSED_DIZANAS_QUIVER_L_", "DIZANAS_MAX_CAPE_L_"];
+  const give = (player) => [...quivers, ...locked, "DIZANAS_MAX_CAPE"].forEach((name) => carry(name)(player));
+  const marks = (quiver) => Object.fromEntries([...quivers.map((name) => [name, quiver]), ...locked.map((name) => [name, "kept"]), ["DIZANAS_MAX_CAPE", "grave"]]
+    .map(([name, marker]) => [nameOf(I[name]), marker]));
+  for (const [at, marker] of [[LUMBRIDGE, "grave"], [LOW, "grave"], [LEVEL_20, "grave"], [LEVEL_21, "deleted"], [DEEP, "deleted"]]) {
+    const f = await alone(t, { at, give });
+    const { toggles, items } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    assert.deepEqual([toggles, items], [[1, 0, 0, 0], marks(marker)], `at ${at}`);
+    const { held } = byMonster(f);
+    const marked = (state) => Object.keys(items).filter((name) => items[name] === state).sort();
+    assert.deepEqual(held, marked("kept"), `at ${at}`);
+    // Up to level 20 of the Wilderness it goes there broken, the uncharged one as the charged one.
+    const grave = f.victim.player.getAttribute("gravestones:grave").items.flatMap(({ id, amount }) => Array(amount).fill(nameOf(id)));
+    const broken = (name) => (/quiver/.test(name) ? `${name.replace(" (uncharged)", "")} (broken)` : name);
+    assert.deepEqual(grave.sort(), marked("grave").map(at === LUMBRIDGE ? (name) => name : broken).sort(), `at ${at}`);
+  }
+  // The level toggle shows the same from anywhere, and a player's kill takes the quiver.
+  assert.deepEqual((await screen(await alone(t, { at: LUMBRIDGE, give }), [3])).items, marks("deleted"));
+  assert.equal((await screen(await alone(t, { at: DEEP, give }), [2])).items[nameOf(I.DIZANAS_QUIVER)], "lost");
+});
+
+test("a Dizana's quiver among the kept items is shown and stays whole in a monster's kill above level 20", async (t) => {
+  const f = await alone(t, { at: DEEP, skulled: false, give: carry("DIZANAS_QUIVER") });
+  const { top, items } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual([top, items], [[nameOf(I.DIZANAS_QUIVER)], {}]);
+  assert.deepEqual(byMonster(f).held, top);
+});
+
 /** The toggles as the client gets them (the Wilderness level's, the PvP one's), and what three of the pack's items are marked. */
 const opening = async (f, toggles) => {
   const { toggles: [, , level, byPlayer], items } = await screen(f, toggles);

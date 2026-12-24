@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 h.key = "making_friends_with_my_arm";
 const CAVE = 33329, FENCE = 46815, SHORE = [2849, 3968, 0], ABOVE = [2854, 3941, 0];
 
-before(() => h.setup([[2858, 3966], [2866, 3938], [2704, 5796], [2737, 5812]], { definitions: true }));
+before(() => h.setup([[2858, 3966], [2866, 3938], [2704, 5796], [2737, 5812], [2869, 3935], [2852, 10333]], { definitions: true }));
 after(() => h.teardown());
 
 const finishTalk = async (f) => { for (let i = 0; i < 40 && h.shown(f); i++) await h.continueLine(f); };
@@ -90,6 +90,46 @@ test("each crossing of the quest's cave leads back as well", async (t) => {
     assert.deepEqual(tile(f), [...to, 0], `${id} at ${at}`);
   }
   assert.equal(h.stage(f), 70);
+});
+
+// Whoever left the cells or died there comes back to where the fight stood. Wiki: "enter through the cave and you will start the fight with
+// Mother from the beginning"; Quest Helper sends the player in by the cave from the shore, and by Boulder from the town.
+const PRISON = [2852, 10333, 0], HALL = [2869, 3935, 0], BARREL = 33308;
+for (const [stage, to, where] of [[145, PRISON, "the cells"], [155, PRISON, "the cells"], [160, HALL, "Mother's hall"], [170, HALL, "Mother's hall"]]) {
+  test(`stage ${stage}: the shore's cave and Boulder both lead back to ${where}`, async (t) => {
+    const f = h.actor(t, { stage, at: SHORE, done: [] });
+    await h.clickObject(f, CAVE, [2858, 3966]);
+    h.ticks(f, 5);
+    assert.deepEqual(tile(f), to, "by the cave");
+    f.player.moveTo(new h.core.Location(2866, 3946, 0));
+    h.ticks(f, 2);
+    await h.talk(f, h.spawn(f, h.core.NpcIdentifiers.BOULDER_6, [2865, 3946, 0]));
+    assert.deepEqual(tile(f), to, "by Boulder");
+    assert.equal(h.stage(f), stage);
+  });
+}
+
+test("the bucket, the water and the fire: Mother turns to Protect from Magic where he stands", async (t) => {
+  const f = h.actor(t, { stage: 160, at: HALL, done: [] });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const mothers = () => [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.isRegistered() && [8428, 8430].includes(npc.getId()));
+  assert.deepEqual(mothers().map((npc) => npc.getId()), [8428]);
+  const open = (x, y) => !h.core.RegionManager.blocked(new h.core.Location(x, y, 0), null);
+  const [at] = mothers().map((npc) => npc.getLocation());
+  for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) assert.ok(open(at.getX() + dx, at.getY() + dy), "Mother stands on open floor");
+  assert.ok(open(HALL[0], HALL[1]), "and so does the player");
+  await h.clickObject(f, 33309, [2867, 3934]);
+  h.ticks(f, 3);
+  const use = async (itemId, objectId, x, y) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+    assert.notEqual(slot, -1, `holds ${itemId}`);
+    await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId, x, y });
+    h.ticks(f, 12);
+  };
+  await use(1925, BARREL, 2868, 3932);
+  await use(1929, 33333, 2875, 3932);
+  assert.equal(h.stage(f), 170);
+  assert.deepEqual(mothers().map((npc) => npc.getId()), [8430], "one Mother only");
 });
 
 test("the cave is no way through while it is blocked", async (t) => {

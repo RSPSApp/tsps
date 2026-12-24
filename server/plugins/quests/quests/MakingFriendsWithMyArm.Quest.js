@@ -60,8 +60,8 @@
  *  - Wolfbone's burnt-meat reward for the post-quest note hand-in is not given
  *    (the transcript does not show it) and the reward scroll uses the runtime's
  *    standard wording rather than the quest's "You have Made Friends with My Arm!".
- *  - The fight with Mother starts by dousing the Fire of Domination; the prison
- *    escort upstairs is a move rather than a walk.
+ *  - Mother keeps one form until the Fire of Domination is out, rather than protecting
+ *    against the last style used; the prison escort upstairs is a move rather than a walk.
  */
 const Saws = require("../../items/Saws");
 const { createQuestScenes } = require("../QuestScenes");
@@ -133,8 +133,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   ]);
   // Wiki (Mother; Protection prayers): he protects against the last style used until the Fire of Domination is
   // out, then only against Magic ('Once he has switched to Protect From Magic, you have successfully put out the
-  // fire'). The fight here starts with the fire out, so he is the Protect from Magic form (headicons_prayer 2).
-  const MOTHER_BATTLE_MAGIC_NPC_ID = NpcIdentifiers.MOTHER_5; // 8430
+  // fire'), and nothing hurts him while it burns. Here he keeps the first form until then.
+  const MOTHER_BATTLE_LIT_NPC_ID = NpcIdentifiers.MOTHER_3; // 8428
+  const MOTHER_BATTLE_MAGIC_NPC_ID = NpcIdentifiers.MOTHER_5; // 8430 (headicons_prayer 2)
   const SNOWFLAKE_NPC_ID = NpcIdentifiers.SNOWFLAKE; // 8431
   const SNOWFLAKE_NPC_IDS = new Set([
     SNOWFLAKE_NPC_ID,
@@ -258,14 +259,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
   const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
   const WEISS_TOWN_LOCATION = new Location(2870, 3936, 0);
-  const THRONE_ROOM_LOCATION = new Location(2868, 3933, 0);
+  const THRONE_ROOM_LOCATION = new Location(2869, 3935, 0); // ours, as Mother's: open floor, clear of the barrel and the fire
   const PRISON_LOCATION = new Location(2852, 10333, 0);
   const PRISON_ODD_MUSHROOM_LOCATION = new Location(2852, 10332, 0);
   const PRISON_SNOWFLAKE_LOCATION = new Location(2851, 10335, 0);
   const PRISON_MY_ARM_LOCATION = new Location(2849, 10333, 0);
   const PRISON_WOM_LOCATION = new Location(2855, 10333, 0);
   const DKW_LOCATION = new Location(2852, 10330, 0);
-  const MOTHER_BATTLE_LOCATION = new Location(2873, 3932, 0);
+  const MOTHER_BATTLE_LOCATION = new Location(2873, 3936, 0);
 
   const PRISON_ZONE = { minX: 2830, maxX: 2858, minY: 10320, maxY: 10355, levels: [0] };
 
@@ -554,9 +555,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     } else {
       removeTracked(player, "mfwma:dont-know-what");
     }
-    if (stage >= STAGE_FIRE_OUT && stage < STAGE_MOTHER_DEAD) {
-      const mother = ensureTracked(player, "mfwma:mother", { id: MOTHER_BATTLE_MAGIC_NPC_ID, ...MOTHER_BATTLE_LOCATION, wanderRadius: 0 });
-      mother?.setPrayerActive(PrayerHandler.PROTECT_FROM_MAGIC, true);
+    if (stage >= STAGE_DKW_DEAD && stage < STAGE_MOTHER_DEAD) {
+      const fireOut = stage >= STAGE_FIRE_OUT;
+      const id = fireOut ? MOTHER_BATTLE_MAGIC_NPC_ID : MOTHER_BATTLE_LIT_NPC_ID;
+      const before = trackedNpcs.get(player)?.get("mfwma:mother");
+      const at = (before?.getLocation() ?? MOTHER_BATTLE_LOCATION).clone();
+      if (before && before.getId() !== id) removeTracked(player, "mfwma:mother");
+      const mother = ensureTracked(player, "mfwma:mother", { id, ...at, wanderRadius: 0 });
+      if (fireOut) mother?.setPrayerActive(PrayerHandler.PROTECT_FROM_MAGIC, true);
     } else {
       removeTracked(player, "mfwma:mother");
     }
@@ -697,6 +703,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     // end no source has him say anything, so he stays silent there.
     if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
+    if (fightsBelow(player)) {
+      event.handled = true;
+      player.moveTo(backToTheFight(player)); // no source has what he says
+      return;
+    }
     if (stage < STAGE_ARRIVED || stage >= STAGE_BOULDER) return;
     event.handled = true;
     advanceTo(player, STAGE_BOULDER);
@@ -1114,7 +1125,21 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     Scenes.later(player, 3, () => faded && Scenes.fade(player, false));
   }
 
+  const fightsBelow = (player) => quest.getStage(player) >= STAGE_PRISON && quest.getStage(player) < STAGE_MOTHER_DEAD;
+
+  /** Where the fight stood when the player left or died, its bosses new: "start the fight with Mother from the beginning" (Wiki). */
+  function backToTheFight(player) {
+    removeTracked(player, "mfwma:dont-know-what");
+    removeTracked(player, "mfwma:mother");
+    syncPrisonNpcs(player);
+    return (quest.getStage(player) < STAGE_DKW_DEAD ? PRISON_LOCATION : THRONE_ROOM_LOCATION).clone();
+  }
+
   function mineCaveEntrance(player) {
+    if (fightsBelow(player)) {
+      walkThroughCave(player, backToTheFight(player));
+      return;
+    }
     if (quest.getStage(player) >= STAGE_MINED) {
       walkThroughCave(player, CAVE_FAR_SIDE_LOCATION);
       return;
@@ -1643,6 +1668,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction("Weiss fire notes", { Read: readNotes });
+  api.onNpcImmune(MOTHER_BATTLE_LIT_NPC_ID, (event) => { event.immune = true; });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

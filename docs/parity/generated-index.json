@@ -2634,7 +2634,7 @@
       }
     },
     "Quests/Twilight's Promise": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Twilight%27s_Promise",
         "revid": 15391672,
@@ -2642,8 +2642,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Twilight's Promise",
-        "totalHits": 5,
+        "query": "varbit:9649 OR npc:12918 OR npc:12916 OR text:Twilight's Promise",
+        "totalHits": 6,
         "qualifyingHits": 3,
         "newestQualifyingId": "3128",
         "newestQualifyingDate": "2025-08-13",

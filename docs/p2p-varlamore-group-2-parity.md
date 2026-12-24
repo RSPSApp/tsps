@@ -163,9 +163,9 @@ The crypt gate is now a world loc change: the invisible wall 38848 stands on the
 gate tile, the open leaf 50862 swings onto the tile across the doorway, and both
 are sent to every player. It shuts two ticks after `ObstacleRunner` reports the
 crossing finished, rather than two ticks after the click, so a route from a
-distance cannot leave the player walking through a closed gate. Recording 1695 played "A Matter
-of Intrigue" (810) at the gate; the revision 242 capture below plays it, and unlocks it, as the
-judgement's instance loads instead, so the gate plays nothing of its own.
+distance cannot leave the player walking through a closed gate. "A Matter of
+Intrigue" (810) first plays, and unlocks, as the judgement's instance loads (1695 tick 2030, and the
+revision 242 capture below), so the gate plays nothing of its own.
 
 Quetzal travel uses the cache landing table and interface 874, with saved
 unlocks, locked-destination checks and a single flight at a time. The new camera

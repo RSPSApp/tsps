@@ -1,5 +1,4 @@
 const { CONTACT_SELECTED, CONTACTS, answerContact, live } = require("../../interface/npccontact/Contacts.NpcContact");
-const { stillTalking } = require("../../npcs/StillTalking");
 
 const DIARY = "ardougne";
 const TASK = "claim-buckets-of-sand-from-bert-in-yanille";
@@ -136,7 +135,6 @@ function sandOption(api, now, { player, npcId }) {
 
 /** What he answers when asked for the sand by NPC Contact, once the player has asked. */
 function contactAnswer(api, now, player) {
-  if (!stillTalking(player)) return [];
   if (payClaim(api, player, now)) {
     // The RuneScape Wiki's Transcript:NPC_Contact; the Old School one has only the day's sand already taken.
     return [

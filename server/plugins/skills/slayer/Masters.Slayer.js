@@ -321,7 +321,8 @@ function playSteps(player, master, npc, npcId, build) {
     if (!steps) offered = true;
     return steps;
   };
-  const request = { player, npc, npcId, select, handled: false };
+  // Without an NPC, by NPC Contact say, the talk and its task end with a player who dies or leaves.
+  const request = { player, npc, npcId, select, whileTalking: !npc, handled: false };
   api.emitCustomEvent("npc-dialogue:start", request);
   if (offered) {
     Offer.open(player, master, npcId);

@@ -67,7 +67,7 @@ function stepsOf(talk, npcId) {
 function contactRandom(player, random = Math.random) {
   const talk = pick(pick(choices(player), random), random);
   const npcId = npcIdOf(talk);
-  const request = { player, npc: null, npcId, steps: stepsOf(talk, npcId), handled: false };
+  const request = { player, npc: null, npcId, steps: stepsOf(talk, npcId), whileTalking: true, handled: false };
   api.emitCustomEvent("npc-dialogue:start", request);
   return request.handled === true;
 }

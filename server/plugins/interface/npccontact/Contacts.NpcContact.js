@@ -22,7 +22,7 @@ function answerContact(api, contactId, talk, event) {
     event.handled = answer === true;
     return;
   }
-  const request = { player: event.player, npc: null, npcId: event.npcId, exact: true, handled: false, ...answer };
+  const request = { player: event.player, npc: null, npcId: event.npcId, exact: true, whileTalking: true, handled: false, ...answer };
   api.emitCustomEvent("npc-dialogue:start", request);
   event.handled = request.handled === true;
 }

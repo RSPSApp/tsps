@@ -12,7 +12,7 @@ function talk(api, player, npcId) {
   if (player.getPacketSender().getVarbit(CacheDefinitions.getVarbitId("dream_prog")) < DREAM_MENTOR_DONE) return false;
   const had = player.getAttribute(TALKS_ATTRIBUTE) ?? 0;
   const request = {
-    player, npc: null, npcId, variant: TALK, exact: true, handled: false,
+    player, npc: null, npcId, variant: TALK, exact: true, whileTalking: true, handled: false,
     select(steps) {
       const { options } = steps.find((step) => step.type === "choice");
       return options[had % options.length].steps;

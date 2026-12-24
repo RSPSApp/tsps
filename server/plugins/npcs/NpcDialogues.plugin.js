@@ -51,6 +51,7 @@ const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
 const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
 const { tileOf } = require("../world/LastClick");
+const { stillTalking } = require("./StillTalking");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -815,6 +816,12 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   const definition = event.definition;
   const startedOn = player.getLocation?.()?.clone ? tileOf(player) : null;
   const close = () => player.getPacketSender().sendInterfaceRemoval();
+  /** Ends a `whileTalking` talk whose player has died or left; true when it did. */
+  function cutShort() {
+    if (event.whileTalking !== true || stillTalking(player, event.npc)) return false;
+    close();
+    return true;
+  }
   // Only warn when a conversation had nothing to show; a terminal wiki
   // "unavailable" marker after real dialogue is just the end of the branch.
   let playedAny = false;
@@ -1200,7 +1207,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         || (option.steps ?? []).find((entry) => typeof entry?.player === "string")?.player
         || "Continue.";
       return [label, () => {
-        if (cancelled) return;
+        if (cancelled || cutShort()) return;
         // The guard was answered when the menu was drawn; worn gear can come off while it stays open (a ring of
         // charos(a) for a [Charm] option), so ask again and draw the menu afresh if it no longer holds.
         if (option.condition && resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) === false) {
@@ -1298,7 +1305,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   };
 
   function run(steps, currentRecord) {
-    if (cancelled) return;
+    if (cancelled || cutShort()) return;
     const previous = context.currentRecord;
     context.currentRecord = currentRecord;
     const queue = flatten(steps, flattenOptions());
@@ -1324,6 +1331,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       if (step.type === "condition_run") {
         const after = queue.slice(position + 1);
         chain.add(new ActionDialogue(index++, { execute: () => {
+          if (cutShort()) return;
           // Judged now, not when the queue was built: the choices/actions before
           // this point have run and may have changed what the guards observe.
           const chosen = chooseCondition(step.run, resolveCondition);
@@ -1532,6 +1540,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const added = Array.isArray(request.steps) ? request.steps : [];
         if (step.steps?.length || typeof request.after === "function" || pause || added.length) {
           chain.add(new ActionDialogue(index++, { execute: () => {
+            if (cutShort()) return;
             const current = manager.getCurrent?.();
             request.after?.();
             if (current && manager.getCurrent() !== current) return;
@@ -1556,6 +1565,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         continue;
       }
       chain.add(new ActionDialogue(index++, { execute: () => {
+        if (cutShort()) return;
         // Action steps can carry a quest slug; emit it, then continue the branch.
         if (step.hook) {
           const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
@@ -2000,6 +2010,7 @@ module.exports = {
      * A missing variant plays the NPC's default transcript unless `exact` is set.
      * `steps` instead of a variant: talk the NPC has no page for (NPC Contact's), in the transcripts' own step types plus
      * { type: "play", play(player) }, whose steps are worked out when the talk gets there. No page's conditions apply.
+     * `whileTalking` ends the talk, with nothing more said or done, once the player can't go on with it (StillTalking.js).
      */
     /**
      * An item's own transcript (Haunted wine bottle, Magic egg ball): no NPC speaks it, so it
@@ -2033,7 +2044,7 @@ module.exports = {
       if (request.npcId == null && typeof request.variant?.page === "string") return startPage(request);
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
-      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true };
+      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking };
       if (Array.isArray(request.steps)) {
         if (!request.steps.length) return;
         request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });

@@ -177,7 +177,7 @@ function withoutRewards(value) {
 function talk(player, contact, npcId, near) {
   if (contact.contactId === CONTACTS.CYRISUS) return Cyrisus.talk(api, player, npcId);
   if (!contact.near) return false;
-  const request = { player, npc: null, npcId, handled: false };
+  const request = { player, npc: null, npcId, whileTalking: true, handled: false };
   if (near) request.steps = [{ npc: contact.near }];
   else request.select = withoutRewards;
   api.emitCustomEvent("npc-dialogue:start", request);

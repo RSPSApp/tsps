@@ -19,6 +19,7 @@
 const Common = require("./Common.ManagingMiscellania");
 const Interface = require("./Interface.ManagingMiscellania");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 const PAGE = "Advisor Ghrim";
 const AFTER_ROYAL_TROUBLE = "standard-dialogue-after-completing-royal-trouble";
@@ -213,10 +214,12 @@ function onDialogueAction(request) {
     request.steps = DISTRIBUTING_EFFORT;
   } else if (request.stepId === ACTION.resourcesCollected) {
     request.handled = true;
-    if (!bankRefused(request.player)) collect(request.player);
+    if (!stillTalking(request.player, request.npc)) request.end = true;
+    else if (!bankRefused(request.player)) collect(request.player);
   } else if (!request.handled && request.action === "open_interface" && request.target === MANAGE_TARGET) {
     request.handled = true;
-    Interface.open(request.player, request.npc === null);
+    if (!stillTalking(request.player, request.npc)) request.end = true;
+    else Interface.open(request.player, request.npc === null);
   }
 }
 

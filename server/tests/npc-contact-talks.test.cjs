@@ -353,37 +353,98 @@ test("Bert delivers nothing to an Ultimate Ironman, from the Dragon Inn, or with
 
 // ------------------------------------------------------------------------------------------------ a talk cut short
 
-/** Runs `change` as the player's line `text` is shown, the talk's last chance before the hand-over. */
-function during(t, f, text, change) {
-  const sender = f.player.getPacketSender(), send = sender.sendString.bind(sender);
-  t.mock.method(sender, "sendString", (line, ...rest) => {
-    if (line === text) change();
-    return send(line, ...rest);
+/** What a talk can change: the pack, the bank, the player's attributes (tasks, settings, the kingdom) and the open window. */
+function belongings({ player }) {
+  const amounts = (container) => container.getItems().filter((item) => item?.isValid()).map((item) => `${item.getId()} x ${item.getAmount()}`);
+  const banks = player.getBanks().filter((bank, tab) => bank && tab !== core.Bank.BANK_SEARCH_TAB_INDEX);
+  const text = (value) => { try { return JSON.stringify(value); } catch { return "circular"; } };
+  // Closing any window resets the item waiting to be destroyed: not the talk's doing.
+  const attributes = [...player.attributes].filter(([key]) => key !== "destroy-item:pending").map(([key, value]) => [String(key), text(value)]);
+  return JSON.stringify([amounts(player.getInventory()), banks.flatMap(amounts), attributes, player.getInterfaceId()]);
+}
+
+/** Plays a talk `start` opens, `cut` as its line number `at` shows; what the player had then and has afterwards, and the lines shown. */
+async function played(f, start, picks, at = 0, cut = null) {
+  const queue = [...picks];
+  let had = belongings(f), lines = 0;
+  await start();
+  for (let idle = 0; idle < 4;) {
+    const shown = h.shown(f);
+    if (!shown) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (++lines === at) { had = belongings(f); cut(f); }
+    if (shown.who !== "menu") { await h.continueLine(f); continue; }
+    if (!queue.length) break;
+    await h.choose(f, queue.shift());
+  }
+  for (let i = 0; i < 3; i++) h.tick(f); // a task or window that opens after the talk
+  return { had, has: belongings(f), lines };
+}
+
+// Dead on the very tick of the click: a turn later the death has closed the chatbox.
+const DEAD = (f) => { f.player.getHitpoints = () => 0; };
+const LEFT = (f) => f.player.setRegistered(false);
+const FARING = "How is the Kingdom faring?";
+const KINGDOM = "managing-miscellania:kingdom";
+
+/** A player each contact has something for: a decayed pouch, a house, and a kingdom with goods to collect. */
+function wanting(t, attributes = {}) {
+  const f = player(t, { attributes: { [DISCUSSED]: true, ...attributes }, quests: ["throne_of_miscellania"] });
+  const { Common } = require("../plugins/world/ManagingMiscellania.plugin.js")._test;
+  require("../plugins/skills/construction/House.Construction").houseStateFor(f.player).owned = true;
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.MEDIUM_POUCH_2, 1), false);
+  const kingdom = Common.kingdomOf(f.player);
+  kingdom.points = 762;
+  kingdom.workers.wood = 5;
+  Common.save(f.player, kingdom);
+  return f;
+}
+
+const TASK = "I need another assignment.";
+for (const [name, picks, attributes] of [
+  ["GHRIM", [FARING, "Yes"]], ["GHRIM", [FARING, "No"]], ["BERT", []], ["BERT", ["I'd like daily sand deliveries again"], { [SAND_ENABLED]: false }],
+  ["DARK_MAGE", [REPAIR]], ["DARK_MAGE", [POUCH]], ["DARK_MAGE", ["Can I have another Abyssal book?"]], ["AMY", ["Beginner Contract"]],
+  ["GUARD", ["Yes please, I want to smash my vials."]],
+  ["GUARD", ["Yes please, I want to stop smashing my vials."], { "alfred-grimhands-barcrawl:auto-smash": true }],
+  ["VANNAKA", [TASK]], ["KRYSTILIA", [TASK]], ["KONAR", [TASK]], ["MORTIMER", [TASK]],
+]) {
+  test(`${name} does nothing by magic for a player who dies or leaves meanwhile, at any line (${picks.at(-1) ?? "no menu"})`, async (t) => {
+    const at = async (line, cut) => {
+      const f = wanting(t, attributes);
+      const result = await played(f, () => contact(f, CONTACT[name]), picks, line, cut);
+      f.player.setRegistered(true);
+      return result;
+    };
+    const whole = await at(0, null);
+    assert.notEqual(whole.has, whole.had, "the whole talk does something");
+    for (const cut of [DEAD, LEFT]) {
+      for (let line = 1; line <= whole.lines; line++) {
+        const { had, has } = await at(line, cut);
+        assert.equal(has, had, `line ${line} ${cut}`);
+      }
+    }
   });
 }
 
-test("nothing is handed over by magic to a player who has died or left meanwhile", async (t) => {
-  const { SMALL_POUCH, MEDIUM_POUCH_2 } = core.ItemIdentifiers;
-  // Dead on the very tick of the click: a turn later the death has closed the chatbox.
-  const cuts = [(f) => { f.player.getHitpoints = () => 0; }, (f) => f.player.setRegistered(false)];
-  const cases = [
-    [CONTACT.BERT, [], "Could you hand some sand into my bank?", (f) => bankedSand(f) === 0 && !f.player.getAttribute(SAND_DAY)],
-    [CONTACT.DARK_MAGE, [REPAIR], REPAIR, (f) => f.player.getInventory().getAmount(MEDIUM_POUCH_2) === 1],
-    [CONTACT.DARK_MAGE, [POUCH], POUCH, (f) => f.player.getInventory().getAmount(SMALL_POUCH) === 0],
-    [CONTACT.AMY, ["Beginner Contract"], "Could I have a beginner contract please?", (f) => !f.player.getAttribute(CONTRACT)],
-  ];
-  for (const [id, picks, line, unchanged] of cases) {
-    for (const cut of [null, ...cuts]) {
-      const f = player(t, { attributes: { [DISCUSSED]: true } });
-      require("../plugins/skills/construction/House.Construction").houseStateFor(f.player).owned = true;
-      f.player.getInventory().add(new core.Item(MEDIUM_POUCH_2, 1), false);
-      let reached = false;
-      during(t, f, line, () => { reached = true; cut?.(f); });
-      await contact(f, id);
-      await h.converse(f, () => {}, picks).catch(() => {});
-      f.player.setRegistered(true);
-      assert.ok(reached, `${line} was said`);
-      assert.equal(unchanged(f), cut !== null, `${line} ${cut}`);
+test("Ghrim in person collects nothing and opens nothing once the two are parted", async (t) => {
+  const id = npcId("misc_advisor_ghrim_2ops");
+  const inPerson = async (line, cut) => {
+    const f = wanting(t);
+    const npc = beside(f, id);
+    const start = () => h.PM.emitCustomEvent("npc-dialogue:start", { player: f.player, npc, npcId: id, handled: false });
+    const result = await played(f, start, [FARING, "Yes"], line, cut && (() => cut(f, npc)));
+    f.player.setRegistered(true);
+    return { ...result, kingdom: f.player.getAttribute(KINGDOM) };
+  };
+  const whole = await inPerson(0, null);
+  assert.equal(whole.kingdom.points, 0, "he collects when nobody leaves");
+  assert.equal(JSON.parse(whole.has).at(-1), require("../plugins/world/ManagingMiscellania.plugin.js")._test.Interface.GROUP);
+  const away = (f) => f.player.moveTo(new core.Location(HOME[0], HOME[1] + 20, 0));
+  const gone = (f, npc) => core.World.getNpcs().remove(npc);
+  for (const cut of [DEAD, LEFT, away, gone]) {
+    for (let line = 1; line <= whole.lines; line++) {
+      const { had, has } = await inPerson(line, cut);
+      assert.equal(has, had, `line ${line} ${cut}`);
     }
   }
 });

@@ -43,26 +43,31 @@ function battleMage(id) {
   return { isNpc: () => true, getId: () => id };
 }
 
+/** A hit of the spell `spellId`; without one, of a weapon. */
+const hitOf = (spellId = null) => ({ getSpell: () => (spellId == null ? null : { spellId: () => spellId }) });
+
 test("god spell casts count only inside the arena, on a battle mage, with the god spell", () => {
   const caster = player({ spellId: 1192 });
-  spells.hitResolved({ attacker: caster, target: battleMage(1610) });
-  spells.hitResolved({ attacker: caster, target: battleMage(1611) });
+  spells.hitResolved({ attacker: caster, target: battleMage(1610), hit: hitOf(1192) });
+  spells.hitResolved({ attacker: caster, target: battleMage(1611), hit: hitOf(1192) });
   assert.equal(caster.getAttribute(ZAMORAK.counter), 2, "any battle mage charges the spell");
+  spells.hitResolved({ attacker: caster, target: battleMage(1610), hit: hitOf() });
+  assert.equal(caster.getAttribute(ZAMORAK.counter), 2, "a weapon's hit doesn't, with the spell still selected");
 
   const outside = player({ x: 3090, y: 3956, spellId: 1192 });
-  spells.hitResolved({ attacker: outside, target: battleMage(1610) });
+  spells.hitResolved({ attacker: outside, target: battleMage(1610), hit: hitOf(1192) });
   assert.equal(outside.getAttribute(ZAMORAK.counter), undefined);
 
   const wrongTarget = player({ spellId: 1192 });
-  spells.hitResolved({ attacker: wrongTarget, target: battleMage(1614) });
+  spells.hitResolved({ attacker: wrongTarget, target: battleMage(1614), hit: hitOf(1192) });
   assert.equal(wrongTarget.getAttribute(ZAMORAK.counter), undefined);
 
   const wrongSpell = player({ spellId: 1181 });
-  spells.hitResolved({ attacker: wrongSpell, target: battleMage(1610) });
+  spells.hitResolved({ attacker: wrongSpell, target: battleMage(1610), hit: hitOf(1181) });
   assert.equal(wrongSpell.getAttribute(ZAMORAK.counter), undefined);
 
   const npcCaster = { isPlayer: () => false };
-  spells.hitResolved({ attacker: npcCaster, target: battleMage(1610) });
+  spells.hitResolved({ attacker: npcCaster, target: battleMage(1610), hit: hitOf(1192) });
 });
 
 test("the 100th cast unlocks the spell, announces it once and caps the counter", () => {

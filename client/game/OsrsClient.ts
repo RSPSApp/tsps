@@ -345,7 +345,7 @@ import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
 import { type SequenceSoundContext, SoundEffectSystem } from "./audio/SoundEffectSystem";
 import { ChatTextMetrics } from "./chat/ChatTextMetrics";
-import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
+import { cancelTouchDrag, touchDragAt } from "./widgets/input/widgetTouchDrag";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
@@ -2728,17 +2728,9 @@ export class OsrsClient {
         };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
-            const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (this.widgetManager.isEffectivelyHidden(widget.uid)) continue;
-                if (!(widget.itemId >= 0) || !this.widgetInteraction.isWidgetDraggable(widget)) continue;
-                // Scrolling lists (the bank) keep swipe scrolling; their items drag after a short hold.
-                return isInTouchScrollLayer(widget, this.widgetManager) ? "afterHold" : true;
-            }
-            return false;
+            return touchDragAt(collectInputWidgetsAtPoint(this.widgetManager, x, y), this.widgetManager);
         };
-        this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        this.inputManager.onCanvasTouchCancel = () => cancelTouchDrag(this.widgetInteraction, this.cs2Vm);
         // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
         // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;

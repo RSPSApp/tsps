@@ -6,10 +6,15 @@ scrolls it. The input manager also registers ordinary mouse handlers independent
 support, which keeps desktop browsers usable without PointerEvent or Touch APIs.
 
 A gesture that starts on a draggable item (the inventory, the LMS load-out grid) holds the left
-button for the existing widget drag path instead of orbiting the camera. A stationary hold still
-opens the context menu; a pinch or cancelled touch clears the pending item action. Items inside
-a scrolling layer (the bank, the LMS item list) keep swipe scrolling: a finger that moves at
-once scrolls the list, and one that rests on the item for 200 ms before moving drags it.
+button for the existing widget drag path instead of orbiting the camera. Anything else that drags
+(a puzzle's pieces, a volume slider, a scrollbar's thumb) is pressed only once the finger has moved
+12 px, by the point it landed on, so a tap that slips is still a tap. A stationary hold still opens
+the context menu. A pinch or a cancelled touch puts a dragged item back; a scrollbar or a slider
+stays where it was dragged (`cancelTouchDrag`). Whatever is draggable inside a scrolling layer (the
+bank, the LMS item list) keeps swipe scrolling: a finger that moves at once scrolls the list, and
+one that rests on it for 200 ms before moving drags it. A window's invisible resize handles are
+left out, so a swipe from the world map's edge does not shrink it. `touchDragAt`
+(`client/game/widgets/input/widgetTouchDrag.ts`) decides.
 
 The mobile chat keyboard uses a hidden HTML input to receive soft-keyboard text. While that input
 is focused the app keeps its pre-keyboard size instead of shrinking into the sliver above the

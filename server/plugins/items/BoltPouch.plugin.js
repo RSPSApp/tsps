@@ -256,7 +256,7 @@ function canWear(player, ammoId) {
   const item = new core.Item(ammoId, 1);
   const unmet = core.EquipmentRequirements.getUnmet(player, item.getDefinition());
   if (unmet != null) {
-    player.sendMessage(core.EquipmentRequirements.message(unmet));
+    player.sendMessage(core.EquipmentRequirements.refusal(player, item.getDefinition(), unmet));
     return false;
   }
   return core.PluginManager.emitCanEquip(player, core.Equipment.AMMUNITION_SLOT, item) !== false;

@@ -15,6 +15,7 @@ const Invocations = require("./Invocations.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
 const Rewards = require("./Loot.TombsOfAmascut");
 const { died } = require("../../world/Landing");
+const Entering = require("../../combat/EnteringInCombat");
 
 const { INTERFACE, SCRIPT, VARBIT, VARP, EVENT } = Shared;
 
@@ -181,6 +182,7 @@ function goInside(player, lobby) {
   // The entrance's warning can be answered late: only from the lobby, by someone still in that party and its raid.
   if (!Shared.inLobby(player.getLocation()) || Parties.currentParty(player) !== lobby) return;
   if (partyIsAhead(player, lobby)) return;
+  if (Entering.refused(player)) return;
   const raid = lobby.raid ?? Raid.begin(player);
   if (!raid) return;
   if (Rewards.hasRewards(player)) Rewards.destroyRewards(player);

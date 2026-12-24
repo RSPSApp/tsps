@@ -14,6 +14,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const TELEORB=29536,SEED=5300,ENRICHED_SEED=29538,ENRICHED_HERB=29530;
  const DYE=6955,LENS=4542,ROSE_LENS=6956,SERUM=29532,SUPER_SERUM=29531,SKETCH=29533;
  const PAPYRUS=970,CHARCOAL=973,COINS=995;
+ const DOORWAY={x:3016,y:3259,z:0};
  const COUNTERS=[53285,53286,53287],PATCHES=[53290,53291,53292],CELL=53281,DRAWERS=[53306,53307];
  const FIRST=['Turael','Mazchna','Duradel','Cyrisus'],SECOND=['Ghommal','Harrallak Menarous','Sloane'];
  const RECRUIT_IDS=[13618,13620,13622,13559,13613,13615,13616];
@@ -180,11 +181,22 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(!recipe)return;e.handled=true;for(const id of recipe.slice(0,2))if(!held(player,id))return;
   for(const id of recipe.slice(0,2))player.getInventory().deleteNumber(id,1);player.getInventory().adds(recipe[2],1);
  }
+ // The lens works from Betty's open doorway, three tiles from the counter (rsprox 226/1698 tick 2811). Ours: used from anywhere
+ // else, it walks there first, as in Hand in the Sand; live's player already stood there.
+ function lensDue(player,itemId,l){
+  return itemId===ROSE_LENS&&stage(player)>=250&&stage(player)<280&&val(player,SEED_ATTRIBUTE)===1
+   &&l.getX()>=3009&&l.getX()<=3017&&l.getY()>=3256&&l.getY()<=3263;
+ }
+ function routeToDoorway(event){
+  const{player,itemId,object}=event;if(player&&object&&lensDue(player,itemId,object.getLocation()))event.destination={...DOORWAY};
+ }
  function enrich({player,itemId,object}){
-  if(itemId!==ROSE_LENS||stage(player)<250||stage(player)>=280||val(player,SEED_ATTRIBUTE)!==1)return false;
-  const l=object.getLocation(),p=player.getLocation();if(l.getX()<3009||l.getX()>3017||l.getY()<3256||l.getY()>3263)return false;
-  if(p.getX()!==3012||p.getY()!==3258){player.sendMessage('Stand just inside the doorway to focus sunlight on the counter.');return true;}
-  mark(player,SEED_ATTRIBUTE,2);sync(player);player.sendMessage('You focus the beam of light onto the snapdragon seed.');return true;
+  if(!lensDue(player,itemId,object.getLocation()))return false;
+  const p=player.getLocation();if(p.getX()!==DOORWAY.x||p.getY()!==DOORWAY.y)return true;
+  mark(player,SEED_ATTRIBUTE,2);sync(player);
+  const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,'You focus the beam of light onto the snapdragon seed.')).add(new EndDialogue(1)));
+  return true;
  }
  function takeSeed({player,objectId,definition}){
   objectId=definition?.id??objectId;
@@ -226,6 +238,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  api.onItemOnNpc(serumOnSpy,{noted:false});
  api.onItemOnItem(combine);
  api.onItemOnObject('Rose-tinted lens','Counter',enrich,{noted:false});
+ api.onObjectRoute(routeToDoorway);
  api.onItemOnObject('Enriched snapdragon seed','Herb patch',plant,{noted:false});
  api.onObjectInteraction('Counter',{'Take-from':takeSeed});
  api.onObjectInteraction('Herbs',{Pick:harvest,Inspect:inspect});

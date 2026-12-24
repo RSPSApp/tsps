@@ -33,7 +33,8 @@ message box.
 Pete (16576, at 3139,3630 beside his crate) opens interface 970 on Challenges, or from what he says. The client draws all of it:
 the pages, ticks and padlocks come from the completion varbits. The server answers one button,
 `tutorial_btn_start`, whose sub is the challenge's index in enum 6013. The server repeats the client's
-padlock rule, and Start on a challenge that isn't built does nothing.
+padlock rule, and Start on a challenge that isn't built does nothing. During combat with another player Start is refused with
+"You can't do that while you're under attack!" (ours; `server/plugins/combat/EnteringInCombat.js`).
 
 ## A challenge
 

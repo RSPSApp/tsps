@@ -84,6 +84,13 @@ Not implemented: the workman whose wheelbarrow holds both leaves open (`vm_invis
 doorways; 1003041 ticks 801-819), and the guard's "Hold up there" line that goes with him.
 `server/tests/museum-dig-side-doors.test.cjs` covers the doors.
 
+## Information booth
+
+"Look at" on the booth (24452) opens the menu of the Information clerk beside it, at once and without her greeting: "What would you
+like to do?" and her five options (rsprox 235/960 ticks 1599-1601; 227/1757 tick 10064, a Leagues world). Neither picks one there,
+and I found no other on rsprox.net or rsprox.com (searched for the booth, the map, its words and the menu's). The Wiki (Information
+booth, oldid=15364225) has the booth tell about the museum and give its map, so what follows is what the clerk answers.
+
 ## Historian Minas
 
 Historian Minas pays Kudos for completed quests. Choose "I have some information which might be

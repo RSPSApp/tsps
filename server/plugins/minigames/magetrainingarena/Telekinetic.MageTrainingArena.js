@@ -14,6 +14,7 @@
  *   maze (a save from inside, a crash); clue scrolls and caskets can't be taken in, and teleports
  *   out are refused (Wiki).
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
 
 const STREAK_ATTRIBUTE = "mage-training-arena:telekinetic-streak";
@@ -164,6 +165,7 @@ function enter(player) {
 
 function enterObject({ player, objectId }) {
   if (objectId !== Common.ids.locs.telekineticPortal) return false;
+  if (Entering.refused(player)) return true;
   return enter(player);
 }
 

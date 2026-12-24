@@ -27,7 +27,9 @@ Five recordings (normal worlds, revision 243) complete the quest and agree:
 As Lord Shayzien's last line is continued, stage 17, the rewards and the scroll come on one tick. The scroll shows item 22366
 (`shayzienquest_crystal_dummy`) at zoom 400, placed at 78,128, and four lines: "1 Quest Point", "1,500 Mining XP", "8,000 Coins",
 "A Memoir Page". Jingle 154 (quest complete 3) plays with it. When it is closed he says "Need anything else citizen?" on that tick,
-and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489e72b; 47cb7ca3 ends with the scroll open).
+and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489e72b; in
+[47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=618&to=628#t620) the scroll is closed and he says
+that line at t620, and the player teleports away at t626 without continuing it).
 
 Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. All five also refill the player's run energy to
 100% on that tick, and send song 147 (silence, no fades) just before the jingle; ours leaves the energy as it is and sends the area's own

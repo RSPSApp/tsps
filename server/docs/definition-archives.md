@@ -43,7 +43,7 @@ Two rules follow from how clients take them:
   Send an event's varbits on `definition-archives:sent { player }`, which fires after a player is
   sent the snapshot (at login and at each change), not on login.
 - **The snapshot is one packet of at most 65,535 bytes.** The additions below and the
-  bundles of all five events come to about 64,000. Real windows don't overlap, but weigh a new
+  bundles of all six events come to 65,455. Real windows don't overlap, but weigh a new
   bundle before adding it.
 
 ## Permanent additions to the cache

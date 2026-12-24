@@ -163,7 +163,7 @@ export class EquipPacketListener {
     const item = itemInSlot.clone();
     const unmetRequirement = EquipmentRequirements.getUnmet(player, item.getDefinition());
     if (unmetRequirement != null) {
-      player.sendMessage(EquipmentRequirements.message(unmetRequirement));
+      player.sendMessage(EquipmentRequirements.refusal(player, item.getDefinition(), unmetRequirement));
       return;
     }
 

@@ -35,6 +35,10 @@ and [enhanced trident](https://oldschool.runescape.wiki/w/Trident_of_the_Swamp_%
 pages establish the toxic trident family and its guaranteed NPC venom with the
 helm. The name-based weapon classification includes enhanced and ornamented forms.
 
+Below 75 Defence the serpentine helm is refused with its own line, "You need a Defence level of 75 to wear the
+serpentine helm." ([c3e72485 tick 5541](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/?from=5536&to=5551#t5541)). The recording has the charged helm; the uncharged one is given the
+same line, and the tanzanite and magma helms keep the general refusal.
+
 ## Verification and limits
 
 Regression coverage in `serpentine-helm.test.cjs` exercises the registered hit

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-24, branch fix/crates-that-hold-something: crates that always said they were empty give what they hold: the bronze crossbow and mith grapple in Armadyl's Eyrie, the traps at Land's End, the damp egg at the Ruins of Unkah, the monkey at the Crash Site, the needle, thread and bowl in the Elemental Workshop, the bowls in Dishop Dennis's house, Wydin's raw chickens and Ape Atoll's eight crates (docs/scenery-search.md has the sources). Verified by server/tests/crates-that-hold-something.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/ScenerySearch.plugin.js",
-    "server/plugins/objects/data/crate-search.json",
-    "server/tests/crates-that-hold-something.test.cjs"
-  ]
-}

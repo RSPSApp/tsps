@@ -699,6 +699,9 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (stepId === SIAD_DISTRACTED_MESSAGE_ID) {
       if (npcId !== CAPTAIN_SIAD_NPC_ID) return;
+      // The bookcase's recording, tick 5687: a message box, worded and broken as live has it (the Wiki has "The Captain").
+      event.text = "The captain starts rambling on about his days as a salty sea dog. He<br>looks quite distracted...";
+      event.box = { statement: true };
       if (!player.getAttribute(SEARCHED_BOOKCASE_ATTRIBUTE)) return;
       player.setAttribute(DISTRACTED_SIAD_ATTRIBUTE, true);
       advance(player, STAGE_SEARCHED_BOOKCASE);
@@ -880,7 +883,9 @@ module.exports = function registerTouristTrapQuest(api) {
     event.handled = true;
     if (stageOf(player) < STAGE_SHABIM_TASK) return;
     player.setAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, true);
-    player.sendMessage("You notice several books on the subject of sailing.");
+    // rsprox.com 8292afa5a81342a999bd711229848baf (rev 243) tick 5616: an item box with the book.
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, ItemIdentifiers.SAILING_BOOK, "You notice several books on the subject of sailing.")));
   }
 
   function openChest(event) {

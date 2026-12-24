@@ -19,6 +19,7 @@
  *   word and the reward is paid; logging out keeps them all (since 8 May 2024); teleports out are
  *   refused (Wiki).
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
 
 /** The trip's coins paid in, kept over a logout: its reward is counted on them once, paid on leaving. */
@@ -291,6 +292,7 @@ function carriesCoins(player) {
 /** The Alchemists Teleport: Magic 21 (boostable), and no coins, coin pouches or clues (Wiki). */
 function enter({ player, objectId }) {
   if (objectId !== Common.ids.locs.alchemistsPortal) return false;
+  if (Entering.refused(player)) return true;
   const { level, arrive } = Common.data.alchemists;
   if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MAGIC) < level) {
     player.sendMessage(Common.message("level", { level, room: "Alchemists' Playground" }));

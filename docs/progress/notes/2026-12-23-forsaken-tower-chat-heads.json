@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Forsaken Tower",
+  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: 55 more lines carry the chat animation live sends (Ignisia's talks and her Exchange, Undor's first answer and his topics, the hammer handed over in talk, the player's side of each), as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 and cbed7c4d713e4d48982bcdebf46c57e0 (revision 243) and 1782b288b9004348bfb07c657de11ee6 and f99671c50f71449c8822fde429a62191 (revision 242) have them, Undor's topics as rsprox.net 3265 (ticks 864 to 1830) and Ignisia's later talk and Exchange as 727 (ticks 2738 to 4087) have them (revision 233; all normal worlds), and Lady Lovakengj's greeting after the quest the one 9405d6837b8244138374f753124a1f84 has at tick 9084 (revision 243, in A Kingdom Divided); the quest's NPCs keep their spawned heads in the talks before and after the quest, inferred for Unkar and Jorra. Verified by server/tests/forsaken-tower-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/the-forsaken-tower-chatheads.json",
+    "server/tests/forsaken-tower-chat-heads.test.cjs"
+  ]
+}

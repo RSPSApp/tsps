@@ -1,4 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Lunar spellbook",
-  "note": "2026-12-23, branch fix/tele-group-offer: a Tele Group spell takes its caster, and each player beside them who accepts aid is asked in the teleport_other window (326) whether they wish to be teleported; they go on their own Accept, checked again then. Sources: Wiki Tele Group Moonclan (revision 15435528: the window, Accept Aid) and the other Tele Group pages. No recording of the window is known, so using 326, the cache's only such window, is ours, and so is the Ice Plateau's \"(deep Wilderness)\". Not done: a Lunar Isle visit before Tele Group Moonclan takes a passenger. Verified by server/tests/teleother.test.cjs, server/tests/lunar-spellbook.test.cjs and server/tests/boat-teleport-warning-items.test.cjs. Existing task statuses unchanged."
-}

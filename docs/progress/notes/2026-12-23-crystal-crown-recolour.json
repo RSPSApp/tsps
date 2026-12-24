@@ -1,8 +1,0 @@
-{
-  "item": "Armour & jewellery/Crystal armour",
-  "note": "2026-12-23, branch fix/crystal-crown-recolour: the Elven Clan crystals recolour the crystal crown too, asking first and using up the crystal as they do on crystal armour. Each of the eight crowns is a clan's; there is no plain one. Source: the Wiki's Crystal crown page; the question, animation, sound and item box are the ones crystal armour has (no recording of a crown). Verified by server/tests/crystal-crown-recolour.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/CrystalRecolour.plugin.js",
-    "server/tests/crystal-crown-recolour.test.cjs"
-  ]
-}

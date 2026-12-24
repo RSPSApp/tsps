@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Magic mushtrees",
-  "note": "2026-12-23, branch fix/transport-deaths-2: a player who dies before a Magic Mushtree takes them stays where they fell. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/Landing.js",
-    "server/plugins/world/MagicMushtrees.plugin.js",
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

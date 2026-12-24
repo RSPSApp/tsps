@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Eyes of Glouphrie",
-  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: the six creatures stand in the Gnome Stronghold for everyone, cute until the machine and Brimstail's talk give them away, evil and attackable then, and gone for whoever kills them, as four public rsprox.com recordings show; the sixth kill opens live's box. A kill by ring of recoil or Vengeance counts too. The spawn tiles at the top of the Grand Tree and at the entrance are inferred. Verified by server/tests/eyes-of-glouphrie-creatures.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/eyesofglouphrie/Creatures.EyesOfGlouphrie.js",
-    "server/tests/eyes-of-glouphrie-creatures.test.cjs"
-  ]
-}

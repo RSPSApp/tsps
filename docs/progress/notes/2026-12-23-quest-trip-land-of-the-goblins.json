@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Land of the Goblins",
-  "note": "2026-12-23, branch fix/quest-trip-talks: Oldak's trips to the Goblin Cave follow the rules of the click that opened the talk, and take the law runes and molten glass as it leaves; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/transport-last-clicks.test.cjs"
-  ]
-}

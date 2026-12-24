@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Priest in Peril",
-  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: 137 of the quest's lines (King Roald, the voices behind the door, Drezel and the player) have the chat animation live sends with them, from ten rsprox.com recordings on normal worlds (examples: cd06b7e1b28f4a0b89f455018a1cbbd6 t291-333 and t479-557, b63de824bdba4e69aa92d65753388aa8 t944-978 and t1402-1413). Two lines live changed between 2 and 8 November have the newer animation. \"Not really.\" to the King and the lost dagger's return come from rsprox.net 3220 t9195-9198 and 365 t4810-4812, t4930-4933; the return also has live's boxes. Verified by server/tests/priest-in-peril-chat-heads.test.cjs. All task statuses remain done.",
-  "implementedIn": [
-    "server/plugins/quests/data/priest-in-peril-chatheads.json",
-    "server/tests/priest-in-peril-chat-heads.test.cjs"
-  ]
-}

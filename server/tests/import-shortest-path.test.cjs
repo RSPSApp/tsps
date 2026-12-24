@@ -467,6 +467,26 @@ test('the holy barrier under Paterdomus, the way into Morytania on foot, asks fo
   assert.deepEqual(barrier.map((row) => [row[0], row[1], row[6]]), [[[3440, 9887, 0], [3423, 3485, 0], 'Priest in Peril']]);
 });
 
+test("Meiyerditch's two reward doors open only after Darkness of Hallowvale (varbit 2573)", () => {
+  // Ghetto.DarknessOfHallowvale.js: the west door is on the map only, so without a row of its own it was planned through as any door is.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const doors = transports.transports.filter((row) => row[3] === 18057);
+  assert.deepEqual(doors.map((row) => [row[0], row[1], row[7]]).sort(), [
+    [[3594, 3218, 0], [3594, 3219, 0], '2573=320'], [[3594, 3219, 0], [3594, 3218, 0], '2573=320'],
+    [[3625, 3223, 0], [3625, 3224, 0], '2573=320'], [[3625, 3224, 0], [3625, 3223, 0], '2573=320'],
+  ]);
+});
+
+test("the two dead trees before the Kendal's cave (Mountain Daughter) are cut through with an axe, both ways", () => {
+  // MountainDaughter.Quest.js chopPassageTree (rsprox 105827, 923175): the last swing steps the player across the stump.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const trees = transports.transports.filter((row) => row[3] === 5904);
+  assert.deepEqual(trees.map((row) => [row[0], row[1], row[5]]).sort(), [
+    [[2801, 3703, 0], [2803, 3703, 0], 'AXE=1'], [[2803, 3703, 0], [2801, 3703, 0], 'AXE=1'],
+    [[2806, 3703, 0], [2808, 3703, 0], 'AXE=1'], [[2808, 3703, 0], [2806, 3703, 0], 'AXE=1'],
+  ]);
+});
+
 test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {
   // Jungle.LegendsQuest.js canNavigate: begun, with Radimus' notes; Wiki (Kharazi Jungle): "you only have to talk to Radimus Erkle and receive Radimus notes".
   const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c) };

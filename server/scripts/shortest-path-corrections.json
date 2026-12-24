@@ -648,6 +648,72 @@
       "menu": "Open Gate",
       "id": 10172,
       "added": { "varps": "600>7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3625, 3223, 0],
+      "to": [3625, 3224, 0],
+      "menu": "Open Door",
+      "id": 18057,
+      "expectedVarbits": null,
+      "varbits": "2573=320"
+    },
+    {
+      "table": "transports",
+      "from": [3625, 3224, 0],
+      "to": [3625, 3223, 0],
+      "menu": "Open Door",
+      "id": 18057,
+      "expectedVarbits": null,
+      "varbits": "2573=320"
+    },
+    {
+      "table": "transports",
+      "from": [3594, 3218, 0],
+      "to": [3594, 3219, 0],
+      "menu": "Open Door",
+      "id": 18057,
+      "added": { "varbits": "2573=320", "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [3594, 3219, 0],
+      "to": [3594, 3218, 0],
+      "menu": "Open Door",
+      "id": 18057,
+      "added": { "varbits": "2573=320", "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2801, 3703, 0],
+      "to": [2803, 3703, 0],
+      "menu": "Chop down Dead tree",
+      "id": 5904,
+      "added": { "items": "AXE=1", "ticks": 6 }
+    },
+    {
+      "table": "transports",
+      "from": [2803, 3703, 0],
+      "to": [2801, 3703, 0],
+      "menu": "Chop down Dead tree",
+      "id": 5904,
+      "added": { "items": "AXE=1", "ticks": 6 }
+    },
+    {
+      "table": "transports",
+      "from": [2806, 3703, 0],
+      "to": [2808, 3703, 0],
+      "menu": "Chop down Dead tree",
+      "id": 5904,
+      "added": { "items": "AXE=1", "ticks": 6 }
+    },
+    {
+      "table": "transports",
+      "from": [2808, 3703, 0],
+      "to": [2806, 3703, 0],
+      "menu": "Chop down Dead tree",
+      "id": 5904,
+      "added": { "items": "AXE=1", "ticks": 6 }
     }
   ]
 }

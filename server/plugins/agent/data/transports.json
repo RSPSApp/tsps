@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "3bed50fc40bb7e192771d4beec7b44f99f9f5d4750ed1edad673c7bba9c10ec7"
+      "sha256": "232b9b5d3bedd08d7c60cf830300e03d85e2cec2d5b033cfa71f79be61a9051d"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -2960,8 +2960,8 @@
       [[3623,3218,2],[3623,3217,1],"Climb-down Shelf",18106],
       [[3623,3218,0],[3621,3218,1],"Climb-up Ladder",17974,null,null,null,null,null,2],
       [[3621,3218,1],[3623,3218,0],"Climb-down Ladder",17975,null,null,null,null,null,2],
-      [[3625,3223,0],[3625,3224,0],"Open Door",18057,null,null,null,null,null,1],
-      [[3625,3224,0],[3625,3223,0],"Open Door",18057,null,null,null,null,null,1],
+      [[3625,3223,0],[3625,3224,0],"Open Door",18057,null,null,null,"2573=320",null,1],
+      [[3625,3224,0],[3625,3223,0],"Open Door",18057,null,null,null,"2573=320",null,1],
       [[3625,3221,2],[3626,3221,1],"Climb-down Shelf",18107],
       [[3626,3221,1],[3625,3221,2],"Climb-up Shelf",18108],
       [[3623,3223,1],[3623,3226,1],"Jump-to Floorboards",18109],
@@ -6685,7 +6685,13 @@
       [[2138,5105,0],[2138,5105,1],"Climb-up Ladder",10167,null,null,null,null,null,2],
       [[2138,5105,1],[2138,5105,0],"Climb-down Ladder",10168,null,null,null,null,null,2],
       [[2120,5098,0],[2120,5099,0],"Open Gate",10172,null,null,null,null,"600>7",4],
-      [[2120,5099,0],[2120,5098,0],"Open Gate",10172,null,null,null,null,"600>7",4]
+      [[2120,5099,0],[2120,5098,0],"Open Gate",10172,null,null,null,null,"600>7",4],
+      [[3594,3218,0],[3594,3219,0],"Open Door",18057,null,null,null,"2573=320",null,1],
+      [[3594,3219,0],[3594,3218,0],"Open Door",18057,null,null,null,"2573=320",null,1],
+      [[2801,3703,0],[2803,3703,0],"Chop down Dead tree",5904,null,"AXE=1",null,null,null,6],
+      [[2803,3703,0],[2801,3703,0],"Chop down Dead tree",5904,null,"AXE=1",null,null,null,6],
+      [[2806,3703,0],[2808,3703,0],"Chop down Dead tree",5904,null,"AXE=1",null,null,null,6],
+      [[2808,3703,0],[2806,3703,0],"Chop down Dead tree",5904,null,"AXE=1",null,null,null,6]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

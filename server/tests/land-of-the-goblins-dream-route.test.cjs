@@ -214,6 +214,21 @@ test("\"Follow me.\": the follower NPC takes his place, follower_npc names him, 
   assert.equal(f.owned(GRUBFOOT_FOLLOWER), undefined);
 });
 
+test("Grubfoot leaves a pet's follower_npc alone, coming and going", async () => {
+  const f = actor({ stage: 2 });
+  const pet = (6637 << 16) | 9;
+  f.p.getPacketSender().sendConfig(447, pet);
+  talkToGrubfoot(f);
+  await f.choose("Follow me.");
+  await f.toMenuOrEnd();
+  assert.ok(f.owned(GRUBFOOT_FOLLOWER));
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
+  talkToGrubfoot(f);
+  await f.choose("I need to do something else.");
+  await f.toMenuOrEnd();
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
+});
+
 test("Grubfoot's \"I need to do something else.\" in the lab at stage 2 sends him back to the mine", async () => {
   const f = actor({ stage: 2 });
   f.talkTo("Zanik");

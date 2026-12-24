@@ -222,7 +222,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_CUTSCENE_NPC_ID]);
   const ZANIK_LAB_NPC_ID = NpcIdentifiers.ZANIK_17; // 11260
   const ZANIK_CAVE_NPC_ID = NpcIdentifiers.ZANIK_18; // 11261
-const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
+  const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
   const ZANIK_RING_NPC_ID = NpcIdentifiers.ZANIK_6; // 4506
   const ZANIK_YUBIUSK_NPC_ID = NpcIdentifiers.ZANIK_7; // 4508
@@ -975,7 +975,9 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
     if (npc?.getId() === GRUBFOOT_FOLLOWER_NPC_ID) return npc;
     removeGrubfoot(player);
     const follower = spawnTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, tile);
-    if (follower) player.getPacketSender().sendConfig(FOLLOWER_VARP, (GRUBFOOT_FOLLOWER_NPC_ID << 16) | (follower.getIndex() & 0xffff));
+    const sender = player.getPacketSender();
+    // A pet keeps the slot it has.
+    if (follower && (sender.getVarp(FOLLOWER_VARP) | 0) <= 0) sender.sendConfig(FOLLOWER_VARP, (GRUBFOOT_FOLLOWER_NPC_ID << 16) | (follower.getIndex() & 0xffff));
     return follower;
   }
 

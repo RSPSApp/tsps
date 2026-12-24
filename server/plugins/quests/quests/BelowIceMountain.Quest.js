@@ -357,7 +357,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sender.sendVarbit(FLEX_VARBIT, attrFlag(player, FLEX_UNLOCKED_ATTRIBUTE) || attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) > 0 ? 1 : 0);
     sender.sendVarbit(WORKOUT_VARBIT, Math.max(0, attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) - 1));
     sender.sendVarbit(REWARD_VARBIT, stage >= STAGE_COMPLETE ? 1 : 0);
-    sender.sendVarbit(RAMARNO_MOVED_VARBIT, attrFlag(player, MET_RAMARNO_ATTRIBUTE));
+    // Finished without the flag (a save from before it, a completed-by-staff quest): he still stands at his forge.
+    sender.sendVarbit(RAMARNO_MOVED_VARBIT, Math.max(stage >= STAGE_COMPLETE ? 1 : 0, attrFlag(player, MET_RAMARNO_ATTRIBUTE)));
   }
 
   function attrFlag(player, attribute) {

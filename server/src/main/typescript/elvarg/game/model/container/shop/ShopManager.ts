@@ -275,6 +275,7 @@ export class ShopManager {
             return true;
         }
 
+        const opening = !this.isOpen(player);
         this.setActiveShop(player, shopId, targetUid);
         const opened = this.openInterface(player, shop, resetScroll, targetUid);
         if (opened) {
@@ -283,6 +284,7 @@ export class ShopManager {
                 shopId,
                 shopName: shop.definition.getName(),
             });
+            if (opening) player.settleFacingOnInteractingNpc?.();
         }
         return opened;
     }

@@ -295,7 +295,7 @@ test("talking to the mounted KQ head credits the owner through the real object i
   assert.equal(done(guest, "speak-to-the-kq-head-in-your-poh"), false, "a guest is not in their own house");
 
   const missingHead = { player: fakePlayer(), furniture: { trophy: 0 } };
-  assert.equal(Trophies._test.talkTo({ ...missingHead, object: { getId: () => 56127 } }), false, "another trophy has no KQ talk");
+  assert.equal(Trophies._test.talkTo({ ...missingHead, object: { getId: () => 56127 } }), false, "Talk-to without a house display does nothing");
 });
 
 

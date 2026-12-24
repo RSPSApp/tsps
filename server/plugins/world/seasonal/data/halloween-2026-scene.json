@@ -23,7 +23,7 @@
   "costumeItems": 3,
   "sounds": { "smash": 4393, "crate": 2582, "sugar": 12845, "dip": 3299, "eat": 2393 },
   "seqs": { "smash": "human_unarmedkick", "spook": "emote_trick", "crate": "human_pickuptable", "melt": "human_firecooking" },
-  "smash": { "soundDelay": 22, "ticks": 1 },
+  "smash": { "spotanim": "barbassault_egg_01_stomp_spotanim", "delay": 22, "ticks": 1 },
   "riddle": { "prompt": "What is your answer?", "answer": 92 },
   "shoutsBeyondTheTranscript": ["Don't let it get me!"],
   "flee": { "seq": "human_running_60", "tiles": 5, "moveCycles": 60, "fadeCycles": [60, 120], "ticks": 4 },
@@ -34,20 +34,20 @@
   "cutscene": {
     "sourceChunk": [364, 396],
     "size": 13,
-    "bounds": [2944, 2975, 3200, 3223, 0],
-    "player": [2968, 3210, 0],
-    "angel": { "symbol": "hw18_girl", "at": [2966, 3210, 0], "window": [2963, 3211, 0] },
-    "henja": { "symbol": "hw18_boy", "at": [2964, 3213, 0] },
+    "bounds": [2944, 2991, 3200, 3223, 0],
+    "player": [2984, 3213, 0],
+    "npcViewDistance": 24,
+    "angel": { "symbol": "hw18_girl", "at": [2965, 3211, 0], "window": [2963, 3211, 0] },
+    "henja": { "symbol": "hw18_boy", "at": [2964, 3210, 0] },
     "puddle": { "symbol": "toa_zebak_vomit02", "x": 2960, "y": 3211 },
     "think": "emote_think",
     "ticks": { "open": 2, "room": 3, "glide": 4, "gone": 7, "lanterns": 12, "puddle": 16, "yeah": 20, "fadeOut": 24, "end": 26 },
     "views": {
-      "room": { "from": [2970, 3211, 300], "lookAt": [2955, 3211, 100], "glide": [2967, 3211, 300] },
-      "lanterns": { "from": [2956, 3210, 300], "lookAt": [2955, 3206, 0] },
-      "puddle": { "from": [2958, 3209, 200], "lookAt": [2960, 3211, 0] },
-      "yeah": { "from": [2963, 3210, 300], "lookAt": [2968, 3210, 100], "glide": [2965, 3210, 300] }
-    },
-    "glideRates": { "rate": 2, "rate2": 0 }
+      "room": { "from": [2970, 3211, 300], "lookAt": [2955, 3211, 100], "glide": [2967, 3211, 300], "rates": { "rate": 2, "rate2": 2 } },
+      "lanterns": { "from": [2956, 3210, 300], "lookAt": [2955, 3206, 1] },
+      "puddle": { "from": [2958, 3209, 200], "lookAt": [2960, 3211, 1] },
+      "yeah": { "from": [2963, 3210, 300], "lookAt": [2968, 3210, 300], "glide": [2965, 3210, 300], "rates": { "rate": 1, "rate2": 1 } }
+    }
   },
   "rewards": {
     "title": "All trick, no treats",

@@ -88,7 +88,7 @@ function seeNearbyNpcs(player) {
   player.needsPlacement = false;
   const local = player.getLocalNpcs(), at = player.getLocation();
   for (const npc of core.World.getNpcs()) {
-    if (!npc?.isRegistered() || local.includes(npc) || npc.getLocation().getZ() !== at.getZ() || npc.getLocation().getDistance(at) > 15) continue;
+    if (!npc?.isRegistered() || local.includes(npc) || npc.getLocation().getZ() !== at.getZ() || !at.isWithinDistance(npc.getLocation(), player.getNpcViewDistance())) continue;
     if (npc.getPrivateArea() === player.getPrivateArea()) local.push(npc);
   }
 }
@@ -592,22 +592,30 @@ test("the stages are live's", async t => {
   assert.equal(holds(f, Progress.SUGAR), 1);
 });
 
-test("a lantern is kicked, sounds 22 cycles later and breaks after a tick", t => {
-  const f = fixture(t, { stage: STAGE.SMASHING }), row = archive.objects.find(object => object.symbol === "hw26_jackolantern_4"), object = lanternObject(row);
-  f.player.setLocation(new core.Location(row.x, row.y - 1, 0));
-  const kick = () => PM.emitObjectInteraction({ player: f.player, object, objectId: object.getId(), clickType: 1, option: "Smash",
-    location: { x: row.x, y: row.y, z: 0 }, handled: false });
-  kick();
-  assert.equal(playedSeq(f.player), 423);
-  assert.deepEqual([f.sounds, f.delays], [[4393], [22]]);
-  assert.equal(varbit(f, "hw26_jackolantern_smashed_4"), 0);
-  kick();
-  tick(1);
-  assert.equal(varbit(f, "hw26_jackolantern_smashed_4"), 1);
-  tick(1);
-  assert.equal(varbit(f, "hw26_pumpkins_smashed"), 1, "two kicks break it once");
-  kick();
-  assert.equal(f.sounds.length, 2, "a broken one is not kicked");
+test("each lantern is kicked, sounds and stomps 22 cycles later and breaks after a tick", t => {
+  const f = fixture(t, { stage: STAGE.SMASHING }), sender = f.player.getPacketSender(), effects = [];
+  t.mock.method(sender, "sendGraphic", (graphic, at) => { effects.push([graphic.id, graphic.delay, at.getX(), at.getY(), at.getZ()]); return sender; });
+  const rows = archive.objects.filter(object => object.symbol.startsWith("hw26_jackolantern_"));
+  assert.equal(rows.length, Progress.LANTERNS);
+  for (const [done, row] of rows.entries()) {
+    const object = lanternObject(row), broken = row.symbol.replace("lantern_", "lantern_smashed_");
+    f.player.setLocation(new core.Location(row.x, row.y - 1, 0));
+    for (const list of [f.sounds, f.delays, effects]) list.length = 0;
+    const kick = () => PM.emitObjectInteraction({ player: f.player, object, objectId: object.getId(), clickType: 1, option: "Smash",
+      location: { x: row.x, y: row.y, z: 0 }, handled: false });
+    kick();
+    assert.equal(playedSeq(f.player), 423);
+    assert.deepEqual([f.sounds, f.delays], [[4393], [22]]);
+    assert.deepEqual(effects, [[873, 22, row.x, row.y, 0]]);
+    assert.equal(varbit(f, broken), 0);
+    kick();
+    tick(1);
+    assert.equal(varbit(f, broken), 1);
+    tick(1);
+    assert.equal(varbit(f, "hw26_pumpkins_smashed"), done + 1, "two kicks break it once");
+    kick();
+    assert.deepEqual([f.sounds.length, effects.length], [2, 2], "a broken one is not kicked");
+  }
 });
 
 test("the player's animations at the crate, the range and with each shout", async t => {
@@ -693,8 +701,8 @@ function watch(t, f) {
   let at = 0;
   const tile = (x, y) => { const spot = f.player.getPrivateArea().toSource(new core.Location(x, y, 0)); return [spot.getX(), spot.getY()]; };
   for (const [method, key] of [["sendCameraMoveTo", "from"], ["sendCameraLookAt", "at"]]) {
-    t.mock.method(sender, method, (x, y, height, { rate }) => {
-      camera[key] = [...tile(x, y), height, rate];
+    t.mock.method(sender, method, (x, y, height, { rate, rate2 }) => {
+      camera[key] = [...tile(x, y), height, rate, rate2];
       if (key === "at") seen.push([at, "camera", camera.from, camera.at.slice(0, 3)]);
       return sender;
     });
@@ -725,36 +733,43 @@ async function openWindow(t, before = () => {}) {
   return { f, home, scene, said: () => boxText(f.player.getDialogueManager().getCurrent() ?? {}) };
 }
 
-test("the window scene plays the recording's shots and lines on its ticks", async t => {
+test("the window scene plays the recording's shots, places and lines on its ticks", async t => {
   const { f, home, scene, said } = await openWindow(t), { seen } = scene;
   const inScene = () => core.World.getObjects().filter(object => object.getPrivateArea()?.getPlayers?.().includes(f.player)).map(object => object.getId()).sort();
+  const lanterns = archive.objects.map(row => core.CacheDefinitions.getLocId(row.symbol)), PUDDLE = 45571;
+  const place = mobile => scene.tile(mobile.getLocation().getX(), mobile.getLocation().getY());
+  const cast = {}, viewDistance = f.player.getNpcViewDistance();
   let line = "";
   while (scene.now() < 26) {
     scene.next();
+    for (const actor of runners(f)) actor.getMovementQueue().process();
     if (said() !== line) { line = said(); seen.push([scene.now(), "line", line]); }
-    if (scene.now() === 2) {
-      const cast = runners(f).map(npc => core.CacheDefinitions.getNpcId("hw18_girl") === npc.getId() ? "Angel" : "Henja").sort();
-      assert.deepEqual(cast, ["Angel", "Henja"]);
-      assert.ok(f.player.getPrivateArea(), "in the copy");
-      const locs = [...archive.objects.map(row => core.CacheDefinitions.getLocId(row.symbol)), 45571];
-      assert.deepEqual(inScene(), locs.sort(), "every lantern and one puddle");
-      const puddle = core.World.getObjects().find(object => object.getId() === 45571).getLocation();
+    const now = scene.now();
+    if (now >= 2 && now < 26) {
+      assert.deepEqual(place(f.player), [2984, 3213], "out of every view, at " + now);
+      const sent = f.player.getLocalNpcs().filter(actor => runners(f).includes(actor));
+      assert.equal(sent.length, 2, "both are near enough to be sent, at " + now);
+      cast[now] = ["hw18_girl", "hw18_boy"].map(symbol => place(runners(f).find(actor => actor.getId() === core.CacheDefinitions.getNpcId(symbol))));
+      assert.deepEqual(inScene(), [...lanterns, ...(now < 16 ? [] : [PUDDLE])].sort(), "every lantern, and one puddle from its view on, at " + now);
+    }
+    if (now === 16) {
+      const puddle = core.World.getObjects().find(object => object.getId() === PUDDLE).getLocation();
       assert.deepEqual(scene.tile(puddle.getX(), puddle.getY()), [2960, 3211]);
     }
-    assert.equal(state(f).stage, scene.now() < 24 ? 35 : 40);
+    assert.equal(state(f).stage, now < 20 ? 35 : 40);
   }
-  const NAME = f.player.getUsername(), fast = 232;
+  const NAME = f.player.getUsername(), fast = [232, 100];
   assert.deepEqual(seen, [
     [0, "fade out"],
-    [3, "camera", [2970, 3211, 300, fast], [2955, 3211, 100]],
-    [3, "fade in"],
-    [4, "camera", [2967, 3211, 300, 2], [2955, 3211, 100]],
+    [3, "camera", [2970, 3211, 300, ...fast], [2955, 3211, 100]],
+    [4, "camera", [2967, 3211, 300, 2, 2], [2955, 3211, 100]],
+    [4, "fade in"],
     [7, "line", `They're all gone! ${NAME}, you've saved our Halloween!`],
-    [12, "camera", [2956, 3210, 300, fast], [2955, 3206, 0]],
+    [12, "camera", [2956, 3210, 300, ...fast], [2955, 3206, 1]],
     [12, "line", ""],
-    [16, "camera", [2958, 3209, 200, fast], [2960, 3211, 0]],
-    [20, "camera", [2963, 3210, 300, fast], [2968, 3210, 100]],
-    [20, "camera", [2965, 3210, 300, 2], [2968, 3210, 100]],
+    [16, "camera", [2958, 3209, 200, ...fast], [2960, 3211, 1]],
+    [20, "camera", [2963, 3210, 300, ...fast], [2968, 3210, 300]],
+    [20, "camera", [2965, 3210, 300, 1, 1], [2968, 3210, 300]],
     [20, "seq", 857],
     [20, "line", "Yeah..."],
     [24, "fade out"],
@@ -763,8 +778,12 @@ test("the window scene plays the recording's shots and lines on its ticks", asyn
   ]);
   assert.equal(Cutscene.active(f.player), false);
   assert.ok(f.player.getLocation().equals(home));
+  assert.equal(f.player.getNpcViewDistance(), viewDistance);
   assert.deepEqual(inScene(), []);
   assert.equal(runners(f).length, 0);
+  // Angel takes a step a tick to the window; Henja waits.
+  const at = tick => [[Math.max(2963, 2967 - tick), 3211], [2964, 3210]];
+  assert.deepEqual(cast, Object.fromEntries(Object.keys(cast).map(tick => [tick, at(Number(tick))])));
 });
 
 test("reading on early closes the line and leaves the window scene its ticks", async t => {
@@ -779,6 +798,25 @@ test("reading on early closes the line and leaves the window scene its ticks", a
   }
   assert.equal(state(f).stage, STAGE.SAVED);
   assert.ok(f.player.getLocation().equals(home));
+});
+
+test("nobody else sees the player during the window scene", async t => {
+  const { f, home, scene } = await openWindow(t), other = fixture(t).player;
+  t.mock.method(core.World, "getNearbyPlayersForUpdate", () => [f.player, other]);
+  const seenFrom = at => {
+    other.setLocation(at);
+    other.getLocalPlayers().length = 0;
+    core.World.updateLocalPlayers(other);
+    return other.getLocalPlayers().includes(f.player);
+  };
+  assert.equal(seenFrom(home), true, "before it");
+  while (scene.now() < 2) scene.next();
+  for (; scene.now() < 26; scene.next()) {
+    // On the tile the copy shows them at, and on the copy's own.
+    for (const at of [new core.Location(2984, 3213, 0), f.player.getLocation(), home]) assert.equal(seenFrom(at), false, "at " + scene.now());
+    assert.equal(f.player.isUntargetable(), true);
+  }
+  assert.equal(seenFrom(home), true, "after it");
 });
 
 test("every way out of the window scene works on each of its ticks", async t => {
@@ -801,6 +839,7 @@ test("every way out of the window scene works on each of its ticks", async t => 
     assert.equal(Cutscene.active(f.player), false, label);
     assert.ok(f.player.getLocation().equals(spot), label);
     assert.equal(f.player.getPrivateArea(), null, label);
+    assert.equal(f.player.getNpcViewDistance(), 15, label + ": NPCs are seen as far as before");
     if (way !== "logout" && way !== "kick") {
       assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, label);
       assert.equal(f.player.isUntargetable(), false, label);
@@ -808,8 +847,8 @@ test("every way out of the window scene works on each of its ticks", async t => 
     }
     assert.equal(said(), "", label);
     assert.equal(runners(f).length, 0, label);
-    // Seen to the end or played again.
-    assert.equal(state(f).stage, at < 24 ? STAGE.SICKENED : STAGE.SAVED, label);
+    // Done with the last line; before it the scene plays again.
+    assert.equal(state(f).stage, at < 20 ? STAGE.SICKENED : STAGE.SAVED, label);
   }
 });
 

@@ -49,10 +49,11 @@ sick are copies only that player sees.
   these players plays the event.
 - **The maintainers' recording of the whole event** (241/900136, which `Rewards.HalloweenEvents.js` and
   [halloween-2025-source.md](halloween-2025-source.md) cite too). It is not public, so its values here are the ones the
-  maintainers' review of [#10052](https://github.com/RSPSApp/tsps/pull/10052) gives: the stages of `hw26_main`; the
-  player's animations, and the crate's sound (2582); how a child flees and its fifth shout; how an adult is
-  sick; when the last adult's line comes; the window scene's views, lines and ticks; the words of the riddle's box; and
-  the messages, colours, jingle and scroll at the end. The review also found the sound of the Chemist's sugar (12845) in it.
+  maintainers' reviews of [#10052](https://github.com/RSPSApp/tsps/pull/10052) give: the stages of `hw26_main`; the
+  player's animations, the effect on a kicked lantern (873), and the crate's sound (2582); how a child flees and its fifth
+  shout; how an adult is sick; when the last adult's line comes; the window scene's places, views, lines and ticks; the
+  words of the riddle's box; and the messages, colours, jingle and scroll at the end. The first review also found the
+  sound of the Chemist's sugar (12845) in it.
 - **Wiki pages** of the event and its items: the costume rule, the riddle's answer, where sugar
   melts, that the molten sugar is not used up, the 24-hour rule, the reward list, the examine texts, and
   the sounds of smashing (4393, on
@@ -94,10 +95,9 @@ Each is in `halloween-2026-scene.json` or named in the module that uses it.
   three is used, so a player who follows either page can finish.
 - **Where a frightened child goes:** straight away from the player, or the nearest way to that with four or
   five clear tiles. Each of the five shouts is as likely as the others.
-- **In the window scene:** where the player, Angel and Henja stand and the tile Angel walks to; the height
-  the camera looks at from its second view on, and its own height in the last; and that the screen
-  fades in with the first view. A line the player doesn't click away closes with the next view, or
-  as the screen fades out. Stage 40 comes with that fade, so someone who leaves earlier sees the scene again.
+- **In the window scene:** the camera's own height in the last view (300, as in the first), and that Henja faces the
+  window. A line the player doesn't click away closes with the next view, or as the screen fades out.
+- **The effect on a kicked lantern** lies on the ground, and only the player who kicks sees it, as each has their own lanterns.
 - **The riddle, solved without room for the sugar:** the Chemist gives it on the next visit, without
   asking again. "Come back when you do!" is all the transcript says.
 - **The last adult's line** is dropped if the player opened a window, a conversation or a number box in the

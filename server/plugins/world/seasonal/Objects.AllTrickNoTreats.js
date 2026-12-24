@@ -28,7 +28,7 @@ function interact(api, event) {
   const { player } = event, objectId = event.object.getId(), index = lanternIndex(api, objectId);
   if (index >= 0) {
     event.handled = true;
-    if (free(player)) smash(api, player, index);
+    if (free(player)) smash(api, player, index, event.object);
   } else if (objectId === api.core.CacheDefinitions.getLocId(CRATE)) {
     event.handled = true;
     if (free(player)) takeOnion(api, player);
@@ -40,12 +40,13 @@ function takeOnion(api, player) {
   player.getPacketSender().sendSound(sounds.crate, 1, 0);
 }
 /** The player kicks the lantern, and it breaks a tick later. */
-function smash(api, player, index) {
-  const { CountdownTask, TaskManager } = api.core, { stage, smashed } = Progress.read(player);
+function smash(api, player, index, lantern) {
+  const { CacheDefinitions, CountdownTask, Graphic, TaskManager } = api.core, { stage, smashed } = Progress.read(player);
   if (stage === STAGE.NEW) return Dialogue.say(player, "before-starting-the-event-attempting-to-smash-a-jack-o-lantern");
   if (stage !== STAGE.SMASHING || Progress.has(smashed, index)) return;
   animate(api, player, seqs.smash);
-  player.getPacketSender().sendSound(sounds.smash, 1, smashing.soundDelay);
+  player.getPacketSender().sendSound(sounds.smash, 1, smashing.delay)
+    .sendGraphic(Graphic.delayed(CacheDefinitions.getSpotanimId(smashing.spotanim), smashing.delay), lantern.getLocation());
   TaskManager.submit(new CountdownTask(player, smashing.ticks, () => {
     if (!Scene.active() || !player.isRegistered() || !Progress.smash(api, player, index)) return;
     if (Progress.read(player).stage === STAGE.SMASHED && !Dialogue.occupied(player)) Dialogue.start(api, { player, variant: LAST_LANTERN });

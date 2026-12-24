@@ -22,6 +22,7 @@
  * shattering when dropped.
  */
 
+const { EquipmentSounds } = require("../../../src/main/typescript/elvarg/game/definition/EquipmentSounds");
 const Herblore = require("../../skills/herblore/Common.Herblore");
 const Shared = require("./Shared.Wintertodt");
 const Round = require("./Round.Wintertodt");
@@ -338,23 +339,43 @@ function swapTorch(event) {
   return true;
 }
 
+/** The refusal of an equip that needs more room in the pack: rsprox 227/00075 tick 12292, 226/01637 tick 6870. */
+const NO_SPACE = "You don't have enough free inventory space to do that.";
+
 /**
  * A worn torch moves to the other hand (update post "Slayer Partners", 14 August 2024: Swap works "from both the
- * Inventory and the Equipment tab", and its clip). With something in that hand it stays: no source shows that.
+ * Inventory and the Equipment tab", and its clip). What that hand held goes to the first free slot of the pack, with
+ * its own sound: rsprox 233/03263 tick 106, a dragon axe making way for the off-hand torch. Ours: a pack without
+ * room refuses as an equip does, and a move into an empty hand plays no sound.
  */
 function swapHands(player, slot, torch) {
-  const { Equipment, EquipPacketListener, PluginManager, BonusManager, Flag, Item } = Shared.core();
+  const { Equipment, EquipPacketListener, PluginManager, BonusManager, Flag, Item, Sounds } = Shared.core();
   const equipment = player.getEquipment();
   const hand = slot === Equipment.WEAPON_SLOT ? Equipment.SHIELD_SLOT : Equipment.WEAPON_SLOT;
-  if (player.getHitpoints() <= 0 || equipment.isSlotOccupied(hand)) return false;
+  if (player.getHitpoints() <= 0) return false;
   if (PluginManager.emitCanUnequip(player, slot, equipment.getItems()[slot]) === false ||
     PluginManager.emitCanEquip(player, hand, torch) === false) return true;
+  // Read after onCanEquip, whose rules may empty a hand.
+  const displaced = equipment.isSlotOccupied(hand) ? equipment.getItems()[hand] : null;
+  const inventory = player.getInventory();
+  if (displaced) {
+    if (PluginManager.emitCanUnequip(player, hand, displaced, torch) === false) return true;
+    if (inventory.getAddableAmount(displaced) < displaced.getAmount()) {
+      player.sendMessage(NO_SPACE);
+      return true;
+    }
+  }
   equipment.setItem(slot, new Item(-1, 0));
   equipment.setItem(hand, torch);
+  if (displaced) inventory.add(displaced, false);
   EquipPacketListener.resetWeapon(player, true);
   BonusManager.update(player);
   equipment.refreshItems();
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  if (displaced) {
+    inventory.refreshItems();
+    Sounds.sendSound(player, EquipmentSounds.soundFor(displaced.getDefinition()));
+  }
   return true;
 }
 

@@ -107,4 +107,9 @@ function answerForBot(query) {
   if (query.player?.isPlayerBot?.() === true) query.canAnswer = false;
 }
 
-module.exports = { LOADED_ATTRIBUTE, spawnBot, answerForBot, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+/** "revenant-caves:counts-as-pvp" { player, pvp }. Ours: a bot's death to no player keeps its grave, so bots don't stock the floor. */
+function keepBotGrave(request) {
+  if (request.player?.isPlayerBot?.() === true) request.pvp = false;
+}
+
+module.exports = { LOADED_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };

@@ -9,17 +9,24 @@ const Gardeners = require("./Gardeners.Farming");
 // underwater seaweed) and Cap'n Izzy No-Beard (agility arena, 12) also advertise Pay.
 const GARDENER_RANGE = 10;
 /**
- * Gardeners whose patches lie beyond GARDENER_RANGE, by cache name: a wider reach bound to the patch types they look
- * after. Alan (Farming Guild) "can be paid to look after crops planted in the allotment, cactus and bush patches"
- * (Wiki: Alan (Farming Guild)); from his spawn (1265, 3734), wandering 2, the cactus (1264, 3747) is up to 15 tiles
- * away and the southern allotment (1267, 3723) up to 13. His "which patch" question and its four options, in order,
- * are Transcript:Alan (Farming Guild)'s; `labels` are patch corners.
+ * Gardeners with patches or words of their own, by cache name. `range` and `types`: a reach beyond GARDENER_RANGE, bound
+ * to the patch types they look after. `which` and `labels` (patch corners): their "which patch" question and its options,
+ * in order. `empty`: their answer for a patch with nothing in it.
+ * - Alan (Farming Guild) "can be paid to look after crops planted in the allotment, cactus and bush patches" (Wiki: Alan
+ *   (Farming Guild)); from his spawn (1265, 3734), wandering 2, the cactus (1264, 3747) is up to 15 tiles away and the
+ *   southern allotment (1267, 3723) up to 13. The words are Transcript:Alan (Farming Guild)'s.
+ * - Chet (Coral Nurseries): Transcript:Chet's words.
  */
 const GARDENER_REACH = {
     Alan: {
         range: 15, types: ["ALLOTMENT", "CACTUS", "BUSH"], which: "I might - which patch were you thinking of?",
         labels: [[1264, 3747, "The Cactus Patch"], [1267, 3732, "The Northern Allotment Patch"],
             [1267, 3723, "The Southern Allotment Patch"], [1260, 3733, "The Bush Patch"]],
+    },
+    Chet: {
+        which: "I suppose. Which nursery were you thinking of?",
+        labels: [[3299, 8860, "The eastern nursery."], [3294, 8860, "The western nursery."]],
+        empty: "You haven't put any frags in that nursery yet. Do so and I might agree to look after it for you.",
     },
 };
 const reachOf = (npc, definition) => GARDENER_REACH[(definition ?? npc.getDefinition?.())?.getName?.()] ?? null;
@@ -758,8 +765,10 @@ function farmingNpc(event) {
         return;
     }
     if (!relevant.length) {
+        const empty = reachOf(npc, definition)?.empty;
         // Captured from the tree gardeners; the others keep the server's own line.
-        if (patches.some(p => ["TREE", "FRUIT_TREE", "HARDWOOD_TREE", "SPIRIT_TREE", "CALQUAT"].includes(p.type)))
+        if (empty) gardenerSays(player, npc, empty);
+        else if (patches.some(p => ["TREE", "FRUIT_TREE", "HARDWOOD_TREE", "SPIRIT_TREE", "CALQUAT"].includes(p.type)))
             gardenerSays(player, npc, "You don't have a sapling planted in that patch. Plant one and I might agree to look after it for you.");
         else player.sendMessage("Plant a crop before asking me to look after it.");
         return;
@@ -853,12 +862,12 @@ const niceLine = player => `That'll do nicely, ${player.getAppearance().isMale()
  * thinking of?" first. Then the patch's answer, or "If you like, but I want <payment> for that." and "Okay, it's a
  * deal.|No, that's too much.|Okay, it's a deal and don't ask again."; the deal pays as Pay does.
  */
-function lookAfterSteps(player, npc, p) {
+function lookAfterSteps(player, npc, p, definition) {
     const state = Patches.stateFor(player, p);
     const crop = state.crop && Data.CROPS.get(state.crop);
-    if (!crop) return [{ npc: TREE_PATCHES.includes(p.type)
+    if (!crop) return [{ npc: reachOf(npc, definition)?.empty ?? (TREE_PATCHES.includes(p.type)
         ? "You don't have a sapling planted in that patch. Plant one and I might agree to look after it for you."
-        : "You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you." }];
+        : "You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you.") }];
     if (state.protected) return [{ npc: "I don't know what you're talking about - I'm already looking after that patch for you." }, { player: "Oh sorry, I forgot." }];
     if (state.status === "grown") return [{ npc: "That patch is already fully grown! I don't know what you want me to do with it!" }];
     if (state.status === "dead") return [{ npc: "That patch is dead - it's too late for me to do anything about it now." }];
@@ -909,12 +918,12 @@ function gardenerTalkAction(event) {
     }
     if (event.target) {
         const chosen = mine.find(patch => Data.patchKey(patch) === event.target);
-        if (chosen) Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, chosen));
+        if (chosen) Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, chosen, event.definition));
         return;
     }
     const ask = mine.filter(p => !grownTree(player, p) || mine.length === 1);
     if (!ask.length) return;
-    if (ask.length === 1) { Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, ask[0])); return; }
+    if (ask.length === 1) { Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, ask[0], event.definition)); return; }
     Gardeners.play(player, npc, event.definition, [{ npc: reachOf(npc, event.definition)?.which ?? "I might - which one were you thinking of?" }, { type: "choice",
         options: patchLabels(npc, ask, event.definition).map(([text, p]) => ({ text, steps: [{ type: "action", action: LOOK_AFTER_ACTION, target: Data.patchKey(p) }] })) }]);
 }
@@ -927,7 +936,7 @@ function gardenerProtection(event) {
     event.handled = request.handled;
 }
 function gardenerSays(player, npc, text) {
-    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, npc.getId(), text)));
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, npc.getContentId?.(player) ?? npc.getId(), text)));
 }
 /**
  * "25 coconuts", "3 baskets of strawberries", "one sack of onions", as the gardeners name a payment (rsprox captures:

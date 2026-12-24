@@ -54,6 +54,8 @@
     "15738": {"label": "Quest stage", "skip": true, "why": "The Aranei bucket dealer after the first talk, shown through his multi-NPC 15736 (docs/fletching.md)."},
     "15752": {"label": "Quest stage", "skip": true, "why": "The Aranei scout near Sangvesti, shown through his multi-NPC 15751 once the player has saved a scout (docs/aranei-scouts.md)."},
     "15754": {"label": "Quest stage", "skip": true, "why": "The Aranei scout in Sotfa Forest, shown through his multi-NPC 15753 once the player has saved a scout (docs/aranei-scouts.md)."},
+    "15062": {"label": "Quest stage", "skip": true, "why": "Chet in the Coral Nurseries before he lets the player use them, shown through his multi-NPC 15061 (docs/farming.md, The Coral Nurseries)."},
+    "15063": {"label": "Quest stage", "skip": true, "why": "Chet in the Coral Nurseries as the coral farmer, shown through his multi-NPC 15061 (docs/farming.md, The Coral Nurseries)."},
     "13714": {"label": "Quest stage", "skip": true, "why": "Forebearer Janus as a cultist; after The Final Dawn he's a civilian in his Civitas home (14241)."},
     "13766": {"label": "Quest stage", "skip": true, "why": "Forebearer Janus as a cultist."},
     "14242": {"label": "Quest stage", "skip": true, "why": "Forebearer Janus captured, during a quest."},

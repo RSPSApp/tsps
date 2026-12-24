@@ -22,7 +22,7 @@ const SELL_REPLY = "That depends on whether I have it to sell. What is it that y
 
 let N;
 before(async () => {
-  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318]]);
+  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318], [1684, 2974]]);
   // The game builder's shops, which the harness does not load: shops.json and the plugins' own.
   new ShopDefinitionLoader().load();
   ShopManager.initialize();
@@ -70,6 +70,17 @@ test("'Would you look after my crops for me?' says the line, then gives the prot
   const fayeth = h.spawn(f, N.FAYETH, FAYETH);
   const said = await h.converse(f, () => h.talk(f, fayeth), ["Would you look after my crops for me?"]);
   assert.deepEqual(said.slice(1), ["PLAYER: Would you look after my crops for me?", `Fayeth: ${NO_SAPLING}`]);
+});
+
+test("Marcellus, spawned as a nameless parent of his forms, answers Pay under his own name", async (t) => {
+  const f = h.actor(t, { at: [1684, 2973, 0], stage: 100, done: ["the_ribbiting_tale_of_a_lily_pad_labour_dispute"],
+    attributes: { "ribbiting-tale:marcellus-greeted": true } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() }); // which shows his farmer's form
+  const marcellus = h.spawn(f, 13401, [1684, 2974, 0]);
+  h.ticks(f, 2);
+  await h.talk(f, marcellus, 3); // Pay
+  assert.equal(h.shown(f)?.who, "Marcellus");
+  assert.equal(h.shown(f).text, NO_SAPLING);
 });
 
 test("'I'll come back another time.' is the player's line and the end", async (t) => {

@@ -205,6 +205,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
 - **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
 - **The two Aranei bucket dealers** on Vampyrium are spawned as the multinpc 15736, which varbit 15451 (`bucket_aranei_met`) shows as 15737 before the player has talked to one and as 15738, with Take and Take-many, after it (cache rev 243; the Wiki lists both ids). Both are skipped in `npc-spawn-sync.json`. See [fletching.md](fletching.md#bloodwood-sap-and-seeking-arrows).
+- **Chet** in the Coral Nurseries is spawned as the multinpc 15061 at (3297,8863,1), the middle of the Wiki's map, wandering 2 tiles as that map's square does. Varbit 18334 shows him as 15062 or, once he lets the player use the nurseries, as 15063 with Pay and Trade; both are skipped in `npc-spawn-sync.json`. See [farming.md](farming.md#the-coral-nurseries).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -258,6 +259,8 @@ A handful of rev 230 recordings (local development servers and a few world-367 s
 | 1369,3318 | 3 | 242/900262 tick 1461 |
 
 `tool-leprechaun-spawns.test.cjs` checks every moved row and the five Varlamore ids.
+
+The Coral Nurseries' leprechaun wears diving gear, so he is Fossil Island's 7757. No recording on rsprox.net or rsprox.com goes there and the Wiki has no map pin for him; its picture of the nurseries has him on 3294,8863,1, worked out from the two patches and the rocks around him (#10094).
 
 ## Labelled and several maps on one line
 

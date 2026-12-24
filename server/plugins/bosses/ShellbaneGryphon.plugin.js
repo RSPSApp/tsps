@@ -16,7 +16,23 @@ function describeEncounters({ npcIds }) {
   npcIds.add(Common.ids.npcs.boss);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+function bossFight({ data: { cave, spit }, ids }) {
+  const box = ([minX, maxX, minY, maxY]) => ({ minX, maxX, minY, maxY, z: 0 });
+  return {
+    npc: ids.npcs.boss,
+    lair: box(cave.bounds),
+    floor: box(cave.floor),
+    projectiles: { [ids.spotanims.spitProjectile]: { area: 0, landsAfter: spit.landTicks }, [ids.spotanims.rangedProjectile]: { style: "ranged" } },
+    fromAfar: "ranged",
+    pools: Object.entries(ids.locs).filter(([name]) => name.startsWith("whirlwind")).map(([, id]) => id),
+    entrance: { object: "Cave entrance", tile: cave.outside, options: { private: "Enter" } },
+    exit: { object: ids.locs.exit, option: "Exit" },
+  };
+}
+
 module.exports = {
+  get bossFight() { return bossFight(Common); },
   name: "ShellbaneGryphon",
   description: "The Shellbane gryphon: its private cave under the Great Conch, its attacks, knockback, spit and whirlwind specials, the kill, and Elder Nama's clue-step entry and Statistics scoreboard.",
   members: true,

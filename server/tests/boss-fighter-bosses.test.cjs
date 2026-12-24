@@ -12,6 +12,7 @@ const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.s
 
 // Where the fight starts, and the NPC id of a boss that npc-spawns.json places (a lair of its own spawns its own).
 const FIGHTS = {
+  "shellbane-gryphon": { at: [3176, 2476] },
   scurrius: { at: [3277, 9870] },
   "chaos-fanatic": { at: [2979, 3826], boss: 6619 },
   "crazy-archaeologist": { at: [2977, 3680], boss: 6618 },
@@ -172,6 +173,11 @@ test("Skotizo: a dark totem a kill, straight back in while it has one, then home
   assert.equal(run.status, "finished", run.why);
   assert.equal(run.logs.filter((line) => /^Kill/.test(line)).length, 4, run.logs.join("; "));
   assert.equal(banked.at(-1), 3, "it packed three totems again");
+});
+
+test("a whole trip: from the Great Conch's bank into the Shellbane gryphon's cave, home and back", async (t) => {
+  const food = await twoTrips(t, "shellbane-gryphon", { at: [3182, 2418], minFood: 16 });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
 test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {

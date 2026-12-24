@@ -2110,6 +2110,171 @@
                 "attack": 75
               }
             }
+          },
+          {
+            "params": {
+              "boss": "shellbane-gryphon",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 99
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 128
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Tortugan shield"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "shellbane-gryphon",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 70
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 128
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Tortugan shield"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "shellbane-gryphon",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "slayer": 55
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 128
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Tortugan shield"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
           }
         ]
       }

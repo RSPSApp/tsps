@@ -420,7 +420,19 @@
       "covers": [
         "Bosses/Shellbane gryphon"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from the Great Conch's bank into the cave and killed the Shellbane gryphon four times on one trip."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8, learner 4 of 8. It steps out of the spit and the whirlwinds; it does not counter the knockback or strip off corroding armour. The plan's setup gives the gryphon task and the tortugan shield."
     },
     {
       "id": "skotizo",

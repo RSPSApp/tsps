@@ -14,6 +14,7 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
+  "bosses/ShellbaneGryphon.plugin",
   "bosses/Amoxliatl.plugin", "bosses/Skotizo.plugin",
   "bosses/Brutus.plugin", "bosses/CountDraynor.plugin", "bosses/Elvarg.plugin",
   "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/ThermonuclearSmokeDevil.plugin", "bosses/Sarachnis.plugin",

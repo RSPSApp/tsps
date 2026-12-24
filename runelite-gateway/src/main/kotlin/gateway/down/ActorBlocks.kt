@@ -1,5 +1,7 @@
 package gateway.down
 
+import gateway.tsps.CP1252
+
 /**
  * tsps's player and NPC update blocks (`writePlayerUpdateBlock` / `writeNpcUpdateBlock` in
  * ClientProtocol.ts), decoded field by field with their byte transforms undone.
@@ -330,7 +332,7 @@ class BlockReader(private val data: ByteArray, var offset: Int = 0) {
     fun string(): String {
         val start = offset
         while (data[offset] != 0.toByte()) offset++
-        return String(data, start, offset++ - start, Charsets.ISO_8859_1)
+        return String(data, start, offset++ - start, CP1252)
     }
 
     fun bytes(length: Int): ByteArray = data.copyOfRange(offset, offset + length).also { offset += length }

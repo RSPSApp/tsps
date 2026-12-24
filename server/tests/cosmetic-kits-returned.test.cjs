@@ -103,7 +103,7 @@ async function screen(t, ids, { playerKill = true, wilderness = true } = {}) {
     await World.send(it, { type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex: toggle });
     World.tick();
   }
-  const states = new Map([[323, "kept"], [367, "grave"], [1991, "lost"]]);
+  const states = new Map([[323, "kept"], [343, "downgraded"], [7532, "kit lost"], [367, "grave"], [1991, "lost"]]);
   return Object.fromEntries(shown[584].slots.map(({ itemId }, slot) => [nameOf(itemId), states.get(shown[468].slots[slot].itemId)]));
 }
 
@@ -212,10 +212,10 @@ test("a dragon dagger (cr) has the dagger's special attack, clean and poisoned",
   }
 });
 
-test("a player who kills the owner gets the fang; the victim keeps the phalanx, the ward and its kit", (t) => {
+test("a player who kills the owner gets the fang; the phalanx, the ward and its kit go to the victim's grave", (t) => {
   for (const [tile, worn] of [[WILDERNESS, false], [DEEP_WILDERNESS, true]]) {
     const death = die(t, tile, [I.OSMUMTENS_FANG_OR_, I.ELIDINIS_WARD_OR_], { worn });
-    assert.deepEqual(death.held, names([I.CURSED_PHALANX, I.ELIDINIS_WARD_F_, I.MENAPHITE_ORNAMENT_KIT]));
+    assert.deepEqual([death.held, death.grave], [[], names([I.CURSED_PHALANX, I.ELIDINIS_WARD_F_, I.MENAPHITE_ORNAMENT_KIT])]);
     assert.deepEqual([death.worn, death.loot, death.coins], [[], names([I.OSMUMTENS_FANG]), 0]);
   }
 });
@@ -228,7 +228,8 @@ test("the assembler and its max cape break and give one kit, and repairing and d
   ]) {
     for (const [tile, worn] of [[WILDERNESS, true], [DEEP_WILDERNESS, false]]) {
       const death = die(t, tile, [made], { worn });
-      assert.deepEqual([death.held, death.worn, death.loot, death.coins], [names([broken, I.MASORI_CRAFTING_KIT]), [], [], 240_000]);
+      assert.deepEqual([death.held, death.grave, death.worn, death.loot, death.coins],
+        [names([broken]), names([I.MASORI_CRAFTING_KIT]), [], [], 240_000]);
     }
     assert.equal(lookup(broken).form.repairsTo, plain, "Perdu gives the plain one");
   }
@@ -252,7 +253,7 @@ test("a death to nobody, or of a preset copy, takes nothing apart", (t) => {
 test("the Items Kept on Death screen marks them as the death treats them", async (t) => {
   const [fang, ward, assembler, dagger] = [I.OSMUMTENS_FANG_OR_, I.ELIDINIS_WARD_OR_, I.MASORI_ASSEMBLER, I.DRAGON_DAGGER_P_CR_];
   const marks = (kept) => ({ [nameOf(fang)]: kept[0], [nameOf(ward)]: kept[1], [nameOf(assembler)]: kept[2], [nameOf(dagger)]: kept[3] });
-  assert.deepEqual(await screen(t, [fang, ward, assembler, dagger]), marks(["lost", "kept", "kept", "lost"]));
+  assert.deepEqual(await screen(t, [fang, ward, assembler, dagger]), marks(["lost", "grave", "downgraded", "lost"]));
   assert.deepEqual(await screen(t, [fang, ward, assembler, dagger], { playerKill: false, wilderness: false }), marks(["grave", "grave", "grave", "kept"]));
 });
 

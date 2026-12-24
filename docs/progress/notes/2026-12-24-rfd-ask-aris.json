@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-24, branch fix/quests-rfd-ask-aris: Quest Helper's Lumbridge Guide and Skrach parts begin with agreeing to help at the frozen guest, which Traiborn and Rantz wait for. Verified by server/tests/quest-helper-rfd.test.cjs and by both talks with Aris on a local server. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/questhelper/RecipeForDisaster.QuestHelper.js",
+    "server/tests/quest-helper-rfd.test.cjs"
+  ]
+}

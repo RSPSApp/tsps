@@ -480,7 +480,8 @@ test("a player who lost the paw can enter again without Kruk and take another", 
   assert.deepEqual(position(f), [2531, 9224, 1]);
   assert.ok(!krukOf(f));
   assert.equal(h.shown(f), null);
-  await click(f, 28675, 2535, 9213, "Take-remains", 20);
+  assert.equal(f.player.getPacketSender().getVarbit(5027), 45, "the client shows the lair's own remains, 28811");
+  await click(f, 28811, 2535, 9210, "Take-remains", 20);
   assert.equal(f.player.getInventory().getAmount(19523), 1);
 });
 

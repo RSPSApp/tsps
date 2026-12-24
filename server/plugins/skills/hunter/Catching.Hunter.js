@@ -1,7 +1,7 @@
 "use strict";
 
 const C = require("./Context.Hunter");
-const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
+const { H, ANIM, level, requireLevel, requireCatchLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
@@ -217,7 +217,7 @@ function catchFalcon(player, npc, def) {
     || player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() !== I.FALCONERS_GLOVE_2) {
     player.sendMessage("Retrieve your falcon before sending it out again."); return;
   }
-  if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
+  if (!requireCatchLevel(player, def.level, "this creature") || !nearby(player, npc, 8) || !available(npc)) return;
   player.getSkillManager().stopSkillable();
   H.players.add(player);
   // Flight runs independently of player movement (OSRS Wiki 19 Aug 2026 Summer Sweep Up). Live rolls the
@@ -706,20 +706,65 @@ function equipment(event) {
   }
 }
 
-/** A glove kept through a crash still needs taking back off the grounds. */
+/**
+ * A falconer who logged out on the grounds still has the glove on (rsprox 243/920733 and 13 more). It is only ever
+ * worn: one in the inventory or the bank goes back to Matthias.
+ */
 function login({ player }) {
   if (hasFalcon(player)) gloved.add(player);
+  const I = H.core.ItemIdentifiers;
+  const isGlove = (item) => item && [I.FALCONERS_GLOVE, I.FALCONERS_GLOVE_2].includes(item.getId());
+  const inventory = player.getInventory();
+  if (inventory.getItems().some(isGlove)) {
+    for (const id of [I.FALCONERS_GLOVE, I.FALCONERS_GLOVE_2]) inventory.deleteNumber(id, inventory.getAmount(id));
+    inventory.refreshItems();
+  }
+  for (const [tab, bank] of player.getBanks().entries()) {
+    if (!bank || tab === H.core.Bank.BANK_SEARCH_TAB_INDEX) continue;
+    for (let slot = bank.getItems().length - 1; slot >= 0; slot--) {
+      if (isGlove(bank.getItems()[slot])) bank.removeSlot(slot);
+    }
+  }
+}
+
+function onGrounds(player) {
+  const p = player.getLocation();
+  return p.getZ() === 0 && p.getX() >= 2360 && p.getX() <= 2399 && p.getY() >= 3570 && p.getY() <= 3620;
 }
 
 /** Off the grounds the falcon goes back. Runs as a teleport lands, for the line on that tick, and every tick for the rest. */
 function leaveGrounds({ player }) {
   if (!gloved.has(player)) return;
-  const p = player.getLocation();
   if (!hasFalcon(player)) gloved.delete(player);
-  else if (p.getZ() !== 0 || p.getX() < 2360 || p.getX() > 2399 || p.getY() < 3570 || p.getY() > 3620) {
-    cleanup({ player });
-    player.sendMessage(LEFT_GROUNDS_MESSAGE);
+  else if (!onGrounds(player)) flyBack(player);
+}
+
+function flyBack(player) {
+  cleanup({ player });
+  player.sendMessage(LEFT_GROUNDS_MESSAGE);
+}
+
+/** Before a death sorts the player's items: the glove and falcon are Matthias'. The line is ours, as for walking out. */
+function died({ player }) {
+  if (hasFalcon(player)) flyBack(player);
+}
+
+/**
+ * A logout on the grounds keeps the glove on. A falcon on its catch leaves it with its line (rsprox 7d7d54a6 t456) and
+ * the glove stays empty, as in 243/923435. Ours: one in the air is back on the glove.
+ */
+function logout({ player }) {
+  if (!hasFalcon(player) || !onGrounds(player) || player.getHitpoints() <= 0) { cleanup({ player }); return; }
+  const inAir = flights.has(player) || returning.has(player);
+  cancelFlight(player);
+  returning.delete(player);
+  for (const state of [...caught.values()]) {
+    if (state.player !== player) continue;
+    player.sendMessage(LOST_PREY_MESSAGE);
+    removeFalcon(state, true);
   }
+  if (inAir) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  gloved.delete(player);
 }
 
 function process() {
@@ -773,4 +818,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, leaveGrounds, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, logout, leaveGrounds, died, process, cleanup };

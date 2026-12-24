@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Shades of Mort'ton",
+  "note": "2026-12-24, branch fix/pottery-pyre-trident-lines: Build on a funeral pyre without pyre logs says so (rsprox.com b5bbd1948aff454991da6dec76adf5d9 t18867); it did nothing before. Verified by server/tests/shades-of-mortton.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton.js",
+    "server/plugins/minigames/data/shades-of-mortton.json",
+    "server/tests/shades-of-mortton.test.cjs"
+  ]
+}

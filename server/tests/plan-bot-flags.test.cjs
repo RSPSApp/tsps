@@ -16,6 +16,9 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { World } = require("../dist/game/World");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Location } = require("../dist/game/model/Location");
+const { Area } = require("../dist/game/model/areas/Area");
+const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 
 const FLAGS = ["publicBotLoot", "randomEvents", "fullSpeed"];
 let n = 0;
@@ -100,6 +103,20 @@ test("fullSpeed gives an idle bot every turn; without it an idle bot far from pl
   const turns = () => Array.from({ length: 40 }, (_, cycle) => World.shouldProcessBotPlayerThisTick(bot, cycle)).filter(Boolean).length;
   assert.ok(turns() < 40);
   bot.setBotRules({ fullSpeed: true });
+  assert.equal(turns(), 40);
+});
+
+test("a room of its own has its clock every turn for a bot too: no turn or area tick is skipped there", (t) => {
+  const bot = actor("Smith", true);
+  const turns = () => Array.from({ length: 40 }, (_, cycle) => World.shouldProcessBotPlayerThisTick(bot, cycle)).filter(Boolean).length;
+  let ticks = 0;
+  t.mock.method(AreaManager, "process", () => { ticks++; });
+  const areaTicks = () => { ticks = 0; for (let i = 0; i < 30; i++) bot.process(); return ticks; };
+  bot.setArea(new Area([]));
+  assert.equal(areaTicks(), 10, "an ordinary area: every third turn while it stands still");
+  assert.ok(turns() < 40);
+  bot.setArea(new PrivateArea([]));
+  assert.equal(areaTicks(), 30);
   assert.equal(turns(), 40);
 });
 

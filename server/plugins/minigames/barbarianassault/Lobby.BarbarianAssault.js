@@ -2,6 +2,7 @@
 
 const data = require("./Data.BarbarianAssault");
 const Match = require("./Match.BarbarianAssault");
+const Entering = require("../../combat/EnteringInCombat");
 
 const START_TASK_KEY = "barbarian-assault:start";
 /** This minigame's name to the Grouping plugin ("grouping:activity"). */
@@ -73,6 +74,7 @@ function startCountdown() {
 function launch() {
   startTask = null;
   if (Match.activeMatches.size > 0) return;
+  for (const { player } of [...queue]) if (Entering.refused(player)) leave(player);
   if (queue.length < data.TEAM_SIZE || !data.ROLES.every((role) => roleCount(role) > 0)) return;
   const team = queue.splice(0, data.TEAM_SIZE).map((entry) => [entry.player, entry.role]);
   try {
@@ -99,6 +101,7 @@ function join(player, role) {
     return false;
   }
   if (!data.ROLE_LABEL[role]) return false;
+  if (Entering.refused(player)) return false;
   if (!canAdd(role)) {
     player.sendMessage(roleCount(role) >= data.ROLE_CAPACITY
       ? `There is no room for another ${data.ROLE_LABEL[role]}.`

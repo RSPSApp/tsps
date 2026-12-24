@@ -4,6 +4,8 @@
 // "Foes Remaining: N", or "You're the Winner!" at 0.
 // Room and arena tiles were read from the cache's collision map for region 9552.
 // Since 25 March 2026 TzHaar-Mej-Kah's Talk-to can disable combat experience inside the pit.
+const Entering = require("../combat/EnteringInCombat");
+
 let core;
 let api;
 
@@ -12,7 +14,6 @@ const ARENA = { minX: 2376, maxX: 2422, minY: 5129, maxY: 5167 };
 // Mor Ul Rek and its outskirts; walking or teleporting out of it costs the champion skull.
 const TZHAAR = { minX: 2368, maxX: 2559, minY: 5056, maxY: 5183 };
 const WAITING_DROP = { x: 2399, y: 5170 };
-const CITY_SIDE = { x: 2399, y: 5177 };
 const ARENA_SIDE = { x: 2399, y: 5167 };
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
@@ -279,24 +280,26 @@ function enterArena(event) {
 }
 
 function leaveArena(event) {
+  const combat = event.player.getCombat?.();
+  combat?.setUnderAttack?.(null); // The pit's fight is over: they can enter another game at once.
+  combat?.getHitQueue?.()?.clear?.();
   event.player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
   leavePit(event);
 }
 
-function cityDoor({ player }) {
-  player.moveTo(tile(inside(player, WAITING) ? CITY_SIDE : WAITING_DROP));
-  return true;
+/** The pit's two hot vent doors, asked before Mor Ul Rek walks a player through one. */
+function askDoors(event) {
+  if (event.handled) return;
+  const { HOT_VENT_DOOR_2: ARENA_DOOR, HOT_VENT_DOOR_3: CITY_DOOR } = core.ObjectIdentifiers;
+  if (event.objectId === CITY_DOOR) event.handled = !inside(event.player, WAITING) && Entering.refused(event.player);
+  if (event.objectId === ARENA_DOOR) event.handled = arenaShut(event.player);
 }
 
 // Fighters are let in by the game, not the door; the arena can only be left between games.
-function arenaDoor({ player }) {
-  if (inside(player, WAITING)) {
-    player.sendMessage("You'll have to wait for the next fight to begin.");
-  } else if (state.participants.has(player)) {
-    player.sendMessage("You can't leave the pit in the middle of a fight.");
-  } else {
-    player.moveTo(tile(WAITING_DROP));
-  }
+function arenaShut(player) {
+  if (inside(player, WAITING)) player.sendMessage("You'll have to wait for the next fight to begin.");
+  else if (state.participants.has(player)) player.sendMessage("You can't leave the pit in the middle of a fight.");
+  else return false;
   return true;
 }
 
@@ -439,8 +442,7 @@ module.exports = {
     pluginApi.onZoneEnter(ARENA, enterArena);
     pluginApi.onZoneExit(ARENA, leaveArena);
     pluginApi.onZoneExit(TZHAAR, dropChampionSkull);
-    pluginApi.onObjectFirstClick(core.ObjectIdentifiers.HOT_VENT_DOOR_3, cityDoor);
-    pluginApi.onObjectFirstClick(core.ObjectIdentifiers.HOT_VENT_DOOR_2, arenaDoor);
+    pluginApi.onBeforeObjectInteraction(askDoors);
     pluginApi.onPlayerProcess(processPits);
     pluginApi.onPlayerDeath(pitDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInPit);

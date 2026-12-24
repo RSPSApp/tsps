@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Rum Deal",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: Pirate Pete's lifts to and from Braindeath Island follow the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/RumDeal.Quest.js"
-  ]
-}

@@ -8,6 +8,8 @@
 // `nearby` is the agent MCP's read-only world scan: it already knows private areas, boat decks,
 // owner-only NPCs and removed objects, so the helper and the agent see the same scene.
 
+const { cacheWidgets } = require("./CacheWidgets.QuestHelper");
+
 const SCENE_TILES = 104;
 const MAX_WIDGETS = 2000;
 
@@ -19,7 +21,7 @@ const sceneBase = (tile) => ((tile >> 3) - 6) * 8;
  * modal's root (component 0), so a WidgetPresenceRequirement on a text-less interface sees it open:
  * Dwarf Cannon's repair puzzle steps need McannonInterface.ROOT_RECT0 (409:0).
  */
-function widgetTexts(player) {
+function widgetTexts(player, looksOf) {
   const widgets = [];
   const modal = Number(player.getInterfaceId?.());
   const modalRoot = Number.isInteger(modal) && modal > 0 && modal < 0x10000 ? modal << 16 : -1;
@@ -32,6 +34,8 @@ function widgetTexts(player) {
       }
     });
   }
+  const open = player.getPacketSender?.()?.getOpenSubInterfaces?.() ?? [];
+  if (looksOf) widgets.push(...cacheWidgets(open.map((mount) => mount.groupId), widgets, looksOf));
   if (modalRoot >= 0 && !widgets.some((widget) => widget.id === modalRoot)) widgets.push({ id: modalRoot });
   return widgets;
 }
@@ -44,7 +48,7 @@ function instanceTemplateChunks(player, x, y) {
 }
 
 function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
-  const { nearby, items, skills, tick } = deps;
+  const { nearby, items, skills, tick, interfaceLooks } = deps;
   const location = player.getLocation();
   const x = location.getX();
   const y = location.getY();
@@ -97,7 +101,7 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
       y: item.y,
       plane: item.z,
     })),
-    widgets: widgetTexts(player),
+    widgets: widgetTexts(player, interfaceLooks),
     weight: player.getWeightKg?.() ?? 0,
     baseX,
     baseY,

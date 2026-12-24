@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-24, a player who has given Thurgo the pie and comes back with the iron bar has the axe repaired, instead of being asked for another pie. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GiantDwarf.Quest.js",
+    "server/tests/giant-dwarf-thurgo-iron-bar.test.cjs"
+  ]
+}

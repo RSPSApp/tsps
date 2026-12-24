@@ -136,6 +136,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     NpcIdentifiers.ISTORIA, // 11112 (11151 resolves here through varbit 12296)
     NpcIdentifiers.ISTORIA_2, // 11113
   ]);
+  const ISTORIA_MAP_ID = 11151;
   const DUFFY_NPC_IDS = new Set([
     NpcIdentifiers.HISTORIAN_DUFFY, // 8007, the cave spawn
     NpcIdentifiers.HISTORIAN_DUFFY_2, // 8163 (summit 8191 resolves here)
@@ -190,6 +191,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const LIZARD_TILE = { x: 1171, y: 9950, z: 0 };
   const PRISON_LANDING_TILE = { x: 1588, y: 10199, z: 0 };
   const ARCHIVE_LANDING_TILE = { x: 1552, y: 10221, z: 0 };
+  // Beside Archeio, where Istoria sends a player back to (rsprox.com 9405d6837b8244138374f753124a1f84 [4901]).
+  const LIBRARY_LANDING_TILE = { x: 1625, y: 3807, z: 0 };
+  const LEAVE_ARCHIVE_PROMPT = "Leave the Library Historical Archive?"; // Transcript:Istoria; its "Yes please." has no action
 
   // Phileas' lounge: the room the shayzienquest_* furniture stands in (walls at
   // x 1536/1548 and y 3566/3575 in the cache map).
@@ -678,6 +682,18 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     castTeleport(event.player, ARCHIVE_LANDING_TILE);
   }
 
+  /** Istoria's "Teleport" option: the way out of the archive. */
+  function handleIstoriaTeleportOption(event) {
+    castTeleport(event.player, LIBRARY_LANDING_TILE);
+  }
+
+  /** The same way out, asked for in her talk. */
+  function handleLeaveArchiveChoice(event) {
+    if (!ISTORIA_NPC_IDS.has(event.npcId) || event.prompt !== LEAVE_ARCHIVE_PROMPT || event.option !== "Yes please.") return;
+    event.end = true;
+    if (maySetOff(event.player, placeOf(event))) castTeleport(event.player, LIBRARY_LANDING_TILE);
+  }
+
   /** Pagida casts once her last line is continued. */
   function handlePagidaLine(event) {
     const { player, npcId, text } = event;
@@ -842,6 +858,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject);
   api.onNpcClick([ARCHEIO_NPC_ID], 3, handleArcheioTeleportOption);
+  api.onNpcClick([...ISTORIA_NPC_IDS, ISTORIA_MAP_ID], 3, handleIstoriaTeleportOption);
+  api.onCustomEvent("npc-dialogue:choice", handleLeaveArchiveChoice);
   api.onCustomEvent("npc-dialogue:line", handlePagidaLine);
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(PHILEAS_HOUSE_ZONE, lookAroundHouse);

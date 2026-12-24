@@ -107,7 +107,8 @@ Altar](https://oldschool.runescape.wiki/w/Ourania_Altar)).
   (2576, 4848) (rsprox captures 90, 91, 1549, 1757, 1858; `runecrafting-ruins.json` `destination`).
 - An altar's exit portal: the teleport outside its ruins, sound 200 and "You step through the
   portal..." as spam, on the click. The Blood Altar's (loc 43478) leads to (3559, 9780) (rsprox
-  capture 1636).
+  capture 1636). The Wrath Altar's (loc 34759) isn't captured; it leads to (2445, 2823), the walkable
+  tile south of its ruins.
 - Tiaras: the talisman or a tiara used on its altar with both in the inventory makes the tiara,
   with "You bind the power of the talisman into your Tiara." as spam and no animation (rsprox
   capture 1636). XP is the Wiki's (Tiara: 25 for air up to 52.5 for blood and wrath); the one

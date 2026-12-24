@@ -5,6 +5,7 @@
  * notice board and the entrance now belong to the party's mode.
  */
 const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
+const Entering = require("../../combat/EnteringInCombat");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -64,14 +65,27 @@ const BMR_ENCOUNTERS = [
   { room: 2, type: "wave" },
   { room: 2, type: "vasilias" },
 ];
-const BMR_WAVE = [
-  [10804,0,true],[10805,1,true],[10806,2,true],
-  [10781,1,false],[10782,2,false],[10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],
-  [10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],[10781,1,false],[10782,2,false],
-].map(([id,style,big],index) => {
-  const lane=index%3,rank=Math.floor(index/3),base=[[3288,4248],[3295,4253],[3303,4248]][lane];
-  return {id,style,big,tile:[base[0]+rank%3-1,base[1]+Math.floor(rank/3),0]};
-});
+// The quest has nylocas of its own (cache names myq6_theatre_nylocas_*), by style: melee, ranged, magic.
+const BMR_NYLO_SMALL = [15976, 15977, 15978];
+const BMR_NYLO_LARGE = [15979, 15980, 15981];
+// Where they come in (rsprox 4288): ten tiles west and east of the middle and fourteen south of it, never at the
+// player's own north side. A large one coming in from the east stands a tile further west.
+const BMR_LANES = { west: [3285,4248,0], east: [3305,4248,0], south: [3295,4234,0] };
+// The first ones come in five ticks after the room opens (rsprox 4288, ticks 26649 and 26654).
+const BMR_FIRST_ARRIVAL = 5;
+// The two waves as recorded (rsprox 4288, from ticks 26654 and 27007), as [ticks after the first, lane, nylo] with the
+// letters of the chart above. The ones a large nylo splits into are not listed. Only one run is recorded.
+const BMR_WAVES = [
+  [[0,"east","r"],[0,"west","m"],[0,"south","m"],[4,"east","m"],[4,"south","r"],[9,"west","a"],[13,"west","M"],
+    [17,"south","r"],[21,"east","R"],[25,"south","a"],[29,"west","A"],[29,"south","r"],[33,"east","M"]],
+  [[0,"east","r"],[0,"west","a"],[0,"south","m"],[4,"east","M"],[4,"south","r"],[12,"east","a"],[16,"south","m"],
+    [21,"west","R"],[35,"south","a"],[43,"south","m"],[47,"east","A"],[51,"east","r"],[55,"east","M"],[59,"west","r"],
+    [63,"west","m"],[67,"east","a"],[67,"south","R"],[93,"south","r"],[105,"east","A"],[109,"west","m"],[113,"west","a"],
+    [117,"west","M"],[117,"south","R"],[121,"east","A"]],
+].map(wave=>wave.map(([after,lane,spec])=>{
+  const {big,styles:[style]}=readNyloSpec(spec),[x,y,z]=BMR_LANES[lane];
+  return {after,id:(big?BMR_NYLO_LARGE:BMR_NYLO_SMALL)[style],style,big,tile:[big&&lane==="east"?x-1:x,y,z]};
+}));
 function readNyloSpec(spec) {
   const aggressive=spec.endsWith("!"),sequence=spec.replace(/!$/,"").split("/");
   return {aggressive,big:sequence[0]===sequence[0].toUpperCase(),styles:sequence.map(style=>NYLO_STYLE[style.toLowerCase()])};
@@ -185,9 +199,7 @@ function startRoom(raid) {
       raid.nextStyle=raid.tick+10;
     } else {
       raid.wave=1;
-      for(const {id,style,big,tile} of BMR_WAVE) {
-        spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
-      }
+      raid.arrivals=[...BMR_WAVES[raid.bmrIndex===0?0:1]];
     }
   } else if (raid.room === 2) {
     raid.wave = 0;
@@ -376,6 +388,13 @@ function pillarTarget(raid,npc,d) {
   }
   return d.pillarTarget||raid.player;
 }
+/** The quest's wave: the nylocas whose time has come enter by their lane. */
+function sendArrivals(raid) {
+  while(raid.arrivals.length&&raid.tick>=BMR_FIRST_ARRIVAL+raid.arrivals[0].after) {
+    const {id,style,big,tile}=raid.arrivals.shift();
+    spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
+  }
+}
 function nylocas(raid) {
   if(raid.boss) {
     if(raid.tick>=raid.nextStyle) {
@@ -389,6 +408,7 @@ function nylocas(raid) {
     if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;damage(raid.player,protection(raid.player,s)?0:roll(15));}
     return;
   }
+  if(raid.mode==="bmr")sendArrivals(raid);
   for(const npc of [...raid.npcs]) {
     const d=NPC_RAIDS.get(npc);if(!alive(npc)||!d?.nylo)continue;
     if(d.flashing&&raid.tick>=d.flashAt) {
@@ -409,7 +429,7 @@ function nylocas(raid) {
     }
   }
   if(raid.mode==="bmr") {
-    if(activeNylocas(raid)===0)roomComplete(raid);
+    if(!raid.arrivals.length&&activeNylocas(raid)===0)roomComplete(raid);
     return;
   }
   if(!raid.pillars.some(alive)){damage(raid.player,raid.player.getHitpoints());return;}
@@ -613,6 +633,7 @@ function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
   if(player.getAttribute(TREASURE_READY_ATTRIBUTE)){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
+  if(Entering.refused(player))return true;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
   api.emitCustomEvent("league:boss-locked", lock);
@@ -739,9 +760,11 @@ function npcDeath({npc}) {
 }
 function splitNylocas(raid,npc,d) {
   if(!d.big)return;
+  const quest=raid.mode==="bmr";
   for(let i=0;i<2;i++) {
     const style=roll(2),p=npc.getLocation(),pillarTarget=d.pillarTarget;
-    spawn(raid,(pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY(),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
+    // The quest's two stand on the large one's opposite corners (rsprox 4288, tick 26691: 3170,7970 and 3171,7971).
+    spawn(raid,(quest?BMR_NYLO_SMALL:pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY()+(quest?i:0),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
   }
 }
 function drops(event) {if(NPC_RAIDS.has(event.npc))event.handled=true;}
@@ -819,4 +842,4 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
 };
 /** The player has a solo raid here: a completed one restored at login keeps them in its reward room. */
 module.exports.hasRaid=player=>RAIDS.has(player);
-module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,dawnbringerNeverSplashes,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};
+module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVES,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,dawnbringerNeverSplashes,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};

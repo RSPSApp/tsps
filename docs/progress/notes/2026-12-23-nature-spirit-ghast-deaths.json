@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: On the tick a revealed ghast starts to fall: the burst 265, 30 Prayer experience for its owner within 3 tiles (Wiki, Ghast), after the quest too, and during it the count, its line and the stage, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3721, t3757, t3801 and d30354628ae147f1862ab1a8685d2e2a t136, t292, t438. Before, the count came two ticks later and the burst and experience never. Verified by server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/mort-myre-ghasts.test.cjs",
+    "server/tests/qh728-q082.test.cjs"
+  ]
+}

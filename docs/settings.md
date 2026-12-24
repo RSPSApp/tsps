@@ -334,12 +334,12 @@ These rows show, save and resend the player's choice (`data/settings.json`; cach
 | Enable / Disable Wilderness teleport warnings (buttons) | 77 / 76 | sets 60-64 | |
 | Enable / Disable tablet warnings (buttons) | 75 / 74 | sets 67-73 | |
 
-- **Defaults.** Live sends 1 for the four Ancient spells' varbits at login in 3,238 rsprox recordings (and `bounty_teleport_warning` in 2,966), and never changes the tablets' varbits, whose warning shows: both are on by default.
+- **Defaults.** Live sends 1 for the four Ancient spells' varbits at login in 3,238 rsprox recordings (and `bounty_teleport_warning` in 2,966), and never sets the tablets' varbits there, while the tablets do ask: both are on by default. 158 recordings on rsprox.com log in with Ghorrock's tablet at 1, turned off.
 - **One value.** The rows are in `data/settings.json`, so they are saved in `settings:values`. The spellbook's op10 ("Disable warning" / "Enable warning") sets the same row through `settings:set`. The `spell-teleports:wilderness-warnings` attribute that op10 used to save (off by default, and read by nothing) is cleared at login.
 - **Spells** (rsprox 3330, an event world, Annakarl Teleport): "Are you sure you wish to teleport to the Wilderness?", "Yes, teleport me now." / "No, I want to stay here."; Yes casts on that tick. The spell's level, rune and Wilderness checks run before the warning, and again on Yes, when the runes are taken. Ours: the same line for the other spells, Teleport to Target included (it asks after its own Bounty Hunter checks).
 - **Tablets** (rsprox 3931 Annakarl and Ghorrock, 1463 Dareeyak): "Teleport into the DEEP wilderness?" or "Teleport into the wilderness?", "Yes" / "No"; Yes breaks the tablet then, which is used up as it is absorbed. Ours: the deep line for Ice Plateau, Cemetery and Wilderness crabs (past level 30), the other for Carrallanger.
 - **Buttons.** No capture; each sets every row of its group on or off, with no message.
-- **Not done:** the tablets' own Configure option (no capture).
+- **Configure**, on the tablet itself, turns its row off or on (Wiki, Annakarl teleport (tablet): it "can remove and reactivate the warning at will"). Not captured: that it changes at once, and the line that says so, are ours.
 
 ## Confirmations and messages
 

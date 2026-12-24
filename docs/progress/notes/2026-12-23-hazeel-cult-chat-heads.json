@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: every line of the quest that a public recording shows has the chat head live gives it (137 lines, both sides), as seven rsprox.com recordings on normal worlds have it, among them d4cf049a51874054b417a1a712bddfcc (Hazeel's side) and 27244c3571ca431f87a34e7dd54baf61 (the Carnillean side), and rsprox.net 1694 (revision 226, a normal world) for the guard after the quest. Lines no public recording shows keep the default head. Verified by server/tests/hazeel-cult-chat-heads.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/hazeel-cult-chatheads.json",
-    "server/tests/hazeel-cult-chat-heads.test.cjs"
-  ]
-}

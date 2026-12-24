@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: \"Now would be a good time to summon Zaff!\" comes with the player's attack that will leave King Roald on 1 hitpoint, before its hit lands, not when a hit has left him below 5 (rsprox.com 3250b988 tick 17089, 38f9b57f tick 2207, e091c3bf tick 1750, fe9462fb tick 5995, 4a6117eb tick 2290; the hit that left him on 3 in 38f9b57f, tick 2204, had no message). The beacon ring works from that message on, also while the hit is still on its way (71635062 ticks 2247-2248). Once it is operated nothing hits him any more, a summoned Arceuus thrall included (our choice; not recorded). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

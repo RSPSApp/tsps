@@ -176,6 +176,35 @@ test("a capture abandoned before the last line leaves no placement, and talking 
   assert.equal(diaryTasks.filter((task) => task === CAGE_DIARY_TASK).length, 1, "the cage diary task fires once, for the retried capture");
 });
 
+/** Talks to the Minder until his talk ends or `last` is on screen and continued past. */
+async function talkThrough({ p, lines, continueOnce }, npc, last) {
+  lines.length = 0;
+  PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), action: "Talk-to", clickType: 1, handled: false });
+  for (let i = 0; i < 40 && p.getDialogueManager().isActive() && !lines.includes(last); i++) await continueOnce();
+  if (lines.includes(last)) await continueOnce();
+  ticks(12);
+}
+
+test("a player who left the pen without the Minder is caught again, and he lets a human out", async (t) => {
+  const f = minderPlayer();
+  const { p, lines } = f;
+  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  p.setAttribute("quest.monkey_madness_i.monkey-captured", true); // teleported out before
+  const npc = minder(p);
+  t.after(() => npc.setRegistered?.(false));
+  for (const visit of ["after leaving earlier", "after a teleport out of the pen"]) {
+    await talkThrough(f, npc, LAST_LINE);
+    assert.ok(p.getLocation().equals(ZOO_PEN), `caught ${visit}`);
+    p.moveTo(new Location(3222, 3218, 0));
+    p.moveTo(ZOO_OUTSIDE.clone());
+  }
+  await talkThrough(f, npc, LAST_LINE);
+  p.getEquipment().resetItems();
+  await talkThrough(f, npc, "Well, don't worry. We'll have you out of there shortly.");
+  assert.ok(lines.some((line) => line.startsWith("Well, don't worry.")), lines.join(" | "));
+  assert.ok(p.getLocation().equals(ZOO_OUTSIDE), "let out");
+});
+
 test("a stale pending placement after an abandoned capture cannot place the player in a later Minder chat", async (t) => {
   const { p, lines, continueOnce, send } = minderPlayer();
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });

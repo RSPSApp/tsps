@@ -927,6 +927,8 @@ module.exports = function registerARuffSituationQuest(api) {
   }
 
   function inspectRoughBedding(event) {
+    // The placed loc, not its varbit variant: a map laid over Varrock for an event may bring plain beds of its own.
+    if ((event.object?.getId() ?? event.objectId) !== api.core.CacheDefinitions.getLocId("dogq_den_bed_multi")) return false;
     return inspectDenObject(event, BIT_BEDDING);
   }
 

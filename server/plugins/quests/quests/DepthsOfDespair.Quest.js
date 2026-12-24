@@ -63,6 +63,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    PlayerDialogue,
     Skill,
     StatementDialogue,
   } = api.core;
@@ -182,7 +183,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const LIBRARY_CENTER_X = 1633;
   const LIBRARY_CENTER_Y = 3808;
 
-  const CAVE_ENTRY_TILE = { x: 1646, y: 9847 };
+  const CAVE_ENTRY_TILE = { x: 1646, y: 9848 }; // agent transports.json: the tile the sand pile is climbed from
   const CAVE_SURFACE_TILE = { x: 1644, y: 3448 };
   const CAVE_ARTUR_TILE = { x: 1681, y: 9748 };
   const CAVE_SNAKE_TILE = { x: 1694, y: 9750 };
@@ -436,12 +437,12 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   // Book bay
   // ==========================================================================
 
+  /** The bays with a Bookshelf in them: all but the bottom floor's south eastern one, by the cache's map. */
+  const BOOK_BAYS = [0, 1, 2].flatMap((floor) => [[true, true], [true, false], [false, true], [false, false]]
+    .map(([north, east]) => ({ floor, north, east }))).filter(({ floor, north, east }) => floor !== 0 || north || !east);
+
   function randomBookBay() {
-    return {
-      floor: Math.floor(Math.random() * 3),
-      north: Math.random() < 0.5,
-      east: Math.random() < 0.5,
-    };
+    return BOOK_BAYS[Math.floor(Math.random() * BOOK_BAYS.length)];
   }
 
   function storeBookBay(player, bay) {
@@ -451,12 +452,11 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   function loadBookBay(player) {
     const raw = String(player.getAttribute(BOOK_BAY_ATTRIBUTE) ?? "");
     const [floor, northSouth, eastWest] = raw.split("|");
-    if (!/^[0-2]$/.test(floor) || !/^[ns]$/.test(northSouth) || !/^[ew]$/.test(eastWest)) {
-      const bay = randomBookBay();
-      storeBookBay(player, bay);
-      return bay;
-    }
-    return { floor: Number(floor), north: northSouth === "n", east: eastWest === "e" };
+    const stored = BOOK_BAYS.find((bay) => String(bay.floor) === floor && (bay.north ? "n" : "s") === northSouth && (bay.east ? "e" : "w") === eastWest);
+    if (stored) return stored;
+    const bay = randomBookBay();
+    storeBookBay(player, bay);
+    return bay;
   }
 
   function assignBookBay(player) {
@@ -537,6 +537,10 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
   }
 
+  /**
+   * Artur goes home when told to after the chest, or by himself once the player has left the caves with the Accord:
+   * the Lord takes it from a player who never spoke to him again (rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 2391-2544).
+   */
   function sendArturHome(player) {
     quest.setStage(player, STAGE_ARTUR_HOME);
     syncArturVisibility(player);
@@ -666,7 +670,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         return;
       case TUNNEL_ENTRANCE_OBJECT_ID:
         event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-climbing-down-the-tunnel-entrance", LOWER_CHAMBER_TILE);
+        climbDownTunnel(player);
         return;
       case ROPE_OBJECT_ID:
         event.handled = true;
@@ -698,11 +702,22 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function enterCave(player) {
-    if (quest.getStage(player) < STAGE_READ_BOOK || quest.isComplete(player)) {
+    if (quest.getStage(player) < STAGE_READ_BOOK && !quest.isComplete(player)) {
       player.sendMessage("You have no reason to go in there.");
       return;
     }
     startMoveTranscript(player, "the-envoy-to-varlamore-entering-the-cave", CAVE_ENTRY_TILE);
+  }
+
+  /** The caves stay open after the quest, but not the Sand Snake's chamber (Wiki, Crabclaw Caves, revision 15356301). */
+  function climbDownTunnel(player) {
+    if (quest.isComplete(player)) {
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new PlayerDialogue(0, "I don't really want to go down there again.")
+      ));
+      return;
+    }
+    startMoveTranscript(player, "the-envoy-to-varlamore-climbing-down-the-tunnel-entrance", LOWER_CHAMBER_TILE);
   }
 
   function leaveCave(player) {
@@ -834,6 +849,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
 
   function handleZoneExit({ player }) {
     clearCaveNpcs(player);
+    if (quest.getStage(player) === STAGE_ACCORD_LOOTED) sendArturHome(player);
   }
 
   /**
@@ -857,6 +873,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function handleLogin({ player }) {
+    if (quest.getStage(player) === STAGE_ACCORD_LOOTED && !inZone(CAVE_ZONE, player.getLocation())) sendArturHome(player);
     syncArturVisibility(player);
     syncRewardVar(player);
     const pageAdded = Number(player.getAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE)) > 0 ||

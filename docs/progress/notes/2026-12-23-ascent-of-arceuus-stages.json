@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Ascent of Arceuus",
-  "note": "2026-12-23, branch fix/ascent-of-arceuus-rsprox-parity: each talk moves the quest on as live's own line shows, not as the talk opens or its first option is picked, with the start's chat message, stage 7 as Asteros is done (it was the Tasakaal's first line), and the trail's varbits cleared with stage 12: rsprox.com c8df92f4cf4b4463ae64a527ce666da5 ticks 438, 514, 639, 896, 979, 1268 and 1630, and the same lines in ec0ac4a8dcc448f7881f9295ec3c5f49, 58d96786c5ea4535bc5b0f6f51a45e55, f9557f420da644d390b337c3608a4ee9, 3191da8428044e688cba2c652e1a1eee and 521d9861c8cf4d6b88f819b244ae9ee6 (ticks 333, 448, 575, 844, 938, 1207 and 1564; revisions 242 and 243, normal worlds). Ours: Asteros has his whole talk again for a player who left it at stage 6. Not sent: live's recent-quests varps. Verified by server/tests/ascent-of-arceuus-stages.test.cjs and server/tests/qh728-q003.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/tests/ascent-of-arceuus-stages.test.cjs"]
-}

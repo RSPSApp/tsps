@@ -53,6 +53,32 @@ function overlayJournal(widgets,journal){
  for(const widget of journal)if(!seen.has(widget.id))merged.push(widget);
  return merged;
 }
+const MESSAGE_BOX=229,BOX_TEXT=(MESSAGE_BOX<<16)|3,OLD_BOX_TEXT=(MESSAGE_BOX<<16)|1;
+/**
+ * A message box's line, also under the component it had before the box got a frame: some guides still read it there (The Tourist
+ * Trap's distracted captain, Tribal Totem's stairs, Nature Spirit's stones, the Fremennik riddles).
+ */
+function withMessageBox(widgets){
+ if(!Array.isArray(widgets))return widgets;
+ let text='';
+ const look=list=>{for(const widget of list){if(!record(widget))continue;if(widget.id===BOX_TEXT&&typeof widget.text==='string')text||=widget.text;for(const key of WIDGET_CHILD_KEYS)if(Array.isArray(widget[key]))look(widget[key]);}};
+ look(widgets);
+ return text?overlayJournal(widgets,[{id:OLD_BOX_TEXT,text}]):widgets;
+}
+// chat_left, chat_right and objectbox text: what ChatTextLayout lays out.
+const CHAT_TEXT_WIDGETS=new Set([(231<<16)|6,(217<<16)|6,(193<<16)|2]);
+/**
+ * Live sends chatbox text already broken into lines and guides compare it with its "<br>"s (Giant Dwarf's Librarian: "on the top
+ * shelf of one of<br>the bookcases"); ours leaves the breaking to the client. Give the guide the lines the player sees.
+ */
+function breakChatLines(widgets,wrap){
+ return Array.isArray(widgets)?widgets.map(widget=>{
+  if(!widget||typeof widget!=='object')return widget;
+  let next=CHAT_TEXT_WIDGETS.has(widget.id)&&typeof widget.text==='string'?{...widget,text:wrap(widget.text).join('<br>')}:widget;
+  for(const key of WIDGET_CHILD_KEYS)if(Array.isArray(next[key]))next={...next,[key]:breakChatLines(next[key],wrap)};
+  return next;
+ }):widgets;
+}
 // One round per value the helper discovers, because SnapshotClient.varbit() throws on the first
 // missing id: Ernest's six-lever condition tree needs six rounds in a single call. The bound is
 // above the largest number of distinct varbits any single helper file reads (55, Mourning's End
@@ -88,7 +114,7 @@ const cachedDigests=state=>Object.fromEntries([...(state.cache??new Map())].map(
 const validEvents=events=>Array.isArray(events)&&events.length<=MAX_EVENTS&&events.every(event=>record(event)&&typeof event.type==='string'&&event.type.length<=128);
 
 class QuestHelperRuntime {
- constructor({getQuests,bridge,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests}){this.getQuests=getQuests;this.bridge=bridge;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
+ constructor({getQuests,bridge,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests,wrapChat,worldTile}){this.wrapChat=wrapChat;this.worldTile=worldTile;this.getQuests=getQuests;this.bridge=bridge;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
  progress(player){const eligibility=this.eligibility?.(player);return this.getQuests().map(q=>({questKey:q.key,status:status(q,player),stage:q.getStage(player),...(eligibility?{eligibility:eligibility.get(q.key)}:{})}));}
  quests(){return this.getQuests().map(q=>({key:q.key,name:q.name}));}
  describe(player,questKey){const quest=this.getQuests().find(q=>q.key===questKey);if(!quest)return null;const wire=this.wire(player,quest),complete=quest.isComplete(player);return {questKey:quest.key,name:quest.name,status:status(quest,player),stage:quest.getStage(player),complete,wire,contract:this.contract?.(quest.name,wire,complete)??null};}
@@ -245,7 +271,9 @@ class QuestHelperRuntime {
    snapshot.varbitDefinitions[id]={varp:baseVar,lsb:startBit,msb:endBit};
   }
   snapshot.inventory=items(player.getInventory());snapshot.equipment=items(player.getEquipment());
-  const location=player.getLocation();snapshot.localPlayer={...raw.localPlayer,name:player.getUsername(),x:location.getX(),y:location.getY(),plane:location.getZ()};snapshot.plane=location.getZ();
+  // Aboard a boat, where that boat is: a guide's places are the main world's, as RuneLite's Quest Helper turns a deck's tile into.
+  const location=player.getLocation(),shown=this.worldTile?.(player)??location;
+  snapshot.localPlayer={...raw.localPlayer,name:player.getUsername(),x:shown.getX(),y:shown.getY(),plane:shown.getZ()};snapshot.plane=location.getZ();
   const delivered=Number(player.getAttribute('cooks-assistant:delivered-ingredients'))||0;
   snapshot.dialogueHistory=questKey==='cooks_assistant'?["Here's a bucket of milk.","Here's a fresh egg.","Here's a pot of flour."].filter((_,bit)=>(delivered&(1<<bit))!==0):[];
   // The quest journal is built client-side, so a headless snapshot has none of its text. Guides
@@ -254,7 +282,9 @@ class QuestHelperRuntime {
   const journalQuest=this.getQuests().find(q=>q.key===questKey);
   const journal=journalQuest?journalWidgets(journalQuest,player):[];
   if(journal.length)snapshot.widgets=overlayJournal(snapshot.widgets,journal);
+  snapshot.widgets=withMessageBox(snapshot.widgets);
+  if(this.wrapChat)snapshot.widgets=breakChatLines(snapshot.widgets,this.wrapChat);
   return snapshot;
  }
 }
-module.exports={QuestHelperRuntime,helperConfig,lockSection,MAX_REQUEST_ROUNDS};
+module.exports={QuestHelperRuntime,withMessageBox,helperConfig,lockSection,MAX_REQUEST_ROUNDS};

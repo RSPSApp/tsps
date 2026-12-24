@@ -16,6 +16,7 @@
 | `Limestone.Crafting.js` | A chisel on limestone carves a limestone brick |
 | `WallOfFlame.Crafting.js` | Cut onyx and zenyte shards fused at the wall of flame (Temple of Marimbo) into uncut zenyte |
 | `Assembly.Crafting.js` | One item used with a tool or another item: crab armour (which can fail), the serpentine helm, the narwhal horn knife, sinew, Broodoo shields, the camphor crate, Bryophyta's staff, the accursed sceptre, oil lanterns, the strung rabbit foot, and blue dye on a black robe or wizard hat |
+| `ConflictionGauntlets.Crafting.js` | Mokhaiotl cloth, a tormented bracelet and 10,000 demon tears, in a bank: [Confliction gauntlets](confliction-gauntlets.md#making-them) |
 
 The recipes are in `server/plugins/skills/data/crafting.json`, items by their generated
 `ItemIdentifiers` names (an unknown name throws at load).
@@ -201,7 +202,7 @@ Recording ids refer to the capture database at https://rsprox.net/database.
 - `tests/crafting-assembly.test.cjs` loads every plugin and uses each pair of items of every Wiki Crafting recipe
   made from carried items alone (`tests/fixtures/crafting-item-on-item-wiki.json`, from the Wiki's Bucket API) on
   each other. It lists the ones nothing answers, with the reason: quest steps answered only at their stage, Lunar
-  spells, the fishing crane object, and the two below. Its player has no quest progress, so the quest-gated
+  spells, the fishing crane object, and the one below. Its player has no quest progress, so the quest-gated
   recipes on that list, crab armour among them, also check that their gates hold.
 
 ## Other plugins touched
@@ -220,13 +221,11 @@ Recording ids refer to the capture database at https://rsprox.net/database.
 
 - Gem sickles: the Wiki's Crafting levels (48/56/64) are marked unverified, so none is checked;
   the refusal without a chisel is ours (no capture).
-- Golem crafting (Wyrmscraig) and fixing the Dorgesh-Kaan lamps: separate follow-ups.
 - Limestone bricks never fail: the Wiki says a heavy-handed carve below level 40 makes a rock
   (1.5 XP), but nothing gives the rate or the line. The level-12 refusal line is ours.
 - Limestone bricks: two uses sent in one tick both carve on that tick. Recording 690 tick 302 answered
   the second one tick later; one capture, cause unknown.
-- Confliction gauntlets: they must be made in a bank (recording 3342 shows the prompt and lines), and nothing
-  checks for a bank yet. The Medallion of the Deep needs Sailing's waterlogged journal.
+- The Medallion of the Deep needs Sailing's waterlogged journal.
 - Broodoo shields are made with their 10 charges, but the shields' effect in combat is not done.
 - Recipes made by using an item on an object (a facility) are not in the coverage test.
 - Pottery: the cup crack rate, exact crack messages, messages for other pottery types and
@@ -260,6 +259,9 @@ Evidence checked for this interaction:
   Choosing pottery the player doesn't carry answers with a message box, "You don't have any
   bowls which need firing." (recordings 1757, 1098; pots in 1098). In recording 1098 neither the
   wheel nor the oven offers a pot lid before One Small Favour teaches it.
+- **rsprox.com** `3fb34705c86849ce9aa3354f17c92055` t2675-t2778 (pie dishes) and
+  `7f3bb30ef5774ffe830869429df59511` t5343-t5361 (pot lids): their own shaping, put and remove lines,
+  on the spam channel. No recording shows a pot's or a plant pot's, so those two stay silent.
 - **Soft clay** (recordings 1692, 73, 86, 1098): water on clay sends "You mix the clay and
   water.<br>You now have some soft workable clay." on the spam channel.
 - The [unfired bowl creation table](https://oldschool.runescape.wiki/w/Unfired_bowl) gives

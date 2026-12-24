@@ -205,6 +205,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_HEAD_CHOICE = "quest.enakhras_lament.head-choice";
   const ATTR_HEAD_MADE = "quest.enakhras_lament.head-made";
   const ATTR_WALL_TAKEN = "quest.enakhras_lament.wall-taken";
+  const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
   const ATTR_ENTRANCES = "quest.enakhras_lament.entrances";
@@ -533,6 +534,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     },
   ];
   const ENTRANCE_BITS = { n: 1, e: 2, s: 4, w: 8 };
+  const east = SECRET_ENTRANCES.find((entry) => entry.key === "e").surface;
+  const eastApproach = new api.core.Boundary(east.x - 16, east.x + 16, east.y - 16, east.y + 16, east.z);
   const SAND_PILE_EXITS = new Map(SECRET_ENTRANCES.map((entrance) => [entrance.pile, entrance]));
 
   let quest;
@@ -622,7 +625,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // fallen statue's fixed top bits (3) turn 0/1/2/3 into 24-27, which has no
     // transform and makes the flat ground/statue vanish into the black 2x2 pit.
     const values = [
-      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK ? 1 : 0],
+      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK || attrNumber(player, ATTR_BODY_TOLD) > 0 ? 1 : 0],
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
       [VARBIT_BLOOD_ROOM, hasBit(player, BIT_BLOOD) ? 1 : 0],
@@ -654,15 +657,37 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     for (const [id, value] of values) sender.sendVarbit(id, value | 0);
   }
 
-  /** The secret entrances this player has unlocked (one bit per compass). */
+  /**
+   * The east boulder opens with the first limb lock, whether right arm (rsprox
+   * 243/923317 tick 1792, 970588 tick 3625) or right leg (971060 tick 4493).
+   * Early teleport recovery is inferred: only east leads back to the starting
+   * room before those doors open. Offer it on approach without saving an unlock.
+   */
   function entrances(player) {
-    return attrNumber(player, ATTR_ENTRANCES);
+    const unlocked = attrNumber(player, ATTR_ENTRANCES);
+    if (quest.getStage(player) < STAGE_IN_TEMPLE) return unlocked;
+    if (hasBit(player, BIT_LIMB_DOOR_BITS) || (!unlocked && eastApproach.inside(player.getLocation()))) {
+      return unlocked | ENTRANCE_BITS.e;
+    }
+    return unlocked;
+  }
+
+  function refreshEastEntrance(character) {
+    if (character.isPlayer() && quest.getStage(character) >= STAGE_IN_TEMPLE) {
+      character.getPacketSender().sendVarbit(VARBIT_BOULDER_IDS.e, entrances(character) & ENTRANCE_BITS.e ? 1 : 0);
+    }
+  }
+
+  class EastEntranceArea extends api.core.Area {
+    postEnter(character) { refreshEastEntrance(character); }
+    postLeave(character, logout) { if (!logout) refreshEastEntrance(character); }
   }
 
   function unlockEntrance(player, entrance) {
     const bit = ENTRANCE_BITS[entrance.key];
-    if (!bit || (entrances(player) & bit) !== 0) return;
-    player.setAttribute(ATTR_ENTRANCES, entrances(player) | bit);
+    const unlocked = attrNumber(player, ATTR_ENTRANCES);
+    if (!bit || (unlocked & bit) !== 0) return;
+    player.setAttribute(ATTR_ENTRANCES, unlocked | bit);
     sendAuxVarbits(player);
   }
 
@@ -1176,6 +1201,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         }
       };
     }
+    // Quest Helper sends the player for the 20 kg once enakh_lazim_statue_body_blurb says Lazim has asked for it.
+    if (quest.getStage(request.player) === STAGE_BASE_PLACED && request.text.includes("Twenty kilograms should be enough")) {
+      request.after = () => {
+        setAttrNumber(request.player, ATTR_BODY_TOLD, 1);
+        sendAuxVarbits(request.player);
+      };
+    }
     if (quest.getStage(request.player) >= STAGE_COMPLETE && attrNumber(request.player, ATTR_POST_QUEST) === 0 &&
         [
           "What did you expect from a Zamorakian mage?",
@@ -1394,9 +1426,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (stepId === "ARRUvf") {
       event.handled = true;
       setBit(player, BIT_HEAD_PLACED);
+      player.moveTo(new Location(TEMPLE_ARRIVAL_TILE.x, TEMPLE_ARRIVAL_TILE.y, TEMPLE_ARRIVAL_TILE.z));
       advanceTo(player, STAGE_IN_TEMPLE);
       ensureTempleNpcs(player);
-      player.moveTo(new Location(TEMPLE_ARRIVAL_TILE.x, TEMPLE_ARRIVAL_TILE.y, TEMPLE_ARRIVAL_TILE.z));
       return;
     }
     if (stepId === "HPMCYO") {
@@ -2197,9 +2229,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_CHOICE);
   api.persistAttribute(ATTR_HEAD_MADE);
   api.persistAttribute(ATTR_WALL_TAKEN);
+  api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
   api.persistAttribute(ATTR_ENTRANCES, 0);
+  api.registerArea(new EastEntranceArea([eastApproach]));
 
   api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);

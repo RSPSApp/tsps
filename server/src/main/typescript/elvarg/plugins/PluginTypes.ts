@@ -1125,10 +1125,17 @@ export interface PluginCombatDamageProvider {
 export interface PluginBonusEvent {
   player: any;
   bonuses: number[];
+  /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
+  target: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
+  /**
+   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
+   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   */
+  differsAgainst?(player: any, target: any): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1500,7 +1507,8 @@ export interface PluginApi {
   ): void;
   /**
    * Replace a region with in-memory map data (decoded terrain and loc files), reload its
-   * clipping and stream it to connected players. Returns false when it was refused.
+   * clipping and stream it to connected players (an official client can't load it and gets its
+   * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
   /**

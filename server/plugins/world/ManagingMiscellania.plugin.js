@@ -14,6 +14,7 @@ const Interface = require("./managingmiscellania/Interface.ManagingMiscellania")
 const Ghrim = require("./managingmiscellania/Ghrim.ManagingMiscellania");
 const Approval = require("./managingmiscellania/Approval.ManagingMiscellania");
 const CheckApproval = require("./managingmiscellania/CheckApproval.ManagingMiscellania");
+const Patches = require("./managingmiscellania/Patches.ManagingMiscellania");
 const Session = require("./managingmiscellania/Session.ManagingMiscellania");
 
 module.exports = {
@@ -25,6 +26,7 @@ module.exports = {
     Ghrim(api);
     Approval(api);
     CheckApproval(api);
+    Patches(api);
     Session(api);
   },
   /** For server/tests/managing-miscellania.test.cjs. */
@@ -34,6 +36,7 @@ module.exports = {
     Ghrim: Ghrim._test,
     Approval: Approval._test,
     CheckApproval: CheckApproval._test,
+    Patches: Patches._test,
     Session: Session._test,
   },
 };

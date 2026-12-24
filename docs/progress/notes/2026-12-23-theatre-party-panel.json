@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-23, branch fix/tob-party-panel: the client's instance check (script 1935) is true in the Theatre, so the raid's party panel and boss health bar are no longer hidden. Verified by client/tests/theatre-raid-panel.test.ts; not seen in a client. Task statuses unchanged.",
-  "implementedIn": [
-    "client/tests/theatre-raid-panel.test.ts"
-  ]
-}

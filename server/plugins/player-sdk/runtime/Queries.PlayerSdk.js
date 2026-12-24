@@ -250,12 +250,24 @@ let shopNamesByKeeper = null;
 let dropList = null;
 // The wiki's monster facts (monsters-complete.json, osrsreboxed-db), the few a player reads before going near one; read once.
 let monsterList = null;
+// The dump's elemental_weakness_type (0: none).
+const ELEMENTS = [null, "air", "water", "earth", "fire"];
 function monsterCatalogue() {
   if (!monsterList) {
     const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
     monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
       id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
-      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true, size: m.size ?? null,
+      hitpoints: m.hitpoints ?? null, attackTypes: Object.freeze([...(m.attack_type ?? [])]),
+      levels: Object.freeze({ attack: m.attack_level ?? null, strength: m.strength_level ?? null, defence: m.defence_level ?? null, magic: m.magic_level ?? null, ranged: m.ranged_level ?? null }),
+      bonuses: Object.freeze({
+        attack: m.attack_bonus ?? 0, strength: m.strength_bonus ?? 0, magic: m.attack_magic ?? 0, magicDamage: m.magic_bonus ?? 0, ranged: m.attack_ranged ?? 0, rangedStrength: m.ranged_bonus ?? 0,
+        defence: Object.freeze({
+          stab: m.defence_stab ?? 0, slash: m.defence_slash ?? 0, crush: m.defence_crush ?? 0, magic: m.defence_magic ?? 0,
+          light: m.defence_ranged_light ?? 0, standard: m.defence_ranged_standard ?? 0, heavy: m.defence_ranged_heavy ?? 0,
+        }),
+      }),
+      elementalWeakness: ELEMENTS[m.elemental_weakness_type] ? Object.freeze({ element: ELEMENTS[m.elemental_weakness_type], percent: m.elemental_weakness_percent ?? 0 }) : null,
     }));
   }
   return monsterList;
@@ -288,14 +300,18 @@ function dropCatalogue() {
           if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]), tertiary);
           continue;
         }
-        if (entry.item_id == null) continue;
-        const p = own == null ? null : chance * own, was = into.get(entry.item_id);
-        // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
-        // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
-        const isTertiary = (was ? was.tertiary === true : true) && tertiary;
-        const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
-        const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
-        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+        const p = own == null ? null : chance * own;
+        // `bonus_drops` are the items that come with the row's own (a platebody with the platelegs), so at its chance.
+        for (const item of [entry, ...(entry.bonus_drops ?? [])]) {
+          if (item.item_id == null) continue;
+          const was = into.get(item.item_id);
+          // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
+          // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
+          const isTertiary = (was ? was.tertiary === true : true) && tertiary;
+          const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
+          const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
+          into.set(item.item_id, { id: item.item_id, name: item.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+        }
       }
       return into;
     };
@@ -306,6 +322,7 @@ function dropCatalogue() {
         const table = new Map();
         itemsOf(dump.tables?.[key]?.entries, 1, table, new Set());
         itemsOf(dump.tables?.[key]?.tertiary, 1, table, new Set(), true);
+        for (const group of dump.tables?.[key]?.tertiary_groups ?? []) itemsOf(group.entries, 1, table, new Set(), true);
         return [...table.values()];
       }));
       if (items.length) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items });

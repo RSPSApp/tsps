@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: Talking to Hudon from the bank by Almera's house, before meeting him, says he can't hear over the waterfall, as the Wiki's Transcript:Hudon has it. It said \"I can't reach that!\". No public recording has it. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

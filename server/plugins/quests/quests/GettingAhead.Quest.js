@@ -1159,8 +1159,10 @@ module.exports = function registerGettingAheadQuest(api) {
     actions.set(player, token);
     player.getDialogueManager().reset();
     player.getMovementQueue().reset().setBlockMovement(true);
-    // The box shows while the screen fades, without its "Click here to continue" until the morning.
-    StatementDialogue.send(player, NIGHT_TEXT, false);
+    // The box shows while the screen fades, without its "Click here to continue" until the morning. It is a talk
+    // of its own: the pour's talk ends on this tick, and closes a box that no talk holds.
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ActionDialogue(0, { execute: () => StatementDialogue.send(player, NIGHT_TEXT, false) }, true)));
     fade(player, true);
     later(token, 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
     later(token, 2, () => {

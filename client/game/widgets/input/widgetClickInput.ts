@@ -22,7 +22,7 @@ import { isCombatSkillWidgetAction } from "../widgetActionPayload";
 import { isChatMessageAreaWidget, isChatboxClickThroughActive } from "../interaction/chatboxClickThrough";
 
 /** Whether a widget offers a menu op of its own: an op with text, shown by its flags or onOp. */
-function offersMenuOp(w: any, getWidgetFlags: (w: any) => number, getWidgetOpMask: (w: any) => number): boolean {
+export function offersMenuOp(w: any, getWidgetFlags: (w: any) => number, getWidgetOpMask: (w: any) => number): boolean {
     if (!Array.isArray(w?.actions)) return false;
     const flags = getWidgetFlags(w) | 0;
     const opMask = getWidgetOpMask(w) | 0;
@@ -31,6 +31,42 @@ function offersMenuOp(w: any, getWidgetFlags: (w: any) => number, getWidgetOpMas
         (action: any, index: number) =>
             !!sanitizeText(action) && shouldShowMenuOption(flags, index, hasOnOpHandler, opMask),
     );
+}
+
+/** Runs the onClick script, if it has one, of a widget under the press. */
+function runPressScript(deps: WidgetInputControllerDeps, widgetInteraction: WidgetInteractionController, w: any): void {
+    if (!w.eventHandlers?.onClick && !w.onClick) return;
+    // Where the press was: input.leftClickX/Y read -1 once a widget has taken it.
+    const { dragClickX, dragClickY } = widgetInteraction;
+    const pressCtx: Partial<ScriptEvent> = {
+        mouseX: ((dragClickX - (w._absX ?? w.x ?? 0)) / (w._absScaleX ?? 1)) | 0,
+        mouseY: ((dragClickY - (w._absY ?? w.y ?? 0)) / (w._absScaleY ?? 1)) | 0,
+        opIndex: 1,
+    };
+    if (w.eventHandlers?.onClick) deps.getCs2Vm().invokeEventHandler(w, "onClick", pressCtx);
+    else deps.executeScriptListener(w, w.onClick, pressCtx);
+}
+
+/**
+ * A press on a handle that a script made draggable also reaches the widgets under it, bottom first, as in
+ * OSRS: an All Settings slider's track (134) lays out the area its handle is dragged in, 0x0 until then,
+ * from its onClick.
+ */
+function pressBeneathHandle(
+    deps: WidgetInputControllerDeps,
+    widgetManager: WidgetManager,
+    widgetInteraction: WidgetInteractionController,
+    beneath: any[],
+): void {
+    const area = widgetInteraction.clickedWidgetParent;
+    const from = { x: area?.x ?? 0, y: area?.y ?? 0 };
+    for (const w of beneath) runPressScript(deps, widgetInteraction, w);
+    if (area?._absX === undefined || area._absY === undefined) return;
+    // The drag can start before the interface is drawn again, so the area's place on the canvas follows now.
+    widgetManager.ensureLayout(area);
+    const [scaleX, scaleY] = widgetInteraction.getUiRenderScale();
+    area._absX += Math.round((area.x - from.x) * scaleX);
+    area._absY += Math.round((area.y - from.y) * scaleY);
 }
 
 export function processWidgetClickInput(
@@ -206,15 +242,7 @@ export function processWidgetClickInput(
                     offersMenuOp(below, getWidgetFlags, getWidgetOpMask) ||
                     widgetInteraction.isWidgetDraggable(below);
                 if (clickOnly && clickHits.slice(0, i).some(pressReachesBeneath)) {
-                    const scaleX = w._absScaleX ?? 1;
-                    const scaleY = w._absScaleY ?? 1;
-                    const pressCtx: Partial<ScriptEvent> = {
-                        mouseX: ((input.leftClickX - (w._absX ?? w.x ?? 0)) / scaleX) | 0,
-                        mouseY: ((input.leftClickY - (w._absY ?? w.y ?? 0)) / scaleY) | 0,
-                        opIndex: 1,
-                    };
-                    if (w.eventHandlers?.onClick) deps.getCs2Vm().invokeEventHandler(w, "onClick", pressCtx);
-                    else deps.executeScriptListener(w, w.onClick, pressCtx);
+                    runPressScript(deps, widgetInteraction, w);
                     widgetInteraction.pressedWidget = w;
                     widgetManager?.invalidateAll?.();
                     continue;
@@ -222,17 +250,7 @@ export function processWidgetClickInput(
                 // With an item or spell selected, a component that is not its target runs none of
                 // its ops: OSRS still fires its press script, and the click only ends the selection.
                 if (hasHandlers && isSelectionActive() && !getSelectionTargetEntries(w)) {
-                    if (w.eventHandlers?.onClick || w.onClick) {
-                        const scaleX = w._absScaleX ?? 1;
-                        const scaleY = w._absScaleY ?? 1;
-                        const pressCtx: Partial<ScriptEvent> = {
-                            mouseX: ((input.leftClickX - (w._absX ?? w.x ?? 0)) / scaleX) | 0,
-                            mouseY: ((input.leftClickY - (w._absY ?? w.y ?? 0)) / scaleY) | 0,
-                            opIndex: 1,
-                        };
-                        if (w.eventHandlers?.onClick) deps.getCs2Vm().invokeEventHandler(w, "onClick", pressCtx);
-                        else deps.executeScriptListener(w, w.onClick, pressCtx);
-                    }
+                    runPressScript(deps, widgetInteraction, w);
                     deps.getSpellSelection().clearSelectedSpell();
                     ClientState.clearItemSelection();
                     input.clickMode3 = ClickMode.NONE;
@@ -406,6 +424,7 @@ export function processWidgetClickInput(
                     if (widgetInteraction.isWidgetDraggable(w)) {
                         // Don't fire onClick yet - wait for mouseup to see if it's a drag
                         // The onClick will be fired in the release handler if no drag occurred
+                        if (w.isDraggable) pressBeneathHandle(deps, widgetManager, widgetInteraction, clickHits.slice(0, i));
                         break;
                     }
 

@@ -1419,6 +1419,9 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   class BethelArea extends api.core.Area {
+    /** Bethel waits, and sweeps every nineteenth tick. */
+    runsEveryTurnForBots() { return true; }
+
     /** Her greeting opens as the player reaches the top of the lighthouse (tick 1374). */
     postEnter(mobile) {
       if (!mobile.isPlayer?.() || !quest || quest.getStage(mobile) !== STAGE_PIRATES_DEAD) return;

@@ -1,0 +1,22 @@
+{
+  "item": "Minigames/Tears of Guthix",
+  "note": "2026-12-24, branch fix/tears-of-guthix-bot-turns: a bot standing still with no player near keeps a player's time in the Tears of Guthix cave and in 14 other areas that count on their own turns (dark caves, the Bounty Hunter lobby, the Castle Wars respawn rooms, Mastering Mixology, the Rogues' Den and others). Verified by server/tests/bots-keep-area-clocks.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/bountyhunter/Area.BountyHunter.js",
+    "server/plugins/minigames/castlewars/Areas.CastleWars.js",
+    "server/plugins/minigames/gnomeball/Pitch.GnomeBall.js",
+    "server/plugins/minigames/golemcrafting/Activity.GolemCrafting.js",
+    "server/plugins/minigames/mixology/Area.Mixology.js",
+    "server/plugins/minigames/roguesden/Area.RoguesDen.js",
+    "server/plugins/minigames/tearsofguthix/Cave.TearsOfGuthix.js",
+    "server/plugins/npcs/CamdozaalGolems.plugin.js",
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js",
+    "server/plugins/quests/lairoftarnrazorlor/Ruins.LairOfTarnRazorlor.js",
+    "server/plugins/quests/quests/BetweenARock.Quest.js",
+    "server/plugins/quests/quests/RedReef.Quest.js",
+    "server/plugins/quests/undergroundpass/Common.UndergroundPass.js",
+    "server/plugins/world/Darkness.plugin.js",
+    "server/tests/bots-keep-area-clocks.test.cjs"
+  ]
+}

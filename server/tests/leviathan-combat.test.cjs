@@ -259,7 +259,7 @@ test('shadow stuns are spell-ID based, front cap and ranged rear punishment lead
   h.step(); assert.equal(h.fight.stuns, 0);
   h.step();
   assert.equal(h.fight.stuns, 1);
-  assert.deepEqual(h.messages.filter(m => m.includes('stuns the Leviathan')), ['<col=229628>Your spell stuns the Leviathan!</col>']);
+  assert.deepEqual(h.messages.filter(m => m.includes('stuns the Leviathan')), ['<col=06600c>Your spell stuns the Leviathan!</col>'], 'on an opaque chatbox');
   assert.equal(h.fight.stunnedUntil - h.fight.tick, 16, 'fifteen ticks from the animation reset a tick later');
   const front = h.hit(40);
   h.dispatch('onNpcHitModify', { npc: h.fight.boss, hit: front });
@@ -336,7 +336,7 @@ test('enrage has a moving 5x5 aura, impact prayer piercing outside and no shadow
   h.step(4);
   h.fight.nextAttack = Infinity;
   assert.equal(h.fight.enraged, true);
-  assert.ok(h.messages.includes("<col=ff289d>The Leviathan focuses on you intensely...</col>"), 'rsprox 227/00100.txt:77699');
+  assert.ok(h.messages.includes("<col=ef0083>The Leviathan focuses on you intensely...</col>"), 'on an opaque chatbox: rsprox 1703, 8572 (ff289d on a transparent one: 227/00100.txt:77699)');
   assert.ok(h.fight.hazards.pathfinder);
   h.api.emitCustomEvent('magic:hit-effects', { attacker: h.p, target: h.fight.boss, spell: h.core.CombatSpells.SHADOW_BARRAGE.getSpell() });
   assert.equal(h.fight.stuns, 0);

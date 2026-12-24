@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Mountain Daughter",
+  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: the Ancient Rock is swung at for six ticks with its recorded animation and sound, stands split for nine ticks for everyone near, and the half comes in an item box; a second swing meanwhile is told someone had the same idea. A teleport, death or logout ends it with no half. The White Pearl comes with its item box and is eaten with its animation, sound, two hitpoints and the seed in its slot; the bush and the ground refuse a second one as the Wiki says. Verified by server/tests/mountain-daughter-rock-and-pearl.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/mountaindaughter/Scenes.MountainDaughter.js",
+    "server/plugins/quests/quests/MountainDaughter.Quest.js"
+  ]
+}

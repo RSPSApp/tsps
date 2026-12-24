@@ -861,6 +861,9 @@ module.exports = function attachHassle(context) {
   const MINE_BOUNDS = [new Boundary(2368, 2407, 4600, 4655, 2)];
 
   class MeiyerditchHassleArea extends core.Area {
+    /** The vyrewatch leave a player alone for a number of ticks. */
+    runsEveryTurnForBots() { return true; }
+
     getName() { return "Darkness of Hallowvale: Meiyerditch"; }
     process(mobile) {
       if (mobile?.isPlayer?.()) meiyerditchTick(mobile.getAsPlayer?.() ?? mobile);

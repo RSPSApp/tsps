@@ -163,7 +163,7 @@
       }
     }
   },
-  "_messages": "Recorded: locked and leave (local 1003264 t1417, t1407), logsOn, remainsOn, lighting, keyUnlock, needKey, tombDoor, tombDoorBack, wrongKey, treasure, swampPaste. Mine: noTreasureCoins (the recording always had coins), noRoom, noTinderbox, firemaking, weakLogs, pyreBusy. The quest's: needQuest.",
+  "_messages": "Recorded: locked and leave (local 1003264 t1417, t1407), logsOn, remainsOn, lighting, keyUnlock, needKey, tombDoor, tombDoorBack, wrongKey, treasure, swampPaste, noPyreLogs (rsprox.com b5bbd1948aff454991da6dec76adf5d9 t18867). Mine: noTreasureCoins (the recording always had coins), noRoom, noTinderbox, firemaking, weakLogs, pyreBusy. The quest's: needQuest.",
   "messages": {
     "keyUnlock": "You use your Shade key to unlock the door.",
     "needKey": "You need a key to open this door.",
@@ -176,6 +176,7 @@
     "noTreasureCoins": "You find some treasure. The key strangely dissolves into the chest lock.",
     "swampPaste": "You find {paste} doses of swamp paste at the bottom of the chest.",
     "noRoom": "You don't have enough inventory space to take the treasure.",
+    "noPyreLogs": "You do not have any suitable pyre logs for building a funeral pyre here.",
     "logsOn": "You put some logs on the pyre.",
     "remainsOn": "You place the shade's remains on the logs.",
     "lighting": "You attempt to light the funeral pyre.",

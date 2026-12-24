@@ -150,6 +150,9 @@ test("the heads stay on her page: the same words elsewhere are untouched", (t) =
     h.PM.emitCustomEvent("npc-dialogue:line", line);
     return line.expression;
   };
-  assert.deepEqual([head("Gertrude", "Thanks."), head("Bob", "Thanks."), head("Gertrude", "Yes please."), head("Bob", "Yes please.")], [567, undefined, 567, undefined]);
+  // Elsewhere these words have whatever head the shared table of recorded lines gives them, or none.
+  const shared = require("../plugins/quests/data/chathead-animations.json").player;
+  assert.deepEqual([head("Gertrude", "Thanks."), head("Bob", "Thanks."), head("Gertrude", "Yes please."), head("Bob", "Yes please.")], [567, shared["Thanks."], 567, shared["Yes please."]]);
+  assert.notEqual(shared["Thanks."], 567, "her own head differs from the shared one, so this tells them apart");
   assert.equal(head("Gertrude's Cat", "Hello again."), 588, "the quest's own page keeps the head it had: not recorded");
 });

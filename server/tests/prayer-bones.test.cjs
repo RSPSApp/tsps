@@ -135,12 +135,12 @@ const bury = (who, itemId, extra = {}) => {
   return request.handled;
 };
 
-test("every bone and bonemeal in the data is a real obj, and each inventory bone has a worship row", () => {
+test("every bone and bonemeal in the data is a real obj, and each inventory bone but the pasty and marinated jogre ones has a worship row", () => {
   const bonemeal = new Set(DATA.bonemeal.map((row) => row.obj));
   for (const row of [...DATA.bones, ...DATA.bonemeal]) {
     assert.ok(Number.isInteger(CacheDefinitions.getObjId(row.obj)), row.obj);
   }
-  for (const row of DATA.bones.filter((bone) => !bone.groundOnly)) assert.ok(bonemeal.has(row.bonemeal), `${row.obj} -> ${row.bonemeal}`);
+  for (const row of DATA.bones.filter((bone) => !bone.groundOnly && !/karambwanji/.test(bone.obj))) assert.ok(bonemeal.has(row.bonemeal), `${row.obj} -> ${row.bonemeal}`);
 });
 
 test("the shared ground-bury preference keeps its saved key and false default", () => {
@@ -789,7 +789,7 @@ test("a refused inventory wield interrupts an altar offering and the player can 
   const oldWeapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId();
   await wield(runeSword);
   turn();
-  assert.ok(messages.includes("You need an Attack level of at least 40 to wear this."), "real requirement refusal is sent");
+  assert.ok(messages.includes("You are not a high enough level to use this item.<br>You need to have an Attack level of 40."), "real requirement refusal is sent");
   assert.equal(player.getInventory().getAmount(runeSword), 1, "refused sword remains carried");
   assert.equal(player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), oldWeapon, "equipment is unchanged");
   assert.equal(player.getInventory().getAmount(bones), before, "refusal does not consume a bone");

@@ -23,6 +23,7 @@ const cleanups = [];
 const OLDAK = 11384;
 const ZANIK = 11260;
 const GRUBFOOT = 11255;
+const GRUBFOOT_FOLLOWER = 11259; // lotg_grubfoot_follower, while he follows and in the lab
 const LAB = [2704, 5366, 0];
 const GRUBFOOT_LAB = [2702, 5369];
 const STAGE = "quest.land_of_the_goblins.stage";
@@ -128,7 +129,7 @@ for (const who of ["Zanik", "Oldak"]) {
   test(`${who} at stage 2: Grubfoot joins in the lab, and stage 4 comes on the resume after "${DREAM}" (rsprox 1694 tick 439)`, async () => {
     const f = actor({ stage: 2 });
     f.talkTo(who);
-    const grubfoot = f.owned(GRUBFOOT);
+    const grubfoot = f.owned(GRUBFOOT_FOLLOWER);
     assert.deepEqual([grubfoot?.getLocation().getX(), grubfoot?.getLocation().getY()], GRUBFOOT_LAB, "Grubfoot in the lab");
     assert.equal(f.lines[0], "Hello, [player name]!".replace("[player name]", f.p.getUsername()), JSON.stringify(f.lines));
     await f.choose(WHY);
@@ -171,7 +172,8 @@ const FOLLOWING_LINE = "Will you take me into Dorgesh-city now?";
 /** Talk-to on the player's Grubfoot; returns the first line he says, and leaves the chat open. */
 function talkToGrubfoot(f) {
   f.lines.length = 0;
-  PM.emitNpcInteraction({ player: f.p, npc: f.owned(GRUBFOOT), npcId: GRUBFOOT, action: "Talk-to", clickType: 1, handled: false });
+  const npc = f.owned(GRUBFOOT) ?? f.owned(GRUBFOOT_FOLLOWER);
+  PM.emitNpcInteraction({ player: f.p, npc, npcId: npc.getId(), action: "Talk-to", clickType: 1, handled: false });
   return f.lines[0];
 }
 
@@ -190,6 +192,67 @@ for (const [name, bits, line] of [["waiting", 0, MINE_LINE], ["following", 1 << 
     assert.equal(talkToGrubfoot(f), "Chosen Commander...", JSON.stringify(f.lines));
   });
 }
+
+test("\"Follow me.\": the follower NPC takes his place, follower_npc names him, and he joins the player after a door (rsprox 1694)", async () => {
+  const f = actor({ stage: 2 });
+  const varp = () => f.p.getPacketSender().getVarp(447);
+  talkToGrubfoot(f);
+  await f.choose("Follow me.");
+  await f.toMenuOrEnd();
+  assert.equal(f.owned(GRUBFOOT), undefined, "nobody is left waiting");
+  const npc = f.owned(GRUBFOOT_FOLLOWER);
+  assert.ok(npc.getFollowing() === f.p);
+  assert.equal(varp(), (GRUBFOOT_FOLLOWER << 16) | npc.getIndex());
+  f.p.setLocation(new core.Location(2747, 5374, 0));
+  tick(1);
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [2747, 5374]);
+  talkToGrubfoot(f);
+  await f.choose("I need to do something else.");
+  await f.toMenuOrEnd();
+  assert.equal(varp(), -1);
+  assert.ok(f.owned(GRUBFOOT), "back at the mine");
+  assert.equal(f.owned(GRUBFOOT_FOLLOWER), undefined);
+});
+
+test("Grubfoot leaves a pet's follower_npc alone, coming and going", async () => {
+  const f = actor({ stage: 2 });
+  const pet = (6637 << 16) | 9;
+  f.p.getPacketSender().sendConfig(447, pet);
+  talkToGrubfoot(f);
+  await f.choose("Follow me.");
+  await f.toMenuOrEnd();
+  assert.ok(f.owned(GRUBFOOT_FOLLOWER));
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
+  tick(2);
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
+  talkToGrubfoot(f);
+  await f.choose("I need to do something else.");
+  await f.toMenuOrEnd();
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
+});
+
+test("Grubfoot and Zanik are follower_npc again once a pet that had the slot is picked up", async () => {
+  const pet = (6637 << 16) | 9;
+  const calledAndPickedUp = (f, id) => {
+    const sender = f.p.getPacketSender();
+    sender.sendConfig(447, pet);
+    tick(2);
+    assert.equal(sender.getVarp(447), pet);
+    sender.sendConfig(447, -1);
+    tick(1);
+    assert.equal(sender.getVarp(447), (id << 16) | f.owned(id).getIndex());
+  };
+  const grubfoot = actor({ stage: 2 });
+  talkToGrubfoot(grubfoot);
+  await grubfoot.choose("Follow me.");
+  await grubfoot.toMenuOrEnd();
+  calledAndPickedUp(grubfoot, GRUBFOOT_FOLLOWER);
+
+  const zanik = actor({ stage: 10 });
+  zanik.p.setLocation(new core.Location(2617, 9797, 0));
+  PM.emitPlayerLogin({ player: zanik.p, username: zanik.p.getUsername() });
+  calledAndPickedUp(zanik, 11261);
+});
 
 test("Grubfoot's \"I need to do something else.\" in the lab at stage 2 sends him back to the mine", async () => {
   const f = actor({ stage: 2 });
@@ -256,16 +319,16 @@ test("logging out during the wait opens nothing", async () => {
 for (const who of ["Zanik", "Oldak"]) {
   test(`${who} at stage 6: Grubfoot leaves at stage 8 and Oldak's question follows straight away (rsprox 1694 tick 552)`, async () => {
     const f = actor({ stage: 6 });
-    assert.ok(f.owned(GRUBFOOT), "Grubfoot waits in the lab");
+    assert.ok(f.owned(GRUBFOOT_FOLLOWER), "Grubfoot waits in the lab");
     f.talkTo(who);
     assert.equal(f.lines[0], YUBIUSK);
     await f.choose("I think it must mean something.");
     await f.until(GOODBYE);
     assert.equal(f.stage(), 6);
-    assert.ok(f.owned(GRUBFOOT), "still there while he says goodbye");
+    assert.ok(f.owned(GRUBFOOT_FOLLOWER), "still there while he says goodbye");
     await f.next();
     assert.equal(f.stage(), 8);
-    assert.equal(f.owned(GRUBFOOT), undefined, "Grubfoot is gone");
+    assert.equal(f.owned(GRUBFOOT_FOLLOWER), undefined, "Grubfoot is gone");
     assert.equal(f.lines.at(-1), READY(f.p.getUsername()));
     assert.deepEqual(await f.toMenuOrEnd(), ["I'm ready.", "I'm not ready."]);
     assert.equal(f.lines.at(-1), "I'm ready!");
@@ -311,4 +374,33 @@ test("the journal at stages 2, 4, 6, and 8", () => {
   assert.equal(journal(4), "I should talk to <col=800000>Zanik</col> or <col=800000>Oldak</col> about the dream.");
   assert.equal(journal(6), "I should talk to <col=800000>Zanik</col> or <col=800000>Oldak</col> about the dream.");
   assert.equal(journal(8), "I should tell <col=800000>Zanik</col> or <col=800000>Oldak</col> when I am ready to leave.");
+});
+
+test("Zanik is follower_npc (lotg_zanik_follower 11261) from the arrival in the Goblin Cave until the guards refuse (stage 10 to 12, rsprox 1694 ticks 569-636), and in Yu'biusk", () => {
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "land_of_the_goblins");
+  const f = actor({ stage: 10 });
+  const varp = () => f.p.getPacketSender().getVarp(447);
+  const stage = (value) => { quest.setStage(f.p, value); PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() }); };
+  assert.equal(varp(), -1, "she waits while the player is outside the cave");
+  f.p.setLocation(new core.Location(2617, 9797, 0));
+  stage(10);
+  const zanik = f.owned(11261);
+  assert.equal(varp(), (11261 << 16) | zanik.getIndex(), "named on the way in");
+  stage(12);
+  assert.equal(varp(), -1, "cleared as the guards refuse the human");
+  stage(52);
+  assert.equal(varp() >>> 16, 11261, "with her in Yu'biusk");
+  stage(54);
+  assert.equal(varp(), -1);
+});
+
+test("the Makeover Mage's talk of goblins is his Talk-to until he has given the recipe, so a talk broken off can be had again", () => {
+  const variant = (stage, npcId) => PM.emitNpcDialogueVariant({ player: actor({ stage }).p, npcId });
+  const talk = { page: "Land of the Goblins", variant: "imposter-among-goblins-talking-to-the-makeover-mage" };
+  for (const npcId of [1306, 1307]) {
+    assert.deepEqual(variant(12, npcId), talk);
+    assert.deepEqual(variant(14, npcId), talk);
+    assert.notDeepEqual(variant(10, npcId), talk);
+    assert.notDeepEqual(variant(16, npcId), talk);
+  }
 });

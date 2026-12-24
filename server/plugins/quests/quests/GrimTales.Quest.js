@@ -28,8 +28,8 @@
  * and /Transcript:Grim_Tales), plus the cache dumps for ids and placements.
  *
  * Gaps / approximations:
- * - the cache map has no placement for the beard (24767); the plugin registers it, and the music
- *   stand, at their wiki tiles on first login. The pendant is the cache map's own multiloc 24886
+ * - the beard is the cache map's own multilocs 24776 (foot) and 24774 (the window Rupert leans out
+ *   of), shown by varbit 3710; the plugin registers only the music stand, on first login. The pendant is the cache map's own multiloc 24886
  *   (varbit 3721: Pendant 24780 / Rock 24781), answered by its shown child;
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
@@ -127,7 +127,7 @@ module.exports = function registerGrimTalesQuest(api) {
     headFound: 3716,
     pianoTrack: 3697,
     pianoUsed: 3698,
-    rupertTowerVisible: 3711,
+    beardClimb: 3710,
     featherGiven: 3719,
     pendantHeld: 3721,
   };
@@ -161,6 +161,7 @@ module.exports = function registerGrimTalesQuest(api) {
     [ItemIdentifiers.WATERING_CAN_2_, ItemIdentifiers.WATERING_CAN_1_],
     [ItemIdentifiers.WATERING_CAN_1_, ItemIdentifiers.WATERING_CAN],
   ]);
+  const GRICOLLERS_CAN_ITEM_ID = ItemIdentifiers.GRICOLLERS_CAN; // 13353, its water is Farming's to keep
 
   // Objects (ObjectIdentifiers.ts).
   const TOWER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_500; // 24759
@@ -169,7 +170,8 @@ module.exports = function registerGrimTalesQuest(api) {
     ObjectIdentifiers.CRUMBLING_WALL_5, // 24880
   ]);
   const DRAIN_PIPE_OBJECT_ID = ObjectIdentifiers.DRAIN_PIPE; // 24723
-  const BEARD_OBJECT_ID = ObjectIdentifiers.BEARD; // 24767
+  const BEARD_OBJECT_ID = ObjectIdentifiers.BEARD; // 24767, shown by the multiloc 24776 at the tower's foot
+  const TOWER_WINDOW_OBJECT_ID = 24774; // multiloc at 2968,3467,2: Window, or Rupert (Talk-to, Climb-down)
   const TOWER_TRAPDOOR_OBJECT_ID = ObjectIdentifiers.TRAPDOOR_63; // 15523
   const FEATHERS_OBJECT_ID = ObjectIdentifiers.FEATHERS; // 24841
   const MOUND_SIGNPOST_OBJECT_ID = ObjectIdentifiers.SIGNPOST_28; // 15522, by the earth mound
@@ -193,9 +195,9 @@ module.exports = function registerGrimTalesQuest(api) {
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
   const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
-  const BEARD_GROUND_TILE = { x: 2966, y: 3464, z: 0 };
-  const BEARD_TOP_TILE = { x: 2966, y: 3468, z: 2 };
-  const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
+  const BEARD_GROUND_TILE = { x: 2968, y: 3464, z: 0 };
+  const TOWER_TOP_TILE = { x: 2969, y: 3467, z: 2 };
+  const TOWER_TOP_AREA = { minX: 2965, maxX: 2971, minY: 3466, maxY: 3472 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
@@ -291,6 +293,19 @@ module.exports = function registerGrimTalesQuest(api) {
     return 0;
   }
 
+  /**
+   * grim_beard_climb (3710): 1 once Rupert has spoken through the pipe, 2 with the beard down, 3 once
+   * met at the window, 4 when he is free and the beard is gone (rsprox_transcripts/243/972856.txt).
+   * Someone who is still up there keeps 3, or the window would have no way down.
+   */
+  function beardClimbValue(player, stage) {
+    const upstairs = player.getLocation().getZ() === TOWER_TOP_TILE.z && nearArea(player, TOWER_TOP_AREA);
+    if (stage >= STAGE_RUPERT_FREED) return upstairs ? 3 : 4;
+    if (stage >= STAGE_RUPERT_MET) return 3;
+    if (hasBit(player, BIT_BEARD_DOWN)) return 2;
+    return Number(hasBit(player, BIT_RUPERT_SPOKEN));
+  }
+
   function syncQuestHelperState(player) {
     if (!quest) return;
     const stage = quest.getStage(player);
@@ -318,7 +333,7 @@ module.exports = function registerGrimTalesQuest(api) {
       .sendVarbit(QH_VARBITS.headFound, Number(hasBit(player, BIT_PIANO_SEARCHED)))
       .sendVarbit(QH_VARBITS.pianoTrack, pianoProgress(player))
       .sendVarbit(QH_VARBITS.pianoUsed, Number(hasBit(player, BIT_PIANO_OPEN)))
-      .sendVarbit(QH_VARBITS.rupertTowerVisible, Number(hasBit(player, BIT_BEARD_DOWN)))
+      .sendVarbit(QH_VARBITS.beardClimb, beardClimbValue(player, stage))
       .sendVarbit(QH_VARBITS.featherGiven, Number(stage >= STAGE_FEATHER_GIVEN))
       // Stays 1 after the hand-in: finished accounts log in with grim_have_pendant = 1
       // (rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0, normal worlds).
@@ -385,8 +400,13 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** Uses one watering-can dose; false when no can carries water. */
-  function useWateringCan(player) {
+  function useWateringCan(player, itemId, itemSlot) {
     const inventory = player.getInventory();
+    if (itemId === GRICOLLERS_CAN_ITEM_ID) {
+      const pour = { player, slot: itemSlot, used: false };
+      api.emitCustomEvent("farming:use-water", pour);
+      return pour.used;
+    }
     for (const [canId, nextId] of WATERING_CAN_DOSES) {
       if (held(player, canId)) {
         inventory.deleteNumber(canId, 1);
@@ -442,8 +462,6 @@ module.exports = function registerGrimTalesQuest(api) {
   function installWorld() {
     if (worldInstalled) return;
     worldInstalled = true;
-    registerQuestObject(BEARD_OBJECT_ID, BEARD_GROUND_TILE);
-    registerQuestObject(BEARD_OBJECT_ID, BEARD_TOP_TILE);
     // The cache piano transforms per player from varbit 3698; do not register
     // a shared replacement object when one player solves the tune.
     registerQuestObject(MUSIC_STAND_OBJECT_ID, MUSIC_STAND_TILE);
@@ -870,21 +888,39 @@ module.exports = function registerGrimTalesQuest(api) {
     setBit(player, BIT_RUPERT_SPOKEN);
   }
 
+  /** The beard hangs from the moment Rupert lets it down until he is free. */
+  const beardHangs = (player) => hasBit(player, BIT_BEARD_DOWN) && quest.getStage(player) < STAGE_RUPERT_FREED;
+
   function climbBeard(event) {
     const { player, location } = event;
     event.handled = true;
     if (location.z >= 1) {
       playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-down-rupert-s-beard");
-      player.moveTo(new Location(BEARD_GROUND_TILE.x, BEARD_GROUND_TILE.y - 1, BEARD_GROUND_TILE.z));
+      player.moveTo(new Location(BEARD_GROUND_TILE.x, BEARD_GROUND_TILE.y, BEARD_GROUND_TILE.z));
+      syncQuestHelperState(player);
       return;
     }
-    if (!hasBit(player, BIT_BEARD_DOWN)) return;
+    if (!beardHangs(player)) return;
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
     playVariant(player, RUPERT_NPC_ID, "entering-the-tower-climbing-up-rupert-s-beard");
     player.moveTo(new Location(TOWER_TOP_TILE.x, TOWER_TOP_TILE.y, TOWER_TOP_TILE.z));
+  }
+
+  /** Rupert at his window: the recorded tower has no Rupert to talk to but this object (Talk-to, Climb-down). */
+  function useTowerWindow(event) {
+    const { player } = event;
+    if (event.clickType === 3) {
+      climbBeard(event);
+      return;
+    }
+    if (event.clickType !== 1) return;
+    event.handled = true;
+    const choice = rupertVariant(player, quest.getStage(player)) ?? { page: "Rupert the Beard", variant: "before-grim-tales" };
+    const { page, variant } = typeof choice === "string" ? { page: PAGE, variant: choice } : choice;
+    startTranscript(api, player, RUPERT_NPC_ID, page, variant);
   }
 
   function climbCrumblingWall(event) {
@@ -1083,17 +1119,17 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function waterMound(event) {
-    const { player } = event;
+    const { player, itemId, itemSlot } = event;
     const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player)) return;
+      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId, itemSlot)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
-    if (!useWateringCan(player)) return;
+    if (!useWateringCan(player, itemId, itemSlot)) return;
     event.handled = true;
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-mound-before-planting-the-bean");
   }
@@ -1191,14 +1227,18 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (objectId === DRAIN_PIPE_OBJECT_ID) {
       if (event.clickType === 3) {
-        if (hasBit(player, BIT_BEARD_DOWN)) climbBeard(event);
+        if (beardHangs(player)) climbBeard(event);
         return;
       }
       talkIntoPipe(event);
       return;
     }
-    if (objectId === BEARD_OBJECT_ID) {
+    if (shownObjectId(event) === BEARD_OBJECT_ID) {
       climbBeard(event);
+      return;
+    }
+    if (objectId === TOWER_WINDOW_OBJECT_ID) {
+      useTowerWindow(event);
       return;
     }
     if (objectId === TOWER_TRAPDOOR_OBJECT_ID) {
@@ -1249,7 +1289,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function handleItemOnObject(event) {
     const { itemId } = event;
     const objectId = shownObjectId(event);
-    if (WATERING_CAN_DOSES.has(itemId) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
+    if ((WATERING_CAN_DOSES.has(itemId) || itemId === GRICOLLERS_CAN_ITEM_ID) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
       waterMound(event);
       return;
     }

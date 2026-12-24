@@ -282,7 +282,9 @@ test("each teak and mahogany log cut on Etceteria raises approval by 1 after Roy
       await send(f, { type: "object_option", id, x: at[0], y: at[1], clickType: optionOf(id, "Chop down") });
       for (let i = 0; i < 200 && f.inv.getAmount(I[log]) < 1; i++) tick(f);
       const cut = f.inv.getAmount(I[log]);
-      assert.ok(cut >= 1, `${log} cut`);
+      // Before Royal Trouble the Queen's trees are refused: no log, so no approval.
+      if (!royalTrouble) assert.equal(cut, 0, `${log} refused before Royal Trouble`);
+      else assert.ok(cut >= 1, `${log} cut`);
       assert.equal(approval(f.player), 60 + (royalTrouble ? cut : 0), `${log}, Royal Trouble ${royalTrouble}`);
       core.TaskManager.cancelTasks(f.player.getIndex());
     }

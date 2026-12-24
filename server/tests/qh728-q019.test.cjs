@@ -223,7 +223,7 @@ test('login replays canonical wire values for every existing durable stage', () 
     p.sends.length = 0;
     for (const hook of H.hooks.onPlayerLogin ?? []) hook.fn?.({ player: p });
     assert.equal(p.varbits.get(VARBIT_STAGE), CANONICAL_WIRE[stage], `stage ${stage} -> varbit ${CANONICAL_WIRE[stage]}`);
-    assert.equal(p.varbits.get(VARBIT_ARTUR_HOME), stage >= 8 ? 1 : 0, `Artur visibility at stage ${stage}`);
+    assert.equal(p.varbits.get(VARBIT_ARTUR_HOME), stage >= 7 ? 1 : 0, `Artur visibility at stage ${stage}, logged in outside the caves`);
     assert.equal(p.varbits.get(VARBIT_REWARD), stage >= 9 ? 1 : 0, `reward flag at stage ${stage}`);
   }
 });
@@ -306,6 +306,45 @@ test('stage-0 handler graph reaches completion with the helper leg wire values',
 
   H.call('npc-dialogue:action', { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, stepId: '2AuI1C', handled: false });
   assert.equal(questIdOf(p), 9); assert.equal(wire(), 11, 'final hand-in meets the cache threshold');
+});
+
+test('Galana never names the bottom floor\'s south eastern bay, which has no bookshelf', (t) => {
+  const BAY = 'quest.the-depths-of-despair.book-bay';
+  const p = makePlayer();
+  H.player = p;
+  const ask = () => {
+    const line = { player: p, npcId: N.GALANA, text: 'Try the [top/middle/bottom] floor, [north/south] [eastern/western] bay.' };
+    H.call('npc-dialogue:line', line);
+    return line.text;
+  };
+  const empty = /bottom floor, south eastern/;
+  let roll = 1;
+  t.mock.method(Math, 'random', () => (roll = roll * 16807 % 2147483647) / 2147483647);
+  const heard = new Set();
+  for (let i = 0; i < 200; i++) { p.attrs.delete(BAY); heard.add(ask()); }
+  assert.equal([...heard].some((text) => empty.test(text)), false);
+  assert.equal(heard.size, 11, 'every bay with shelves is named');
+  p.attrs.set(BAY, '0|s|e');
+  assert.doesNotMatch(ask(), empty, 'a player already sent there is sent elsewhere');
+  p.attrs.set(BAY, '2|n|w');
+  assert.match(ask(), /top floor, north western/, 'any other bay stays');
+});
+
+// rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 2391-2544: the chest, no word with Artur, then the Lord takes the Accord.
+test('Artur goes home by himself once the player leaves the caves with the Accord', () => {
+  const p = makePlayer();
+  H.player = p;
+  const lordVariant = () => H.hooks.onNpcDialogueVariant.map(({ fn }) => fn({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, page: 'The Depths of Despair' })).find(Boolean);
+  H.quest.setStage(p, 6);
+  p.setLocation(1699, 9759, 0);
+  H.call('onZoneExit', { player: p });
+  assert.equal(questIdOf(p), 6, 'without the Accord he stays');
+  H.quest.setStage(p, 7);
+  p.setLocation(1782, 3571, 0);
+  H.call('onZoneExit', { player: p });
+  assert.equal(questIdOf(p), 8);
+  assert.equal(p.varbits.get(VARBIT_ARTUR_HOME), 1);
+  assert.equal(lordVariant(), 'finishing-up-returning-to-lord-hosidius');
 });
 
 test('canonical stepping-stone banks dispatch the ordinary Cross action through MovementQueue', async (t) => {

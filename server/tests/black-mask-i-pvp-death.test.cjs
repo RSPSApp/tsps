@@ -179,7 +179,10 @@ test("a scroll-imbued Slayer helmet (i) lost to a PKer drops as a black mask and
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 1, "the scroll comes back");
 });
 
-test("a Nightmare Zone imbued recoloured helmet refunds the points, and its head goes back to the victim", (t) => {
+/** How many of an item the player's gravestone holds. */
+const graved = (player, id) => (player.getAttribute("gravestones:grave")?.items ?? []).filter((item) => item.id === id).length;
+
+test("a Nightmare Zone imbued recoloured helmet refunds the points, and its head goes to the victim's grave", (t) => {
   const victim = player(t);
   const killer = player(t);
   const hydra = core.CacheDefinitions.getObjId("slayer_helm_i_hydra");
@@ -187,8 +190,8 @@ test("a Nightmare Zone imbued recoloured helmet refunds the points, and its head
   const drops = die(t, victim, killer);
   assert.deepEqual(drops.filter(([, id]) => id !== I.BONES), [[killer, I.BLACK_MASK, 1]]);
   assert.equal(victim.getInventory().getAmount(hydra), 0);
-  assert.equal(victim.getInventory().getAmount(core.CacheDefinitions.getObjId("poh_alchemical_hydra_head")), 1,
-    "the recolour item goes to the victim");
+  const head = core.CacheDefinitions.getObjId("poh_alchemical_hydra_head");
+  assert.deepEqual([graved(victim, head), victim.getInventory().getAmount(head)], [1, 0], "the recolour item goes to the victim's grave");
   assert.equal(NmzCommon.points(victim), 1_250_000, "the helmet's imbue price back");
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 0, "no scroll as well");
 });
@@ -241,7 +244,7 @@ test("a plain recoloured helmet gives its head back; a Hooded one loses its hood
   const drops = die(t, victim, killer);
   assert.deepEqual(drops.filter(([, id]) => id !== I.BONES), [[killer, I.BLACK_MASK, 1], [killer, I.BLACK_MASK, 1]]);
   assert.equal(victim.getInventory().getAmount(black) + victim.getInventory().getAmount(hooded), 0);
-  assert.equal(victim.getInventory().getAmount(kbd), 1, "the KBD heads come back");
+  assert.deepEqual([graved(victim, kbd), victim.getInventory().getAmount(kbd)], [1, 0], "the KBD heads go to the grave");
   assert.equal(victim.getInventory().getAmount(hood), 0, "the hood is lost");
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 0, "nothing was imbued");
 });
@@ -262,7 +265,7 @@ test("a Soul Wars imbued mask (5) lost to a PKer drops as Black mask (5) and ref
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 0, "no scroll as well");
 });
 
-test("a Soul Wars imbued Hydra helmet drops as a black mask, gives the head back and refunds the Zeal Tokens", (t) => {
+test("a Soul Wars imbued Hydra helmet drops as a black mask, sends the head to the grave and refunds the Zeal Tokens", (t) => {
   const victim = player(t);
   const killer = player(t);
   const helm = core.CacheDefinitions.getObjId("sw_slayer_helm_i_hydra");
@@ -270,7 +273,7 @@ test("a Soul Wars imbued Hydra helmet drops as a black mask, gives the head back
   const drops = die(t, victim, killer);
   assert.deepEqual(drops.filter(([, id]) => id !== I.BONES), [[killer, I.BLACK_MASK, 1]]);
   assert.equal(victim.getEquipment().getAmount(helm) + victim.getInventory().getAmount(helm), 0);
-  assert.equal(victim.getInventory().getAmount(core.CacheDefinitions.getObjId("poh_alchemical_hydra_head")), 1);
+  assert.equal(graved(victim, core.CacheDefinitions.getObjId("poh_alchemical_hydra_head")), 1);
   assert.equal(zealTokens(victim), 500);
   assert.equal(NmzCommon.points(victim), 0);
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 0);

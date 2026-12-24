@@ -15,6 +15,7 @@
  * accepted at once. Without a group (or without that plugin) nothing changes.
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
@@ -764,14 +765,14 @@ function mayStillEnter(player, party) {
 }
 
 function enterTheatre(player, party) {
-  if (!mayStillEnter(player, party)) return;
+  if (!mayStillEnter(player, party) || Entering.refused(player)) return;
   if (party.raid) {
     party.raid.enter(player);
     return;
   }
   Shared.options(player, `Is your party ready? Members: ${party.members.length}. Mode: ${Shared.MODES[party.mode].name}.`,
     "Yes, let's go!", () => {
-      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player)) return;
+      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player) || Entering.refused(player)) return;
       if (party.mode === "hard" && !party.members.every(Stats.canPlayHard)) {
         player.sendMessage(HARD_LOCKED);
         return;

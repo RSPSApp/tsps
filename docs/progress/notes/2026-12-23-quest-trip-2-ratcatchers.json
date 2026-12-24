@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Ratcatchers",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: The way to the mansion by Jimmy's directions follows the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/ratcatchers/Dialogue.Ratcatchers.js"
-  ]
-}

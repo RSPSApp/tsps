@@ -57,6 +57,7 @@
     {"raw":"raw_swordtip_squid","fish":true,"cooked":"swordtip_squid","burnt":"burnt_swordtip_squid","level":56,"xp":150,"chance":{"fire":[-150,295],"range":[-150,325]},"name":"swordtip squid"},
     {"raw":"uncooked_pitta_bread","cooked":"pitta_bread","burnt":"burnt_pitta_bread","level":58,"xp":40,"chance":{"range":[118,492]},"name":"pitta bread","rangeOnly":true,"message":"You successfully bake some pitta bread."},
     {"raw":"uncooked_mushroom_pie","cooked":"mushroom_pie","burnt":"burnt_pie","level":60,"xp":200,"chance":{"range":[17,285],"lumbridge":[140,450]},"name":"mushroom pie","rangeOnly":true,"message":"You successfully bake a mushroom pie."},
+    {"raw":"swan_raw_monkfish","fish":true,"cooked":"swan_monkfish","burnt":"burnt_monkfish","level":62,"xp":10,"chance":{"fire":[100,240],"range":[100,240]},"name":"fresh monkfish","duringQuest":"swan_song"},
     {"raw":"raw_monkfish","fish":true,"cooked":"monkfish","burnt":"burnt_monkfish","level":62,"xp":150,"chance":{"fire":[11,275],"range":[13,280],"gauntlets":[24,290]},"name":"monkfish"},
     {"raw":"raw_giant_krill","fish":true,"cooked":"giant_krill","burnt":"burnt_giant_krill","level":69,"xp":177.5,"chance":{"fire":[-229,242],"range":[-239,252]},"name":"giant krill","article":"the"},
     {"raw":"uncooked_admiral_pie","cooked":"admiral_pie","burnt":"burnt_pie","level":70,"xp":210,"chance":{"range":[15,270]},"name":"admiral pie","rangeOnly":true,"message":"You successfully bake a admiral pie."},

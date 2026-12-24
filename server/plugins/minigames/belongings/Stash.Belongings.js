@@ -178,13 +178,28 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     return true;
   }
 
-  /** Into the save's inventory, or its bank once that is full: a save has no ground to drop anything on. */
-  function pack(save, item) {
+  /** An Ultimate Ironman, who can't use a bank. Asked by mode: a minigame may refuse everybody the bank while it lasts. */
+  function hasNoBank(player) {
+    const query = { player };
+    source.core.PluginManager.emitCustomEvent("ironman:mode", query);
+    return query.mode === "ultimate";
+  }
+
+  /**
+   * Into the save's inventory, or its bank once that is full: a save has no ground to drop anything on. Without a bank
+   * (`banks`) it waits beside the inventory instead, for OpenWindowItems to give back at the login.
+   */
+  function pack(save, item, banks) {
     const inventory = save.getInventory();
     if (item.getDefinition().isStackable() && stackOnto(inventory, item)) return;
     const free = inventory.findIndex((entry) => entry.getId() <= 0);
     if (free >= 0) {
       inventory[free] = item.clone();
+      return;
+    }
+    if (!banks) {
+      const waiting = save.attributes[WINDOW_ITEMS_ATTRIBUTE] ?? [];
+      save.attributes[WINDOW_ITEMS_ATTRIBUTE] = [...waiting, { id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }];
       return;
     }
     const banked = new source.core.Item(item.getDefinition().unNote(), item.getAmount(), item.getMeta());
@@ -219,7 +234,8 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     snapshotEffects(save, stash);
     snapshotStyles(save, stash);
     save.setPosition(new Location(exit[0], exit[1], 0));
-    gained.forEach((item) => pack(save, item));
+    const banks = !hasNoBank(player);
+    gained.forEach((item) => pack(save, item, banks)); // After snapshotEffects: `gained` has what was waiting, too.
   }
 
   /** The player's own timers and effects, not the game's. A save never carries a Tele Block or Vengeance (PlayerSave). */

@@ -500,6 +500,37 @@ test("an item that reached the player in the arena is in the save as well, or in
   assert.deepEqual(bankOf(g), [[Ids.SHARK, 7]], "the running world's bank is untouched");
 });
 
+test("an Ultimate Ironman's waits for the next login instead when there's no room, as after a logout", async (t) => {
+  const { Item, ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const NOTED_SHARK = core.ItemDefinition.forId(Ids.SHARK).getNoteId();
+  const f = actor(t);
+  f.p.setAttribute("ironman:mode", "ultimate");
+  for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new Item(Ids.LOBSTER, 1));
+  await startPrayer(t, f);
+  f.inv.adds(Ids.COINS, 500);
+  f.inv.adds(NOTED_SHARK, 20);
+  f.p.keepForNextLogin([new Item(Ids.COAL, 1)]); // Waiting already: it must not come back twice.
+  const said = t.mock.method(f.p, "sendMessage", () => {});
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  const { save } = written(f.p);
+  written(f.p); // Nor when a second save follows.
+  assert.equal(said.mock.callCount(), 0, "a save tells the player nothing");
+  assert.deepEqual(swordsBeside(f.p), [[Ids.COAL, 1]], "the running world's player is untouched");
+
+  const g = reloaded(t, save);
+  assert.equal(g.inv.getAmount(Ids.LOBSTER), 28);
+  assert.deepEqual(g.p.getBanks().flatMap((bank) => bank?.getValidItems() ?? []), [], "nothing in a bank they can't open");
+  assert.deepEqual(swordsBeside(g.p), [[Ids.COINS, 500], [NOTED_SHARK, 20], [Ids.COAL, 1]]);
+  g.inv.deleteNumber(Ids.LOBSTER, 1);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false });
+  ticks(2);
+  const dropped = ItemOnGroundManager.ownedBy(g.p.getUsername());
+  t.after(() => dropped.forEach((ground) => ItemOnGroundManager.deregister(ground)));
+  assert.equal(g.inv.getAmount(Ids.COINS), 500, "into the free slot");
+  assert.deepEqual(dropped.map((ground) => [ground.getItem().getId(), ground.getItem().getAmount()]), [[NOTED_SHARK, 20], [Ids.COAL, 1]]);
+  assert.deepEqual(swordsBeside(g.p), [], "once");
+});
+
 test("the arena is a walled yard: everyone can reach each other, and nobody can walk out", async (t) => {
   const f = actor(t);
   const session = await startPrayer(t, f);

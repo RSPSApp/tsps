@@ -157,7 +157,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between.
 - Personal / shared space: 30 / 250, 60 / 500, 90 / 1,000, 120 / 1,500.
 - The shared storage takes the items of cache enum 1666 only. Kindling can't be stored (since December 2023).
-- Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again.
+- Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again. An Ultimate Ironman can store nothing; what an older save has there leaves by Withdraw, not by Bank-all.
 - Interfaces (unverified): private 271 (inventory 583), shared 550 (inventory 582), side panel 551. Withdraw/deposit 1, 5, 10, All, X.
 - The private storage's list (271:6) can be dragged to rearrange it, as the Tackle box's grid can: a drop swaps the two slots, and a drop on an empty slot moves the item to the end. No capture drags one.
 - Ultimate Ironmen can build and upgrade the unit but cannot store anything in it (Wiki); a normal account is unaffected. The refusal's wording isn't in a capture.

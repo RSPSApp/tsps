@@ -57,7 +57,8 @@ inside), and nothing in one can be alched. No bank, deposit box or other deposit
 
 A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
-bank when the inventory has no room.
+bank when the inventory has no room. An Ultimate Ironman has no bank: theirs comes back at the login instead, as after
+a logout (ours).
 
 What Pete and the opponents say is Transcript:Pete Kayer's Challenges, in the data file (`Talk.PeteKayer.js`). A
 challenge waits while something is being said in the chat box, until it is read or walked away from; a round of Combo

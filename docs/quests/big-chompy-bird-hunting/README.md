@@ -165,7 +165,7 @@ fewer in the transcript.
   otherwise held, though the capture shows them busy.
 - Taking bellows from a chest someone else opened still moves stage 15 to 20.
 - A roast whose seasonings left the pack gives the raw chompy back: into the pack, else on the player's tile, or
-  into the bank if it ends at logout.
+  into the bank if it ends at logout. An Ultimate Ironman, who has no bank, gets it at the next login.
 - A player in combat can't inflate a toad: "You can't inflate a toad while in combat.". The rule is the Wiki's (Ogre bellows and
   Bloated toad, Changes, 25 February 2016: "It is no longer possible to make bloated toads with ogre bellows while in combat.");
   no public recording shows the refusal, so its words are ours.

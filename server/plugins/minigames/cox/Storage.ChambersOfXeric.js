@@ -461,6 +461,8 @@ function depositOrBankAll({ player }) {
     return true;
   }
   const { Item, Bank } = Shared.core();
+  // An Ultimate Ironman's things stay here to be withdrawn. The storage takes none from them now, but an old save can hold some.
+  if (!Bank.takesDeliveries(player)) return true;
   const items = privateItems(player);
   for (const entry of [...items]) {
     // Loot left in the raid's chest is stored as its notes; a bank holds the item itself.

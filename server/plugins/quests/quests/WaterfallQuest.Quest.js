@@ -1185,8 +1185,9 @@ module.exports = function registerWaterfallQuest(api) {
     sender.sendInterface(GLARIALS_GRAVE_INTERFACE);
   }
 
+  /** Only a carried amulet empties the chest: one that is worn doesn't count (885e3d5b t3491-3492). */
   function searchGlarialChest({ player }) {
-    if (hasAmulet(player) || wearingAmulet(player)) {
+    if (hasAmulet(player)) {
       player.sendMessage("You search the chest but find nothing.");
       return;
     }

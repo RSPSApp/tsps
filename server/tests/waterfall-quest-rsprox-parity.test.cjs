@@ -21,6 +21,8 @@ after(() => h.teardown());
 
 const actor = (t, options) => {
   const f = h.actor(t, { done: [], ...options, attributes: { ...SAVED, ...options.attributes } });
+  const { Equipment, Item } = h.core;
+  for (const id of options.worn ?? []) f.player.getEquipment().setItem(Equipment.AMULET_SLOT, new Item(id, 1));
   h.ticks(f, 3); // the zone's own first-tick sends
   f.calls.length = 0;
   return f;
@@ -104,3 +106,29 @@ test("walking off the barrel's message leaves Gerald's talk for later", async (t
   await h.talk(f, h.spawn(f, NPC.gerald, [2531, 3416, 0]));
   assert.match(h.shown(f)?.text ?? "", /^Blimey!/);
 });
+
+// 2. The tomb's chest looks at the inventory only.
+const EMPTY_CHEST = "You search the chest but find nothing.";
+const CHEST_FIND = "You find a small amulet in the chest.";
+const CHEST = [1994, [2530, 9844]];
+
+for (const [name, options, amulets] of [
+  ["worn", { worn: [I.amulet] }, 1],
+  ["carried", { items: [I.amulet] }, 1],
+  ["neither worn nor carried", {}, 1],
+]) {
+  test(`the tomb's chest with the amulet ${name} (885e3d5b t3491-3492 for the worn one)`, async (t) => {
+    const f = actor(t, { stage: 4, at: [2531, 9844, 0], ...options });
+    // It is one shared chest: shut it if the last player left it open.
+    if (h.core.ObjectManager.objectsAt(new h.core.Location(...CHEST[1], 0)).some((o) => o.getId() === 1995)) {
+      await click(f, [1995, CHEST[1]], 2);
+      h.ticks(f, 2);
+    }
+    await click(f, CHEST);
+    h.ticks(f, 3);
+    h.ticks(f, 3);
+    assert.equal(held(f, I.amulet), amulets);
+    assert.equal(h.shown(f)?.text === CHEST_FIND, name !== "carried");
+    assert.equal(f.messages.filter((m) => m.text === EMPTY_CHEST).length, name === "carried" ? 1 : 0);
+  });
+}

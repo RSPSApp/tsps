@@ -4,8 +4,8 @@
 // in the headless world (tests/helpers/scenario.cjs) with the kits its default plan gives.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { scenario } = require("./helpers/scenario.cjs");
-const { seededFights } = require("./helpers/seeded-fights.cjs");
+const { scenario: world } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions, seededFights } = require("./helpers/seeded-fights.cjs");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
@@ -101,6 +101,13 @@ test("restocking: a part-used potion comes back as a full one", () => {
 });
 
 // ---- Real fights -----------------------------------------------------------------------------------------------------------
+
+/** A scenario whose NPCs have the stats they have on a server. */
+async function scenario(t, setup) {
+  const s = await world(t, setup);
+  loadNpcDefinitions();
+  return s;
+}
 
 const AT_THE_BARS = [3277, 9870];
 function kitFor(skill) {

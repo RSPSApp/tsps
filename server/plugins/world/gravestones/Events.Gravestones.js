@@ -19,7 +19,8 @@
  *   service asks once for each source's part. With `office`, Death's Office's fee: every source that pays its part, the
  *   stored coins included ("office", or null when they can't), and `lines` has all the lines.
  * - `gravestones:fee` { player, items } -> fee: what a grave of these { id, amount } would cost.
- * - `gravestones:risk-worth` { itemId } -> worth: what losing one untradeable adds to the guide risk value.
+ * - `gravestones:risk-worth` { itemId } -> worth: what losing one untradeable whole adds to the guide risk value. One that
+ *   breaks counts by `broken-items:death-cost` instead, and one that comes apart by its parts.
  * - `gravestones:office-take` { player, slot, count } -> taken: moves up to `count` of an office
  *   stack into the inventory, as far as it fits.
  * - `gravestones:coffer-adjust` { player, amount } -> ok: credits (or with a negative amount,

@@ -136,10 +136,11 @@ function riskParts(id, definition) {
 }
 
 /**
- * What an untradeable adds to the Items Kept on Death screen's guide risk value: what a recording shows or, without one,
- * what its fee value works out to from `riskParts`, or the price a death ranks it by (its Grand Exchange price, else its
- * alchemy value) if that is more: blood money. A tradeable item adds the price a death ranks it by. The fees leave a
- * charged item at its cache value: a Scythe of vitur is 4,000,000 to a grave, and 954m to the player who loses it.
+ * What an untradeable lost whole adds to the Items Kept on Death screen's guide risk value: what a recording shows or,
+ * without one, what its fee value works out to from `riskParts`, or the price a death ranks it by (its Grand Exchange
+ * price, else its alchemy value) if that is more: blood money. A tradeable item adds the price a death ranks it by, but
+ * for coins, which the screen counts at face value. The fees leave a charged item at its cache value: a Scythe of vitur
+ * is 4,000,000 to a grave, and 954m to the player who loses it.
  */
 function riskWorth(id) {
   const recorded = riskValues().recorded.get(id);

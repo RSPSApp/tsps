@@ -121,6 +121,14 @@ async function wait(f, session, times) {
   for (let i = 0; i < times; i++) await tick(f, session);
 }
 
+/** Waits until the last attack's cooldown is down to `left` ticks: the longest is a godsword's 6. */
+async function rested(f, session, left) {
+  for (let i = 0; f.p.getCombat().getAttackDelay() > left; i++) {
+    assert.ok(i < 20, "the player has stopped attacking");
+    await tick(f, session);
+  }
+}
+
 const wield = (name) => (f) => {
   const slot = f.inv.getItems().findIndex((item) => item?.getId() === id(name));
   assert.notEqual(slot, -1, `${name} is carried`);
@@ -173,7 +181,7 @@ async function answer(f, session, style, without = []) {
   assert.equal(session.stage, from, "still the same stage");
   const chosen = style(gearOf(session));
   await tick(f, session, ...dress(f, chosen, without));
-  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  await rested(f, session, 1);
   await tick(f, session, strike(session, chosen));
   return chosen;
 }
@@ -318,7 +326,7 @@ test("the weapon belongs to a full set: a barrage in mystics needs the staff in 
   said.length = 0;
   await tick(f, session, ...["br_mystic_body", "br_mystic_legs"].filter((name) => !isWorn(f, name)).map(wield));
   if (isWorn(f, "br_sotd")) await tick(f, session, wield("br_abyssal_whip"));
-  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  await rested(f, session, 1);
   await tick(f, session, strike(session, "MAGIC"));
   assert.deepEqual([score(f), said], [0, [overhead.partial]]);
 });
@@ -467,7 +475,7 @@ test("an attack before he has changed for the new stage counts for nothing, and 
   await tick(f, session);
   assert.equal(session.stage, 2);
   assert.equal(f.p.getCombat().getTarget() === null, true, "the player has stopped");
-  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  await rested(f, session, 1);
   const said = overheads(session);
   await tick(f, session, strike(session, "MELEE"));
   assert.deepEqual([score(f), said], [0, []], "Pete was still explaining");
@@ -837,7 +845,7 @@ test("the same click again, at once or on every tick, gains nothing and breaks n
     session.due = session.tick + 100;
     beside(f, session.partner);
     await tick(f, session, ...dress(f, style));
-    while (f.p.getCombat().getAttackDelay() > 0) await tick(f, session);
+    await rested(f, session, 0);
     const strikes = strike(session, style);
     for (let i = 0; i < 9 && session.due !== null; i++) await tick(f, session, strikes, strikes);
     assert.deepEqual([session.due, score(f)], [null, 1], style);

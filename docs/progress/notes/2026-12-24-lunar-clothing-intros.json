@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-24, a player who has asked Meteora or Rimae Sirsalis about the ceremonial clothing is shown as having asked at once, not only after the next login. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LunarDiplomacy.Quest.js",
+    "server/tests/lunar-clothing-intros.test.cjs"
+  ]
+}

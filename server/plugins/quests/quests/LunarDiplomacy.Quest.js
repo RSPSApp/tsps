@@ -1308,6 +1308,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (player.getAttribute(METEORA_INTRO_ATTRIBUTE) !== true) {
       player.setAttribute(METEORA_INTRO_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_MONK_AMULET, 1);
       return "obtaining-the-lunar-clothing-talking-to-meteora-about-the-amulet";
     }
     return "obtaining-the-lunar-clothing-talking-to-meteora-before-getting-the-tiara";
@@ -1329,6 +1330,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (stage < STAGE_LUNAR_ISLE) return null;
     if (stage >= STAGE_STAFF_GIVEN) {
       player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_MONK_TANCLOTHES, 1);
       if (held(player, SUQAH_HIDE)) {
         return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-while-holding-suqah-hides";
       }
@@ -1336,6 +1338,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (player.getAttribute(RIMAE_INTRO_ATTRIBUTE) !== true) {
       player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_MONK_TANCLOTHES, 1);
       return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
     }
     return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";

@@ -88,6 +88,8 @@ function logOut({ player }) {
   core.World.getPlayers().remove(player);
 }
 const send = (f, packet) => f.connection.dispatch([packet]);
+/** The group in the chatbox: 270 is the "What would you like to …?" menu. */
+const chat = f => f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568)?.groupId;
 const walk = (f, [x, y]) => send(f, { type: "move", worldX: x, worldY: y, modifierFlags: 0, run: true });
 const clickItem = (f, item, option) => send(f, { type: "inventory_action", widgetId: INVENTORY, slot: slotOf(f, item), itemId: item, option });
 const talkTo = (f, npc = Actors.marika()) => send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
@@ -251,6 +253,72 @@ test("a menu whose player has been moved away, or has died, gives, carves and pl
       tick(3);
       assert.equal(JSON.stringify(has()), before, `${what}, ${how}`);
     }
+  }
+});
+
+test("the event's end closes its menus, and nothing picked from one counts then or when the event opens again", async t => {
+  const bench = archive.objects.find(row => /table/.test(row.symbol)).symbol, carving = { stage: STAGE.CARVING, harvested: ALL };
+  t.after(() => setWindow(PM, EVENT, true));
+  for (const [what, progress, from, item, symbol, row] of [["the bin", carving, [3044, 3298], null, "hw24_storage_bin", 3],
+    ["the carving table", carving, [3044, 3298], "hw24_pumpkin_orange", bench, 0],
+    ["a patch", { stage: STAGE.PLANTING, harvested: ALL, planted: ALL & ~1, head: 1 }, [3048, 3289], SEEDS, pixel(0), seedOf(0)]]) {
+    for (const again of [false, true]) {
+      const f = await join(t, progress, from);
+      if (item) give(f, item);
+      await clickObject(f, symbol);
+      await until(f, () => f.player.getCreationMenu());
+      const menu = f.player.getCreationMenu();
+      assert.equal(chat(f), 270, what);
+      setWindow(PM, EVENT, false);
+      assert.equal(chat(f), undefined, `${what} is closed`);
+      assert.ok(!f.player.getCreationMenu(), `${what} is no longer the player's menu`);
+      if (again) setWindow(PM, EVENT, true);
+      if (again && item) give(f, item); // The end took it.
+      const has = () => JSON.stringify([state(f), f.player.getInventory().getValidItems().map(held => [held.getId(), held.getAmount()])]), before = has();
+      await pick(f, row);
+      menu.execute(menu.getItems()[row], 1); // An answer that was under way.
+      tick(3);
+      assert.equal(has(), before, `${what}, ${again ? "open again" : "over"}`);
+      setWindow(PM, EVENT, true);
+    }
+  }
+});
+
+test("the event's end leaves other menus and conversations open", async t => {
+  t.after(() => setWindow(PM, EVENT, true));
+  const carving = { stage: STAGE.CARVING, harvested: ALL }, f = await join(t, carving, [3044, 3298]), g = await join(t, carving, [3044, 3298]), picked = [];
+  const other = new core.CreationMenu("What would you like to make?", [1511], { execute(itemId) { picked.push(itemId); } }, {});
+  for (const one of [f, g]) {
+    await clickObject(one, "hw24_storage_bin");
+    await until(one, () => one.player.getCreationMenu());
+  }
+  f.player.getPacketSender().sendCreationMenu(other);
+  g.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Something else.")));
+  tick();
+  const box = chat(g);
+  assert.notEqual(box, 270, "the box has taken the menu's place");
+  setWindow(PM, EVENT, false);
+  assert.equal(f.player.getCreationMenu(), other);
+  assert.equal(chat(f), 270);
+  await pick(f, 0);
+  tick();
+  assert.deepEqual(picked, [1511]);
+  assert.deepEqual([line(g), chat(g)], ["Something else.", box]);
+});
+
+test("a harvest under way as the event ends does not count when it opens again", async t => {
+  t.after(() => setWindow(PM, EVENT, true));
+  const { x, y } = place(pixel(0)), before = { stage: STAGE.HARVESTING };
+  for (let wait = 1; wait <= 4; wait++) {
+    const f = await join(t, before, [x, y - 1]);
+    await clickObject(f, pixel(0));
+    tick(wait);
+    const harvested = state(f).harvested;
+    setWindow(PM, EVENT, false);
+    setWindow(PM, EVENT, true);
+    tick(12);
+    assert.equal(state(f).harvested, harvested, `ended after ${wait} ticks`);
+    assert.equal(f.messages.filter(message => /harvest/i.test(message)).length, harvested ? 1 : 0, `ended after ${wait} ticks`);
   }
 });
 

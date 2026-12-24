@@ -22,6 +22,7 @@ function open(api) {
 function close(api) {
   Cutscene.cancelAll();
   Dialogue.cancelAll(api);
+  Objects.end(api);
   Actors.close(api);
   const result = Scene.close(api);
   if (!result.handled) api.log("Halloween 2024 event: " + result.error);

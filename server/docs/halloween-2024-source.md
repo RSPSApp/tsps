@@ -111,6 +111,9 @@ all six; their windows do not overlap.
 16. A player who walks or teleports off on the way back to Marika, or opens a bank or another window there, isn't spoken
     to; she says it when they next talk to her. Further than 32 tiles from her nobody throws a pumpkin or is called over.
 17. The picture map closes when a scene begins, as it would cover it.
+18. A player whose stack of noted pumpkins or masks can't take two more is told which stack it is. The Wiki has only the
+    line for too few free slots, which wouldn't help them.
+19. When the event ends, its open menus close, and a choice or a harvest still under way counts for nothing.
 
 Completing it also unlocks the earlier Halloween music, by the rule the other Halloween events follow
 (`HolidayUnlocks.Music.js`).
@@ -123,9 +126,10 @@ Completing it also unlocks the earlier Halloween music, by the rule the other Ha
 ## Tests
 
 `tests/halloween-2024-event.test.cjs` plays the event with real players, from the first talk to the scroll. It also covers
-every refusal, two players on the field at once, a full inventory, an account under 24 hours of play, each scene's cast
+every refusal, two players on the field at once, a full inventory, full stacks, an account under 24 hours of play, each scene's cast
 and every way out of it (logout, a lost connection, death, a closed chat, the event's end), and what happens to leftover
 items. `tests/halloween-2024-field.test.cjs` has players in the running world, by the packets their client sends: the map
-open while they work, the ticks on which Marika speaks and turns, and leaving her in every pause.
+open while they work, the ticks on which Marika speaks and turns, leaving her in every pause, and menus and harvests that
+the event's end finds open.
 `tests/event-window-restores-world.test.cjs` opens and closes the event around people in the field, and
 `tests/music-holiday-tracks.test.cjs` has the music.

@@ -29,16 +29,19 @@ function due(api, player) {
   if (state.stage === STAGE.READY) return rows(api, { cosmetics: true, tradeables });
   return state.stage === STAGE.COMPLETE ? rows(api, { cosmetics: false, tradeables }) : [];
 }
-/** Free slots still missing for what is owed, planned on a copy of the inventory; 0 when all of it fits. */
-function missingSlots(api, player, list = due(api, player)) {
-  const copy = new api.core.Inventory(player).setItems(player.getInventory().getCopiedItems());
-  let missing = 0;
+/**
+ * What keeps the owed items out of the inventory, planned on a copy of it: `slots`, the free slots still missing, and
+ * `stacks`, the ids of the stacks in it that can't take as many more. null when all of it fits.
+ */
+function shortage(api, player, list = due(api, player)) {
+  const copy = new api.core.Inventory(player).setItems(player.getInventory().getCopiedItems()), short = { slots: 0, stacks: [] };
   for (const row of list) {
     const item = new api.core.Item(row.id, row.amount);
     if (copy.getAddableAmount(item) === row.amount) copy.add(item, false);
-    else missing++;
+    else if (item.getDefinition().isStackable() && copy.getAmount(row.id) > 0) short.stacks.push(row.id);
+    else short.slots++;
   }
-  return missing;
+  return short.slots || short.stacks.length ? short : null;
 }
 function grant(api, player, completion, list, unlock = []) {
   const request = { player, eventKey: Progress.BUNDLE, completion, unlock, rewards: list.map(row => ({ itemId: row.id, amount: row.amount })) };
@@ -61,7 +64,7 @@ function importClaim(api, { player }) {
 function claim(api, player) {
   if (!player.isRegistered() || player.getHitpoints() <= 0 || Progress.read(player).stage !== STAGE.READY) return false;
   const list = due(api, player), tradeables = list.some(row => !row.cosmetic);
-  if (missingSlots(api, player, list) > 0) return false;
+  if (shortage(api, player, list)) return false;
   const settle = claimed => Progress.update(api, player, state =>
     state.stage === STAGE.READY && (state.stage = STAGE.COMPLETE, state.tradeableClaimed = claimed, true));
   const result = grant(api, player, COMPLETION, list, [...rewards.items]);
@@ -80,7 +83,7 @@ function claim(api, player) {
 /** The tradeable rewards for a player who had not played long enough when they finished; false when none are due. */
 function claimTradeables(api, player) {
   const list = due(api, player);
-  if (Progress.read(player).stage !== STAGE.COMPLETE || !list.length || missingSlots(api, player, list) > 0) return false;
+  if (Progress.read(player).stage !== STAGE.COMPLETE || !list.length || shortage(api, player, list)) return false;
   const result = grant(api, player, TRADEABLES_COMPLETION, list);
   if (!result.granted && result.reason !== "already-complete") return false;
   Progress.update(api, player, state => !state.tradeableClaimed && (state.tradeableClaimed = true));
@@ -89,4 +92,4 @@ function claimTradeables(api, player) {
 
 function show(api, player) { EventEnding.show(api, player, rewards); }
 
-module.exports = { COMPLETION, TRADEABLES_COMPLETION, due, missingSlots, importClaim, claim, claimTradeables, show };
+module.exports = { COMPLETION, TRADEABLES_COMPLETION, due, shortage, importClaim, claim, claimTradeables, show };

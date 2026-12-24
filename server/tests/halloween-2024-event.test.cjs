@@ -480,6 +480,32 @@ test("a full inventory keeps the rewards back, and an account under a day old ge
   assert.deepEqual(f.player.getAttribute("events:completions"), ["halloween-2024", "halloween-2024-tradeables"]);
 });
 
+test("a stack that can't take the tradeables keeps all rewards back, and is what the player is told about", async t => {
+  const FULL = 2147483647, [pumpkin, red, , blue] = data.rewards.tradeables;
+  const told = names => `You can't carry any more ${names}. Put some away to receive your Halloween event rewards.`;
+  const late = { stage: STAGE.COMPLETE, harvested: ALL, planted: ALL, head: 1 };
+  for (const [what, progress] of [["on finishing", { ...late, stage: STAGE.READY }], ["afterwards", late]]) {
+    for (const [stacks, names] of [[[[pumpkin, FULL]], "noted pumpkins"], [[[blue, FULL - 1]], "noted blue halloween masks"],
+      [[[pumpkin, FULL], [red, FULL], [blue, FULL - 1]], "noted pumpkins, noted red halloween masks or noted blue halloween masks"]]) {
+      const f = fixture(t, progress);
+      for (const [symbol, amount] of stacks) give(f, symbol, amount);
+      const has = () => JSON.stringify([state(f), f.player.getInventory().getValidItems().map(item => [item.getId(), item.getAmount()])]), before = has();
+      assert.equal((await talk(f)).at(-1), told(names), what);
+      assert.equal(has(), before, `${what}: all of them or none`);
+      // The stack comes first, then what is still missing in slots.
+      fill(f, 0);
+      assert.equal((await talk(f)).at(-1), told(names), `${what}, in a full pack`);
+      for (const [symbol] of stacks) f.player.getInventory().deleteNumber(id(symbol), 2);
+      assert.match((await talk(f)).at(-1), /^You need .* free inventory slots? to receive/, `${what}, in a full pack`);
+      f.player.getInventory().deleteNumber(1511, 28);
+      await talk(f);
+      f.player.getPacketSender().sendInterfaceRemoval();
+      for (const [symbol, amount] of stacks) assert.equal(holds(f, symbol), amount, `${what}: ${symbol} is full again`);
+      assert.equal(state(f).tradeableClaimed, true, what);
+    }
+  }
+});
+
 test("the event's items go with the event, from the inventory and the bank, but not in a restart", t => {
   const f = fixture(t, { stage: STAGE.PLANTING, harvested: ALL, head: 1 }), bank = f.player.getBank(0);
   const symbols = [MAP, SEEDS, "hw24_pumpkin_red", CARVED], ids = symbols.map(id);

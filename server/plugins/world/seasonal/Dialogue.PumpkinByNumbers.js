@@ -46,7 +46,7 @@ function carried(api, player) {
 function talk(api, player) {
   const { stage } = Progress.read(player), { variant, steps } = Transcript.talk(stage, carried(api, player));
   // No line covers the late tradeables: they are handed over with the ordinary one, or the box for no room follows it.
-  const late = stage === STAGE.COMPLETE, room = !late || Rewards.missingSlots(api, player) === 0;
+  const late = stage === STAGE.COMPLETE, room = !late || !Rewards.shortage(api, player);
   if (late && room) Rewards.claimTradeables(api, player);
   return start(api, { player, npc: Actors.marika(), variant, select: () => room ? steps : [...steps, noRoomStep()] });
 }
@@ -125,7 +125,7 @@ function condition(api, event) {
     case "wXJFq7": case "T0RjP3": case "PM-8YD": return understandsGhostCats(api, player);
     case "uvx8lt": return knowsRestaurant(player);
     case "ish87q": return !knowsRestaurant(player);
-    case "YN3fUS": return Rewards.missingSlots(api, player) > 0;
+    case "YN3fUS": return Rewards.shortage(api, player) !== null;
     case "rxJWoS": return true; // The dog's page, "In 2024:".
     // Every other condition on these pages is another event's.
     default: return false;
@@ -218,9 +218,14 @@ function action(api, event) {
 /** Ends a conversation its player has left, unless another one took its place. */
 function drop(player, current) { if (sessions.get(player) === current) clear({ player }); }
 function noRoom(api, event) {
-  const missing = Rewards.missingSlots(api, event.player), text = event.step.styled.replace("[number]", missing);
-  event.text = missing === 1 ? text.replace("slots", "slot") : text;
+  const { slots, stacks } = Rewards.shortage(api, event.player), text = event.step.styled.replace("[number]", slots);
+  event.text = stacks.length ? fullStacks(api, stacks) : slots === 1 ? text.replace("slots", "slot") : text;
   event.box = { statement: true };
+}
+/** Ours: the Wiki has only the line for too few slots, and free slots don't help a stack that is full. */
+function fullStacks({ core }, stacks) {
+  const names = stacks.map(id => `noted ${core.ItemDefinition.forId(id).getName().toLowerCase()}s`), last = names.pop();
+  return `You can't carry any more ${names.length ? names.join(", ") + " or " : ""}${last}. Put some away to receive your Halloween event rewards.`;
 }
 /** Gives the rewards and shows the scroll; Marika goes on once it is closed. */
 function finish(api, player, current, resume) {

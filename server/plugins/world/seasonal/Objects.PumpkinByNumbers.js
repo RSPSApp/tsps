@@ -20,11 +20,15 @@ const ALREADY_CARVED = "You've already carved this. Now isn't the time to make p
 const CARVE_FIRST = "You will need to carve that pumpkin on the pumpkin carving table first.";
 /** Ours: the bin has no line for a full inventory. */
 const NO_SPACE = "You don't have enough inventory space.";
+/** The chatbox's content, and the "What would you like to …?" menu there (`sendCreationMenu`). */
+const CHAT = (162 << 16) | 568, MENU_GROUP = 270;
 /** The seed packet's Destroy (Wiki, Seed packets). Not in destroy-notes.json: outside the event the item is blank. */
 const DESTROY_SEEDS = "You can get another one from Marika.";
 /** player -> their latest click on a patch, which replaces one whose pumpkin is not picked yet. */
 const picking = new WeakMap();
 let scenery = null;
+/** This window of the event and the menus opened in it. Its end replaces it, so nothing begun in it goes on in the next. */
+let current = { menus: new WeakSet() };
 
 /** What an event object is, by its id on the map: { act, index? }. */
 function part(api, objectId) {
@@ -65,7 +69,8 @@ function patch(api, player, index) {
 }
 
 function later({ core }, player, ticks, run) {
-  core.TaskManager.submit(new core.CountdownTask(player, ticks, () => { if (Scene.active() && player.isRegistered() && player.getHitpoints() > 0) run(); }));
+  const begun = current;
+  core.TaskManager.submit(new core.CountdownTask(player, ticks, () => { if (current === begun && player.isRegistered() && player.getHitpoints() > 0) run(); }));
 }
 function animate({ core }, player, seq, delay = 0) {
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(seq), delay));
@@ -73,7 +78,7 @@ function animate({ core }, player, seq, delay = 0) {
 /** The player picks the pumpkin, then throws it to Marika, who drops it in the bin; the scene shows that a moment later. */
 function harvest(api, player, index) {
   const { pick, throw: thrown, fly } = HARVEST, colour = PIXELS[index].wrong, from = player.getLocation().clone(), click = {};
-  const sender = player.getPacketSender(), still = () => picking.get(player) === click && player.getLocation().equals(from);
+  const begun = current, sender = player.getPacketSender(), still = () => picking.get(player) === click && player.getLocation().equals(from);
   picking.set(player, click);
   later(api, player, pick.tick, () => {
     if (!still()) return;
@@ -95,13 +100,13 @@ function harvest(api, player, index) {
       sender.sendSound(thrown.sound, 1, 0);
     });
     later(api, player, fly.tick - HARVEST.harvested, () => { if (Actors.onField(player)) throwPumpkin(api, player, colour); });
-    api.core.TaskManager.submit(new api.core.CountdownTask({}, HARVEST.shownAfter, () => settle(api, player, state.stage)));
+    api.core.TaskManager.submit(new api.core.CountdownTask({}, HARVEST.shownAfter, () => settle(api, player, state.stage, begun)));
   });
 }
 /** The pumpkin has landed: the bin shows it, and Marika calls the player over after the last one, then turns back. */
-function settle(api, player, stage) {
+function settle(api, player, stage, begun) {
   Sync.release(api, player);
-  if (!Scene.active() || stage !== STAGE.HARVESTED) return;
+  if (current !== begun || stage !== STAGE.HARVESTED) return;
   restAfter(api, HARVEST.restAfter);
   if (player.isRegistered() && Actors.onField(player) && !Dialogue.occupied(player)) call(api, player, VARIANTS.HARVESTED);
 }
@@ -128,16 +133,28 @@ function throwPumpkin(api, player, colour) {
   });
 }
 
-/** Opens a "What would you like to …?" menu; `choose(index, amount)` gets the row picked, if the player still stands there. */
+/** Opens a "What would you like to …?" menu; `choose(index, amount)` gets the row picked, if the player still stands there in this window. */
 function menu(api, player, { title, mode }, rows, choose, maxAmount = 1) {
-  const items = rows.map(row => Progress.itemId(api, row.symbol)), at = player.getLocation().clone();
+  const items = rows.map(row => Progress.itemId(api, row.symbol)), at = player.getLocation().clone(), begun = current;
   const creation = new api.core.CreationMenu(title, items, {
     execute(itemId, amount) {
       player.getPacketSender().closeCreationMenu();
-      if (Scene.active() && player.getHitpoints() > 0 && player.getLocation().equals(at)) choose(items.indexOf(itemId), amount);
+      if (current === begun && player.getHitpoints() > 0 && player.getLocation().equals(at)) choose(items.indexOf(itemId), amount);
     },
   }, { labels: rows.map(row => row.label), maxAmount, lastAmount: maxAmount, mode });
+  current.menus.add(creation);
   player.getPacketSender().sendCreationMenu(creation);
+}
+/** The window ends: its menus close, and an answer or a harvest still to come does nothing, also if the event opens again. */
+function end({ core }) {
+  const { menus } = current;
+  current = { menus: new WeakSet() };
+  for (const player of core.World.getPlayers()) {
+    if (!player || !menus.has(player.getCreationMenu())) continue;
+    const sender = player.getPacketSender();
+    // A box that has taken the menu's place in the chat stays.
+    if (sender.getSubInterfaceAt(CHAT)?.groupId === MENU_GROUP) sender.closeCreationMenu(); else player.setCreationMenu(null);
+  }
 }
 const pumpkinRows = () => COLOURS.map(({ key, name }) => ({ symbol: PUMPKIN + key, label: name + " pumpkin" }));
 
@@ -252,4 +269,4 @@ function empty(container, items) {
   return found.length > 0;
 }
 
-module.exports = { interact, useItem, look, destroying, sweep, clearAway };
+module.exports = { interact, useItem, look, destroying, end, sweep, clearAway };

@@ -214,6 +214,51 @@ test("Wiki: Confuse, Weaken or Curse cast on him before the demon is out; other 
   assert.equal(event.handled, false);
 });
 
+test("Confuse, Weaken and Curse clicked on him play the scene instead of starting a fight; any other spell, or a later stage, fights", async (t) => {
+  const { CombatSpells, Item, Skill } = L.core;
+  const RUNES = [554, 555, 556, 557, 558, 559];
+  const click = async (stage, spell) => {
+    const { f, npc } = shaman(t, { stage });
+    f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 70).setCurrentLevel(Skill.MAGIC, 70, false);
+    for (const id of RUNES) f.player.getInventory().add(new Item(id, 100), false);
+    const fights = t.mock.method(f.player.getCombat(), "castSpellOn", () => {});
+    const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    NPCOptionPacketListener.castSpell(f.player, npc.getIndex(), spell.spellId());
+    h.tick(f);
+    return { fought: fights.mock.callCount(), paid: RUNES.some((id) => f.player.getInventory().getAmount(id) < 100) };
+  };
+  for (const spell of [CombatSpells.CONFUSE, CombatSpells.WEAKEN, CombatSpells.CURSE]) {
+    assert.deepEqual(await click(STAGE.SACRED_WATER, spell), { fought: 0, paid: true });
+    assert.deepEqual(await click(STAGE.DEMON_FIRE, spell), { fought: 1, paid: false });
+  }
+  assert.deepEqual(await click(STAGE.SACRED_WATER, CombatSpells.WIND_STRIKE), { fought: 1, paid: false });
+});
+
+test("the scene's casts keep a fight's pace, and none is paid for once the demon is out", async (t) => {
+  const { CombatSpells, Item, Skill } = L.core;
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const BODY_RUNE = 559;
+  const caster = (stage) => {
+    const { f, npc } = shaman(t, { stage });
+    f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 70).setCurrentLevel(Skill.MAGIC, 70, false);
+    for (const id of [555, 557, BODY_RUNE]) f.player.getInventory().add(new Item(id, 100), false);
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    const curse = () => { NPCOptionPacketListener.castSpell(f.player, npc.getIndex(), CombatSpells.CURSE.spellId()); h.tick(f); };
+    return { f, npc, curse, paid: () => 100 - f.player.getInventory().getAmount(BODY_RUNE) };
+  };
+  const eager = caster(STAGE.SACRED_WATER);
+  for (let i = 0; i < 10; i++) eager.curse();
+  assert.equal(eager.paid(), 2, "ten clicks on ten ticks");
+
+  const late = caster(STAGE.BOOK_USED);
+  assert.ok(L.common.units.demon.summon(late.f.player, "octagram", null, { npc: late.npc }), "Nezikchened is out");
+  h.tick(late.f);
+  late.curse();
+  h.ticks(late.f, 3);
+  assert.equal(late.paid(), 0);
+});
+
 test("after the fight: the seeds box, three seeds only as the line after it is continued, and the recorded menus (t3621-3664)", async (t) => {
   const { f, npc } = shaman(t, { stage: STAGE.DEMON_FIRE });
   const said = await talk(f, npc, []);

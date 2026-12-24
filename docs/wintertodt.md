@@ -226,7 +226,7 @@ Lighting, fixing and feeding all take 3 ticks. A player who stands there starts 
 - Brew'ma mixes every pair at once when you use either ingredient on them. Live then opens a two-item box ("Brew'ma quickly mixes two Rejuvenation potions."), seen once; tsps does not yet.
 - Drink restores 30% warmth: anim 829, synth 2401, "You drink some of your potion." and "You have 3 doses of potion left." on the spam channel (capture). The last dose says "You have finished your potion.", as other potions do; it isn't captured.
 
-**Bruma torch:** "Swap" turns it into the off-hand torch and back, in the same slot (capture).
+**Bruma torch:** "Swap" in the pack turns it into the off-hand torch and back, in the same slot (rsprox 233/00727 tick 4439). On a worn torch it moves the torch to the other hand (update post "Slayer Partners", 14 August 2024, and its clip "Slayer Partners (4).gif"). Ours, as no source shows it: with something in the other hand the worn torch stays where it is ("Nothing interesting happens."), and moving it plays no sound.
 
 **Dropping:** roots, kindling, herbs and potions shatter instead of landing (Near-Reality).
 

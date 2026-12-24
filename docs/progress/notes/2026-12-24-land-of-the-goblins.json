@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-24, branch fix/quests-land-of-the-goblins: Grubfoot follows from \"Follow me.\" and Zanik walks along in the Goblin Cave, with follower_npc (varp 447) sent as in rsprox 226/01694; the Makeover Mage's quest talk is his Talk-to until the recipe is told; a refused start ends the talk. Verified by server/tests/land-of-the-goblins-dream-route.test.cjs, not in game. Remaining: Grubfoot's lines on the way, varbits 13600, 13601 and 13617. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
+    "server/tests/land-of-the-goblins-dream-route.test.cjs"
+  ]
+}

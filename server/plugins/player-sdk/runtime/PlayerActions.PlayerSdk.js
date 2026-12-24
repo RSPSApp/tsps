@@ -114,6 +114,12 @@ const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
+const SLASH_WEB = "Slash Web";
+const WEB_CUT_TICKS = 6;
+// A plant cut through is a stump for 7 ticks in the Kharazi Jungle and 11 before the Kendal's cave. A tree takes a chance every 4 ticks.
+const REGROW_TICKS = 15;
+const CUT_THROUGH_TICKS = 150;
 // The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
 const CHARTER_SHIPS = "charter_ships";
 // A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
@@ -129,6 +135,8 @@ const TRIPS_ASKED_FOR = new Map([
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
 ]);
+// A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
+const GATES_TALKED_THROUGH = new Set([10172]);
 const TRIP_TALK_TICKS = 60;
 // Such a trip may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;
@@ -711,9 +719,65 @@ class PlayerActions {
     return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
   }
 
+  /**
+   * Through a web: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
+   * somebody else has cut just now is walked through.
+   */
+  async _cutWeb(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const from = { x: transport.from[0], y: transport.from[1] };
+    const between = (loc) => chebyshev(loc, from) + chebyshev(loc, arrive) <= chebyshev(from, arrive) + 1;
+    const web = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    let clicked = null;
+    while (web()) {
+      if (read.tick() >= deadline) return fail("timeout", "Ran out of time cutting the web", { clicked });
+      clicked = actions.clickTransport(transport);
+      if (clicked.error) return fail("blocked", clicked.error);
+      await this._waitUntil(() => !web(), left(WEB_CUT_TICKS));
+    }
+    write.walk(arrive.x, arrive.y);
+    await actions.waitForSettle(left(10), arrive);
+    return chebyshev(read.getPlayer(), arrive) === 0 ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
+  }
+
+  /** Through a plant: waited for while it is a stump, then cut until the player is past it, however many tries that takes. */
+  async _cutThrough(transport, arrive, deadline) {
+    const { read, actions } = this.sdk.client;
+    const until = Math.min(deadline, read.tick() + CUT_THROUGH_TICKS);
+    const there = () => { const now = read.getPlayer(); return now.z === arrive.z && chebyshev(now, arrive) === 0; };
+    let downSince = null, clicked = null;
+    while (read.tick() < until) {
+      const click = actions.clickTransport(transport);
+      if (click.error) {
+        downSince ??= read.tick();
+        if (!click.down || read.tick() - downSince >= REGROW_TICKS) return fail("blocked", click.error);
+        await actions.waitForTicks(1);
+        continue;
+      }
+      downSince = null;
+      clicked = click;
+      const start = read.getPlayer();
+      const elsewhere = () => !there() && chebyshev(read.getPlayer(), start) > 1;
+      await this._waitUntil(() => there() || !!read.getDialog() || elsewhere(),
+        Math.min(TRANSPORT_WAIT_TICKS, Math.max(1, until - read.tick())));
+      if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      if (read.getDialog()) {
+        await this.dismissBlockingUI();
+        return fail("blocked", `Not let through ${clicked.name}`, { clicked });
+      }
+      if (elsewhere()) return fail("blocked", `${clicked.option} ${clicked.name} led elsewhere`, { clicked });
+      // Told no (an axe above its level): no swing to wait on.
+      if ((read.getPlayer().animation ?? -1) < 0) return fail("blocked", `${clicked.name} is not being cut`, { clicked });
+    }
+    return fail(read.tick() >= deadline ? "timeout" : "blocked", `Did not get through ${clicked?.name ?? transport.menu}`, { clicked });
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
+    if (transport.menu === SLASH_WEB) return this._cutWeb(transport, arrive, deadline);
+    if (require("../client/navigation/Travel.PlayerSdk").CUT_THROUGH.test(transport.menu)) return this._cutThrough(transport, arrive, deadline);
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
@@ -743,6 +807,10 @@ class PlayerActions {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
         await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
         if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
+      }
+      if (GATES_TALKED_THROUGH.has(transport.id)) {
+        await this._askForTrip([], landed, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
       const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();

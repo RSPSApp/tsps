@@ -152,20 +152,11 @@ const WORKSHOP = 1 << 1 | 1 << 2 | 1 << 16 | 1 << 13 | 1 << 5 | 1 << 6 | 1 << 9;
 
 /** `start` begins the step, `saved` is what the next login has, `after` what a player has a while after a stop that was called off. */
 const STEPS = {
-  "The Path of Glouphrie: the discs in the machine": {
+  // The machine holds nothing: the discs stay in the pack until Submit, so a stop, a logout or a challenge only ever sees the player's own things.
+  "The Path of Glouphrie: the discs beside the open machine": {
     actor: () => ({ key: "the_path_of_glouphrie", stage: 16, at: [3222, 3218, 0], items: { [DISC]: 3 } }),
-    start: (client) => { for (let i = 0; i < 3; i++) useOnLoc(client, DISC, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2, [3222, 3219]); assert.equal(count(client.player, DISC), 0); },
+    start: (client) => { clickLoc(client, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2, [3222, 3219]); assert.equal(count(client.player, DISC), 3); },
     saved: (player) => assert.equal(count(player, DISC), 3),
-    after: (player) => assert.equal(count(player, DISC), 0, "still in the machine"),
-  },
-  "The Path of Glouphrie: the discs in the machine, with a full inventory": {
-    actor: () => ({ key: "the_path_of_glouphrie", stage: 16, at: [3222, 3218, 0], items: { [DISC]: 1 } }),
-    start: (client) => { useOnLoc(client, DISC, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2, [3222, 3219]); client.player.getInventory().adds(I.BRONZE_DAGGER, 28); },
-    saved: (player) => {
-      assert.equal(count(player, I.BRONZE_DAGGER), 28);
-      assert.equal(atFeet(player, DISC), 1);
-    },
-    after: (player) => assert.deepEqual([count(player, I.BRONZE_DAGGER), count(player, DISC)], [28, 0], "still in the machine"),
   },
   "Elemental Workshop I: the ore in the furnace": {
     actor: () => ({ key: "elemental_workshop_i", stage: WORKSHOP | FIRE, at: [2724, 9875, 0], items: { [I.ELEMENTAL_ORE]: 1, [I.COAL]: 4 }, levels: [core.Skill.SMITHING] }),
@@ -351,7 +342,7 @@ for (const [name, step] of Object.entries(STEPS)) {
 }
 
 // A challenge puts the player's own things away and gives them back; what a quest holds stays with the quest.
-for (const [name, id, held] of [["The Path of Glouphrie: the discs in the machine", DISC, 3], ["Regicide: the rabbit the guard is eating", "COOKED_RABBIT", 1]]) {
+for (const [name, id, held] of [["Regicide: the rabbit the guard is eating", "COOKED_RABBIT", 1]]) {
   test(`${name}: still there after Pete Kayer's challenges, and in every save`, async () => {
     const itemId = typeof id === "string" ? I[id] : id;
     const begin = async () => {

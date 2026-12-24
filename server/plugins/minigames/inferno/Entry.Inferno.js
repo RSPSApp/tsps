@@ -4,6 +4,7 @@
 // conditions and carries out the fire cape hand-over.
 const { landing } = require("../../world/Landing");
 const run = require("./Run.Inferno");
+const Entering = require("../../combat/EnteringInCombat");
 
 let api;
 let core;
@@ -154,7 +155,7 @@ function jumpIn({ player }) {
     player.sendMessage("You'll need to sacrifice a fire cape to TzHaar-Ket-Keh before you can enter the Inferno.");
     return true;
   }
-  if (run.sessionOf(player) || falling(player)) return true;
+  if (run.sessionOf(player) || falling(player) || Entering.refused(player)) return true;
   fall(player);
   return true;
 }

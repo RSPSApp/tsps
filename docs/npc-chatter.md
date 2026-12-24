@@ -95,8 +95,9 @@ ids of older revisions.
 belong to code that drives them or that only answer a player: bosses, minigames, cutscenes, the
 player-owned house and events, plus NPCs other plugins already make speak. Those are the Viking
 shouters, Sailing's current ducks, the Warriors' Guild's Shanomi and Kamfreena, the Keldagrim
-ticket vendors, the Mort Myre ghasts (Nature Spirit's attack shouts), and the Varlamore wealthy
-citizens, urchins and house owners (Thieving). An NPC whose data comes from its family is
+ticket vendors, the Mort Myre ghasts (Nature Spirit's attack shouts), the Varlamore wealthy
+citizens, urchins and house owners (Thieving), and Pete Kayer, whose own plugin has the fourth of
+his calls, which the data lacks. An NPC whose data comes from its family is
 excluded with any excluded member of that family (the hangman armours, the H.A.M. buyers). Also
 excluded:
 - the Tree Gnome Village chanters, whose "Su tana." / "En tania." belong to the quest's ceremony;

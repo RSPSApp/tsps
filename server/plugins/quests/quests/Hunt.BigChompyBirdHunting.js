@@ -7,12 +7,15 @@
  *   the bait says "!!Croak!!" as the bird says "Gobble!", and the next tick the bait is gone (ticks 1013-1018);
  * - a bird that is not killed flies off with chompy_update_fly_up (30 client cycles late) and "Rawk!" (1098);
  * - a bait bursts with chompy_toad_exploding (30 cycles late) and toad_burst (1457, range 5) (943, 1367).
+ * The bait's own clock (its tries at 24, 49, 74 and 99 ticks, the burst at 99, the toad gone at 100) is from the README's
+ * public recordings ("The bait").
  */
 module.exports = function createChompyHunt(api, callbacks = {}) {
   const { Location, Animation, Graphic, HitDamage, HitMask, RegionManager, World, Task, TaskManager, CacheDefinitions, NpcIdentifiers, Sounds } = api.core;
   const ROLL_INTERVAL = 25;
   const BAIT_LIFETIME = 100;
-  const BIRD_LIFETIME = 100;
+  /** A bird left alone flies off 106 ticks after it landed (README, "A bird leaves"). */
+  const BIRD_LIFETIME = 106;
   const CARCASS_LIFETIME = 200;
   const MIN_LANDING_DISTANCE = 3;
   const MAX_LANDING_DISTANCE = 10;
@@ -21,14 +24,27 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
   const EAT_CROAK_TICK = 4;
   const EAT_DONE_TICK = 5;
   const SQUAWK_SOUND = 1453;
+  const CROAK_SOUND = 1458;
   const BURST_SOUND = 1457;
   const BURST_SOUND_RANGE = 5;
   const EFFECT_DELAY = 30;
-  /** Transcript:Big Chompy Bird Hunting, "standing next to the bloated toad when it explodes" (no capture stood there). */
+  /** A bird that finds its hunter this close backs off (README, "A bird backs away"); the odds are ours, one to six tiles is what it lists. */
+  const SHY_DISTANCE = 2;
+  const SHY_CHANCE = 0.75;
+  const SHY_MAX_STEPS = 6;
+  const SCREECH_SOUND = 1448;
+  /** Shared engine flags: an NPC that never hits back, and one that keeps facing whom it was turned to. */
+  const NO_RETALIATE_FLAG = "combat:no-retaliate";
+  const KEEP_FACING_FLAG = "interaction:keep";
+  /** Transcript:Big Chompy Bird Hunting, "standing next to the bloated toad when it explodes"; spam in the README's recordings. */
   const BURST_MESSAGE = "You're hit by bits of exploding toad!";
+  /** The tick a bait is put down is its first: its 25th, 50th, 75th and 100th are 24, 49, 74 and 99 later. */
+  const FIRST_AGE = 1;
   const LEAVING_FLAG = "chompy-hunt:leaving";
   const BLOCKED_LANDING = RegionManager.BLOCKED_MASK;
   const baits = new Map(), birds = new Map(), carcasses = new Map(), departures = new Map();
+  /** Toads that burst this tick: they stay to be seen bursting (the graphic is 30 cycles late) and go on the next. */
+  const burstToads = new Set();
   let task = null;
   /**
    * Burst hits still waiting in their owner's hit queue. Wiki (Bloated toad): the burst "cannot kill
@@ -136,6 +152,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     const npc = at && spawn(NpcIdentifiers.CHOMPY_BIRD, at, bait.player, bait.area);
     if (!npc) return null;
     birds.set(npc, { npc, player: bait.player, area: bait.area, bait, age: 0, eating: -1 });
+    // A chompy that is shot at never pecks back (README, "A bird backs away").
+    npc.setFlag(NO_RETALIATE_FLAG);
     npc.performAnimation(new Animation(landing.id));
     npc.forceChat("Sqwirk!");
     return npc;
@@ -157,7 +175,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
 
   function removeBait(bait, burst = false) {
     if (!baits.delete(bait.npc)) return;
-    removeActor(bait.npc);
+    if (burst) burstToads.add(bait.npc);
+    else removeActor(bait.npc);
     if (burst) {
       const player = bait.player;
       Sounds.playAreaSound({ soundId: BURST_SOUND, x: bait.at.getX(), y: bait.at.getY(), level: bait.at.getZ(),
@@ -172,7 +191,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
           const hit = new HitDamage(damage, HitMask.RED);
           bursts.add(hit);
           player.getCombat().getHitQueue().addPendingDamage([hit]);
-          player.sendMessage(BURST_MESSAGE);
+          player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, BURST_MESSAGE);
         }
       }
     }
@@ -180,6 +199,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
       remaining: [...baits.values()].filter(other => other.player === bait.player).length });
   }
 
+  function isEating(npc) { return birds.get(npc)?.eating >= 0; }
   function ownsBird(player, npc) { return birds.get(npc)?.player === player; }
   function removeBird(npc) { birds.delete(npc); }
   function ownsCarcass(player, npc) { return carcasses.get(npc)?.player === player; }
@@ -196,10 +216,66 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     bird.npc.setFlag(LEAVING_FLAG);
     bird.npc.getMovementQueue().reset();
     bird.npc.getCombat().reset();
+    stopFacing(bird);
     bird.npc.performAnimation(new Animation(leaving.id, EFFECT_DELAY));
     bird.npc.forceChat("Rawk!");
     departures.set(bird.npc, { npc: bird.npc, player: bird.player, area: bird.area, age: 0 });
     callbacks.onBirdLeft?.({ player: bird.player, npc: bird.npc });
+  }
+
+  /** A bird backing off faces its hunter until it turns back to its bait (README, "A bird backs away"). */
+  function faceHunter({ npc, player }) {
+    npc.setFlag(KEEP_FACING_FLAG);
+    npc.setMobileInteraction(player);
+  }
+  function stopFacing({ npc }) {
+    npc.removeFlag(KEEP_FACING_FLAG);
+    npc.setMobileInteraction(null);
+  }
+
+  /** The first tile up to `steps` straight away from the hunter that the bird can walk to, or null. */
+  function awayFrom(bird, steps) {
+    const at = bird.npc.getLocation(), from = bird.player.getLocation(), z = at.getZ();
+    const dx = Math.sign(at.getX() - from.getX()), dy = Math.sign(at.getY() - from.getY());
+    let x = at.getX(), y = at.getY();
+    for (let i = 0; i < steps; i++) {
+      if (!RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, bird.area) || RegionManager.isWater(new Location(x + dx, y + dy, z))) break;
+      x += dx;
+      y += dy;
+    }
+    return x === at.getX() && y === at.getY() ? null : { x, y };
+  }
+
+  /**
+   * The first time a bird comes within two tiles of its hunter it mostly stops with "Screech!", walks away from them the
+   * next tick and then goes back to its bait. True while it does.
+   */
+  function shies(bird) {
+    const { npc, player } = bird;
+    if (bird.shy === undefined) {
+      if (player.getPrivateArea() !== bird.area || !player.getLocation().isWithinDistance(npc.getLocation(), SHY_DISTANCE)) return false;
+      bird.shy = Math.random() < SHY_CHANCE ? "stopped" : "over";
+      if (bird.shy === "over") return false;
+      npc.getMovementQueue().reset();
+      faceHunter(bird);
+      npc.forceChat("Screech!");
+      player.getPacketSender().sendSound(SCREECH_SOUND);
+      return true;
+    }
+    if (bird.shy === "stopped") {
+      const to = awayFrom(bird, 1 + Math.floor(Math.random() * SHY_MAX_STEPS));
+      bird.shy = to ? "leaving" : "over";
+      if (to) {
+        api.core.PathFinder.calculateWalkRoute(npc, to.x, to.y);
+        faceHunter(bird);
+      } else stopFacing(bird);
+      return to !== null;
+    }
+    if (bird.shy === "leaving" && !npc.getMovementQueue().getDestination()) {
+      bird.shy = "over";
+      stopFacing(bird);
+    }
+    return bird.shy === "leaving";
   }
 
   /** The bird at its bait: "Sqwark!", the peck, the bait's "!!Croak!!" and "Gobble!", then the bait is gone. */
@@ -223,16 +299,19 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     if (bird.eating === EAT_ATTACK_TICK) bird.npc.performAnimation(new Animation(eating.id));
     else if (bird.eating === EAT_CROAK_TICK) {
       bait.npc.forceChat("!!Croak!!");
+      Sounds.playAreaSound({ soundId: CROAK_SOUND, x: bait.at.getX(), y: bait.at.getY(), level: bait.at.getZ(),
+        radius: BURST_SOUND_RANGE, source: bait.npc });
       bird.npc.forceChat("Gobble!");
     } else if (bird.eating >= EAT_DONE_TICK) {
       bait.eaten = true;
       removeBait(bait);
       bird.eating = -1;
-      callbacks.onBaitEaten?.({ player: bird.player, npc: bird.npc });
     }
   }
 
   function tick() {
+    for (const toad of burstToads) removeActor(toad);
+    burstToads.clear();
     for (const departure of [...departures.values()]) {
       if (!departure.player.isRegistered() || departure.area?.isDestroyed() || ++departure.age >= leaving.ticks) {
         departures.delete(departure.npc);
@@ -257,6 +336,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
       } else if (bird.eating >= 0) {
         if (bird.npc.getCombat().getAttacker()) bird.eating = -1;
         else eat(bird);
+      } else if (shies(bird)) {
+        continue;
       } else if (bird.age >= landing.ticks && baits.has(bird.bait.npc) && !bird.npc.getCombat().getAttacker()) {
         if (bird.npc.getLocation().isWithinDistance(bird.bait.at, 1)) eat(bird);
         else if (!bird.npc.getMovementQueue().getDestination()) {
@@ -274,7 +355,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
       if (!bait.attracted && bait.age % ROLL_INTERVAL === 0 && Math.random() < 1 / 5) attract(bait);
       if (bait.age >= BAIT_LIFETIME) removeBait(bait, true);
     }
-    if (baits.size + birds.size + carcasses.size + departures.size === 0) {
+    if (baits.size + birds.size + carcasses.size + departures.size + burstToads.size === 0) {
       task.stop();
       task = null;
     }
@@ -296,7 +377,7 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     }
     const npc = spawn(NpcIdentifiers.BLOATED_TOAD, at, player, area);
     if (!npc) return false;
-    baits.set(npc, { npc, at, area, player, age: 0, attracted: false });
+    baits.set(npc, { npc, at, area, player, age: FIRST_AGE, attracted: false });
     ensureTask();
     return true;
   }
@@ -312,6 +393,8 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     }
   }
   function shutdown() {
+    for (const toad of burstToads) removeActor(toad);
+    burstToads.clear();
     for (const collection of [baits, birds, carcasses, departures]) {
       for (const npc of collection.keys()) removeActor(npc);
       collection.clear();
@@ -319,6 +402,6 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
     task?.stop();
     task = null;
   }
-  return { CARCASS_TICKS: CARCASS_LIFETIME, place, ownsBird, removeBird, ownsCarcass, hasCarcass, trackCarcass, forgetCarcass, cleanup, shutdown,
+  return { CARCASS_TICKS: CARCASS_LIFETIME, place, isEating, ownsBird, removeBird, ownsCarcass, hasCarcass, trackCarcass, forgetCarcass, cleanup, shutdown,
     isLeaving: npc => npc?.hasFlag?.(LEAVING_FLAG) === true };
 };

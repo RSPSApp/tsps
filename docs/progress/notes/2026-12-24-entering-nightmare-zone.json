@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Nightmare Zone",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: starting a dream is refused during combat with another player, until 16 ticks after their last attack; the fee isn't taken then. Ours: live's answer there isn't recorded. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/nightmarezone/Dream.NightmareZone.js",
+    "server/tests/entering-safe-activities-during-combat.test.cjs"
+  ]
+}

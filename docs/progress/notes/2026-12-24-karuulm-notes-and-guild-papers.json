@@ -1,0 +1,11 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch fix/silent-objects: the seven stone chests in the Karuulm Slayer Dungeon give the old notes, which can be read and combined into the Mount Karuulm diary (docs/karuulm-notes.md). Apatura's key opens the Guildmaster's chest in the Hunter Guild, the bookshelf upstairs gives back her papers and her key, and all three papers can be read (docs/key-chests.md). From the Wiki; none of it found on rsprox.net or rsprox.com. Verified by server/tests/old-notes-and-papers.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/KaruulmNotes.plugin.js",
+    "server/plugins/items/OldNotes.js",
+    "server/plugins/objects/KeyChests.plugin.js",
+    "server/plugins/skills/hunter/Rumours.Hunter.js",
+    "server/tests/old-notes-and-papers.test.cjs"
+  ]
+}

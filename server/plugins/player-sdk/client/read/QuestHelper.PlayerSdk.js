@@ -4,6 +4,7 @@
 // Topic: Quest Helper
 
 const { MAIN_MODAL_UID, cacheDefinitions, track } = require("../../runtime/Sdk.PlayerSdk").shared;
+const { NO_MODEL, PUZZLE_GROUPS } = require("../../../quests/questhelper/CacheWidgets.QuestHelper");
 const { PLAYER_INTERACTION_OFFSET } = require("../mirror/ClientScene.PlayerSdk");
 const SCENE_TILES = 104;
 
@@ -26,8 +27,8 @@ function drawnComponents(view, group) {
   return [...looks].map(([id, look]) => {
     const at = view.widgets.position.get(uid(id)) ?? look;
     const text = view.widgets.text.get(uid(id)) ?? look.text;
-    const model = view.widgets.model.get(uid(id)) ?? look.model;
-    return { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), ...(text && { text }), ...(model !== undefined && { modelId: model }),
+    const model = view.widgets.model.get(uid(id)) ?? look.model ?? NO_MODEL;
+    return { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
       ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) };
   });
 }
@@ -69,12 +70,13 @@ class SdkReadQuestHelper {
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
     for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
-    const modals = [...view.widgets.mounts].filter(([, mount]) => mount.targetUid === MAIN_MODAL_UID);
+    const modals = [...view.widgets.mounts].filter(([group, mount]) => mount.targetUid === MAIN_MODAL_UID || PUZZLE_GROUPS.has(group)); // Balloon Controls is a side panel
     const open = new Set([...modals, ...[...view.widgets.opened].filter(([, opened]) => opened?.modal)].map(([group]) => group));
     const widgets = [...open].flatMap((group) => drawnComponents(view, group));
     const listed = new Set(widgets.map((widget) => widget.id));
     for (const group of open) if (!listed.has(group << 16)) widgets.push({ id: group << 16 });
     for (const [id, text] of view.widgets.text) if (typeof text === "string" && text.length && !listed.has(id) && widgets.length < 2000) widgets.push({ id, text });
+    require("../../../quests/questhelper/DrawnButtons.QuestHelper").addDrawnButtons(widgets, (group) => open.has(group));
     // The bridge refuses a snapshot that names an actor it does not hold, and adds the offset to a player's index: the snapshot holds
     // this player and the NPCs within `radius`, no other player.
     const npcs = this.getNearbyNpcs({ radius });

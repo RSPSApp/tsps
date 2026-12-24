@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Merlin's Crystal",
+  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: the completion scroll shows Excalibur at zoom 400, placed at 78,128, with jingle 153, as rsprox.com 6334ae12 (t1549), 80cba5f1 (t1607), d61678ec (t11212) and 6d4a6c71 (t11844). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MerlinsCrystal.Quest.js"
+  ]
+}

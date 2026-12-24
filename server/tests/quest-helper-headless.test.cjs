@@ -174,6 +174,16 @@ test('every mapped widget survives the bridge protocol shape',()=>{
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),noUpdater).widgets,[]);
 });
 
+test('an open puzzle screen shows the text, models and titles the cache gives it',()=>{
+ const looks={471:[[1,{x:0,y:-2,parent:0,text:'Balloon Controls'}]],588:[[1,{x:251,y:128,parent:null,model:27214}]],739:[[2,{x:0,y:0,parent:1,title:'Select Your Goblin'}]]};
+ const deps={...sceneDeps(()=>({npcs:[],objects:[],groundItems:[]})),interfaceLooks:group=>new Map(looks[group])};
+ const open=(...groups)=>{const player=scenePlayer();player.getPacketSender=()=>({getOpenSubInterfaces:()=>groups.map(groupId=>({groupId}))});player.getFrameUpdater=undefined;return collectQuestHelperSnapshot(deps,player).widgets;};
+ assert.deepEqual(open(),[]);
+ assert.deepEqual(open(470,471).map(widget=>[widget.id,widget.text]),[[471<<16|1,'Balloon Controls']],'470 is no puzzle');
+ assert.equal(open(588)[0].modelId,27214);
+ assert.deepEqual(open(739)[0].dynamicChildren,[{id:739<<16|2,index:1,text:'Select Your Goblin'}]);
+});
+
 test('an open text-less modal lists its root component (Dwarf Cannon repair, 409:0)',()=>{
  const player=scenePlayer();
  player.getFrameUpdater=()=>({interfaceTextMap:new Map()});

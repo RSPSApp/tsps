@@ -5,6 +5,7 @@
  * notice board and the entrance now belong to the party's mode.
  */
 const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
+const Entering = require("../../combat/EnteringInCombat");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -632,6 +633,7 @@ function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
   if(player.getAttribute(TREASURE_READY_ATTRIBUTE)){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
+  if(Entering.refused(player))return true;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
   api.emitCustomEvent("league:boss-locked", lock);

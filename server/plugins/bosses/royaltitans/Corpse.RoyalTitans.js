@@ -24,6 +24,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Desiccated pages (both tables roll this id). */
 const PAGES_ITEM_ID = 30640;
@@ -231,13 +232,17 @@ function claimClues(player, session, npc, id) {
   return contributed(session, player) ? ownRoll(player, npc, id, clueEntry) : [];
 }
 
-/** The engine's death roll gives nothing: each claim rolls its claimant's own (ownRoll). */
+/**
+ * The engine's death roll gives nothing but a Slayer key, which lies by the corpse: each claim rolls its claimant's own
+ * (ownRoll).
+ */
 function stashGenerated(event) {
   const session = sessionOfNpc(event.npc);
   if (!session || !Array.isArray(event.drops)) return;
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
+  leaveOnFloor(api, event, session.area);
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }

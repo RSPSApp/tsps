@@ -70,6 +70,8 @@ test("a new Annihilation character has the page's quests, 67 quest points, Herbl
   assert.equal(player.getSkillManager().getMaxLevel(core.Skill.HERBLORE), 3);
   // Every section of Barbarian Training (brut_miniquest), and the Phoenix Gang (varp 145).
   assert.equal(varbit(player, 9613), 10);
+  PM.emitCustomEvent("player:bootstrap-complete", { player }); // the list's counts go out once, after the login
+  assert.equal(varbit(player, 14162), 2, "miniquests completed, as 236/03915: it and Alfred Grimhand's Barcrawl");
   assert.equal(player.getPacketSender().getVarp(145), 10);
   for (const id of [3757, 3758, 3759, 3761, 3762, 3763, 3764, 9609, 9610]) assert.equal(varbit(player, id), 3, `varbit ${id}`);
   assert.equal(player.sent.filter((line) => line.includes("completed a quest")).length, 0);

@@ -71,6 +71,17 @@ class SnapshotStateTest {
   }
 
   @Test
+  void tilesRoundThePlayerExistWhenNoLoadedOnesAreSent() {
+    var state = BridgeTest.snapshot();
+    var at = state.getAsJsonObject("localPlayer");
+    int x = at.get("x").getAsInt() - state.get("baseX").getAsInt(), y = at.get("y").getAsInt() - state.get("baseY").getAsInt();
+    var tiles = new SnapshotClient(state).client.getScene().getTiles()[0];
+    assertNotNull(tiles[x + 24][y], "an empty tile near the player");
+    assertEquals(0, tiles[x + 24][y].getGameObjects().length);
+    assertNull(tiles[x + 25][y]);
+  }
+
+  @Test
   void objectsHaveTheSizeOfTheirDefinitionTurnedWithThem() {
     var state = BridgeTest.snapshot();
     state.add(

@@ -1,0 +1,11 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch fix/camp-dummies-and-services: five objects that did nothing now answer. The Combat Training Camp's dummies give 50 Attack experience for a player's first six hits, Zul-Andra's chest and the Trahaearn mine's mine cart are deposit boxes, the altar in Slepe's church recharges Prayer, and Varrock Museum's information booth opens the clerk's menu (recordings 1757 and 960; the others from the Wiki). Verified by server/tests/camp-dummies-and-services.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/AttackDummies.plugin.js",
+    "server/plugins/objects/BankDepositBooth.plugin.js",
+    "server/plugins/objects/Altars.plugin.js",
+    "server/plugins/world/Museum.plugin.js",
+    "server/tests/camp-dummies-and-services.test.cjs"
+  ]
+}

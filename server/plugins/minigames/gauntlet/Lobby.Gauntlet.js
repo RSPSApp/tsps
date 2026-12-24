@@ -10,6 +10,7 @@
  * completed (varp 2353, the entrance's multiloc).
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Rewards = require("./Rewards.Gauntlet");
@@ -46,7 +47,7 @@ function startRun(player, corrupted) {
 }
 
 function tryStart(player, corrupted) {
-  if (Run.runOf(player)) return true;
+  if (Run.runOf(player) || Entering.refused(player)) return true;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player: player, name: "Crystalline Hunllef", notify: true, locked: false };
   Shared.api().emitCustomEvent("league:boss-locked", lock);

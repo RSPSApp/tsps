@@ -1,8 +1,9 @@
 /** Wiki chasm route; puzzle symbols and scenery come from the live cache. */
-module.exports=function registerChasm({api,stage,open,advance,held,give,val,play,replace,ATTRIBUTES}){
+module.exports=function registerChasm({api,stage,open,advance,held,give,val,play,replace,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {PrivateArea,Boundary,Location,Equipment,TaskManager,CountdownTask}=api.core;
  const ORBS_ATTRIBUTE='while-guthix-sleeps:elemental-orbs',BLOCKS_ATTRIBUTE='while-guthix-sleeps:elemental-blocks';
  const ROUTE_ATTRIBUTE='while-guthix-sleeps:cavity-route',ROCKS_ATTRIBUTE='while-guthix-sleeps:uncovered-braziers';
+ const BRAZIERS_ATTRIBUTE='while-guthix-sleeps:braziers-emptied';
  ATTRIBUTES.push(ORBS_ATTRIBUTE,BLOCKS_ATTRIBUTE,ROUTE_ATTRIBUTE,ROCKS_ATTRIBUTE);
  const MOVARIO=13567,DARVE=13570,LIGHT=5435,LANTERN=4702,REACH=8,ROBES=[29566,29568,29570];
  const SPADE=952,HAMMER=2347,CHISEL=1755,REMAINS=[53809,53810];
@@ -19,8 +20,10 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  const loc=(x,y,z=0)=>new Location(x,y,z),dressed=p=>ROBES.every(id=>p.getEquipment().contains(id));
  function sync(p){
   const orbs=val(p,ORBS_ATTRIBUTE),blocks=val(p,BLOCKS_ATTRIBUTE);
-  p.getPacketSender().sendVarbit(10825,blocks);
-  p.getPacketSender().sendVarbit(10820,open(p)||stage(p)>=760?0:(orbs&8)?(blocks&4?1:2):(blocks&4?3:4));
+  // Live's bits are air 1, water 2, earth 4, fire 8, and the skull goes 2, 4 with the water orb in, 3 with the fire block
+  // too, 0 once open (rsprox 226/01698).
+  p.getPacketSender().sendVarbit(10825,(blocks&1)|(blocks&8?2:0)|(blocks&2?4:0)|(blocks&4?8:0));
+  p.getPacketSender().sendVarbit(10820,open(p)||stage(p)>=760?0:(orbs&8)?(blocks&4?3:4):(blocks&4?1:2));
  }
  class ChasmArea extends PrivateArea{
   constructor(p){super([0,1,2].map(z=>new Boundary(4032,4095,4544,4607,z)).concat([new Boundary(4096,4159,5056,5119,0),new Boundary(4095,4095,4607,4607,3),new Boundary(4068,4090,4608,4611,0)]));this.player=p;this.cast=[];}
@@ -110,18 +113,18 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  function use(e){
   const p=e.player;if(!sessions.has(p))return false;const id=visible(e),item=e.itemId;
   const rock=ELEMENTS.find(a=>a.rocks===id);
-  if(rock&&item===SPADE){const i=ELEMENTS.indexOf(rock);p.setAttribute(ROCKS_ATTRIBUTE,val(p,ROCKS_ATTRIBUTE)|(1<<i));const l=e.object.getLocation();replace(p,rock.brazier,[l.getX(),l.getY(),l.getZ()],10,3);p.sendMessage('You uncover a brazier.');return true;}
+  if(rock&&item===SPADE){const i=ELEMENTS.indexOf(rock);mark(p,ROCKS_ATTRIBUTE,val(p,ROCKS_ATTRIBUTE)|(1<<i));const l=e.object.getLocation();replace(p,rock.brazier,[l.getX(),l.getY(),l.getZ()],10,3);p.sendMessage('You uncover a brazier.');return true;}
   const brazier=ELEMENTS.find(a=>a.brazier===id);
-  if(brazier&&item===CHISEL){if(!held(p,HAMMER)){p.sendMessage('You need a hammer as well as a chisel.');return true;}give(p,brazier.orb);return true;}
+  if(brazier&&item===CHISEL){if(!held(p,HAMMER)){p.sendMessage('You need a hammer as well as a chisel.');return true;}if(give(p,brazier.orb))mark(p,BRAZIERS_ATTRIBUTE,val(p,BRAZIERS_ATTRIBUTE)|(1<<ELEMENTS.indexOf(brazier)));return true;}
   const element=ELEMENTS.find(a=>a.orb===item);
   if(element&&[...ELEMENTS.map(a=>a.recess),SKULL,53619,53620,53621].includes(id)){
    const correct=id===element.recess||element.name==='water'&&[SKULL,53619,53620,53621].includes(id);
    if(!correct){p.sendMessage('This orb does not match the symbol on the recess.');return true;}
-   p.getInventory().deleteNumber(item,1);give(p,element.block);p.setAttribute(ORBS_ATTRIBUTE,val(p,ORBS_ATTRIBUTE)|(1<<ELEMENTS.indexOf(element)));sync(p);return true;
+   p.getInventory().deleteNumber(item,1);give(p,element.block);mark(p,ORBS_ATTRIBUTE,val(p,ORBS_ATTRIBUTE)|(1<<ELEMENTS.indexOf(element)));sync(p);return true;
   }
   const block=ELEMENTS.find(a=>a.block===item);if(!block)return false;
   const top=[SKULL,53618,53619,53620,53621].includes(id)&&e.object.getLocation().getZ()===2;
-  if(top&&block.name==='fire'||id===block.mechanism){p.getInventory().deleteNumber(item,1);p.setAttribute(BLOCKS_ATTRIBUTE,val(p,BLOCKS_ATTRIBUTE)|(1<<ELEMENTS.indexOf(block)));sync(p);p.sendMessage('The elemental block slots into place.');return true;}
+  if(top&&block.name==='fire'||id===block.mechanism){p.getInventory().deleteNumber(item,1);mark(p,BLOCKS_ATTRIBUTE,val(p,BLOCKS_ATTRIBUTE)|(1<<ELEMENTS.indexOf(block)));sync(p);p.sendMessage('The elemental block slots into place.');return true;}
   if(top||ELEMENTS.some(a=>a.mechanism===id)){p.sendMessage('The block does not match this mechanism.');return true;}return false;
  }
  function useItem(e){if(use(e))e.handled=true;}

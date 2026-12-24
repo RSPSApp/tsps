@@ -169,3 +169,38 @@ test("a player with no axe picks up his own axe from the ground", async (t) => {
   assert.equal(count(none, AXE_SHARP), 1);
   assert.equal(said(none, AXE_REFUSAL), false);
 });
+
+const LEFT_BOOT = 5062, RIGHT_BOOT = 5063, EXQUISITE_BOOTS = 5064, BRONZE_DAGGER = 1205, PICK_UP_SOUND = 2582;
+const PAIR = "You now have the perfect pair of boots to bring to the sculptor's model!";
+const SIMILAR = "you already have one that looks similar";
+const boots = (f) => [LEFT_BOOT, RIGHT_BOOT, EXQUISITE_BOOTS].map((id) => count(f, id));
+
+/** A thief in Dromund's house with one boot, and Dromund looking away. */
+function thief(t, held) {
+  const f = actor(t, { attributes: { boots: 1 }, items: [held], at: [2838, 10220, 0] });
+  t.mock.method(f.player.getPacketSender(), "sendSoundEffect");
+  f.player.getSkillManager().setMaxLevel(h.core.Skill.THIEVING, 14).setCurrentLevel(h.core.Skill.THIEVING, 14);
+  t.mock.method(Math, "random", () => 0.9);
+  return f;
+}
+
+test("the second boot, either one, is picked up as any item is and makes the pair", async (t) => {
+  for (const [boot, held] of [[LEFT_BOOT, RIGHT_BOOT], [RIGHT_BOOT, LEFT_BOOT]]) {
+    const f = thief(t, held);
+    await takeFromGround(t, f, boot);
+    assert.deepEqual(boots(f), [0, 0, 1]);
+    assert.equal(said(f, PAIR), true);
+    assert.ok(f.player.getPacketSender().sendSoundEffect.mock.calls.some((call) => call.arguments[0] === PICK_UP_SOUND), "the pick-up sound");
+  }
+});
+
+test("a full inventory leaves the second boot lying there, and a second left boot is refused", async (t) => {
+  const full = thief(t, RIGHT_BOOT);
+  while (full.player.getInventory().getFreeSlots() > 0) full.player.getInventory().adds(BRONZE_DAGGER, 1);
+  const pile = await takeFromGround(t, full, LEFT_BOOT);
+  assert.deepEqual([boots(full), pile.isPendingRemoval()], [[0, 1, 0], false]);
+  const second = thief(t, LEFT_BOOT);
+  await takeFromGround(t, second, LEFT_BOOT);
+  assert.deepEqual(boots(second), [1, 0, 0]);
+  assert.equal(said(second, SIMILAR), true);
+});

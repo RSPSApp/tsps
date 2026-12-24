@@ -16,6 +16,7 @@ enhanced crystal key. Members only.
 | Moon key chest ("Chest", loc 55235, open 55236) | Ruins of Tapoyauik, northern section | Moon key | Open, or the key |
 | Small chests (locs 15722, 15723, 15724 and 15726, open 15725) | H.A.M. Storerooms, below the H.A.M. Hideout | Steel, bronze, silver and iron key (H.A.M.) | Open, or the key |
 | Ancient Vault chest (multiloc 49557, open 49560) | The Ancient Vault's lower level, 3289,6404 | Blood, ice, shadow or smoke quartz | Unlock, or the quartz |
+| Guildmaster's chest (loc 51616, open 51617) | Hunter Guild, upstairs, 1556,3032,1 | Apatura's key | Open, or the key |
 
 The brimstone and Larran's keys come from Konar's and Krystilia's Slayer tasks
 (`plugins/skills/slayer/Keys.Slayer.js`, [slayer.md](slayer.md)). The Elven chest is open to
@@ -116,6 +117,22 @@ shows at the video's resolution; "N coins" for a single coin too, as the recorde
 - **Not built:** the Loot Tracker's "H.A.M. chest (metal)" record, which RuneLite makes from the break line in the
   storerooms' region: the client's tracker takes only the loot-tracker scripts, and live's loot-tracker source list
   (enum 4976) has no H.A.M. chest.
+
+**Guildmaster's chest** (Wiki: Guildmaster's chest, oldid=15202470, and its transcript, oldid=14851744; none found on
+rsprox.net or rsprox.com, searched for what it says, the papers and the key):
+Guildmaster Apatura gives the key after 150 Hunters' rumours, and the chest holds Apatura's note.
+
+- **With the key:** the note, in a box that says "You take a note from the chest." The key stays: the pages of the key and of the
+  note (oldid=15192332 and 15192333) send a player who destroyed the note back to the chest, and one who destroyed the key to
+  Apatura's bookshelf.
+- **Without it:** "You'll need a key to open this chest." in a box.
+- **The bookshelf beside it** (loc 51618, 1553,3035,1; `searchLoreShelf` in `server/plugins/skills/hunter/Rumours.Hunter.js`): Apatura
+  sends a player who turns down one of her papers there ("You can grab it from my bookshelf upstairs whenever you want to read
+  it.", transcript oldid=15255841), and the pages of the tattered request note, the guild history excerpt and the key
+  (oldid=15192448, 15192384 and 15192332) say that a destroyed one can be had there again. It gives what the player has done the
+  rumours for (50, 100 and 150) and does not own.
+- **Ours:** the animation and sound are the crystal chest's; a player who owns the note finds nothing in the chest; the bookshelf gives
+  one thing a search, the oldest first, and its lines; and with a full inventory neither gives anything.
 
 **Larran's chests** (big chest, Leagues 820-821, rev 234; the small chest has no captures and
 is opened the same way, under the same varbit):

@@ -305,6 +305,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
   const ROOM1_TILE = new Location(1861, 4955, 1);
+  const STATION_CART_TILE = new Location(1863, 4956, 1); // off the station's cart (rsprox 242/911712 ticks 6302-6305)
   const LISTENING_TILE = new Location(1888, 4982, 2); // floor beside the 8884 hole at 1889,4982
   const LIBRARY_TILE = new Location(1913, 4965, 2); // floor beside the archive 8884 hole at 1914,4965
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
@@ -1151,14 +1152,14 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   // ==========================================================================
 
   function tunnelEnter(player) {
-    tunnelReached(player);
+    tunnelReached(player, ROOM1_TILE);
     tunnelSeen(player);
   }
 
-  function tunnelReached(player) {
+  function tunnelReached(player, at) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
     setPuzzle(player, 0);
-    player.moveTo(ROOM1_TILE);
+    player.moveTo(at);
     player.getPacketSender().sendVarbit(VARBIT_REGION_STATUS, 1);
   }
 
@@ -1173,8 +1174,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     if (stage < STAGE_STORY_HEARD || stage >= STAGE_WITNESSED || !boardingRemoved(player)) return;
     // Back in after a teleport or a death: to the room they had got to, with what they had done kept.
     event.entry = stage < STAGE_TUNNEL_ENTERED
-      ? { land: () => tunnelReached(player), arrived: () => tunnelSeen(player) }
-      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : ROOM1_TILE), arrived() {} };
+      ? { land: () => tunnelReached(player, STATION_CART_TILE), arrived: () => tunnelSeen(player) }
+      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : STATION_CART_TILE), arrived() {} };
   }
 
   function takeStones(player, green, yellow) {
@@ -1273,7 +1274,8 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
       play(player, RED_AXE_DIRECTOR_CUTSCENE, LISTENING_VARIANT);
       return;
     }
-    if (phase === PUZZLE_FINAL_SET) {
+    // Again for a player who left the last conversation before its end: only that moves the quest on.
+    if (phase === PUZZLE_FINAL_SET || (phase === PUZZLE_DONE && stageOf(player) < STAGE_WITNESSED)) {
       setPuzzle(player, PUZZLE_DONE);
       play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
       return;

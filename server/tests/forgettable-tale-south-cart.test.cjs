@@ -9,9 +9,13 @@ const h = require("./quest-capture-harness.cjs");
 
 const CART = 7028;
 const SOUTH = [2919, 10164];
+const LANDING = [1863, 4956, 1]; // recorded at ticks 6302-6305
+const INNER_CART = 8924;
 const REGION_STATUS = 837;
 const STORY_HEARD = 10;
 const TUNNEL_ENTERED = 13;
+const LIBRARY_SEARCHED = 15;
+const WITNESSED = 16;
 const BOARDING = "quest.forgettable_tale.boarding";
 
 before(async () => {
@@ -38,7 +42,7 @@ test("the southern cart rides into the tunnel once its boarding is off", async (
   assert.deepEqual([glide.getStart().getX() + glide.getEnd().getX(), glide.getStart().getY() + glide.getEnd().getY()], [2926, 10158], "round the bend into the tunnel's mouth");
   h.ticks(f, 1);
   assert.equal(h.stage(f), TUNNEL_ENTERED);
-  assert.deepEqual(xyz(f), [1861, 4955, 1]);
+  assert.deepEqual(xyz(f), LANDING);
   assert.equal(f.calls.findLast((c) => c.name === "sendVarbit" && c.args[0] === REGION_STATUS)?.args[1], 1);
   assert.ok(!h.shown(f), "nothing is said while the screen is black");
   h.ticks(f, 15);
@@ -55,7 +59,7 @@ test("with the boarding up, or before the dwarf's story, the tunnel is inaccessi
 });
 
 test("a player who left the tunnel rides back to where they were in it", (t) => {
-  for (const [stage, puzzle, room] of [[TUNNEL_ENTERED, 1, [1861, 4955, 1]], [TUNNEL_ENTERED + 1, 3, [1888, 4982, 2]]]) {
+  for (const [stage, puzzle, room] of [[TUNNEL_ENTERED, 1, LANDING], [TUNNEL_ENTERED + 1, 3, [1888, 4982, 2]]]) {
     const f = onBoard(t, { stage, puzzle });
     ride(f);
     h.ticks(f, 31);
@@ -65,11 +69,37 @@ test("a player who left the tunnel rides back to where they were in it", (t) => 
   }
 });
 
+test("a player who left the last conversation before its end rides back in and has it again, once", async (t) => {
+  const PUZZLE = "quest.forgettable_tale.puzzle";
+  const f = onBoard(t, { stage: LIBRARY_SEARCHED, puzzle: 6 });
+  const inner = () => {
+    f.player.moveTo(new h.core.Location(1861, 4955, 1));
+    return h.PM.emitObjectInteraction({
+      player: f.player, objectId: INNER_CART, object: new h.core.GameObject(INNER_CART, new h.core.Location(1861, 4956, 1), 10, 0, null),
+      definition: { getActions: () => ["Ride", "Return"], getName: () => "Train cart" }, location: { x: 1861, y: 4956, z: 1 }, clickType: 1, handled: false,
+    });
+  };
+  inner();
+  assert.match(h.shown(f)?.text ?? "", /There's the Red Axe director again!/);
+  f.player.getDialogueManager().reset();
+  assert.deepEqual([h.stage(f), f.player.getAttribute(PUZZLE)], [LIBRARY_SEARCHED, 7]);
+  f.player.moveTo(new h.core.Location(2919, 10165, 0));
+  ride(f);
+  h.ticks(f, 31);
+  assert.deepEqual(xyz(f), LANDING);
+  const said = await h.converse(f, inner);
+  assert.match(said[0], /How did the experiment go\?/, "from its start (the opening line was the last one said, so it is not listed twice)");
+  assert.equal(h.stage(f), WITNESSED, JSON.stringify(said));
+  assert.deepEqual(xyz(f), [2922, 10161, 0], "back at the tunnel's mouth");
+  const again = await h.converse(f, inner);
+  assert.ok(!again.some((line) => line.includes("There's the Red Axe director again!")), JSON.stringify(again));
+});
+
 test("a player who logs out on the way is saved inside the tunnel with the quest moved on", (t) => {
   const f = onBoard(t);
   ride(f);
   h.ticks(f, 5);
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(h.stage(f), TUNNEL_ENTERED);
-  assert.deepEqual(xyz(f), [1861, 4955, 1]);
+  assert.deepEqual(xyz(f), LANDING);
 });

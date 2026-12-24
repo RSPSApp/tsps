@@ -4,12 +4,9 @@ on:
     pull_request:
         paths:
             - 'docs/progress/**'
-            - 'scripts/check-content-progress.mjs'
-            - 'scripts/collect-progress-notes.mjs'
-            - 'scripts/collect-progress-notes.test.cjs'
-            # Imported by the scripts above.
-            - 'scripts/check-parity-ledger.mjs'
-            - 'scripts/run-parity-censuses.mjs'
+            # Read by the ledger check.
+            - 'docs/parity/**'
+            - 'scripts/**'
             - '.github/workflows/progress-checks.yml'
 
 permissions:
@@ -25,4 +22,6 @@ jobs:
               with:
                   node-version: 22
             - run: node scripts/check-content-progress.mjs
+            - run: node scripts/check-parity-ledger.mjs
             - run: node --test scripts/collect-progress-notes.test.cjs
+            - run: node --test scripts/check-parity-ledger.test.cjs

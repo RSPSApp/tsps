@@ -279,14 +279,20 @@ Ten molanisks cling to the walls of the Dorgesh-Kaan South Dungeon as locs of th
 Wiki's ten places (`Molanisk.Slayer.js`, `molanisks.json`). Ringing a Slayer bell within 3 tiles of one
 (Wiki), with the 39 Slayer to fight it, brings it down: the loc plays the jump that starts from its pose
 (6019) and becomes the empty wall (22544), and the molanisk attacks the ringer. A monster already
-fighting them stops (Wiki), and in single combat no longer holds them.
+fighting them stops (Wiki), and in single combat no longer holds them. Other monsters are kept off until
+the molanisk has them, for 8 ticks at most.
 
-- No recording shows a molanisk: the ids are the cache's, by their reference names (rsprox searches for
-  22544, 22545, 6083 and the bell found none).
+- No recording on rsprox.net or rsprox.com shows a molanisk, on a wall or off it: the ids are the cache's,
+  by their reference names. One shows the bell rung, elsewhere and by another player (rsprox.com
+  `f0c60b96fa0b4c73b4d2818a718b2f39`, revision 242, tick 80): the animation 6083, and no sound or message
+  for the player watching.
 - **Left out:** the bell's chat message. The Wiki mentions that there is one ("resounding loudly
   throughout the cavern"), not its words.
-- **Ours:** a ring calls only the nearest, and none while one is already out for that player; below 39
-  Slayer nothing comes down; it climbs back 20 ticks after it was last fought, and is on its wall again
+- It is aggressive towards the player who rang (Wiki) and leaves everyone else alone, as somebody below 39
+  Slayer could not fight it off. When its ringer leaves it goes home. Another player who attacks it has a
+  fight.
+- **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
+  down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
   20 ticks after it died or left (Wiki: "relatively quickly").
 
 ### Wall beasts

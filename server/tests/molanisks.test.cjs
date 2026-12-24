@@ -16,11 +16,12 @@ const { World } = require("../dist/game/World");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const Tasks = require("../plugins/skills/slayer/Data.Slayer");
 const Molanisk = require("../plugins/skills/slayer/Molanisk.Slayer");
 const DATA = require("../plugins/skills/data/molanisks.json");
 
-const MOLANISK = 1, CAVE_BUG = 481, BELL = 10952;
+const MOLANISK = 1, CAVE_BUG = 481, CAVE_CRAWLER = 406, BELL = 10952;
 /** The dungeon is dark: without a light nobody can see to attack (Darkness.plugin.js). */
 const LIT_LANTERN = 4550;
 const { onWall: ON_WALL, empty: EMPTY } = DATA.locs;
@@ -34,14 +35,15 @@ before(async () => {
   core.RegionManager.init();
   PM.emitServerStartup({});
   api = PM.createApi("MolaniskTest");
-  for (const y of [5194, 5220]) for (const x of [2706, 2730, 2748]) core.RegionManager.loadMapFiles(x, y);
+  for (const y of [5194, 5220, 5250]) for (const x of [2706, 2730, 2748]) core.RegionManager.loadMapFiles(x, y);
+  core.RegionManager.loadMapFiles(3514, 9520);
 });
 after(() => PM.emitServerShutdown({}));
 
 const at = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
 const slayerXp = (player) => player.getSkillManager().getExperience(core.Skill.SLAYER);
 
-function join(t, tile, { items = [], worn = {}, slayer = 99 } = {}) {
+function join(t, tile, { items = [], worn = {}, slayer = 99, level = 99 } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setUsername(`molanisk${++count}`);
@@ -53,7 +55,7 @@ function join(t, tile, { items = [], worn = {}, slayer = 99 } = {}) {
   player.setArea(AreaManager.get(player.getLocation()));
   PM.emitPlayerLogin({ player, username: player.getUsername() });
   for (const skill of ["HITPOINTS", "SLAYER", "ATTACK", "STRENGTH", "DEFENCE", "PRAYER"]) {
-    player.getSkillManager().setMaxLevels(core.Skill[skill], 99, false).setCurrentLevel(core.Skill[skill], 99, false);
+    player.getSkillManager().setMaxLevels(core.Skill[skill], level, false).setCurrentLevel(core.Skill[skill], level, false);
   }
   player.getSkillManager().setMaxLevels(core.Skill.SLAYER, slayer, false).setCurrentLevel(core.Skill.SLAYER, slayer, false);
   items.forEach((id, slot) => player.getInventory().setItem(slot, new core.Item(id, 1)));
@@ -139,7 +141,7 @@ test("the map has a molanisk on each of the ten walls, all within reach of the b
   assert.equal(molanisks().length, 0, "none walk about");
 });
 
-test("a Slayer bell brings the nearest one down on its ringer; killed on task it counts, and it goes back on its wall", async (t) => {
+test("a Slayer bell brings it down on its ringer; killed on task it counts, and it goes back on its wall", async (t) => {
   settle(t);
   const [x, y] = WALL;
   const { player, send } = join(t, floorNear(WALL, 2), { items: [BELL, LIT_LANTERN], worn: { [core.Equipment.WEAPON_SLOT]: core.ItemIdentifiers.ABYSSAL_WHIP } });
@@ -242,6 +244,66 @@ test("a monster already fighting the ringer stops, and the molanisk takes over",
   ticks(6);
   assert.equal(npc.getCombat().getTarget(), player);
   assert.notEqual(bug.getCombat().getTarget(), player);
+});
+
+test("a cave crawler that keeps coming back does not get the ringer from the molanisk", async (t) => {
+  settle(t);
+  const wall = DATA.walls.find(([x, y]) => x === 2713 && y === 5213);
+  // Which of the two bites first is a matter of ticks, so the ring comes at a different one each round.
+  for (let round = 0; round < 32; round++) {
+    const { player, send } = join(t, floorNear(wall, 2), { items: [BELL], level: 35 });
+    player.setAutoRetaliate(round % 8 < 4);
+    const [x, y] = at(player);
+    const crawler = spawn(t, CAVE_CRAWLER, x + 1, y);
+    const healed = () => player.setHitpoints(35);
+    ticks(30, () => { healed(); return player.getCombat().getAttacker() !== crawler; });
+    assert.equal(player.getCombat().getAttacker(), crawler, "it attacks by itself");
+    ticks(round % 4, healed);
+    const npc = await lure(send, wall);
+    ticks(12, healed);
+    assert.equal(player.getCombat().getAttacker(), npc, `round ${round}: the molanisk has the player`);
+    assert.equal(npc.getCombat().getTarget(), player);
+    api.removeNpc(crawler);
+    kill(player, npc);
+    World.getPlayers().remove(player);
+    ticks(DATA.returnTicks + 3);
+  }
+});
+
+test("the cave's ways in and out work by clicks: the ladder from the city and the tunnel to the Kalphite Lair", async (t) => {
+  const { player, send } = join(t, [2742, 5236, 3], { items: [LIT_LANTERN] });
+  const dorgeshuun = QuestRuntime.getRegisteredQuests().find((quest) => quest.key === "death_to_the_dorgeshuun");
+  dorgeshuun.setStage(player, 100);
+  const click = async (id, x, y, action) => {
+    const [, , z] = at(player);
+    await send({ type: "object_option", id, x, y, clickType: 1, action });
+    ticks(60, () => { player.setHitpoints(99); return at(player)[2] === z; });
+    ticks(2);
+    return at(player);
+  };
+  assert.deepEqual(await click(22666, 2719, 5241, "Climb-down"), [2715, 5241, 0], "down from the city");
+  assert.deepEqual(await click(22600, 2716, 5241, "Climb-up"), [2719, 5241, 3], "and straight back up");
+  player.moveTo(new core.Location(2712, 5207, 0));
+  ticks(1);
+  assert.deepEqual(await click(22656, 2710, 5206, "Enter"), [3514, 9521, 2], "to the Kalphite Lair");
+  assert.deepEqual(await click(23596, 3515, 9520, "Enter"), [2711, 5206, 0], "and back");
+});
+
+test("it is after its ringer only: somebody else beside it is left alone, and it climbs back", async (t) => {
+  settle(t);
+  const { player, send } = join(t, floorNear(WALL, 2), { items: [BELL] });
+  // In plain sight, of a level it would hunt, and with too little Slayer to hit it.
+  const { player: bystander } = join(t, [WALL[0] + 1, WALL[1] + 1, WALL[2]], { slayer: 1, level: 40 });
+  const npc = await lure(send, WALL);
+  const targets = new Set();
+  const watch = (n) => ticks(n, () => { targets.add(npc.getCombat().getTarget()); });
+  watch(5);
+  assert.ok(targets.has(player), "after the one who rang");
+  player.moveTo(new core.Location(3222, 3218, 0));
+  watch(DATA.idleTicks + DATA.returnTicks + 23);
+  assert.equal(targets.has(bystander), false, "never after the other");
+  assert.equal(npc.isRegistered(), false);
+  assert.ok(locAt(WALL, ON_WALL), "and its wall can be rung again");
 });
 
 test("a ringer who leaves or logs out: it climbs back, and the wall can be rung again", async (t) => {

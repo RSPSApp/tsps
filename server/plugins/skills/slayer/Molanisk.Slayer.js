@@ -4,8 +4,9 @@
  * Molanisks (docs/slayer.md, "Molanisks"): they cling to the walls of the Dorgesh-Kaan South Dungeon
  * as a loc of the map, and only a Slayer bell brings them down.
  *
- * - Ring, within 3 tiles of one (Wiki) and with the 39 Slayer to fight it: the nearest lets go of the
- *   wall, lands on its own tile and attacks the ringer. A monster fighting the ringer stops (Wiki).
+ * - Ring, within 3 tiles of one (Wiki) and with the 39 Slayer to fight it: it lets go of the wall,
+ *   lands on its own tile and attacks the ringer. A monster fighting the ringer stops (Wiki).
+ * - It goes for nobody but its ringer (Wiki), and for whoever attacks it.
  * - The wall stays empty while it is down. Killed, or left alone, it is back on the wall a little later.
  * No recording shows a molanisk. The ids are the cache's (data/molanisks.json); what is ours is named there.
  */
@@ -15,7 +16,7 @@ let api = null;
 let core = null;
 let npcId = -1;
 let slayerLevel = 1;
-/** One per wall: { x, y, z, face, stage: "wall"|"falling"|"down"|"empty", ticks, ringer, npc, landed }. */
+/** One per wall: { x, y, z, face, stage: "wall"|"falling"|"down"|"empty", ticks, ringer, npc, takeOver }. */
 let walls = [];
 
 function init(pluginApi) {
@@ -46,20 +47,11 @@ function swap(wall, from, to) {
   core.ObjectManager.register(loc(wall, to), true);
 }
 
-/** The nearest wall in reach of the bell that has its molanisk on it. */
-function nearestWall(player) {
+/** The wall in reach of the bell that has its molanisk on it: never two, the closest are 7 tiles apart. */
+function wallInReach(player) {
   const at = player.getLocation();
-  let best = null;
-  let bestDistance = DATA.bellRange + 1;
-  for (const wall of walls) {
-    if (wall.stage !== "wall" || wall.z !== at.getZ()) continue;
-    const distance = Math.max(Math.abs(wall.x - at.getX()), Math.abs(wall.y - at.getY()));
-    if (distance < bestDistance) {
-      best = wall;
-      bestDistance = distance;
-    }
-  }
-  return best;
+  return walls.find((wall) => wall.stage === "wall" && wall.z === at.getZ()
+    && Math.max(Math.abs(wall.x - at.getX()), Math.abs(wall.y - at.getY())) <= DATA.bellRange);
 }
 
 function ringBell({ player }) {
@@ -68,7 +60,7 @@ function ringBell({ player }) {
   if (player.getPrivateArea?.()) return;
   if (player.getSkillManager().getCurrentLevel(core.Skill.SLAYER) < slayerLevel) return;
   if (walls.some((wall) => wall.ringer === player)) return;
-  const wall = nearestWall(player);
+  const wall = wallInReach(player);
   if (!wall) return;
   Object.assign(wall, { stage: "falling", ticks: DATA.fallTicks, ringer: player });
   loc(wall, DATA.locs.onWall).performAnimation(new core.Animation(DATA.fallAnim));
@@ -81,7 +73,7 @@ function chases(npc, player) {
     && !npc.getCombat().isOutsideAggressionRange(player);
 }
 
-/** Down from the wall: an ordinary molanisk for everyone, that nothing respawns but its wall. */
+/** Down from the wall: everyone can fight it, it hunts only its ringer, and nothing respawns it but its wall. */
 function land(wall) {
   swap(wall, DATA.locs.onWall, DATA.locs.empty);
   const npc = api.spawnNpc({ id: npcId, x: wall.x, y: wall.y, z: wall.z });
@@ -90,12 +82,15 @@ function land(wall) {
     return;
   }
   npc.__skipDefaultRespawn = true;
-  Object.assign(wall, { stage: "down", ticks: 0, npc, landed: false });
+  const { ringer } = wall;
+  npc.isAggressiveTo = (player) => player === ringer;
+  Object.assign(wall, { stage: "down", ticks: 0, npc, takeOver: DATA.takeOverTicks });
 }
 
 /**
- * As it lands, a monster fighting the ringer loses interest (Wiki). In single combat that one's last hit
- * would still hold the player for the 8 ticks of the PJ timer, so it is no longer their attacker.
+ * A monster fighting the ringer loses interest (Wiki). In single combat that one's last hit would still
+ * hold the player for the 8 ticks of the PJ timer, so it is no longer their attacker. An aggressive one
+ * comes straight back, so this goes on until the molanisk has the ringer, or `takeOverTicks` are over.
  */
 function takeOver(npc, player) {
   for (const other of player.getLocalNpcs?.() ?? []) {
@@ -131,8 +126,8 @@ function step(wall) {
     return;
   }
   if (ringer && !chases(npc, ringer)) wall.ringer = null;
-  if (wall.ringer && !wall.landed) takeOver(npc, wall.ringer);
-  wall.landed = true;
+  if (wall.ringer?.getCombat().getAttacker() === npc) wall.takeOver = 0;
+  if (wall.ringer && wall.takeOver-- > 0) takeOver(npc, wall.ringer);
   if (wall.ringer && npc.getCombat().getTarget() == null) npc.getCombat().attack(wall.ringer);
   const fought = wall.ringer || npc.getCombat().getTarget() || npc.getCombat().getAttacker?.();
   wall.ticks = fought ? 2 : wall.ticks + 1;

@@ -105,6 +105,38 @@ test("a Meiyerditch citizen answers strangers, nobles and the freed ghetto; the 
   assert.deepEqual((await citizen({ quests: DONE, equipment: NOBLE })).texts, ["Hello.", "Oh... Sorry, we're not meant to talk to the nobles."]);
 });
 
+test("after the quest a citizen agrees before the menu, whichever greeting it was", async (t) => {
+  const greetings = new Set();
+  for (let click = 0; click < 60 && greetings.size < 4; click++) {
+    const { texts } = await talkTo(t, 3780, [3627, 3223], { quests: { [HALLOWVALE]: "complete" } });
+    greetings.add(texts[0]);
+    assert.equal(texts.length, 4, texts.join(" / "));
+    assert.equal(texts[2], "Well, I guess so.", texts.join(" / ")); // rsprox 395:18, 25, 126, 182
+  }
+  assert.deepEqual([...greetings].sort(), ["Hello?", "Hey, don't sneak up on me like that!", "Oh, hello. How's everything?", "What? What's wrong?"]);
+});
+
+test("the ghetto's talks end where the ghetto does: Ver Sinhaza's people keep their own", async (t) => {
+  const THEATRE = ["It can't be that hard can it?", "I guess this will be my last day of blood tithes, one way or another.",
+    "I will survive the Theatre! Just like Serafina did!", "Soon I will be free!", "I'm starting to think I made a mistake coming here.",
+    "Can't talk. I need to prepare myself."];
+  const TO_NOBLE = "Oh... Sorry, we're not meant to talk to the nobles.";
+  for (const quests of [{}, { [HALLOWVALE]: 50 }, { [HALLOWVALE]: 80 }, { [HALLOWVALE]: "complete" }]) {
+    // The citizen beside the bank walks x 3646-3652.
+    for (const [id, x, y] of [[8331, 3649, 3215], [8331, 3646, 3215], [8329, 3652, 3226]]) {
+      const { texts } = await talkTo(t, id, [x, y], { quests });
+      assert.ok(texts.length === 1 && THEATRE.includes(texts[0]), `${id} at ${x}: ${texts}`);
+      assert.equal((await talkTo(t, id, [x, y], { quests, equipment: NOBLE })).texts.at(-1), TO_NOBLE, `${id} at ${x}`);
+    }
+    // The bank's vyrewatch, who had the ghetto's words while the quest makes contact.
+    assert.deepEqual((await talkTo(t, 8251, [3647, 3208], { quests })).texts, ["Clear off food sack.", "Could you send me to the mines? | Sorry."]);
+  }
+  // The ghetto's own, as far east and north as they walk.
+  for (const [id, x, y] of [[3784, 3643, 3282], [3788, 3631, 3328]]) {
+    assert.match((await talkTo(t, id, [x, y])).texts[0], /^What're you doin' in here\?/, `${id} at ${x}, ${y}`);
+  }
+});
+
 test("the vyrewatch in Slepe say the recorded lines, and take a noble for one of theirs", async (t) => {
   // rsprox 391 (2025-06-28), 12 clicks; the disguised line is from 406.
   const RECORDED = ["Get lost, food sack!", "Get out of my face, food sack, I don't 'play' with my food.", "Go away!"];

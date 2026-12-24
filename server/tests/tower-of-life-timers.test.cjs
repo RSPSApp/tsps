@@ -149,3 +149,43 @@ test("a puzzle solved by a player who left works at the next Fix", async (t) => 
   h.ticks(f, 10);
   assert.equal(f.player.getAttribute(PIPES_DONE), 2);
 });
+
+// ------------------------------------------------------------------ the mind puzzle
+
+const MAGIC = ["With the aid of 5 fire runes.", "With the help of the magical dragonstones!", "Runecraft, enchant jewellery, perform alchemy.", "Turn them into bananas or peaches!"];
+
+test("the mind puzzle's overlay and camera go with the player, however they go and at every question", async (t) => {
+  for (const [way, leave] of Object.entries(WAYS_OUT)) {
+    if (way === "logout") continue;
+    for (let answered = 0; answered <= MAGIC.length; answered++) {
+      const label = `${way} after ${answered} answers`;
+      const f = actor(t, 12, { at: TOP_FLOOR });
+      await h.talk(f, h.spawn(f, NPC.CAGED, [2649, 3219, 3]));
+      const queue = MAGIC.slice(0, answered);
+      for (let i = 0; i < 100; i++) {
+        const box = h.shown(f);
+        if (box?.who === "menu" && !queue.length) break;
+        if (box?.who === "menu") await h.choose(f, queue.shift());
+        else if (box) await h.continueLine(f);
+        else h.tick(f);
+      }
+      assert.deepEqual([f.view.overlay, f.view.camera, h.shown(f)?.who], [true, true, "menu"], label);
+      leave(f);
+      h.ticks(f, SETTLE);
+      assert.equal(h.stage(f), 14, label);
+      await assertFree(f, label);
+      done(f);
+    }
+  }
+});
+
+test("the mind puzzle's overlay and camera go with a step, Escape, the run orb, an emote and a side tab", async (t) => {
+  for (const click of Object.keys(CLICKS)) {
+    const f = actor(t, 12, { at: TOP_FLOOR });
+    await h.talk(f, h.spawn(f, NPC.CAGED, [2649, 3219, 3]));
+    for (let i = 0; i < 100 && !f.view.overlay; i++) h.shown(f) ? await h.continueLine(f) : h.tick(f);
+    await h.dispatch(f, CLICKS[click](f));
+    h.ticks(f, 3);
+    assert.deepEqual([f.view.overlay, f.view.camera, h.shown(f)], [false, false, null], click);
+  }
+});

@@ -500,6 +500,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
         closeMind(player);
         return;
       }
+      // Moved away with the chat still up: a teleport closes it, a plain move does not.
+      if (!talk.here()) {
+        closeMind(player);
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
       watchMind(player, talk);
     }));
   }
@@ -512,7 +518,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     sendVarbit(player, VARBIT_MIND_ALIGN, MIND_START);
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, MIND_OVERLAY_GROUP, 1);
     mindCamera(player, MIND_VIEW.RIGHT, 10);
-    const talk = { next: 0 };
+    const talk = { next: 0, here: onTheWay(player) };
     mindTalk.set(player, talk);
     watchMind(player, talk);
     event.box = { statement: true };

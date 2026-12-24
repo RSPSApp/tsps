@@ -130,7 +130,13 @@ so these rules follow from what each player can see, not from a recording.
 
 `blockWalk: "all"`, or `NPC.BLOCKS_PLAYERS_FLAG` (with `NPC.BLOCKS_PROJECTILES_FLAG` for shots)
 set by a plugin: Pest Control brawlers, Castle Wars and Soul Wars barricades, the Agility
-Pyramid's blocks.
+Pyramid's blocks, and on Ape Atoll the bearded Monkey Guard (5276) and the two Elder Guards (5277, 5278).
+
+- Bearded guards: "cannot be walked through" (Wiki Monkey Guard); the Elder Guards "block entry to the
+  palace" (Wiki Elder Guard). No recorded player walked onto one, except in the Elder Guard's own scripted
+  escort (local 1003229 ticks 406-408 and 596-598).
+- The Monkey Guard without a beard (5275) does not hold it: players walked through it 13 times (local
+  1003229 ticks 2202 and 2214, local 1003132 tick 5461).
 
 It stops other monsters as well as players (Wiki Brawler: "this impassibility also affects
 other monsters"): torchers, defilers, shifters and spinners never stepped onto a standing

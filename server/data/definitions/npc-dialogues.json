@@ -1189266,8 +1189266,91 @@
               "text": "Do you know anything about the King's favourite dish?",
               "steps": [
                 {
-                  "type": "missing",
-                  "id": "9FBxVj"
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "How do you know about that - It's top secret information you know.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Well, I am also on a top secret mission."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Ah I see, can you tell me what the mission is?",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Well, it's on a strict need to know basis. I'm sure you understand."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Of course, of course.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "However, I think I can trust you with sensitive material."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Iwazaru",
+                  "text": "(Iwazaru raises an eyebrow dubiously.  You give him a wink.)",
+                  "speaker_ids": [
+                    2977
+                  ]
+                },
+                {
+                  "player": "(You whisper in Mizaru's ear) I've been charged with organising a secret party to celebrate the king's birthday, keep it quiet though, don't let a single monkey know."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Well, in that case, you definitely do need to know the recipe.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "The King has a real soft spot for Roasted Giant Snake stuffed with sliced banana and monkey nut paste.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Iwazaru",
+                  "text": "GGHHMM! (Iwazaru starts jumping up and down)",
+                  "speaker_ids": [
+                    2977
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Yup, you need to find some bananas, and some monkey nuts and stuff a Giant snake with them, It's as simple as that.  Stop hassling me Iwazaru.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Where do I find this stuff then?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Every monkey knows where to get hold of nuts and bananas, but I believe that the snakes live on a nearby island.  Never seen one myself.",
+                  "speaker_ids": [
+                    2975
+                  ]
                 }
               ]
             }

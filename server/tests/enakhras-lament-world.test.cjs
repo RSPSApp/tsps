@@ -485,12 +485,12 @@ test('the camel pedestal answers in message boxes', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const pedestal = [3104, 9312];
   const clay = h.actor(t, { stage: 14, items: [I.SOFT_CLAY], at: [3104, 9311, 1] });
-  await itemOnObject(clay, I.SOFT_CLAY, 10988, pedestal);
+  await itemOnObject(clay, I.SOFT_CLAY, 10987, pedestal);
   feedback(clay, {
     box: 'You press the soft clay into the hollow, and make a positive mould of it.', animations: [810],
   }, 'clay');
   const head = h.actor(t, { stage: 14, items: [I.STONE_HEAD_5], at: [3104, 9311, 1] });
-  await itemOnObject(head, I.STONE_HEAD_5, 10988, pedestal);
+  await itemOnObject(head, I.STONE_HEAD_5, 10987, pedestal);
   feedback(head, { box: 'You place the stone head into the hollow. It fits exactly.', animations: [810], sounds: [1558] }, 'head');
   await h.continueLine(head);
   assert.equal(h.shown(head)?.text, 'Ow, not another headache...', 'the headache follows the box');
@@ -586,7 +586,7 @@ test('the wall and its rubble send the recorded feedback', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const attributes = { [BITS]: GLOBES };
   const rubble = h.actor(t, { stage: 18, at: [3107, 9295, 1], attributes });
-  await h.dispatch(rubble, { type: 'object_option', id: 34663, x: 3108, y: 9295, clickType: 1 });
+  await h.dispatch(rubble, { type: 'object_option', id: 11040, x: 3108, y: 9295, clickType: 1 });
   for (let i = 0; i < 4 && rubble.animations.length === 0; i++) h.tick(rubble);
   assert.equal(rubble.player.getInventory().getAmount(I.SANDSTONE_5KG_), 0, 'no stone with the animation');
   h.tick(rubble);

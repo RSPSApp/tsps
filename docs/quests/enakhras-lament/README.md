@@ -25,6 +25,13 @@ both as they were, and fitting the limb again plays the scene. The door stays sh
 (2062, 2106, 2306); the sigil goes and its lock is set as its box is continued (923317, 2049-2053; 241/911550,
 3287-3362). 241/911550, 243/970588, 243/971060 and 243/971230 agree on the limb doors.
 
+The rest is from two whole playthroughs on normal worlds, rev 243: rsprox.com 545344dee44043a1aa9cb3153306871d (ticks
+2736-4368) and 7471478c65284343bc2a59e9b52ddf2f (3746-5467), named by their first eight digits below.
+
+The pedestal, braziers, fountain and rubble are the map's own multilocs, so each player sees their own progress:
+varbit 1575 is 16 with the head (545344de, 3949), then 17, 19, 23 and 31 with the blood, ice, smoke and shadow globes
+(3971-4057).
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

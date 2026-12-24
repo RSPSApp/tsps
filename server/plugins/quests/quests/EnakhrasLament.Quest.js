@@ -20,14 +20,14 @@
  * choice/made, limb/door/globe/brazier bits, wall stones, camulet unlimited).
  *
  * World wiring:
- *   - The surface statue (10952), fallen statue (10970), wall (11026/11027) and
- *     secret entrances (11045-11048) are cache multilocs driven by per-player
- *     varbits. Other temple scenery the cache leaves absent is registered here.
- *   - Middle floor (plane 1): Pedestal 10988 (3104,9312), six Brazier 11017
- *     (3114-3118 x 9306/9309), the Furnace grate NPC 3574 (3116,9323), Crust of
- *     ice NPC 3573 (3092,9308) becoming Fountain 11007, Rubble 34663 (3108,9295),
- *     the wall multilocs (3100/3105,9291) and the four secret-entrance sand
- *     piles (10950).
+ *   - The surface statue (10952), fallen statue (10970), wall (11026/11027),
+ *     secret entrances (11045-11048), pedestal (10987), braziers (11011-11016),
+ *     fountain (11006) and rubble (11040) are cache multilocs driven by
+ *     per-player varbits; nothing of the temple's scenery is registered here.
+ *   - Middle floor (plane 1): the pedestal (3104,9312), the six braziers
+ *     (3114-3118 x 9306/9309), the Furnace grate NPC 3574, Crust of ice NPC 3573
+ *     over the fountain, the rubble (3108,9295), the wall multilocs
+ *     (3100/3105,9291) and the four secret-entrance sand piles (10950).
  *   - NPCs: the cache surface Lazim spawn 6150 (3191,2926; varbit 1604
  *     transforms it to 3580), the owner-scoped temple Lazim (3131,9320),
  *     Boneguard 3570 (3104,9307,2) and 3577 (3105,9297,1), Enakhra 3575
@@ -40,8 +40,6 @@
  * Magic XP and the Camulet.
  *
  * Gaps / approximations:
- *   - The pedestal remains a shared world object; the statue, wall, entrances,
- *     temple NPCs/cutscene actors and open quest doors are player-local.
  *   - The transcript dump has no refusal lines for locked doors or an unsolved
  *     barrier; short system messages are used. It also marks the Lazim/Zamorak/
  *     Icthlarin granite-chisel results and the "after choosing a head" variant as
@@ -171,6 +169,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_M_DOOR = 1612;
   const VARBIT_R_DOOR = 1613;
   const VARBIT_K_DOOR = 1614;
+  const VARBIT_PEDESTAL_HEAD = 1580;
   const VARBIT_SEEN_PEDESTAL = 1618;
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
   // The four secret entrances (the cache's boulder varbits).
@@ -412,16 +411,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ObjectIdentifiers.FALLEN_STATUE_16,
   ]);
   const PEDESTAL = ObjectIdentifiers.PEDESTAL; // 10988
-  const PEDESTAL_HEAD = ObjectIdentifiers.PEDESTAL_2; // 10989
+  const PEDESTAL_LAST = 11004; // The head and all four globes; 10989-11003 are the other mixes.
+  /** The cache's multilocs a click names; the player's own varbits decide which form each shows. */
+  const MULTILOC_IDS = new Set([SURFACE_STATUE_MULTILOC_ID, 10987, 11040]); // the statue, the pedestal, the rubble
   const BARRIER_X = 3104; // the middle of its three panels
   const BARRIER_Y = 9319;
   const PEDESTAL_TILE = { x: 3104, y: 9312, z: 1 };
   const MAGIC_BARRIER = ObjectIdentifiers.MAGIC_BARRIER; // 11005
-  const FOUNTAIN = ObjectIdentifiers.FOUNTAIN_12; // 11007
-  const FOUNTAIN_TILE = { x: 3091, y: 9307, z: 1 };
   const RUBBLE = ObjectIdentifiers.RUBBLE_13; // 34663
-  const RUBBLE_TILE = { x: 3108, y: 9295, z: 1 };
-  const BRAZIER = ObjectIdentifiers.BRAZIER; // 11017
   const WALL_MULTILOC_IDS = new Set([11026, 11027]); // Cache locs at 3100/3105, transform on varbit 1602.
   const SECRET_ENTRANCE = ObjectIdentifiers.SECRET_ENTRANCE; // 11050
   const BOULDER_NORTH_MULTILOC_ID = 11045; // Cache loc; transform on varbit 1598.
@@ -539,7 +536,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const SAND_PILE_EXITS = new Map(SECRET_ENTRANCES.map((entrance) => [entrance.pile, entrance]));
 
   let quest;
-  let worldInstalled = false;
   /** Owner-scoped temple NPCs, one set per player. */
   const playerNpcs = new WeakMap();
   /** Per-player open quest doors: player -> Map(viewKey -> state). */
@@ -632,6 +628,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_ICE_ROOM, hasBit(player, BIT_ICE) ? 1 : 0],
       [VARBIT_SMOKE_ROOM, hasBit(player, BIT_SMOKE) ? 1 : 0],
       [VARBIT_SHADOW_ROOM, hasBit(player, BIT_SHADOW) ? 1 : 0],
+      [VARBIT_PEDESTAL_HEAD, stage >= STAGE_PEDESTAL_DONE ? 1 : 0],
       ...brazierBits.map((bit, index) => [VARBIT_BRAZIER_IDS[index], (bitfield & bit) !== 0 ? 1 : 0]),
       // The cache multivar is 3 + the four taken-limb flags packed into bits 2-5.
       [VARBIT_FALLEN_STATUE_MULTIVAR, 3 | (((bitfield & ALL_LIMB_BITS) >>> 0) << 2)],
@@ -1562,10 +1559,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
-    // The map places the statue's multiloc and a click names it; the varbit decides which stage shows.
-    const statueId = objectId === SURFACE_STATUE_MULTILOC_ID
-      ? api.core.ObjectDefinition.forPlayer(objectId, player)?.id ?? objectId
-      : objectId;
+    const statueId = shownObject(player, objectId);
     if (statueId === FLAT_GROUND && itemId === SANDSTONE_BASE) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BASE_MADE || !has(player, SANDSTONE_BASE)) return;
@@ -1608,7 +1602,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "bottom-floor-of-enakhra-s-temple-using-chisel-on-the-fallen-statue", stripOptionSteps);
       return;
     }
-    if (objectId === PEDESTAL || objectId === PEDESTAL_HEAD) {
+    if (isPedestal(shownObject(player, objectId))) {
       handlePedestalItem(event);
       return;
     }
@@ -1620,10 +1614,19 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (brazier) {
       event.handled = true;
       const unlitCandle = itemId === CANDLE && brazier.fuel === LIT_CANDLE;
-      if ((brazier.fuel !== itemId && !unlitCandle) || !has(player, itemId)) return;
+      if ((brazier.fuel !== itemId && !unlitCandle) || !has(player, itemId) || hasBit(player, brazier.bit)) return;
       take(player, itemId, 1);
       lightBrazier(player, brazier, unlitCandle);
     }
+  }
+
+  /** The form of a multiloc this player sees. */
+  function shownObject(player, objectId) {
+    return MULTILOC_IDS.has(objectId) ? api.core.ObjectDefinition.forPlayer(objectId, player)?.id ?? objectId : objectId;
+  }
+
+  function isPedestal(objectId) {
+    return objectId >= PEDESTAL && objectId <= PEDESTAL_LAST;
   }
 
   function isStatueObject(objectId) {
@@ -1657,7 +1660,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_INNER_OPEN || !has(player, HEAD_CAVITY)) return;
       take(player, HEAD_CAVITY, 1);
-      swapPedestal(true);
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-using-the-stone-head-cavity-on-the-pedestal");
       advanceTo(player, STAGE_PEDESTAL_DONE);
       checkGlobes(player);
@@ -1798,7 +1800,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       } else {
         setBit(player, BIT_ICE);
         removeQuestNpc(player, CRUST_OF_ICE_NPC_ID);
-        ensureObject(FOUNTAIN, FOUNTAIN_TILE);
         checkGlobes(player);
         startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-cast-fire-bolt-blast-wave-or-surge-on-crust-of-ice");
       }
@@ -1838,7 +1839,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function takeRubble(event) {
-    if (event.objectId !== RUBBLE) return;
+    if (shownObject(event.player, event.objectId) !== RUBBLE) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
@@ -2074,26 +2075,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // World state
   // ==========================================================================
 
-  function ensureObject(id, tile, type = 10, face = 0) {
-    const location = new Location(tile.x, tile.y, tile.z ?? 0);
-    for (const object of ObjectManager.objectsAt(location)) {
-      if (object.getId() === id) return;
-    }
-    ObjectManager.register(new GameObject(id, location, type, face, null), true);
-  }
-
-  function clearObjectsAt(tile, ids) {
-    const location = new Location(tile.x, tile.y, tile.z ?? 0);
-    for (const object of [...ObjectManager.objectsAt(location)]) {
-      if (ids.has(object.getId())) ObjectManager.deregister(object, true);
-    }
-  }
-
-  function swapPedestal(headPlaced) {
-    clearObjectsAt(PEDESTAL_TILE, new Set([PEDESTAL, PEDESTAL_HEAD]));
-    ensureObject(headPlaced ? PEDESTAL_HEAD : PEDESTAL, PEDESTAL_TILE);
-  }
-
   /**
    * The temple's NPCs are owner-scoped: core hides an owner-only NPC from
    * everybody else, so freeing a boneguard or melting the ice for one player
@@ -2134,19 +2115,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
   }
 
-  function installWorld() {
-    if (worldInstalled) return;
-    worldInstalled = true;
-    ensureObject(PEDESTAL, PEDESTAL_TILE);
-    for (const key of BRAZIERS_BY_TILE.keys()) {
-      const [x, y] = key.split(",").map(Number);
-      ensureObject(BRAZIER, { x, y, z: 1 });
-    }
-    ensureObject(RUBBLE, RUBBLE_TILE);
-    // The surface Lazim is the cache's shared 6150 spawn at 3191,2926 (varbit 1604
-    // transforms it to 3580). Spawning another 3580 beside it duplicated him.
-  }
-
   /** Capture 105537: five single big bones at the boneguard's tile, the player's drop. */
   function dropFreedSpiritBones(player) {
     const at = new Location(BONEGUARD1_TILE.x, BONEGUARD1_TILE.y, BONEGUARD1_TILE.z);
@@ -2161,7 +2129,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function handleLogin({ player }) {
-    installWorld();
     ensureTempleNpcs(player);
     sendAuxVarbits(player);
     refreshQuestList(player);
@@ -2235,7 +2202,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_ENTRANCES, 0);
   api.registerArea(new EastEntranceArea([eastApproach]));
 
-  api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(cleanupPlayerTemple);
   api.onCustomEvent("quest:stage-changed", sendAuxOnStageChanged);

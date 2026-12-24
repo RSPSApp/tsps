@@ -219,7 +219,8 @@ test("a death inside takes the skull, and a later skull runs as usual, in the Ne
   await enter(f);
   await die(f);
   assert.equal(f.p.isSkulled(), false);
-  for (const place of [[3222, 3218], NEXUS, INNER_RING]) {
+  // The Nexus first: a skulled tick anywhere else would end the wait by itself.
+  for (const place of [NEXUS, INNER_RING, [3222, 3218]]) {
     f.p.moveTo(new core.Location(...place, 0));
     core.CombatFactory.skull(f.p, core.SkullType.WHITE_SKULL, 60);
     await ticks(f, 40);

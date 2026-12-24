@@ -33,7 +33,7 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
   restarts it. It comes on the landing, five ticks after the Mage's Teleport, with no chat line (rsprox
   1636, ticks 6877-6882). Inside, its timer stands at 10 minutes (`Runecrafting.plugin.js`, over
   `player:skull-hold`), through a logout as well, and runs from the tick the player is out by a rift, a
-  teleport or the Nexus's way out. A death inside takes the skull, as any death does. An abyssal
+  teleport or the Nexus's way out. A death inside takes the skull. An abyssal
   bracelet worn on landing prevents the skull for a charge; already skulled, it leaves that skull
   running and uses none ([Abyssal bracelet](https://oldschool.runescape.wiki/w/Abyssal_bracelet)).
   **Ours:** the bracelet's charge goes on the landing, with the skull it prevents; a longer skull the

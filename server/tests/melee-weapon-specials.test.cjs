@@ -572,6 +572,30 @@ test("Blood Sacrifice heals 15% of the target's max Hitpoints, capped at 25 on N
   assert.deepEqual(run(player).healed, [14], "floor(99 * 0.15)");
 });
 
+test("Blood Sacrifice no longer affects a player who teleported or left an instance, even beside the attacker (Wiki)", () => {
+  const ags = special("ancient_godsword").getCombatMethod();
+  const run = (moves) => {
+    tasks.length = 0;
+    let serial = 7;
+    const said = [], healed = [], pending = [];
+    const attacker = {
+      isPlayer: () => true, isRegistered: () => true, getHitpoints: () => 99, calculateDistance: () => 1, heal: (amount) => healed.push(amount),
+    };
+    const target = {
+      isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; }, getSkillManager: () => ({ getMaxLevel: () => 99 }),
+      getTeleportSerial: () => serial, isRegistered: () => true, getHitpoints: () => 99, performGraphic() {},
+      sendMessage: (line) => said.push(line),
+      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => pending.push(hits) }) }),
+    };
+    ags.handleAfterHitEffects(hit(target, 30, true, attacker));
+    if (moves) serial++;
+    tasks[0].execute();
+    return { last: said.at(-1), healed: healed.length, damage: pending.length };
+  };
+  assert.deepEqual(run(true), { last: "You have escaped the blood sacrifice.", healed: 0, damage: 0 });
+  assert.deepEqual(run(false), { last: "You have been sacrificed.", healed: 1, damage: 1 });
+});
+
 test("Blood Sacrifice heals only the damage it does to a target with fewer than 25 Hitpoints left (Wiki)", () => {
   const ags = special("ancient_godsword").getCombatMethod();
   tasks.length = 0;

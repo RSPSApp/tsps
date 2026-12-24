@@ -7172,6 +7172,66 @@ test('logging out of a battle, losing the connection and a server stop all resto
   PM.emitPlayerLogin({player:back,username:back.getUsername(),isNewAccount:false});restored(back);
 });
 
+// Damage and holds that run on a task or timer of their own, so clearing the queue of hits does nothing to them.
+let slowReady=false;
+function slowEffects(a,b) {
+  if(!slowReady) {
+    slowReady=true;
+    const api=PM.createApi('ClanWarsSlowEffectsTest');
+    for(const file of ['Bleed','Burns'])require(`../plugins/combat/${file}.plugin`).register(api);
+    for(const file of ['AncientGodsword','MorrigansJavelin'])require(`../plugins/combat/specials/${file}.SpecialAttack`)(api);
+  }
+  const special=id=>{
+    const method=core.CombatSpecial.getById(id).getCombatMethod();
+    method.handleAfterHitEffects(new core.PendingHit(a,b,method,{damage:40,rollAccuracy:false,experience:false}));
+  };
+  return {
+    'a Blood Sacrifice':()=>special('ancient_godsword'),
+    "a javelin's bleed":()=>special('morrigans_javelin'),
+    'a burn':()=>PM.emitCustomEvent('combat:burn',{attacker:a,target:b}),
+  };
+}
+async function slowGame() {
+  const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);
+  const game=await negotiate(a,b,null,1);await join(a);await join(b);completePreparation(game);nmPlace(game,a,b);
+  return {a,b,game,effects:slowEffects(a,b)};
+}
+const WAYS_OUT={
+  'a Forfeit that empties a side':({b})=>assert.equal(Match.leave({player:b}),true),
+  'time':({game})=>{game.ends=C.now();},
+  'the last kill':({game})=>game.finish(0),
+  'a server stop':()=>Match.shutdown(),
+};
+for(const effect of ['a Blood Sacrifice',"a javelin's bleed",'a burn']) {
+  test(`${effect} lands in the battle, and stops with every way out of it`, async t => {
+    t.after(()=>{magicTurns=false;});
+    const f=await slowGame();magicTurns=true;f.effects[effect]();tick(12);
+    assert.ok(f.b.getHitpoints()<99,'it works while both stay');f.game.finish(null);
+    for(const [way,leave] of Object.entries(WAYS_OUT)) {
+      const g=await slowGame();magicTurns=true;g.effects[effect]();tick();leave(g);tick();
+      assert.equal(g.game.phase,'over',way);
+      for(const p of [g.a,g.b]){lobby(p);assert.equal(p.getHitpoints(),99,way);}
+      assert.ok(g.a.calculateDistance(g.b)<5,'both stand together at Ferox');
+      for(let n=0;n<45;n++){tick();assert.equal(g.b.getHitpoints(),99,`${way}, ${n+1} ticks later`);}
+      magicTurns=false;
+    }
+  });
+}
+test('a fighter who dies marked is safe in the jail, with the attacker beside it', async t => {
+  t.after(()=>{magicTurns=false;});
+  const {a,b,game,effects}=await slowGame();magicTurns=true;effects['a Blood Sacrifice']();
+  game.eliminate(b);game.jailed.add(b);const jail=game.area.at(game.layout.jails[game.members.get(b)]);
+  b.moveTo(jail);a.moveTo(jail);tick(12);assert.equal(b.getHitpoints(),99);
+});
+test('a freeze or Tele Block from the battle ends with it, by leaving, logging out or a crash', async () => {
+  const held=p=>[p.getTimers().has(core.TimerKey.FREEZE),!p.getCombat().getTeleblockTimer().finished()];
+  const hold=(p,by)=>{CombatFactory.freezeTicks(p,32,null,by,'ice');core.TeleBlock.apply(p,by.getUsername());assert.deepEqual(held(p),[true,true]);};
+  const leave=await slowGame();hold(leave.b,leave.a);leave.game.finish(null);lobby(leave.b);assert.deepEqual(held(leave.b),[false,false]);
+  const out=await slowGame();hold(out.b,out.a);PM.emitPlayerLogout({player:out.b,username:out.b.getUsername()});assert.deepEqual(held(out.b),[false,false]);
+  const back=actor();hold(back,out.a);back.setAttribute(C.IN_MATCH_ATTRIBUTE,true);
+  PM.emitPlayerLogin({player:back,username:back.getUsername(),isNewAccount:false});assert.deepEqual(held(back),[false,false]);
+});
+
 // "player:death-failed" (PlayerDeathTask): a mark left behind would make the player's next death anywhere a safe one.
 test('a battle death that stops on an error still ends in the jail, and leaves no mark behind', async t => {
   const {a,b,game}=await battle(),ordinary=p=>{const q={player:p,killer:null,allow:true};PM.emitCustomEvent('player:death-bones',q);return q.allow;};

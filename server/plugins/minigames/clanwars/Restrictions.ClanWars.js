@@ -141,11 +141,13 @@ function prepare(player, rules) {
   }
 }
 /**
- * TSPS policy: hits still in the air when a fighter joins, falls, leaves or the battle ends land on nobody. At Ferox
- * they would kill for real. Their ammunition, runes and charges stay spent.
+ * TSPS policy: hits still in the air when a fighter joins, falls, leaves or the battle ends land on nobody, and a bleed
+ * or burn ends there. At Ferox they would kill for real. Their ammunition, runes and charges stay spent.
  */
 function discardQueuedHits(player) {
   player.getCombat().getHitQueue().clearIncoming();
+  C.api.emitCustomEvent("combat:clear-bleed", { target: player });
+  C.api.emitCustomEvent("combat:clear-burn", { target: player });
   C.core.HitQueue.dropHitsFrom(player);
   player.getCombat().setCastSpell(null);
 }

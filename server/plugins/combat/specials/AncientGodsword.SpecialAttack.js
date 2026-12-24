@@ -42,7 +42,11 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
       target.sendMessage("You have been marked for blood sacrifice.");
 
       // Resolves once, eight ticks later: the target must still be within five
-      // tiles of the attacker to be sacrificed.
+      // tiles of the attacker to be sacrificed. Wiki (rev 15318997, changes): "Players under the
+      // effects of Blood Sacrifice will no longer be affected upon teleporting or leaving an
+      // instance", even with the attacker beside them again. Every such move raises the serial.
+      const teleports = target.isPlayer() ? target.getTeleportSerial?.() : null;
+      const teleported = () => target.isPlayer() && target.getTeleportSerial?.() !== teleports;
       TaskManager.submit(new (class extends Task {
         constructor() {
           super(sacrifice.delayTicks);
@@ -54,7 +58,7 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
             return;
           }
 
-          if (attacker.calculateDistance(target) >= sacrifice.escapeDistance) {
+          if (teleported() || attacker.calculateDistance(target) >= sacrifice.escapeDistance) {
             target.sendMessage("You have escaped the blood sacrifice.");
             this.stop();
             return;

@@ -278,6 +278,10 @@ No source settles these. A recording of a team battle would replace them.
 | Magic Disabled | Also shuts the other spellbooks' spells on oneself and friends, such as Vengeance and Heal Other |
 | Spells from the jail | The jailed and the watching can cast the standard spellbook only, so nobody heals or empowers a fighter from outside the team |
 | Hits in the air | Dropped when a fighter joins, dies or leaves, or the battle ends, so none lands at Ferox. What they cost stays spent |
+| Bleeds and burns | End there too: a Morrigan's javelin's bleed, burning claws' burn. A Blood Sacrifice ends by its own rule: it "will no longer be affected upon teleporting or leaving an instance" ([Wiki, Ancient godsword](https://oldschool.runescape.wiki/w/Ancient_godsword?oldid=15318997)) |
+| Freezes and Tele Blocks | End on leaving, with the restore. Ferox doesn't protect a Tele Blocked player, so on a PvP world a battle's would leave its target open to attack there |
+| A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving |
+| Skulls, on a PvP world | Attacking in a battle gives one, and it stays, as in the free-for-all arena |
 | Power of Death from before | Runs out as usual; joining doesn't end it |
 | No Food | A phoenix necklace still heals: it is worn, not eaten |
 

@@ -373,9 +373,9 @@ class Game {
     this.area.leave(player, logout);
     if (logout) player.setLocation(C.location(C.RETURN));
     else player.moveTo(C.location(C.RETURN));
-    // Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent). Logging out
-    // too, before the save. A queued death keeps its own reset; restoring Hitpoints under it would race the death task.
-    if (!player.isDyingReturn()) C.api.emitCustomEvent("ferox:restore", { player });
+    // Logging out too, before the save. A queued death keeps its own reset; restoring Hitpoints under it would race the
+    // death task.
+    if (!player.isDyingReturn()) restore(player);
   }
   finish(winner) {
     if (this.phase === "over") return;
@@ -419,6 +419,17 @@ function start(session) {
     }
   }
   return game;
+}
+/**
+ * Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent), and with no freeze
+ * or Tele Block. Ferox is no safe ground for the Tele Blocked, so on a PvP world a battle's would leave them open to attack.
+ */
+function restore(player) {
+  const { TeleBlock, TimerKey } = C.core;
+  player.getTimers().cancel(TimerKey.FREEZE);
+  player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
+  if (!player.getCombat().getTeleblockTimer().finished()) TeleBlock.remove(player);
+  C.api.emitCustomEvent("ferox:restore", { player });
 }
 function enter({ player }) {
   if (!C.inLobby(player) || C.negotiations.has(player)) return false;
@@ -536,7 +547,7 @@ function recover({ player }) {
   if (player.getAttribute(C.IN_MATCH_ATTRIBUTE) !== true) return;
   player.setAttribute(C.IN_MATCH_ATTRIBUTE, false);
   player.setLocation(C.location(C.RETURN));
-  C.api.emitCustomEvent("ferox:restore", { player });
+  restore(player);
 }
 function presets(event) { if (C.matches.has(event.player) || dying.has(event.player)) { event.allow = false; event.message = "Leave Clan Wars before loading a preset."; } }
 function noPvpRewards(event) {

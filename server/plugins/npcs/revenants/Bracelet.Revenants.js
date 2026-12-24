@@ -174,6 +174,11 @@ function braceletDeathDrop(event) {
   for (const drop of drops) core.PlayerDeathTask.dropLoot({ ...event, killer }, drop);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what braceletDeathDrop drops for a killer. */
+function answerLostToPvpKiller(query) {
+  if (query.item.getId() === ITEMS.BRACELET_CHARGED) query.lost = true;
+}
+
 let pluginApi = null;
 
 module.exports = function attachBracelet(api) {
@@ -190,6 +195,7 @@ module.exports = function attachBracelet(api) {
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 };
 
 Object.assign(module.exports, {

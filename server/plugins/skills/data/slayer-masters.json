@@ -49,10 +49,14 @@
     "32": ["Shellbane gryphon"],
     "33": ["Maggot King"]
   },
-  "_taskNpcs": "Named task matches beyond NPC param 50: sub-tasks whose monsters carry their parent task's id, plus substitutes that also count for another task. Names by task id (Wiki, each task's page).",
+  "_taskNpcs": "Named task matches beyond NPC param 50: sub-tasks whose monsters carry their parent task's id, plus substitutes that also count for another task. Names by task id (Wiki, each task's page), or an NPC id where a monster that doesn't count has the same name: the Skeleton Hellhounds of In Search of the Myreque (5054), Vet'ion (6613, 6614) and Calvar'ion (12107, 12108) count, the Nightmare Zone's (6387) doesn't (Wiki, Slayer task/Hellhounds).",
   "taskNpcs": {
     "10": ["Monkey Zombie", "Undead chicken", "Undead cow", "Undead Druid", "Undead one", "Vorkath", "Zogre", "Zombie rat", "Zombie pirate", "Armoured zombie", "Undead Lumberjack", "Zombie swab", "Sorebones", "Undead Zealot"],
+    "12": ["Death wing", "Revenant imp", "Revenant goblin", "Revenant pyrefiend", "Revenant hobgoblin", "Revenant cyclops", "Revenant hellhound", "Revenant demon", "Revenant ork", "Revenant dark beast", "Revenant knight", "Revenant dragon", "Revenant maledictus"],
+    "18": ["Frenzied ice troll runt", "Frenzied ice troll male", "Frenzied ice troll female", "Frenzied ice troll grunt"],
+    "20": ["Zogre", "Skogre", "Mogre"],
     "30": ["Demonic gorilla", "Skotizo"],
+    "31": [5054, 6613, 6614, 12107, 12108],
     "69": ["Fever spider"],
     "84": ["Brine rat"],
     "97": ["TzTok-Jad"],
@@ -62,7 +66,7 @@
     "116": ["Sulphur Lizard"],
     "117": ["Brutal black dragon"],
     "120": ["Zombie pirate"],
-    "124": ["Araxyte", "Araxxor"],
+    "124": ["Araxyte", "Araxxor", "Dreadborn Araxyte"],
     "125": ["Sand Crab"],
     "127": ["Bronze dragon", "Iron dragon", "Steel dragon", "Mithril dragon", "Adamant dragon", "Rune dragon"],
     "131": ["Venator", "Blood-starved venator"]

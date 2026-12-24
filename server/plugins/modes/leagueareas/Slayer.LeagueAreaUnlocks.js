@@ -17,6 +17,10 @@
  *   the entrance (the Ruins of Tapoyauik needs The Heart of Darkness, the Ogre Enclave needs
  *   Watchtower - the Wiki's blue dragon task page lists each location with its requirement).
  *   A task whose counting monsters spawn only behind seals is not offered.
+ * - A monster fought only by boat (Sailing's sea creatures) is no place for a task: no league has Sailing, and
+ *   the Wiki's Demonic Pacts Slayer guide leaves out monsters found only in "ocean areas". The sea mogres
+ *   would otherwise offer Ogres to a character with only Misthalin and Karamja. The mogres a character can
+ *   fight are lured out at Mudskipper Point, so that is where theirs are.
  * - Ours: a task with no placed monster at all (all spawned by content) is left to the master.
  */
 const fs = require("fs");
@@ -26,21 +30,25 @@ const Regions = require("./Regions.LeagueAreaUnlocks");
 
 const SPAWNS_FILE = path.join(__dirname, "..", "..", "..", "data", "definitions", "npc-spawns.json");
 const RELICS_FILE = path.join(__dirname, "..", "data", "league-relics.json");
+/** The creatures of the open sea (docs/sailing.md, Combat): only a boat gets near them. */
+const SEA_CREATURES = new Set(require("../../skills/sailing/data/sea-combat.json").creatures.map((creature) => creature.npc));
+/** Monsters a player calls up, which no spawn row places: the Mogre of a fishing explosive (docs/mogre.md). */
+const LURED = [{ key: "MOGRE", x: 2983, y: 3113 }];
 
 let spawnTiles = null;
 let bossAreas = null;
 /** "task:<id>" / "boss:<id>" -> the distinct map squares' tiles where its monsters spawn. */
 const placed = new Map();
 
-/** Every world spawn as { id, name, x, y }, one per NPC id and map square. */
+/** Every world spawn and lured monster a league character can get to, as { id, name, x, y }, one per NPC id and map square. */
 function spawns() {
   if (spawnTiles) return spawnTiles;
   const { CacheDefinitions, NpcIdentifiers } = Common.core;
   const seen = new Set();
   spawnTiles = [];
-  for (const row of JSON.parse(fs.readFileSync(SPAWNS_FILE, "utf8"))) {
+  for (const row of [...JSON.parse(fs.readFileSync(SPAWNS_FILE, "utf8")), ...LURED]) {
     const id = Number.isInteger(row.id) ? row.id : NpcIdentifiers[row.key];
-    if (!Number.isInteger(id) || !Number.isInteger(row.x) || !Number.isInteger(row.y)) continue;
+    if (!Number.isInteger(id) || !Number.isInteger(row.x) || !Number.isInteger(row.y) || SEA_CREATURES.has(id)) continue;
     const key = `${id}:${row.x >> 6}:${row.y >> 6}`;
     if (seen.has(key)) continue;
     seen.add(key);

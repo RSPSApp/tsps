@@ -107,7 +107,8 @@ const SERPENT_MESSAGES = Object.freeze({
 // Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
 // green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
 const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
-// The nest's Dead venator gives fifty more (the Wiki; no recording has it harvested, so it has no animation or message).
+// The nest's Dead venator gives fifty more (the Wiki). I found no harvest of it on rsprox.net or rsprox.com, so it has no
+// animation or message.
 const DEAD_VENATOR = 61970;
 const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
 const NYLOCAS_TURN_TICKS = 1;

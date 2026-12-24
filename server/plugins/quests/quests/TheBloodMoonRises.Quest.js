@@ -438,7 +438,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // From 158 to 162 Veliaf waits on there for a player who left the castle. That is ours: 15873 shows nobody by then, so
   // this is the Veliaf it showed until 156.
   const GATHERING_VELIAF = Object.freeze([[NpcIdentifiers.VELIAF_HURTZ_17, 3493, 9628, 0]]);
-  // Our own wording: no source has a line for this.
+  // Our own wording: I found no line for this on the Wiki, rsprox.net or rsprox.com.
   const GATHERING_WAKE = "Veliaf can take you back to the castle when you're ready.";
   const BLOOD_MOON_SCENE_ATTRIBUTE = "the-blood-moon-rises:gathering-scene-started";
   const BLOOD_MOON_DRAKAN_MAX_HP = 3000;
@@ -601,6 +601,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
   }
 
+  /** In the fight, by tile too: NPCs act before a player who has just teleported is taken out of its area. */
+  function standsIn(player, area) {
+    return player.getArea?.() === area && area.getBoundaries().some(boundary => boundary.inside(player.getLocation()));
+  }
+
   class WyrdEncounterArea extends PrivateArea {
     constructor(owner) {
       super([new Boundary(2944, 3007, 7424, 7487, 0)]);
@@ -632,10 +637,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = encounter.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
       // The Wyrd breaks free several dialogue lines before the opening scene
       // ends. Keep the encounter dormant until the player's final line lands.
-      if (!encounter.introComplete) return;
+      if (!encounter.introComplete) { playWyrdOpening(player, mobile.getId()); return; }
 
       // Never start or consume a threshold while another conversation owns the
       // chatbox: actual QA shows a walk/attack click cancelling the mandatory
@@ -970,7 +975,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (fight.mode !== "first-blood") mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0 || fight.ending) return;
       if (fight.mode === "first-blood") {
         if (mobile.getHitpoints() <= fight.thresholdHp && !fight.thresholdStarted) {
           fight.thresholdStarted = true;
@@ -1384,11 +1389,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
-      if (mobile.getHitpoints() <= fight.thresholdHp) {
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
+      if (fight.ending || mobile.getHitpoints() <= fight.thresholdHp) {
         fight.ending = true;
-        startTranscript(api, player, mobile.getId(), PAGE,
-          "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+        playSiegeDrakanEnding(player, mobile.getId());
         return;
       }
       if (fight.impactAt && now >= fight.impactAt) {
@@ -1508,8 +1512,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   /**
    * The tent of the forest camp and of the first fight with Lowerniel (rsprox 4288): Search asks what to do (ticks
-   * 19131, 19547, 19576), Take-supplies opens the shop at once (ticks 18940, 19561). Deposit was not recorded; it opens
-   * the deposit box, as Search's second answer does.
+   * 19131, 19547, 19576), Take-supplies opens the shop at once (ticks 18940, 19561). 4288 is the only
+   * recording of it I found, and Deposit isn't used in it: it opens the deposit box, as Search's second answer does.
    */
   function handleShelterRemains(event) {
     const player = event?.player;
@@ -1707,14 +1711,42 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return Boolean(hunt.firstBloodThresholdReached) && !hunt.firstBloodDefeated;
   }
 
+  /** The player lives, isn't teleporting away and has no talk open: one that is the only way on may open again. */
+  function talkClosed(player) {
+    return player.getHitpoints() > 0 && !player.isTeleportingReturn?.() && !player.getDialogueManager?.()?.isActive?.();
+  }
+
   /** "Now's our chance!": the only way on, so it opens again whenever it closes before its last line. */
   function playFirstBloodEscape(player) {
     if (!firstBloodEscapeDue(player) || player.getDialogueManager?.()?.isActive?.()) return;
     startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
   }
 
-  function processFirstBloodEscape({ player }) {
-    if (firstBloodEscapeDue(player) && player.getHitpoints() > 0 && isInVampyriumRealm(player)) playFirstBloodEscape(player);
+  /** Out of the forest, and the ambush there has not been played to its last step. */
+  function forestAmbushDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT || sotfaForest.state(player)) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached && hunt.firstBloodDefeated) && !hunt.firstBloodFleeDialogueComplete;
+  }
+
+  function playForestAmbush(player) {
+    return startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods");
+  }
+
+  /** The bridge has fallen: its doors stay shut, and this talk is what leads back into the hall. */
+  function resumeFallBack(player) {
+    if (stage(player) !== STAGE.SIEGE || hallDefenceState(player).phase !== "fall-back") return;
+    startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE, "drakan-s-siege-upon-reaching-0-defender-integrity");
+  }
+
+  /** The talks in Vampyrium that are the only way on: each opens again whenever something closes it before its last step. */
+  function processVampyriumTalks({ player }) {
+    if (!player || ![STAGE.BLOOD_HUNT, STAGE.PREPARATIONS, STAGE.SIEGE].includes(stage(player))) return;
+    if (!talkClosed(player) || !isInVampyriumRealm(player)) return;
+    if (firstBloodEscapeDue(player)) playFirstBloodEscape(player);
+    else if (forestAmbushDue(player)) playForestAmbush(player);
+    else if (stage(player) === STAGE.PREPARATIONS) resumePreparationIntro({ player });
+    else resumeFallBack(player);
   }
 
   /** After a login in the arena's woods the talk gets the arena back, out of the feral vyres' reach (live plays it as a cutscene). */
@@ -1737,11 +1769,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         playFirstBloodEscape(player);
       } else if (sotfaForest.resume(player)) {
         return;
-      } else if (!hunt.firstBloodFleeDialogueComplete) {
+      } else if (forestAmbushDue(player)) {
         // The threshold transcript ends in a second, separately-started scene.
         // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-fleeing-through-the-woods");
+        playForestAmbush(player);
       }
       return;
     }
@@ -1753,14 +1784,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
   }
 
+  /** The mysterious woman's talk outside the hideout, or its second half once she has led the player into the palace. */
   function beginPreparationIntro(player) {
     if (!player || stage(player) !== STAGE.PREPARATIONS) return false;
     const prep = player.getAttribute(PREP_ATTRIBUTE) ?? {};
     if (prep.introComplete) return false;
     player.setAttribute(PREP_ATTRIBUTE, { ...prep, introStarted: true });
     player.getPacketSender()?.sendVarbit?.(15464, 98);
-    player.moveTo(new Location(2987, 7699, 0));
-    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman");
+    if (!prep.introInside) player.moveTo(new Location(2987, 7699, 0));
+    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman",
+      prep.introInside && (steps => steps.slice(steps.findIndex(step => step.id === "P8i6Tl"))));
   }
 
   function resumePreparationIntro({ player }) {
@@ -1891,9 +1924,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   /**
    * The cellar's talks before the gathering, and the way back to it: "if you die during this fight, you will respawn by
    * Veliaf. Players who die or teleport out can return to the fight by talking to him" (Wiki, The Blood Moon Rises
-   * 15436903). "I'll go now." is the answer Quest Helper marks for him at 154 and 156; no recording or transcript has
-   * the rest, so the question and the refusal are ours. So is his offer from 158 on, to a player who left the castle
-   * before Ivan and Sugadinti were done: nothing else leads back to them.
+   * 15436903). "I'll go now." is the answer Quest Helper marks for him at 154 and 156; I found the rest neither in the
+   * transcript nor on rsprox.net or rsprox.com, so the question and the refusal are ours. So is his offer from 158 on, to
+   * a player who left the castle before Ivan and Sugadinti were done: nothing else leads back to them.
    */
   function talkGatheringParty(event, npcName) {
     const { player } = event;
@@ -1937,9 +1970,21 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return startTranscript(api, player, BLOOD_MOON_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
   }
 
-  function processGatheringEnd({ player }) {
-    if (stage(player) === STAGE.FENCE_FOUND && gatheringNativeStage(player) === 156 && inCourtyard(player) &&
-      player.getHitpoints() > 0) playGatheringEnd(player);
+  /**
+   * The gathering's first talk holds the player as a cutscene, and nothing else starts the fight: closed, it opens again
+   * too. A player taken out of the courtyard is let go, and Sugadinti can lead them there again.
+   */
+  function processGatheringTalks({ player }) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return;
+    const native = gatheringNativeStage(player);
+    if (native === 152 && player.getAttribute(BLOOD_MOON_SCENE_ATTRIBUTE)) {
+      if (!inCourtyard(player)) resetBloodMoonScene(player);
+      else if (talkClosed(player)) playGatheringOpening(player);
+    } else if (native === 156 && inCourtyard(player) && talkClosed(player)) playGatheringEnd(player);
+  }
+
+  function playGatheringOpening(player) {
+    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
   }
 
   function sceneReady(player) {
@@ -2006,7 +2051,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       });
       Scenes.later(player, 6, () => Scenes.camera(player, [3571, 3350, 360], [3566, 3355, 180]));
     }
-    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
+    return playGatheringOpening(player);
   }
 
   function failGatheringFight(player, message) {
@@ -2370,6 +2415,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return true;
   }
 
+  /** Lowerniel at 58%: the only way out of the hall, so it opens again whenever it closes before its last step. */
+  function playSiegeDrakanEnding(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+  }
+
   function finishSiegeDrakanBattle(player) {
     const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
     const fight = area && siegeDrakanEncounters.get(area);
@@ -2535,8 +2586,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   /**
    * The defence starts with a hammer and 40 healing potions in the pack (rsprox 4288, tick 23891), one used per heal,
-   * and the potions left over are taken as the hall falls (tick 24216). A restart after a failure was not recorded: ours
-   * tops them up again, and a pack with no room can still use the crates.
+   * and the potions left over are taken as the hall falls (tick 24216). I found no failure on rsprox.net or rsprox.com,
+   * so the restart is ours: it tops them up again, and a pack with no room can still use the crates.
    */
   function stockHallDefender(player) {
     const inventory = player.getInventory();
@@ -2616,10 +2667,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // The logout removed the bridge session. Resume the captured fall-back
       // conversation instead of skipping to phase hall; stage stays 118 until
       // the player really finishes vqg4qO.
-      if (!player.getDialogueManager?.()?.getCurrent?.()) {
-        startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE,
-          "drakan-s-siege-upon-reaching-0-defender-integrity");
-      }
+      if (!player.getDialogueManager?.()?.getCurrent?.()) resumeFallBack(player);
       return;
     }
     hall.enter(player);
@@ -2811,8 +2859,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     // The story exits at 58% health; never let the combat hit skip its cutscene.
     npc.setHitpoints(Math.max(1, fight.thresholdHp));
     fight.ending = true;
-    startTranscript(api, fight.player, npc.getId(), PAGE,
-      "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+    playSiegeDrakanEnding(fight.player, npc.getId());
     return true;
   }
 
@@ -2846,6 +2893,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       meleeMode: null, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
       ending: false, thresholdsSeen: new Set() });
     return true;
+  }
+
+  /** The Wyrd breaking free, from there to its last line: it stays bound until then, so the talk opens again whenever it closes. */
+  function playWyrdOpening(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "fighting-wyrds-talking-to-veliaf-outside-the-ruins",
+      steps => steps.slice(steps.findIndex(step => step.id === "4G5OZg") + 1));
   }
 
   function activateWyrdEncounter(player) {
@@ -5993,6 +6047,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     if (event.stepId === "P8i6Tl" && stage(player) === STAGE.PREPARATIONS) {
+      player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), introInside: true });
       player.moveTo(new Location(3168, 7830, 1));
     }
     if (event.stepId === "ikSyAR" && stage(player) === STAGE.CASTLE) {
@@ -6892,7 +6947,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return [greeting, { player: "Hey, Ivan." }, { ...menu, options }];
   }
 
-  /** The Sunspear a full inventory left behind. The Wiki has no words for it: these are the tome of experience's, ours for the spear. */
+  /**
+   * The Sunspear a full inventory left behind. I found no words for it on the Wiki, rsprox.net or rsprox.com: these are
+   * the tome of experience's, ours for the spear.
+   */
   function claimSunspear(event) {
     const { player } = event;
     if (!player.getAttribute(SUNSPEAR_OWED)) return false;
@@ -8724,7 +8782,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (player) palace.cleanup(player);
   }
   const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage, Scenes,
-    startAmbush: (player) => startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods") });
+    startAmbush: playForestAmbush });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,
@@ -8871,8 +8929,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
-  api.onPlayerProcess(processFirstBloodEscape);
-  api.onPlayerProcess(processGatheringEnd);
+  api.onPlayerProcess(processVampyriumTalks);
+  api.onPlayerProcess(processGatheringTalks);
   api.onPlayerProcess(resumeFinalDrakanVictory);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);

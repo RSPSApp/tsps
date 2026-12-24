@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-24, branch fix/quests-blood-moon-rises: the ladder in the tunnel under Slepe's church leads into a private copy of Crombwick Manor with the five recorded Vyrewatch and out again, the hideout is empty when the player comes to look for Ivan, Ivan is the client's follower, and the Slepe chapter sends 18 to 26 (rsprox 239/04288). Not checked in game. Remains: the allies do not fight, and the varbits for Ivan's place and the darkness are not sent. Verified by server/tests/blood-moon-manor-fight.test.cjs, bmr-courtyard.test.cjs and remaining-blood-moon-parity.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-manor-fight.test.cjs",
+    "server/tests/bmr-courtyard.test.cjs",
+    "server/tests/remaining-blood-moon-parity.test.cjs"
+  ]
+}

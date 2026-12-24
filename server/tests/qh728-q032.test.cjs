@@ -1247,7 +1247,8 @@ test('the four sand piles surface south of their holes and unlocked secret entra
     );
     assert.equal(h.varbits.get(c.varbit), 1, `${c.key} boulder varbit is set`);
     for (const other of cases) {
-      if (other === c) continue;
+      // The east entrance is open from the fall into the temple on (rsprox 243/923317, 243/970588).
+      if (other === c || other.key === 'e') continue;
       assert.equal(h.varbits.get(other.varbit) ?? 0, 0, `${other.key} entrance stays locked`);
     }
     const handler = h.hooks.namedObjects.get('Secret entrance')['Climb-down'];
@@ -1262,6 +1263,13 @@ test('the four sand piles surface south of their holes and unlocked secret entra
       'the quest handler does not duplicate the captured tunnel teleport',
     );
   }
+
+  const fallen = setup();
+  fallen.quest.setStage(fallen.player, 9);
+  assert.equal(fallen.varbits.get(1599) ?? 0, 0, 'before the fall the east entrance is a plain boulder');
+  fallen.quest.setStage(fallen.player, 10);
+  assert.deepEqual([1598, 1599, 1600, 1601].map((id) => fallen.varbits.get(id) ?? 0), [0, 1, 0, 0],
+    'the fall opens the east entrance alone, so a player who leaves can climb back in');
 
   const locked = setup();
   locked.quest.setStage(locked.player, 11);

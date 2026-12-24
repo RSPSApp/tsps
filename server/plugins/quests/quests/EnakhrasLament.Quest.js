@@ -655,9 +655,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     for (const [id, value] of values) sender.sendVarbit(id, value | 0);
   }
 
-  /** The secret entrances this player has unlocked (one bit per compass). */
+  /**
+   * The secret entrances this player has unlocked (one bit per compass). The east one opens as the fall into the temple ends
+   * (enakh_boulder_e_multivar 1, rsprox 243/923317 and 243/970588), so a player who leaves early can climb back in.
+   */
   function entrances(player) {
-    return attrNumber(player, ATTR_ENTRANCES);
+    const fallen = quest.getStage(player) >= STAGE_IN_TEMPLE ? ENTRANCE_BITS.e : 0;
+    return attrNumber(player, ATTR_ENTRANCES) | fallen;
   }
 
   function unlockEntrance(player, entrance) {

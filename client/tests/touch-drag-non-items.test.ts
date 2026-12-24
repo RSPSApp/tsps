@@ -4,6 +4,7 @@ import { InputManager } from "../game/InputManager";
 import { processWidgetDragInput } from "../game/widgets/input/widgetDragInput";
 import { processWidgetReleaseInput } from "../game/widgets/input/widgetReleaseInput";
 import { cancelTouchDrag, touchDragAt } from "../game/widgets/input/widgetTouchDrag";
+import { WidgetInputController } from "../game/widgets/WidgetInputController";
 import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
 import { FLAG_TRANSMIT_OP1 } from "../widgets/WidgetFlags";
 
@@ -66,7 +67,15 @@ assert.equal(at(pane, child(pane, { itemId: 9244, isDraggable: true, eventHandle
 
 // Through InputManager, with the client's own drag and release input. "View all items" (bankmain_tabicon for
 // tab 0) and a jigsaw piece have no dead zone or dead time; the other bank tabs have a dead time of 5 cycles.
-/** Lays a finger on the widget, moves it through `path` (one UI frame each), lifts it, and lists what happened. */
+/** One finger at x, 100 for an InputManager; `ended` once it has left the screen. */
+const touchEvent = (input: any, x: number, ended = false) => {
+    const touches = [{ clientX: x, clientY: 100, target: input.element }];
+    return { touches: ended ? [] : touches, changedTouches: touches, preventDefault() {} };
+};
+/**
+ * Lays a finger on the widget, moves it through `path` (one UI frame each), lifts it, and lists what happened.
+ * Then taps the widget with the same client: whatever came before, a tap is a click.
+ */
 function gesture(fields: any, path: number[]): string[] {
     const widget: any = child(pane, { width: 30, height: 30, x: 85, y: 85, _absX: 85, _absY: 85, ...fields });
     const manager: any = { ...widgetManager, invalidateWidgetRender() {} };
@@ -107,21 +116,23 @@ function gesture(fields: any, path: number[]): string[] {
         input.onFrameEnd();
         now += 20;
     };
-    const event = (x: number, ended = false) => {
-        const touches = [{ clientX: x, clientY: 100, target: input.element }];
-        return { touches: ended ? [] : touches, changedTouches: touches, preventDefault() {} };
-    };
-    input.onTouchStart(event(100));
-    uiFrame();
-    for (const x of path) {
-        input.onTouchMove(event(x));
+    const finger = (points: number[]) => {
+        events.length = 0;
+        input.onTouchStart(touchEvent(input, 100));
         uiFrame();
-    }
-    input.onTouchEnd(event(path.at(-1) ?? 100, true));
-    for (let i = 0; i < 4; i++) uiFrame();
-    assert.equal(input.isDragging() || interaction.clickedWidget !== null, false, "nothing stays held");
+        for (const x of points) {
+            input.onTouchMove(touchEvent(input, x));
+            uiFrame();
+        }
+        input.onTouchEnd(touchEvent(input, points.at(-1) ?? 100, true));
+        for (let i = 0; i < 4; i++) uiFrame();
+        assert.equal(input.isDragging() || interaction.clickedWidget !== null, false, "nothing stays held");
+        return [...new Set(events)];
+    };
+    const happened = finger(path);
+    assert.deepEqual(finger([]), ["click"], "a tap afterwards is a click");
     input.touchAdapter.destroy();
-    return [...new Set(events)];
+    return happened;
 }
 const piece = { isDraggable: true, actions: ["Rotate"], flags: FLAG_TRANSMIT_OP1, eventHandlers: { onDrag: {}, onDragComplete: {} } };
 assert.deepEqual(gesture(piece, []), ["click"], "a tap is a click");
@@ -129,6 +140,78 @@ assert.deepEqual(gesture(piece, [101, 106, 110]), ["click"], "a tap that slips a
 assert.deepEqual(gesture(piece, [106, 120, 180]), ["onDrag", "onDragComplete"], "a finger that moves drags, and does not click");
 assert.deepEqual(gesture({ ...piece, dragThreshold: 5 }, [120, 180]), [], "a swipe quicker than the dead time does nothing");
 assert.deepEqual(gesture({ ...piece, dragThreshold: 5 }, [120, 130, 140, 150, 160, 170, 180, 180]), ["onDrag", "onDragComplete"], "a longer one drags");
+// A bank item held for 200 ms, then moved and let go within its dead time.
+const heldItem = { ...piece, uid: list.uid, parentUid: list.uid, itemId: 995, dragThreshold: 5 };
+assert.deepEqual(gesture(heldItem, [...Array(11).fill(100), 120]), ["click"], "an item let go too soon to drag is clicked, as before");
+
+// Through the whole controller, on the desktop layout: the chat (162:57) with its scrollbar's handle in it.
+{
+    const CHAT_DISPLAY = (162 << 16) | 57;
+    const box = { x: 0, y: 0, width: 400, height: 200, isIf3: true };
+    const chat: any = { ...box, uid: CHAT_DISPLAY, type: 0, parentUid: -1, itemId: -1 };
+    const handle: any = { ...box, uid: CHAT_DISPLAY + 1, type: GRAPHIC, parentUid: CHAT_DISPLAY, itemId: -1, isDraggable: true, eventHandlers: { onDrag: {} } };
+    const manager: any = {
+        rootInterface: 161,
+        interfaceParents: new Map(),
+        childRebuildCount: 0,
+        scrollCount: 0,
+        getInputRoots: () => [chat],
+        getStaticChildrenByParentUid: (uid: number) => (uid === chat.uid ? [handle] : []),
+        getWidgetByUid: (uid: number) => [chat, handle].find((w) => w.uid === uid),
+        isEffectivelyHidden: () => false,
+        getWidgetFlags: () => 0,
+        getWidgetOpMask: () => 0,
+        layoutPendingRebuilds() {},
+        invalidateWidgetRender() {},
+    };
+    const input: any = new InputManager();
+    input.element = { width: 800, height: 400, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 400 }) };
+    input.onCanvasTouchStart = () => touchDragAt([chat, handle], manager);
+    const interaction: any = new WidgetInteractionController({
+        getWidgetManager: () => manager,
+        getInputManager: () => input,
+        getRendererCanvas: () => undefined,
+        getChatRequestsByName: () => new Map(),
+    });
+    const events: string[] = [];
+    let cycleCntr = 100;
+    const no = new Proxy({}, { get: () => () => false });
+    const deps: any = {
+        getInputManager: () => input,
+        getWidgetManager: () => manager,
+        getWidgetInteraction: () => interaction,
+        getTransmitCycles: () => ({ cycleCntr }),
+        getCs2Vm: () => ({ invokeEventHandler: (_w: any, name: string) => name === "onDrag" && events.push(name) }),
+        getWorldMap: () => ({ handleWorldMapDragInput: (_h: any, _x: number, _y: number, press: boolean) => press && events.push("map pressed") && false }),
+        getChatKeyboard: () => ({ show: () => events.push("keyboard shown"), hide: () => events.push("keyboard hidden") }),
+        getSpellSelection: () => no,
+        getInventory: () => ({ getSelectedSlot: () => null }),
+        getCustomInterfaces: () => no,
+        getPlayerDesign: () => no,
+    };
+    const controller = new WidgetInputController(new Proxy(deps, { get: (t, key) => t[key] ?? (() => undefined) }));
+    const finger = (path: number[]) => {
+        events.length = 0;
+        const uiFrame = () => {
+            input.onFrameStart();
+            controller.handleUiInput();
+            input.onFrameEnd();
+            cycleCntr++;
+        };
+        input.onTouchStart(touchEvent(input, 100));
+        uiFrame();
+        for (const x of path) {
+            input.onTouchMove(touchEvent(input, x));
+            uiFrame();
+        }
+        input.onTouchEnd(touchEvent(input, path.at(-1) ?? 100, true));
+        for (let i = 0; i < 4; i++) uiFrame();
+        return [...new Set(events)];
+    };
+    assert.deepEqual(finger([120, 140, 160]), ["onDrag"], "dragging the chat's scrollbar opens no keyboard and does not press the map");
+    assert.deepEqual(finger([]), ["map pressed", "keyboard shown"], "a tap on the chat does");
+    input.touchAdapter.destroy();
+}
 
 // A second finger or the system ends a drag: a scrollbar finishes where it is, an item goes back.
 for (const [what, itemId, finished] of [["a scrollbar's thumb", -1, true], ["an item", 385, false]] as const) {

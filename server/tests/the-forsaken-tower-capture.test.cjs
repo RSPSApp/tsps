@@ -19,7 +19,8 @@ const NPC = { VULCANA: 11145, UNKAR: 11146, JORRA: 11147, UNDOR: 8626, IGNISIA: 
 const LOC = { DOOR: [33491, [1382, 3817]], CASE: [34588, [1381, 3820]], DOWN: [33483, [1382, 3825]], UP: [33484, [1382, 10229]],
   CRATE: [33498, [1387, 10228]], GENERATOR: [34589, [1381, 10218]], GRID: [34590, [1381, 10224]], JUGS: [33514, [1378, 3826]],
   TINDERBOX: [33515, null], DISPENSER: [34593, [1377, 3828]], CONTAINER: [34594, [1383, 3829]], FURNACE: [34591, [1384, 3828]],
-  STAIRS: [33549, [1386, 3824]], STAIRS_TOP: [33551, [1386, 3824]], NOTES: [33522, [1387, 3820]], TABLE: [34596, [1381, 3826]],
+  STAIRS: [33549, [1386, 3824]], STAIRS_TOP: [33551, [1386, 3824]], WEST_STAIRS: [33550, [1377, 3824]],
+  WEST_STAIRS_TOP: [33552, [1377, 3824]], NOTES: [33522, [1387, 3820]], TABLE: [34596, [1381, 3826]],
   REFINERY: [34595, [1381, 3819]], LADDER_UP: [33486, [1382, 3827]], LADDER_DOWN: [33485, [1382, 3827]],
   PYLONS: [[34598, [1380, 3824]], [34599, [1382, 3824]], [34600, [1384, 3824]]] };
 // Where the recording stood for each click (the tile it walked to).
@@ -515,6 +516,22 @@ test("t27901-27909, 29436-29442: the stairs land where live does", async (t) => 
   await click(f, LOC.STAIRS_TOP);
   h.ticks(f, 5);
   assert.deepEqual(at(), [1386, 3823, 0]);
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: up 1088-1090 from (1379, 3825), down 1696-1698 from (1376, 3825).
+test("the west stairs land where live does, from every side", async (t) => {
+  for (const [stairs, from, to] of [[LOC.WEST_STAIRS, [1379, 3825, 0], [1377, 3826, 1]], [LOC.WEST_STAIRS_TOP, [1376, 3825, 1], [1378, 3823, 0]],
+    [LOC.WEST_STAIRS_TOP, [1378, 3827, 1], [1378, 3823, 0]]]) {
+    const f = midway(t, 6, {}, { tile: from });
+    h.ticks(f, 2);
+    const { player } = f;
+    const at = () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+    await f.connection.dispatch([{ type: "object_option", id: stairs[0], x: stairs[1][0], y: stairs[1][1], clickType: 1 }]);
+    f.connection.processTurnPackets();
+    let ticks = 0;
+    while (at()[2] === from[2] && ticks < 8) { h.tick(f); ticks++; }
+    assert.deepEqual(at(), to, `from ${from}`);
+  }
 });
 
 test("t27930-28020: the notes' riddle names the fluid; the table's menu_new list; cleansing with it takes the notes; activated -> 7", async (t) => {

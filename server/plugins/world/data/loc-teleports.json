@@ -389,6 +389,8 @@
     {"name":"lotr_ruins_stairs_lvl2","id":18973,"display":"Stairs","option":"Climb","op":1,"x":3158,"y":4567,"z":2,"to":[3158,4563,1],"tick":0,"sound":775,"recordings":1},
     {"name":"lovaquest_spiral_stairs","id":33549,"display":"Staircase","option":"Climb-up","op":1,"x":1386,"y":3824,"z":0,"to":[1387,3826,1],"tick":3,"recordings":2},
     {"name":"lovaquest_spiral_stairs_top","id":33551,"display":"Staircase","option":"Climb-down","op":1,"x":1386,"y":3824,"z":1,"to":[1386,3823,0],"tick":3,"recordings":2},
+    {"name":"lovaquest_spiral_stairs_m","id":33550,"display":"Staircase","option":"Climb-up","op":1,"x":1377,"y":3824,"z":0,"to":[1377,3826,1],"tick":3,"recordings":2},
+    {"name":"lovaquest_spiral_stairs_top_m","id":33552,"display":"Staircase","option":"Climb-down","op":1,"x":1377,"y":3824,"z":1,"to":[1378,3823,0],"tick":3,"recordings":2},
     {"name":"luc2_black_knight_catacomb_ladder","id":53358,"display":"Ladder","option":"Climb-up","op":1,"x":4105,"y":4674,"z":1,"to":[1869,4237,0],"anim":828,"animTick":4,"tick":5,"fade":true,"recordings":1},
     {"name":"luc2_darksquall_base_main_door_active","id":53365,"display":"Solid door","option":"Open","op":1,"x":4104,"y":4799,"z":2,"to":[4113,4842,1],"tick":4,"fade":true,"recordings":7},
     {"name":"luc2_darksquall_base_main_door_exit_active","id":53366,"display":"Solid door","option":"Open","op":1,"x":4113,"y":4841,"z":1,"to":[4104,4798,2],"tick":4,"fade":true,"recordings":3},

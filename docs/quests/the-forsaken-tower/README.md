@@ -70,7 +70,9 @@ Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https:
   container?", and with exactly 4 gallons it is 3 and both jugs go (27873). The tinderbox on the furnace
   (34591) asks "Light the furnace?"; "You attempt to light the furnace..." with no continue and
   human_createfire 733, then four ticks on the furnace is 4, fire_lit, "You light the furnace." (27894-27898).
-- **The first floor.** The stairs land at (1387, 3826, 1) and (1386, 3823, 0). The notes cupboard (33522)
+- **The first floor.** The east stairs land at (1387, 3826, 1) and (1386, 3823, 0), the west ones (33550,
+  33552) at (1377, 3826, 1) and (1378, 3823, 0) (7880cf74 ticks 1090 and 1698), two rows of
+  `server/plugins/world/data/loc-teleports.json`. The notes cupboard (33522)
   gives the old notes (27933). Read opens note interface 291: lines 5-8 are a riddle over the table's
   five fluids, which live deals out per player at the start: "<1> is directly left of <2>.", "<2> is next
   to <3>.", "<5> is directly right of <4>.", "<1> is opposite <5>." with the five names (Cleansing fluid,

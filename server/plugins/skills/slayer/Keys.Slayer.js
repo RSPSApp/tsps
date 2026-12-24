@@ -19,9 +19,10 @@
  * from a boss (Wiki, from Mod Ash). No Slayer level, cave or superior changes it.
  *
  * Only a kill that counts rolls: Konar's in her area, Krystilia's in the Wilderness. The drop is part of the kill's
- * own loot, added before "npc-drops:roll", and stands first in it, a brimstone key before a Larran's: live tells the
+ * own loot, added before "npc-drops:roll". A key stands first in it, a brimstone key before a Larran's: live tells the
  * loot tracker and the chat of it with the rest (rsprox 2960 tick 1149, main game; 3329 and 821, Grid Master event
- * worlds: all 182 kills with a key). So only the player who gets a shared kill's loot rolls for one (ours).
+ * worlds: all 182 kills with a key). An enchantment comes after the bones (rsprox 1545 tick 6262, the one such kill
+ * found). Only the player who gets a shared kill's loot rolls for one (ours).
  *
  * A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its drop rolled with the credit and added as
  * its death event comes. A kill whose loot is not rolled on its death (the Maggot King's, a sea creature's) leaves the
@@ -121,8 +122,7 @@ function roll({ player, npc, npcId, offTask }, random = Math.random) {
 /**
  * "npc-drops:add", and "slayer:kill-drops" { player, npc, npcId, drops } from a plugin that rolls a kill's loot itself
  * (revenants, the Wilderness bosses): the killer's drops join the kill's. NpcDrops hears a death before
- * Tasks.Slayer.js takes it off the task. `slayer` marks them for a boss that rolls its loot anew (Scurrius, the
- * Royal Titans).
+ * Tasks.Slayer.js takes it off the task. `slayer` marks them for a monster with loot of its own (SlayerDrops.NpcDrops.js).
  */
 function joinLoot({ player, npc, npcId, drops }) {
   const death = deaths.at(-1);
@@ -137,7 +137,10 @@ function joinLoot({ player, npc, npcId, drops }) {
     const kill = Tasks.killFor(player, npc, npcId);
     if (kill) items = roll({ player, npc, ...kill });
   }
-  drops.unshift(...items.map((itemId) => ({ itemId, amount: 1, noted: false, slayer: true })));
+  const enchantment = core.CacheDefinitions.getObjId(ENCHANTMENT);
+  for (const itemId of [...items].reverse()) {
+    drops.splice(itemId === enchantment ? 1 : 0, 0, { itemId, amount: 1, noted: false, slayer: true });
+  }
 }
 
 /** "slayer:task-kill", sent before the kill is taken off the task: a kill whose loot these drops did not join. */

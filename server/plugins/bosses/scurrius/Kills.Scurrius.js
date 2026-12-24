@@ -10,6 +10,7 @@
  */
 const Common = require("./Common.Scurrius");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { replaceRoll } = require("../../npcs/SlayerDrops.NpcDrops");
 
 const MONSTER = "Scurrius";
 /** data/definitions/npc-drops.json: the MVP (solo) and non-MVP tables, selected by explicit table id for each role. */
@@ -90,7 +91,7 @@ function dropFor(player, drops, location) {
  */
 function onRoll(event) {
   if (event.helperShare || event.npcId !== Common.PUBLIC_ID || !Common.isPublic(event.npc)) return;
-  event.drops.splice(0, event.drops.length, ...event.drops.filter((drop) => drop.slayer), ...roll(event.player, MVP_TABLE_NPC));
+  replaceRoll(event.drops, roll(event.player, MVP_TABLE_NPC));
   const shares = participants(event.player, event.damagers)
     .filter((player) => player !== event.player)
     .map((player) => ({ player, drops: roll(player, NON_MVP_TABLE_NPC) }));

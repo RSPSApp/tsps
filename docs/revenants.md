@@ -46,9 +46,9 @@
   - **blighted secondary:** `100/(250 − combat)`;
   - **looting bag**, and the imp, goblin and hobgoblin champion scrolls (1/5000).
 - **Ether:** always, 2 to `(⌊√combat⌋ + 1) × 2`, in even amounts.
-- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). An amulet of avarice notes eligible main-table loot, but secondary supply rolls and uniques remain unnoted. The table source is preserved because the same manta ray or restore can also occur on the main table.
+- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). The killer's loot messages name them (rsprox 3395 tick 539: "Valuable drop: Larran's key (138,506 coins)"). An amulet of avarice notes eligible main-table loot, but secondary supply rolls and uniques remain unnoted. The table source is preserved because the same manta ray or restore can also occur on the main table.
 - **Not included:**
-  - the Wilderness Slayer tertiaries (keys, totems);
+  - the Wilderness Slayer totems (Larran's key and the enchantment are in: [slayer.md](slayer.md));
   - the Ironman "most damage" rule.
 
 ## Revenant maledictus

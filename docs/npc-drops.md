@@ -10,7 +10,7 @@
 
 Corrections that need logic (Zulrah's two rolls, the Mad Angel's supply batch, Skotizo's shard roll, Amoxliatl's two rolls with one frozen tear roll, Araxxor's three halberd pieces as one 1/200 roll of the piece the player lacks, the animated bronze armour, the brimstone and Larran's keys and the Slayer's enchantment taken off every table because `Keys.Slayer.js` drops them) stay in code, in `applyWikiCorrections`.
 
-The Slayer keys and the Slayer's enchantment ([slayer.md](slayer.md)) are added on `npc-drops:add` and carry `slayer: true`: a listener that empties the roll to give its own keeps them.
+The Slayer keys and the Slayer's enchantment ([slayer.md](slayer.md)) are added on `npc-drops:add` and carry `slayer: true`. A listener that puts its own loot in place of a Slayer monster's roll keeps them through `SlayerDrops.NpcDrops.js`: `replaceRoll` (Scurrius, the Shades of Mort'ton, Temple Trekking's undead lumberjacks), or `leaveOnFloor` where a corpse holds the loot (Araxxor, the Royal Titans). The monsters whose roll is emptied with nothing kept (the Gauntlet's, Barbarian Assault's, Soul Wars', the Underground Pass's paladins, Yama's void flares) are on no Slayer task.
 
 Loot that depends on where or what the NPC was rather than its table is added by other plugins on `npc-drops:add` { player, npc, npcId, drops }, emitted straight after the roll and before `npc-drops:roll` (so the Collection Log and Ironman rules see it): the Catacombs of Kourend's totem pieces and shards, and Skotizo's totem table ([skotizo.md](skotizo.md)).
 

@@ -251,16 +251,18 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   4567, a Deadman world, for Larran's).
   It is rolled on `npc-drops:add`, before the kill is credited, and lies where the loot does: the Alchemical Hydra's
   comes 10 ticks after the Slayer credit, Vorkath's 6. A plugin that rolls a monster's loot itself on its death asks for
-  it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). Where the loot comes
-  later than the death (the Maggot King's corpse, a sea creature's harvest), the key still lies where the monster died,
-  and the loot tracker isn't told.
+  it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
+  lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
+  owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
 - **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
   counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
   hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten
   bosses whose pages say so). A Slayer level, the cave or a superior changes nothing. rsprox 1545 tick 6262 (main game)
-  shows one land with a bear's bones, meat and fur, and rsprox.com c16ac862f61549bda93b1ec202095cef tick 4956 (a Deadman
-  world, on Krystilia's task) tells the loot tracker of a giant spider's. `NpcDrops` strips the Wiki's rows for it from
-  the imported tables: the level 130 bandit's, which dropped it on any kill, and the ent's, which isn't in use (the ent's
+  shows one land after a bear's bones and before its meat and fur, so it comes second in the loot (no other recording
+  found shows one beside other drops); rsprox.com c16ac862f61549bda93b1ec202095cef tick 4956 (a Deadman world, on
+  Krystilia's task) tells the loot tracker of a giant spider's. `NpcDrops` strips the Wiki's rows for it from the
+  imported tables: the level 130 bandit's, which dropped it on any kill, and the ent's, which isn't in use (the ent's
   loot is in the trunk it leaves). Leagues' `slayer:keys-anywhere` gives keys only: rsprox 820, 821, 829, 3376 and 3395
   (Grid Master event worlds) tell the loot tracker of 6,798 kills with 121 Larran's keys and no enchantment.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their

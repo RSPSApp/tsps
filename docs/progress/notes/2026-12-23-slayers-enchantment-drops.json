@@ -1,6 +1,6 @@
 {
   "item": "Skills/Slayer",
-  "note": "2026-12-23, branch fix/slayers-enchantment-drops: a kill that counts for a task from Krystilia can drop a Slayer's enchantment beside Larran's key, by the monster's hitpoints (1/320 to 1/80) or 1/30 from a boss. The level 130 bandit no longer drops one off a task. The enchantment, Larran's key and the brimstone key are part of the kill's own loot, so the loot tracker and the loot messages name them. Verified by server/tests/slayers-enchantment.test.cjs and server/tests/slayer.test.cjs.",
+  "note": "2026-12-23, branch fix/slayers-enchantment-drops: a kill that counts for a task from Krystilia can drop a Slayer's enchantment beside Larran's key, by the monster's hitpoints (1/320 to 1/80) or 1/30 from a boss. The level 130 bandit no longer drops one off a task. The enchantment, Larran's key and the brimstone key are part of the kill's own loot, so the loot tracker and the loot messages name them; Araxxor's and the Royal Titans' lie by the corpse, without either. A revenant's loot has its loot messages. Verified by server/tests/slayers-enchantment.test.cjs and server/tests/slayer.test.cjs.",
   "implementedIn": [
     "server/plugins/skills/slayer/Keys.Slayer.js",
     "server/plugins/npcs/NpcDrops.plugin.js",

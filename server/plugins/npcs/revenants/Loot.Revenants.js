@@ -54,7 +54,8 @@ function dropLoot({ killer, npc, npcId }) {
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });
   // `revenants:rolled` { player, rolled, skulled }: Deadman replaces the ancient artefacts before they are logged.
-  if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+  const deadman = Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true;
+  if (deadman) {
     Revenants.api.emitCustomEvent("revenants:rolled", { player, rolled, skulled: player.isSkulled() });
   }
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
@@ -68,8 +69,8 @@ function dropLoot({ killer, npc, npcId }) {
   }
   Revenants.api.emitCustomEvent("slayer:kill-drops", { player, npc, npcId, drops });
   // This claim skips NpcDrops, so the kill's own extra loot (a Deadman sigil, docs/deadman-sigils.md) is asked here, as
-  // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.
-  if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+  // the Wilderness bosses do. Deadman only: an ordinary world asks for the loot messages alone, below.
+  if (deadman) {
     Revenants.api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
     Revenants.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops }); // the global table and emblem
     Revenants.api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
@@ -77,6 +78,8 @@ function dropLoot({ killer, npc, npcId }) {
   if (drops.length > 0) {
     Revenants.api.emitCustomEvent("npc-drops:place", { player, drops, location: npc.getLocation().clone(), npcId });
   }
+  // "Valuable drop: Larran's key (138,506 coins)" (rsprox 3395 tick 539), which Deadman's roll above already brings.
+  if (!deadman) Revenants.api.emitCustomEvent("drops:notices", { player, drops });
 }
 
 module.exports = function attachLoot(api) {

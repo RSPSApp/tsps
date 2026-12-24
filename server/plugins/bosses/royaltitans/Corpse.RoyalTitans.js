@@ -24,6 +24,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Desiccated pages (both tables roll this id). */
 const PAGES_ITEM_ID = 30640;
@@ -241,8 +242,7 @@ function stashGenerated(event) {
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
-  const keys = event.drops.filter((drop) => drop.slayer);
-  if (keys.length > 0) api.emitCustomEvent("npc-drops:place", { player: event.player, drops: keys, location: event.npc.getLocation(), area: session.area });
+  leaveOnFloor(api, event, session.area);
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }

@@ -12,8 +12,11 @@ export type TouchGestureIntent =
     | { type: "scrollSample"; y: number; deltaY: number; deltaTimeMs: number }
     | { type: "cancel" };
 
-/** How a touch on an item or another draggable widget drags it: at once, after a short hold (scrolling lists), or not at all. */
-export type TouchItemDrag = boolean | "afterHold";
+/**
+ * How a touch on something draggable drags it: at once (an item), once the finger has left the tap
+ * tolerance (anything else), after a short hold as well (in a scrolling list), or not at all.
+ */
+export type TouchItemDrag = boolean | "afterMove" | "afterHold";
 
 type Phase = "idle" | "pending" | "longPressed" | "orbiting" | "dragging" | "widgetDragging";
 
@@ -30,7 +33,8 @@ export class TouchGestureRecognizer {
     private phase: Phase = "idle";
     private orbitOnly = false;
     private widgetDrag = false;
-    private dragAfterHold = false;
+    /** How long the finger must rest before a move drags; undefined when nothing under it drags so. */
+    private dragAfterMs: number | undefined;
     private startX = 0;
     private startY = 0;
     private startTimeMs = 0;
@@ -61,15 +65,18 @@ export class TouchGestureRecognizer {
     }
 
     /**
-     * Finger down — draggable widgets hold LEFT; other gestures wait for release. `orbitOnly` (the finger left on
-     * the screen after a pinch) may still orbit or drag, but never taps or long-presses. Those in a scrolling
-     * list (`"afterHold"`) press LEFT only when the finger moves after resting for `itemDragHoldMs`.
+     * Finger down — draggable items hold LEFT; other gestures wait for release. `orbitOnly` (the finger left on
+     * the screen after a pinch) may still orbit or drag, but never taps or long-presses. Other draggable widgets
+     * (`"afterMove"`) press LEFT once the finger moves, and those in a scrolling list (`"afterHold"`) only when it
+     * moves after resting for `itemDragHoldMs`.
      */
     fingerDown(x: number, y: number, timeMs: number, orbitOnly = false, widgetDrag: TouchItemDrag = false): TouchGestureIntent[] {
         this.phase = "pending";
         this.orbitOnly = orbitOnly;
         this.widgetDrag = widgetDrag === true && !orbitOnly;
-        this.dragAfterHold = widgetDrag === "afterHold" && !orbitOnly;
+        this.dragAfterMs = orbitOnly ? undefined
+            : widgetDrag === "afterHold" ? this.config.itemDragHoldMs
+            : widgetDrag === "afterMove" ? 0 : undefined;
         this.startX = x;
         this.startY = y;
         this.startTimeMs = timeMs;
@@ -118,7 +125,7 @@ export class TouchGestureRecognizer {
                     this.phase = "widgetDragging";
                     return intents;
                 }
-                if (this.dragAfterHold && this.phase === "pending" && timeMs - this.startTimeMs >= this.config.itemDragHoldMs) {
+                if (this.dragAfterMs !== undefined && this.phase === "pending" && timeMs - this.startTimeMs >= this.dragAfterMs) {
                     // Press where the finger rested; the move above already put the pointer here.
                     this.phase = "widgetDragging";
                     this.widgetDrag = true;
@@ -210,7 +217,7 @@ export class TouchGestureRecognizer {
         this.phase = "idle";
         this.orbitOnly = false;
         this.widgetDrag = false;
-        this.dragAfterHold = false;
+        this.dragAfterMs = undefined;
         this.startX = 0;
         this.startY = 0;
         this.startTimeMs = 0;

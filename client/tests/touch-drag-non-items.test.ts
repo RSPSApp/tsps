@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { InputManager } from "../game/InputManager";
 import { processWidgetDragInput } from "../game/widgets/input/widgetDragInput";
+import { processWidgetReleaseInput } from "../game/widgets/input/widgetReleaseInput";
 import { cancelTouchDrag, touchDragAt } from "../game/widgets/input/widgetTouchDrag";
 import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
 import { FLAG_TRANSMIT_OP1 } from "../widgets/WidgetFlags";
@@ -28,11 +29,11 @@ const child = (layer: any, fields: any) => ({ uid: layer.uid, parentUid: layer.u
 
 // The Blood Moon Rises bookcase (962:5): each book is a sprite with IF_SETEVENTS drag depth 1 and a Drag op.
 const book = child(pane, { spriteId: 1, flags: DRAG_DEPTH_1 | FLAG_TRANSMIT_OP1, actions: ["Drag"] });
-assert.equal(at(pane, book), true, "a picture the server made draggable drags at once");
+assert.equal(at(pane, book), "afterMove", "a picture the server made draggable drags once the finger moves");
 // Settings' volume sliders and a scrollbar's thumb: cc_setdraggable or an onDrag script.
-assert.equal(at(pane, child(pane, { onDrag: [3935] })), true, "a slider drags at once");
+assert.equal(at(pane, child(pane, { onDrag: [3935] })), "afterMove", "so does a slider");
 const thumb = child(pane, { isDraggable: true, onDrag: [35] });
-assert.equal(at(pane, thumb), true, "a scrollbar's thumb drags at once");
+assert.equal(at(pane, thumb), "afterMove", "and a scrollbar's thumb");
 // A slider among the rows of the All Settings list.
 assert.equal(at(list, child(list, { isDraggable: true })), "afterHold", "a swipe over it still scrolls the list");
 
@@ -49,39 +50,85 @@ assert.equal(at(pane, button), false, "a plain button waits for the tap");
 assert.equal(at(pane, thumb, button), false, "a swipe from a button does not press it, whatever it covers");
 assert.equal(at(pane, item, button), true, "an item under one still drags, as before");
 assert.equal(at(pane, child(hiddenLayer, { isDraggable: true })), false, "nothing hidden drags");
+// bankmain_tabicon: "New tab" takes drops, and its dead time of ^max_32bit_int keeps it from being dragged.
+const newTab = child(pane, { flags: DRAG_DEPTH_1 | FLAG_TRANSMIT_OP1, actions: ["New tab"], dragThreshold: 0x7fffffff });
+assert.equal(at(pane, newTab), false, "a swipe from it does not press it");
 // worldmap_init and toplevel_floater_drag_init: eight sprites round the window, which cc_settrans (244) shows on hover.
 const fadeIn = { onMouseRepeat: { scriptId: 244, intArgs: [-2147483645, -2147483643, 75, -1] } };
 const resizeHandle = child(pane, { isDraggable: true, transparency: 255, eventHandlers: fadeIn });
 assert.equal(at(pane, resizeHandle), false, "a finger does not resize a window");
 assert.equal(at(pane, { ...resizeHandle, transparency: 75 }), false, "nor one a tap has just faded in");
-assert.equal(at(pane, book, resizeHandle), true, "nor does a handle take the finger from what it covers");
+assert.equal(at(pane, book, resizeHandle), "afterMove", "nor does a handle take the finger from what it covers");
 // osm_hotkey_settings_new_draw_actions_list: a row is dragged by an invisible rectangle over it.
-assert.equal(at(pane, child(pane, { type: RECTANGLE, isDraggable: true, transparency: 255 })), true, "a hotkey row drags");
+assert.equal(at(pane, child(pane, { type: RECTANGLE, isDraggable: true, transparency: 255 })), "afterMove", "a hotkey row drags");
 // bolt_pouch_create_entry fades its bolts too: an item drags whatever its hover script.
 assert.equal(at(pane, child(pane, { itemId: 9244, isDraggable: true, eventHandlers: fadeIn })), true, "an item is no handle");
 
-// Through InputManager: the finger holds LEFT on the book from the touch until it lifts.
-{
+// Through InputManager, with the client's own drag and release input. "View all items" (bankmain_tabicon for
+// tab 0) and a jigsaw piece have no dead zone or dead time; the other bank tabs have a dead time of 5 cycles.
+/** Lays a finger on the widget, moves it through `path` (one UI frame each), lifts it, and lists what happened. */
+function gesture(fields: any, path: number[]): string[] {
+    const widget: any = child(pane, { width: 30, height: 30, x: 85, y: 85, _absX: 85, _absY: 85, ...fields });
+    const manager: any = { ...widgetManager, invalidateWidgetRender() {} };
     const input: any = new InputManager();
     input.element = { width: 800, height: 400,
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 400 }) };
-    input.onCanvasTouchStart = () => at(pane, book);
-    const event = (x: number, y: number, ended = false) => {
-        const touches = [{ clientX: x, clientY: y, target: input.element }];
+    input.onCanvasTouchStart = () => at(pane, widget);
+    let now = 1000;
+    input.nowMs = () => now;
+    const interaction: any = new WidgetInteractionController({
+        getWidgetManager: () => manager,
+        getInputManager: () => input,
+        getRendererCanvas: () => undefined,
+        getChatRequestsByName: () => new Map(),
+    });
+    const events: string[] = [];
+    const deps: any = {
+        getTransmitCycles: () => ({ cycleCntr: now / 20 }),
+        getCs2Vm: () => ({ invokeEventHandler: (_w: any, name: string) => events.push(name) }),
+        handleWidgetAction: () => events.push("click"),
+    };
+    const uiFrame = () => {
+        input.onFrameStart();
+        if (input.mouseWheelDown && !events.includes("camera")) events.push("camera");
+        if (input.leftClickX !== -1) {
+            // As processWidgetClickInput presses a draggable widget: by the point the finger landed on.
+            interaction.clickedWidget = widget;
+            interaction.dragClickCycle = deps.getTransmitCycles().cycleCntr;
+            interaction.dragClickX = input.leftClickX;
+            interaction.dragClickY = input.leftClickY;
+            interaction.clickedWidgetX = input.leftClickX - widget._absX;
+            interaction.clickedWidgetY = input.leftClickY - widget._absY;
+            assert.equal(input.leftClickX, 100, "pressed where the finger landed");
+        }
+        const frame: any = { input, mx: input.mouseX, my: input.mouseY, allRoots: [], visibleMap: new Map(), getStaticChildren: () => [], getInterfaceParentRoots: () => [] };
+        processWidgetDragInput(deps, frame, manager, interaction, input.isDragging());
+        processWidgetReleaseInput(deps, frame, manager, interaction, () => ({}) as any, input.isDragging());
+        input.onFrameEnd();
+        now += 20;
+    };
+    const event = (x: number, ended = false) => {
+        const touches = [{ clientX: x, clientY: 100, target: input.element }];
         return { touches: ended ? [] : touches, changedTouches: touches, preventDefault() {} };
     };
-    input.nowMs = () => 1000;
-    input.onTouchStart(event(100, 100));
-    input.onTouchMove(event(160, 100));
-    input.onFrameStart();
-    assert.equal(input.isDragging(), true, "the book is held");
-    assert.equal(input.clickX, 100, "by the point the finger landed on");
-    assert.equal(input.mouseWheelDown, false, "the camera does not turn");
-    input.onFrameEnd();
-    input.onTouchEnd(event(160, 100, true));
-    assert.equal(input.isDragging(), false, "and dropped on release");
+    input.onTouchStart(event(100));
+    uiFrame();
+    for (const x of path) {
+        input.onTouchMove(event(x));
+        uiFrame();
+    }
+    input.onTouchEnd(event(path.at(-1) ?? 100, true));
+    for (let i = 0; i < 4; i++) uiFrame();
+    assert.equal(input.isDragging() || interaction.clickedWidget !== null, false, "nothing stays held");
     input.touchAdapter.destroy();
+    return [...new Set(events)];
 }
+const piece = { isDraggable: true, actions: ["Rotate"], flags: FLAG_TRANSMIT_OP1, eventHandlers: { onDrag: {}, onDragComplete: {} } };
+assert.deepEqual(gesture(piece, []), ["click"], "a tap is a click");
+assert.deepEqual(gesture(piece, [101, 106, 110]), ["click"], "a tap that slips a little too");
+assert.deepEqual(gesture(piece, [106, 120, 180]), ["onDrag", "onDragComplete"], "a finger that moves drags, and does not click");
+assert.deepEqual(gesture({ ...piece, dragThreshold: 5 }, [120, 180]), [], "a swipe quicker than the dead time does nothing");
+assert.deepEqual(gesture({ ...piece, dragThreshold: 5 }, [120, 130, 140, 150, 160, 170, 180, 180]), ["onDrag", "onDragComplete"], "a longer one drags");
 
 // A second finger or the system ends a drag: a scrollbar finishes where it is, an item goes back.
 for (const [what, itemId, finished] of [["a scrollbar's thumb", -1, true], ["an item", 385, false]] as const) {
@@ -110,8 +157,9 @@ for (const [what, itemId, finished] of [["a scrollbar's thumb", -1, true], ["an 
     assert.deepEqual(runs.at(-1), finished ? ["onDragComplete", last[1], last[2]] : last, `${what}, taken away`);
     assert.equal(interaction.clickedWidget, null, "and nothing is held any more");
     const count = runs.length;
+    interaction.clickedWidget = widget;
     cancelTouchDrag(interaction, vm);
-    assert.equal(runs.length, count, "a touch that dragged nothing runs nothing");
+    assert.equal(runs.length, count, "a press that has not become a drag runs nothing");
 }
 
 console.log("Touch drag of non-items test passed");

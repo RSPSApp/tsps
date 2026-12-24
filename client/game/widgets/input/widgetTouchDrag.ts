@@ -22,6 +22,9 @@ function isResizeHandle(widget: any): boolean {
         (Array.isArray(listener) && listener[0] === FADE_IN_SCRIPT);
 }
 
+/** cc_setdragdeadtime(^max_32bit_int): the bank's "New tab" button takes drops but is never dragged itself. */
+const NEVER_DRAGS = 0x7fffffff;
+
 /**
  * How a finger that lands on `hits` (bottom to top) drags what is under it: an item, or anything
  * else a mouse can drag, such as a puzzle piece, a slider or a scrollbar's thumb.
@@ -32,9 +35,14 @@ export function touchDragAt(hits: readonly any[], widgetManager: WidgetManager):
         const widget = hits[i];
         if (widgetManager.isEffectivelyHidden(widget.uid)) continue;
         const isItem = widget.itemId >= 0;
-        if (isWidgetDraggable(widgetManager, widget) && (isItem || (!buttonAbove && !isResizeHandle(widget)))) {
+        const drags = isItem ||
+            (!buttonAbove && !isResizeHandle(widget) && widget.dragThreshold !== NEVER_DRAGS);
+        if (drags && isWidgetDraggable(widgetManager, widget)) {
             // Scrolling lists (the bank) keep swipe scrolling; what is in them drags after a short hold.
-            return isInTouchScrollLayer(widget, widgetManager) ? "afterHold" : true;
+            if (isInTouchScrollLayer(widget, widgetManager)) return "afterHold";
+            // An item waits out its own dead time. A bank tab or a puzzle piece has none: one pixel of
+            // a tap that slips would drag it, so it is pressed only once the finger has really moved.
+            return isItem || "afterMove";
         }
         // A press goes to the button over a draggable thing, so a swipe that starts there must not press it.
         buttonAbove ||= offersMenuOp(

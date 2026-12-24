@@ -218,7 +218,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   // Tile of each ladder in Captain Jensen's house -> whether it goes up.
   const JENSEN_LADDERS = new Map([["1754,3782,0", true], ["1754,3782,1", false], ["1757,3780,1", true], ["1757,3780,2", false]]);
   const CELL_AREA = { minX: 1786, maxX: 1790, minY: 3779, maxY: 3782 };
-  const JENSEN_HOUSE = { minX: 1752, maxX: 1760, minY: 3773, maxY: 3785 };
+  const JENSEN_HOUSE = { minX: 1751, maxX: 1760, minY: 3773, maxY: 3785 };
   // Shayzien (rev 242 gamevals; the Wiki map pins give the war tent, Edwards' house and Kyle).
   const BODY_EDWARDS = new Set([63316, 63317, 63318]); // wotw_bed_shayzien
   const BLOOD_SHAYZIEN = new Set([63320, 63321]); // wotw_blood_shayzien
@@ -1598,9 +1598,10 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   /**
-   * The guards in Jensen's house: walking past the front of one sends the player back to the cell. Nobody is seen behind their backs: both
+   * The guards in Jensen's house: walking past the front of one, or onto their tile in the doorway, sends the player back
+   * to the cell. Nobody is seen beside or behind them, as the Wiki has the player sneak "around the back": both
    * recorded players (rsprox 923220, 923503) clicked the doorway at 1757,3775, one tile off guard two's back, on the way in. How far
-   * a guard sees ahead is a guess; no recording has anyone caught, and the Wiki gives no rule.
+   * a guard sees ahead is a guess; no recording has anyone caught, and the Wiki doesn't say.
    */
   const GUARD_VIEWS = [["guard-one", TILES.guardOne, [-1, 0]], ["guard-two", TILES.guardTwo, [0, -1]]];
   const beingCaught = new WeakSet();
@@ -1611,7 +1612,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     if (stage < STAGE_ESCAPED || stage >= STAGE_CELL_BLOOD) return;
     const guard = GUARD_VIEWS.find(([, spot, facing]) => {
       const dx = here.getX() - spot.x, dy = here.getY() - spot.y;
-      return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && dx * facing[0] + dy * facing[1] > 0;
+      return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx * facing[0] + dy * facing[1] > 0 || (dx === 0 && dy === 0));
     })?.[0];
     if (!guard) return;
     beingCaught.add(player);

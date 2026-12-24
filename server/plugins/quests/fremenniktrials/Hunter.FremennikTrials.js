@@ -316,8 +316,9 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
     draugenOwners.set(npc, player);
     npc.setPositionToFace(player.getLocation());
     // Aggressive: it attacks before the hunter does, ATTACK_DELAY ticks after it appeared.
+    const here = ctx.staying(player);
     TaskManager.submit(new CountdownTask(npc, ATTACK_DELAY, () => {
-      if (alive(npc) && player.isRegistered?.() !== false) npc.getCombat().attack(player);
+      if (alive(npc) && player.isRegistered?.() !== false && here()) npc.getCombat().attack(player);
     }));
     TaskManager.submit(new CountdownTask(npc, DRAUGEN_LIFETIME, () => {
       if (!alive(npc) || npc.getHitpoints?.() <= 0) return;

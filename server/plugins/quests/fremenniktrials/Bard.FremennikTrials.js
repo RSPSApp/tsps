@@ -19,7 +19,6 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const { Location, Animation, Graphic, GameObject, Skill } = api.core;
   const { ObjectIdentifiers, NpcIdentifiers } = api.core;
   const { holdSceneClicks } = require("../QuestScenes");
-  const { died } = require("../../world/Landing");
   const { endTalk } = require("./Talk.FremennikTrials");
   const { startTranscript, loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
@@ -360,6 +359,13 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   // --------------------------------------------------------------------------------------------------------------
   // The lyre
 
+  /** The axe the player would swing, if any. */
+  function usableAxe(player) {
+    const request = { player, itemId: null, axe: null };
+    api.emitCustomEvent("woodcutting:axe", request);
+    return request.axe;
+  }
+
   /** Cut-branch: 1002236 t3749-3756, 1001364 t2102 (no axe), t2295-2319 (several branches). */
   function cutBranch(event) {
     const { player } = event;
@@ -369,9 +375,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       player.sendMessage(`You need a Woodcutting level of ${BRANCH_WOODCUTTING_LEVEL} to chop down this tree.`);
       return true;
     }
-    const request = { player, itemId: null, axe: null };
-    api.emitCustomEvent("woodcutting:axe", request);
-    if (!request.axe) {
+    const axe = usableAxe(player);
+    if (!axe) {
       player.sendMessage("You need an axe to chop down this tree.<br>You do not have an axe that you have the Woodcutting level to use.");
       return true;
     }
@@ -380,16 +385,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       player.sendMessage("You do not have enough free space in your inventory to chop this tree.");
       return true;
     }
-    const from = player.getLocation().clone();
     busy.add(player);
     spam(player, "You swing your axe at the tree.");
-    animate(player, request.axe.animationId);
-    ctx.later(player, 3, () => {
-      busy.delete(player);
-      // Ours: walking off cancels it (live never shows an interrupted cut).
-      if (died(player) || !player.getLocation().equals(from)) return;
+    animate(player, axe.animationId);
+    ctx.later(player, 3, () => busy.delete(player));
+    // Ours: walking off cancels it (live never shows an interrupted cut), and so does losing the axe, the level or the space.
+    ctx.laterHere(player, 3, () => {
       animate(player, SEQ_RESET);
-      if (ctx.freeSlots(player) < 1) return;
+      if (ctx.freeSlots(player) < 1 || ctx.skill(player, Skill.WOODCUTTING) < BRANCH_WOODCUTTING_LEVEL || !usableAxe(player)) return;
       ctx.give(player, I.BRANCH, 1);
       xp(player, Skill.WOODCUTTING, BRANCH_XP);
       player.sendMessage("You cut a branch from the strangely musical tree.");
@@ -411,9 +414,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     player.sendMessage("You craft an unstrung lyre out of the branch.");
     animate(player, SEQ_FLETCHING);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       const now = slotOf(player, I.BRANCH, slot);
-      if (now < 0 || !ctx.held(player, I.KNIFE)) return;
+      if (now < 0 || !ctx.held(player, I.KNIFE) || ctx.skill(player, Skill.CRAFTING) < CARVE_CRAFTING_LEVEL) return;
       setInSlot(player, now, I.UNSTRUNG_LYRE);
       xp(player, Skill.CRAFTING, UNSTRUNG_LYRE_XP);
     });
@@ -457,8 +460,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     animate(player, SEQ_SPINNING);
     if (wheel) player.getPacketSender().sendObjectAnimation(wheel, new Animation(LOC_ANIM_SPINNING_WHEEL));
     player.getPacketSender().sendSound(SOUND_SPINNING, 1, 0);
-    ctx.later(player, 3, () => {
-      busy.delete(player);
+    ctx.later(player, 3, () => busy.delete(player));
+    // Ours: walking off cancels it, as it does the tree's cut.
+    ctx.laterHere(player, 3, () => {
       // Only the fleece still in that slot is spun, in place.
       if (player.getInventory().forSlot(slot)?.getId() !== I.GOLDEN_FLEECE) return;
       setInSlot(player, slot, I.GOLDEN_WOOL);
@@ -470,10 +474,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   function spinFleeceOnWheel(event) {
     event.handled = true;
     const { player } = event;
-    const from = player.getLocation().clone();
-    ctx.later(player, 2, () => {
+    ctx.laterHere(player, 2, () => {
       // Spin only the fleece still in the used slot, and only if the player stayed at the wheel.
-      if (!player.getLocation().equals(from)) return;
       if (player.getInventory().forSlot(event.itemSlot)?.getId() !== I.GOLDEN_FLEECE) return;
       spinFleece(player, event.object, event.itemSlot);
     });
@@ -678,6 +680,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const queue = player.getMovementQueue();
     queue.reset();
     queue.addSteps(destination);
+    // The doorway's clipping comes back at once for a player taken away before the step.
+    const passing = ctx.staying(player);
+    ctx.later(player, 1, () => { if (!had && !passing()) player.removeFlag?.(flag); });
     ctx.later(player, 2, () => {
       if (!had) player.removeFlag?.(flag);
       out.sendObject(door);
@@ -703,7 +708,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       return;
     }
     swapDoorOpen(player, at(BACKSTAGE_TILE));
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       // The next tick the two face each other (1002313 t805, 1002250, 1002236).
       ctx.play(player, bouncer, V.bouncerBackstage);
       const npc = nearbyNpc(player, bouncer);
@@ -753,7 +758,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     const session = { locked: false };
     playing.set(player, session);
     const from = player.getLocation().clone();
-    const alive = () => playing.get(player) === session && player.getLocation().equals(from)
+    const here = ctx.staying(player);
+    const alive = () => playing.get(player) === session && here() && player.getLocation().equals(from)
       && (player.getMovementQueue().size?.() ?? 0) === 0;
     const at = (tick, fn) => ctx.later(player, tick, () => {
       if (!alive()) return stopPlaying(player, session);

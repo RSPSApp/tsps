@@ -29,7 +29,6 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const { Animation, HitDamage, HitMask, Location, ObjectIdentifiers, Skill } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { holdSceneClicks } = require("../QuestScenes");
-  const { died } = require("../../world/Landing");
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { I, T, FLAG, NPC, STAGE_STARTED, STAGE_COMPLETE } = ctx;
 
@@ -107,6 +106,8 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
    * on), competing() (not taken away since), shaking (the camera), playing (the talk after it) }.
    */
   const contests = new WeakMap();
+  /** Players between the pipe's click and the object going in. */
+  const placing = new WeakSet();
   /** The lit objects' fuses: player -> tokens, oldest first. */
   const fuses = new WeakMap();
   /** Manni's win menu is showing: player -> true. */
@@ -331,7 +332,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
 
   // ---- The keg on the table ------------------------------------------------------------------
 
-  /** The keg respawns at once (t3262 obj_del + obj_add in one tick). Ours: one tick. */
+  /** The keg respawns at once (t3262 obj_del + obj_add in one tick). Ours: two ticks later, as the respawn task runs. */
   function kegSpawn() {
     return [{ id: I.KEG_OF_BEER, location: { ...KEG_TILE }, amt: 1, respawn: 1, members: true }];
   }
@@ -391,6 +392,8 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
       const index = list.indexOf(token);
       if (index < 0) return;
       list.splice(index, 1);
+      // Ours: it waits for one who is dying.
+      if (player.getHitpoints() <= 0 || player.isDyingReturn()) return lightFuse(player);
       if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
       ctx.take(player, I.LIT_STRANGE_OBJECT, 1);
       player.sendMessage(MSG.exploded);
@@ -420,13 +423,13 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   function putInside(event) {
     const { player } = event;
     if (event.objectId !== PIPE || !ctx.inRellekka(player) || !ctx.held(player, I.LIT_STRANGE_OBJECT)) return false;
-    const from = player.getLocation().clone();
-    const here = () => !died(player) && player.getLocation().equals(from);
-    ctx.later(player, 1, () => {
-      if (!here()) return;
+    if (placing.has(player)) return true; // one click, one object
+    placing.add(player);
+    ctx.later(player, 2, () => placing.delete(player));
+    ctx.laterHere(player, 1, () => {
       player.performAnimation(new Animation(SEQ_PUT_INSIDE));
-      ctx.later(player, 1, () => {
-        if (!here() || !ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
+      ctx.laterHere(player, 1, () => {
+        if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
         placed(player, clickedBranch);
       });
     });
@@ -467,7 +470,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     player.sendMessage(MSG.bang);
     player.getPacketSender().sendAreaSound(SOUND_EXPLOSION, EXPLOSION_TILE.x, EXPLOSION_TILE.y, EXPLOSION_TILE.z,
       1, 0, EXPLOSION_RANGE);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       if (!ctx.held(player, I.LOW_ALCOHOL_KEG) || !ctx.held(player, I.KEG_OF_BEER)) return;
       ctx.take(player, I.LOW_ALCOHOL_KEG, 1);
       ctx.setFlag(player, FLAG.LOW_ALCOHOL);
@@ -595,6 +598,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   function logout({ player }) {
     const contest = contests.get(player);
     if (contest) endContest(player, contest);
+    placing.delete(player);
     fuses.delete(player);
     winMenu.delete(player);
   }

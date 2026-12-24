@@ -32,7 +32,7 @@
  * at each constant and docs/fremennik-trials.md.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { aboard, died, taken } = require("../../world/Landing");
+const { died, taken } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -365,11 +365,8 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   function climbToHut(player) {
     player.performAnimation(new Animation(SEQ_LADDER));
     player.getMovementQueue().reset().setBlockMovement(true);
-    const onLadder = aboard(player);
-    ctx.later(player, BALCONY_MOVE_TICKS, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      if (onLadder()) player.moveTo(at(HUT));
-    });
+    ctx.later(player, BALCONY_MOVE_TICKS, () => ctx.release(player));
+    ctx.laterHere(player, BALCONY_MOVE_TICKS, () => player.moveTo(at(HUT)));
   }
 
   // --- The arena ---------------------------------------------------------------------------------

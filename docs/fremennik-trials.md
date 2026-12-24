@@ -197,6 +197,7 @@ Ours:
 - The performance holds the player: no walk, Escape, orb, prayer, worn item, emote, spell or tablet does anything until
   Olaf's last line is continued. A player who dies, teleports or is moved is let go at once: nothing more of it plays,
   no vote, and the lyre stays enchanted.
+- The cut and the carving look at the level, the axe or knife and the player again on the tick they are done.
 - Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain

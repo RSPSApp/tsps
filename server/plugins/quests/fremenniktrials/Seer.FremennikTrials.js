@@ -16,7 +16,6 @@
  *   trial passes and Peer says so.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { died } = require("../../world/Landing");
 const { endTalk } = require("./Talk.FremennikTrials");
 
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
@@ -487,8 +486,9 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     player.getMovementQueue().addSteps(destination);
     if (already) return;
     let waited = 0;
+    const here = ctx.staying(player);
     const restore = () => {
-      if (!at(player).equals(destination) && ++waited < STEP_TICKS) {
+      if (here() && !at(player).equals(destination) && ++waited < STEP_TICKS) {
         ctx.later(player, 1, restore);
         return;
       }
@@ -593,7 +593,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     // The vote is saved with the key gone, so a logout on the next tick cannot lose both (Ours:
     // live moves viking a tick later, with the message, 1002236 t10268).
     if (!ctx.completeTrial(player, T.SEER)) return;
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       player.sendMessage(TEXT.passed);
       const peer = [...NPC.PEER][0];
       ctx.play(player, peer, V.unlock, (steps) => steps.filter((step) => step.type === "line"));
@@ -606,16 +606,13 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function climbUp(player) {
     const location = at(player);
     player.performAnimation(new Animation(SEQ_LADDER));
-    ctx.later(player, 1, () => died(player) || player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
+    ctx.laterStaying(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
   }
 
   /** Down through an open trapdoor: no animation (1001646 t3206 -> t3207). */
   function climbDown(player) {
     const location = at(player);
-    ctx.later(player, 1, () => {
-      if (at(player).getZ() !== PUZZLE_FLOOR || died(player)) return;
-      player.moveTo(new Location(location.getX(), location.getY(), 0));
-    });
+    ctx.laterStaying(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), 0)));
   }
 
   /** The east trapdoor opens for this player (1002236 t10128); it stays open until they leave. */
@@ -636,20 +633,20 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function openLoc(player, object, opener) {
     player.performAnimation(new Animation(opener.seq));
     player.getPacketSender().sendSound(opener.synth, 1, 0);
-    ctx.later(player, 1, () => { if (inHouse(player)) swapLoc(player, object, opener.open); });
+    ctx.laterStaying(player, 1, () => { if (inHouse(player)) swapLoc(player, object, opener.open); });
   }
 
   /** Shut/Close, the same way back (1001646 t3243-3244, t3267). */
   function shutLoc(player, object, closer) {
     player.performAnimation(new Animation(closer.seq));
     player.getPacketSender().sendSound(closer.synth, 1, 0);
-    ctx.later(player, 1, () => { if (inHouse(player)) swapLoc(player, object, closer.shut); });
+    ctx.laterStaying(player, 1, () => { if (inHouse(player)) swapLoc(player, object, closer.shut); });
   }
 
   /** "You search the X...", then four ticks later the find, or nothing (1002236 t10042-10046). */
   function search(player, opening, find) {
     player.sendMessage(opening);
-    ctx.later(player, SEARCH_TICKS, () => {
+    ctx.laterStaying(player, SEARCH_TICKS, () => {
       if (!inHouse(player)) return;
       const found = find?.();
       if (found) give(player, found.item);
@@ -815,7 +812,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     if (!kind || units(itemId) === 0) return false;
     player.performAnimation(new Animation(SEQ_POUR));
     player.getPacketSender().sendSound(SYNTH_POUR, 1, 0);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       if (!inHouse(player) || player.getInventory().forSlot(slot)?.getId() !== itemId) return;
       swapInSlot(player, itemId, kind === "bucket" ? I.EMPTY_BUCKET : I.EMPTY_JUG, slot);
       player.sendMessage(`You empty the ${kind} down the drain.`);

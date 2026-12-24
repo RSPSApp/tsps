@@ -23,8 +23,6 @@
  * house's two trapdoors (maze exits) say the data's "won't budge" messages.
  */
 
-const { onTheWay } = require("../../world/Landing");
-
 module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   const { ObjectIdentifiers: O, Location, Animation } = api.core;
   const { T, FLAG, NPC } = ctx;
@@ -149,15 +147,14 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   function climb(player, landing, then, onLanding) {
     moving.add(player);
     player.performAnimation(new Animation(SEQ_LADDER));
-    const climbing = onTheWay(player);
+    const climbing = ctx.staying(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
       if (!climbing()) return;
       player.moveTo(landing);
       onLanding?.();
       if (!then) return;
-      const landed = onTheWay(player);
-      ctx.later(player, DIALOGUE_DELAY, () => { if (landed()) then(); });
+      ctx.laterStaying(player, DIALOGUE_DELAY, then);
     });
   }
 
@@ -192,7 +189,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   function usePortal(player, objectId) {
     const tile = CORRECT_PORTALS.get(objectId) ?? DEAD_END_TILES[Math.floor(Math.random() * DEAD_END_TILES.length)];
     moving.add(player);
-    const inPortal = onTheWay(player);
+    const inPortal = ctx.staying(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
       if (inPortal()) player.moveTo(new Location(tile[0], tile[1], 0));

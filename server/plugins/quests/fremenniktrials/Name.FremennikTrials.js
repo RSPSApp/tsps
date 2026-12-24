@@ -62,7 +62,8 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
 
   /**
    * Brundt names the player once the quest scroll is closed. A completion without the scroll (a
-   * quest pack, ::quest) only rolls the name: no longhall, no Brundt dialogue wherever they stand.
+   * quest pack, ::quest) only rolls the name: no longhall, no Brundt dialogue wherever they stand. Ours: the same for
+   * a player who is taken away (a teleport, a death, any other move) with the scroll still open.
    */
   function nameAfterScroll(event) {
     if (event?.key !== "fremennik_trials" || !event.player) return;
@@ -72,8 +73,13 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
     const naming = { played: false };
     namings.set(player, naming);
     let waited = 0;
+    const here = ctx.staying(player);
     const wait = () => {
       if (player.isRegistered?.() === false) return;
+      if (!here()) {
+        naming.played = true;
+        return;
+      }
       if (player.getInterfaceId?.() === SCROLL_GROUP && waited++ < SCROLL_WAIT) {
         ctx.later(player, 1, wait);
         return;

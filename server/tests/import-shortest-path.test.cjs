@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const { applyCorrections, generate } = require('../scripts/import-shortest-path.cjs');
 const allInput = require('../scripts/shortest-path-corrections.json');
 const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'quest' in c) };
@@ -485,6 +487,24 @@ test("the two dead trees before the Kendal's cave (Mountain Daughter) are cut th
     [[2801, 3703, 0], [2803, 3703, 0], 'AXE=1'], [[2803, 3703, 0], [2801, 3703, 0], 'AXE=1'],
     [[2806, 3703, 0], [2808, 3703, 0], 'AXE=1'], [[2808, 3703, 0], [2806, 3703, 0], 'AXE=1'],
   ]);
+});
+
+test("Neypotzli: every way between its caverns is one the game has, with the stage it asks for (Perilous Moons)", () => {
+  // Shortest Path e547a85a has them; the pinned source is older. PerilousMoons.Quest.js ENTRANCES is what a click does.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const inside = ([x, y]) => x >= 1344 && x <= 1535 && y >= 9599 - 64 && y <= 9727;
+  const rows = transports.transports.filter((r) => inside(r[0]) && inside(r[1]) && /^(?:Pass-through Entrance|Quick-escape Stairs)$/.test(r[2]));
+  const quest = fs.readFileSync(path.join(__dirname, '../plugins/quests/quests/PerilousMoons.Quest.js'), 'utf8');
+  const lands = new Set([...quest.matchAll(/\{ x: (1[345]\d\d), y: (9[567]\d\d), z: ([01]) \}/g)].map((m) => m.slice(1).join()));
+  const entrances = rows.filter((r) => /^Pass/.test(r[2]));
+  assert.ok(entrances.length >= 55, String(entrances.length));
+  const off = entrances.filter((r) => ![...lands].some((l) => { const [x, y, z] = l.split(',').map(Number); return Math.max(Math.abs(x - r[1][0]), Math.abs(y - r[1][1])) <= 1 && z === r[1][2]; }));
+  assert.deepEqual(off, [], 'lands somewhere the quest does not put a player');
+  const varbits = transports.transports.find((r) => String(r[0]) === '1439,9599,1' && String(r[1]) === '1440,9615,1');
+  assert.ok(varbits && varbits.includes('9819>6'), 'in, once Jessamine lets one through');
+  assert.ok(transports.transports.find((r) => String(r[0]) === '1457,9649,1' && String(r[1]) === '1481,9669,0')?.includes('9819>9'));
+  assert.ok(transports.transports.find((r) => String(r[0]) === '1481,9669,0' && String(r[1]) === '1457,9649,1'));
+  assert.ok(!rows.some((r) => /Statue/.test(r[2])), 'a fight is no way through');
 });
 
 test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {

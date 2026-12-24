@@ -714,6 +714,606 @@
       "menu": "Chop down Dead tree",
       "id": 5904,
       "added": { "items": "AXE=1", "ticks": 6 }
+    },
+    {
+      "table": "transports",
+      "from": [1439, 9599, 1],
+      "to": [1440, 9615, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>6", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1440, 9599, 1],
+      "to": [1440, 9615, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>6", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1439, 9615, 1],
+      "to": [1439, 9599, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1440, 9615, 1],
+      "to": [1439, 9599, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1441, 9615, 1],
+      "to": [1439, 9599, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1421, 9615, 1],
+      "to": [1388, 9575, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1422, 9615, 1],
+      "to": [1388, 9575, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1423, 9613, 1],
+      "to": [1388, 9575, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1423, 9614, 1],
+      "to": [1388, 9575, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1423, 9615, 1],
+      "to": [1388, 9575, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1388, 9575, 0],
+      "to": [1423, 9615, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1389, 9575, 0],
+      "to": [1423, 9615, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1421, 9649, 1],
+      "to": [1403, 9717, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1422, 9649, 1],
+      "to": [1403, 9717, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1423, 9649, 1],
+      "to": [1403, 9717, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1423, 9650, 1],
+      "to": [1403, 9717, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9716, 0],
+      "to": [1423, 9649, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9717, 0],
+      "to": [1423, 9649, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1457, 9649, 1],
+      "to": [1481, 9669, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1457, 9650, 1],
+      "to": [1481, 9669, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1458, 9649, 1],
+      "to": [1481, 9669, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51376,
+      "added": { "varbits": "9819>9", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1480, 9669, 0],
+      "to": [1457, 9649, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1481, 9669, 0],
+      "to": [1457, 9649, 1],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1347, 9590, 0],
+      "to": [1374, 9667, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1347, 9591, 0],
+      "to": [1374, 9667, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1373, 9667, 0],
+      "to": [1347, 9590, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1374, 9667, 0],
+      "to": [1347, 9590, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1375, 9667, 0],
+      "to": [1347, 9590, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1521, 9719, 0],
+      "to": [1390, 9676, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1522, 9719, 0],
+      "to": [1390, 9676, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1523, 9719, 0],
+      "to": [1390, 9676, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1389, 9676, 0],
+      "to": [1522, 9719, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1390, 9676, 0],
+      "to": [1522, 9719, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1391, 9676, 0],
+      "to": [1522, 9719, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51378,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1526, 9670, 0],
+      "to": [1513, 9596, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1526, 9671, 0],
+      "to": [1513, 9596, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1526, 9672, 0],
+      "to": [1513, 9596, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1511, 9597, 0],
+      "to": [1526, 9671, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1512, 9596, 0],
+      "to": [1526, 9671, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1513, 9596, 0],
+      "to": [1526, 9671, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1514, 9596, 0],
+      "to": [1526, 9671, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1515, 9597, 0],
+      "to": [1526, 9671, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1511, 9562, 0],
+      "to": [1355, 9538, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1512, 9563, 0],
+      "to": [1355, 9538, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1513, 9563, 0],
+      "to": [1355, 9538, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1514, 9563, 0],
+      "to": [1355, 9538, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1515, 9562, 0],
+      "to": [1355, 9538, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1354, 9538, 0],
+      "to": [1513, 9563, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1355, 9538, 0],
+      "to": [1513, 9563, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1356, 9538, 0],
+      "to": [1513, 9563, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1357, 9538, 0],
+      "to": [1513, 9563, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9703, 0],
+      "to": [1440, 9653, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9704, 0],
+      "to": [1440, 9653, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1403, 9705, 0],
+      "to": [1440, 9653, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1439, 9653, 0],
+      "to": [1403, 9704, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1440, 9653, 0],
+      "to": [1403, 9704, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1441, 9653, 0],
+      "to": [1403, 9704, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1438, 9666, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53004,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1439, 9666, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53004,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1440, 9666, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53004,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1441, 9666, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53004,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1442, 9666, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53004,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1387, 9589, 0],
+      "to": [1418, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1387, 9590, 0],
+      "to": [1418, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1387, 9591, 0],
+      "to": [1418, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1387, 9592, 0],
+      "to": [1418, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1418, 9631, 0],
+      "to": [1387, 9591, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1418, 9632, 0],
+      "to": [1387, 9591, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1418, 9633, 0],
+      "to": [1387, 9591, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1406, 9631, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1406, 9632, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1406, 9633, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1474, 9631, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1474, 9632, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1474, 9633, 0],
+      "to": [1441, 9637, 1],
+      "menu": "Quick-escape Stairs",
+      "id": 53003,
+      "added": { "ticks": 5 }
     }
   ]
 }

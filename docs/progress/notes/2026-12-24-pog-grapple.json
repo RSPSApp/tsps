@@ -1,0 +1,8 @@
+{
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Kandarin.Agility.js",
+    "server/plugins/skills/data/agility-shortcuts.json"
+  ],
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-24, branch fix/quests-pog-grapple: the Poison Waste's grapple tree (49908) crosses the river to Longramble and back, as recorded (rsprox 243/970523, 226/01694); before, nothing handled it. Verified by server/tests/catherby-grapple.test.cjs. Existing task statuses unchanged."
+}

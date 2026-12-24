@@ -1289,6 +1289,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EagleTransport` | EagleTransport | world | yes | Eagle transport after Eagles' Peak: flights between the Eagles' Peak eyrie and the desert, jungle and polar eyries, and the routes in on foot. (members only) |
 | `EasterEvents` | EasterEvents | world | yes | The 2026 Easter event 'The brave chocolate egg': hunt Archibald around Varrock using the scribbled notes and egg box, within its calendar window. |
 | `EditModeApi` | EditModeApi | world | yes | Serves public loaded-map travel lookups and development-only map editor world data over the content API. |
+| `EtceteriaQueensLand` | EtceteriaQueensLand | world | yes | Etceteria's farm patches and its teak and mahogany trees stay closed until Royal Trouble is complete. (members only) |
 | `EventScheduler` | EventScheduler | world | yes | Opens and closes seasonal event windows from the events calendar, handles event reward claims, and adds the owner-only ::forceevent command. |
 | `EventsRewardShop` | EventsRewardShop | world | yes | Nevet's Events Reward Shop at the Grand Exchange: Grid Master cosmetics for the Grid Points the account's Grid Master character earned. |
 | `FairyRings` | FairyRings | world | yes | Fairy rings: the three-dial interface for all 64 codes, travel log with favourites, last-destination, quest-gated rings and the Zanaris exit rings. (members only) |

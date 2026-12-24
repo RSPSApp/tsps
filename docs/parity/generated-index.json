@@ -1104,7 +1104,7 @@
       }
     },
     "Quests/A Porcine of Interest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/A_Porcine_of_Interest",
         "revid": 15367468,
@@ -1112,7 +1112,7 @@
         "latestChangeDate": "2021-02-03"
       },
       "publicArchive": {
-        "query": "text:A Porcine of Interest",
+        "query": "npc:10436 OR text:A Porcine of Interest",
         "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1693",

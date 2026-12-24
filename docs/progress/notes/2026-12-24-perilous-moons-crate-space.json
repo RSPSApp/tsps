@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-24, The building supplies' refusal says how many free spaces are missing instead of listing every number. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PerilousMoons.Quest.js",
+    "server/tests/perilous-moons-camp-instance.test.cjs"
+  ]
+}

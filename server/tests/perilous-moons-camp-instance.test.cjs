@@ -141,6 +141,28 @@ test("entering Neypotzli at stage 7 sets 8 and builds the antechamber's copy wit
   assert.equal(npcs.includes(12770), false, "rec 1693's antechamber copy had no sunlight moths");
 });
 
+test("a full bag at the building supplies: the line says how many spaces are missing", async (t) => {
+  const f = actor(t, [1439, 9602, 1]);
+  ticks(f, 2);
+  quest().setStage(f.player, 10);
+  await click(f, O.TELEBOX, [1439, 9600, 1], [1439, 9602, 1]);
+  const refusal = async () => {
+    const from = f.messages.length;
+    await click(f, 50855, [1435, 9636, 1], [1436, 9635, 1], 8);
+    return f.messages.slice(from).map((m) => m.text).filter((text) => /free space/.test(text));
+  };
+  const NO_ROOM = "You don't have enough room to take everything you need from the crates.";
+  const LOBSTER = 379, HAMMER = 2347, SAW = 8794;
+  f.player.getInventory().add(new core.Item(LOBSTER, 28), true);
+  assert.equal(f.player.getInventory().getFreeSlots(), 0);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need five free spaces.`], "three supplies, a hammer and a saw");
+  f.player.getInventory().delete(LOBSTER, 2);
+  f.player.getInventory().add(new core.Item(HAMMER, 1), true);
+  f.player.getInventory().add(new core.Item(SAW, 1), true);
+  f.player.setAttribute(CAMPS_ATTRIBUTE, 1);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need two free spaces.`], "one camp built, both tools held");
+});
+
 test("an unbuilt camp is the spot and the unbuilt range, with the copied map's camp locs gone", async (t) => {
   const f = await prisonCopy(t, 0);
   const area = copyOf(f);

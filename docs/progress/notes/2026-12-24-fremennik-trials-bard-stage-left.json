@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: A player who died or was moved off the longhall stage during the Bard's performance stayed held until its end, and still got the vote. Ours: they are let go at once, with no vote, and the lyre stays enchanted. The swaying tree's cut also ends when the player dies.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs"
+  ]
+}

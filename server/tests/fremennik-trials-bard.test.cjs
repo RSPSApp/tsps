@@ -712,3 +712,25 @@ test("Olaf mid-trial: the long walkthrough once, then the short reminder whose m
   for (let i = 0; i < 20 && shown(f)?.who !== "menu"; i++) await continueLine(f);
   assert.deepEqual(shown(f).options, ["Remind me about Fossegrimen", "Remind me about playing on stage", "I don't need another reminder"]);
 });
+
+test("a player who dies or is moved off the stage: no vote, the lyre stays enchanted, and they walk", async (t) => {
+  for (const leave of ["moved", "one tile", "dead"]) {
+    const f = actor(t, { at: STAGE, items: [I.ENCHANTED_LYRE], points: 40 });
+    await play(f, I.ENCHANTED_LYRE);
+    ticks(f, 6);
+    if (leave === "dead") {
+      f.player.setHitpoints(0);
+      f.player.appendDeath();
+    } else {
+      f.player.getMovementQueue().setBlockMovement(false);
+      f.player.moveTo(leave === "moved" ? new core.Location(2697, 3491, 0) : new core.Location(STAGE[0] + 1, STAGE[1], 0));
+    }
+    const sung = f.said.length;
+    ticks(f, 30);
+    assert.equal(f.said.length, sung, `${leave}: the ballad stops`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, leave);
+    assert.equal(shown(f), null, `${leave}: Olaf says nothing`);
+    assert.equal(quest().getStage(f.player), 1, leave);
+    assert.equal(held(f, I.ENCHANTED_LYRE), 1, leave);
+  }
+});

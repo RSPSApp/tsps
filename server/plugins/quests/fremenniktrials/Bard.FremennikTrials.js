@@ -18,6 +18,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const { NPC, T, FLAG, I } = ctx;
   const { Location, Animation, Graphic, GameObject, Skill } = api.core;
   const { ObjectIdentifiers, NpcIdentifiers } = api.core;
+  const { died, onTheWay } = require("../../world/Landing");
   const { startTranscript, loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
   /** Bard-only progress bits: Lalli's plan heard, Askeladden's rock handed over. */
@@ -361,7 +362,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     ctx.later(player, 3, () => {
       busy.delete(player);
       // Ours: walking off cancels it (live never shows an interrupted cut).
-      if (!player.getLocation().equals(from)) return;
+      if (died(player) || !player.getLocation().equals(from)) return;
       animate(player, SEQ_RESET);
       if (ctx.freeSlots(player) < 1) return;
       ctx.give(player, I.BRANCH, 1);
@@ -748,8 +749,12 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setPositionToFace(at(AUDIENCE_FACE));
     player.sendMessage("You withdraw your lyre.");
+    // A player who dies or is moved off the stage is let go at once: no vote, the lyre stays enchanted.
+    const performing = onTheWay(player);
     const step = (tick, fn) => ctx.later(player, tick, () => {
-      if (playing.get(player) === session) fn();
+      if (playing.get(player) !== session) return;
+      if (performing()) fn();
+      else stopPlaying(player, session);
     });
     step(1, () => animate(player, SEQ_LYRE_READY));
     ballad(player).forEach((line, index) => step(2 + index * 4, () => {

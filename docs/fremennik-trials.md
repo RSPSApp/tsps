@@ -181,7 +181,8 @@ Ours:
   it is ours (bit 2 of `quest.fremennik_trials.bard`). Each reminder's menu drops the option just picked (data).
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
-- During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held.
+- During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held. A player who dies or is moved off the stage is let go at
+  once: no vote, and the lyre stays enchanted.
 - Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain

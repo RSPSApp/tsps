@@ -291,8 +291,9 @@ const FREEZE_SPELLS = () => [
 
 /** Wiki: the first freeze always lands when the bear isn't frozen and the caster's magic accuracy is positive. */
 function hitRoll(event) {
-  const { attacker, target } = event;
-  if (!attacker?.isPlayer?.() || !bearOf(target)) return;
+  const { attacker, target, combatType } = event;
+  // With another weapon in hand the selected spell is only a remembered autocast.
+  if (combatType !== core.CombatType.MAGIC || !attacker?.isPlayer?.() || !bearOf(target)) return;
   const spell = attacker.getCombat().getSelectedSpell();
   if (!spell || !FREEZE_SPELLS().includes(spell)) return;
   const timers = target.getTimers();

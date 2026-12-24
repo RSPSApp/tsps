@@ -104,4 +104,7 @@ staff's own melee styles is how a player stops autocasting.
   only equipping a staff; the update says "swapping between weapons".
 - **The 20 ticks** count from the last attack, one cast by hand too: a switch 19 ticks after it ends the autocast, one 20 ticks after
   it doesn't.
-- **A PvP area** is where players can attack each other (`Wilderness.isIn`): the Wilderness, or a PvP world outside its safe zones.
+- **A PvP area** is the Wilderness, or a PvP world outside its safe zones (`Wilderness.isIn`). Minigames where players fight each
+  other don't count, so the autocast always stays there.
+- **A remembered spell is only a setting** while another weapon is wielded. `Combat.getSelectedSpell` still returns it then, so code
+  that asks what a player attacks with has to look at the attack's type or the hit's own spell (`PendingHit.getSpell`).

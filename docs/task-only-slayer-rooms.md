@@ -32,7 +32,8 @@ Their ways in had no code, so nobody could reach them; the guards stood in the w
   back. In ordinary worlds ten more clicks on Attack, 1-11 ticks after a refusal, bring no words and no XP (1077 t68; 1084
   t2526, t2529, t2956, t2959, t2961 and t3091 twice; 3040 t21686 and t21689). A click 138 ticks after one does (1084 t2950
   and t3088), and the [Stronghold Slayer Cave](stronghold-slayer-cave.md) has 35 quiet ticks of swings and a second refusal
-  after 156. The 100 between is ours. The Wyvern Cave and the Stronghold Slayer Cave answer every click.
+  after 156. The 100 between is ours. Every
+  Slayer guard keeps the same quiet time (`world/GuardRefusals.js`).
 - **Where they speak:** where the player clicks from, as in the [Wyvern Cave](wyvern-cave.md); live it is on reaching the
   monster.
 - **Permission checks** (minions, target scans, the cannon) are refused in silence, as in the [Wyvern Cave](wyvern-cave.md).

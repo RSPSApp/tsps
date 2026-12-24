@@ -103,6 +103,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const DinhsBulwark = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Every start tile and direction an unstable orb was captured with. */
 const UNSTABLE_ORB_PATHS = [
@@ -254,6 +255,15 @@ const TASK = { PERFECT: "Perfect Akkha", ORBS: "Dropped the ball", EXPERT: "Akkh
 const AMBIENCE_TRACK = 730;
 const BOSS_TRACK = 739;
 const EXPERT_PATH_LEVEL = 4;
+/** Stab, slash, crush, magic and ranged. */
+const DEFENCE_STYLES = 5;
+const BULWARK_DEFENCE = 1.5;
+
+/** Mod Ash (12 August 2026): the highest of a player's stab, slash, crush, magic and ranged defence, half as much again with a bulwark on. */
+function bestDefence(player) {
+  const best = Math.max(...player.getBonusManager().getDefenceBonus().slice(0, DEFENCE_STYLES));
+  return DinhsBulwark.wearsBulwark(player, Shared.core()) ? best * BULWARK_DEFENCE : best;
+}
 
 class AkkhaRoom extends Raid.Room {
   build() {
@@ -633,15 +643,22 @@ class AkkhaRoom extends Raid.Room {
     this.specialIndex++;
   }
 
-  /** Wiki: after a special he goes for the player closest to his centre tile. */
+  /**
+   * Wiki: after a special he goes for the player closest to his centre tile; of several as close, the one whose
+   * best defence bonus is highest, the first in the party's order when those are the same too.
+   */
   aggroNearest() {
     const centre = this.akkha.getLocation().transform(1, 1);
-    const players = this.challengePlayers();
-    let nearest = null;
-    for (const player of players) {
-      if (!nearest || player.getLocation().getDistance(centre) < nearest.getLocation().getDistance(centre)) nearest = player;
+    let chosen = null;
+    let nearest = Infinity;
+    for (const player of this.challengePlayers()) {
+      const distance = player.getLocation().getDistance(centre);
+      if (distance < nearest || (distance === nearest && bestDefence(player) > bestDefence(chosen))) {
+        chosen = player;
+        nearest = distance;
+      }
     }
-    if (nearest) this.akkha.getCombat().attack(nearest);
+    if (chosen) this.akkha.getCombat().attack(chosen);
   }
 
   /** Melee hits his target and anyone beside them in reach. */

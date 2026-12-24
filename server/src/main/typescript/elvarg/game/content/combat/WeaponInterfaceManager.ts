@@ -4,6 +4,7 @@ import { COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, FightType } from "./FightType";
 import { CombatSpecial } from "./CombatSpecial";
 import { Autocasting } from "./magic/Autocasting";
 import { WeaponInterfaces } from "./WeaponInterfaces";
+import { PluginManager } from "../../../plugins/PluginManager";
 
 export class WeaponInterfaceManager {
     private static readonly WEAPON_CATEGORY_VARBIT = 357;
@@ -65,10 +66,14 @@ export class WeaponInterfaceManager {
         // leaves the spell alone (Wiki, Autocast: the setting survives every weapon that isn't a staff that
         // can't cast it).
         if (Autocasting.isActive(player)) Autocasting.clearForStyle(player);
+        const from = player.getFightType();
         player.setFightType(fightType);
         WeaponInterfaceManager.rememberStyle(player, fightType);
         player.getPacketSender().sendConfig(fightType.getParentId(), fightType.getChildId());
         Autocasting.refreshIndicators(player);
+        if (from !== fightType) {
+            PluginManager.emitCustomEvent("combat:style-changed", { player, from, to: fightType });
+        }
         return true;
     }
 

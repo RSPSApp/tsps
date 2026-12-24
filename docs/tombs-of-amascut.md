@@ -603,6 +603,8 @@ full-inventory line, which no capture shows.
   itself - the line, the form and 9779 - comes the tick after that hit (2231 -> 2232; the heal 2234, the vanish 2236 and
   the hop 2237). Writing 0 hitpoints does not re-enter the fall: a flag marks the transition, so the death still comes
   from the last blow.
+- **His next target** after a special is the player closest to his centre tile; of several as close, the one with the
+  highest single defence bonus, half as much again with Dinh's bulwark on, then the first in the party (Wiki, Mod Ash).
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
 - **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that

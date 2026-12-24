@@ -1,9 +1,42 @@
-# Dinh's bulwark: Shield Bash
+# Dinh's bulwark
 
-The special attack in `server/plugins/combat/specials/DinhsBulwark.SpecialAttack.js`. No packet
-capture shows the bulwark's special (the one recording with the item records no player action
-on it), so everything here is from the
+Its special attack, Shield Bash (`server/plugins/combat/specials/DinhsBulwark.SpecialAttack.js`), and its two
+styles, Pummel and Block (`server/plugins/combat/effects/DinhsBulwark.EquipmentEffects.js`). Everything here is from the
 [Dinh's bulwark](https://oldschool.runescape.wiki/w/Dinh%27s_bulwark) Wiki page.
+
+Recordings on rsprox.com show it only on players other than the recorder:
+
+- Shield Bash with the blazing bulwark, rev 242 `fbb46ae7e08f43bb961dd32412ced7c7`@18933-18941 and rev 243
+  `dec593cce7c445248aec5f70bf1ab1c1`@13001-13006. In the first the target is hit twice and the other monsters once.
+- The block animation (7512) with the ordinary one, rev 243 `f5f9ecb4169047f8bc110a75b5c43b8b`@10398 and
+  `2d967d4a32ed44feb944073c34da8d0f`@20878-20891.
+- The blazing bulwark's graphic 2623 as another player puts it on, in 21 recordings, rev 241 to 243 (rev 243
+  `e2a2f8178fa24bb1b39979a5b3999e7e`@681; the two with Shield Bash are among them).
+
+None shows what Pummel or Block do. Nor do they show who is on which style.
+
+## Pummel and Block
+
+- **Pummel** adds strength bonus from the wearer's stab, slash, crush and ranged defence bonuses:
+  (their sum - 800) / 12 - 38, rounded down before the 38 comes off, and never less than nothing. The rounding is the
+  [Wiki's damage calculator](https://github.com/weirdgloop/osrs-dps-calc)'s.
+- **Block** can't attack, with the special either, and takes 20% less damage from monsters' hits. That starts 8
+  ticks after the bulwark is put on. It is worked out as a hit lands, as the Justiciar set's is. The Wiki has all damage
+  cut but a player's. Here poison, venom and the damage some bosses' special attacks deal directly aren't.
+- **From Block to Pummel** the next attack can't come for 8 ticks, also after wielding something else.
+- **In either style** no combat spell can be cast: "Your bulwark gets in the way".
+- **A dwarf multicannon** whose owner is on Block turns without firing, with the filtered "Your bulwark shuns your
+  cowardliness; stopping your cannon from firing.".
+- **Akkha**, choosing between players as close to him, takes the one with the highest single defence bonus, and counts it
+  half as much again for a bulwark's wearer (Mod Ash, 12 August 2026, quoted on the Wiki).
+
+Ours, as the Wiki doesn't say:
+
+- an attack tried on Block is given up without a line;
+- the reduced damage is rounded down, and with the Justiciar set on that set's share comes off first;
+- a special attack that comes at once, such as the granite maul's, doesn't wait for the 8 ticks after Block;
+- someone who logs in with the bulwark on has not just put it on, and changing style doesn't start the 8 ticks again;
+- the cannon's line comes each time it faces something it would have shot.
 
 ## What Shield Bash does
 
@@ -33,6 +66,6 @@ on it), so everything here is from the
 
 - How the Wiki compares offensive stats for the "highest" choice is not stated. The existing
   rule is kept: Attack plus Strength against Ranged against Magic.
-- The Wiki's Pummel/Block stance passives (strength bonus scaling with defence, 20% damage
-  reduction in the defensive stance, the 8-tick switch delays and shield animation) are a
-  different mechanic and are not changed here.
+- The shield's animation when its wearer fails to block (Wiki, trivia).
+- The blazing bulwark's graphic 2623, as it is put on and with Shield Bash, and sound 3454 with the special (both
+  recordings of it above).

@@ -377,7 +377,7 @@ test('mandatory source route reaches completion through the registered handlers'
   assert.equal(h.quest.getStage(p), 5);
   assert.equal(variant(h, N.DREZEL), 'starting-off-talking-to-drezel-again');
 
-  p.setLocation(new core.Location(3444, 3459, 0)); // opening from the north side enters the swamp
+  p.setLocation(new core.Location(3444, 3458, 0)); // opening from the north side enters the swamp
   emit(h, 'door:toggle', { objectId: O.GATE_72 });
   assert.equal(h.quest.getStage(p), 10);
   assert.equal(h.spawned.length, 0, 'entering the swamp does not summon Filliman');
@@ -1061,7 +1061,7 @@ test('native early grotto clicks keep Filliman reachable, recover via the exit a
   assert.ok(player.getLocation().y < 4000, 'before the swamp gate, Enter does not move underground');
   assert.deepEqual(publish(), [], 'no Filliman is granted before the required gate progression');
   const beforeGate = player.getLocation();
-  player.setLocation(new core.Location(3444, 3459, 0)); // opening from the north side enters the swamp
+  player.setLocation(new core.Location(3444, 3458, 0)); // opening from the north side enters the swamp
   emit(h, 'door:toggle', { objectId: O.GATE_72 });
   player.setLocation(beforeGate);
   assert.equal(h.quest.getStage(player), 10);
@@ -1181,9 +1181,13 @@ test('the Mort Myre gate stays shut until Nature Spirit is started, with the not
   assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, false, 'a player inside can always leave');
   assert.deepEqual(p.messages, ['You skip gladly out of murky Mort Myre.']);
   h.quest.setStage(p, 5);
-  p.setLocation(new core.Location(3443, 3458, 0));
+  p.setLocation(new core.Location(3444, 3458, 0));
   p.messages.length = 0;
-  assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, false, 'started: it opens');
+  // Started: it opens, after the warning (nature-spirit-rsprox-parity.test.cjs; no warning screens in this harness).
+  const opened = [];
+  h.custom.set('door:open', [({ object }) => opened.push(object.getId())]);
+  assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, true);
+  assert.deepEqual(opened, [O.GATE_72]);
   assert.deepEqual(p.messages, ['You walk into the gloomy atmosphere of Mort Myre.']);
   assert.equal(h.quest.getStage(p), 10);
 });
@@ -1192,7 +1196,7 @@ test('every Mort Myre gate crossing has its line, after the quest too (rsprox 22
   const h = harness();
   const p = h.player;
   h.quest.setStage(p, 110);
-  p.setLocation(new core.Location(3443, 3458, 0));
+  p.setLocation(new core.Location(3444, 3458, 0));
   emit(h, 'door:toggle', { objectId: O.GATE_73 });
   assert.deepEqual(p.messages, ['You walk into the gloomy atmosphere of Mort Myre.']);
   p.setLocation(new core.Location(3443, 3457, 0));

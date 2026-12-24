@@ -35,7 +35,7 @@ Live's own values, each moved where live moves it:
 | Stage | When (tick) |
 | --- | --- |
 | 5 | Drezel's "Now, please be aware of the ghasts..." continued (75), with the food box |
-| 10 | through the swamp gate (223) |
+| 10 | "Enter" on the swamp gate's warning screen (223; b63de824 3035, bf485a95 1491) |
 | 20 | Filliman's "Don't be silly now! That in no way reflects the truth!" continued (381) |
 | 25 | "It must be a sign..." continued (514) |
 | 30 | "It's all coming back to me now..." shows, the journal goes (549) |
@@ -100,6 +100,9 @@ All the chat closes for the scene, then the next line shows on the given tick.
 
 ## Items and places
 
+- **Swamp gate**: every way in shows the Mort Myre warning first (interface 580, varbit 3870 counting the showings). On "Enter" the
+  player steps over to 3444,3458 if they aren't there; from it the gate opens with "You walk into the gloomy atmosphere of Mort
+  Myre." (b63de824 3034-3036, 3363-3366, bf485a95 1489-1491, 1920-1923).
 - **Washing bowl** (462-466): taking it sends "You find a small mirror under the washing bowl."
   and leaves the mirror on the bench for its finder (200 ticks), to pick up.
 - **Grotto tree** (3517): Look-at "It looks like a tree on a large rock with roots trailing down

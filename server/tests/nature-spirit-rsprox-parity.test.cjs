@@ -121,3 +121,59 @@ test("the completion scroll: the points and experience alone, the sickle at zoom
   const rows = Array.from({ length: 7 }, (_, i) => f.calls.findLast((c) => c.name === "sendString" && c.args[1] === ((SCROLL_GROUP << 16) | (9 + i)))?.args[0]);
   assert.deepEqual(rows, ["2 Quest Points", "3,000 Crafting XP", "2,000 Hitpoints XP", "2,000 Defence XP", "", "", ""]);
 });
+
+const WARNING_GROUP = 580;
+const widget = (f, group, child) => h.dispatch(f, { type: "widget_action", groupId: group, widgetId: (group << 16) | child, slot: -1, itemId: -1, opId: 1, childIndex: -1 });
+const ENTERED = "You walk into the gloomy atmosphere of Mort Myre.";
+const sent = (f, text) => f.messages.filter((m) => m.text === text).map((m) => m.tick);
+const openGate = (f, x = 3444) => h.dispatch(f, { type: "object_option", id: x === 3444 ? O.GATE_72 : O.GATE_73, x, y: 3458, clickType: 1 });
+
+test("the swamp gate: its warning first; Enter is stage 10, and the line and gate come at once from the east tile, a tick later from the west (bf485a95 t1489-1491, t1920-1923, b63de824 t3035-3036)", async (t) => {
+  const east = actor(t, { stage: 5, at: [3444, 3458, 0] });
+  await openGate(east);
+  h.ticks(east, 2);
+  assert.equal(east.player.getInterfaceId(), WARNING_GROUP);
+  assert.deepEqual([h.stage(east), sent(east, ENTERED), tileOf(east.player)], [5, [], [3444, 3458, 0]]);
+  assert.ok(east.calls.some((c) => c.name === "sendVarbit" && c.args[0] === 3870 && c.args[1] === 1), "the showing is counted");
+  await widget(east, WARNING_GROUP, 17);
+  assert.deepEqual([h.stage(east), sent(east, ENTERED)], [10, [east.tick]]);
+  h.ticks(east, 5);
+  assert.deepEqual([tileOf(east.player), sent(east, ENTERED).length], [[3444, 3457, 0], 1]);
+
+  const west = actor(t, { stage: 35, at: [3443, 3458, 0] });
+  await openGate(west, 3443);
+  h.ticks(west, 2);
+  await widget(west, WARNING_GROUP, 17);
+  assert.deepEqual([tileOf(west.player), sent(west, ENTERED)], [[3444, 3458, 0], []]);
+  h.tick(west);
+  assert.deepEqual(sent(west, ENTERED), [west.tick]);
+  h.ticks(west, 4);
+  assert.deepEqual([tileOf(west.player), h.stage(west)], [[3444, 3457, 0], 35]);
+});
+
+test("the swamp gate's warning: No and a teleport keep the player out, turned off it doesn't come, and leaving never asks (rsprox.net 1638 t1005)", async (t) => {
+  const no = actor(t, { stage: 5, at: [3444, 3458, 0] });
+  await openGate(no);
+  h.tick(no);
+  await widget(no, WARNING_GROUP, 18);
+  h.ticks(no, 4);
+  assert.deepEqual([h.stage(no), tileOf(no.player), no.player.getInterfaceId()], [5, [3444, 3458, 0], -1]);
+
+  const gone = actor(t, { stage: 10, at: [3443, 3458, 0] });
+  await openGate(gone, 3443);
+  h.tick(gone);
+  await widget(gone, WARNING_GROUP, 17);
+  gone.player.moveTo(new h.core.Location(3087, 3496, 0));
+  h.ticks(gone, 4);
+  assert.deepEqual([tileOf(gone.player), sent(gone, ENTERED)], [[3087, 3496, 0], []]);
+
+  const off = actor(t, { stage: 5, at: [3444, 3458, 0], attributes: { "warning-screens:warning-20": 7 } });
+  await openGate(off);
+  assert.deepEqual([h.stage(off), sent(off, ENTERED).length, off.player.getInterfaceId()], [10, 1, -1]);
+  h.ticks(off, 5);
+  assert.deepEqual(tileOf(off.player), [3444, 3457, 0]);
+  await openGate(off);
+  h.ticks(off, 5);
+  assert.deepEqual([off.player.getInterfaceId(), tileOf(off.player)], [-1, [3444, 3458, 0]]);
+  assert.equal(sent(off, "You skip gladly out of murky Mort Myre.").length, 1);
+});

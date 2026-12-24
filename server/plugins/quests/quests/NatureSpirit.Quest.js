@@ -157,6 +157,11 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   const SWAMP_GATE_IDS = new Set([ObjectIdentifiers.GATE_72, ObjectIdentifiers.GATE_73]); // 3506/3507
   const SWAMP_GATE_PASSAGE = { minX: 3443, maxX: 3444, y: 3458 }; // cache gate leaves; Doors Mort Myre pair
+  const SWAMP_GATE_EAST_ID = ObjectIdentifiers.GATE_72; // 3506
+  const SWAMP_GATE_STAND = new Location(SWAMP_GATE_PASSAGE.maxX, SWAMP_GATE_PASSAGE.y, 0);
+  /** The clicked leaf is reached from its own tile or the one beside it: two tiles from the east leaf's at most. */
+  const SWAMP_GATE_REACH = 2;
+  const SWAMP_WARNING = 20; // cws_warning_20 (world/data/warning-screens.json)
   const GROTTO_ID = ObjectIdentifiers.GROTTO; // 3516 surface entrance
   const GROTTO_TREE_ID = ObjectIdentifiers.GROTTO_TREE; // 3517
   const GROTTO_POOL_ID = ObjectIdentifiers.GROTTO_2; // 3520, Search summons the spirit
@@ -1590,7 +1595,8 @@ module.exports = function registerNatureSpiritQuest(api) {
 
   /**
    * The swamp gate is the only legitimate way into Mort Myre ("or Filliman will
-   * not appear"): passing through it writes stage 10. Doors still swings the gate.
+   * not appear"): passing through it writes stage 10. Going in, its warning screen comes first
+   * (enterSwampGate); Doors swings the gate.
    * Wiki (Mort Myre Swamp): starting Nature Spirit first unlocks it; before that, opening it shows
    * the notice instead. Leaving is never stopped (a Mort'ton or Barrows teleport lands inside).
    */
@@ -1608,7 +1614,42 @@ module.exports = function registerNatureSpiritQuest(api) {
       player.sendMessage("You skip gladly out of murky Mort Myre.");
       return;
     }
-    if (!recordSwampEntry(player)) player.sendMessage(ENTER_SWAMP_MESSAGE);
+    request.handled = true;
+    const enter = () => enterSwampGate(player);
+    const warning = { player, warning: SWAMP_WARNING, proceed: enter, stayOut: () => {} };
+    api.emitCustomEvent("warning-screen:show", warning);
+    if (!warning.handled) enter(); // Warning screens off: straight through.
+  }
+
+  /**
+   * The warning's "Enter" is stage 10. The way in is over the east leaf's tile: from it the gate opens and the line comes on the
+   * same tick (rsprox.com bf485a95 t1491), from the west one the player steps across first and both come a tick later
+   * (b63de824 t3035-3036, t3365-3366, bf485a95 t1922-1923).
+   */
+  function enterSwampGate(player) {
+    if (player.isRegistered?.() === false || died(player)) return;
+    const at = player.getLocation();
+    if (at.getZ() !== 0 || at.getY() < SWAMP_GATE_PASSAGE.y
+      || Math.max(Math.abs(at.getX() - SWAMP_GATE_STAND.getX()), at.getY() - SWAMP_GATE_PASSAGE.y) > SWAMP_GATE_REACH) return;
+    recordSwampStage(player);
+    if (!at.equals(SWAMP_GATE_STAND)) {
+      const queue = player.getMovementQueue();
+      queue.reset();
+      queue.addSteps(SWAMP_GATE_STAND.clone());
+    }
+    openSwampGateOnArrival(player, SWAMP_GATE_REACH);
+  }
+
+  /** Opens it once the player stands on the east leaf's tile; one led elsewhere within `ticks` leaves it shut. */
+  function openSwampGateOnArrival(player, ticks) {
+    if (died(player)) return;
+    if (player.getLocation().equals(SWAMP_GATE_STAND)) openSwampGate(player);
+    else if (ticks > 0) later(player, 1, () => openSwampGateOnArrival(player, ticks - 1));
+  }
+
+  function openSwampGate(player) {
+    player.sendMessage(ENTER_SWAMP_MESSAGE);
+    api.emitCustomEvent("door:open", { player, object: new GameObject(SWAMP_GATE_EAST_ID, SWAMP_GATE_STAND.clone(), 0, 3), handled: false });
   }
 
   const ENTER_SWAMP_MESSAGE = "You walk into the gloomy atmosphere of Mort Myre.";
@@ -1616,12 +1657,11 @@ module.exports = function registerNatureSpiritQuest(api) {
   const SWAMP_GATE_NOTICE = "Mort Myre is a dangerous Ghast infested swamp. Do not enter if you value your life. "
     + "All persons wishing to enter must see Drezel.";
 
-  /** True when the quest step was recorded (and its line sent). */
-  function recordSwampEntry(player) {
+  /** True when the quest step was recorded. */
+  function recordSwampStage(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED || stage >= STAGE_ENTERED_SWAMP) return false;
     quest.setStage(player, STAGE_ENTERED_SWAMP);
-    player.sendMessage(ENTER_SWAMP_MESSAGE);
     ensureWashingBowl(player);
     return true;
   }
@@ -1641,7 +1681,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       && Math.max(Math.abs(at.getX() - previous.getX()), Math.abs(at.getY() - previous.getY())) <= 2
       && Math.min(previous.getX(), at.getX()) <= SWAMP_GATE_PASSAGE.maxX
       && Math.max(previous.getX(), at.getX()) >= SWAMP_GATE_PASSAGE.minX) {
-      recordSwampEntry(player);
+      if (recordSwampStage(player)) player.sendMessage(ENTER_SWAMP_MESSAGE);
     }
   }
 

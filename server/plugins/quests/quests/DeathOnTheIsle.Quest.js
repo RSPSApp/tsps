@@ -26,7 +26,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
   const { createQuestScenes } = require('../QuestScenes');
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
   ObstacleRunner.init(api);
   const GEAR_ATTRIBUTE = 'death-on-the-isle:held-gear';
   const VILLA_GEAR_ATTRIBUTE = 'death-on-the-isle:villa-gear';
@@ -1544,6 +1544,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /** Adala turns on the player where she stands (1106 tick 6638): her masked self steps aside for the fighter. */
   function startAdalaFight(player) {
+    openAccusation(player); // always in a scene of its own
     setFlag(player, "fight.active");
     setFlag(player, "fight.won", false);
     setFlag(player, "fight.lost", false);
@@ -1571,6 +1572,19 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getCombat().reset();
     if (stageOf(player) < 32) quest.setStage(player, 32);
     playVariant(player, ADALA_NOMASK, "the-accusation-fighting-adala");
+  }
+
+  /** The fight broken off: neither won nor lost, and Adala can be accused again. */
+  function abandonFight(player) {
+    if (!hasFlag(player, "fight.active")) return;
+    setFlag(player, "fight.active", false);
+    removeTracked(player, "adala-boss");
+    setFightOutcome(player, 0);
+  }
+
+  /** The fight ends with its scene, however the player leaves it. */
+  function sceneEnded(player, scene) {
+    if (scene.name === 'doti-accusation') abandonFight(player);
   }
 
   function preventAdalaDeath(event) {
@@ -2254,12 +2268,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       const mapped = { 4: 6, 10: 12, 12: 14, 14: 15, 21: 22, 32: 33, 33: 34, 34: 36, 38: 40 }[stageOf(player)];
       if (mapped != null) quest.setStage(player, mapped);
     }
-    if (hasFlag(player, "fight.active")) {
-      // An interrupted fight resumes from its earned checkpoint, without a free victory.
-      setFlag(player, "fight.active", false);
-      removeTracked(player, "adala-boss");
-      setFightOutcome(player, 0);
-    }
+    // An interrupted fight resumes from its earned checkpoint, without a free victory.
+    abandonFight(player);
     syncVarbits(player);
     if (stageOf(player) >= 28 && stageOf(player) <= 33 && player.getLocation().getZ() === 2) openAccusation(player);
     if (stageOf(player) >= 42 && stageOf(player) < 49 && player.getLocation().getY() < 3000) openStage(player);

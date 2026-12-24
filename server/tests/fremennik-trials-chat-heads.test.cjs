@@ -88,7 +88,7 @@ const HEADS = {
     "Well, it is a long and drawn-out process. Just east of this village there is an unusually musical tree that can be used to make very high quality instruments.": 590,
     "Cut a piece from it, and then carve it into a special shape that will allow you to string it. Using a knife as you would craft any other wooden object would be best for this.": 591,
     "Next you will need to string your lyre. There is a troll to the South-east who has some golden wool. I would not recommend using anything else to string your lyre with.": 591,
-    "Well, when you have crafted your lyre you will need the blessing of the Fossegrimen to tune your lyre to perfection before you even consider a public performance.": 591,
+    "Well, when you have crafted your lyre you will need the blessing of Fossegrimen to tune your lyre to perfection before you even consider a public performance.": 591,
     "Fossegrimen is a lake spirit that lives just a little way South-west of this village. Make her an offering of fish, and you will then be ready for your performance.": 590,
     "Make sure you give her a suitable offering however. If the offering is found to be unworthy, then you may find yourself unable to play your lyre with any skill at all!": 591,
     "A raw shark, manta ray, or sea turtle should be sufficient as an offering.": 589,
@@ -294,6 +294,15 @@ test("the player's short lines have the head recorded with each of the council",
     const sent = (await hear(t, TALKS[name])).filter((line) => line.who === "player" && line.text === text);
     assert.ok(sent.length > 0, `${name}: ${text}`);
     for (const line of sent) assert.equal(line.head, head, `${name}: ${text}`);
+  }
+});
+
+test("Olaf names Fossegrimen as revision 243 does (rsprox.com c79d4cad t11700)", async (t) => {
+  const lines = (await hear(t, TALKS["Olaf, how to go about it"])).filter(({ who, text }) => who === "Olaf the Bard" && text.startsWith("Well, when you have crafted your lyre"));
+  assert.ok(lines.length > 0);
+  for (const { text, head } of lines) {
+    assert.equal(text, "Well, when you have crafted your lyre you will need the blessing of Fossegrimen to tune your lyre to perfection before you even consider a public performance.");
+    assert.equal(head, 591);
   }
 });
 

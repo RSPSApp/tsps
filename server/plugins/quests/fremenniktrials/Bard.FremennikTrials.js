@@ -306,6 +306,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       if (!ctx.held(player, I.GOLDEN_FLEECE)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
       return;
     }
+    // Rev 243 dropped "the" here too (rsprox.com c79d4cad t11700; rev 242, b4d3a501 t4949, still had it). His later
+    // reminder, which no public recording has, stays as the Wiki writes it.
+    if (NPC.OLAF.has(npcId) && event.playing?.variant === V.olafAgain) event.text = text.replace("the blessing of the Fossegrimen", "the blessing of Fossegrimen");
     if (npcId === NPC.FOSSEGRIMEN && text === "What can I do for you?") event.expression = CHATQUIZ1; // 1001364 t2661
     if (NPC.OLAF.has(npcId) && text === "So how would I go about writing this epic?") setBard(player, BIT_OLAF_EXPLAINED);
   }

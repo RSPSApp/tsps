@@ -245,6 +245,17 @@ test("the corpse is still there after a long talk and a long fight", async (t) =
   assert.equal(f.player.getInventory().getAmount(CORPSE), 1);
 });
 
+for (const [when, stage, attributes] of [["before the cairn", 60, {}], ["after the quest", 70, {}]]) {
+  test(`a player who has buried Asleif takes no second corpse, ${when}`, async (t) => {
+    const f = visitor(t, { stage, attributes: { "mountain-daughter:kendal-dead": true, "mountain-daughter:buried": true, ...attributes } });
+    f.player.moveTo(new h.core.Location(...CORPSE_TILE, 0)); h.tick(f);
+    for (let i = 0; i < 8 && !corpseThere(f); i++) turn(f);
+    await take(f); for (let i = 0; i < 5; i++) turn(f);
+    assert.equal(f.player.getInventory().getAmount(CORPSE), 0);
+    assert.ok(corpseThere(f), "left for the others");
+  });
+}
+
 test("the corpse lies there again after it is taken, and a lost one can be fetched again", async (t) => {
   const f = visitor(t, { stage: 50, attributes: { "mountain-daughter:kendal-dead": true } });
   f.player.moveTo(new h.core.Location(...LUMBRIDGE)); h.tick(f);

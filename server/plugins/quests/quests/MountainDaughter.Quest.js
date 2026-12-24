@@ -990,6 +990,11 @@ module.exports = function registerMountainDaughterQuest(api) {
       return;
     }
     if (groundItemId !== CORPSE_ITEM_ID) return;
+    // Asleif is buried: this one is for the others. No recording has the click, so nothing is said.
+    if (flag(player, BURIED_ATTRIBUTE) || quest.isComplete(player)) {
+      event.handled = true;
+      return;
+    }
     if (!kendalDead(player)) {
       event.handled = true;
       playVariant(player, KENDAL_NPC_ID, quest.getStage(player) >= STAGE_FIGHT

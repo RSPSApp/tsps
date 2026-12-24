@@ -1,7 +1,7 @@
 "use strict";
 
-// rev241 rareitems_diango: enum_708 indices, script450's eight unlock masks.
-const REWARDS_ENUM = 708, RETRIEVAL_SCRIPT = 450, SLOT_LIMIT = 228;
+// rareitems_diango: enum_708 indices, all that script450's eight 32-bit unlock masks can hold.
+const REWARDS_ENUM = 708, RETRIEVAL_SCRIPT = 450, SLOT_LIMIT = 8 * 32;
 const UNLOCKED_ATTRIBUTE = "holiday-rewards:unlocked";
 const TITLE = "Diango's Holiday Item Retrieval";
 const NO_SPACE = "You don't have enough inventory space to take that.";

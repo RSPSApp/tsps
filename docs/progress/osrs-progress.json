@@ -34493,9 +34493,10 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Give a trial witness a wrong question and record the result.",
-                "In jail, try the door with a carried lockpick before talking to Merlin; use Telekinetic Grab and record the lock interface.",
-                "Open a wrong grail box; keep the animate scroll in the bank at Cromperty; free Arthur and record the inventory; try trimmed black armour."
+                "Give three wrong answers in court and record what the judge says.",
+                "Call the gardener as a witness.",
+                "Open every trapped box twice and record the levels lost.",
+                "Let Sir Gawain and Sir Lancelot land hits with full stats."
               ]
             },
             "aspects": [
@@ -34512,152 +34513,330 @@
               {
                 "id": "investigation-and-anna",
                 "name": "Mansion evidence, Gossip and Anna",
-                "state": "wiki-verified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": []
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 143-1190"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
+                "uncovered": [
+                  "The thread's replacement line is the Wiki's."
+                ]
               },
               {
                 "id": "trial",
                 "name": "Trial",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 1273-1897"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The four rebuttals agree, but no question can go wrong: there is no incriminating answer or guilty verdict."
+                  "No source has a guilty verdict.",
+                  "The gardener was not called."
                 ]
               },
               {
                 "id": "jail-and-merlin",
                 "name": "Statue, capture, Merlin and vent",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 1991-2218"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "A carried lockpick opens the cell before Merlin is spoken to; venting out lands at Catherby."
+                  "Kay's hand-out."
                 ]
               },
               {
                 "id": "cell-lock-and-hair-clip",
                 "name": "Telekinetic Grab and the lock puzzle",
-                "state": "unimplemented",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 2413-2766"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Wiki: telegrab a hair clip and solve the tumbler puzzle. The door opens at once."
+                  "A second hair clip and a full pack."
                 ]
               },
               {
                 "id": "grail-riddle",
                 "name": "Grail table riddle",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Box 8 agrees; a wrong box deals 5 damage and teleports but drains no stat."
-                ]
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 2904-3300"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
+                "uncovered": []
               },
               {
                 "id": "cromperty",
                 "name": "Animate rock scroll",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 3364-3388"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The Wiki says no second scroll is given if one is banked; only the inventory is checked."
+                  "A banked scroll."
                 ]
               },
               {
                 "id": "free-arthur",
                 "name": "Black armour and freeing King Arthur",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 3560-3712"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Trimmed and gold-trimmed black armour are refused.",
-                  "Granite is not consumed; the Wiki implies it is (ring of stone trivia)."
+                  "Trimmed armour and the wall's refusals are the Wiki's."
                 ]
               },
               {
                 "id": "disguise-and-finish",
                 "name": "Guard disguise and completion",
-                "state": "wiki-verified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 3697-3819"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": []
               },
               {
                 "id": "rewards",
                 "name": "Quest points, experience and lamp",
-                "state": "wiki-verified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 3819-3832"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [],
                 "notes": "1 QP, 33,000 Defence, 5,000 Magic, lamp 5,000 XP at level 50+."
               },
               {
                 "id": "unlocks",
                 "name": "Knight Waves, Chivalry and Piety",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003266",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 266-4460"
+                    ],
+                    "excerptRef": "docs/knight-waves.md"
+                  }
+                ],
                 "uncovered": [
-                  "Gates exist (KnightWaves, PrayerUnlocks); not compared."
+                  "Gawain's and Lancelot's drains are the Wiki's."
                 ]
               },
               {
                 "id": "ids",
                 "name": "Item, NPC, object and variable ids",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Stage values were not checked."
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "every stage value and side varbit"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
                 ],
+                "uncovered": [],
                 "notes": "Var and sample item ids matched by name in the repository gameval tables (client/runelite/api/gameval), not the binary cache."
               },
               {
                 "id": "dialogue-branches",
                 "name": "Dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "ticks 143-3990"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Lines and branches from the transcript export were not compared one by one."
+                  "Menu options the recording never picked are the Wiki's."
                 ]
               },
               {
                 "id": "completion-scroll",
                 "name": "Completion scroll",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Scroll layout and wording need a recording."
-                ]
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "tick 3819"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
+                "uncovered": []
               },
               {
                 "id": "journal",
                 "name": "Journal",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003265",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "thirteen pages"
+                    ],
+                    "excerptRef": "docs/quests/kings-ransom/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Journal text was not compared with a source; needs a recording."
+                  "Pages at values 0, 30, 45, 50, 80 and 85."
                 ]
               }
             ]
@@ -100145,7 +100324,7 @@
         {
           "name": "Christmas events",
           "tasks": [
-            "in-progress",
+            "done",
             "in-progress",
             "in-progress",
             "in-progress"

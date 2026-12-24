@@ -2,8 +2,10 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the four holiday events grant their once-per-account
-rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), Easter 2026
+`plugins/world/data/events.json`, and the five holiday events grant their once-per-account
+rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
+Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
+24 hours of play), Easter 2026
 (`easter-2026`), the 25th Anniversary (`anniversary-2026`) and Halloween 2025
 (`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables).
 
@@ -13,8 +15,9 @@ records the completion. Saves claimed before the helper existed are imported on 
 event sends `events:record-completion` when its own progress already shows the claim
 (Christmas phase `complete`, the Easter `complete` bit, Birthday `rewarded`, Halloween stage
 `COMPLETE` and `tradeableClaimed`). A rolled-back progress save therefore still cannot claim
-twice, and nobody loses a claim. The 2026 re-run windows reuse the 2025 keys, as the events
-themselves never reset per year.
+twice, and nobody loses a claim. A window that repeats an event reuses its key, as the events
+themselves never reset per year. Christmas 2025 is not repeated in 2026: live runs only A Change
+of Claus then ([source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md)).
 
 ## Configuration and contract
 

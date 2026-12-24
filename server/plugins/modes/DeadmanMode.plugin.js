@@ -62,5 +62,6 @@ module.exports = {
     load("GroundItems");
     load("Spells");
     load("Deposits");
+    load("Quests");
   },
 };

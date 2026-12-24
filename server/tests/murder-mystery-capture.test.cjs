@@ -352,6 +352,20 @@ test("the dagger and the pot: taken with their box, the ground item staying; the
   assert.equal(count(f, I.CRIMINALS_DAGGER), 1);
 });
 
+test("after the quest the dagger and the pot stay for the guards (recording local 1003265, ticks 381-386)", async (t) => {
+  const f = actor(t, { at: [2746, 3579, 0], stage: S.COMPLETE });
+  for (const [itemId, at, text] of [
+    [I.CRIMINALS_DAGGER, [2746, 3578], "I cannot take the flimsy dagger. The Guards will need it as evidence."],
+    [I.PUNGENT_POT, [2747, 3579], "I cannot take the poisoned pot. The Guards will need it for evidence."],
+  ]) {
+    placeSpawn(t, itemId, at);
+    await take(f, itemId, at);
+    assert.equal(h.shown(f)?.text, text);
+    assert.equal(count(f, itemId), 0);
+    await h.continueLine(f);
+  }
+});
+
 test("a barrel: its box, then the silver belonging once continued; a second search 'I already have' (ticks 1467-1469)", async (t) => {
   const f = actor(t, { at: [2747, 3578, 1], stage: S.STARTED });
   await clickObject(f, LOC.BARREL_F, 2);

@@ -220,6 +220,8 @@ module.exports = function registerFremennikTrialsQuest(api) {
   require("../fremenniktrials/Journal.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Merchant.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Reveller.FremennikTrials")(api, ctx);
+  // Before the Bard unit: its dialogue conditions are asked first once the quest is complete.
+  require("../fremenniktrials/Altar.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Bard.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Hunter.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Navigator.FremennikTrials")(api, ctx);

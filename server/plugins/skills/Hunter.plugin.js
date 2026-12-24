@@ -55,6 +55,7 @@ module.exports = {
     api.onCustomEvent("hunter:rumours-completed", Rumours.completedCount);
     api.onPlayerLogin(Runtime.login);
     api.onCustomEvent("teleport:landed", Catching.leaveGrounds);
+    api.onCustomEvent("player:death-announce", Catching.died);
     api.onCustomEvent("agent:advance-time", Birdhouses.advanceTime);
     api.onPlayerLogout(Runtime.leave);
     api.onPlayerDisconnect(Runtime.leave);

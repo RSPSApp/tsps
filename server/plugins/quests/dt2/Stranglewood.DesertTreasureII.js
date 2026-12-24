@@ -205,6 +205,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   // ------------------------------------------------------------------ the ritual site
 
+  const arenaScenes = new WeakMap(); // player -> whether they are still on the way in
   /**
    * Climbing into the ritual site with the serum drunk (or back for a lost key), rsprox 1703
    * [3505-3528]: a fade, then the cutscene of Vardorvis (12228) standing in the site while the camera
@@ -234,8 +235,11 @@ module.exports = function createStranglewood(api, ctx) {
       return true;
     }
     if (at !== 16) return false;
+    // Another click on the rocks while the scene plays starts nothing; whoever left it is let in anew.
+    if (arenaScenes.get(p)?.()) return true;
     p.getMovementQueue?.().reset?.();
     const stillComing = onTheWay(p);
+    arenaScenes.set(p, stillComing);
     ghorrock.fadeOut(p);
     nextTicks(p, ARENA_SCENE.fadeTicks, () => {
       // Teleported out or dead meanwhile: the rocks take them again, and the screen opens.
@@ -252,6 +256,7 @@ module.exports = function createStranglewood(api, ctx) {
       let over = false;
       const end = () => {
         over = true;
+        if (arenaScenes.get(p) === stillComing) arenaScenes.delete(p);
         if (vardorvis.isRegistered?.()) api.removeNpc?.(vardorvis);
         if (owned(p).arenaSceneVardorvis === vardorvis) owned(p).arenaSceneVardorvis = null;
         setCutsceneInterface(p, false);

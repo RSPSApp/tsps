@@ -102,4 +102,9 @@ function isScriptedBot(player) {
   return player?.isPlayerBot?.() === true && player.getAttribute?.(SCRIPT_BOT_ATTRIBUTE) === true;
 }
 
-module.exports = { LOADED_ATTRIBUTE, spawnBot, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+/** "player:can-answer" { player, canAnswer }: a bot has nobody to answer what another player asks it. */
+function answerForBot(query) {
+  if (query.player?.isPlayerBot?.() === true) query.canAnswer = false;
+}
+
+module.exports = { LOADED_ATTRIBUTE, spawnBot, answerForBot, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };

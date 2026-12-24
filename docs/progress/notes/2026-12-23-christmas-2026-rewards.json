@@ -1,0 +1,8 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-23, branch holiday/christmas-2026: the 2026 Christmas items exist under live's ids on every world, with their models, names, equipment stats and Destroy notes: Wrapping paper in four styles, the Pyjama top and bottoms, and the event's food, letter, dust and presents. Diango lists the three cosmetics, whose catalogue slots were past the plugin's old limit of 228; that also makes slots 228 to 231, the 2026 Halloween items, reachable once something unlocks them. Snow's Take works in the new snowy squares. Verified by server/tests/christmas-2026-event.test.cjs, server/tests/holiday-rewards.test.cjs and server/tests/archived-definition-bytes.test.cjs. All four tasks remain in-progress: other holiday items still have no handler (issue #783).",
+  "implementedIn": [
+    "server/data/definitions/cache-additions.json",
+    "server/plugins/world/seasonal/Items.ChangeOfClaus.js"
+  ]
+}

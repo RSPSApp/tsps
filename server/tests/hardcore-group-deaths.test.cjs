@@ -198,8 +198,8 @@ const PLACES = {
   KnightWaves(t) {
     const Waves = plugin("minigames/knightwaves/Common.KnightWaves");
     t.mock.method(Waves, "kingsRansomComplete", () => true);
-    const player = character(t, [Waves.SPAWN.x, Waves.SPAWN.y, Waves.ROOM.z]);
-    assert.ok(Waves.inRoom(player));
+    const player = character(t, Waves.OUTSIDE);
+    assert.ok(plugin("minigames/knightwaves/Room.KnightWaves").enterRoom(player));
     return player;
   },
   MageTrainingArena(t) {

@@ -13,14 +13,18 @@
  * - One ore each time. The Wiki gives diary tiers a "chance" of 2, 3 and 4 total ores with no rate.
  * - The rock stays where the golem died: the death task's movement block is never lifted on this NPC.
  * - A second miner's session stops silently when the rock is spent, and clicking the spent rock does nothing.
- * Not built: Mining's effect on melee against the golem, Varrock armour 4's doubling, Expert Mining Gloves' chance
- * to prevent depletion (same change), the dark bow bug.
+ * Mining's loop gives Varrock armour 4's 10% second ore ("a 10% chance to double the amount"), and expert mining gloves
+ * hold the rock for one more ore, as on the other Runite rocks ("allows a second mining action to be performed").
+ * Not built: the dark bow bug.
  */
+const { asPlayer, targetNpc, scale } = require("../combat/effects/GearChecks.EquipmentEffects");
+
 const GOLEM_ID = 6600; // wilderness_rune_golem
 const ROCK_ID = 6601; // wilderness_golem_rune_rock, op1 Mine
 const NO_ORE_ID = 7722; // golem_rune_rock_no_ore
 const ROCK_TICKS = 100; // Wiki: 1 minute
 const RESPAWN_TICKS = 500; // Wiki: 5 minutes afterward
+const EVEN_MINING_LEVEL = 90;
 
 let api;
 /** Who killed each golem, by name: the diary task wants the player who killed it. */
@@ -58,9 +62,19 @@ function mineRock(event) {
   });
 }
 
-function rockMined({ player, npc }) {
+/**
+ * Wiki: "The player's Mining skill modifies melee accuracy and maximum hit ... base stats x (mining level / 90)", before
+ * flat armour and not for ranged or magic. Ours: the current level, as the Guardians of the Chambers of Xeric count it.
+ */
+function byMiningLevel(entity, value) {
+  const player = asPlayer(entity);
+  if (!player || !isGolem(targetNpc(entity))) return value;
+  return scale(value, player.getSkillManager().getCurrentLevel(api.core.Skill.MINING), EVEN_MINING_LEVEL);
+}
+
+function rockMined({ player, npc, held }) {
   if (!isGolem(npc)) return;
-  npc.setNpcTransformationId(NO_ORE_ID);
+  if (!held) npc.setNpcTransformationId(NO_ORE_ID);
   api.emitCustomEvent("runite-golem:mined", {
     player, golem: golemKey(npc), killedIt: killers.get(npc) === player.getUsername(),
   });
@@ -76,5 +90,7 @@ module.exports = {
     api.onNpcDeath(golemDied);
     api.onNpcInteraction(mineRock);
     api.onCustomEvent("mining:npc-rock-mined", rockMined);
+    api.registerMeleeAttackAccuracyModifier(byMiningLevel);
+    api.registerMeleeHitModifier(byMiningLevel);
   },
 };

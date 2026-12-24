@@ -29,12 +29,13 @@ Ours, with no source:
 - **The rock stays where the golem died.** The death task's movement block is never lifted on this NPC.
 - **A second miner's session stops silently** when the rock is spent, and the spent rock has nothing to click.
 
-Not built:
+Also from the Wiki:
 
-- Mining's effect on melee against the golem.
-- Varrock armour 4's doubling.
-- Expert Mining Gloves' chance to prevent depletion.
-- The dark bow bug.
+- **Melee against the golem is worth Mining level / 90**, in accuracy and maximum hit, before flat armour: 10% more at 99, half at 45. Ranged and magic keep their own. Ours: the current (boosted or drained) level.
+- **Varrock armour 4** gives a second ore one time in ten, through Mining's own extra-ore roll.
+- **Expert mining gloves** let the rock be mined once more before it is spent, as on other Runite rocks. The other gloves do nothing here.
+
+Not built: the dark bow bug, and the diary tiers' extra ores.
 
 ## The diary task
 

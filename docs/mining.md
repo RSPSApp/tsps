@@ -52,7 +52,7 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Iron_rocks, `/w/Copper_
 | Gold | 40 | 65 | 1 min (100 ticks) |
 | Mithril | 55 | 80 | 2 min (200 ticks) |
 | Adamantite | 70 | 95 | 4 min (400 ticks) |
-| Runite | 85 | 125 | 12 min (1200 ticks) |
+| Runite | 85 | 125 | 12 min (1200 ticks); 6 min (600) in the Wilderness |
 
 Recording 3280's live message agrees with mithril's level 55.
 
@@ -402,8 +402,6 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 
 ## Not done
 
-- Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
-  members' area shortens a respawn so far.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick

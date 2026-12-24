@@ -218,7 +218,7 @@ const ROCKS = [
   { objectName: "Gold vein", level: 40, xp: 65, oreId: ItemIds.GOLD_ORE, petBase: 296640, chance: [7, 75], gems: true, respawnTicks: 9, swing: "wall", depletedRock: "dwarf_gold_depleted" },
   { objectName: "Mithril rocks", objectIds: [7492, 7459], level: 55, xp: 80, oreId: ItemIds.MITHRIL_ORE, petBase: 148320, chance: [4, 50], gems: true, respawnTicks: 200 },
   { objectName: "Adamantite rocks", objectIds: [7460], level: 70, xp: 95, oreId: ItemIds.ADAMANTITE_ORE, petBase: 59328, chance: [2, 25], gems: true, respawnTicks: 400 },
-  { objectName: "Runite rocks", objectIds: [14859, 4860, 2106, 2107, 7461], level: 85, xp: 125, oreId: ItemIds.RUNITE_ORE, petBase: 42377, chance: [1, 18], gems: true, respawnTicks: 1200 },
+  { objectName: "Runite rocks", objectIds: [14859, 4860, 2106, 2107, 7461], level: 85, xp: 125, oreId: ItemIds.RUNITE_ORE, petBase: 42377, chance: [1, 18], gems: true, respawnTicks: 1200, wildernessRespawnTicks: 600 },
   // Wiki Soft clay rocks: success is certain long before 70, so clay's chart; 1.2 s respawn.
   { objectName: "Soft clay rocks", level: 70, xp: 5, oreId: ItemIdentifiers.SOFT_CLAY, petBase: 741600, chance: [128, 400], gems: true, respawnTicks: 2, oreMessage: "You manage to mine some soft clay." },
   // Wiki Lead rocks (Mod Ash's chart); 6 s respawn. Mined out as leadrock1_empty.
@@ -831,13 +831,15 @@ function exhaustRock(rockObject, rock, viewers, whole = rockObject) {
 }
 
 /**
- * How long a mined-out rock stays empty: the Wiki rock page's time, which content may shorten
- * ("mining:respawn-ticks" { object, rock, ticks }, the Mining Guild's members' area).
+ * How long a mined-out rock stays empty: the Wiki rock page's time (runite: "12 minutes / 6 minutes in Mining Guild and
+ * Wilderness"), which content may shorten ("mining:respawn-ticks" { object, rock, ticks }, the Mining Guild's members' area).
  */
 function respawnTicksFor(rockObject, rock) {
-  const request = { object: rockObject, rock: rock.objectName, ticks: rock.respawnTicks };
+  const wild = rock.wildernessRespawnTicks && pluginApi.core.Wilderness.isGeographicPvp(rockObject.getLocation());
+  const usual = wild ? rock.wildernessRespawnTicks : rock.respawnTicks;
+  const request = { object: rockObject, rock: rock.objectName, ticks: usual };
   pluginApi.emitCustomEvent("mining:respawn-ticks", request);
-  return Number.isFinite(request.ticks) ? Math.max(1, request.ticks) : rock.respawnTicks;
+  return Number.isFinite(request.ticks) ? Math.max(1, request.ticks) : usual;
 }
 
 /** Failures are message boxes in live OSRS (rsprox recordings). */
@@ -1230,8 +1232,10 @@ class MiningTask extends Task {
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
       if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
       if (minedNpcRock) {
-        stopMining(this.activeSessions, player);
-        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
+        const { npc } = minedNpcRock;
+        const held = gloveHolds(player, npc, state.rock);
+        if (!held) stopMining(this.activeSessions, player);
+        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc, held });
         continue;
       }
       if (state.rock.depletesOnOre && timerRanOut) {
@@ -1411,7 +1415,8 @@ function handleMine(event) {
 
 /**
  * "mining:mine-npc-rock": a rock that is an NPC (a killed Runite Golem's head), mined with the named rock's
- * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" follows the ore.
+ * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" { player, npc, held } follows the ore, and
+ * with `held` the miner's gloves keep the rock for one more.
  */
 function mineNpcRock({ player, npc, rockName, stands }) {
   const rock = ROCK_BY_NAME.get(rockName);

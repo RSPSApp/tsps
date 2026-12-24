@@ -227,7 +227,7 @@ function refused(player, action) {
   const request = { player, action, refusal: null };
   Shared.api().emitCustomEvent("giants-foundry:crucible", request);
   if (!request.refusal) return false;
-  Shared.playerSays(player, request.refusal);
+  Shared.playerSays(player, request.refusal, request.expression);
   return true;
 }
 

@@ -22,10 +22,14 @@
  * Wiki: cells are weak at air, mind and body, medium at water, cosmic and chaos, strong at earth,
  * nature and law, overcharged at fire, death and blood; Lost City, Troll Stronghold, Mourning's
  * End Part II and Sins of the Father open cosmic, law, death and blood; a portal talisman (1/250 an
- * essence, unless Toggle-talisman turned them off) enters its Guardian even while dormant and is
+ * essence, 1/200 with a maple lantern, unless Toggle-talisman turned them off) enters its Guardian even while dormant and is
  * used up unless the Guardian is active ("The portal talisman shatters and you find yourself at
  * the altar it originated from.").
  * The overlay colours of earth, mind, cosmic and death aren't captured; they borrow the closest.
+ * Combination runes (Wiki): a rune used on another element's altar, or soul runes on the Cosmic Altar, binds guardian
+ * essence as Combination.Runecrafting does pure essence, for polyelemental or polycatalytic stones; the altar decides the
+ * cell and the talisman. A stone for each essence that binds (Wiki, each rune's guardian essence recipe: "Only if
+ * successfully crafted a rune"). We found no recording of one being made.
  *
  * A logout ends the player's game (Temple), so a login at the altar of a trip they were on sends
  * them back to the temple's lobby, as a login on the game's side of the barrier does; otherwise
@@ -70,6 +74,7 @@ const RETURN_TILE = { x: 3615, y: 9491 };
 const TRIP_ATTRIBUTE = "guardians-of-the-rift:altar-trip";
 const PORTAL_SOUND = 1098;
 const CRAFT_SOUND = 2710;
+/** One in this many an essence. "That's buffed to 1/200 for the 20% boost" (Mod Ash, 12 June 2023): the lantern's percent comes off the 250. */
 const TALISMAN_CHANCE = 250;
 /** The away check: an altar trip stays within the altar's map square. */
 const ALTAR_RANGE = 64;
@@ -297,11 +302,11 @@ function craft(event) {
   inventory.adds(rune.runeId, essence * rune.amount + lantern.amount);
   inventory.adds(Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE), essence);
   chargeCell(player, altar);
-  findTalisman(player, altar, essence);
-  inventory.refreshItems();
   Shared.animate(player, "human_runecraft");
   Shared.graphic(player, "runecrafting", 92);
   Shared.sound(player, CRAFT_SOUND);
+  findTalisman(player, altar, essence);
+  inventory.refreshItems();
   Shared.addXp(player, "RUNECRAFTING", essence * rune.xp);
   // Wiki / Mod Elena (30 March 2022): guardian essence cannot award a Rift guardian.
   // Keep the success receipt for other consumers without an ordinary altar pet rate.
@@ -321,13 +326,19 @@ function heldCell(player) {
 /**
  * One uncharged cell takes the altar's charge (Wiki: charged as essence is). One charged cell at
  * a time, but a weaker one is upgraded in its place (Wiki, 30 March 2022: "Cells can now be
- * upgraded at a runic altar, without having to drop weaker cells"). True when a cell charged.
+ * upgraded at a runic altar, without having to drop weaker cells"). True when a cell charged. Ours: without room for the
+ * charged cell none is charged.
  */
 function chargeCell(player, altar) {
-  if (Shared.count(player, Shared.ITEM.UNCHARGED_CELL) <= 0) return false;
+  const uncharged = Shared.count(player, Shared.ITEM.UNCHARGED_CELL);
+  if (uncharged <= 0) return false;
   const held = heldCell(player);
   if (held >= altar.tier) return false;
   const inventory = player.getInventory();
+  if (held === 0 && uncharged > 1 && inventory.getFreeSlots() === 0) {
+    inventory.full();
+    return false;
+  }
   if (held > 0) inventory.delete(Shared.obj(Shared.ITEM.CELLS[held - 1]), 1);
   inventory.delete(Shared.obj(Shared.ITEM.UNCHARGED_CELL), 1);
   inventory.adds(Shared.obj(Shared.ITEM.CELLS[altar.tier - 1]), 1);
@@ -348,14 +359,47 @@ function chargeOnly(player, altar) {
   return true;
 }
 
+/**
+ * The altar's portal talisman, rolled for each essence. One found with a lantern that helps shows the lantern's graphic,
+ * so this comes after the altar's (Wiki, 8 June 2022: "every time your Abyssal Lantern gives you a benefit"; rsprox.com
+ * 4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704: in place of the altar's). Ours: any talisman found counts, not only the
+ * lantern's share, and without room for one none is rolled.
+ */
 function findTalisman(player, altar, essence) {
   if (Records.setting(player, altar.toggle) === 1) return;
+  const inventory = player.getInventory();
+  if (Shared.count(player, altar.talisman) === 0 && inventory.getFreeSlots() === 0) return;
+  const lantern = { player, talismans: 0, talismanSpotanim: null };
+  Shared.api().emitCustomEvent("runecrafting:lantern-rift", lantern);
+  const oneIn = (TALISMAN_CHANCE * (100 - lantern.talismans)) / 100;
   for (let i = 0; i < essence; i++) {
-    if (Math.random() * TALISMAN_CHANCE >= 1) continue;
-    player.getInventory().adds(Shared.obj(altar.talisman), 1);
+    if (Math.random() * oneIn >= 1) continue;
+    inventory.adds(Shared.obj(altar.talisman), 1);
     player.sendMessage("You discover a strange talisman during the runecrafting process!");
+    if (lantern.talismanSpotanim) Shared.graphic(player, lantern.talismanSpotanim);
     return;
   }
+}
+
+/**
+ * "runecrafting:minigame-essence" { player, objectId, itemId, stone }: on a trip an altar's combination runes bind the
+ * guardian essence carried, with a stone for each that binds.
+ */
+function answerEssence(request) {
+  const { player, objectId } = request;
+  const altar = byAltar(objectId);
+  if (!altar || !player.__gotrTrip || !Game.isPlaying(player)) return;
+  request.itemId = Shared.obj(Shared.ITEM.ESSENCE);
+  request.stone = Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.POLYELEMENTAL_STONE : Shared.ITEM.POLYCATALYTIC_STONE);
+}
+
+/** "runecrafting:success": the rest of what an altar gives for guardian essence, once combination runes bound some. */
+function combined({ player, objectId, combination, essenceIds, rolls }) {
+  if (!combination || !essenceIds?.includes(Shared.obj(Shared.ITEM.ESSENCE))) return;
+  const altar = byAltar(objectId);
+  chargeCell(player, altar);
+  findTalisman(player, altar, rolls);
+  player.getInventory().refreshItems();
 }
 
 /**
@@ -418,6 +462,8 @@ module.exports = {
     api.onBeforeObjectInteraction(claimTrip);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("pets:skilling-eligibility", excludeRiftGuardianRoll);
+    api.onCustomEvent("runecrafting:minigame-essence", answerEssence);
+    api.onCustomEvent("runecrafting:success", combined);
     Temple.allowAway(onTrip);
     Game.on("altars", altarsChanged);
     Game.on("join", joined);

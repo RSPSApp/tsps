@@ -742,13 +742,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
-  function hasAnyPickaxe(player) {
-    return player
-      .getInventory()
-      .getItems()
-      .some((item) => /pickaxe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
-  }
-
   function itemName(itemId) {
     return ItemDefinition.forId(itemId)?.getName?.() ?? "item";
   }
@@ -1314,7 +1307,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return "obtaining-the-lunar-clothing-talking-to-meteora-while-holding-the-tiara";
     }
     if (player.getAttribute(METEORA_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(METEORA_INTRO_ATTRIBUTE, true);
       return "obtaining-the-lunar-clothing-talking-to-meteora-about-the-amulet";
     }
     return "obtaining-the-lunar-clothing-talking-to-meteora-before-getting-the-tiara";
@@ -1334,16 +1326,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectRimae(player) {
     const stage = stageOf(player);
     if (stage < STAGE_LUNAR_ISLE) return null;
-    if (stage >= STAGE_STAFF_GIVEN) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
+    // Until she has told of the clothes (handleLine), she has that to tell first.
+    if (stage >= STAGE_STAFF_GIVEN && player.getAttribute(RIMAE_INTRO_ATTRIBUTE) === true) {
       if (held(player, SUQAH_HIDE)) {
         return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-while-holding-suqah-hides";
       }
       return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-before-getting-suqah-hides";
-    }
-    if (player.getAttribute(RIMAE_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
-      return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
     }
     return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
   }
@@ -1661,6 +1649,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
+  /** One of the moonclan's hints about the ceremonial clothes heard: kept, and shown to the client. */
+  function hintHeard(player, attribute, varbit) {
+    player.setAttribute(attribute, true);
+    player.getPacketSender().sendVarbit(varbit, 1);
+  }
+
   function handleLine(event) {
     if (!pageGuard(event)) return;
     const { player, npcId } = event;
@@ -1729,6 +1723,16 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (npcId === RIMAE_ID && text.includes("[number] gp")) {
       event.text = text.replace("[number]", String(player.getInventory().getAmount(SUQAH_HIDE) * 100));
+      return;
+    }
+    // The hints count as heard once they are told, not when the talk opens: Meteora's as the line about the theft is shown, Rimae's
+    // as the player's reply that ends her explanation is continued (rev 243, w337, ticks 5046-5047).
+    if (npcId === METEORA_ID && text.startsWith("Ah, is bad, yeah?")) {
+      event.before = () => hintHeard(player, METEORA_INTRO_ATTRIBUTE, VARBIT_MONK_AMULET);
+      return;
+    }
+    if (npcId === RIMAE_ID && text === "Interesting." && event.step?.player) {
+      event.after = () => hintHeard(player, RIMAE_INTRO_ATTRIBUTE, VARBIT_MONK_TANCLOTHES);
       return;
     }
     if (npcId === METEORA_ID && text.startsWith("Sure, yeah, gimmie it yo.")) {
@@ -2269,7 +2273,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (!STALAGMITE_IDS.has(event.objectId)) return false;
     if (stageOf(player) < STAGE_STAFF_GIVEN) return false;
     event.handled = true;
-    if (!hasAnyPickaxe(player)) {
+    // As for any rock: wielded or carried, whatever the pickaxe's name ends in ("Infernal pickaxe (or)").
+    const pickaxe = findBestPickaxe(player);
+    if (!pickaxe) {
       player.sendMessage("You need a pickaxe to mine the stalagmite.");
       return true;
     }
@@ -2279,10 +2285,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     // Capture (15251 at 2321,10343): one ore a click, never failing, no XP. The swing line and the pick's
     // swing on the handled tick, the ore and its line three ticks later.
-    const pickaxe = findBestPickaxe(player);
     player.getMovementQueue().reset();
     player.sendMessage("You swing your pick at the rock.");
-    if (pickaxe?.animation) player.performAnimation(pickaxe.animation);
+    if (pickaxe.animation) player.performAnimation(pickaxe.animation);
     Scenes.later(player, ORE_TICKS, () => {
       player.performAnimation(new Animation(-1));
       if (!hasFreeSlots(player)) return;

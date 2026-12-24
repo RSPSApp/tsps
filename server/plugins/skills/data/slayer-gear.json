@@ -17,6 +17,10 @@
   "needsWorn": [
     {"names": ["Harpie Bug Swarm"], "worn": ["Lit bug lantern"]}
   ],
+  "_needsCarried": "Monsters only harmed while the attacker has an item in the inventory (Wiki, Crystal chime: it \"must be in a player's inventory when attacking warped terrorbirds or warped tortoises, otherwise they will be immune to all attacks\"). Ours: their superiors too, which no page mentions.",
+  "needsCarried": [
+    {"names": ["Warped Terrorbird", "Warped Tortoise", "Mutated Terrorbird", "Mutated Tortoise"], "carried": ["Crystal chime"]}
+  ],
   "immune": {
     "names": ["Kurask", "Turoth", "King kurask", "Spiked Turoth"],
     "weapons": ["Leaf-bladed"],

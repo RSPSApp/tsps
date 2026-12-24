@@ -245,7 +245,7 @@ function build(core) {
     // A bone too big for the backpack (bones.json `groundOnly`: bull and giant bones) is buried where it lies, from the ground item's
     // own Bury (Prayer.plugin refuses to pick it up): `at.ground`.
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
-      at: bone.groundOnly ? { ground: true } : null, option: "Bury" });
+      at: bone.groundOnly ? { ground: true } : null, option: "Bury", members: membersItem(idOf(bone.obj)) });
   }
   // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
   const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;
@@ -479,15 +479,23 @@ function build(core) {
   // Combination runes (Combination.Runecrafting): an elemental rune used on another element's altar (`at.use`, no Craft-rune), one pure
   // essence and one of those runes a rune made; the used rune's talisman is spent once a use (`tools`, any Magic Imbue aside). The altar is
   // entered by its own ruins (`at.entry`), as for its plain rune. Members only (combine refuses a free world). XP is a rune that binds (50%).
+  // Aether runes have no talisman, so Magic Imbue must be active (`spell`), and take a catalyst for each rune made.
   const altarRunes = Runecrafting.altars();
   const pure = itemName(core.ItemIdentifiers?.PURE_ESSENCE);
+  const bindable = { name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) };
   for (const recipe of require("../plugins/skills/runecrafting/Combination.Runecrafting").recipes?.() ?? []) {
     const entry = entryOf(entries.get(altarRunes.get(recipe.altarId)?.runeId));
-    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp, tools: [[itemName(recipe.talisman)].filter(Boolean)],
-      inputs: [{ name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) }, { name: itemName(recipe.used), count: 1 }],
+    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp,
+      tools: recipe.talisman ? [[itemName(recipe.talisman)].filter(Boolean)] : [], ...(recipe.talisman ? {} : { spell: "Magic Imbue" }),
+      inputs: [bindable, { name: itemName(recipe.used), count: 1 }, ...(recipe.catalyst ? [{ name: itemName(recipe.catalyst), count: 1 }] : [])],
       outputs: [itemName(recipe.made)].filter(Boolean), members: true,
       at: { locs: [altarName(recipe.altarId)], npcs: [], use: itemName(recipe.used), locId: recipe.altarId, ...(entry ? { entry } : {}) } });
   }
+  // Sunfire runes (Sunfire.Runecrafting): a fire rune used on any Shrine of Ralos (objectSites lists them), a splinter and an essence a rune.
+  const sunfire = require("../plugins/skills/runecrafting/Sunfire.Runecrafting").recipe(core);
+  add({ skill: "runecrafting", kind: "make", name: itemName(sunfire.made), level: sunfire.level, xp: sunfire.xp, tools: [],
+    inputs: [bindable, ...sunfire.ingredients.map((id) => ({ name: itemName(id), count: 1 }))], outputs: [itemName(sunfire.made)].filter(Boolean), members: true,
+    at: { locs: [sunfire.shrine], npcs: [], use: itemName(sunfire.used) } });
   // Elemental amulets (ElementalAmulets.Runecrafting): the element's gem used on its own altar with an amulet of magic and 100 of its runes.
   // The elemental amulet (all four, 500 of each rune) is left out: any amulet on any altar, a once-only make, not a training method.
   const Amulets = require("../plugins/skills/runecrafting/ElementalAmulets.Runecrafting");
@@ -709,6 +717,7 @@ function build(core) {
  *              recolour, imbued or not); `protectQuests`: `{ name: [quests] }`, an entry that counts only once those quests are done
  *              (a Slayer helmet against a sourhog: A Porcine of Interest); `grab: true`: only its grab punishes (a wall beast).
  *   `harmWorn` worn names (exact), any one, or its hits do no damage at all (a harpie bug swarm: a Lit bug lantern).
+ *   `harmCarried` inventory item names (exact), any one, or its hits do no damage at all (a warped creature: a Crystal chime).
  *   `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it: wielded weapon name prefixes, words in the ammunition's name
  *              (case ignored), spell names (kurask, turoth).
  *   `finish`   `{ threshold, items, consumed, sprays, equipped, weapons }`, item names: at `threshold` hitpoints or below it waits to be
@@ -747,6 +756,7 @@ function slayerNeeds(core) {
   const { KILLERWATT_NAME, INSULATED_BOOTS_NAME } = require("../plugins/npcs/Killerwatt.plugin");
   at(KILLERWATT_NAME).protect = [...new Set([...(at(KILLERWATT_NAME).protect ?? []), INSULATED_BOOTS_NAME])];
   for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
+  for (const rule of gear.needsCarried ?? []) for (const name of rule.names) at(name).harmCarried = [...rule.carried];
   for (const name of gear.immune?.names ?? []) {
     at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };
   }

@@ -582,7 +582,7 @@
       }
     },
     "Quests/Biohazard": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Biohazard",
         "revid": 15395681,
@@ -590,8 +590,8 @@
         "latestChangeDate": "2019-07-25"
       },
       "publicArchive": {
-        "query": "text:Biohazard",
-        "totalHits": 0,
+        "query": "varp:68 OR text:Biohazard",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -1698,7 +1698,7 @@
       }
     },
     "Quests/Fairytale I - Growing Pains": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fairytale_I_-_Growing_Pains",
         "revid": 15432795,
@@ -1706,7 +1706,7 @@
         "latestChangeDate": "2015-11-26"
       },
       "publicArchive": {
-        "query": "text:Fairytale I - Growing Pains",
+        "query": "varbit:1803 OR npc:5848 OR text:Fairytale I - Growing Pains",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -1770,7 +1770,7 @@
       }
     },
     "Quests/The Forsaken Tower": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Forsaken_Tower",
         "revid": 15316647,
@@ -1778,13 +1778,13 @@
         "latestChangeDate": "2024-01-10"
       },
       "publicArchive": {
-        "query": "text:The Forsaken Tower",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:2066 OR varbit:7796 OR npc:8626 OR npc:11145 OR interface:623 OR interface:624 OR loc:34588 OR text:The Forsaken Tower",
+        "totalHits": 16,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "738",
+        "newestQualifyingDate": "2025-09-20",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/The Fremennik Trials": {
@@ -2130,7 +2130,7 @@
       }
     },
     "Quests/Mountain Daughter": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mountain_Daughter",
         "revid": 15389202,
@@ -2138,8 +2138,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Mountain Daughter",
-        "totalHits": 1,
+        "query": "varp:423 OR text:Mountain Daughter",
+        "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1512",
         "newestQualifyingDate": "2024-09-02",
@@ -2148,15 +2148,15 @@
       }
     },
     "Quests/Nature Spirit": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Nature_Spirit",
-        "revid": 15372142,
-        "pageTimestamp": "2026-10-13T20:53:46Z",
+        "revid": 15438775,
+        "pageTimestamp": "2026-12-21T06:29:33Z",
         "latestChangeDate": "2016-01-14"
       },
       "publicArchive": {
-        "query": "text:Nature Spirit",
+        "query": "varp:307 OR text:Nature Spirit",
         "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1695",
@@ -2364,7 +2364,7 @@
       }
     },
     "Quests/Sleeping Giants": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sleeping_Giants",
         "revid": 15241064,
@@ -2372,8 +2372,8 @@
         "latestChangeDate": "2024-09-25"
       },
       "publicArchive": {
-        "query": "text:Sleeping Giants",
-        "totalHits": 1,
+        "query": "varbit:13902 OR varbit:13903 OR varbit:13904 OR varbit:13905 OR varbit:13906 OR npc:11467 OR npc:11468 OR npc:11472 OR loc:44773 OR loc:44774 OR loc:44775 OR loc:44776 OR loc:44777 OR loc:44779",
+        "totalHits": 4,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2706,7 +2706,7 @@
       }
     },
     "Quests/Waterfall Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Waterfall_Quest",
         "revid": 15438234,
@@ -2714,17 +2714,17 @@
         "latestChangeDate": "2021-01-13"
       },
       "publicArchive": {
-        "query": "text:Waterfall Quest",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:65 OR npc:4179 OR npc:4180 OR npc:4181 OR npc:4182 OR npc:4183 OR obj:295 OR obj:296 OR text:Waterfall Quest",
+        "totalHits": 16,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "4005",
+        "newestQualifyingDate": "2026-04-03",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/What Lies Below": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/What_Lies_Below",
         "revid": 15433913,
@@ -2732,12 +2732,12 @@
         "latestChangeDate": "2022-11-09"
       },
       "publicArchive": {
-        "query": "text:What Lies Below",
-        "totalHits": 3,
-        "qualifyingHits": 2,
-        "newestQualifyingId": "1695",
-        "newestQualifyingDate": "2024-10-30",
-        "newestQualifyingRevision": 226,
+        "query": "varp:992 OR varbit:9654 OR text:What Lies Below",
+        "totalHits": 8,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3226",
+        "newestQualifyingDate": "2025-09-04",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },

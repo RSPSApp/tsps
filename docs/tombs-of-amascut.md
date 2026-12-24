@@ -234,6 +234,14 @@ each tile of a pair that matched; 6554 range 3 at each tile that flipped back do
 room sent all of them as synths on the player (6561 36 times, 0 as an area sound). 6553 (a tile
 turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them, and so does 6561 at a lights plate: live sends it there as a synth on the player (608 and 609 of the reference raid, the second beside 2655). The addition plates are the same: in `227/01852` each step on the sum plates sends a synth 6561 on the stepping player, the two first steps together and the completing one beside "Puzzle 1 has been completed!", each next to the `toa_scabaras_fx` object it lights.
 
+**The addition tablet's line is the client's colour tag.** Reading it prints `The number @mes_hl_red@31</col> has been
+hastily chipped into the stone.` with the goal in the tag, as two live revision-243 raids send it (31 and 34), and plays 6548
+on the player in the same tick. Older captures (`227/00101`, `235/03429`) carry `<col=ff3045>44</col>`, the form this
+line used before; revision 243 moved it to the tag, like the room's other lines. The RuneLite Tombs of Amascut plugin
+strips tags and reads the goal with `The number @.*@(\d+) has been hastily chipped into the stone.`, so a `<col=ff3045>`
+id left its addition helper without a goal and it drew no solution; the tag fixes that, and the web client and RuneLite
+show the number red.
+
 **Puzzle 5's completion is its pair, not `found_gem`.** Live sends no 2655 when the last pair
 matches (5 of 5 captures): the two positioned 6561s are the completion sound, and `found_gem` is
 only what the chest and the coin purse use. The room's own completion line is `@mes_hl_gre@`, the
@@ -885,6 +893,7 @@ distance is the fix, not a line in the room.
 ## Simplifications
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762; the chest is the [shared retrieval service](gravestones.md#item-retrieval-services), its fee a grave's by value). A raid that fails with no attempts left loses what every other retrieval service holds; any other death here doesn't, and an unsafe death elsewhere loses the chest's items (Wiki, Death mechanics).
+  - A login's game window is sent after `Raid.rejoin`, and again as the player presses Play on the welcome screen. It closes the raid's panel and has every side tab, so both times the raid opens the panel again (`Raid.showAfterLogin`), and a ghost still has no inventory or worn items tab. The lobby's overlay (773) comes back after Play too.
   - **Hardcore players** (Wiki: a death here is always dangerous, an eject is safe): at the next login, wherever it is, a rejoin that counts as a death costs the status or a group's life, with or without a death invocation, and so does a wipe. One logout costs at most one. A kick or a server update is not the player's doing and costs neither.
   - A member who has died in the encounter is still in it until the party completes or fails the challenge. Their logout is the death they already had, not a second, and an escape crystal does nothing for them: back while the party is still in the raid, they rejoin as a ghost; otherwise a death invocation's wipe takes their items at login, as a living member's logout in the encounter does. A living member's crystal still turns that logout into an eject with everything kept.
   - A member whose death is still under way counts as standing: the team wipe check waits for that death to finish as the raid's, so a failed run stores everyone's items in the chest, also the last to die. A failure also waits for any death under way elsewhere in the raid (10 ticks at most).

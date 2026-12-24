@@ -60,7 +60,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     TeleportHandler,
     TeleportType,
   } = api.core;
-  const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
 
   // ==========================================================================
   // Ids
@@ -82,6 +82,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     NpcIdentifiers.MURCAILY_2, // 6430
     NpcIdentifiers.MURCAILY_3, // 6431
   ]);
+  const MURCAILY_WORK_OPTION = "Is there anything interesting to do around here?";
   const MURCAILY_SPAWN_ID = NpcIdentifiers.MURCAILY_2; // 6430, has Talk-to
   const BABY_ROC_NPC_ID = NpcIdentifiers.BABY_ROC; // 762
   const GIANT_ROC_NPC_ID = NpcIdentifiers.GIANT_ROC; // 763
@@ -92,9 +93,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   ]);
 
   const COOKING_POT_OBJECT_ID = ObjectIdentifiers.COOKING_POT; // 3662, Death Plateau
-  // The Troll Stronghold roof herb patch (cache name "null"; farming-data id 18816,
-  // varbit 4771). No generated identifier exists for it.
-  const ROOF_PATCH_OBJECT_ID = 18816;
+  // My Arm's own soil patch (cache myarm_fakefarmingpatch, varbit 2799), at 2830,3695 beside the
+  // ordinary herb patch (18816 at 2826,3694), which stays Farming's: rsprox 243/923067, 242/920247.
+  const SOIL_PATCH_OBJECT_ID = 18867;
 
   const BUCKET_ITEM_ID = ItemIdentifiers.BUCKET; // 1925
   const GOUTWEEDY_LUMP_ITEM_ID = ItemIdentifiers.GOUTWEEDY_LUMP; // 9901
@@ -492,6 +493,25 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     }
   }
 
+  /**
+   * The Wiki leaves "Is there anything interesting to do around here?" without lines in his quest-time menu, so it
+   * closed the talk. His usual menu has them, and they are what lets a player start the cleanup for the favour he wants.
+   */
+  function fillMurcailyWork(choice) {
+    if (!MURCAILY_NPC_IDS.has(choice.npcId) || choice.option !== MURCAILY_WORK_OPTION || choice.playing?.page !== PAGE) return;
+    const menu = loadTranscripts(api)?.Murcaily?.variants?.["standard-dialogue"]?.find((step) => step.type === "choice");
+    const steps = menu?.options?.find((option) => option.text === "Is there anything interesting to do here?")?.steps;
+    if (!steps) return;
+    // The reward answer changes only the first question (237/01102 tick 15186). Keep the standard transcript intact.
+    const work = structuredClone(steps);
+    const options = work.find((step) => step.type === "choice")?.options;
+    const followUp = options?.[0]?.steps?.find((step) => step.type === "choice")?.options;
+    if (followUp?.length === 1 && followUp[0].text === "Who do I get trading sticks from?") {
+      followUp.push(...options.slice(1));
+    }
+    choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...work];
+  }
+
   /** The boat trip ends on the last player line; move the player to Brimhaven then. */
   function handleLine(event) {
     const { player, npcId, text } = event;
@@ -544,7 +564,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       }
       return;
     }
-    if (!isRoofPatch(objectId, location)) return;
+    if (objectId !== SOIL_PATCH_OBJECT_ID) return;
     const stage = quest.getStage(player);
     if (stage !== STAGE_PATCH) return;
     event.handled = true;
@@ -872,18 +892,6 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
         : -1;
       return index === -1 ? steps : steps.slice(index);
     };
-  }
-
-  function isRoofPatch(objectId, location) {
-    if (objectId === ROOF_PATCH_OBJECT_ID) return true;
-    return Boolean(
-      location &&
-        location.z === 0 &&
-        location.x >= 2826 &&
-        location.x <= 2827 &&
-        location.y >= 3694 &&
-        location.y <= 3695
-    );
   }
 
   function isNoted(itemId) {
@@ -1270,6 +1278,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
   api.onNpcInteraction("Burntmeat", { "Talk-to": talkToBurntmeat });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:choice", fillMurcailyWork);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", fillTranscriptBlanks);
   api.onItemOnObject(handleItemOnObject, { noted: false });

@@ -22,9 +22,10 @@ Listed in the PR index only; no native playthrough recorded.
 - The OSRS Wiki says unused lamps can be collected from Hazelmere after completion and that
   destroyed lamps can be reclaimed. The plugin now distinguishes unspent lamps from lamps
   already rubbed for XP, so missing rewards can be recovered without repeating XP.
-- No new native playthrough was run for this change. The documented optional gap remains:
-  warped tortoises and ambient creatures in the other Poison Waste chambers are not populated;
-  the mandatory route, five ladders, gate and three quest terrorbirds are implemented.
+- No new native playthrough was run for this change. The mandatory
+  route, five ladders, gate and three quest terrorbirds are implemented. The terrorbirds and
+  tortoises living in the other Poison Waste chambers are ordinary spawns (docs/slayer.md, "Warped
+  creatures"), with other ids than the quest's three, so killing them doesn't move the quest.
 
 ## Runs
 

@@ -1,4 +1,5 @@
 import { Player } from "../../entity/impl/player/Player";
+import type { Mobile } from "../../entity/impl/Mobile";
 import { ItemDefinition } from "../../definition/ItemDefinition";
 import { Equipment } from "../container/impl/Equipment";
 import { getCrystalBowAttackBonus, getCrystalBowRangedStrength, isCrystalBow } from "../../content/combat/ranged/CrystalBow";
@@ -40,6 +41,21 @@ export class BonusManager {
     private otherBonus: number[] = new Array(4).fill(0);
 
     public static update(player: Player) {
+        player.getBonusManager().store(BonusManager.workOut(player, null));
+    }
+
+    /**
+     * The bonuses a hit on `target` counts: the worn totals, unless a plugin's bonus isn't for that target
+     * (Tumeken's shadow multiplies nothing against a player). The totals themselves stay as worn.
+     */
+    public static against(player: Player, target: Mobile | null | undefined): BonusManager {
+        if (!target || !PluginManager.bonusesDifferAgainst(player, target)) return player.getBonusManager();
+        const bonuses = new BonusManager();
+        bonuses.store(BonusManager.workOut(player, target));
+        return bonuses;
+    }
+
+    private static workOut(player: Player, target: Mobile | null): number[] {
         const bonuses = new Array(BonusManager.BONUS_COUNT).fill(0);
         // Plugins can switch an item's stats off (members items on a free-to-play world).
         const counts = (itemId: number) => PluginManager.emitCanUseItem(player, itemId, "bonus") !== false;
@@ -74,17 +90,20 @@ export class BonusManager {
                 bonuses[RANGED_STRENGTH_INDEX] += rangedStrengthBonus - Number(definitionBonuses[RANGED_STRENGTH_INDEX] ?? 0);
             }
         }
-        PluginManager.applyBonusProviders(player, bonuses);
+        PluginManager.applyBonusProviders(player, bonuses, target);
+        return bonuses;
+    }
 
+    private store(bonuses: number[]): void {
         for (let i = 0; i < bonuses.length; i++) {
             if (i <= 4) {
-                player.getBonusManager().attackBonus[i] = bonuses[i];
+                this.attackBonus[i] = bonuses[i];
             } else if (i <= 9) {
                 const index = i - 5;
-                player.getBonusManager().defenceBonus[index] = bonuses[i];
+                this.defenceBonus[index] = bonuses[i];
             } else {
                 const index = i - 10;
-                player.getBonusManager().otherBonus[index] = bonuses[i];
+                this.otherBonus[index] = bonuses[i];
             }
         }
     }

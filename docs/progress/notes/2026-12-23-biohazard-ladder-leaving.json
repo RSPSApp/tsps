@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: a player who teleports, dies, logs out or has their tasks cancelled while Omart's or Kilron's rope ladder scene runs is no longer carried over the wall afterwards, and the walls always come back. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js",
+    "server/tests/biohazard-leaving.test.cjs"
+  ]
+}

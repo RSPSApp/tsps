@@ -14,7 +14,13 @@
  *   auto-retaliate and doesn't keep the target from logging out (Wiki: Death spawn);
  * - in single-way combat a player can't attack it while fighting its nechryael (Wiki: Death
  *   spawn: not until they kill the nechryael they are in combat with).
+ *
+ * Their superior, the nechryarch, calls three chaotic death spawns at once, one of each combat style
+ * (docs/superior-slayer-monsters.md): as death spawns, except that protection prayers stop their hits,
+ * that a new three come while the last are still there, and that they leave when the nechryarch does.
  */
+const CHAOS = require("./data/nechryarch.json");
+
 const NECHRYAEL_NAMES = ["NECHRYAEL", "NECHRYAEL_2", "GREATER_NECHRYAEL", "GREATER_NECHRYAEL_2"];
 const DEATH_SPAWN_NAME = "Death spawn";
 /** demons_bringdead and the sound every recorded summon played. */
@@ -47,6 +53,8 @@ const summoning = new WeakSet();
 const ownerOf = new WeakMap();
 /** Each death spawn's target and the tick it leaves. */
 const spawnState = new WeakMap();
+/** Nechryarch -> ordinary attacks left before it calls its spawns. */
+const untilChaos = new WeakMap();
 
 const alive = (npc) => npc.isRegistered?.() !== false && npc.getHitpoints() > 0;
 
@@ -91,8 +99,18 @@ function freeTileBeside(target) {
 
 function summon(nechryael, target) {
   const tile = freeTileBeside(target);
-  if (!tile) return false;
-  const spawn = api.spawnNpc({ id: core.NpcIdentifiers.DEATH_SPAWN, x: tile.getX(), y: tile.getY(), z: tile.getZ(), wanderRadius: 0 });
+  if (!tile || !placeSpawn(nechryael, target, core.NpcIdentifiers.DEATH_SPAWN, tile)) return false;
+  callSpawns(nechryael, target, SUMMON_ANIMATION);
+  return true;
+}
+
+function callSpawns(nechryael, target, animation) {
+  nechryael.performAnimation(new core.Animation(animation));
+  target.getPacketSender?.().sendSound(SUMMON_SOUND, 1, 0);
+}
+
+function placeSpawn(nechryael, target, id, tile) {
+  const spawn = api.spawnNpc({ id, x: tile.getX(), y: tile.getY(), z: tile.getZ(), wanderRadius: 0 });
   if (!spawn) return false;
   spawn.__skipDefaultRespawn = true;
   spawn.setMultiCombat(true);
@@ -101,8 +119,6 @@ function summon(nechryael, target) {
   spawnState.set(spawn, { target, leaves: core.World.getProcessCycle() + LIFETIME_TICKS, joined: false, engaged: false });
   spawnsOf.set(nechryael, [...liveSpawns(nechryael), spawn]);
   ownerOf.set(spawn, nechryael);
-  nechryael.performAnimation(new core.Animation(SUMMON_ANIMATION));
-  target.getPacketSender?.().sendSound(SUMMON_SOUND, 1, 0);
   // A map anim: sendGlobalGraphic reaches every player in the instance who can see the tile.
   target.getPacketSender?.().sendGlobalGraphic(new core.Graphic(PORTAL_GRAPHIC, 0, PORTAL_HEIGHT), tile);
   core.TaskManager.submit(new DeathSpawnTask(spawn));
@@ -117,13 +133,44 @@ function maybeSummon(nechryael, target) {
 }
 
 /**
+ * Three tiles for the nechryarch's spawns, no more than two from both its own tile and its target, wherever it
+ * stands itself (rsprox.com f38486d9efdc421fb5dd1429e3c3a5f1, four summons). Where fewer are open they share.
+ */
+function chaosTiles(nechryarch, target) {
+  const at = target.getLocation();
+  const from = nechryarch.getLocation();
+  const area = target.getPrivateArea();
+  const open = [];
+  for (let x = at.getX() - CHAOS.within; x <= at.getX() + CHAOS.within; x++) {
+    for (let y = at.getY() - CHAOS.within; y <= at.getY() + CHAOS.within; y++) {
+      const tile = new core.Location(x, y, at.getZ());
+      if (tile.equals(at) || Math.max(Math.abs(x - from.getX()), Math.abs(y - from.getY())) > CHAOS.within) continue;
+      if (core.RegionManager.blocked(tile, area) || !core.RegionManager.canMove(at.getX(), at.getY(), x, y, at.getZ(), 1, 1, area)) continue;
+      open.push(tile);
+    }
+  }
+  open.sort(() => Math.random() - 0.5);
+  return open.length ? CHAOS.spawns.map((_, index) => open[index % open.length]) : null;
+}
+
+/** The nechryarch's summon in place of an attack: one chaotic death spawn of each style. */
+function summonChaos(nechryarch, target) {
+  const tiles = chaosTiles(nechryarch, target);
+  if (!tiles) return false;
+  CHAOS.spawns.forEach((name, index) => placeSpawn(nechryarch, target, core.NpcIdentifiers[name], tiles[index]));
+  callSpawns(nechryarch, target, CHAOS.animation);
+  return true;
+}
+
+/**
  * Each tick of a death spawn: it attacks its target once it is in the world, leaves when its
- * time is up and drops a target that went more than 7 tiles away.
+ * time is up and drops a target that went more than 7 tiles away. A chaotic one leaves with its nechryarch.
  */
 function tickDeathSpawn(spawn) {
   if (gone(spawn)) return false;
   const state = spawnState.get(spawn);
-  if (core.World.getProcessCycle() >= state.leaves) {
+  const abandoned = !isDeathSpawn(spawn) && !ownerOf.get(spawn).isRegistered();
+  if (abandoned || core.World.getProcessCycle() >= state.leaves) {
     api.removeNpc(spawn);
     return false;
   }
@@ -173,6 +220,55 @@ function defineNechryaelCombatMethod() {
   };
 }
 
+/** The nechryarch's melee, and every few attacks its summon instead. One per attack. */
+function defineNechryarchCombatMethod() {
+  const attacks = () => core.Misc.randomInclusive(...CHAOS.ordinaryAttacks);
+  return class NechryarchCombatMethod extends core.MeleeCombatMethod {
+    start(character, target) {
+      const left = untilChaos.get(character) ?? CHAOS.firstAttacks;
+      this.summoned = left <= 0 && target.isPlayer() && summonChaos(character, target);
+      untilChaos.set(character, this.summoned ? attacks() : left - 1);
+      if (!this.summoned) super.start(character, target);
+    }
+
+    playsOwnAttackSound() {
+      return this.summoned === true;
+    }
+
+    hits(character, target) {
+      return this.summoned ? [] : super.hits(character, target);
+    }
+  };
+}
+
+/** The ranged and the magic chaotic spawn's shots; the third's claws are any NPC's melee. */
+function defineChaoticSpawnCombatMethod(type, shot) {
+  return class ChaoticSpawnCombatMethod extends core.MeleeCombatMethod {
+    type() {
+      return type;
+    }
+
+    attackDistance() {
+      return LEASH_TILES;
+    }
+
+    start(character, target) {
+      super.start(character, target);
+      core.Projectile.createProjectile(character, target, shot.id, shot.start, shot.end, shot.startHeight / 4, shot.endHeight / 4)
+        .withAngle(shot.angle).withProgress(shot.progress).sendProjectile();
+    }
+
+    hits(character, target) {
+      const hit = new core.PendingHit(character, target, this, Math.floor(shot.end / 30));
+      if (shot.sounds && target.isPlayer()) {
+        const id = hit.isAccurate() ? shot.sounds.hit : shot.sounds.splash;
+        core.Sounds.sendSound(target, new core.Sound(id, 1, shot.end, 0));
+      }
+      return [hit];
+    }
+  };
+}
+
 /** Wiki (Death spawn): their attacks hit through protection prayers. */
 function deathSpawnPierces(roll) {
   if (isDeathSpawn(roll.attacker) && roll.target?.isPlayer?.()) roll.bypassProtectionPrayer = true;
@@ -192,7 +288,7 @@ function fighting(player, nechryael) {
  */
 function refuseSpawnWhileFightingOwner(event) {
   const { attacker, target } = event;
-  if (!attacker?.isPlayer?.() || !isDeathSpawn(target)) return;
+  if (!attacker?.isPlayer?.()) return;
   const owner = ownerOf.get(target);
   if (!owner || areas.inMulti(attacker) || !fighting(attacker, owner)) return;
   // The core's own single-combat refusal: "I'm already under attack." once per attack, and only
@@ -214,14 +310,18 @@ function initialise(pluginApi) {
 
 module.exports = {
   name: "Nechryael",
-  description: "Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute.",
+  description: "Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style.",
   members: true,
   register(pluginApi) {
     initialise(pluginApi);
     pluginApi.registerNpcCombatMethodProvider(nechryaelIds(), defineNechryaelCombatMethod());
+    const { NpcIdentifiers: Ids, CombatType } = core;
+    pluginApi.registerNpcCombatMethodProvider([Ids.NECHRYARCH], defineNechryarchCombatMethod(), { singleton: false });
+    pluginApi.registerNpcCombatMethodProvider([Ids[CHAOS.shots.ranged.spawn]], defineChaoticSpawnCombatMethod(CombatType.RANGED, CHAOS.shots.ranged));
+    pluginApi.registerNpcCombatMethodProvider([Ids[CHAOS.shots.magic.spawn]], defineChaoticSpawnCombatMethod(CombatType.MAGIC, CHAOS.shots.magic));
     pluginApi.onCombatHitRoll(deathSpawnPierces);
     pluginApi.onCanAttack(refuseSpawnWhileFightingOwner);
   },
 };
 
-Object.assign(module.exports, { _test: { maybeSummon, summon, liveSpawns, tickDeathSpawn, freeTileBeside, isDeathSpawn, spawnState, refuseSpawnWhileFightingOwner } });
+Object.assign(module.exports, { _test: { maybeSummon, summon, liveSpawns, tickDeathSpawn, freeTileBeside, isDeathSpawn, spawnState, refuseSpawnWhileFightingOwner, untilChaos } });

@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch feat/moon-key-loop-half: the moon key's loop half is found while mining (crashed stars too), chopping trees and fishing anywhere in Varlamore, above ground and below, at the Wiki's rate: 1 in the pet's base over 150. A full inventory leaves it at the player's feet. Until now only two fishing spots gave it. Details and what is ours: docs/key-chests.md. Verified by server/tests/moon-key-loop-half.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/objects/keychests/LoopHalf.KeyChests.js", "server/plugins/skills/Varlamore.js", "server/tests/moon-key-loop-half.test.cjs"]
+}

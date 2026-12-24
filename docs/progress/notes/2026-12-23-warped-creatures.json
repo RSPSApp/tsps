@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-23, branch feat/warped-creatures: the Poison Waste Dungeon has its 36 warped terrorbirds and 15 warped tortoises, so a warped creatures task can be done. They take no damage without a crystal chime in the inventory; terrorbirds shoot and bite, change style when a prayer stops them, and never become tolerant. The Path of Glouphrie's fight uses its own three birds. Verified by server/tests/warped-creatures.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/slayer/WarpedCreatures.Slayer.js",
+    "server/plugins/skills/data/warped-creatures.json",
+    "server/data/definitions/npc-spawns.json"
+  ]
+}

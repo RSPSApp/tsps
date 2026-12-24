@@ -473,7 +473,29 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(prisonVariant, 'the-temple-of-tribes-talking-to-zanik');
   assert.equal(h.quest.getStage(p), 24);
   h.action(p, N.ZANIK_21, 'EPc9qL');
-  assert.equal(h.quest.getStage(p), 26);
+  assert.equal(h.quest.getStage(p), 28, 'she is gone before the priest is spoken to (rsprox 1694 ticks 1059 and 1074)');
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead', 'the first talk is still about her');
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');
+  assert.equal(h.quest.getStage(p), 28);
+});
+
+test('LOTG a save that freed Zanik before its stage moved on is put right at login', () => {
+  const h = harness('LandOfTheGoblins');
+  const p = player();
+  h.quest.setStage(p, 26);
+  p.setAttribute('land-of-the-goblins:migration', 3);
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 28);
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead');
+});
+
+test('LOTG a save that already asked the priest about Zanik goes on with his next talk', () => {
+  const h = harness('LandOfTheGoblins');
+  const p = player();
+  h.quest.setStage(p, 28);
+  p.setAttribute('land-of-the-goblins:migration', 3);
+  h.login(p);
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');
 });
 
 test('LOTG potion ignores empty equipment placeholders but refuses a real worn item', () => {
@@ -673,7 +695,9 @@ test('LOTG guard pass restores scoped clipping on walk cancel and logout', () =>
 test('LOTG Bighead unlocks keys and the six keys open the crypt', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
-  h.quest.setStage(p, 26);
+  h.quest.setStage(p, 24);
+  h.action(p, N.ZANIK_21, 'Z18uaI');
+  assert.equal(h.quest.getStage(p), 28);
   assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead');
   assert.equal(h.quest.getStage(p), 28);
   assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');
@@ -1144,12 +1168,12 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
   ladder(49701, 1479, 4239, 1);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1479, 4239, 0], 'sewer ladder descends in place');
-  p.moveTo(new core.Location(1506, 4319, 1));
+  // Past the last metal gate; the walk through it is in warped-creatures.test.cjs.
+  p.moveTo(new core.Location(1507, 4319, 1));
   h.zone(p);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4324, 1], 'metal gate leads into the boss room');
-  h.zone(p);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4319, 1], 'nothing moves the player on');
   assert.equal(h.quest.getStage(p), 44);
-  for (const npc of h.npcs.filter((entry) => entry.owner === p && [N.WARPED_TERRORBIRD, N.WARPED_TERRORBIRD_2, N.WARPED_TERRORBIRD_3].includes(entry.getId?.()))) {
+  for (const npc of h.npcs.filter((entry) => entry.owner === p && [N.WARPED_TERRORBIRD_9, N.WARPED_TERRORBIRD_10, N.WARPED_TERRORBIRD_11].includes(entry.getId?.()))) {
     (h.hooks.onNpcDeath ?? []).forEach((fn) => fn({ npc, killer: p }));
   }
   assert.equal(h.quest.getStage(p), 46);
@@ -1471,23 +1495,6 @@ test('POG final cutscene logout clears camera, controls and pending timer work',
   h.quest.setStage(p, 46);
   h.login(p);
   assert.equal(h.quest.getStage(p), 46);
-});
-
-
-test('POG terrorbirds require the crystal chime to be attacked, not equipped or used', () => {
-  const h = harness('PathOfGlouphrie');
-  const p = player();
-  assert.equal(h.hooks.onCanAttack, undefined, 'no global attack hook');
-  const area = h.areas.find((candidate) => candidate.constructor.name === 'TerrorbirdArea');
-  assert.ok(area, 'terrorbird rule is registered as an Area');
-  const bird = { isNpc: () => true, getId: () => N.WARPED_TERRORBIRD, getOwner: () => p };
-  const attack = () => area.canAttack(p, bird);
-  assert.equal(attack(), false);
-  assert.match(p.messages.at(-1), /crystal chime/);
-  p.items.set(I.CRYSTAL_CHIME, 1);
-  assert.equal(attack(), null, 'carrying the chime allows the attack');
-  const otherOwnersBird = { isNpc: () => true, getId: () => N.WARPED_TERRORBIRD, getOwner: () => player() };
-  assert.equal(area.canAttack(p, otherOwnersBird), null, 'another player-owned bird is not denied');
 });
 
 

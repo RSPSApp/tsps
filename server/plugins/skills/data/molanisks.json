@@ -1,0 +1,21 @@
+{
+  "_description": "Molanisks on the walls of the Dorgesh-Kaan South Dungeon and the Slayer bell (Molanisk.Slayer.js, docs/slayer.md \"Molanisks\"). No recording shows one: ids, places and movement are the cache's, by their reference names.",
+  "_walls": "x, y, plane, rotation of every molanisk_onwall loc in the map; the same ten places as the Wiki's.",
+  "walls": [
+    [2703, 5227, 0, 3], [2704, 5215, 0, 3], [2712, 5193, 0, 0], [2713, 5213, 0, 2], [2727, 5234, 0, 3],
+    [2730, 5205, 0, 0], [2732, 5221, 0, 3], [2740, 5209, 0, 1], [2742, 5231, 0, 1], [2747, 5206, 0, 2]
+  ],
+  "locType": 4,
+  "locs": { "onWall": 22545, "empty": 22544 },
+  "_fallAnim": "The jump off the wall that starts from the pose the wall loc holds; it turns with the loc. 44 client cycles, so the monster stands there 2 ticks later.",
+  "fallAnim": 6019,
+  "fallTicks": 2,
+  "bell": { "item": "Slayer bell", "anim": 6083, "sound": 3522 },
+  "_bellRange": "Wiki, Molanisk: the bell only works within 3 tiles of the wall.",
+  "bellRange": 3,
+  "_takeOverTicks": "Ours: how long other monsters are kept off the ringer at most, for a ringer the molanisk cannot reach. The PJ timer's 8.",
+  "takeOverTicks": 8,
+  "_ours": "No source gives these: it climbs back 20 ticks after it was last fought, and is on the wall again 20 ticks after it left (Wiki: \"respawn relatively quickly\").",
+  "idleTicks": 20,
+  "returnTicks": 20
+}

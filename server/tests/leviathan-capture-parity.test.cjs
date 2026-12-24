@@ -87,13 +87,11 @@ test('enrage-phase debris shatters without the roar shake or synths', t => {
   assert.deepEqual(sent.sounds, []);
 });
 
-test('volley roars after the second drop no debris; the enrage roar still does', t => {
+test('every volley roar drops debris (rsprox 1751 tick 14023, the third), and so does the enrage roar', t => {
   const h = H.harness(t), sent = record(h);
   h.fight.nextAttack = Infinity;
   const rocks = () => sent.graphics.filter(g => g.id >= 2475 && g.id <= 2480).length;
-  h.fight.roar(); h.step(); assert.ok(rocks() > 0);
-  sent.graphics.length = 0; h.fight.roar(); h.step(); assert.ok(rocks() > 0);
-  sent.graphics.length = 0; h.fight.roar(); h.step(); assert.equal(rocks(), 0, 'third volley roar');
+  for (let n = 1; n <= 5; n++) { sent.graphics.length = 0; h.fight.roar(); h.step(); assert.ok(rocks() > 0, `volley roar ${n}`); }
   h.fight.boss.setHitpoints(100); sent.graphics.length = 0;
   h.step();
   assert.equal(h.fight.enraged, true);

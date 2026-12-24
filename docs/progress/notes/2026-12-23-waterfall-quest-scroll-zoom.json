@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: The urn on Waterfall Quest's completion scroll is drawn at zoom 400, as in public rsprox.com recordings 262164b0 (rev 243) and e5579b81 (rev 241). It was drawn at 1. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

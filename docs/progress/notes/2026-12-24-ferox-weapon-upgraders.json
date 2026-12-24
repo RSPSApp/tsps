@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-24, branch feat/ferox-weapon-upgraders: Andros Mai, Derse Venator and Phabelle Bile in the Ferox Enclave pub play their whole transcripts. For 500,000 coins they put the Claws of Callisto, the Fangs of Venenatis or the Skull of Vet'ion on an uncharged Viggora's chainmace, Craw's bow or Thammaron's sceptre, without the 85 the same recipe asks of a player. Another boss's drop or a Voidwaker piece used on them gets the line that names who wants it. Words from the Wiki's transcripts; the menu, the offer, too few coins and items used on Andros Mai as rsprox 427 has them. The exchange itself is on no recording found. Verified by server/tests/ferox-weapon-upgraders.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/FeroxWeaponUpgraders.plugin.js",
+    "server/tests/ferox-weapon-upgraders.test.cjs"
+  ]
+}

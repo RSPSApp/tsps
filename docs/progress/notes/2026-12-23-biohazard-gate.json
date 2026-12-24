@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: going through the cage gate with the key, continuing \"You use the key to open the gate.\" also sends \"The gate is locked. You need a key.\", as live does; nothing was sent. Public rsprox.com recordings 3dbbd0ed (t822-825) and a8eb6d76 (t972-976), revision 243, normal worlds. Verified by server/tests/biohazard-headquarters.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js"
+  ]
+}

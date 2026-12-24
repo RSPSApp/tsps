@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: the sickest mourner killed by a ring of recoil or Vengeance alone gives the key, with its box, three ticks after the hit, as a credited kill does (a8eb6d76 t956-959, 3dbbd0ed t810-813); such a kill gave nothing. Source: the Wiki (Biohazard: \"Rings of recoil work against the mourner ... and the key will still drop.\"). Verified by server/tests/biohazard-headquarters.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js"
+  ]
+}

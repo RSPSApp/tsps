@@ -21,11 +21,13 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
-| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
+| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses; monsters only harmed with an item worn or carried |
 | `CaveHorror.Slayer.js` | Cave horrors' scream and magical melee |
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
+| `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
+| `Molanisk.Slayer.js` | Molanisks on their walls, and the Slayer bell that brings them down |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
 | `Keys.Slayer.js` | Brimstone and Larran's keys and the Slayer's enchantment from Konar's and Krystilia's task kills |
@@ -296,6 +298,28 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
 - **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
   already in combat with it; no capture shows it. Cave abominations are not covered.
 
+### Molanisks
+
+Ten molanisks cling to the walls of the Dorgesh-Kaan South Dungeon as locs of the map (22545), on the
+Wiki's ten places (`Molanisk.Slayer.js`, `molanisks.json`). Ringing a Slayer bell within 3 tiles of one
+(Wiki), with the 39 Slayer to fight it, brings it down: the loc plays the jump that starts from its pose
+(6019) and becomes the empty wall (22544), and the molanisk attacks the ringer. A monster already
+fighting them stops (Wiki), and in single combat no longer holds them. Other monsters are kept off until
+the molanisk has them, for 8 ticks at most.
+
+- No recording on rsprox.net or rsprox.com shows a molanisk, on a wall or off it: the ids are the cache's,
+  by their reference names. One shows the bell rung, elsewhere and by another player (rsprox.com
+  `f0c60b96fa0b4c73b4d2818a718b2f39`, revision 242, tick 80): the animation 6083, and no sound or message
+  for the player watching.
+- **Left out:** the bell's chat message. The Wiki mentions that there is one ("resounding loudly
+  throughout the cavern"), not its words.
+- It is aggressive towards the player who rang (Wiki) and leaves everyone else alone, as somebody below 39
+  Slayer could not fight it off. When its ringer leaves it goes home. Another player who attacks it has a
+  fight.
+- **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
+  down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
+  20 ticks after it died or left (Wiki: "relatively quickly").
+
 ### Wall beasts
 
 Sources: Wiki [Wall beast](https://oldschool.runescape.wiki/w/Wall_beast); rsprox captures 1000134
@@ -334,6 +358,42 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
   "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
+
+### Warped creatures
+
+The Poison Waste Dungeon has 36 warped terrorbirds and 15 warped tortoises (`npc-spawns.json`). Their
+tiles are the Wiki's. Two recordings show the dungeon: rsprox 1694 (revision 226, ticks 3918-4240) and
+rsprox.com `2325d95e5ef64b31aebeca3c6ba4ca78` (revision 243, ticks 5732-6287, called 2325d95e here). In each
+of them the creatures of the chambers around the quest's fight stand exactly on those tiles and the others
+near them, which gives each tile its terrorbird id. One tortoise the Wiki puts on the upper floor (1476,
+4237) is on the lower one in both. The Path of Glouphrie's fight has its own three birds (12499-12501),
+which are not spawned with the world. They wait in the last chamber, behind the metal gate 49889 (1506,
+4319, upper floor), which lets the player through and shuts (`Doors.plugin.js`, rsprox 1694 tick 4073,
+2325d95e tick 6001). It works from both sides, during the quest and after it. Live moves the fight to a
+copy of the chamber, with its own gate out (49891, Escape); there is no copy here.
+
+- **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
+  `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since
+  no recording or page has one, and the same rule for the two superiors.
+- **Terrorbirds** (`warped-creatures.json`) shoot from up to 8 tiles and bite next to their target. An
+  attack stopped by the right protection prayer makes them change style; one that can't reach a player
+  after Protect from Missiles stops attacking (Wiki). They find players from 8 tiles and never become
+  tolerant (Wiki, Mod Ash).
+- **How hard:** the Wiki gives one max hit, 10, and 16 for the quest's birds and the superior. The formula
+  for an NPC's max hit gives those numbers for their Strength, so they are the bite's. A shot's comes from
+  the Ranged level by the same formula: 5, and 8 for the quest's birds. Both recordings stay under it: 119
+  shots of the quest's birds at a player without ear protection never did more than 8 (2325d95e, ticks
+  6007-6286), and a player in a Slayer helmet took no more than 2, half of 5, from the others (1694). The
+  superior has no recording and follows the same rule (8).
+- **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash), to 2 and 4.
+  Without them the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
+- **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in 1694); a fifth of a shot gets
+  through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
+  fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
+  one fighting back; recoil and Vengeance still hurt them without the chime.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
+  The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 
 ### Protective gear
 

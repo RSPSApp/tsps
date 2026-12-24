@@ -69,7 +69,8 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
         }
 
         execute() {
-          if (!featureActive() || !attacker.isRegistered() || !target.isRegistered() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0) {
+          if (!featureActive() || !attacker.isRegistered() || !target.isRegistered() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0
+            || (target.isNpc() && target.isUntargetable?.())) { // out of reach (the Gemstone Crab burrowing): nothing lands, so nothing heals
             this.stop();
             return;
           }

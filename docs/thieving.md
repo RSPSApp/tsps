@@ -11,6 +11,7 @@ Pickpocketing is built from the OSRS Wiki: the [Thieving](https://oldschool.rune
 | `server/plugins/skills/thieving/Stalls.Thieving.js` | Stall attempts, rewards, depletion and merchant memory. |
 | `server/plugins/skills/thieving/Blackjacking.Thieving.js` | Pollnivnian bandit/thug lure, knockout and the shared pickpocket target event. |
 | `server/plugins/skills/thieving/Pickpocket.Thieving.js` | The pickpocket itself: checks, timing, success, loot, failure and the equipment effects. |
+| `server/plugins/skills/thieving/OgreCoffins.Thieving.js` | Jiggig's Ogre coffins: the key, the lock, the spore cloud, the guards and the loot. |
 | `server/plugins/skills/thieving/CoinPouch.Thieving.js` | Opening coin pouches ("Open-all" and "Open"). |
 | `server/plugins/skills/thieving/WealthyCitizens.Thieving.js` | Civitas illa Fortis's street urchin distractions of the Wealthy citizens, and the house key's dry streak. Lines, ticks and ids in `server/plugins/skills/data/wealthy-citizen-distractions.json`. |
 | `server/plugins/skills/thieving/HouseRobbery.Thieving.js`, `HouseRobberyCrew.Thieving.js` | Stealing valuables in Civitas illa Fortis: the owners, the locked doors, searching, the urchins' information and Oriana's trade-in ([stealing-valuables.md](stealing-valuables.md)). |
@@ -234,6 +235,20 @@ box "You are not a high enough level to pick this lock.", with no sound.
 Ours: the lockpick and full-inventory refusals (the rich chest's, a hair clip included), the level being the unboosted one, amounts in a range being
 uniform, and Open on an emptied chest not being answered.
 
+## Dorgesh-Kaan's wire machine
+
+`plugins/skills/thieving/WireMachine.Thieving.js`: Grab on the wire (loc `dorgesh_wire_machine_spool` 22730, 2716,5274).
+
+From the Wiki (Wire machine, revision 15410406): 44 Thieving, one cave goblin wire, or two with the elite Lumbridge & Draynor
+Diary, and 22 experience; the success chart 50 at level 1 and 250 at 99 (54% at 44, 98% at 99); the wire back after 8 ticks,
+"a total of 10 ticks per wire stolen", so a grab takes one tick; a failure costs 5 hitpoints and can kill. The stun is the 4
+seconds of Cave goblin wire, revision 15430162. The wire is gone for everybody while it is away (`dorgesh_wire_machine_spool_empty`
+22731).
+
+Ours, as I found no grab on rsprox.net or rsprox.com (searched by object number, item and words): animation 832, the stalls' line for the
+level, "You haven't got room to hold that.", "You catch your hand in the mechanism." with pickpocketing's stun sound and graphic,
+4 seconds as 7 ticks, and no line for a success. The machine's other parts don't move.
+
 ## Isle of Souls Dungeon chest
 
 `plugins/skills/thieving/SoulChest.Thieving.js`; tests in `server/tests/thieving-soul-chest.test.cjs`.
@@ -326,9 +341,35 @@ The Aldarin villas' six chests (54773, open 54774), the Sailing pirate chests an
 A carried lockpick adds 25/256 to every chart (each page's with-lockpick chart sits that far above) and is never used up.
 
 - **Capture:** rsprox recording 1105 (rev 237, Leagues) holds 108 Aldarin loots at 1350,2947, all successes. The timeline is the Isle of Souls chest's: tick 0 `human_lockedchest` (537), sound 1243, "You attempt to picklock the chest."; 2 `human_openchest` (536), sound 52, "You manage to unlock the chest."; 3 "You steal some loot from the chest.", the loot, 200 XP (2,400 at Leagues' 12x) and the open chest (54774); 4 sound 51; 5 the chest closed. Every chest here uses it. A further 24 XP (2 at 12x) a tick after the loot is unexplained.
-- **Loot** is the Wiki's (Drop Rate Project): Aldarin a medium clue 1 in 90 then 60 rolls (coins 100-200/250-500/600-1,200, silver and gold bars, gems, spinach roll, blessed bone shards, eclipse red, the seed table); the pirate chests a Medallion fragment on Dognose (1 in 4, unless owned) and a clue, then 60 rolls; the temple 300 rolls (bolt tips, seeds, coins 20-260, Xerician fabric, lizardman fang, gems, a medium clue, Xeric's talisman (inert)). The pirate pages' rows add to 59, not 60; the weights are used as given.
+- **Loot** is the Wiki's (Drop Rate Project): Aldarin a medium clue 1 in 90 then 60 rolls (coins 100-200/250-500/600-1,200, silver and gold bars, gems, spinach roll, blessed bone shards, eclipse red, the seed table); the pirate chests a Medallion fragment on Dognose (1 in 4, while the [medallion](medallion-of-the-deep.md) still needs it) and a clue, then 60 rolls; the temple 300 rolls (bolt tips, seeds, coins 20-260, Xerician fabric, lizardman fang, gems, a medium clue, Xeric's talisman (inert)). The pirate pages' rows add to 59, not 60; the weights are used as given.
 - **Failure:** "You fail to picklock the chest." with sound 2402 (the Isle of Souls chest's; Ours). The Aldarin chest teleports a share of failures (21.1% at 36 down to 7.03% at 99) to a tile beside the nearest of the villas' three wells (cache loc 46805); the Wiki shows the well on a map only, so the destination and the cast animation (the Isle of Souls trap's) are Ours. The pirate chests' and the temple's failure teleports are not implemented: the Wiki gives their share but no destination.
-- **Not done:** the Stranglewood stone chest (48766: no level, XP or loot on its page; a one-use trap teleport), the Ogre coffins (6848-6883: Zogre Flesh Eaters, with Thieving drain and disease) and Legends' Quest's Ancient Gate (3266/3268).
+- **Not done:** the Stranglewood stone chest (48766: no level, XP or loot on its page; a one-use trap teleport) and Legends' Quest's Ancient Gate (3266/3268).
+
+### Ogre coffins
+
+`server/plugins/skills/thieving/OgreCoffins.Thieving.js`; tests in `server/tests/thieving-ogre-coffins.test.cjs`. The closed
+[Ogre coffins](https://oldschool.runescape.wiki/w/Ogre_Coffin) outside Jiggig (six, three of them behind the barricade) and in its dungeon: 6848, 6850, 6853 and 6883. The
+quest's own coffin (6843) is [Zogre Flesh Eaters'](quests/zogre-flesh-eaters/README.md).
+
+- Both need Zogre Flesh Eaters begun. Before that an Ogre guard sends the player to Grish, and a key stays in the pack.
+- **Open** uses up an [Ogre coffin key](https://oldschool.runescape.wiki/w/Ogre_coffin_key) and gives no experience. Without one it shows the recorded locked-lid box.
+- **Pick-lock** needs 20 Thieving as it stands, a free slot and nobody attacking. The first time it shows the sign and asks. Opening it gives 27 XP; the charts are the page's, 0 to 127 out of 256 bare-handed and 0 to 191 with a lockpick.
+- **A failure** gives 0.5 XP, and drains 1 to 4 Thieving, which adds up, snaps the lockpick, or both. **Any try** may let out a spore cloud: disease from 10, less often with more Agility.
+- **The guards** (865) outside come after a thief who fails. One who reaches them drops them down a chute, onto one of the page's six tiles in the dungeon. The gap between the northern and the middle coffin (2448,3038) is safe, as the page says.
+- **Before the barricade is crushed** (the quest's stage 3) the dungeon's stairs lead to its inner side, which has no Climb-over yet, so a thief dropped down there needs a teleport. We found no source for what live does.
+- **Loot** is two separate rolls, the bones out of 128 and everything else out of 100. What doesn't fit is lost, with the transcript's line.
+- **Sources:** the page, its transcript and its clip (the lock's pose, the lid off, then the cloud). No recording of a coffin being opened, by key or by lock, was found on rsprox.net or rsprox.com.
+- **Ours:**
+  1. A try takes 7 ticks, as at the H.A.M. trapdoor, whose failure line this shares. That trapdoor goes on trying; here each click is one try. Another click repeats the line and leaves those 7 ticks running (that trapdoor in rsprox 3199, ticks 13131 to 13138); anything else in between, or another coffin, starts them again. There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first.
+  2. The spore cloud's chance: 64 in 256 at 1 Agility down to 16 in 256 at 99.
+  3. The lockpick snaps on 1 failure in 5, as Ali Morrisane's caskets have it here, and half of those leave the fingers alone. The transcript has "either or both", without odds.
+  4. The coffin stays open 3 ticks, and its sound is the quest coffin's.
+  5. A guard notices from 10 tiles, follows for 10 ticks, and strikes with `ogre_attack`. The fall, the fade and the waking are the H.A.M. Hideout's recorded ones.
+  6. The level's refusal, and the guard's words before the quest: the Wiki says only that he sends the player to Grish.
+  7. Zogre bones are the "standard" ones of the transcript's line and the other three "ancestral".
+  8. A key needs no level. Before the quest the guard's words are the lock's: the page says getting at the coffins "requires partial completion", but gives a refusal only for the lock.
+  9. The guards walk straight at the thief. From most tiles they wander to, the coffins stop them short of the gap; from three they would get there, so none strikes a thief standing in it.
+- **Not done:** the page's trick of opening an adjacent coffin at once by clicking it on the very tick the loot's box appears.
 
 ### Trapped chests
 
@@ -416,15 +457,14 @@ clue rolled at the cap keeps the clue, and the key waits for the next success.
 
 ## Not modelled
 
-- **Villagers after The Feud:** the quest retains its own tutorial lure and knockout; generic post-quest villagers are not implemented.
-- **The Ardougne diary:** no diary system exists yet. Its effects would be +10% success (medium: in Ardougne; hard: everywhere), the gloves of silence becoming ineffective, and coin pouch limits of 56, 84 and 140.
-- **Location- or quest-only loot:** the Pirate's medallion fragment (The Onyx Crest only), the Pirate's very rare medium clue (no rate given), and the H.A.M. robe table during Death to the Dorgeshuun.
+- **The Ardougne diary and the gloves of silence:** their bonuses add up here. On live they don't: once the diary's bonus applies (medium: in Ardougne) the gloves do nothing and don't wear ([Wiki](https://oldschool.runescape.wiki/w/Gloves_of_silence)). The diary's +10% success and pouch limits are in `server/plugins/items/diaryrewards/Pickpocketing.DiaryRewards.js`.
+- **Location- or quest-only loot:** the Pirate's very rare medium clue (no rate given), and the H.A.M. robe table during Death to the Dorgeshuun.
 - **The in-game loot tracker beyond the baker's stall:** the Ardougne silk, fur, spice, gem and silver stalls aren't tracked: no capture since the tracker was added shows whether they are.
 
 ## Cache NPCs with a Pickpocket option that this doesn't cover
 
 - **Quest plugins:** Twig and Berry (Troll Stronghold), Curator Haig Halen (The Golem), Dr Fenkenstrain (Creature of Fenkenstrain) and Sandy (The Hand in the Sand) handle their own.
-- **Villagers:** generic post-quest pickpocketing is not implemented; The Feud owns its tutorial interaction.
+- **Villagers:** The Feud owns them, during the quest and after it (`plugins/quests/thefeud/Villagers.TheFeud.js`; [Wiki](https://oldschool.runescape.wiki/w/Villager)): after it a pocket works only on a villager knocked out with a blackjack, 8 XP for the knock-out, 5 coins and no XP for the pocket, and Rocky at a base of 257,211. Tested in `server/tests/the-feud-villagers.test.cjs`.
 - **Others:** Head Guard, Priest, Zealot, Adala, Constantinius, Cozyac, Istoria, Patzi, Pavo, Xocotla and Emissary Ascended.
 
 ## Unverified details

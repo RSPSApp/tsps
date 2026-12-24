@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: the sickest mourner upstairs in the Mourner Headquarters (9230, content 9008) asks for a doctor and attacks on each answer, and with the key wants to be left alone; he said the street mourners' \"Stand back citizen, do not approach me.\" at every stage, because the dialogue index has no entry for him. Source: the Wiki transcript; no public recording talks to him. Verified by server/tests/biohazard-headquarters.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js"
+  ]
+}

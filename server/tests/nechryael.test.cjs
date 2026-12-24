@@ -82,7 +82,8 @@ const summonRolls = (t) => t.mock.method(Math, "random", () => 0);
 
 test("nechryael and greater nechryael get the summoning combat method", () => {
   const { NECHRYAEL, NECHRYAEL_2, GREATER_NECHRYAEL, GREATER_NECHRYAEL_2 } = core.NpcIdentifiers;
-  assert.deepEqual(providers.map((entry) => entry.ids), [[NECHRYAEL, NECHRYAEL_2, GREATER_NECHRYAEL, GREATER_NECHRYAEL_2]]);
+  // The nechryarch's and its spawns' follow (superior-slayer-monsters.test.cjs).
+  assert.deepEqual(providers[0].ids, [NECHRYAEL, NECHRYAEL_2, GREATER_NECHRYAEL, GREATER_NECHRYAEL_2]);
   assert.deepEqual([NECHRYAEL, NECHRYAEL_2, GREATER_NECHRYAEL, GREATER_NECHRYAEL_2], [8, 11, 7278, 11240]);
 });
 

@@ -207,6 +207,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Helper-facing dialogue knowledge, persisted with the other quest bits.
   const BIT_KNOWS_WHITEFISH = 1 << 14;
   const BIT_MACHINE_EXPLAINED = 1 << 15;
+  // Zanik is out of the cell and High Priest Bighead has not been asked about her yet.
+  const BIT_ASK_ABOUT_ZANIK = 1 << 16;
 
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
@@ -1256,11 +1258,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         }
         return "the-temple-of-tribes-talking-to-high-priest-bighead-again";
       }
-      if (stage === STAGE_FREED) {
-        setStage(player, STAGE_BIGHEAD);
+      if (stage === STAGE_BIGHEAD) {
+        if (!hasBit(player, BIT_ASK_ABOUT_ZANIK)) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
+        clearBit(player, BIT_ASK_ABOUT_ZANIK);
         return "the-temple-of-tribes-talking-to-high-priest-bighead";
       }
-      if (stage === STAGE_BIGHEAD) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
       if (stage === STAGE_TEST) {
         setStage(player, STAGE_CRYPT_KNOWN);
         return "the-temple-of-tribes-talking-to-high-priest-bighead-after-answering-questions";
@@ -1287,6 +1289,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return stage === STAGE_REFUSED || stage === STAGE_MAGE
         ? { page: PAGE, variant: "imposter-among-goblins-talking-to-the-makeover-mage" }
         : null;
+    }
+    // The keys send the player to her: her dyes, and the white one there is no such thing as.
+    if (AGGIE_NPC_IDS.has(npcId)) {
+      return questActive(player) && stage >= STAGE_KEYS ? { page: PAGE, variant: "keys-to-the-crypt-talking-to-aggie" } : null;
     }
     const priestTribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (priestTribe !== undefined) {
@@ -1682,7 +1688,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (ZANIK_ESCAPES_ACTION_IDS.has(stepId)) {
       event.handled = true;
       setBit(player, BIT_ZANIK_FREED);
-      setStage(player, STAGE_FREED);
+      zanikGone(player);
       return;
     }
     if (stepId === BIGHEAD_TEST_DONE_ACTION_ID) {
@@ -2694,8 +2700,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.setAttribute(MIGRATION_ATTRIBUTE, MIGRATION_VERSION);
   }
 
+  // 28 from the tick she vanishes, before the priest is spoken to (rsprox 1694 ticks 1059 and 1074).
+  function zanikGone(player) {
+    setBit(player, BIT_ASK_ABOUT_ZANIK);
+    setStage(player, STAGE_BIGHEAD);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
+    // Saves from when she left the stage at 26 until the priest was asked.
+    if (quest.getStage(player) === STAGE_FREED) zanikGone(player);
     refreshQuestList(player);
     if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_STARTED) {
       player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, hasBit(player, BIT_GOBLIN_FORM) ? 1 : 0);

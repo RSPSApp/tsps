@@ -1286,8 +1286,9 @@ function createPestControl(api) {
     event.handled = true;
   });
 
+  // A relic may have called off the death that left the mark, so a preview goes by the match alone.
   api.onShouldDropItemsOnDeath((event) => {
-    if (event.player.getAttribute?.("pest-control:match") instanceof PestControlMatch || dyingInMatch.has(event.player)) {
+    if (event.player.getAttribute?.("pest-control:match") instanceof PestControlMatch || !event.preview && dyingInMatch.has(event.player)) {
       event.shouldDrop = false;
     }
   });

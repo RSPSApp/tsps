@@ -362,6 +362,15 @@ function roomNpcThrall(event) {
   if (room.immune(event.target, hit)) event.cancelled = true;
 }
 
+/**
+ * "gameframe:ready": a raider back from a logout pressed Play on the welcome screen, which sends the game window again,
+ * without the points overlay (SideChannels puts the party tab back). Before Play they may be in the raid already.
+ */
+function showPointsAfterPlay({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
@@ -389,6 +398,7 @@ module.exports = function registerCoxRaid(api) {
   api.onItemDropPolicy(tidyUntilStarted);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);
+  api.onCustomEvent("gameframe:ready", showPointsAfterPlay);
   api.onNpcDeath(roomNpcDied);
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);

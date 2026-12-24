@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: The door of Waterfall Quest's raised room fades the screen, swings, and leaves the player by the lower door at 2566,9901, as in public rsprox.com recording 7540d139 (rev 243). It moved the player at once, to 2566,9900. Both ways the player steps through and the screen clears a tick after the move (also e5579b81, rev 241). Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

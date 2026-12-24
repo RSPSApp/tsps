@@ -15,6 +15,8 @@ const queue = [];
 let api = null;
 let core = null;
 let startTask = null;
+/** The countdown has run out: the game starts on this tick, once those who log out on it are gone. */
+let due = false;
 let levelPromptHandler = null;
 
 function setLevelPromptHandler(handler) {
@@ -46,35 +48,66 @@ function availableRoles() {
   return data.ROLES.filter((role) => canAdd(role));
 }
 
+/** On the surface around Commander Connad, and not in an instance. */
+function atLobby(player) {
+  const at = player.getLocation();
+  const { minX, maxX, minY, maxY, z } = data.LOBBY_BOUNDS;
+  return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY && at.getZ() === z
+    && !player.getPrivateArea?.();
+}
+
+/** Whether they are still on their way into a game: at the Outpost, and neither logging out nor held here without a connection. */
+function stays(player) {
+  return atLobby(player) && !player.isQueuedToLeave?.();
+}
+
+/** Still here to play: a teleport or a death that has begun ends elsewhere. */
+function canStart(player) {
+  return stays(player) && !player.isTeleportingReturn?.() && !player.isDyingReturn?.();
+}
+
 function removeFromQueue(player) {
   const index = queue.findIndex((entry) => entry.player === player);
   if (index === -1) return false;
   queue.splice(index, 1);
-  if (queue.length < data.TEAM_SIZE) cancelCountdown();
+  if (startTask) tellWaiting();
+  cancelCountdown();
   return true;
+}
+
+function tellWaiting() {
+  for (const entry of queue) entry.player.sendMessage("A player has left your team. The game waits for another.");
 }
 
 function cancelCountdown() {
   if (startTask?.isRunning?.()) startTask.stop();
   core?.TaskManager?.cancelTasks?.(START_TASK_KEY);
   startTask = null;
+  due = false;
 }
 
 function startCountdown() {
   if (startTask || queue.length < data.TEAM_SIZE) return;
-  if (Match.activeMatches.size > 0) return;
   if (!data.ROLES.every((role) => roleCount(role) > 0)) return;
-  startTask = new core.CountdownTask(START_TASK_KEY, Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6), launch);
+  startTask = new core.CountdownTask(START_TASK_KEY, Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6), () => { due = true; });
   core.TaskManager.submit(startTask);
   for (const entry of queue) {
     entry.player.sendMessage(`Your team is ready. The game starts in ${data.START_COUNTDOWN_SECONDS} seconds.`);
   }
 }
 
+/** Each member's own turn, after the tick's logouts: who has left the Outpost leaves the team, and a due game starts. */
+function turn({ player }) {
+  if (!inQueue(player)) return;
+  if (!stays(player)) leave(player);
+  else if (due) launch();
+}
+
 function launch() {
-  startTask = null;
-  if (Match.activeMatches.size > 0) return;
-  for (const { player } of [...queue]) if (Entering.refused(player)) leave(player);
+  cancelCountdown();
+  const gone = queue.map((entry) => entry.player).filter((player) => !canStart(player) || Entering.refused(player));
+  for (const player of gone) leave(player);
+  if (gone.length > 0) tellWaiting();
   if (queue.length < data.TEAM_SIZE || !data.ROLES.every((role) => roleCount(role) > 0)) return;
   const team = queue.splice(0, data.TEAM_SIZE).map((entry) => [entry.player, entry.role]);
   try {
@@ -92,12 +125,12 @@ function join(player, role) {
     player.sendMessage("You are already in a game of Barbarian Assault.");
     return false;
   }
-  if (Match.activeMatches.size > 0) {
-    player.sendMessage("The Barbarian Assault arena is busy. Wait for the current game to finish.");
-    return false;
-  }
   if (inQueue(player)) {
     player.sendMessage("You are already on a team.");
+    return false;
+  }
+  if (!atLobby(player)) {
+    player.sendMessage("You need to be at the Barbarian Outpost to join a team.");
     return false;
   }
   if (!data.ROLE_LABEL[role]) return false;
@@ -198,6 +231,7 @@ function announceToGrouping() {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  pluginApi.onPlayerProcess?.(turn);
   pluginApi.onServerStartup?.(announceToGrouping);
   pluginApi.onPlayerLogout?.(logout);
   pluginApi.onPlayerDisconnect?.(logout);

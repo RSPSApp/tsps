@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: Chancy's 10 coins for a vial he sold land at the player's feet when they do not fit in the backpack, as the Wiki's transcript says, where he used to keep them until there was room. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js",
+    "server/tests/biohazard-items.test.cjs",
+    "server/tests/qh728-q007.test.cjs",
+    "docs/quests/biohazard/README.md"
+  ]
+}

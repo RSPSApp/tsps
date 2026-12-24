@@ -1645,7 +1645,7 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldDropItemsOnDeath(player: any, killer: any): boolean | null {
+  public static emitShouldDropItemsOnDeath(player: any, killer: any, preview = false): boolean | null {
     if (PluginManager.shouldDropItemsOnDeathHooks.length === 0) {
       return null;
     }
@@ -1653,6 +1653,7 @@ export class PluginManager {
       player,
       killer,
       shouldDrop: null,
+      preview,
     };
     for (const hook of PluginManager.shouldDropItemsOnDeathHooks) {
       PluginManager.executeHook(
@@ -2853,6 +2854,7 @@ export class PluginManager {
       SecondsTimer: require(`${model}/SecondsTimer`).SecondsTimer,
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
+      NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,
@@ -5212,11 +5214,26 @@ export class PluginManager {
     return PluginManager.combatDamageProvider;
   }
 
-  public static applyBonusProviders(player: any, bonuses: number[]): void {
+  /** Whether a hit on `target` counts other bonuses than the player's worn totals (`differsAgainst`). */
+  public static bonusesDifferAgainst(player: any, target: any): boolean {
+    return PluginManager.bonusProviders.some((entry) => {
+      try {
+        return entry.provider.differsAgainst?.(player, target) === true;
+      } catch (err) {
+        console.error(
+          `[plugins] bonus provider failed (${entry.pluginName})`,
+          err
+        );
+        return false;
+      }
+    });
+  }
+
+  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null): void {
     if (!player || !Array.isArray(bonuses)) {
       return;
     }
-    const event: PluginBonusEvent = { player, bonuses };
+    const event: PluginBonusEvent = { player, bonuses, target };
     for (const entry of PluginManager.bonusProviders) {
       try {
         entry.provider.apply(event);

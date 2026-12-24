@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-24, branch fix/swamp-cave-stepping-stone: the Lumbridge Swamp Caves stepping stones play a fall as recorded (slip, splash, swim to the far bank, no damage, candle out) and pay a crossing's XP with the second leap (rsprox.com 38b2f7d2 tick 4088, 3501e226 tick 2547, 162a4e1e tick 19319). The west stone (5948) mirrors the recorded one. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Misthalin.Agility.js",
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/plugins/items/LightSources.plugin.js",
+    "server/tests/agility.test.cjs"
+  ]
+}

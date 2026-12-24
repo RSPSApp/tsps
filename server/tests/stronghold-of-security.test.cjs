@@ -127,7 +127,7 @@ const openDoor = (player, object) => {
   return Doors.open({ player, object, definition: { getName: () => CacheDefinitions.getObject(object.getId()).name } });
 };
 
-test("the data: every object and boot item as the cache names it, 33 questions with responses", () => {
+test("the data: every object and boot item as the cache names it, 35 questions with responses", () => {
   const name = (id) => CacheDefinitions.getObject(id).name;
   assert.equal(name(Data.DATA.entrance.object), "Entrance");
   for (const floor of Data.DATA.floors) {
@@ -137,7 +137,7 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     for (const id of floor.ropeUp ?? []) assert.ok(["Spikey chain", "Rope", "Goo covered vine"].includes(name(id)));
   }
   assert.deepEqual(Data.DATA.boots.map((boot) => CacheDefinitions.getItem(boot.item).name), Data.DATA.boots.map((boot) => boot.name));
-  assert.equal(Data.DATA.questions.length, 33);
+  assert.equal(Data.DATA.questions.length, 35);
   for (const question of Data.DATA.questions) {
     assert.ok(question.options.length >= 2, question.question);
     for (const option of question.options) assert.ok(option.text && option.response, question.question);
@@ -192,7 +192,7 @@ test("as captured: leaving the gap asks; any answer gives its response and opens
   prompts.length = 0;
   openDoor(player, door(2039, 5244));
   assert.match(player.log[0], /^say Rickety Door\|To pass you must answer me this: /);
-  player.next();
+  while (!prompts.length) player.next();
   const { pairs } = prompts.at(-1);
   const wrong = pairs.findIndex((entry, index) => index % 2 === 0 && !/^Correct/.test(Data.DATA.questions.find((q) => q.options.some((o) => o.text === entry))?.options.find((o) => o.text === entry)?.response ?? ""));
   pairs[(wrong >= 0 ? wrong : 0) + 1]();

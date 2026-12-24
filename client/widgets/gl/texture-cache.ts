@@ -10,6 +10,7 @@ import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { requestServerSprite } from "../../custom/sprites/ServerSprites";
 import { getCustomModIconCanvas } from "../../common/gamemode/GamemodeContentStore";
+import { clanMotifRevision } from "../../common/social/ClanMotif";
 
 type Texture = { tex: WebGLTexture; w: number; h: number };
 
@@ -471,7 +472,7 @@ export class TextureCache {
         height: number = 32,
     ) {
         // key matches UserComparator7.getItemSprite var6 packing.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}:${clanMotifRevision()}`;
         if (contentKey !== this.itemContentKey) {
             for (const key of this.itemIconKeys) this.glr.deleteTexture(key);
             this.itemIconKeys.clear();

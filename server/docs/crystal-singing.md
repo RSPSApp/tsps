@@ -1,6 +1,8 @@
 # Crystal singing (Prifddinas singing bowl)
 
-Code: `plugins/items/CrystalSinging.plugin.js`. Test: `tests/crystal-singing.test.cjs`.
+Code: `plugins/items/CrystalSinging.plugin.js`, with `crystalsinging/Weapons.CrystalSinging.js` (corrupting and reverting) and
+`crystalsinging/Singers.CrystalSinging.js` (Conwenna and Reese). Tests: `tests/crystal-singing.test.cjs`,
+`tests/crystal-singing-weapons.test.cjs`.
 Crystal armour is sung here too (its charges: `docs/crystal-armour.md`); the celestial signet keeps `CelestialRing.ShootingStars.js`.
 
 ## Flow (rsprox captures)
@@ -39,6 +41,45 @@ Crystal armour is sung here too (its charges: `docs/crystal-armour.md`); the cel
 The armour, weapon and tool recipes also need Song of the Elves (Wiki). A seed or the crystal key used on the bowl
 opens the menu of what it goes into.
 
+## Corrupting and reverting a weapon
+
+- **Corrupting** a Blade of Saeldor or Bow of Faerdhinen (rsprox.net 1159, revision 237, 21 April 2026, a Leagues VI world, ticks
+  105-198, the only recording on either site; the Wiki gives the same prices for the main game) is in the same menu, after
+  everything else: "Blade of Saeldor (c)", "Bow of Faerdhinen (c)". Choosing one shows a box with the weapon, its
+  corrupted form and the price: "Corrupting your charged Bow of Faerdhinen will cost 1,900 Crystal Shards, any crystal shards currently
+  stored in your bow have been used to reduce the cost." Then "Corrupt your charged Bow of Faerdhinen?" (Yes. / No.). On Yes the
+  weapon changes in its slot, the shards go and sound 8 plays. Five ticks later: "With the help of the crystal bowl, you sing a dark
+  song which corrupts the crystals."
+- **The price** (Wiki, and its calculator): 1,000 shards for the blade and 2,000 for the bow, less 10 and 20 for each percent of
+  progress and one for each 100 charges it holds. A new one, with 10,000 charges, costs 900 and 1,900, as recorded.
+- **Reverting** an inactive blade or bow gives its enhanced crystal weapon seed back for 250 shards. It asks nothing (Wiki: Enhanced
+  crystal weapon seed).
+- Both need 82 Smithing and Crafting, boosts included, and Song of the Elves, and give no experience (Wiki).
+- With several, the first one the shards are enough for is taken, or the one used on the bowl.
+- A preset copy is not listed.
+
+## Conwenna and Reese
+
+They stand by Prifddinas' two bowls and sing the same menu for half the base shards more, without the levels (Wiki: Crystal singing;
+150 for an enhanced weapon seed, 375 for a revert). Corrupting costs 500 more for the blade and 1,000 more for the bow. The talk is
+Transcript:Conwenna's, down to "Conwenna sings a beautiful song, transforming the crystals and creating a crystal helm." and "Thank
+you!". rsprox.net 1104 (revision 237, 16 April 2026, a Leagues VI world, ticks 17627-17647) is that talk and an eternal teleport crystal
+sung for 150 shards: she has no animation or sound, and the box comes on the tick the crystal does. Her line about the bowl puts Sing
+on both of them, before the player picks an option (varbit 9295, `prif_learnt_crystal_singing`); so does asking either to sing (Wiki,
+Conwenna). Being sung to gives no experience (1104), and counts for a league's crystal tasks: the eternal teleport crystal's (1104) and
+the armour's (Wiki, Raging Echoes League/Tasks).
+
+## Ours
+
+1. An inactive weapon's price box and question leave out "charged".
+2. Reverting has the bowl's ordinary song message.
+3. A singer calls the body and legs as the Wiki's helm ("A crystal body.", "... creating a crystal body.") and everything else "a crystal
+   item", as the recorded eternal teleport crystal.
+4. A singer corrupts without a line from the player, and her box says "Conwenna sings a dark song which corrupts the crystals."
+5. If the materials or a boost went before the answer, the menu's line about them comes instead of the song.
+6. With several weapons, the first one the shards are enough for is taken, or the one used on the bowl. A preset's copy of one is not listed.
+7. Uncharge's two warnings, and that a charged weapon keeps its progress. The warnings are written on the pattern of the revenant weapons' recorded one (rsprox.net 4096).
+
 ## Recipes book
 
 Loc 37344 "Crystal Singing Recipes" (Read) opens interface 181 `prif_recipes`. The cache builds the whole list
@@ -46,10 +87,8 @@ itself in its onLoad script (cs2 2924: names, material text, item icons), so the
 
 ## Not covered (unverified or not built)
 
-- Corrupting the Blade of Saeldor and Bow of Faerdhinen (capture 1159 shows "you sing a dark song which corrupts the
-  crystals" and a 1,900-shard price for a charged bow, 2,000 less its stored shards; the recipe book lists 1,000
-  for both while the weapon pages say 1,000 and 2,000).
-- Reverting an inactive blade or bow to an enhanced crystal weapon seed (250 shards, 82; the Wiki gives no XP).
-- Conwenna and Reese singing for players under the levels, the Tree Gnome Village and Brimstail's cave bowls
-  (capture 310 shows only their no-materials statement), and what a player short of Song of the Elves sees.
+- The recipe book lists 1,000 shards for corrupting either weapon; the weapon pages say 1,000 and 2,000, and the recording agrees with them.
+- Conwenna and Reese don't sing the celestial signet yet (150 shards, `CelestialRing.ShootingStars.js`).
+- The Tree Gnome Village and Brimstail's cave bowls (capture 310 shows only their no-materials statement), and what a player
+  short of Song of the Elves sees.
 - Using an item on the bowl is modelled as Sing-crystal filtered to that item; no capture uses an item on the bowl.

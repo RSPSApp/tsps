@@ -14,15 +14,19 @@
  *
  * The Smiths' uniform (Wiki): each piece is a 20% chance (the full set 100%) that an item takes
  * 4 ticks instead of 5.
+ *
+ * Sailing.Smithing's products (chainshot, large keel parts, dragon nails...) go through the same loop from a menu of
+ * their own. The dragon forge "can only be used to smith dragon equipment" (Wiki, Anvil), so it takes no bars.
  */
 const Core = require("./Core.Smithing");
 const Data = require("./Data.Smithing");
 const Sessions = require("./Sessions.Smithing");
 const Godswords = require("./Godswords.Smithing");
 const DragonShields = require("./DragonShields.Smithing");
+const Sailing = require("./Sailing.Smithing");
 const Common = require("./Common.Smithing");
 const { actionExperience } = require("../SkillActions");
-const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance } = Common;
+const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance, takePlain } = Common;
 
 const MAIN_MODAL = "toplevel_osrs_stretch:mainmodal";
 /**
@@ -91,11 +95,14 @@ function remainsAtStation(player, context) {
     && location.z === context.startLocation.z;
 }
 
+/** What one `product` takes, as [itemId, amount] pairs: its own materials, or its bars. */
+const inputsOf = (product) => product.inputs ?? [[product.barId, product.bars]];
+
 function canGrantAfterConsumption(player, product) {
   const inventory = player.getInventory();
   if (typeof inventory.getCopiedItems !== "function" || typeof Core.Inventory !== "function") return true;
   const preview = new Core.Inventory(player).setItems(inventory.getCopiedItems());
-  preview.deleted(product.barId, product.bars, false);
+  for (const [id, amount] of inputsOf(product)) takePlain(preview, id, amount, false);
   const output = new Core.Item(product.itemId, product.amount);
   return preview.getAddableAmount(output) >= product.amount;
 }
@@ -107,25 +114,30 @@ function unlocked(player, product) {
     return false;
   }
   if (product.quest && !Core.questComplete(player, product.quest)) {
-    player.sendMessage(`You need to complete ${Data.questName(product.quest)} to make that.`);
+    player.sendMessage(product.questMessage ?? `You need to complete ${Data.questName(product.quest)} to make that.`);
     return false;
   }
   return true;
 }
 
 function canSmith(player, product) {
-  const inventory = player.getInventory();
+  const fromBars = !product.inputs;
   if (!hasHammer(player)) {
-    player.sendMessage("You need a hammer to work metal bars.");
+    player.sendMessage(fromBars ? "You need a hammer to work metal bars." : "You need a hammer to make that.");
     return false;
   }
   if (smithingLevel(player) < product.level) {
     closeInterface(player);
-    messageBox(player, `You need a Smithing level of ${product.level} to make a ${titleCase(Core.ItemDefinition.forId(product.itemId).getName())}.`);
+    const made = fromBars ? `a ${titleCase(Core.ItemDefinition.forId(product.itemId).getName())}` : "that";
+    messageBox(player, `You need a Smithing level of ${product.level} to make ${made}.`);
     return false;
   }
-  if (inventory.getAmount(product.barId) < product.bars) {
-    player.sendMessage("You don't have enough bars to smith that item.");
+  if (Sailing.setsCarried(player, inputsOf(product)) < 1) {
+    player.sendMessage(fromBars ? "You don't have enough bars to smith that item." : "You don't have the materials to make that.");
+    return false;
+  }
+  if (!canGrantAfterConsumption(player, product)) {
+    player.sendMessage("You don't have enough inventory space.");
     return false;
   }
   return true;
@@ -137,18 +149,19 @@ function titleCase(name) {
 }
 
 function smithOnce(player, product, provenance, more) {
-  if (!remainsAtStation(player, provenance) || !canSmith(player, product) || !canGrantAfterConsumption(player, product)) return false;
+  if (!remainsAtStation(player, provenance) || !canSmith(player, product)) return false;
   const inventory = player.getInventory();
-  inventory.deleteNumber(product.barId, product.bars);
+  const inputs = inputsOf(product);
+  for (const [id, amount] of inputs) takePlain(inventory, id, amount, false);
   inventory.addItem(new Core.Item(product.itemId, product.amount));
   // The replay is the next item's hammering: none after the last (recs 1098, 1102, 3461).
   if (more) player.performAnimation(hammering(ITEM_ANIMATION_DELAY));
   const xp = actionExperience(Core.api, player, "SMITHING", product.itemId, product.xp);
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, xp);
-  spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
+  if (product.phrase) spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
   const action = {
-    inputItemIds: [product.barId],
-    inputs: [{ itemId: product.barId, amount: product.bars }],
+    inputItemIds: inputs.map(([id]) => id),
+    inputs: inputs.map(([itemId, amount]) => ({ itemId, amount })),
     outputItemId: product.itemId,
     ...(provenance ? { stationObjectId: provenance.stationObjectId, location: provenance.location } : {}),
   };
@@ -169,12 +182,11 @@ function smithingInterval(player) {
 function startSmithing(player, product, amount, provenance = stationSnapshot(player, null)) {
   if (!product || !Number.isInteger(amount) || amount <= 0 || !remainsAtStation(player, provenance) || !unlocked(player, product) || !canSmith(player, product)) return false;
   // All and X stop at what the bars cover, without an out-of-bars message.
-  const most = Math.floor(player.getInventory().getAmount(product.barId) / product.bars);
-  let left = Math.min(amount, most);
+  let left = Math.min(amount, Sailing.setsCarried(player, inputsOf(product)));
   Sessions.start(player, {
     type: "smith",
     remaining: left,
-    interval: smithingInterval,
+    interval: product.ticks ?? smithingInterval,
     firstDelay: FIRST_DELAY_TICKS,
     begin: (smith) => remainsAtStation(smith, provenance),
     step: (smith) => smithOnce(smith, product, provenance, --left > 0),
@@ -333,7 +345,20 @@ function smith(event) {
 
 function smithNormally(player, object, options) {
   if (Godswords.smithAtAnvil(player) || DragonShields.smithAtAnvil(player)) return;
+  const objectId = object?.getId?.();
+  const bars = chooseBar(player, null) != null || player.getInventory().contains(Core.ItemIdentifiers.BLURITE_BAR);
+  if (Sailing.smithAtAnvil(player, objectId, bars, starter(player, object))) return;
+  if (DragonShields.isForge(objectId)) {
+    if (!options?.quiet) messageBox(player, NO_BAR_MESSAGE);
+    return;
+  }
   openInterface(player, null, object, options);
+}
+
+/** Smiths at the anvil clicked, for a menu that answers later. */
+function starter(player, object) {
+  const provenance = stationSnapshot(player, object);
+  return (product, amount) => startSmithing(player, product, amount, provenance);
 }
 
 function smithRustedAnvil(event) {
@@ -345,13 +370,24 @@ function smithRustedAnvil(event) {
   openInterface(event.player, Core.ItemIdentifiers.BRONZE_BAR, event.object);
 }
 
-/** A bar used on an anvil opens the interface on that bar. */
+/** A bar used on an anvil opens the interface on that bar; keel parts and dragon metal sheets open a menu of theirs. */
 function useOnAnvil(event) {
-  const { player, object, itemId } = event;
-  if (!Data.BAR_TYPE_BY_BAR.has(itemId) && itemId !== Core.ItemIdentifiers.BLURITE_BAR) return;
+  const { player, object, itemId, objectId } = event;
+  const rusted = object?.getDefinition?.().getName() === "Rusted anvil";
+  if (!rusted && Sailing.madeFrom(itemId, objectId).length) {
+    event.handled = true;
+    if (anvilAccess(event)) Sailing.useOnAnvil(event, starter(player, object));
+    return;
+  }
+  if (itemId === Core.ItemIdentifiers.RUBIUM_SPLINTERS) {
+    event.handled = true;
+    player.sendMessage(Sailing.SPLINTERS_ON_ANVIL);
+    return;
+  }
+  if (!Data.BAR_TYPE_BY_BAR.has(itemId) && itemId !== Core.ItemIdentifiers.BLURITE_BAR || DragonShields.isForge(objectId)) return;
   event.handled = true;
   if (!anvilAccess(event)) return;
-  if (object.getDefinition().getName() === "Rusted anvil" && itemId !== Core.ItemIdentifiers.BRONZE_BAR) {
+  if (rusted && itemId !== Core.ItemIdentifiers.BRONZE_BAR) {
     player.sendMessage(RUSTED_ANVIL_BRONZE_ONLY_MESSAGE);
     return;
   }

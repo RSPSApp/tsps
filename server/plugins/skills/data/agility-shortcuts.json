@@ -158,50 +158,25 @@
       "object": 5949,
       "level": 1,
       "xp": 3,
-      "fail": {
-        "low": 51,
-        "high": 252,
-        "xp": 1,
-        "steps": [
-          {"anim":"BALANCE_FALL"},
-          {"wait":1},
-          {"hit":[1,3]},
-          {"msg":"You slip and fall."},
-          {"use":"extinguishLights"}
-        ]
-      },
-      "unverified": "the failure's steps (no capture); the light going out is the Wiki's",
-      "between": {"ends":[[3221,9556,0],[3221,9552,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "busy": true,
+      "keepAnimation": true,
+      "fail": {"low":51,"high":252,"xp":1,"end":{"spam":"You scramble out of the muddy water."}},
+      "script": "swampCaveStone",
+      "params": {"ends":[[3221,9556,0],[3221,9552,0]]},
+      "note": "rsprox.com recordings, rev 242-243: nine crossings and six falls (docs/agility-shortcuts.md)"
     },
     {
       "name": "Stepping stone (Lumbridge Swamp Caves)",
       "object": 5948,
       "level": 1,
       "xp": 3,
-      "fail": {
-        "low": 51,
-        "high": 252,
-        "xp": 1,
-        "steps": [
-          {"anim":"BALANCE_FALL"},
-          {"wait":1},
-          {"hit":[1,3]},
-          {"msg":"You slip and fall."},
-          {"use":"extinguishLights"}
-        ]
-      },
-      "unverified": "the failure's steps (no capture); the light going out is the Wiki's",
-      "between": {
-        "ends": [[3208,9572,0],[3204,9572,0]],
-        "cross": [
-          {"msg":"You leap across with a mighty leap!"},
-          {"sound":2461,"delay":35},
-          {"move":"object","anim":"STEPPING_STONE_JUMP","delay":30,"speed":[58,70],"ticks":4},
-          {"sound":2461,"delay":35},
-          {"move":"to","anim":"STEPPING_STONE_JUMP","delay":30,"speed":[58,70],"ticks":3}
-        ]
-      },
-      "note": "rsprox captures 3187"
+      "busy": true,
+      "keepAnimation": true,
+      "fail": {"low":51,"high":252,"xp":1,"end":{"spam":"You scramble out of the muddy water."}},
+      "unverified": "a fall here has no recording, and rev 242-243 recordings are all of the other stone (5949): this one plays its steps, turned west and east",
+      "script": "swampCaveStone",
+      "params": {"ends":[[3208,9572,0],[3204,9572,0]]},
+      "note": "rsprox captures 3187 crossed this stone with other timing (cycles 58-70, delay 30, four ticks between leaps); replaced by 5949's newer recordings"
     },
     {
       "name": "Stile (Falador road)",
@@ -4891,6 +4866,28 @@
       ],
       "unverified": "the barehanded crossing's animation and timing (no capture; the other barehanded river crossings' climb)",
       "note": "OSRS Wiki: Strong Tree (Karamja) grapple, 53 Agility/21 Strength/42 Ranged, or barehanded at 78 Agility. Object 17074 at 2873,3134 (yarn dump:loc); the two channels' ends are the cache map's walkable shore/island tiles."
+    },
+    {
+      "name": "Grapple tree (Poison Waste)",
+      "object": 49908,
+      "option": "Grapple",
+      "at": [2333,3077,0],
+      "level": 45,
+      "xp": 0,
+      "busy": true,
+      "script": "poisonWasteTree",
+      "requires": [
+        {
+          "method": "grapple",
+          "skills": {"agility": 45, "strength": 43, "ranged": 47},
+          "equipped": [
+            {"slot": "weapon", "name": "crossbow", "message": "You need a crossbow equipped to do that."},
+            {"slot": "ammunition", "ids": [9419], "message": "You need a mithril grapple-tipped bolt with a rope to do that."}
+          ]
+        }
+      ],
+      "unverified": "the way back south (the recorded swing, mirrored as on the Dorgesh-Kaan pylons), the crossbow's message (the Karamja tree's) and the 43 Strength (the RuneScape 3 wiki's; the quest itself asks for more)",
+      "note": "rsprox captures 243/970523 and 226/01694 for the crossing north and the grapple's message; 45 Agility and 47 Ranged are also the quest's own requirements. No XP in either capture."
     },
     {
       "name": "Bridge (Nature Grotto)",

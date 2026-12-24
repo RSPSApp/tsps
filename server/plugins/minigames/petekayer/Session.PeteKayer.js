@@ -282,6 +282,11 @@ function neverDie(event) {
   session.fallen = true;
 }
 
+/** The Items Kept on Death screen: a safe area. */
+function deathNotice(notice) {
+  if (sessionOf(notice.player)) notice.safe = true;
+}
+
 /**
  * Where nobody strikes the player there is nothing to start over for. But they aren't to be stuck at 0 hitpoints
  * either, where the server takes no clicks.
@@ -427,6 +432,7 @@ function attachSession(api) {
   api.onPlayerBeforeDeath(neverDie);
   api.onPlayerDealtDamage(asBetweenPlayers);
   api.onNpcBeforeDeath(noMonstersDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCanShop(noShops);
   api.onCanBank(noBanking);
   api.onCanBankItem(noBanking);

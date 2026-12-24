@@ -221,6 +221,10 @@ belong in osrsreboxed-db's dialogue corrections.
   no public recording)
   comes only to a player who is alive and within two tiles of where they clicked: otherwise nothing is given, spent or moved
   on. A puzzle solved that way works at the next Fix.
+- With no room: "You don't have enough inventory space."; a crate finds nothing (a full pack that holds rivets takes more, as
+  they stack in the cache), 'Black-eye' ends the talk there, and 'The
+  Guns' takes the beer first, so a pack full with it has room for the shirt. With the beer gone by then, no shirt. A noted beer (1918) is no beer to him: talking to him with
+  one plays his talk without a beer.
 - A talk ends for a player who has died, teleported or been moved from where it is had (no public recording): the next
   continue or menu answer closes it, and moves no stage, hands out nothing, opens no puzzle and completes nothing. It plays
   again from its start.

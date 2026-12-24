@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: with a full pack a crate finds nothing, also when the pack holds the same item, except rivets, which stack; 'The Guns' swaps the beer for the shirt, and 'Black-eye' ends the talk. 'The Guns' gives no shirt once the beer is gone, nor for a noted one. Ours: no public recording shows a full pack."
+}

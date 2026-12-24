@@ -35,7 +35,7 @@ const Talks = require("../toweroflife/Talks.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
-    Animation, Area, Bank, Boundary, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location,
+    Animation, Area, Bank, Boundary, DialogueChainBuilder, Equipment, Graphic, Item, ItemIdentifiers, Location,
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -109,7 +109,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const SHIRT_ITEM_ID = ItemIdentifiers.BUILDERS_SHIRT; // 10863
   const TROUSERS_ITEM_ID = ItemIdentifiers.BUILDERS_TROUSERS; // 10864
   const BOOTS_ITEM_ID = ItemIdentifiers.BUILDERS_BOOTS; // 10865
-  const BEER_ITEM_IDS = [ItemIdentifiers.BEER, ItemIdentifiers.BEER_2]; // 1917/1918
+  const BEER_ITEM_ID = ItemIdentifiers.BEER; // 1917
+  const NOTED_BEER_ITEM_ID = ItemIdentifiers.BEER_2; // 1918, a bank note: no beer to him
   const BEER_TANKARD_ITEM_IDS = new Set([
     ItemIdentifiers.BEER_TANKARD, ItemIdentifiers.BEER_TANKARD_2, ItemIdentifiers.KEG_OF_BEER,
     ItemIdentifiers.KEG_OF_BEER_2, ItemIdentifiers.KEG_OF_BEER_3,
@@ -394,8 +395,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
+  /** One of the quest's items; false, with its message, when there is no room for it. A full pack takes one more of a stack it holds (the rivets). */
   function giveItem(player, itemId) {
-    if (player.getInventory().getFreeSlots() < 1 && !held(player, itemId)) {
+    if (player.getInventory().getAddableAmount(new Item(itemId, 1)) < 1) {
       player.sendMessage("You don't have enough inventory space."); // Ours: no capture with a full pack
       return false;
     }
@@ -803,7 +805,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   // Conditions, choices and actions
   // ---------------------------------------------------------------------------
 
-  const hasRegularBeer = (player) => holdsAny(player, BEER_ITEM_IDS);
+  const hasRegularBeer = (player) => held(player, BEER_ITEM_ID);
 
   function makingHistoryComplete(player) {
     const request = { player, key: "making_history", complete: null };
@@ -901,20 +903,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stepId === RECEIVE_HARD_HAT_ACTION_ID) {
       event.handled = true;
       if (ownsPiece(player, HARD_HAT_ITEM_ID) || giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      else event.end = true; // Ours: the talk stops, as its next lines are about a hat now held
       return;
     }
     if (stepId === RECEIVE_HARD_HAT_AFTER_ACTION_ID) {
       event.handled = true;
-      if (!held(player, HARD_HAT_ITEM_ID)) giveItem(player, HARD_HAT_ITEM_ID);
+      if (!held(player, HARD_HAT_ITEM_ID) && !giveItem(player, HARD_HAT_ITEM_ID)) event.end = true;
       return;
     }
     if (stepId === RECEIVE_SHIRT_ACTION_ID) {
       event.handled = true;
-      if (!held(player, SHIRT_ITEM_ID) && giveItem(player, SHIRT_ITEM_ID)) {
-        const beer = BEER_ITEM_IDS.find((beerId) => held(player, beerId));
-        if (beer !== undefined) player.getInventory().deleteNumber(beer, 1);
-        setFlag(player, FLAG_SHIRT);
-      }
+      if (swapBeerForShirt(player)) setFlag(player, FLAG_SHIRT);
+      else event.end = true;
       return;
     }
     if (stepId === MIND_BAR_OPEN_ACTION_ID) {
@@ -943,6 +943,15 @@ module.exports = function registerTowerOfLifeQuest(api) {
       player.getPacketSender().sendInterfaceRemoval();
       Puzzles.openPuzzle(player, opened);
     }
+  }
+
+  /** The beer goes first, so a full pack has its slot for the shirt; with the beer gone since he asked, no shirt. */
+  function swapBeerForShirt(player) {
+    if (!hasRegularBeer(player)) return false;
+    player.getInventory().deleteNumber(BEER_ITEM_ID, 1);
+    if (giveItem(player, SHIRT_ITEM_ID)) return true;
+    player.getInventory().adds(BEER_ITEM_ID, 1);
+    return false;
   }
 
   /** The machine pages' messages are all message boxes in the capture (ticks 1568-1590, 1985-2003, 2207-2437). */
@@ -1056,19 +1065,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     if (npcId !== GUNS_NPC_ID) return;
     event.handled = true;
-    const noted = event.item?.getDefinition?.()?.isNoted?.() === true;
     const stage = stageOf(player);
     const shirtOwned = ownsPiece(player, SHIRT_ITEM_ID);
-    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && !shirtOwned) {
+    if (itemId === BEER_ITEM_ID && stage >= STAGE.OUTFIT && !shirtOwned) {
       clearFlag(player, FLAG_SHIRT);
       startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt");
       return;
     }
-    const context = noted && BEER_ITEM_IDS.includes(itemId)
+    const context = itemId === NOTED_BEER_ITEM_ID
       ? "noted"
       : BEER_TANKARD_ITEM_IDS.has(itemId)
         ? "tankard"
-        : shirtOwned && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
+        : shirtOwned && itemId === BEER_ITEM_ID ? "again" : "nonregular";
     gunsDrinkContext.set(player, context);
     startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages");
     gunsDrinkContext.delete(player);

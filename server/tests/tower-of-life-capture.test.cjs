@@ -178,6 +178,7 @@ function setup(options = {}) {
       return true;
     },
     getFreeSlots: () => (full ? 0 : 28),
+    getAddableAmount: () => (full ? 0 : 1),
     isFull: () => full,
     refreshItems() {},
   };

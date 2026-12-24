@@ -567,6 +567,9 @@ const TOOLS = Object.freeze({
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
+    // Wiki (Karambwan vessel): "players must first learn from Lubufu". The refusal is ours: neither the Wiki nor a
+    // recording has one. At his own spot he answers himself (Lubufu.TaiBwoWannaiTrio.js).
+    unlock: "karambwan_vessel", unlockMessage: "You need to learn from Lubufu how to fish for Karambwan first.",
     variants: [{ ids: [ItemIds.KARAMBWAN_VESSEL_3, ItemIds.KARAMBWAN_VESSEL], level: 1, bonus: 100 }],
     interval: KARAMBWAN_INTERVAL_TICKS, vessel: KarambwanVessel, stationary: true,
     startMessage: "You lower the Karambwan vessel.",

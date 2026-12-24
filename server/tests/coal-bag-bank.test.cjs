@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/coal-bag-bank.test.cjs
 //
-// The coal bag's op in the bank and the deposit box: Fill with coal in the inventory, Empty without, and the lines of
+// The coal bag's op in the bank (Fill with coal in the inventory, Empty without) and in the deposit box (always Empty), and the lines of
 // both (docs/storage-items.md). Real clicks on the two interfaces.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -21,16 +21,18 @@ const held = (it) => Storage.total(it, family());
 const banked = (it) => it.getBank(Bank.getTabForItem(it, COAL)).getAmount(COAL);
 
 const PLACES = {
-  bank: { open: (it) => it.getBank(0).open(), click: (it, slot, itemId) => World.click(it, Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD, slot, { op: 9, itemId }) },
+  bank: { fills: true, open: (it) => it.getBank(0).open(), click: (it, slot, itemId) => World.click(it, Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD, slot, { op: 9, itemId }) },
+  // "Coal bags can no longer be filled from the Bank Deposit Box interface." (Wiki, changes of 30 September 2020)
   "deposit box": {
+    fills: false,
     open: (it) => core.PluginManager.emitCustomEvent("bank:open-deposit-box", { player: it }),
     click: (it, slot, itemId) => World.click(it, Bank.DEPOSIT_BOX_INTERFACE_ID, 24, slot, { op: 9, itemId }),
   },
 };
 
-for (const [place, { open, click }] of Object.entries(PLACES)) {
+for (const [place, { fills, open, click }] of Object.entries(PLACES)) {
   for (const bag of ["BAG", "OPEN_BAG"]) {
-    test(`${place}, ${bag === "BAG" ? "closed" : "open"} bag: empties into the bank and says so; an empty one says it is empty; coal carried goes in`, async (t) => {
+    test(`${place}, ${bag === "BAG" ? "closed" : "open"} bag: empties into the bank and says so; an empty one says it is empty; coal carried ${fills ? "goes in" : "stays"}`, async (t) => {
       const id = bag === "BAG" ? BAG : OPEN_BAG;
       const it = World.player(t, [3222, 3218, 0]);
       const inventory = it.getInventory();
@@ -51,14 +53,15 @@ for (const [place, { open, click }] of Object.entries(PLACES)) {
         assert.deepEqual([held(it), banked(it) - before], [0, coal]);
         inventory.adds(COAL, coal);
         open(it);
-        assert.equal(labels(), 1 << 3);
-        assert.deepEqual(await use(), [`The coal bag contains ${line} of coal.`], "243/923607 t6412");
-        assert.deepEqual([held(it), inventory.getAmount(COAL)], [coal, 0]);
+        assert.equal(labels(), fills ? 1 << 3 : 0);
+        assert.deepEqual(await use(), [fills ? `The coal bag contains ${line} of coal.` : "The coal bag is empty."], "243/923607 t6412");
+        assert.deepEqual([held(it), inventory.getAmount(COAL)], fills ? [coal, 0] : [0, coal]);
         assert.equal(labels(), 0);
         await use();
+        inventory.delete(COAL, inventory.getAmount(COAL));
       }
       assert.deepEqual(await use(), ["The coal bag is empty."]);
-      assert.equal(banked(it), 56);
+      assert.equal(banked(it), fills ? 56 : 28);
     });
   }
 

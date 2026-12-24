@@ -230,7 +230,7 @@ function fill(event) {
 }
 
 function fillFromBank(event) {
-  if (event.handled || event.op !== BANK_FILL_OP || !core.Bank.isOpen(event.player)) return;
+  if (event.handled || event.op !== BANK_FILL_OP || !(event.depositBox || core.Bank.isOpen(event.player))) return;
   if (event.player.getInventory().forSlot(event.slot) !== event.item) return;
   if (!pouchFor(event.item.getId())) return;
   // The bank's side op skips the item check the inventory's Fill has (ItemActionPacketListener): ask it here, so

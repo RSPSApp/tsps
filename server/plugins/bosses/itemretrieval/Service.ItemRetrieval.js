@@ -40,6 +40,12 @@ const MESSAGE = {
   reminder: "<col=ff3045>You have items stored in an item retrieval service. Please visit the last location you died. If you die again before retrieving them, they will be lost.</col>",
 };
 
+/**
+ * The Items Kept on Death screen's message while a keeper holds items: the line it told of them with, then this (rsprox
+ * 2222 t501, the Slayer Tower's chest). One whose line isn't known gets the login line's words (ours).
+ */
+const heldNotice = (line) => `${line ?? "You have items stored in an item retrieval service."}<br>If you <col=ffffff>die again</col> before collecting those items, they will be <col=ff0000>deleted</col>, and cannot be retrieved.`;
+
 const coinText = (amount) => `${amount.toLocaleString("en-GB")} x Coins`;
 const amountOf = (entries) => entries.filter((entry) => entry?.amount > 0);
 /** A service's setting that may depend on the lot: Shura and Sister Senga share one attribute. */
@@ -100,7 +106,7 @@ function insideAtDeath(api, inside) {
  * @param {number | (lot) => number} service.fee in coins
  * @param {{ unpaid: number, paid: number } | (lot) => object} service.states the interface's varp if1 (cache enum 1753 has their titles)
  * @param {(player, location) => boolean} [service.inside] whether a death now is in the boss's area; a raid has none and calls `store`; insideAtDeath asks it
- * @param {string | (lot) => string} [service.retrieved] the line after a death inside that stored something
+ * @param {string | (lot) => string} [service.retrieved] the line after a death inside that stored something, also the Items Kept on Death screen's
  * @param {string | (lot) => string} [service.lostAgain] the line when another death loses what was held
  * @param {string | (lot) => string} [service.reminder] the login line, where it names the keeper
  * @param {(player) => object} [service.details] what else a death's lot keeps (which keeper has it)
@@ -404,6 +410,12 @@ function createItemRetrieval(service) {
     player.sendMessage(forLot(service.reminder, lot) ?? MESSAGE.reminder);
   }
 
+  /** The Items Kept on Death screen while something is held. */
+  function deathNotice(notice) {
+    const lot = held(notice.player);
+    if (lot) notice.held.push(heldNotice(forLot(service.retrieved, lot)));
+  }
+
   /** Generic read-only view of what is held (clue capacity and the like). */
   function retrievalItems({ player, items }) {
     const value = player.getAttribute?.(attribute);
@@ -442,10 +454,11 @@ function createItemRetrieval(service) {
     api.onPlayerLogin(loginReminder);
     api.onCustomEvent("item-retrieval:unsafe-death", lose);
     api.onCustomEvent("item-retrieval:items", retrievalItems);
+    api.onCustomEvent("items-kept-on-death:notice", deathNotice);
     api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   }
 
   return { attach, held, open, store, take, deathDrops, retrievalItems, wipeForGroupIronman, attribute };
 }
 
-module.exports = { createItemRetrieval, insideAtDeath };
+module.exports = { createItemRetrieval, insideAtDeath, heldNotice };

@@ -54,7 +54,11 @@ test("skillMethods: a stall row says who catches a thief there, as caughtStealin
   // Standing under the baker is the bakery stalls' safe spot from the owner: said on the row.
   assert.equal(named("Bakery stall").at.watch.safeUnderOwner, true);
   assert.equal(named("Silk stall").at.watch.safeUnderOwner, undefined);
-  assert.ok(result.every((m) => m.at.watch && m.at.watch.radius === WATCH.LOOKOUT_RADIUS && m.at.watch.guards.length > 0), "every stall row");
+  // Port Roberts' stalls are watched by their own patrol and nobody else (PortRobertsMarket.Thieving).
+  const patrolled = result.filter((m) => m.name.endsWith("(Port Roberts)"));
+  assert.equal(patrolled.length, 9);
+  for (const row of patrolled) assert.deepEqual(row.at.watch, { owners: [], guards: ["market guard"], patrol: true }, row.name);
+  assert.ok(result.every((m) => patrolled.includes(m) || (m.at.watch && m.at.watch.radius === WATCH.LOOKOUT_RADIUS && m.at.watch.guards.length > 0)), "every other stall row");
   // The rule the row describes is the game's own.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/thieving/Stalls.Thieving.js"), "utf8");
   assert.match(src, /getNpcsNear\(player\.getLocation\(\), LOOKOUT_RADIUS/);

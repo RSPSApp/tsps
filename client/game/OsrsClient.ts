@@ -35,6 +35,7 @@ import { applyGlobalNpcHeadIcons, applyNpcSpecificHeadIcon } from "./sync/NpcHea
 import { createNpcEcs, type NpcGraphicsEcs } from "./ecs/createNpcEcs";
 import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
+import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
@@ -3799,6 +3800,7 @@ export class OsrsClient {
                 context.affinedClanSettings = new Map([...clans.settings].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.affinedClanChannels = new Map([...clans.channels].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.clanVars = clans.vars;
+                setLocalClanOutfit(clans.settings.get(OWN_CLAN_TYPE)?.parameters?.get(11) ?? 0);
                 markClanSettingsTransmit();
                 markClanChannelTransmit();
             });
@@ -5687,6 +5689,17 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        const overrides = payload?.colorTextureOverrides;
+        if (Array.isArray(overrides)) {
+            for (let slot = 0; slot < overrides.length; slot++) {
+                const override = overrides[slot];
+                if (!override) continue;
+                appearance.colorTextureOverrides[slot] = {
+                    colors: Array.isArray(override.colors) ? override.colors : null,
+                    textures: Array.isArray(override.textures) ? override.textures : null,
+                };
+            }
+        }
         if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
@@ -7503,6 +7516,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();

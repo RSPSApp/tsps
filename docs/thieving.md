@@ -9,6 +9,7 @@ Pickpocketing is built from the OSRS Wiki: the [Thieving](https://oldschool.rune
 | `server/plugins/skills/data/pickpocketing.json` | Every target: its NPCs, level, experience, success chart, stun damage, coin pouch, quest, pet rate and loot. |
 | `server/plugins/skills/Thieving.plugin.js` | Module registration. |
 | `server/plugins/skills/thieving/Stalls.Thieving.js` | Stall attempts, rewards, depletion and merchant memory. |
+| `server/plugins/skills/thieving/PortRobertsMarket.Thieving.js`, `PortRobertsJail.Thieving.js` | [Port Roberts' market](#port-roberts-market): the guards' round, the arrest, and the cell with its door and guard. |
 | `server/plugins/skills/thieving/Blackjacking.Thieving.js` | Pollnivnian bandit/thug lure, knockout and the shared pickpocket target event. |
 | `server/plugins/skills/thieving/Pickpocket.Thieving.js` | The pickpocket itself: checks, timing, success, loot, failure and the equipment effects. |
 | `server/plugins/skills/thieving/OgreCoffins.Thieving.js` | Jiggig's Ogre coffins: the key, the lock, the spore cloud, the guards and the loot. |
@@ -27,7 +28,7 @@ Pickpocketing is built from the OSRS Wiki: the [Thieving](https://oldschool.rune
 - [Silver ore](https://oldschool.runescape.wiki/w/Silver_ore#Item_sources), [silver bar](https://oldschool.runescape.wiki/w/Silver_bar#Item_sources), [tiara](https://oldschool.runescape.wiki/w/Tiara#Item_sources): ordinary silver-stall weights 16/3/1 out of 20. Level 50 and 205 XP; spice is level 65 and 92 XP.
 - [Thieving training](https://oldschool.runescape.wiki/w/Thieving_training#Levels_5%E2%80%9325:_Bakery_stalls): standing under the baker is a safe spot, so an owner sharing the thief's tile does not spot them.
 - [Prifddinas marketplace](https://oldschool.runescape.wiki/w/Prifddinas#Meilyr_district), [Keldagrim](https://oldschool.runescape.wiki/w/Keldagrim#Shops): named owners supplement the generic merchant names.
-- [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving): its stalls never deplete. Their automatic stealing and timed guard/jail activity is separate content and is not implemented here.
+- [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving): its stalls never deplete, one click goes on stealing, and three guards on a round jail whoever they catch ([Port Roberts' market](#port-roberts-market)).
 
 IDs and actions were checked in cache `osrs-241_2026-10-20` with `dump:loc`, `CacheDefinitions` and the cache's LOC gamevals. Ardougne silver/spice are 11734/11733. Draynor wine is 14011 (`Market stall`, `Steal-From`); its empty 14012 retains the same action, so it must not grant loot. Other empty models are 634 (ordinary), 6944 (Hosidius bakery), 6984 (Keldagrim), 36568 (Prifddinas) and 51932 (Fortis).
 
@@ -66,7 +67,57 @@ Every attempt and steal line is a spam message (rsprox captures 1554 and 3220, a
 
 The Hosidius **Fruit Stall** (28823, empty 27537) follows its Wiki page: level 25, 28.5 XP, restocked after 4 ticks, cooking apple 40/100 down to papaya fruit 1/100, and the `marketthief_hosidius` varbit (capture 3275, Grid Master). Its guard dogs are among the stall guards; they attack a thief they see without the guards' "Hey! Get your hands off there!".
 
-Five tiles remains a provisional lookout radius. The available stall captures do not establish exact guard detection range or facing. Guard sight now follows the [Line of sight](https://oldschool.runescape.wiki/w/Line_of_sight) page's rule that another character blocks the view: a character sharing the thief's tile hides them from guards, which is what makes the documented bakery safe spot (standing under the baker) work even when a guard has an unobstructed path to the tile. The owner's check stays separate, so an owner sharing the thief's tile can still catch them outside the bakery spot (recording 1554). Merchant overhead-line timing is calibrated against the gem and silver refusals in 1554. Characters standing elsewhere along the ray are not yet treated as blockers. The existing scenery visibility ray and busy-guard exclusion are retained. Port Roberts' automatic stealing/jail activity belongs to a separate mechanic and remains unimplemented. No generated data changes are required.
+Five tiles remains a provisional lookout radius. The available stall captures do not establish exact guard detection range or facing. Guard sight now follows the [Line of sight](https://oldschool.runescape.wiki/w/Line_of_sight) page's rule that another character blocks the view: a character sharing the thief's tile hides them from guards, which is what makes the documented bakery safe spot (standing under the baker) work even when a guard has an unobstructed path to the tile. The owner's check stays separate, so an owner sharing the thief's tile can still catch them outside the bakery spot (recording 1554). Merchant overhead-line timing is calibrated against the gem and silver refusals in 1554. Characters standing elsewhere along the ray are not yet treated as blockers. The existing scenery visibility ray and busy-guard exclusion are retained. No generated data changes are required.
+
+## Port Roberts' market
+
+The nine stalls of [Port Roberts](https://oldschool.runescape.wiki/w/Port_Roberts#Marketplace_thieving) are robbed one click at a time: the player goes on stealing every five ticks until they do something else or a guard catches them. A level's pop-up holds the stealing until Continue. Units: `PortRobertsMarket.Thieving.js` (the guards), `PortRobertsJail.Thieving.js` (the cell) and `Stalls.Thieving.js` (the thefts).
+
+### The guards' round
+
+Three [Market Guards](https://oldschool.runescape.wiki/w/Market_Guard_(Port_Roberts)) (14881 to 14883) walk round the stalls clockwise. They can't be attacked or talked to. Seven rsprox.net recordings show the round (907, 998, 1007, 1008, 1029, 3856 and 4290), and every leg is the same in all of them:
+
+| Stall | Steps from the stall before | Looks |
+| --- | --- | --- |
+| Fish | 1863,3291 · 1863,3292 | west |
+| Ore | 1863,3293 · 1863,3294 | west |
+| Veg | 1864,3295 · 1865,3295 | north |
+| Cannonball | 1866,3295 · 1867,3295 | north |
+| Silk | 1868,3295 · 1869,3295 | east |
+| Fur | 1869,3294 · 1869,3293 · 1869,3292 | east |
+| Gem | 1869,3291 · 1869,3290 | south |
+| Silver | 1868,3290 · 1867,3290 · 1866,3290 | south |
+| Spice | 1865,3290 · 1864,3290 | south |
+
+A guard sets off every ten ticks, a tile a tick, so the round takes 90. The three keep 30 ticks apart, 14882 first, then 14881, then 14883 (907, ticks 915 to 955).
+
+### Being caught
+
+- A guard catches whoever steals, or is at it between two thefts, at the stall he looks at or is on his way to: from the tick he sets off for it until the tick he sets off for the next. Nobody else in the market catches a thief: not the stalls' owners, nor the ordinary guards (Wiki).
+- A theft takes a tick. If the guard sets off for the stall on that tick, a thief who is still there is caught and gets nothing (Wiki: "in the middle of thieving").
+- A stall is free for 20 ticks after a guard has set off from it, which is the Wiki's four thefts.
+- The guard says "Hey! What do you think you're doing?! You're under arrest!" and the thief is put in the cell.
+
+### The cell
+
+A prisoner sees the door's "Picklock" and the [Jail Guard](https://oldschool.runescape.wiki/w/Jail_Guard_(Port_Roberts))'s "Bribe" where others see "Open" and "Talk-to" (the cache's two forms of each, varbit `port_roberts_in_jail`). The ways out:
+
+- **Picking the lock**, with or without a lockpick.
+- **Paying the guard** 500 coins. "Yes, and don't ask again." (varbit `port_roberts_jail_quick_escape`) pays the next bribes at the click.
+- **Teleporting.**
+
+### Ours
+
+We found no recording of an arrest or the cell on rsprox.net or rsprox.com. These are our own values:
+
+1. The arrest holds the thief for three ticks under the guard's line, with no fade, as Shantay's guards do.
+2. The guards walk through players and NPCs in their way.
+3. The lock is tried every seven ticks until it opens or the prisoner does something else. Another click on it repeats the line and leaves the seven ticks running (the H.A.M. trapdoor in rsprox 3199, ticks 13131 to 13138); anything else in between starts them again. There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first. The chance is the first try's at the H.A.M. jail door: 10 to 252 out of 256 bare-handed, 60 to 300 with a lockpick.
+4. Picking it gives no experience and drains nothing. Its lines, animation and sound are the other picked locks'.
+5. Where the thief lands: the middle of the cell, and the tile outside the door after a bribe.
+6. The leaf's swing, its two ticks open and its sound, and "The door is locked." to somebody outside.
+7. A click before the five ticks are up waits for them instead of doing nothing.
+8. A thief who walks off on the last tick before a guard sets off for the stall isn't arrested and still gets that theft, as at every other stall.
 
 ## Targets
 

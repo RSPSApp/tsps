@@ -1645,7 +1645,7 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldDropItemsOnDeath(player: any, killer: any): boolean | null {
+  public static emitShouldDropItemsOnDeath(player: any, killer: any, preview = false): boolean | null {
     if (PluginManager.shouldDropItemsOnDeathHooks.length === 0) {
       return null;
     }
@@ -1653,6 +1653,7 @@ export class PluginManager {
       player,
       killer,
       shouldDrop: null,
+      preview,
     };
     for (const hook of PluginManager.shouldDropItemsOnDeathHooks) {
       PluginManager.executeHook(

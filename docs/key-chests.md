@@ -257,4 +257,3 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 - Larran's big chest announcing the opener and loot around the ship, and the "Valuable drop"
   messages and client script 7192 the captures show after a Slayer chest's loot.
-- Conwenna and Reese singing the enhanced key for 15 shards.

@@ -879,9 +879,11 @@ export class CombatFactory {
                 const by = mobile.getCombat().getAttacker();
                 return by != null && !(by.isNpc() && by.getAsNpc().isMultiCombat()) && !npcBrawl(mobile, by);
             };
+            // Nor do an always-multi NPC's hits on their way: a chaotic death spawn's shot doesn't stop its nechryarch.
+            const alwaysMulti = (by: Mobile) => by.isNpc() && by.getAsNpc().isMultiCombat();
             const hitQueueFree = (mobile: Mobile, except: Mobile) => mobile.isNpc() && except.isPlayer()
                 ? mobile.getCombat().getHitQueue().isEmptyButFreeNpcs(except)
-                : mobile.getCombat().getHitQueue().isEmpty(except);
+                : mobile.getCombat().getHitQueue().isEmptyBut(except, alwaysMulti);
             // A player may attack their own superior slayer monster while another monster attacks them, in
             // single-way combat (Wiki: Superior slayer monster). Only the busy-with-another-attacker clause is
             // lifted; the hit queue and the target checks below still apply.
@@ -908,7 +910,7 @@ export class CombatFactory {
                         // Hits already in flight from unowned monsters (the standard monster) do not hold the own
                         // superior's attack; hits from players and owned monsters still do.
                         ? attacker.getCombat().getHitQueue().isEmptyButFreeNpcs(target)
-                        : attacker.getCombat().getHitQueue().isEmpty(target))
+                        : attacker.getCombat().getHitQueue().isEmptyBut(target, alwaysMulti))
                 )
             ) {
                 return CanAttackResponse.ALREADY_UNDER_ATTACK;

@@ -2378,6 +2378,18 @@ function enterBuildingHouse(event, walked = walkedToPortal(event)) {
   const diaryEntryContext = yanilleHouseEntryContext(objectId, location, sourceLocation, object);
   return enterAtPortal(player, true, nearbyHouseLocation(player, objectId), diaryEntryContext, walked);
 }
+/** The active house the player is in, where a death is safe, or null. */
+function houseOfDeath(player) {
+  const house = houseFor(player);
+  return house && !house.isDestroyed() && house.getPlayers().includes(player) ? house : null;
+}
+
+/** The Items Kept on Death screen's message in a house, one's own or another's (rsprox 2530, 2770, 2843). */
+function deathNotice(notice) {
+  if (!houseOfDeath(notice.player)) return;
+  notice.place = "You're in a <col=ff0000>player-owned house</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items except the items you would lose on leaving the house via the portal.";
+}
+
 /**
  * Wiki, Player-owned house: deaths anywhere in an active house keep items,
  * restore stats and leave by its portal, including player kills on PvP worlds.
@@ -2387,8 +2399,8 @@ function enterBuildingHouse(event, walked = walkedToPortal(event)) {
  */
 function safeHouseDeath(event) {
   const { player } = event;
-  const house = houseFor(player);
-  if (event.preventDeath || !house || house.isDestroyed() || !house.getPlayers().includes(player)) return;
+  const house = houseOfDeath(player);
+  if (event.preventDeath || !house) return;
   event.preventDeath = true;
   const combat = player.getCombat();
   const killer = combat.getKiller?.(true) ?? null;
@@ -2613,6 +2625,7 @@ function attach(api) {
   api.onSpellDisabled(refuseHouseVengeance);
   refuseHandDrops(api, dropRefusal);
   api.onPlayerBeforeDeath(safeHouseDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);
   api.onPlayerDisconnect(logoutHouse);

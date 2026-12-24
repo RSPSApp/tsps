@@ -601,6 +601,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;
   shouldDrop: boolean | null;
+  /** Only the Items Kept on Death screen asks, and no death has begun: answer for where the player is now, and remember nothing. */
+  preview: boolean;
 }
 
 export interface PluginShouldKeepItemOnDeathEvent {
@@ -644,6 +646,8 @@ export interface PluginPlayerDeathDropsEvent {
   untradeables: any[];
   /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
   extras?: any[];
+  /** The items that were untradeable as the player carried them, whatever a hook made of them (an unimbued ring), and the `extras` beside them (its coins). */
+  fromUntradeables?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }

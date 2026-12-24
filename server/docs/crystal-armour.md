@@ -51,6 +51,6 @@ Tests: `tests/crystal-armour.test.cjs`, `tests/crystal-recolour.test.cjs`, `test
   signet keeps the effect: the Wiki doesn't say; ours keeps it, as the crystal tools do.
 - Singing without Song of the Elves shows the bowl's no-materials statement, as for the other quest recipes; the
   earlier armour-only quest line was ours.
-- The `worn_items_crystal_armour` varbit live sends with worn pieces, Configure-Charges in the bank, Conwenna and
-  Reese, and death handling.
+- The `worn_items_crystal_armour` varbit live sends with worn pieces, Configure-Charges in the bank, and
+  death handling.
 - Line breaks in the recolour item box: live breaks long names (`Bow of faerdhinen<br>(c).`); ours sends one line.

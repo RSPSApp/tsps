@@ -73,6 +73,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
   const Woodcutting = require("../../skills/Woodcutting.plugin");
   const crossings = require("../mountaindaughter/Crossings.MountainDaughter")(api);
+  const scenes = require("../mountaindaughter/Scenes.MountainDaughter")(api);
 
   // ==========================================================================
   // Ids and tiles
@@ -215,6 +216,10 @@ module.exports = function registerMountainDaughterQuest(api) {
   // Animations seen in rsprox 105827.
   const CROUCH_SEQ = 1767; // cairn (t24417)
   const BURY_SEQ = 1768; // t24402
+  // The white pearl eaten (rsprox.com a9ef97797f5b42799d7db87cf93980b7 t96, ef167fcf0e574c6e8a2779b2f3f738b0 t112).
+  const EAT_SEQ = 829;
+  const EAT_SOUND = 2393;
+  const WHITE_PEARL_HEALS = 2; // Wiki, White pearl
 
   // Varp 423's other varbits (cache: 261-274 share it with the stage, 260). Live sets them
   // through the quest (rsprox 105827 t20719-t24421); the client draws the burial site from 273.
@@ -233,10 +238,10 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   /**
    * Message steps live shows as a statement box (MessageGame type 115) rather than a chat line:
-   * the voice in the centre pool (t20820-t20954, t23359-t23438), the ancient rock (t21651,
-   * t21662), the white pearl bush (t22859) and the burial (t24403).
+   * the voice in the centre pool (t20820-t20954, t23359-t23438), the ancient rock (t21651)
+   * and the burial (t24403).
    */
-  const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "TSkyF9", "jq0n0d", "JV0dSu", "rJwhi8"]);
+  const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "JV0dSu", "rJwhi8"]);
   const STATEMENT_BOX_VARIANTS = [
     "crisis-using-the-mud-on-the-tree-listening-to-the-center-shining-pool",
     "crisis-using-the-mud-on-the-tree-talking-to-asleif-again",
@@ -298,10 +303,10 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   /** "ok" | "broken" | "bad": the item used on the clump of rocks. */
   const clumpUse = new WeakMap();
+  /** The Ancient Rock a player is about to swing at, once the box before it is continued. */
+  const pickingRock = new WeakMap();
   /** The rockslide climb a player is about to make, while the guard talks. */
   const climbing = new WeakMap();
-  /** True while the white pearl's Eat action plays the fruit transcript. */
-  const pearlEaten = new WeakSet();
 
   // ==========================================================================
   // The Kendal each player is fighting
@@ -612,10 +617,10 @@ module.exports = function registerMountainDaughterQuest(api) {
         return relationsOf(player) < 30;
       case "ezCXox":
         return relationsOf(player) >= 30;
+      // The rock's two refusals, which usePickaxeOnAncientRock picks itself.
       case "3xTupz":
-        return has(player, HALF_A_ROCK_ITEM_ID);
       case "YhPP6_":
-        return false; // the rock can be re-mined if the half is dropped
+        return true;
       case "wfcq1J":
         return relationsOf(player) < 60;
       case "mpfkmm":
@@ -626,19 +631,18 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "dyJhiP":
       case "Kg7hP8":
         return guaranteeLost(player);
-      // White pearl bush (also drives the Eat action).
+      // White pearl bush.
       case "INNns-":
         return wearingGloves(player) && !has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID);
       case "d9_nMI":
         return !wearingGloves(player) && !has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID);
       case "2l5mjB":
-        return has(player, WHITE_PEARL_ITEM_ID) && !pearlEaten.has(player);
-      case "xT0m1k":
-        return pearlEaten.has(player);
+        return has(player, WHITE_PEARL_ITEM_ID);
       case "Ip48ma":
+        return has(player, WHITE_PEARL_SEED_ITEM_ID) && !has(player, WHITE_PEARL_ITEM_ID);
+      case "xT0m1k": // eatWhitePearl says it
+      case "tiuQGo": // handleGroundItemPickup plays it
         return false;
-      case "tiuQGo":
-        return has(player, WHITE_PEARL_SEED_ITEM_ID);
       case "r_F56j":
         return has(player, WHITE_PEARL_ITEM_ID);
       case "iPibuc":
@@ -766,18 +770,12 @@ module.exports = function registerMountainDaughterQuest(api) {
         player.sendMessage(TALK_IS_OVER);
         event.handled = true;
         return;
-      case "jq0n0d":
-        if (!has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID)) {
-          give(player, WHITE_PEARL_ITEM_ID);
-        }
+      case "jq0n0d": // the fruit comes with its box (a9ef9779 t89)
+        if (give(player, WHITE_PEARL_ITEM_ID)) event.box = { items: [WHITE_PEARL_ITEM_ID] };
+        else event.end = true;
         return;
       case "GoRPl9":
         player.setHitpoints(Math.max(1, player.getHitpoints() - 4));
-        return;
-      case "ZCw-_2":
-        pearlEaten.delete(player);
-        if (has(player, WHITE_PEARL_ITEM_ID)) player.getInventory().deleteNumber(WHITE_PEARL_ITEM_ID, 1);
-        if (!has(player, WHITE_PEARL_SEED_ITEM_ID)) give(player, WHITE_PEARL_SEED_ITEM_ID);
         return;
       case CLIMB_ROCKSLIDE_STEP: {
         const climb = climbing.get(player);
@@ -793,11 +791,13 @@ module.exports = function registerMountainDaughterQuest(api) {
         if (flap && stillAt(player, flap.getLocation())) walkThroughTentDoor(player, flap);
         return;
       }
+      case PICK_ROCK_STEP:
+        event.handled = true;
+        event.end = true; // the box closes, and the swing starts on the same tick
+        pickAncientRock(player);
+        return;
       case "TSkyF9":
-        if (!has(player, HALF_A_ROCK_ITEM_ID)) {
-          give(player, HALF_A_ROCK_ITEM_ID);
-          setRelations(player, 40);
-        }
+        event.box = { items: [HALF_A_ROCK_ITEM_ID] };
         return;
       case "NoN3nI":
         player.moveTo(SHORE_TILE);
@@ -981,6 +981,18 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
+    // Wiki, White pearl and White pearl seed: dropping one to get another ends in a refusal.
+    if (groundItemId === WHITE_PEARL_SEED_ITEM_ID && has(player, WHITE_PEARL_SEED_ITEM_ID)) {
+      event.handled = true;
+      startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, "finding-food-obtaining-the-white-pearl-seed",
+        (steps) => steps.find((step) => step.id === "tiuQGo").steps);
+      return;
+    }
+    if (groundItemId === WHITE_PEARL_ITEM_ID && has(player, WHITE_PEARL_ITEM_ID)) {
+      event.handled = true;
+      player.sendMessage("One piece of the White Pearl fruit is enough for you.");
+      return;
+    }
     if (groundItemId !== CORPSE_ITEM_ID) return;
     if (!kendalDead(player)) {
       event.handled = true;
@@ -1266,14 +1278,36 @@ module.exports = function registerMountainDaughterQuest(api) {
     }
   }
 
+  const ROCK_VARIANT = "making-peace-removing-the-half-a-rock-from-the-ancient-rock";
+  /** The scene this step starts: the box before it has been continued. */
+  const PICK_ROCK_STEP = "pick-ancient-rock";
+
   function usePickaxeOnAncientRock(event) {
-    const { player, objectId, itemId } = event;
-    if (objectId !== ANCIENT_ROCK_OBJECT_ID || !isPickaxe(itemId)) return;
+    const { player, objectId, object, itemId } = event;
+    if (!isPickaxe(itemId)) return;
     event.handled = true;
-    if (relationsOf(player) < 30) return;
+    if (relationsOf(player) < 30 || quest.isComplete(player)) return;
+    const play = (select) => startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, ROCK_VARIANT, select);
+    if (objectId === scenes.SPLIT_ROCK_OBJECT_ID) return play((steps) => steps.filter((step) => step.id === "YhPP6_"));
+    if (has(player, HALF_A_ROCK_ITEM_ID)) return play((steps) => steps.filter((step) => step.id === "3xTupz"));
+    pickingRock.set(player, { rock: object, from: player.getLocation().clone() });
     // The variant opens with the tent's own message, which the flaps send.
-    startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, "making-peace-removing-the-half-a-rock-from-the-ancient-rock",
-      (steps) => steps.filter((step) => step.id !== "-7YAok"));
+    play((steps) => [steps.find((step) => step.id === "zff_6e"), { type: "action", id: PICK_ROCK_STEP }]);
+  }
+
+  /** Swings, and the half with its box six ticks later (a35486c4 t1271-t1277). */
+  function pickAncientRock(player) {
+    const pick = pickingRock.get(player);
+    pickingRock.delete(player);
+    if (!pick || !stillAt(player, pick.from)) return;
+    scenes.pickAncientRock(player, pick.rock, {
+      take() {
+        if (!has(player, HALF_A_ROCK_ITEM_ID) && !give(player, HALF_A_ROCK_ITEM_ID)) return;
+        setRelations(player, 40);
+        startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, ROCK_VARIANT, (steps) => steps.filter((step) => step.id === "TSkyF9"));
+      },
+      taken: () => startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, ROCK_VARIANT, (steps) => steps.filter((step) => step.id === "YhPP6_")),
+    });
   }
 
   function pickThornyBush(event) {
@@ -1286,13 +1320,17 @@ module.exports = function registerMountainDaughterQuest(api) {
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "finding-food-obtaining-the-white-pearl-seed");
   }
 
+  /** The seed takes the fruit's slot (a9ef9779 t96). */
   function eatWhitePearl(event) {
     const { player, itemId } = event;
-    if (itemId !== WHITE_PEARL_ITEM_ID) return false;
-    if (!has(player, WHITE_PEARL_ITEM_ID)) return false;
+    if (itemId !== WHITE_PEARL_ITEM_ID || !has(player, WHITE_PEARL_ITEM_ID)) return false;
     event.handled = true;
-    pearlEaten.add(player);
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "finding-food-obtaining-the-white-pearl-seed");
+    if (has(player, WHITE_PEARL_SEED_ITEM_ID)) player.getInventory().deleteNumber(WHITE_PEARL_ITEM_ID, 1);
+    else swapItem(player, WHITE_PEARL_ITEM_ID, WHITE_PEARL_SEED_ITEM_ID);
+    animate(player, EAT_SEQ);
+    player.getPacketSender().sendSoundEffect(EAT_SOUND);
+    player.heal(WHITE_PEARL_HEALS);
+    player.sendMessage("You eat the White Pearl and spit out the seed when you're done. Mmm, tasty.");
   }
 
   function listenToShiningPool(event) {
@@ -1387,7 +1425,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === TALL_TREE_OBJECT_ID) return useMudOnTree(event);
     if (objectId === CLUMP_OF_ROCKS_OBJECT_ID) return useItemOnClump(event);
     if (objectId === FLAT_STONE_OBJECT_ID || objectId === FLAT_STONE_RETURN_OBJECT_ID) return usePlankOnFlatStone(event);
-    if (objectId === ANCIENT_ROCK_OBJECT_ID) return usePickaxeOnAncientRock(event);
+    if (objectId === ANCIENT_ROCK_OBJECT_ID || objectId === scenes.SPLIT_ROCK_OBJECT_ID) return usePickaxeOnAncientRock(event);
     if (BURIAL_SITE_OBJECT_IDS.has(objectId)) return useRocksOnMound(event);
   }
 

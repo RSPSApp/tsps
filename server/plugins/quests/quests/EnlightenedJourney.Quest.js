@@ -1135,7 +1135,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   // Items, objects and NPCs
   // --------------------------------------------------------------------------
 
-  const started = (player) => stageOf(player) >= STAGE.ACCEPTED;
+  /** From Auguste's "I need you to create an origami balloon." on (Wiki: Origami balloon, "players who have reached the point in the quest"). */
+  const canMakeBalloons = (player) => stageOf(player) >= STAGE.MATERIALS;
 
   /** The capture's crafting beat: the message, zep_making_balloon and zep_construct (ticks 446, 484). */
   function crafted(player, message) {
@@ -1182,7 +1183,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       return;
     }
     if (has(PAPYRUS) && has(BALL_OF_WOOL)) {
-      if (!started(player)) return;
+      if (!canMakeBalloons(player)) return;
       event.handled = true;
       if (!held(player, PAPYRUS) || !held(player, BALL_OF_WOOL) || !canCraftBalloon(player)) return;
       player.getInventory().deleteNumber(PAPYRUS, 1);
@@ -1192,7 +1193,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       return;
     }
     if (has(BALLOON_STRUCTURE) && (has(CANDLE) || has(BLACK_CANDLE))) {
-      if (!started(player)) return;
+      if (!canMakeBalloons(player)) return;
       event.handled = true;
       if (!held(player, BALLOON_STRUCTURE) || !canCraftBalloon(player)) return;
       const candleId = has(CANDLE) ? CANDLE : BLACK_CANDLE;

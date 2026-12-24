@@ -189,3 +189,13 @@ test("an origami balloon is lit from level 20 Firemaking on, a boost counting", 
   assert.deepEqual(carried(f), [I.TINDERBOX]);
   assert.ok(skills.getExperience(FIREMAKING) > xp);
 });
+
+// Wiki, Origami balloon: made "by players who have reached the point in the quest in which they are made" (zep_quest 20).
+test("an origami balloon's structure is made once Auguste has asked for it, not before", async (t) => {
+  for (const [stage, made] of [[5, false], [10, false], [20, true], [200, true]]) {
+    const f = actor(t, { stage, items: [I.PAPYRUS, I.BALL_OF_WOOL] });
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.CRAFTING, 36, false);
+    await useOn(f, I.PAPYRUS, I.BALL_OF_WOOL);
+    assert.deepEqual(carried(f), made ? [I.BALLOON_STRUCTURE] : [I.PAPYRUS, I.BALL_OF_WOOL], `zep_quest ${stage}`);
+  }
+});

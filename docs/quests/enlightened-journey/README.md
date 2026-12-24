@@ -53,7 +53,8 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
 
 - Papyrus on a ball of wool: "You create the origami balloon structure.", zep_making_balloon 5140 and zep_construct
   3248 (446). An unlit candle on the structure: the balloon, the message, animation and sound
-  together, with 35 Crafting XP (484, 2538).
+  together, with 35 Crafting XP (484, 2538). Both work from zep_quest 20, when Auguste asks for one (Wiki: Origami
+  balloon, "players who have reached the point in the quest"); what live says before that is not recorded.
 - A dye on the origami balloon: "You dye the origami balloon blue." and 10 Crafting XP (2541). The Wiki's other
   seven dyes make their own colour (not capture-verified).
 - A tinderbox on a balloon: "You light the origami balloon.", zep_set_off_balloon 5142, the colour's set-off spotanim

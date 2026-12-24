@@ -18,9 +18,23 @@ the osrs-captures index (ticks 10796-11566, varp 10 `cogquest` 0 -> 8). The plug
 `server/plugins/quests/quests/ClockTower.Quest.js`; the words are the "Clock Tower" and "Brother
 Kojo" transcript pages. The latest playthrough is under Runs.
 
+Eight public recordings on rsprox.com play the whole quest on normal worlds, and nothing in them
+contradicts another. The first is the capture above (the same ticks):
+
+| Recording | Revision, date | Ticks (start to scroll) |
+| --- | --- | --- |
+| 74938f9aaa0948ed964b0af3a92708aa | 242, 2026-11-09 | 10796-11560 |
+| 1b8a7d5f18914ed68a72fe7275a0ca5c | 242, 2026-11-16 | 4517-5242 |
+| 60044141b7174d7f9a7f733c17f1a593 | 242, 2026-11-18 | 25318-26185 |
+| b51d62177e164943872e1cfd8d67b955 | 242, 2026-11-22 | 21058-21846 |
+| 5d4fad13f5f447e281cab63cdba12507 | 243, 2026-12-08 | 9857-10559 |
+| d26d02cf88f94aa1a61b1f17e6565043 | 243, 2026-12-12 | 642-1250 |
+| 36efc1fd9cb24b5da3ae15375a5dbe61 | 243, 2026-12-13 | 202-811 |
+| ec0ac4a8dcc448f7881f9295ec3c5f49 | 243, 2026-12-21 | 18113-18928 |
+
 ## What live sends
 
-Ticks are the capture's.
+Ticks are the first capture's unless another is named.
 
 - **State.** Varp 10 goes 0, 1 (10849), 2 (10997, red), 3 (11206, blue), 4 (11332, black), 5 (11522,
   white), 8 (11560, the reward). Nothing else is sent for which cogs are placed, the black cog's cooling

@@ -184,9 +184,20 @@ const settle = (f, max = 16) => {
 
 // ----- Brother Kojo --------------------------------------------------------------------------------------------
 
+/** The head animations below are read from the recordings, not from the plugin's data. */
+const RECORDED_HEADS = 'the heads, line by line, of rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 (ticks 202-239 and 799-806) and d26d02cf88f94aa1a61b1f17e6565043 (ticks 642-676 and 1239-1246)';
+const trackHeads = (t, f) => {
+  const heads = [];
+  const sender = f.p.getPacketSender();
+  const original = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, 'sendInterfaceAnimation', (uid, id) => { heads.push(id); return original(uid, id); });
+  return heads;
+};
+
 test('Kojo starts the quest: the recorded lines, his own head, and varp 10 0 -> 1 as "Well, I\'ll do my best." is continued (ticks 10796-10854)', async (t) => {
   const f = fixture(t, [2569, 3248, 0]);
   const kojo = f.npc(KOJO(), [2568, 3248, 0]);
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let started = null;
   const lines = await f.talk([1], { onLine: (line) => { if (started === null && f.varp(VARP_COGQUEST) === 1) started = line[2]; } });
@@ -207,6 +218,7 @@ test('Kojo starts the quest: the recorded lines, his own head, and varp 10 0 -> 
     'the quest starts after the player\'s last line (tick 10849), before Kojo\'s warning');
   assert.equal(quest.getStage(f.p), 1);
   assert.equal(f.varp(VARP_COGQUEST), 1);
+  assert.deepEqual(heads, [588, 555, 610, 590, 555, 567, 570, 577, 588, 568], RECORDED_HEADS);
 });
 
 test('Kojo: "No." declines without starting (Wiki transcript)', async (t) => {
@@ -474,6 +486,7 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
   const coins = f.amount(I().COINS);
   const fm = f.p.getSkillManager().getExperience(core.Skill.FIREMAKING);
   const from = f.tick();
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let completedOn = null;
   const lines = await f.talk([], { onLine: (line) => { if (completedOn === null && f.varp(VARP_COGQUEST) === 8) completedOn = line[2]; } });
@@ -481,6 +494,7 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
     "Really..? Wait, listen! Well done, well done! Yes yes yes, you've done it! You ARE clever!",
     'The townsfolk will all be able to know the correct time now! Thank you so much for all of your help! And as promised, here is your reward!']);
   assert.equal(completedOn, null, 'not while a line is up');
+  assert.deepEqual(heads, [567, 568, 569], RECORDED_HEADS);
   assert.equal(f.varp(VARP_COGQUEST), 8);
   assert.ok(quest.isComplete(f.p));
   assert.equal(f.amount(I().COINS) - coins, 500);

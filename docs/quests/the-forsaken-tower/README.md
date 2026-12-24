@@ -62,8 +62,9 @@ Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https:
 - **The furnace room.** The cupboard (33514) is a menu titled "There are some coolant jugs in the
   cupboard." (27681); "Take both." shows the two-item box. Check on an empty jug is the item box "This
   5-gallon jug is empty."; on a jug with coolant, the menu "This 8-gallon jug contains 8 gallons of
-  coolant." Empty the jug./Do nothing. (27781). The dispenser (34593) asks "Would you like to fill your
-  5-gallon jug with coolant?" and fills it (human_pickuptable 832, tap_fill). A jug used on the other
+  coolant." Empty the jug./Do nothing. (27781). The dispenser's (34593) Fill-jug asks "Would you like to
+  fill a jug with coolant?" 5-gallon jug./8-gallon jug./No. and fills the pick (7880cf74 ticks 713-718); a jug
+  used on it asks "Would you like to fill your 5-gallon jug with coolant?" and fills it (human_pickuptable 832, tap_fill). A jug used on the other
   asks "Add N gallons of coolant to your 8-gallon jug?" and the box beside the jug poured into says what
   moved, "It now contains" only when it held some, and what is left (27740-27852). The coolant container
   (34594) goes to 2 when a jug is first used on it, asks "Would you like to add your 5-gallon jug to the

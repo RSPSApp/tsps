@@ -424,6 +424,31 @@ test("t27677-27898: the jugs and coolant as live words each step; 4 gallons into
   assert.equal(h.shown(f)?.text, "You light the furnace.");
 });
 
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the click and the question 713, the pick and the box 718.
+test("the dispenser's Fill-jug asks which jug and fills the one picked, with no second question", async (t) => {
+  const { SMALL, LARGE } = ITEM();
+  const f = midway(t, 4, {}, { tile: TILE.DISPENSER, items: [[SMALL], [LARGE]] });
+  const question = "MENU[Would you like to fill a jug with coolant?]: 5-gallon jug.|8-gallon jug.|No.";
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["5-gallon jug."]), [question, "ItemStatementDialogue: You fill up your 5-gallon jug."]);
+  assert.ok(f.animations.some((a) => a.id === 832) && sounds(f).includes(SOUND.TAP_FILL));
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5);
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["8-gallon jug."]), [question, "ItemStatementDialogue: You fill up your 8-gallon jug."]);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5 | (8 << 4));
+  f.player.setAttribute("forsaken-tower:jugs", 0);
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["No."]), [question]);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 0, "No fills nothing");
+  // Gone between the question and the pick: nothing is filled.
+  await click(f, LOC.DISPENSER);
+  f.player.getInventory().deleteNumber(LARGE, 1);
+  f.player.setAttribute("forsaken-tower:jugs", 5);
+  await h.choose(f, "8-gallon jug.");
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getAttribute("forsaken-tower:jugs"), 5);
+  // Ours: with one jug, the question a jug used on the dispenser asks.
+  assert.deepEqual(await play(f, () => click(f, LOC.DISPENSER), ["Yes."]),
+    ["MENU[Would you like to fill your 5-gallon jug with coolant?]: Yes.|No.", "ItemStatementDialogue: You fill up your 5-gallon jug."]);
+});
+
 test("#6979: the jug cupboard offers its jugs again after one was taken; the tinderbox cupboard gives a tinderbox", async (t) => {
   const f = midway(t, 4, {}, { tile: TILE.JUGS });
   await play(f, () => click(f, LOC.JUGS), ["Take a 5-gallon jug."]);

@@ -489,3 +489,19 @@ test("a player moved out of the library while it is dark gets the light back wit
   assert.ok(seen.tab.length && seen.fade.length);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
+
+test("the reward scroll shows the ring at live's size and place, with live's jingle (3250b988 tick 17373)", async (t) => {
+  const f = enter(t, { stage: SEALED, at: RAT });
+  const sender = f.player.getPacketSender(), positions = [], jingles = [];
+  for (const [name, sent] of [["sendInterfacePosition", positions], ["sendJingle", jingles]]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push(args); return original(...args); };
+  }
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.RAT_BURGISS));
+  await play(f, ["Yes, give me the experience."]);
+  assert.equal(h.stage(f), COMPLETE);
+  const [, itemId, zoom] = f.calls.find(({ name }) => name === "sendItemOnInterfaces").args;
+  assert.deepEqual([itemId, zoom], [h.core.ItemIdentifiers.BEACON_RING, 400]);
+  assert.deepEqual(positions.map(([, x, y]) => [x, y]), [[78, 128]]);
+  assert.equal(jingles.at(-1)?.[0], 152);
+});

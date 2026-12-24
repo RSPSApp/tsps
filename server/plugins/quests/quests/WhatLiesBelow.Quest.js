@@ -1881,6 +1881,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     // Zaff hands the ring out during the quest; the scroll only lists it.
     rewardItemLabel: "A Beacon Ring",
     scrollItemId: BEACON_RING_ITEM_ID,
+    scrollItemZoom: 400, // 3250b988 tick 17373
     scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantRewards,

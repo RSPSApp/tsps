@@ -191,6 +191,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const ENNIUS_STRIKE_ANIMATION = 390;
   const VELAM_FALL_ANIMATION = 836;
   const VELAM_DAMAGE = 50;
+  /** The execution heard (rsprox.com 7c529e18 ticks 1749-1750): the swing, then the blow and the fall a tick later; [sound, delay]. */
+  const ENNIUS_STRIKE_SOUND = [2500, 5];
+  const VELAM_FALL_SOUNDS = [[1979, 0], [512, 20]];
   const SPAR_ATTACKS = { guard: 401, guardBlock: 403, cultist: 386, cultistBlock: 388, itzla: 390, itzlaBlock: 388 };
   const SPAR_TICKS = 4;
   // The capture gives attacks and blocks but no max hits (the two sides are level 81 and level 34).
@@ -481,6 +484,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
       const found = locate(steps, id);
       return found ? found.list.slice(found.index + 1) : [];
     };
+  }
+
+  /** One of a scene's own sounds: [id, delay in client cycles]. */
+  function playSound(player, [id, delay]) {
+    player.getPacketSender().sendSoundEffect(id, 1, delay);
   }
 
   /** The steps after the line with this text. */
@@ -1297,7 +1305,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (stepId === STEP.VELAM_KILLED) {
       if (scene.ennius && scene.velam) Scenes.face(scene.ennius, scene.velam.getLocation());
       scene.ennius?.performAnimation(new Animation(ENNIUS_STRIKE_ANIMATION, 5));
+      playSound(player, ENNIUS_STRIKE_SOUND);
       Scenes.later(scene, 1, () => {
+        for (const sound of VELAM_FALL_SOUNDS) playSound(player, sound);
         scene.velam?.performAnimation(new Animation(VELAM_FALL_ANIMATION, 20));
         scene.velam?.showHitsplat?.(VELAM_DAMAGE, { mine: 17, others: 17 }, { current: 0, max: VELAM_DAMAGE });
       });

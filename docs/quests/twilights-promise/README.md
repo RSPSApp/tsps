@@ -88,6 +88,8 @@ name a recording by its first eight characters.
   crypt gate (71, 7c529e18 t423, c01f812a t730) and Velam's chest, which the player opens (536, sound 52) a tick before
   the letter is found (sound 51), shut again two ticks later (7c529e18 t1617-1620). Ours: a player no longer beside the
   chest on that tick gets nothing.
+- **fixed** Velam's execution is heard: the swing (2500) with Ennius's strike, and a tick later the blow and the fall
+  (1979, 512) (7c529e18 t1749-1750).
 
 ## Runs
 

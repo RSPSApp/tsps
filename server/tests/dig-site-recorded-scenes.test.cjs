@@ -15,6 +15,7 @@ const TEDDY = 673, SKULL = 671, CUP = 672, UNCUT_OPAL = 1625, OPAL = 1609;
 const STUDENT = (item) => `quest.the_dig_site.student.${item}`;
 const TERRY = 3639, DOUG = 3629, TALISMAN = 681, ROPE = 954;
 const MUSEUM_TALISMAN = 3644, MUSEUM_TABLET = 3643;
+const TABLET = 699, KEY = 709, GOLD_BAR = 2357;
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -287,4 +288,20 @@ for (const [name, id, loc, at, tied, climbing, landing] of WINCHES) test(`the ${
   for (let i = 0; i < 8 && !f.animations.length; i++) h.tick(f);
   assert.deepEqual([f.animations[0]?.id, f.player.getLocation().getY() < 4000], [828, true], "animated on the surface");
   assert.equal(xp() - before, 2, "none on the way up");
+});
+
+test("Doug's key and Terry's gold bars come in boxes, and the quest completes on the Continue of the second (f363cd11 t3683, t4306-4311)", async (t) => {
+  const f = actor(t, { stage: 6 });
+  await h.talk(f, beside(f, DOUG, EXAM_CENTRE));
+  await until(f, "Doug hands you a key.", ["How could I move a large pile of rocks?"]);
+  assert.deepEqual([boxItem(f), count(f, KEY)], [[KEY, 400], 1]);
+  const g = actor(t, { stage: 8, items: [TABLET] });
+  const terry = beside(g, TERRY, EXAM_CENTRE);
+  await g.connection.dispatch([{ type: "item_on_npc", widgetId: 149 << 16, itemId: TABLET, slot: 0, targetIndex: terry.getIndex() }]);
+  for (let i = 0; i < 5 && !h.shown(g); i++) h.tick(g);
+  await until(g, "The expert gives you 2 gold bars as payment.");
+  assert.deepEqual(boxItem(g), [GOLD_BAR, 400]);
+  assert.deepEqual([h.stage(g), count(g, TABLET), count(g, GOLD_BAR)], [8, 1, 0]);
+  await h.continueLine(g);
+  assert.deepEqual([h.stage(g), count(g, TABLET), count(g, GOLD_BAR)], [9, 0, 2]);
 });

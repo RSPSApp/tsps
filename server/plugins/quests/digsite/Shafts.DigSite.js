@@ -79,6 +79,7 @@ const LETTER_LOST = "15z9zB";
 const DOUG_NO_KEY = "d7Muu3";
 const DOUG_HAS_KEY = "C9F0Ny";
 const DOUG_KEY_MESSAGE = "myn9J4";
+const GOLD_BARS_MESSAGE = "jxyD7b";
 const RUN_TO_ENTRANCE = "nPRQNy";
 const QUEST_COMPLETE_ACTION = "NwSdYK";
 
@@ -247,7 +248,13 @@ function blowTheBricks(player, event) {
 function handleAction(event) {
   const { player, npcId, stepId } = event;
   if (npcId === TERRY_NPC_ID && stepId === QUEST_COMPLETE_ACTION) return finishQuest(player);
-  if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) return S.give(player, items().CHEST_KEY_2);
+  // Each comes in a box with its item (rsprox.com f363cd11 ticks 3683 and 4306).
+  if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) {
+    S.give(player, items().CHEST_KEY_2);
+    event.box = { items: [items().CHEST_KEY_2] };
+    return;
+  }
+  if (npcId === TERRY_NPC_ID && stepId === GOLD_BARS_MESSAGE) event.box = { items: [items().GOLD_BAR] };
   if (stepId === RUN_TO_ENTRANCE && pendingBlast.delete(player)) blowTheBricks(player, event);
 }
 

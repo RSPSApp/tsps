@@ -569,6 +569,20 @@ The way out isn't captured: none of the recordings in the dungeon leaves through
 2796,3615, the tile the agent `transports.json` gives and the one captured players stood on to enter,
 and it takes the entrance's one-tick move with nothing played (ours).
 
+## Crossings with no recording of their own
+
+Added by hand on 2026-12-23, with a `source` on each row. Ladders asked "Which way would you like to climb?" for the
+stairs and ropes and then found nothing on the map either way; the tower's ladder did nothing. Every landing is the agent
+`transports.json`'s:
+
+- **Tarn's Lair:** the stairs 17098 at 3144,4548, 3158,4556 and 3184,4556 and 18973 at 3141,4554. The same stairs are
+  recorded elsewhere in the lair and land four tiles on, a floor down, as these do; the sound (775) and ticks are theirs.
+- **Stalker Den:** the ropes 57275 and 57276, each from either side. The two ticks are ours, as nearly
+  every two-way row takes (in one, a double click can lead straight back).
+- **Ranging Guild:** the tower ladder 11661, past the middle floor to plane 2, and its ladder down (11662), back to the
+  ground. Ladders left the player going down on the middle floor, whose ladder only climbs up. They play the ordinary
+  ladder's climbs (828 and 827) and ticks.
+
 ## Jatizso's wall towers
 
 Jatizso's five wall towers each have a ladder (`frisd_izso_ladder_bottom`, 21395, Climb-up) on

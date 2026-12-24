@@ -29156,7 +29156,7 @@
               "varp:423",
               "text:Mountain Daughter"
             ],
-            "verifiedCommit": "19e02e2ffb97cdabbfc41fb1442a55bb74048039",
+            "verifiedCommit": "2db7d4fbad294d70ef3c9171ed64a9ec060a6810",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -29317,6 +29317,7 @@
                 "uncovered": [
                   "About 200 lines of the page (other answers, talks between steps and after the quest, the camp dwellers): no public recording found. They keep the default chat animation.",
                   "The words of the pool's reminder about the peace are missing from the Wiki and from every public recording found; it plays without them.",
+                  "The guard at the rockslide before the quest: his refusal of the way in, to an outerlander and to a Fremennik, and the way out for a player who came in by the rope follow the Wiki's transcript; no public recording found.",
                   "Our reading, with no public recording: \"What is it, outerlander?\" as Hamal's greeting before Brundt names the rock, the bushes' talk under his food topic, and the Kendal's two other challenge lines working like \"Come and try!\".",
                   "Not sent: the busy varbit (12393) outside the crossings and scenes, script 1508 (box layout) and scripts 4517 and 4518."
                 ],

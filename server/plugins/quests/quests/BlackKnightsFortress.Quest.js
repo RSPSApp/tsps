@@ -341,6 +341,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (!FORTRESS_GUARD_NPC_IDS.has(event.npcId)) return;
     const action = String(event.definition?.getActions?.()[event.clickType - 1] ?? "").toLowerCase();
     if (action !== "talk-to") return;
+    pluginApi.emitCustomEvent("black-knights-fortress:guard-talk", event); // King's Ransom gives them news
+    if (event.handled) return;
     if (playVariant(pluginApi, event.player, event.npcId, BKF_PAGE, guardVariant(event.player))) event.handled = true;
   }
 
@@ -674,6 +676,10 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
 
     if (objectId === SECRET_WALL_LOC_ID) {
       if (!action.includes("push")) return;
+      // King's Ransom has its own terms for who goes behind it.
+      const push = { player, handled: false };
+      pluginApi.emitCustomEvent("black-knights-fortress:push-wall", push);
+      if (push.handled) { event.handled = true; return; }
       player.sendMessage("You push against the wall. You find a secret passage.");
       crossDoor(player, event.object);
       event.handled = true;

@@ -591,16 +591,16 @@ test('window close takes a leftover platter; shutdown keeps it for the save; a c
   PM.emitServerShutdown({timestamp:Date.now()});
   assert.equal(Scene.active(),false);assert.equal(player.getInventory().getAmount(platter),1,'a restart mid-event keeps it in the save');
 });
-test('the shipped events.json window opens the dinner on 10 December and closes it on 7 January',t=>{
+test('the shipped events.json window opens the 2025 dinner on 10 December 2025 and closes it on 7 January 2026',t=>{
   // Real EventScheduler (registered in before), real data/events.json and its owned clock task; only Date.now is mocked.
-  let now=Date.parse('2026-12-09T23:59:59Z');t.mock.method(Date,'now',()=>now);
+  let now=Date.parse('2025-12-09T23:59:59Z');t.mock.method(Date,'now',()=>now);
   const clock=()=>{const task=[...c.TaskManager.pendingTasks.toArray(),...c.TaskManager.activeTasks].find(k=>k.key==='event-scheduler:clock'&&k.isRunning());assert.ok(task,'scheduler owns one clock');task.execute();};
   t.after(()=>{PM.emitServerShutdown({timestamp:now});assert.equal(Scene.active(),false);});
   PM.emitServerStartup({timestamp:now});assert.equal(Scene.active(),false,'closed the second before the window');
-  now=Date.parse('2026-12-10T00:00:00Z');clock();assert.equal(Scene.active(),true,'opens at the window start');
+  now=Date.parse('2025-12-10T00:00:00Z');clock();assert.equal(Scene.active(),true,'opens at the window start');
   const q={key:'christmas-2025',active:null};PM.emitCustomEvent('events:status',q);assert.equal(q.active,true);
-  now=Date.parse('2027-01-06T23:59:59Z');clock();assert.equal(Scene.active(),true);
-  now=Date.parse('2027-01-07T00:00:00Z');clock();assert.equal(Scene.active(),false,'closes at the window end');
+  now=Date.parse('2026-01-06T23:59:59Z');clock();assert.equal(Scene.active(),true);
+  now=Date.parse('2026-01-07T00:00:00Z');clock();assert.equal(Scene.active(),false,'closes at the window end');
   assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[],'no archive left installed after the window');
 });
 test('real per-player morph owners expose only the appropriate table and bar operations',t=>{

@@ -169,18 +169,21 @@ module.exports = function registerLassar(api, ctx) {
     if (switching.has(p)) return;
     switching.add(p);
     questHud.delete(p); // the transition takes the overlay
+    restoring.delete(p);
     const s = sender(p);
     s.sendSubInterface?.(OVERLAY, TRANSITION, 1);
     s.sendClientScript?.(2893, (TRANSITION << 16) | 1, (TRANSITION << 16) | 2, 38743, 0, -1, -1);
     sound(p, 3952);
     minimap(p, true);
     freeze(p, true);
+    // Teleported out or dead meanwhile: the puddle does not take them, and the screen, minimap and movement are given back.
+    let here = onTheWay(p);
     nextTicks(p, 1, () => {
-      if (died(p)) return;
+      if (!here()) return;
       p.moveTo(new core.Location(destination[0], destination[1], 0));
+      here = onTheWay(p);
       const state = update(p, { ...patch, inShadow: toShadow });
-      shadowLeftAt.delete(p);
-      if (!toShadow) shadowLeftAt.set(p, now());
+      if (toShadow) drainsFrom.set(p, Infinity);
       syncScene(p, state);
     });
     nextTicks(p, 3, () => {
@@ -190,8 +193,12 @@ module.exports = function registerLassar(api, ctx) {
     });
     nextTicks(p, 4, () => {
       switching.delete(p);
-      if (toShadow) showQuestHud(p);
-      else sender(p).closeSubInterface?.(OVERLAY);
+      if (toShadow) drainsFrom.set(p, now() + 1);
+      if (here()) {
+        showQuestHud(p);
+        if (!toShadow) restoring.set(p, null);
+      }
+      else if ([undefined, TRANSITION].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId)) sender(p).closeSubInterface?.(OVERLAY);
     });
   }
   const FRAGMENTS = () => [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
@@ -219,7 +226,10 @@ module.exports = function registerLassar(api, ctx) {
   // ---- Sanity and whispers --------------------------------------------------------------------
   let fallbackTick = 0;
   const now = () => core.World?.getProcessCycle?.() ?? fallbackTick;
-  const shadowLeftAt = new WeakMap();
+  const sanityLostAt = new WeakMap(); // player -> the tick the realm last took sanity (live's varbit 15069)
+  // rsprox 1703, sixteen ways in (12433-15749): the realm takes the first point the tick after the HUD is up (14588, 14589).
+  const drainsFrom = new WeakMap(); // player -> that tick; Infinity while the screen is still covered
+  const loseSanity = (p, sanity) => { sanityLostAt.set(p, now()); update(p, { sanity }); };
   const whispers = new WeakMap(); // player -> { next, queue }
   // The transcript's sixteen lines and the one more heard in rsprox 1703 (the king).
   const WHISPERS = [
@@ -250,7 +260,9 @@ module.exports = function registerLassar(api, ctx) {
     strangeVoice(p, entry.queue.shift());
     entry.next = now() + (entry.queue.length ? WHISPER_LINE_TICKS : WHISPER_GAP);
   }
-  const SANITY_RESTORE_DELAY = 8; // rsprox 1703, 249820-249999
+  // rsprox 1703, sixteen ways back (261998-326973): 10 a tick from the ninth tick after the last loss, or, when that has
+  // passed, from the tick the HUD is back (299187-299732, 309171-309732).
+  const SANITY_RESTORE_DELAY = 9;
   /**
    * Wiki, Sanity: at 0 "the player will receive the message", then "damage every 2 ticks; this starts at 5 damage, and
    * doubles afterwards; 10 damage at 4 ticks, 20 at 6, 40 at 8, 80 at 10", and a sixth hit of 160.
@@ -260,6 +272,7 @@ module.exports = function registerLassar(api, ctx) {
   function loseMind(p) {
     const ticks = (insanity.get(p) ?? -1) + 1;
     insanity.set(p, ticks);
+    sanityLostAt.set(p, now()); // none left to lose: the wait still counts from the realm's last tick
     if (ticks === 0) p.sendMessage(INSANITY.line);
     else if ((ticks + 1) % INSANITY.every === 0) { // a hit queued here lands on the next tick
       const damage = INSANITY.first * 2 ** ((ticks + 1) / INSANITY.every - 1);
@@ -271,16 +284,17 @@ module.exports = function registerLassar(api, ctx) {
     const sanity = Math.max(0, Math.min(100, Number(state.sanity ?? 100)));
     if (sanity > 0 || !state.inShadow) insanity.delete(p);
     if (state.inShadow) {
+      if (now() < (drainsFrom.get(p) ?? 0)) return;
       if (shielded(p, state)) return; // next to a shadow blocker (Wiki)
       // shortcut: a conversation holds the drain (1703: 43 at t14627, 42 at t14637, over the remnant's talk).
       if (p.getDialogueManager?.()?.isActive?.()) return;
       if (sanity === 0) loseMind(p);
-      else update(p, { sanity: sanity - 1 });
+      else loseSanity(p, sanity - 1);
       return;
     }
-    if (sanity >= 100) return;
-    const left = shadowLeftAt.get(p);
-    if (left != null && now() - left < SANITY_RESTORE_DELAY) return;
+    if (sanity >= 100 || switching.has(p)) return;
+    const lost = sanityLostAt.get(p);
+    if (lost != null && now() - lost < SANITY_RESTORE_DELAY) return;
     update(p, { sanity: Math.min(100, sanity + 10) });
   }
 
@@ -373,7 +387,7 @@ module.exports = function registerLassar(api, ctx) {
       const state = stateOf(p);
       if (!state.inShadow || inside(p) || shielded(p, state)) return;
       const drain = SOUL.drain[0] + Math.floor(Math.random() * (SOUL.drain[1] - SOUL.drain[0] + 1));
-      update(p, { sanity: Math.max(0, Number(state.sanity ?? 100) - drain) });
+      loseSanity(p, Math.max(0, Number(state.sanity ?? 100) - drain));
       p.showHitsplat?.(drain, { mine: SOUL.splat, others: SOUL.splat }, false);
       animate(p, SOUL.struck);
       sound(p, SOUL.struckSound, 5);
@@ -1022,11 +1036,29 @@ module.exports = function registerLassar(api, ctx) {
   const POST_KILL_HUD_DELAY = 6;
   /** Players whose sanity HUD the chapter opened. It goes as they leave Lassar; in the fight the HUD is the boss plugin's. */
   const questHud = new WeakSet();
+  /**
+   * Back from the Shadow Realm the HUD stays until sanity is full, and closes three ticks after that (rsprox 1703, thirteen
+   * times, first 262930-263059); a puddle used in those three keeps it (266717-267321). Player -> the tick it closes, null until full.
+   */
+  const restoring = new WeakMap();
+  const RESTORED_HUD_TICKS = 3;
   function showQuestHud(p) {
     sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
     questHud.add(p);
+    restoring.delete(p);
+  }
+  function processRestoredHud(p, state) {
+    if (!restoring.has(p) || Number(state.sanity ?? 100) < 100) return;
+    const closes = restoring.get(p);
+    if (closes === null) restoring.set(p, now() + RESTORED_HUD_TICKS);
+    else if (now() >= closes) closeQuestHud(p);
+  }
+  /** A login in the Shadow Realm, once the client has its game frame. Inferred: no recording logs in there. */
+  function onBootstrap({ player: p }) {
+    if (p && inChapter(p) && stateOf(p).inShadow && inLassar(tileOf(p.getLocation())) && !inside(p)) showQuestHud(p);
   }
   function closeQuestHud(p) {
+    restoring.delete(p);
     if (!questHud.delete(p) || inside(p)) return;
     if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
   }
@@ -1067,6 +1099,7 @@ module.exports = function registerLassar(api, ctx) {
     syncScene(p, state);
     processCathedral(p, state, position);
     processSanity(p, state);
+    processRestoredHud(p, stateOf(p));
     processShadowNpcs(p, state);
     if (state.inShadow && !inside(p)) processWhispers(p);
   }
@@ -1298,6 +1331,9 @@ module.exports = function registerLassar(api, ctx) {
     whispers.delete(p);
     picking.delete(p);
     questHud.delete(p);
+    restoring.delete(p);
+    sanityLostAt.delete(p);
+    drainsFrom.delete(p);
   }
 
   [I.SHADOW_BLOCKER, I.REVITALISING_IDOL, I.ANIMA_PORTAL, I.BASIC_SHADOW_TORCH, I.SUPERIOR_SHADOW_TORCH, I.PERFECTED_SHADOW_TORCH]
@@ -1312,6 +1348,7 @@ module.exports = function registerLassar(api, ctx) {
   api.onCustomEvent("ground-items:taken", pickUp);
   api.onCanEquip?.(blockRing);
   api.onPlayerLogout?.(onLogout);
+  api.onCustomEvent("player:bootstrap-complete", onBootstrap);
 
   return {
     returnLost, handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,

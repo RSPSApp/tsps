@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-23, branch fix/etceteria-dungeon: the Miscellania and Etceteria dungeon stays open after the quest (Wiki, Miscellania and Etceteria dungeon, revision 15395716; Hole (Etceteria), revision 14728822). The crevices did nothing from completion on and the hole had no code. The kids' crevice and the tunnel led out to the wrong side or to a tile nobody can leave, and the ropeswing could not be crossed back; the ways across are capture 91's (a Leagues world), the ways out the agent transports.json's. A quest completed by command now gets the end values capture 91 leaves. The hole opens with the quest's end; between the snake's death and that, the guard there refuses. The Giant Sea Snake's chamber stays shut. Ours: a ridden lift waits at the end its player arrives at. Verified by server/tests/etceteria-dungeon-after-the-quest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RoyalTrouble.Quest.js",
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/etceteria-dungeon-after-the-quest.test.cjs"
+  ]
+}

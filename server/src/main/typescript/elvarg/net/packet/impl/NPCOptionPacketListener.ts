@@ -199,7 +199,10 @@ export class NPCOptionPacketListener {
     // Only a CombatSpell may enter Combat.castSpellOn: an effect spell has no hits/maximumHit, so
     // the combat method would throw on it. Utility spells stay on the scripted route, which also
     // rejects them when no plugin takes the cast.
-    const allowed = !!combatSpell && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
+    // A plugin whose scene answers a combat spell on an attackable NPC sets `scripted`, and its spell-on-NPC hook gets the cast.
+    const route = { player, npc, spell, spellId, scripted: false };
+    if (combatSpell && areaPermission !== false) PluginManager.emitCustomEvent("magic:npc-spell-route", route);
+    const allowed = !!combatSpell && !route.scripted && (areaPermission ?? !!npc.getCurrentDefinition?.(player)?.isAttackable?.());
     if (!allowed) {
       if (BoatManager.rootLocation(player).getZ() !== BoatManager.rootLocation(npc).getZ()) return false;
       player.getMovementQueue().reset();

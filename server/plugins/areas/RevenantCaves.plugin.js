@@ -355,11 +355,11 @@ function deathBegan({ player }) {
 }
 
 /**
- * Whether a death to no player where `player` stands counts as PvP. `revenant-caves:counts-as-pvp` { player, pvp }: a mode
- * may answer no (a league's death makes a grave). Ours: a bot's death keeps its grave, so bots don't stock the floor.
+ * Whether a death to no player where `player` stands counts as PvP. `revenant-caves:counts-as-pvp` { player, pvp }: another
+ * plugin may answer no, and the death makes a grave (a league's does).
  */
 function deathHereCountsAsPvp(player) {
-  if (!inCaves(player.getLocation()) || player.isPlayerBot?.() === true) return false;
+  if (!inCaves(player.getLocation())) return false;
   const request = { player, pvp: true };
   api?.emitCustomEvent("revenant-caves:counts-as-pvp", request);
   return request.pvp === true;

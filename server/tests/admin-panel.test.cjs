@@ -778,13 +778,15 @@ test("the canonical source providers describe all implemented teleport families 
   place("Items/Teleport tablets", "Ape atoll teleport", [2770, 9100, 0]);
   place("Items/Teleport tablets", "Varrock teleport: Grand Exchange", [3163, 3478, 0]);
   place("Items/Teleport scrolls", "Guthixian temple teleport", [4063, 4557, 0]);
+  assert.equal(group("Items/Enchanted lyre").length, 4);
+  place("Items/Enchanted lyre", "Jatizso", [2409, 3809, 0]);
   place("Spirit trees", "Etceteria", [2612, 3858, 0]);
   place("Runecrafting/Mysterious ruins", "Blood altar", [3239, 4832, 0]);
   place("NPC teleports/Aubury", "Rune essence mine", [2913, 4832, 0]);
   const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
   const maxSources = new Set([Capes.MAX.cape, ...Capes.COMBINED_BY_CAPE.keys()].map(id => core.CacheDefinitions.getItem(id).name));
   for (const source of maxSources) assert.equal(group(`Skillcapes/${source}`).length, source === "Max cape" ? 20 : 18, source);
-  assert.ok(!groups.some(value => value.path.includes("Enchanted lyre") || value.path.includes("Grand seed pod")), "unimplemented travel must not become a fake static button");
+  assert.ok(!groups.some(value => value.path.includes("Grand seed pod")), "unimplemented travel must not become a fake static button");
   assert.ok(!groups.flatMap(value => value.places).some(place => place.name === "teleport to house"), "a fallback portal must not masquerade as a player house");
   for (const source of groups) {
     assert.equal(new Set(source.places.map(value => value.key)).size, source.places.length, `deduplicated ${source.path}`);

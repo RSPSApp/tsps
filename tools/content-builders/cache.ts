@@ -342,13 +342,15 @@ export class BuilderCache {
                 for (const row of changes[add] ?? []) if (!table[field].some((existing: any) => existing.item_id === row.item_id)) table[field].push(structuredClone(row));
                 table[field] = table[field].filter((row: any) => !(changes.removeSections ?? []).includes(row.section));
             }
-            const entries = [...table.entries, ...table.tertiary];
+            // An item that comes with a row's own (`bonus_drops`) is a row of its own here, at the same chance.
+            const entries = [...table.entries, ...table.tertiary, ...(table.tertiary_groups ?? []).flatMap((group: any) => group.entries ?? [])]
+                .flatMap((row: any) => [row, ...(row.bonus_drops ?? []).map((bonus: any) => ({ ...row, noted: false, ...bonus, comesWith: row.name }))]);
             const rows = entries.slice(0, 80).map((row: any) => ({
                 itemId: Number.isInteger(row.item_id) ? row.item_id : -1,
                 name: String(row.name ?? row.shared_table ?? (row.nothing ? 'Nothing' : 'Conditional table entry')).slice(0, 120),
                 amount: Array.isArray(row.quantity) ? row.quantity.join(' to ') : String(row.quantity_raw ?? 'See source rules').slice(0, 100),
                 chance: row.always ? 'Guaranteed, if eligible' : row.rarity_raw ? String(row.rarity_raw).slice(0, 100) : row.weight > 0 && row.out_of > 0 ? `${row.weight} in ${row.out_of} source rolls` : 'See source rules',
-                conditions: [...(row.notes ?? []).map((v: any) => String(v).slice(0, 250)), ...(row.separate_roll ? ['Separate roll'] : []), ...(row.shared_table ? ['Shared table'] : []), ...(row.noted ? ['Noted item'] : [])].slice(0, 8)
+                conditions: [...(row.notes ?? []).map((v: any) => String(v).slice(0, 250)), ...(row.separate_roll ? ['Separate roll'] : []), ...(row.shared_table ? ['Shared table'] : []), ...(row.noted ? ['Noted item'] : []), ...(row.comesWith ? [`Comes with ${row.comesWith}`] : [])].slice(0, 8)
             }));
             return [{ name: String(table.table_name ?? table.label ?? ref).slice(0, 160), rows, more: Math.max(0, entries.length - rows.length) }];
         });

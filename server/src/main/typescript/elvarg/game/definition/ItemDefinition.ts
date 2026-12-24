@@ -408,6 +408,14 @@ export class ItemDefinition {
     }
 
     /** The item the bank holds for this one: a note's item, or a fresh item's plain form ({@link setPlainForm}). */
+    /**
+     * The id `itemId` has in a bank: a note's item, or the id itself. An item without a definition keeps its id
+     * (a custom item whose plugin was removed), so it is still there when the definition comes back.
+     */
+    public static unnotedId(itemId: number): number {
+        return this.forId(itemId).unNote() ?? itemId;
+    }
+
     public unNote(): number {
         if (this.noted && this.noteId >= 0) return this.noteId;
         return ItemDefinition.plainForms.get(this.id)?.id ?? this.id;

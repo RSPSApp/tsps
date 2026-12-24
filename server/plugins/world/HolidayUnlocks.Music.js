@@ -20,6 +20,7 @@ const EVENT_TYPES = {
   "easter-2026": 1,
   "halloween-2025": 2,
   "christmas-2025": 3,
+  "christmas-2026": 3,
 };
 /** The track the current event itself awards by playing it; completion gives earlier years. */
 const CURRENT_TRACK_NAMES = {

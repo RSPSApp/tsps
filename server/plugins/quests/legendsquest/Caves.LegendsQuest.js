@@ -752,16 +752,26 @@ function register(api, common) {
     ]);
   }
 
-  function offerBowl(player) {
-    common.menu(player, TEXT.BOWL_MENU_TITLE, [[TEXT.BOWL_MENU[0], forgeBowl], [TEXT.BOWL_MENU[1], () => {}]]);
+  function offerBowl(player, declined = () => {}) {
+    common.menu(player, TEXT.BOWL_MENU_TITLE, [[TEXT.BOWL_MENU[0], forgeBowl], [TEXT.BOWL_MENU[1], declined]]);
   }
 
-  /** Smith on an anvil with gold bars: live asks before anything else (t2596-2606). */
+  /**
+   * Smith on an anvil with gold bars: live asks before anything else, and "No." with nothing else to make closes the box
+   * and says nothing (t2596-2606). Ours: with something else to make, "No." offers the click to it (Lunar Diplomacy's helm),
+   * then goes on to the usual Smith click ("smithing:anvil-smith" in Anvil.Smithing.js), so the gold bars don't close the
+   * anvil to other work.
+   */
   function smithAtAnvil(request) {
     const { player } = request;
-    if (request.handled || !player || !common.has(player, ITEM.GOLD_BAR) || !knowsBowl(player)) return;
+    if (request.handled || request.bowlDeclined || !player || !common.has(player, ITEM.GOLD_BAR) || !knowsBowl(player)) return;
     request.handled = true;
-    offerBowl(player);
+    offerBowl(player, () => {
+      const proceed = () => request.proceed?.({ quiet: true });
+      const again = { ...request, handled: false, bowlDeclined: true, proceed };
+      api.emitCustomEvent("smithing:anvil-smith", again);
+      if (!again.handled) proceed();
+    });
   }
 
   /** Wiki: Gold bowl ("using two gold bars on an anvil"). Ours: the bar on an anvil asks what Smith asks. */

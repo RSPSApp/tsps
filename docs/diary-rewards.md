@@ -149,6 +149,14 @@ Final verification: fresh build and32/32 focused diary/alchemy/gameframe checks.
 
 Worn Rada's blessing 1 to 4 give a 2/4/6/8% chance, per landed fish, of the same catch again (a stackable catch doubles, so 14 karambwanji become 28), with no extra experience or bait (no extra crystal harpoon charge either, which is inferred, not Wiki), and the message "Rada's blessing enabled you to catch an extra fish." (Wiki; no capture confirms the wording or channel). On an infernal harpoon the extra fish has its own chance to be cooked, which gives Cooking XP and uses an infernal charge. Junk from a big net is left out, which the Wiki doesn't settle. Fishing Trawler, Tempoross and drift nets don't use it. Spirit flakes in ordinary fishing are not built. See `server/plugins/skills/fishing/RadasBlessing.Fishing.js`.
 
+## Return Orb
+
+In Lunar Isle's bank a table becomes the [Return Orb](https://oldschool.runescape.wiki/w/Return_Orb) once the elite Fremennik Diary is complete (cache: loc 29712 on `fremennik_diary_elite_complete`). It works once the reward is claimed.
+
+- Teleport asks "Would you like to be teleported back to Rellekka?" and casts a Lunar teleport. "Yes, and don't ask again." is saved, and later uses skip the question.
+- Inferred, as no recording has the orb: the exact landing (a free tile around where the Fremennik sea boots land; the Wiki's [Rellekka](https://oldschool.runescape.wiki/w/Rellekka) page only says the Moon Clan's trip, which the orb replaces, goes to the marketplace), the refusal before the claim, and that Ponder always asks and its plain "Yes." brings the question back.
+- The unit is `server/plugins/items/diaryrewards/ReturnOrb.DiaryRewards.js`; tests: `server/tests/return-orb.test.cjs`.
+
 ## Kandarin headgear and normal trees
 
 Worn in the head slot, any of Kandarin headgear 1 to 4 doubles the regular logs a normal tree gives, with

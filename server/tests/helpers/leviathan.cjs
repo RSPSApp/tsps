@@ -102,6 +102,7 @@ function harness(t, awakened = false, startingHitpoints = 99) {
       fight.boss.getCombat().getHitQueue().process(cycle);
       fight.process();
       p.getCombat().getHitQueue().process(cycle);
+      dispatch('onPlayerProcess', { player: p });
       for (const task of [...tasks]) if (task.isRunning()) task.tick();
     }
   };

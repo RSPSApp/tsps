@@ -218,3 +218,31 @@ test("the stars land ten cycles later for each tile they fly: the transformation
     assert.deepEqual(stars.splice(0), [[3444, 9742], [3442, 9737], [3438, 9742]].map((from, i) => [...from, ends[i]]));
   }
 });
+
+const AT_CAMP = [3439, 3337, 0];
+const held = (f, id) => f.player.getInventory().getAmount(id);
+/** The Filliman this player has at the camp, called up by the grotto entrance; the talk that opens is closed. */
+async function callFilliman(f) {
+  await h.clickObject(f, O.GROTTO, [3440, 3337]);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.tick(f);
+  return npcs(f, [N.FILLIMAN_TARLOCK])[0];
+}
+const useOn = (f, npc, itemId) => h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId), widgetId: 149 << 16 });
+
+test("the journal goes, with stage 30, as his line about it is continued (b63de824 t3211-3212, bf485a95 t1747-1752)", async (t) => {
+  const f = actor(t, { stage: 25, at: AT_CAMP, items: [I.JOURNAL] });
+  await useOn(f, await callFilliman(f), I.JOURNAL);
+  await until(f, "It's all coming back to me now.");
+  h.ticks(f, 3);
+  assert.deepEqual([h.stage(f), held(f, I.JOURNAL)], [25, 1]);
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), held(f, I.JOURNAL)], [30, 0]);
+
+  const dropped = actor(t, { stage: 25, at: AT_CAMP, items: [I.JOURNAL] });
+  await useOn(dropped, await callFilliman(dropped), I.JOURNAL);
+  await until(dropped, "It's all coming back to me now.");
+  dropped.player.getInventory().deleteNumber(I.JOURNAL, 1);
+  await h.continueLine(dropped);
+  assert.equal(h.stage(dropped), 25, "without it there is nothing to hand over");
+});

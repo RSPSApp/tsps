@@ -1194,9 +1194,9 @@ module.exports = function registerNatureSpiritQuest(api) {
         }
       };
     }
-    // Capture 548-549: the journal goes and stage 30 comes with this line, after the leafing box.
+    // The journal goes and stage 30 comes as this line is continued (rsprox.com b63de824 t3212, bf485a95 t1752; capture 549).
     if (text.startsWith(LINE.COMING_BACK) && stage === STAGE_SHOWN_MIRROR) {
-      event.before = () => {
+      event.after = () => {
         if (quest.getStage(player) !== STAGE_SHOWN_MIRROR || !held(player, JOURNAL_ITEM_ID) || !wearingGhostspeak(player)) return;
         player.getInventory().deleteNumber(JOURNAL_ITEM_ID, 1);
         quest.setStage(player, STAGE_GIVEN_JOURNAL);

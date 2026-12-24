@@ -412,7 +412,7 @@ test('mandatory source route reaches completion through the registered handlers'
   assert.equal(p.inventory.getAmount(JOURNAL), 1);
   emit(h, 'npc-dialogue:action', { npcId: N.FILLIMAN_TARLOCK, stepId: 'JPq1Gd', kind: 'message' });
   assert.equal(h.quest.getStage(p), 25, 'giving it is only the box (capture 541)');
-  line(N.FILLIMAN_TARLOCK, "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now.").before();
+  line(N.FILLIMAN_TARLOCK, "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now.").after();
   assert.equal(h.quest.getStage(p), 30, 'capture 549');
   assert.equal(p.inventory.getAmount(JOURNAL), 0);
   const papyrus = emit(h, 'npc-dialogue:action', { npcId: N.FILLIMAN_TARLOCK, stepId: 'WT-fQ8', kind: 'message' });

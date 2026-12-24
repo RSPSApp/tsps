@@ -38,7 +38,7 @@ Live's own values, each moved where live moves it:
 | 10 | "Enter" on the swamp gate's warning screen (223; b63de824 3035, bf485a95 1491) |
 | 20 | Filliman's "Don't be silly now! That in no way reflects the truth!" continued (381) |
 | 25 | "It must be a sign..." continued (514) |
-| 30 | "It's all coming back to me now..." shows, the journal goes (549) |
+| 30 | "It's all coming back to me now..." continued, the journal goes (549; b63de824 3212, bf485a95 1752) |
 | 35 | the papyrus box continued, the spell given (584) |
 | 40 | three ticks into Drezel's blessing (750) |
 | 45 | the Bloom spell's effect, two ticks after the cast (868) |

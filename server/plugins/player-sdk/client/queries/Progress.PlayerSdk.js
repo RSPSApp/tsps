@@ -91,7 +91,7 @@ class SdkQueriesProgress {
    * The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a
    * transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary
    * tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills:
-   * "40 Agility; 30 Thieving"`, `items: "1925=1|ROPE=1"`, `quests: "Dragon Slayer I"`, `varbits: "4560>2"`), or friendlier:
+   * "40 Agility; 30 Thieving"`, `items: "1925=1|ROPE=1"` (`"WORN_616=1"`: worn, not only carried), `quests: "Dragon Slayer I"`, `varbits: "4560>2"`), or friendlier:
    * `skills: { agility: 40 }`, `quests: ["Dragon Slayer I"]`, `items: [{ id: 954, count: 1 }]` (all of them).
    */
   unmetRequirements(requirement = {}) {

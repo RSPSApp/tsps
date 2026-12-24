@@ -41,17 +41,10 @@ const ROOMS = Object.freeze([
   { name: "Metal dragon task room", guard: () => GUARDS.hieve, monsters: ["Bronze dragon", "Iron dragon", "Steel dragon"], tiles: [[2628, 2684, 9413, 9466]] },
 ]);
 
-/**
- * How long a guard stays quiet after a refusal, whether the player clicks Attack again or hits back. Live they speak at
- * a click and at a swing back (rsprox 4066 t1138: no click in the 30 ticks before), then say nothing to ten more clicks
- * 1-11 ticks later (1077, 1084, 3040) or to 35 ticks of swings (docs/stronghold-slayer-cave.md), and speak again to a
- * click 138 ticks on (1084 t2950, t3088). The 100 between is ours, as in the Stronghold Slayer Cave.
- */
-const QUIET_TICKS = 100;
+/** A guard stays quiet after a refusal, to a click or a swing back, for QUIET_TICKS (world/GuardRefusals.js). */
+const { QUIET_TICKS, toldLately, noteRefusal } = require("../world/GuardRefusals");
 
 let api = null;
-/** Player -> the tick of the last refusal they were told. */
-const lastRefusal = new WeakMap();
 
 function questComplete(player, key) {
   const request = { player, key, complete: null };
@@ -69,15 +62,10 @@ function onTask(player, npc) {
 /** The guard's refusal: the game message and the line over the guard's head, together (captured for Steve). */
 function refuse(player, { id, name, line, expression }) {
   const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, World } = api.core;
-  lastRefusal.set(player, World.getProcessCycle());
+  noteRefusal(player, name, World.getProcessCycle());
   player.sendMessage(`${name} wants you to stick to your Slayer assignments.`);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new NpcDialogue(0, id, line, name, expression ? CacheDefinitions.getSeqId(expression) : undefined)));
-}
-
-function toldLately(player) {
-  const last = lastRefusal.get(player);
-  return last != null && api.core.World.getProcessCycle() - last < QUIET_TICKS;
 }
 
 function createRoom(pluginApi, room) {
@@ -100,7 +88,7 @@ function createRoom(pluginApi, room) {
       if (!this.refusesOffTask(player, target)) return null;
       // canAttack is also a permission probe (minions, target scans, the dwarf cannon, the agent MCP), which
       // must stay silent: only combat itself names the method.
-      if (method && player.getCombat?.()?.getTarget?.() === target && !toldLately(player)) refuse(player, room.guard(player));
+      if (method && player.getCombat?.()?.getTarget?.() === target && !toldLately(player, room.guard(player).name, api.core.World.getProcessCycle())) refuse(player, room.guard(player));
       return false;
     }
   }

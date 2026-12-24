@@ -74,6 +74,34 @@ test("a player who left the bridge comes back inside its doors", async (t) => {
   assert.equal(at(bridge), "3168,7859,1");
 });
 
+// The Wiki: "If you didn't already unlock the Castle Drakan teleport, you must return the same way you originally entered ...
+// Follow this path all the way to the red portal; then, pray to the shrine to unlock the Castle Drakan teleport."
+test("a player who never prayed at the shrine gets back through the portal on foot, and can still pray", async (t) => {
+  const unprayed = { [`${Q}castle-shrine-prayed`]: undefined };
+  // As the stairs from the refinery leave them (handleCastleLobbyStairs): the portal is there from native step 66.
+  const first = actor(t, 30, { ...unprayed, [`${Q}castle-native-stage`]: 66, "the-blood-moon-rises:refinery-progress": { started: true, phase: "escaped", killed: [] } });
+  h.PM.emitPlayerLogin({ player: first.player, username: first.player.getUsername() });
+  await enter(first);
+  assert.equal(h.stage(first), 40, "the castle's chapter starts");
+
+  const hunt = { nativeStage: 88, drawbridgeRepaired: true };
+  const back = actor(t, 50, { ...unprayed, [`${Q}blood-hunt`]: hunt });
+  await enter(back);
+  h.ticks(back, 5);
+  assert.equal(at(back), GROUP);
+
+  for (const stage of [30, 50, 60, 110]) {
+    const f = actor(t, stage, unprayed);
+    h.ticks(f, 3);
+    const object = h.core.MapObjects.getObjectsAt(new h.core.Location(3168, 7707, 0), null).find((o) => o.getId() === 61225);
+    const event = { player: f.player, object, objectId: 61225, definition: h.core.ObjectDefinition.forPlayer(61225, f.player),
+      location: { x: 3168, y: 7707, z: 0 }, option: "pray-to", clickType: 1, handled: false };
+    h.PM.emitObjectInteraction(event);
+    assert.equal(event.handled, true, `stage ${stage}`);
+    assert.equal(f.player.getAttribute(`${Q}castle-shrine-prayed`), true, `stage ${stage}`);
+  }
+});
+
 test("before the refinery the portal does nothing", async (t) => {
   const f = h.actor(t, { at: LOBBY, stage: 30 });
   await enter(f);

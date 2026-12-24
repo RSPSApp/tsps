@@ -277,6 +277,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 The fix was applied to the data: those NPCs' Wiki spawns in the 7 affected map squares (126) were removed and synced again with the fixed script, which added back only 5 bloodvelds, where the God Wars Dungeon really lacks them; the 9 same-tile copies elsewhere were removed. The three bards at each camp stay: three different NPCs on one Wiki pin.
 
+**The desert crevice's snakes** (3544) stood two to a tile a second way: the rows by hand were named "Desert snake", so the sync's name match missed them and added its own fourteen "Snake" rows on the same tiles. The fourteen copies are gone and all 33 hand rows carry the cache's name, so another sync pairs them. 37 are left, the Wiki's count: 14 in the crevice, 19 in the desert and 4 by Uzer. A hand row's `name` should be the cache name.
+
 
 ## Fight Arena
 
@@ -358,8 +360,39 @@ where, so all use 11241. No capture fights 11239 or 11241: they take the ordinar
 Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
-Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
+Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head, at a click or a swing back, and quiet
+for 100 ticks after. Peeve (11237)
 himself isn't spawned.
+
+Three more were short of the Wiki's pins, added on 23 December 2026 with their cave ids:
+
+| Monster | Was | Now | Checked against |
+| --- | --- | --- | --- |
+| Ankou | 10 | 16 × 7864 | rsprox 2948: 15 of 16 consecutive NPC indices seen |
+| Hellhound | 5 | 9 × 7877 | the Wiki's page and cave table only; no recording found on rsprox.net shows 7877 |
+| Ice giant | 6 | 10: 3 × 7878, 3 × 7879, 4 × 7880 | rsprox 2948: ten NPC indices with the same three, three and four ids |
+
+The Ice giant page has three further pins round 3356, 10055. They are left out, with a skip in `npc-spawn-sync.json`: the
+cave's own page says ten, and the recorder of 2948 stood by those tiles and saw none. The Wiki's pin at 3339, 10059 has a
+wall in the ice giant's north-east corner, so that one spawns a tile west, where rsprox 821 (a Grid Master event world, 679)
+shows a 7878 walking.
+They return 49 ticks (ankou, hellhound) and 29 ticks (ice giant) after they're gone: the Wiki's 50 and 30, less the one
+that recorded waits run short of it ([npc-respawns.md](npc-respawns.md)).
+
+## Wilderness Agility Course and Grimstone
+
+**The course's skeletons.** The course has sixteen level 18 skeletons of its own (13495-13501) and one ordinary level 25
+one (81 at 2982, 3947). The server had two more level 25 ones (77, 79) and none of its own. The sixteen stand on the
+Wiki's pins, and rsprox 448-461 (rev 233, main game) show each id on its pin; in 451 none goes more than five tiles from it.
+
+- They hunt 3 tiles (13495-13499) or 5 (13500, 13501): [npc-hunt-range.md](npc-hunt-range.md).
+- They are back 14 ticks after they're gone, all seven ids in the recordings.
+
+**Grimstone's Wallasalki.** Ten 5938 on the Wiki's pins; there were none. rsprox 948 (rev 235, main game, from a ship)
+shows nine of ten consecutive NPC indices on them, all 5938; the Wiki's page lists 5938 and 5939 without saying which
+stands where.
+
+Check: `node --test tests/duplicate-and-missing-spawns.test.cjs`.
 
 ## Defender of Varrock
 

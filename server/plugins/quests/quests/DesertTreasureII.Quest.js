@@ -180,6 +180,11 @@ module.exports = function registerDesertTreasureII(api) {
   function inChapter(p, key) {
     return !!p && stage(p) === S.CHAPTERS && !chapterPlaced(p, key);
   }
+  /**
+   * True once the Stranglewood is behind the player: its two rowboats still run, as silent fades (Wiki, Rowboat (Great
+   * Kourend): there from the start of the quest on; the way in after it: rsprox 3285 t18197-18205, 3344 t103-118).
+   */
+  const stranglewoodDone = (p) => !!p && chapterValue(p, "vardorvis") === CHAPTERS.vardorvis.done;
   /** The chapter left once three medallions are placed; its medallion is the "last medallion". */
   function lastChapter(p) {
     return stage(p) === S.CHAPTERS && placedCount(p) === 3 ? CHAPTER_KEYS.find(key => !chapterPlaced(p, key)) : null;
@@ -6166,9 +6171,9 @@ module.exports = function registerDesertTreasureII(api) {
       doubleItemStatement(p, KASONDE_NOTE, KASONDE_POTION, "You find a note and a potion in the desk.");
       return true;
     }
-    if (inChapter(p, "vardorvis") && objectId === STRANGLEWOOD_BOAT_IN_LOC
+    if ((inChapter(p, "vardorvis") || stranglewoodDone(p)) && objectId === STRANGLEWOOD_BOAT_IN_LOC
       && Math.abs(location.x - 1227) <= 2 && Math.abs(location.y - 3469) <= 2) {
-      const progress = Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0;
+      const progress = stranglewoodDone(p) ? 6 : Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0;
       if (progress < 4) {
         talk(p, N.GOLEM_3, "carnifex-maximus-vardorvis-boarding-the-rowboat-before-reading-the-note");
         return true;
@@ -6193,7 +6198,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (notes > 0) p.getInventory().deleteNumber(KASONDE_NOTE, notes);
         p.moveTo(new api.core.Location(1194, 3452, 0));
         syncNativeProgress(p);
-        if (p.getAttribute(STRANGLEWOOD_CITY_ENTERED)) spawnSurfaceKasonde(p);
+        if (inChapter(p, "vardorvis") && p.getAttribute(STRANGLEWOOD_CITY_ENTERED)) spawnSurfaceKasonde(p);
         if (!first) ghorrock.fadeIn(p);
       };
       nextTicks(p, first ? 3 : 2, () => {
@@ -6281,10 +6286,10 @@ module.exports = function registerDesertTreasureII(api) {
         !has(p, I.ARGIAN_BERRIES));
       return true;
     }
-    if (inChapter(p, "vardorvis") && objectId === STRANGLEWOOD_BOAT_OUT_LOC
+    if ((inChapter(p, "vardorvis") || stranglewoodDone(p)) && objectId === STRANGLEWOOD_BOAT_OUT_LOC
       && Math.abs(location.x - 1193) <= 2 && Math.abs(location.y - 3453) <= 2) {
-      // rsprox 1703 [3886-3891]: a silent fade.
-      ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(new api.core.Location(1227, 3470, 0)));
+      // The way in's silent fade (rsprox 1703 [3886-3891]), to the shore tile it was boarded from: 1227,3470 is the boat.
+      ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(new api.core.Location(1229, 3470, 0)));
       return true;
     }
     // rsprox 3229 [1796-1801]: a finished quest still goes down; the Wiki has the golem searched after it.

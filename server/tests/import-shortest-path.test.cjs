@@ -430,6 +430,32 @@ test('a removed row goes, and only it; one the source has dropped, a repeat or o
   }
 });
 
+test("a menu correction names the option the game's object has; a stale, repeated or malformed one changes nothing", () => {
+  const rows = () => ({ agility_shortcuts: [[[1, 1, 0], [1, 5, 0], 'Swim-to Tree', 9, '78 Agility'], [[1, 1, 0], [1, 5, 0], 'Grapple Tree', 9, '53 Agility']] });
+  const row = { table: 'agility_shortcuts', from: [1, 1, 0], to: [1, 5, 0], menu: 'Swim-to Tree', id: 9, newMenu: 'Grapple Tree' };
+  const data = rows();
+  applyCorrections(data, { version: 1, corrections: [row] });
+  assert.deepEqual(data.agility_shortcuts.map((r) => r.slice(2)), [['Grapple Tree', 9, '78 Agility'], ['Grapple Tree', 9, '53 Agility']]);
+  for (const [corrections, error] of [
+    [[{ ...row, menu: 'Climb Tree' }], /exactly one match/],
+    [[row, row], /Duplicate/],
+    [[{ ...row, newMenu: ' ' }], /Malformed/],
+    [[{ ...row, newMenu: row.menu }], /Malformed/],
+    [[{ ...row, ticks: 3 }], /Malformed/],
+  ]) {
+    const before = rows();
+    assert.throws(() => applyCorrections(before, { version: 1, corrections }), error);
+    assert.deepEqual(before, rows());
+  }
+});
+
+test("Karamja's Strong Tree is crossed by its one option, Grapple, barehanded at 78 Agility too", () => {
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const tree = transports.agility_shortcuts.filter((row) => row[3] === 17074);
+  assert.deepEqual([...new Set(tree.map((row) => row[2]))], ['Grapple Strong Tree']);
+  assert.equal(tree.filter((row) => row[4] === '78 Agility').length, 2);
+});
+
 test("no trip is planned through Shantay's arrest, which ends in a locked cell in Port Sarim", () => {
   const { transports } = require('../plugins/agent/data/transports.json');
   assert.deepEqual(Object.values(transports).flat().filter((row) => row[2] === 'Talk-to Shantay'), []);

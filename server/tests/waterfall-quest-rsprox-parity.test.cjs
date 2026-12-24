@@ -381,3 +381,18 @@ test("a player who is teleported in the raised room's doorway isn't moved on", a
   h.ticks(f, 3);
   assert.notDeepEqual(tile(f), [2527, 3413, 0], "free to walk");
 });
+
+// 9. The gate's open leaf.
+test("Golrie's gate opens to the nameless leaf and shuts two ticks later (885e3d5b t3311-3313)", async (t) => {
+  const { ObjectManager, Location } = h.core;
+  const at = (x, y) => ObjectManager.objectsAt(new Location(x, y, 0)).map((o) => [o.getId(), o.getType(), o.getFace()]);
+  const f = actor(t, { stage: 3, at: [2515, 9575, 0], items: [I.golrieKey] });
+  await click(f, GATE);
+  for (let i = 0; i < 6 && !at(2515, 9576).length; i++) h.tick(f);
+  assert.deepEqual(at(2515, 9576), [[1548, 0, 2]]);
+  assert.deepEqual(at(2515, 9575), [[38848, 0, 1]]);
+  assert.deepEqual(tile(f), [2515, 9576, 0]);
+  h.ticks(f, 2);
+  assert.deepEqual(at(2515, 9576), []);
+  assert.deepEqual(at(2515, 9575), [[1991, 0, 1]]);
+});

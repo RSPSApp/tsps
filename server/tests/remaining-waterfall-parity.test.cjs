@@ -1329,12 +1329,12 @@ test("key 293 opens Golrie's real cell door for ordinary walking, without telepo
   assert.ok(object);
   q.call('onItemOnObject', { ...itemOnObject(p, ID.golrieGate, ID.golrieKey, 2515, 9575), object });
   assert.equal(p.getLocation().getY(), 9576, 'ordinary queue steps cross the doorway');
-  assert.ok(MapObjects.get(1991, new core.Location(2515, 9576, 0), null), 'panel has swung aside');
+  assert.ok(MapObjects.get(1548, new core.Location(2515, 9576, 0), null), 'panel has swung aside');
   assert.ok(MapObjects.get(38848, new core.Location(2515, 9575, 0), null), 'other players remain blocked');
   assert.equal(route().success, false);
   q.tick(2);
   assert.equal(MapObjects.get(1991, new core.Location(2515, 9575, 0), null)?.getFace(), 1);
-  assert.equal(MapObjects.get(1991, new core.Location(2515, 9576, 0), null), null);
+  assert.equal(MapObjects.get(1548, new core.Location(2515, 9576, 0), null), null);
   assert.equal(p.hasFlag('movement:ignore-clipping'), false);
   assert.equal(p.count(ID.golrieKey), 1);
 });

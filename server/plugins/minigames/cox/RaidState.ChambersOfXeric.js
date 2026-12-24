@@ -376,7 +376,9 @@ class Raid {
   /** A raider enters: the raid is built the first time (it takes a moment), then they land. */
   enter(player) {
     if (this.destroyed) return;
-    if (this.players.size >= Shared.MAX_RAIDERS) {
+    // A leader who is only logged out keeps their place: login puts them back in, and nobody else can begin the raid.
+    const kept = this.leaderAway && !this.party.isLeader(player) ? 1 : 0;
+    if (this.players.size + kept >= Shared.MAX_RAIDERS) {
       player.sendMessage("The raid is full!");
       return;
     }

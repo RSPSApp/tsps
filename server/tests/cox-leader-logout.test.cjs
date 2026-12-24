@@ -64,6 +64,36 @@ async function climbOut(raid, client) {
   cox.ticks(6);
 }
 
+/** In through the entrance on the mountain. */
+async function clickEntrance(client) {
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  const at = new cox.core.Location(1232, 3573, 0);
+  const entrance = MapObjects.getObjectsAt(at, null).find((object) => object.getId() === cox.Shared.OBJECT.ENTRANCE);
+  client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  cox.place(client, cox.beside({ map: null }, entrance));
+  await cox.clickObject(client, entrance, "Enter");
+}
+
+/** Someone else in the party's channel, on the mountain. */
+async function anotherMember(party) {
+  const client = cox.login(`late${party.channelKey.slice(5)}`);
+  await new Promise(setImmediate); // a new account's character designer opens after the login
+  cox.Shared.api().emitCustomEvent("account:skip-onboarding", { player: client.player });
+  client.player.moveTo(cox.Shared.loc(cox.Shared.OUTSIDE));
+  cox.Shared.api().emitCustomEvent("friends-chat:join", { player: client.player, owner: party.channelKey });
+  cox.ticks(1);
+  return client;
+}
+
+/** Not in yet, as a leader is whose General went first. */
+function putOutside(raid, { player }) {
+  raid.players.delete(player);
+  player.setAttribute(cox.RaidState.ATTR_RAID, null);
+  player.setAttribute(cox.Shared.ATTR.INSIDE, null);
+  player.moveTo(cox.Shared.loc(cox.Shared.OUTSIDE));
+  cox.ticks(2);
+}
+
 /** Nothing of the raid is left: not the raid, its map, its party or a place kept in it. */
 function assertGone(raid, party) {
   cox.ticks(6);
@@ -264,6 +294,50 @@ test("before the raid begins, the others wait inside for a leader who logged out
   assert.deepEqual([...raid.original].sort(), nameOf(leader, second, third));
 });
 
+// The raid takes 100. A smaller limit fills it as well, without a hundred logins.
+test("before the raid begins, a full raid keeps the place of a leader who logged out: it can't begin with one too many", async (t) => {
+  const LIMIT = 4;
+  t.mock.property(cox.Shared, "MAX_RAIDERS", LIMIT);
+  const { raid, party, clients: [leader, second] } = await cox.party(t, LIMIT, { begin: false });
+  const late = await anotherMember(party);
+  const refused = () => late.lines.filter((line) => line === "The raid is full!").length;
+  const tryToEnter = async () => { await clickEntrance(late); cox.ticks(6); };
+  await tryToEnter();
+  assert.deepEqual([raid.players.size, refused()], [LIMIT, 1]);
+
+  await cox.logout(leader);
+  await tryToEnter();
+  assert.deepEqual([raid.players.size, inside(raid, late), refused()], [LIMIT - 1, false, 2], "the leader's place");
+  await cox.logout(second);
+  await tryToEnter();
+  assert.deepEqual([raid.players.size, inside(raid, late), refused()], [LIMIT - 1, true, 2], "any other place is free");
+
+  const back = cox.comeBack(leader);
+  assert.deepEqual([raid.players.size, inside(raid, back)], [LIMIT, true], "put back in");
+  await cox.press(back, cox.Shared.INTERFACE.PARTY_TAB, 14);
+  await firstOption(back);
+  assert.deepEqual([raid.stage, raid.original.size, raid.scale], [cox.RaidState.STAGE.STARTED, LIMIT, LIMIT]);
+});
+
+test("a place is kept for a leader who logged out on the mountain as well, until they are in", async (t) => {
+  t.mock.property(cox.Shared, "MAX_RAIDERS", 3);
+  const { raid, party, clients: [leader, second, third] } = await cox.party(t, 3, { begin: false });
+  const late = await anotherMember(party);
+  putOutside(raid, leader);
+  await cox.logout(leader);
+  await clickEntrance(late);
+  cox.ticks(6);
+  assert.deepEqual([names(raid), late.lines.includes("The raid is full!")], [nameOf(second, third), true]);
+  const back = cox.comeBack(leader);
+  await clickEntrance(back);
+  cox.ticks(6);
+  assert.deepEqual([names(raid), party.isLeader(back.player)], [nameOf(back, second, third), true]);
+  await climbOut(raid, second);
+  await clickEntrance(late);
+  cox.ticks(6);
+  assert.deepEqual(names(raid), nameOf(back, third, late), "no place is kept any more");
+});
+
 test("before the raid begins, nobody has to wait for a leader who stays away", async (t) => {
   const { raid, party, clients: [leader, second, third] } = await cox.party(t, 3, { begin: false });
   await cox.logout(leader);
@@ -276,12 +350,7 @@ test("before the raid begins, nobody has to wait for a leader who stays away", a
 
 test("a leader who logs out on the mountain, with others already inside, is waited for as well", async (t) => {
   const { raid, party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });
-  // In first, as a General may be: the leader is still outside.
-  raid.players.delete(leader.player);
-  leader.player.setAttribute(cox.RaidState.ATTR_RAID, null);
-  leader.player.setAttribute(cox.Shared.ATTR.INSIDE, null);
-  leader.player.moveTo(cox.Shared.loc(cox.Shared.OUTSIDE));
-  cox.ticks(2);
+  putOutside(raid, leader);
   await cox.logout(leader);
   assert.deepEqual([raid.destroyed, isParty(party), names(raid).join()], [false, true, second.name]);
   const back = cox.comeBack(leader);
@@ -294,16 +363,6 @@ test("a leader who logs out on the mountain, with others already inside, is wait
   await leaveChannel(back);
   assertGone(raid, party);
 });
-
-/** In through the entrance on the mountain. */
-async function clickEntrance(client) {
-  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
-  const at = new cox.core.Location(1232, 3573, 0);
-  const entrance = MapObjects.getObjectsAt(at, null).find((object) => object.getId() === cox.Shared.OBJECT.ENTRANCE);
-  client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
-  cox.place(client, cox.beside({ map: null }, entrance));
-  await cox.clickObject(client, entrance, "Enter");
-}
 
 // The raid is being built for 3 ticks, and whoever clicked first is a raider a tick before they stand on its map.
 for (const [who, leaderFirst, ticks] of [["the leader", true, [1, 2, 3]], ["a General", false, [2, 3, 4]]]) {

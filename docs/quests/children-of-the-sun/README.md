@@ -105,6 +105,12 @@ in five recorded tails only a stray dog (2922) is ever in his way: he steps onto
 t8535, `077a870d` t378). What he does at a person is in no public recording found. Held up here, by a townsperson or December's
 Christmas crowd, he could end the tail for a player who did nothing wrong.
 
+### The marking
+
+A guard is marked from up to three tiles off, and the player does not walk up to him: from (3211, 3421) for the one at (3208, 3422) in
+`f5e4a7bb` (t8794), and at two tiles in `077a870d` (t649, t691), `7c77a94f` (t8598, t8638) and `f5e4a7bb` (t8823). The marked guard stays where he
+is and walks on from there (`fd0123f7` t532-537, `7c77a94f` t8611). Ours: that Unmark works from as far; no recording unmarks one.
+
 ### The house and the cell
 
 - **The eavesdrop** (`fd0123f7` t367-419): the player walks to the window a tile a tick, whatever their run setting, from the scene's

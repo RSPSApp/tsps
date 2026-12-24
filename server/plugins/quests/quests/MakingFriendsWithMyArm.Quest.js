@@ -22,8 +22,9 @@
  *   65/70 past the narrow gap / stepping stone path made
  *   76    cave exit mined (the entrance loc transform turns clear at 76+)
  *   80    met Mother and heard the tribe out
- *   85    learned the Wise Old Man plan from My Arm outside
- *  110    asked the Wise Old Man for the favour
+ *   85    Mother heard the offers; My Arm is outside
+ *  110    learned the Wise Old Man plan from My Arm (Quest Helper: 85-105 My Arm, 110-115 the Wise Old Man)
+ *  115    asked the Wise Old Man for the favour
  *  120    he asked for a mahogany coffin and a reduced cadava potion
  *  122    coffin built
  *  127    potion received from the Apothecary
@@ -310,7 +311,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_MINED = 76;
   const STAGE_MOTHER = 80;
   const STAGE_PLAN = 85;
-  const STAGE_WOM_ASKED = 110;
+  const STAGE_PLAN_TOLD = 110;
+  const STAGE_WOM_ASKED = 115;
   const STAGE_WOM_TASKS = 120;
   const STAGE_COFFIN_BUILT = 122;
   const STAGE_POTION = 127;
@@ -566,6 +568,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   /** My Arm's shared "the Wise Old Man plan" scene: the first telling, then the recap. */
   function planVariant(player) {
+    advanceTo(player, STAGE_PLAN_TOLD);
     if (!planSeen(player)) {
       setPlanSeen(player, true);
       return "the-wise-dead-man-talking-to-my-arm-snowflake-or-odd-mushroom";

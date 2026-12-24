@@ -1874,9 +1874,8 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   // ==========================================================================
-  // Objects: the boat's salvaging hook, the shipyard crates/schematics/gangplank and
-  // the two ledger tables. Each case no-ops (leaving `handled` false) when the quest
-  // is not in the stage that owns it, so PortTasks/Prying Times still see the click.
+  // Objects: the boat's salvaging hook and the shipyard crates/schematics. Each case no-ops
+  // (leaving `handled` false) when the quest is not in the stage that owns it.
   // ==========================================================================
 
   function deploySalvagingHook(event) {
@@ -2018,27 +2017,23 @@ module.exports = function registerPandemoniumQuest(api) {
     shipyardHint(player);
   }
 
-  /** Native clicks keep the physical multiloc base separate from its resolved ledger action. */
-  function ledgerActionId(event) {
-    const resolved = event.definition?.id;
-    return resolved === ObjectIdentifiers.LEDGER_TABLE_2 || resolved === ObjectIdentifiers.LEDGER_TABLE_3
-      ? resolved : event.objectId;
+  /**
+   * Jim's crate handed in: the stage comes with the delivery itself (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 1702),
+   * however the player brought the crate, as there is no second one to deliver.
+   */
+  function handleTaskCompleted({ player, task }) {
+    const stage = quest.getStage(player);
+    if (task.id !== QUEST_PORT_TASK_ID || stage < STAGE_JOB_ACCEPTED || stage >= STAGE_CARGO_DELIVERED) return;
+    quest.setStage(player, STAGE_CARGO_DELIVERED);
+    ensureOldGrog(player);
   }
 
-  /** PortTasks deposits the crate; the quest advances once its task slot is complete. */
-  function handleLedgerInteraction(event) {
-    const { player } = event;
-    const objectId = ledgerActionId(event);
-    if (objectId !== ObjectIdentifiers.LEDGER_TABLE_3 || quest.getStage(player) !== STAGE_PANDEMONIUM) return;
-    const { CountdownTask, TaskManager } = api.core;
-    TaskManager.submit(
-      new CountdownTask(player, 1, () => {
-        if (quest.getStage(player) !== STAGE_PANDEMONIUM) return;
-        if (PortTasks.slots(player).some((slot) => slot?.id === QUEST_PORT_TASK_ID)) return;
-        quest.setStage(player, STAGE_CARGO_DELIVERED);
-        ensureOldGrog(player);
-      })
-    );
+  /**
+   * A save from when the stage came a tick after the delivery, and a logout in between lost it, has 42 and no task (it can't
+   * be cancelled): the task is given again. Ours.
+   */
+  function recoverCargoTask(player) {
+    if (quest.getStage(player) === STAGE_PANDEMONIUM) assignCargoTask(player);
   }
 
   /** The option clicked on the ship's helm or sails, or null for anything else. */
@@ -2203,7 +2198,7 @@ module.exports = function registerPandemoniumQuest(api) {
     // The sails' Set is option 2, so these come before the clickType-1 guard of the rest.
     if (handleTutorialControls(event)) return;
     if (event.clickType !== 1) return;
-    switch (ledgerActionId(event)) {
+    switch (event.objectId) {
       case SALVAGING_HOOK_BASE_OBJECT_ID:
       case SALVAGING_HOOK_OBJECT_ID:
         deploySalvagingHook(event);
@@ -2216,10 +2211,6 @@ module.exports = function registerPandemoniumQuest(api) {
         return;
       case ObjectIdentifiers.BOAT_SCHEMATICS:
         modifySchematics(event);
-        return;
-
-      case ObjectIdentifiers.LEDGER_TABLE_3:
-        handleLedgerInteraction(event);
         return;
       default:
     }
@@ -2279,6 +2270,7 @@ module.exports = function registerPandemoniumQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
+    recoverCargoTask(player);
     installQuestObjects();
     ensureRibs(player);
     scheduleEnsureSteve(player);
@@ -2495,6 +2487,7 @@ module.exports = function registerPandemoniumQuest(api) {
   api.onCustomEvent("sailing:shipyard-exited", handleShipyardExited);
   api.onCustomEvent("sailing:shipyard-visit-ended", ({ player }) => endShipyardTutorial(player));
   api.onCustomEvent("port-tasks:hold-warning", questCargoWarning);
+  api.onCustomEvent("port-tasks:task-completed", handleTaskCompleted);
   api.onCustomEvent("sailing:gust", handleTutorialGust);
   api.onCustomEvent("sailing:trimmed", handleTrimmed);
   api.onCustomEvent("sailing:lull", handleTutorialLull);

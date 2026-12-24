@@ -361,8 +361,7 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 42);
   const PortTasks = require('../plugins/skills/sailing/porttasks/Common.PortTasks');
   PortTasks.setSlots(h.player, [null, null, null, null, null]);
-  h.hooks.objects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.LEDGER_TABLE_3, clickType: 1 });
-  h.tickOnce();
+  h.emit('port-tasks:task-completed', { task: { id: 599 } });
   assert.equal(quest.getStage(h.player), 44);
   h.inventory.set(h.core.ItemIdentifiers.CAPTAINS_LOG, 1);
   const raft = h.sailing.boats[0];

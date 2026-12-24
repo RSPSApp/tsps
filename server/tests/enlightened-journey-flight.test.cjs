@@ -133,7 +133,7 @@ function playThrough(player) {
 
 /** Auguste's "fly" pick (the transcript's open_interface steps); the balloon takes off a tick later. */
 function fly(player, stepId = '_G1qps') {
-  const event = { player, npcId: AUGUSTE, stepId, handled: false };
+  const event = { player, startedOn: player.getLocation(), npcId: AUGUSTE, step: { id: stepId }, playing: { page: 'Enlightened Journey' }, stepId, handled: false };
   for (const fn of bus.get('npc-dialogue:action')) fn(event);
   assert.equal(atControls(player), false, 'not while the conversation closes');
   tick(1);

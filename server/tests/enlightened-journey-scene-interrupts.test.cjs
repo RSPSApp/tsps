@@ -4,6 +4,7 @@
 // logout, and the clicks that must do nothing.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { h, LUMBRIDGE, FADE, INTERRUPTIONS, at, musicHeld, each, left, logout, clean, equip, clicksDoNothing } = require("./helpers/enlightened-journey-interrupts.cjs");
 
 const AUGUSTE = 4715, AUGUSTE_AT = [2810, 3356, 0], BESIDE = [2809, 3355, 0];
@@ -151,7 +152,8 @@ test("the second experiment begun at once after the first: the first's fade in a
     return mount(uid, group, type, options);
   };
   // Straight into the scene: the talk's own ticks would let the first one clear.
-  const request = { player: f.player, text: SCENES["second experiment"].opens, npcId: AUGUSTE, page: "Enlightened Journey" };
+  const text = SCENES["second experiment"].opens;
+  const request = { player: f.player, startedOn: f.player.getLocation().clone(), npcId: AUGUSTE, step: { npc: text }, text, playing: { page: "Enlightened Journey" }, skip: false };
   h.PM.emitCustomEvent("npc-dialogue:line", request);
   assert.equal(typeof request.after, "function", "the line starts the scene");
   request.after();

@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const DATA = path.resolve(__dirname, "../plugins/quests/data/enlightened-journey-chatheads.json");
 

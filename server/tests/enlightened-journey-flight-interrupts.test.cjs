@@ -4,6 +4,7 @@
 // clicks that must do nothing. The quest's flight and, after it, each one that opens a route.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { h, Controls, LUMBRIDGE, FADE, RUN_VARP, INTERRUPTIONS, at, mounted, lastVarbit, musicHeld, each, left, logout, clean, equip, state, send, clicks, clicksDoNothing } = require("./helpers/enlightened-journey-interrupts.cjs");
 const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
 const Travel = require("../plugins/world/balloontransport/Travel.BalloonTransport");

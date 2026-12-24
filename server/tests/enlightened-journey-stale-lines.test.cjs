@@ -5,6 +5,7 @@
 // chat, and a continue after them does nothing either. Real packets, every plugin, the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { h, LUMBRIDGE, INTERRUPTIONS, at, near, each, logout, send, clicks } = require("./helpers/enlightened-journey-interrupts.cjs");
 
 const PAGE = "Enlightened Journey", AUGUSTE = 4715, BESIDE = [2809, 3355, 0], AUGUSTE_AT = [2810, 3356, 0];

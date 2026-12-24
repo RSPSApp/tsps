@@ -4,6 +4,7 @@
 // them). Real packets, every plugin, the real transcripts; songs and jingles are read from the packets themselves.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { encodePlaySong, encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
 

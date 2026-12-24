@@ -4,6 +4,7 @@
 // quest-ferry-talks.test.cjs's. Real plugins, players and clicks.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const Common = require("../plugins/world/ferries/Common.Ferries");
 const Controls = require("../plugins/world/balloontransport/Controls.BalloonTransport");

@@ -280,12 +280,16 @@ function beamReach(event) {
 }
 
 /** House.leftHouse: the combat room's gloves, wooden weapons and pugels stay in the house. */
-const ATTACK_OPTION = 2;
+// Live rsprox.net 2772 sets player option 2 to Attack. This client treats slot 1 as Attack and
+// slot 2 as Trade with (PlayerOptionPacketListener), so Attack is sent on slot 1. The menu then
+// shows Attack, Follow and Trade with. Kick stays on slot 7.
+const ATTACK_OPTION = 1;
 const attackVisible = new WeakMap();
 
 /**
  * rsprox.net 2772: climbing into a fencing ring (tick 901, loc 13133) or a combat ring
- * (tick 3224) sets player option 2 to Attack; climbing out (tick 3234) clears it.
+ * (tick 3224) shows Attack; climbing out (tick 3234) clears it. Live sends that as player
+ * option 2. This client attacks on slot 1.
  */
 function syncAttack(player) {
   const house = House.houseFor(player);
@@ -310,7 +314,11 @@ function processOccupant(player, house) {
 
 function leftCombatRoom(player) {
   if (attackVisible.has(player)) {
-    player.getPacketSender().sendPlayerOption(ATTACK_OPTION, "", true);
+    const house = House.houseFor(player);
+    const Dungeon = require("./Dungeon.Construction");
+    if (!(house && Dungeon.canFightUnderground(player, player, house))) {
+      player.getPacketSender().sendPlayerOption(ATTACK_OPTION, "", true);
+    }
     attackVisible.delete(player);
   }
   for (const [slot, item] of player.getEquipment().getItems().entries()) {
@@ -415,4 +423,4 @@ function attachCombatRings(api) {
   api.onCanTeleport(canTeleport);
 }
 
-Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom, processOccupant });
+Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom, processOccupant, inRing });

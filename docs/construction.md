@@ -535,6 +535,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   skill, and the cache row is level 82 with stuffed item 23079. Old-system trophies become the
   display of their first wood showing that trophy. Using a stuffed head on the display is the
   pre-2025 interaction and is not handled.
+  Talk-to on a mounted head uses the Wiki transcript of that head. The chathead is the cache
+  `poh_mounted_*` NPC for that wood (crawling hand teak 14158, kurask mahogany 14172, Kalphite
+  Queen 128, Vorkath 8026, hydra 8634, King Black Dragon left/middle/right 125/126/127). Those
+  defs carry the trophy models; the combat monsters do not. rsprox.net 4065 tick 256 Talk-to
+  on mounted Vorkath starts "A defeated dragon is a good dragon." Guests hear the owner's name.
   Whether live refuses Trophies outside building mode is unrecorded; the loc still offers
   Trophies, and the menu still opens.
 - **Clocks:** "It's Rune o'clock." (captures).
@@ -558,8 +563,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
   "You can't wear any armour in the fencing ring." A teleport inside a combat ring says
   "You can't teleport while in a combat ring." (2772 tick 3243, 2773 tick 706; Wiki: teleport
-  spells excepted). Climbing into a fencing or combat ring sets player option 2 to Attack, and
-  climbing out clears it (2772 ticks 901, 3224, 3234). Players inside the same ring can fight;
+  spells excepted). Climbing into a fencing or combat ring shows Attack, and climbing out clears
+  it (2772 ticks 901, 3224, 3234). Live sends that as player option 2. This client attacks on
+  slot 1 and trades on slot 2, so Attack is sent on slot 1; the menu then shows Attack, Follow
+  and Trade with, and a click attacks. Kick stays on slot 7. Players inside the same ring can fight;
   one beaten there is put outside at full health with their items (Wiki). A death elsewhere in
   the house is the existing safe house death: items stay, stats return, and the player leaves
   by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on leave stay
@@ -802,7 +809,8 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
   coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge
   mode says "PvP Challenge mode is on." (2860 tick 143) and, underground, sets Attack on other
-  players (2860 tick 208). Either mode ends on the next Challenge-mode click: "Challenge mode
+  players (2860 tick 208). That Attack is slot 1 on this client, the same slot the combat rings
+  use. Either mode ends on the next Challenge-mode click: "Challenge mode
   has ended." (2877 tick 471, 2860 tick 138). Ours: every occupant reads the lines, and no
   "Treasure:" line when empty.
 
@@ -1059,7 +1067,8 @@ still take the guest out. No public recording contains "The house owner has expe
 warning "If you are expelled you will not be able to recover it."), so that chat line is not sent.
 If the owner walks out of the
 house, guests stay (Wiki: Player-owned house, Guest access: "Guests will remain in a house if
-the host leaves."). The recording does not say whether the owner clicked Logout or lost the
+the host leaves."). Manual play confirmed the owner-logout box and the guest being taken out.
+The recording does not say whether the owner clicked Logout or lost the
 connection; this server uses the same path for both. Ours: guests land on the house portal
 tile (Rimmington 2954, 3224), the same exit as leaving, not the recorded nearby tiles; the
 message box is opened after the guest is moved out, because leaving the house closes the
@@ -1309,7 +1318,7 @@ Quest list (`QuestList`): Read on `poh_quest_list` opens `questdisplay` (473) an
 started and 2 completed. The capture is the owner reading their own list: every digit is 2
 and the points are 321/321. The digits come from the server, so a guest sees the owner's
 progress. Wiki: [Quest list (Construction)](https://oldschool.runescape.wiki/w/Quest_list_(Construction)).
-Remove stays the usual furniture Remove.
+Remove stays the usual furniture Remove. Manual play confirmed Read.
 
 Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
 goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
@@ -1344,7 +1353,7 @@ roam distance. The bees spawn with wander radius 4. Examine
 [Agitated bees](https://oldschool.runescape.wiki/w/Agitated_bees) also lists "Aah!", which
 2822 did not say. The sting cooldown is 5 ticks, matching the capture gap, and the swarm
 despawns when the house is empty. Building mode and a guest Release-bees are uncaptured and
-currently allowed.
+currently allowed. Manual play confirmed the swarm.
 
 ## Not done yet
 

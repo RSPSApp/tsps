@@ -26,7 +26,9 @@ const MONSTERS = Object.fromEntries(Object.entries({
 const GUARDIANS = new Set(["DEMON", "KALPHITE_SOLDIER", "TOK_XIL", "DAGANNOTH", "STEEL_DRAGON", "RUNE_DRAGON"]);
 const GUARD_REACH = 4;
 const MONSTER_IDS = new Set(Object.values(MONSTERS));
-const PVP_ATTACK_OPTION = 2;
+// Live dungeon PvP sets Attack on the same player option the rings use. This client attacks on
+// slot 1 and trades on slot 2, so Attack is sent on slot 1.
+const PVP_ATTACK_OPTION = 1;
 const pvpAttackVisible = new WeakMap();
 
 // Doors: closed leaves and their open locs (left, right); Wiki odds to pick (no lockpick / with
@@ -243,6 +245,13 @@ function syncPvpAttack(player, house) {
   const want = !!house && inPvpMode(house) && underground(house, player);
   const was = pvpAttackVisible.get(player) === true;
   if (was === want) return;
+  if (!want) {
+    const CombatRings = require("./CombatRings.Construction");
+    if (CombatRings.inRing(player)) {
+      pvpAttackVisible.delete(player);
+      return;
+    }
+  }
   player.getPacketSender().sendPlayerOption(PVP_ATTACK_OPTION, want ? "Attack" : "", true);
   if (want) pvpAttackVisible.set(player, true);
   else pvpAttackVisible.delete(player);

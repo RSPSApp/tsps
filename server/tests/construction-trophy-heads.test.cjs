@@ -34,6 +34,7 @@ before(async () => {
   PM.emitServerStartup({});
   House = require("../plugins/skills/construction/House.Construction");
   Instance = require("../plugins/skills/construction/Instance.Construction");
+  TrophyTalk = require("../plugins/skills/construction/TrophyTalk.Construction");
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -225,4 +226,106 @@ test("a Mount click that names the inventory slot still mounts when the packet h
   await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0, buttonNum: 1, slot: 0 });
   assert.equal(f.player.getInventory().contains(STUFFED_CRAWLING_HAND), false, f.messages.join(" | "));
   assert.equal(drawn(f), CRAWLING_HAND_TEAK);
+});
+
+const { NpcDialogue } = require("../dist/game/model/dialogues/entries/impl/NpcDialogue");
+const { PlayerDialogue } = require("../dist/game/model/dialogues/entries/impl/PlayerDialogue");
+let TrophyTalk;
+
+function showHead(f, key, loc) {
+  f.furniture.trophy = key;
+  f.furniture.displayObjectId = loc;
+  f.house.redrawFurniture();
+  f.object = f.house.furnitureObjects.find(object => {
+    const at = object.getLocation();
+    return at.getX() === f.location.x && at.getY() === f.location.y && at.getZ() === f.location.z;
+  });
+}
+
+async function talkToHead(f) {
+  const id = drawn(f);
+  const clickType = core.ObjectDefinition.forId(id).getInteractions().indexOf("Talk-to") + 1;
+  assert.ok(clickType > 0, `Talk-to on loc ${id}`);
+  await send(f, { type: "object_option", id, x: f.location.x, y: f.location.y, clickType });
+}
+
+function continueDialogue(player) {
+  const current = player.getDialogueManager().getCurrent();
+  const group = current instanceof PlayerDialogue ? 217 : current instanceof NpcDialogue ? 231 : 229;
+  assert.equal(player.getDialogueManager().handleResume((group << 16) | 5, 0), true, current?.getText?.());
+}
+
+test("Talk-to on a mounted crawling hand starts the owner's joke with the teak chathead", async (t) => {
+  const f = fixture(t);
+  f.player.getInventory().add(new core.Item(STUFFED_CRAWLING_HAND), false);
+  await clickTrophies(f);
+  await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: STUFFED_CRAWLING_HAND });
+  t.mock.method(Math, "random", () => 0);
+  await talkToHead(f);
+  const current = f.player.getDialogueManager().getCurrent();
+  assert.ok(current instanceof PlayerDialogue, String(current?.getText?.()));
+  assert.equal(current.getText(), "Hey, I was going to make some furniture, do you think you could lend a HAND?");
+  continueDialogue(f.player);
+  const reply = f.player.getDialogueManager().getCurrent();
+  assert.ok(reply instanceof NpcDialogue);
+  assert.equal(reply.getNpcId(), core.CacheDefinitions.getNpcId("poh_mounted_crawlinghand_teak"));
+  assert.equal(reply.getText(), "Very funny.");
+});
+
+test("Talk-to on mounted Vorkath starts the captured line and uses the mounted chathead (rsprox.net 4065 tick 256)", async (t) => {
+  const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
+  showHead(f, 7, 56128);
+  await talkToHead(f);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), "A defeated dragon is a good dragon.");
+  continueDialogue(f.player);
+  const reply = f.player.getDialogueManager().getCurrent();
+  assert.ok(reply instanceof NpcDialogue);
+  assert.equal(reply.getNpcId(), core.CacheDefinitions.getNpcId("poh_mounted_vorkath"));
+  assert.equal(reply.getText(), "With the power of my 3 legs, I will get my revenge.");
+});
+
+test("every mounted head answers Talk-to with its mounted chathead NPC", async (t) => {
+  const heads = [
+    [0, 56113, "HEAD_DISPLAY_TEAK", 56110, "poh_mounted_crawlinghand_teak"],
+    [1, 56116, "HEAD_DISPLAY_TEAK", 56110, "poh_mounted_cockatrice_teak"],
+    [2, 56119, "HEAD_DISPLAY_TEAK", 56110, "poh_mounted_basilisk_teak"],
+    [3, 56122, "HEAD_DISPLAY_MAHOGANY", 56111, "poh_mounted_kurask_mahogany"],
+    [4, 56124, "HEAD_DISPLAY_MAHOGANY", 56111, "poh_mounted_abyssaldemon_mahogany"],
+    [5, 56126, "HEAD_DISPLAY_GILDED", 56112, "poh_mounted_kbd_middle"],
+    [6, 56127, "HEAD_DISPLAY_GILDED", 56112, "poh_mounted_kq"],
+    [7, 56128, "HEAD_DISPLAY_GILDED", 56112, "poh_mounted_vorkath"],
+    [8, 56129, "HEAD_DISPLAY_GILDED", 56112, "poh_mounted_hydra"],
+  ];
+  for (const [key, loc, display, displayId, npc] of heads) {
+    const f = fixture(t, display, displayId);
+    showHead(f, key, loc);
+    assert.equal(TrophyTalk.chathead({ key }, { tier: displayId === 56110 ? 1 : displayId === 56111 ? 2 : 3 }),
+      core.CacheDefinitions.getNpcId(npc), npc);
+    await talkToHead(f);
+    assert.ok(f.player.getDialogueManager().getCurrent(), `Talk-to starts dialogue for trophy ${key}`);
+    f.player.getDialogueManager().reset?.();
+  }
+});
+
+test("a guest talking to the mounted crawling hand hears the owner's name", async (t) => {
+  const f = fixture(t);
+  showHead(f, 0, CRAWLING_HAND_TEAK);
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const guest = new Player(new (require("../dist/net/PlayerSession").PlayerSession)(channel));
+  guest.getSession().setPlayer?.(guest);
+  guest.setUsername("trophyguest");
+  guest.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(guest), true);
+  guest.setRegistered(true);
+  t.after(() => {
+    core.TaskManager.cancelTasks(guest);
+    core.World.getPlayers().remove(guest);
+  });
+  TrophyTalk.talk(guest, { house: f.house, display: { tier: 1 } }, { key: 0, display: "head" });
+  assert.equal(guest.getDialogueManager().getCurrent()?.getText(), "Hey, a crawling hand!");
+  continueDialogue(guest);
+  continueDialogue(guest);
+  assert.equal(guest.getDialogueManager().getCurrent()?.getText(), `${f.player.getDisplayName()} must be pretty handy to have slayed that!`);
 });

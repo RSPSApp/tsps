@@ -186,7 +186,7 @@ test("the extra weapons rack offers Wooden sword", async t => {
   assert.deepEqual(pending.options, ["Red boxing gloves", "Blue boxing gloves", "Wooden sword", "Wooden shield", "Pugel stick"]);
 });
 
-test("climbing into a combat ring shows Attack, and climbing out clears it (rsprox.net 2772 ticks 3224 and 3234)", async t => {
+test("climbing into a combat ring shows Attack on the Attack slot, and climbing out clears it (rsprox.net 2772 ticks 3224 and 3234)", async t => {
   const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
   const options = [];
   const sender = f.p.getPacketSender();
@@ -200,12 +200,14 @@ test("climbing into a combat ring shows Attack, and climbing out clears it (rspr
       && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
   }));
   waitUntilClear(f);
-  assert.ok(options.some(([id, op]) => id === 2 && op === "Attack"), JSON.stringify(options));
+  // Live sends option 2. This client attacks on slot 1 and trades on slot 2, so Attack is slot 1.
+  assert.ok(options.some(([id, op]) => id === 1 && op === "Attack"), JSON.stringify(options));
+  assert.equal(options.some(([id, op]) => id === 2 && op === "Attack"), false, JSON.stringify(options));
   options.length = 0;
   await act(f, climbPacket(rope), () => f.p.getLocation().getX() === rope.getLocation().getX()
     && f.p.getLocation().getY() === rope.getLocation().getY());
   waitUntilClear(f);
-  assert.ok(options.some(([id, op]) => id === 2 && op === ""), JSON.stringify(options));
+  assert.ok(options.some(([id, op]) => id === 1 && op === ""), JSON.stringify(options));
 });
 
 test("a combat ring refuses a teleport", async t => {

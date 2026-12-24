@@ -168,6 +168,32 @@ for (const [what, id, at, level, from, to] of SHORTCUTS) {
     interrupt(t, id, at, from, to, (f) => agility(f, level)));
 }
 
+// Three rocks lie on the climb. The lower two are both clicked from below, and the ledge between them (2949,3679) has no way off:
+// the uppermost refuses from above ("You can't go up that way!").
+for (const rock of [[2947, 3678], [2948, 3679]]) {
+  test(`the rocks from Trollheim to the Wilderness are climbed to the top by the one at ${rock}`, async (t) => {
+    const f = actor(t, [2946, 3678, 0]);
+    agility(f, 64);
+    await click(f, 16545, rock);
+    assert.deepEqual(xyz(f.player), [2949, 3681, 0]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    await f.connection.dispatch([{ type: "move", worldX: 2951, worldY: 3683, modifierFlags: 0, run: false }]);
+    ticks(6);
+    assert.notDeepEqual(xyz(f.player), [2949, 3681, 0], "and can walk on");
+  });
+
+  test(`the climb from the rock at ${rock} never leaves the player on the ledge`, async (t) => {
+    const f = actor(t, [2946, 3678, 0]);
+    agility(f, 64);
+    ticks(2);
+    await f.connection.dispatch([press(16545, rock)]);
+    const path = [];
+    for (let tick = 0; tick < 8; tick++) { ticks(1); path.push(xyz(f.player).join()); }
+    assert.equal(path.includes("2949,3679,0"), false, path.join(" "));
+    assert.equal(path.at(-1), "2949,3681,0");
+  });
+}
+
 for (const [way, at, from, to] of LOG_ENDS) {
   test(`Tirannwn's east log (${LOG}), ${way}, needs 45 Agility and Regicide started`, async (t) => {
     const f = actor(t, from);

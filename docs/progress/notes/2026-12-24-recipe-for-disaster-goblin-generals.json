@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-24, branch fix/8304-rfd-goblin-generals (#8304): in Mudknuckles's explosion the player faces the cauldron wherever the charcoal was handed over, and Mudknuckles is turned to it; freed guests leave their empty chairs in the frozen dining room, and the chair the generals hold up is swapped for an empty one instead of staying in the air, in the all-freed scene too. From the user's rev 243 rescue recordings (docs/quests/recipe-for-disaster/README.md). Ours: the scene starts on the recording's tile when the talk ended further off, and the empty chairs a completed player sees. Verified by server/tests/rfd-council-chairs.test.cjs and server/tests/rfd-goblin-cook-scene.test.cjs, and in a headless web client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/rfd-council-chairs.test.cjs"
+  ]
+}

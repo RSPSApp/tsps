@@ -105,6 +105,8 @@ The older dialogue-dump and uncaptured failure-path findings above remain open.
   (our choice; no public recording shows it).
 - A player who is taken out of the library during the fight's scenes, by a move, a teleport or a death, stays where that
   puts them: the open line closes with the scene, so continuing it no longer plays the scene on (our choice).
+- A move or a teleport to another tile of the fight's copy while the room grows dark after Zaff's farewell ends the scene
+  on the matching tile of the library, with the screen, the tabs and the controls back and no message (our choice).
 
 Rare wording: in 38f9b57f Surok says "Never you mind! It's a secret!" (tick 717) and "...let you in on a secret, if you
 like?" (tick 724). The other recordings have the transcript's words, which are kept.

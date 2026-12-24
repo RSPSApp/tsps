@@ -1315,11 +1315,14 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     });
     const inTheDark = aboard(player);
     const leaveDark = () => {
-      if (player.isTeleportingReturn?.()) {
-        Scenes.later(scene, 1, leaveDark);
+      if (died(player) || player.isTeleportingReturn?.()) {
+        Scenes.later(scene, 1, leaveDark); // a respawn or a landing outside the copy ends the scene, and this with it
         return;
       }
-      if (!inTheDark()) return; // the respawn or the teleport's landing ends the scene
+      if (!inTheDark()) { // moved within the copy, which does not end the scene by itself
+        Scenes.end(player, false);
+        return;
+      }
       fight.leavingDark = true;
       leaveFight(player, LIBRARY_RETURN, { release: false });
       const stillThere = aboard(player);

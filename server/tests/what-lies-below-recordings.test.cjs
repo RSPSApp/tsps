@@ -663,6 +663,16 @@ test("a player moved out of the library while it is dark gets the light back wit
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+/** The real tile a tile of the fight's copy stands for. */
+const LIBRARY_CORNER = [3200, 3480];
+const realTile = (area, [x, y, z]) => [x - area.getBaseX() + LIBRARY_CORNER[0], y - area.getBaseY() + LIBRARY_CORNER[1], z];
+
+/** Moves the player one tile along the library, inside the fight's copy, at once or with a teleport they did not ask for. */
+const NUDGES = {
+  "a move": (f, to) => moveTo(f, to),
+  "a teleport": (f, to) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...to), h.core.TeleportType.NORMAL, false),
+};
+
 /** Whatever happened to them, the player is out of the scene and can see, click and walk. */
 function assertFree(f, name) {
   assert.ok(!f.player.getPrivateArea(), `${name}: the private area is gone`); // not `equal`, whose message would print the area
@@ -671,6 +681,41 @@ function assertFree(f, name) {
   assert.deepEqual([varbit(f, CUTSCENE_STATUS) ?? 0, varbit(f, MINIMAP_STATE) ?? 0], [0, 0], name);
   assert.equal(f.player.getDialogueManager().isActive(), false, `${name}: no box is open`);
 }
+
+test("a player moved within the copied library while it goes dark leaves the scene with the screen and controls back", async (t) => {
+  const f = await farewell(t);
+  const seen = watchScreen(f), area = f.player.getPrivateArea();
+  const [x, y, z] = tile(f);
+  moveTo(f, [x + 1, y, z]);
+  h.ticks(f, 30);
+  assertFree(f, "moved");
+  assert.deepEqual(tile(f), realTile(area, [x + 1, y, z]), "on the real tile of where they were moved to");
+  assert.deepEqual([seen.tab.length, seen.camera.length, seen.fade.length], [1, 1, 1]);
+  assert.equal(h.stage(f), SEALED);
+});
+
+test("a move or a teleport to the next tile of the copied library on any tick of the dark ends the scene once it has landed", async (t) => {
+  for (const [kind, nudge] of Object.entries(NUDGES)) {
+    for (const ticks of [0, 1]) {
+      const name = `${kind}, ${ticks} ticks into the dark`;
+      const f = await farewell(t);
+      const seen = watchScreen(f), area = f.player.getPrivateArea();
+      h.ticks(f, ticks);
+      const [x, y, z] = tile(f), to = [x + 1, y, z];
+      nudge(f, to);
+      for (let held = 0; held < 10 && f.player.isTeleportingReturn(); held++) {
+        assert.ok(f.player.getPrivateArea() === area, `${name}: the scene waits for the landing`);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, name);
+        h.tick(f);
+      }
+      h.ticks(f, 4);
+      assertFree(f, name);
+      assert.deepEqual(tile(f), realTile(area, to), name);
+      assert.ok(seen.tab.length && seen.camera.length && seen.fade.length, name);
+      assert.equal(h.stage(f), SEALED);
+    }
+  }
+});
 
 test("a player moved out of the copied library while it goes dark is let go there, with no box left open", async (t) => {
   for (const ticks of [0, 1]) {
@@ -682,6 +727,99 @@ test("a player moved out of the copied library while it goes dark is let go ther
     assertFree(f, `${ticks} ticks into the dark`);
     assert.deepEqual(tile(f), ELSEWHERE);
     assert.ok(seen.tab.length && seen.camera.length && seen.fade.length);
+  }
+});
+
+test("a move to the next tile stops the dig, the climb down and the dark before the fight, and the player can walk", async (t) => {
+  for (const [kind, nudge] of Object.entries(NUDGES)) {
+    for (const [name, clickType, animation, attributes] of [["dig", EXCAVATE, DIG_ANIMATION, {}], ["climb", ENTER, CLIMB_ANIMATION, { [TUNNEL_ATTRIBUTE]: 1 }]]) {
+      const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"], attributes });
+      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+      await h.dispatch(f, { type: "object_option", id: STATUE_LOC, x: STATUE_LOC_TILE[0], y: STATUE_LOC_TILE[1], clickType });
+      for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === animation); i++) h.tick(f);
+      assert.ok(f.animations.some(({ id }) => id === animation), name);
+      const [x, y, z] = tile(f), to = [x + 1, y, z];
+      nudge(f, to);
+      h.ticks(f, 30);
+      assertFree(f, `${name}, ${kind}`);
+      assert.deepEqual(tile(f), to);
+      assert.equal(Number(f.player.getAttribute(TUNNEL_ATTRIBUTE)) || 0, attributes[TUNNEL_ATTRIBUTE] ?? 0);
+    }
+    const f = await libraryGoesDark(t);
+    const [x, y, z] = tile(f), to = [x + 1, y, z];
+    nudge(f, to);
+    h.ticks(f, 30);
+    assertFree(f, `the dark before the fight, ${kind}`);
+    assert.deepEqual(tile(f), to);
+    assert.equal(h.stage(f), ARREST);
+  }
+});
+
+/** The tile east of the player. */
+const nextTile = (f) => { const [x, y, z] = tile(f); return [x + 1, y, z]; };
+
+test("a player moved within the copied library before or at \"Uh oh!\" still gets the fight, and can walk in it", async (t) => {
+  for (const [kind, nudge] of Object.entries(NUDGES)) {
+    for (const ticks of [4, 8, 12, null]) {
+      const name = `${kind}, ${ticks === null ? "at the line" : `${ticks} ticks after the dark`}`;
+      let f;
+      if (ticks === null) {
+        f = await facingTheKing(t);
+        nudge(f, nextTile(f));
+      } else {
+        f = await libraryGoesDark(t);
+        h.ticks(f, ticks);
+        assert.ok(f.player.getPrivateArea(), name);
+        nudge(f, nextTile(f));
+      }
+      for (let i = 0; i < 30; i++) {
+        if (h.shown(f)?.text === EVIL_KING) await h.continueLine(f);
+        else h.tick(f);
+      }
+      const king = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === KING && npc.getPrivateArea() === f.player.getPrivateArea());
+      assert.ok(f.player.getPrivateArea() && king, `${name}: the fight goes on`);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
+      assert.equal(f.player.isUntargetable(), false, name);
+      assert.ok(king.getCombat().getTarget() === f.player, `${name}: the King fights`);
+    }
+  }
+});
+
+test("a player moved within the copied library on any tick of the cure still sees it to its end and is let go", async (t) => {
+  for (const [kind, nudge] of Object.entries(NUDGES)) {
+    for (const ticks of [1, 2, 6, 13, 16, 22, 28, 34]) {
+      const name = `${kind}, ${ticks} ticks after the ring`;
+      const f = await facingTheKing(t);
+      await ringForZaff(f);
+      const until = f.tick + ticks;
+      while (f.tick < until) if (h.shown(f)?.text) await h.continueLine(f); else h.tick(f);
+      nudge(f, nextTile(f));
+      const lines = await play(f);
+      assert.equal(lines.at(-1)?.text, DARK_AGAIN, `${name}: to the last message`);
+      assertFree(f, name);
+      assert.deepEqual(tile(f), LIBRARY_AFTER, name);
+      assert.equal(h.stage(f), SEALED);
+    }
+  }
+});
+
+test("a player moved within the copied library as Zaff pulls them out is still sent to his shop", async (t) => {
+  for (const [kind, nudge] of Object.entries(NUDGES)) {
+    for (const ticks of [1, 2, 4]) {
+      const name = `${kind}, ${ticks} ticks after the ring`;
+      const f = await facingTheKing(t);
+      await h.continueLine(f);
+      h.ticks(f, 2);
+      await operateRing(f);
+      h.ticks(f, ticks);
+      nudge(f, nextTile(f));
+      const lines = await play(f);
+      assert.ok(lines.length, name);
+      h.ticks(f, 4);
+      assertFree(f, name);
+      assert.deepEqual(tile(f), ZAFF_SHOP, name);
+      assert.equal(h.stage(f), ARREST);
+    }
   }
 });
 

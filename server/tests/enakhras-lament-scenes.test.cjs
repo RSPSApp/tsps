@@ -262,3 +262,20 @@ test('after a relog with the wall built, the one the player still has to talk to
     assert.ok(akthanakos(f, id), `NPC ${id}`);
   }
 });
+
+test('the completion scroll lists the recorded rewards and shows the Camulet, with its jingle (545344de 4366, 7471478c 5465)', (t) => {
+  const f = h.actor(t, { stage: 19, at: BY_AKTHANAKOS, attributes: LAST });
+  const placed = [];
+  const sender = f.player.getPacketSender(), move = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { placed.push(args); return move(...args); };
+  const jingles = t.mock.method(sender, 'sendJingle').mock;
+  h.quest().complete(f.player);
+  const text = f.calls.filter(({ name }) => name === 'sendString').map(({ args }) => String(args[0])).filter(Boolean);
+  for (const line of ['2 Quest Points', '7,000 Crafting XP', '7,000 Magic XP', '7,000 Mining XP', '7,000 Firemaking XP', 'A Camulet']) {
+    assert.ok(text.includes(line), line);
+  }
+  assert.equal(text.some((line) => /camel mask/i.test(line)), false);
+  assert.ok(f.calls.some(({ name, args }) => name === 'sendItemOnInterfaces' && args[1] === 6707 && args[2] === 400), 'the Camulet at zoom 400');
+  assert.deepEqual(placed, [[(153 << 16) | 5, 77, 128]]);
+  assert.deepEqual(jingles.calls.map(({ arguments: [id] }) => id), [152]);
+});

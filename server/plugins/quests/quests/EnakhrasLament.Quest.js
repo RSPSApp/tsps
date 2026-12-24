@@ -107,6 +107,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ENDING_CUTSCENE_ACTIONS = new Set(["qyIeWP", "Nbd15u"]);
   /** 545344de: the last scene ends at 4364, the quest completes at 4366. */
   const COMPLETION_DELAY_TICKS = 2;
+  const COMPLETION_JINGLE = 152; // quest_complete_1
 
   const LAZIM_NPC_ID = NpcIdentifiers.LAZIM; // 3580
   const PENTYN_NPC_ID = NpcIdentifiers.PENTYN; // 3568
@@ -2259,8 +2260,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       { skillId: Skill.MAGIC.getIndex(), amount: 7000, label: "Magic" },
     ],
     rewardItemId: CAMULET,
-    rewardItemLabel: "1 Camulet",
-    otherRewards: ["A camel mask can be made at the temple pedestal"],
+    // The scroll as recorded (545344de, 4366; 7471478c, 5465).
+    rewardText: ["2 Quest Points", "7,000 Crafting XP", "7,000 Magic XP", "7,000 Mining XP", "7,000 Firemaking XP", "A Camulet"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

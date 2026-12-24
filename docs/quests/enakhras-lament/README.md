@@ -40,6 +40,9 @@ early leaves the quest where it was, and the scene plays again. No recording sho
 any tick ends the scene at once, takes, gives and finishes nothing, and sends varbit 1560 as the stage has it again; one
 who dies is held until the respawn.
 
+The completion scroll's lines, the Camulet's zoom of 400 and its place (77,128) are those of 545344de, 4366, and
+7471478c, 5465. Its jingle is 152 (the same ticks; 83712eb7, 2765; 835c79e4, 3910; 83b96692, 12117).
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-24, branch fix/falcon-and-coal-bag-leftovers: a player loading a cannon whose last harpoonfish a fire takes gets the box \"The cannon is full.\" at the next load, as recorded (rsprox 242/911784 t7344 and seven more). Verified by server/tests/tempoross-message-types.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tempoross/Cannons.Tempoross.js",
+    "server/tests/tempoross-message-types.test.cjs"
+  ]
+}

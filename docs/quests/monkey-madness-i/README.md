@@ -34,6 +34,27 @@ been played in a client.
 
 ## Findings
 
+### 2026-12-23 · dead ends and talks
+
+- **fixed** A player who left the zoo's pen without the Monkey minder (a teleport, a death) could never be caught again, so
+  could not fetch another monkey. The Wiki says a teleport loses the monkey and sends the player back to the zoo for it.
+- **fixed** The rope at the foot of the hole under the crate (4728) lifted the player onto an empty upper floor. It now
+  leads up into the eastern building. **Second source only:** LostCity's rebuild of the 2004 quest (quest_mm.rs2).
+- **fixed** The rope in the mould's room (4889) led up into the eastern building too. The cache names it
+  mm_climbing_rope_bottom_western_warehouse, and LostCity's rebuild lands in the western building, beside its trapdoor
+  (2749,2768). No recording has the climb: both whole-quest recordings teleport out. That building's Bamboo Door
+  now says "The door is locked." and the trapdoor beside either rope "The trapdoor seems locked from the inside."
+  (LostCity); the way out is its ladders, the roof bridges and the temple's ladders.
+- **fixed** The arena's four trapdoors, the cracks below them and Bonzara's room went nowhere. The Wiki (Bonzara, Banana
+  plantation) says what they lead to and that the gnomes are gone once the player goes down; the landing tiles, the
+  messages and the 500 ticks an opened trapdoor stays open are LostCity's (mm_demon.rs2). **Ours:** a player who goes
+  back up before the demon is dead finds the squad and a fresh demon, as after a relog there.
+- **fixed** Glough only sold the way round the hangar's panel to a player inside the hangar, where he never is.
+- **fixed** The Jungle Demon did nothing until the player moved. The Wiki: it "will not move until you do, although it will
+  still attack you with Magic".
+- **fixed** Lumo's second talk opened as his third, and Garkor offered "I've lost the sigil." to a player holding it.
+- **open** Eight of Daero's lines are missing. They are missing from the generated `npc-dialogues.json`, so that is the importer's.
+
 ### 2026-12-22 · checked against a second whole-quest recording (rsprox.com, rev 243)
 
 Two normal-world recordings play the whole quest: 317dacf489ae4a2db13f59e894d3a491 (called A here) and

@@ -349,9 +349,9 @@ test("the Items Kept on Death Wilderness preview shows an unkept used piece lost
   const { inventories } = preview(t, f.p, { pvp: true, wilderness: true });
   assert.deepEqual(inventories[584].slots.map(({ itemId }) => itemId), [I.BLOOD_MOON_HELM_4]);
   assert.deepEqual(inventories[468].slots.map(({ itemId }) => itemId), [1991], "lost, not kept (323)");
-  // PvP outside the Wilderness: a player kill there breaks nothing, so the piece goes to the grave as untradeables do.
-  const outside = preview(t, f.p, { pvp: true });
-  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [367]);
+  // The PvP toggle alone is a PvP death too (rsprox 1463), whatever the Wilderness toggle says.
+  const alone = preview(t, f.p, { pvp: true });
+  assert.deepEqual(alone.inventories[468].slots.map(({ itemId }) => itemId), [1991]);
 });
 
 test("a death that keeps everything (a developer's) breaks nothing, in the Wilderness too", (t) => {

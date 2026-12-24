@@ -67,7 +67,7 @@
 const { died } = require("../../world/Landing");
 
 module.exports = function registerChildrenOfTheSunQuest(api) {
-  const { ActionDialogue, ChatType, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
+  const { ActionDialogue, ChatType, ItemIdentifiers, DialogueChainBuilder, StatementDialogue, Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
@@ -94,6 +94,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const MUSIC_CHILDREN_OF_THE_SUN = 776;
   const MUSIC_PLOTS_AND_PLANS = 774;
   const MUSIC_THE_BURNING_SUN = 775;
+  const COMPLETION_JINGLE = 152;
   const SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
 
   // Stage values (varbit 9632; the same even checkpoints the live quest uses).
@@ -1845,6 +1846,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     xpRewards: [],
     // The completion scroll's line (RSProx 1637 tick 8148).
     otherRewards: ["Access to Varlamore"],
+    // The scroll shows a cooked chicken (fd0123f7 t845).
+    scrollItemId: ItemIdentifiers.COOKED_CHICKEN,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
   });
 

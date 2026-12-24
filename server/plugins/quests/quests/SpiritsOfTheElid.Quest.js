@@ -44,8 +44,8 @@ const { hasKey } = require("../../items/KeyAvailability");
  *  - The mining channel needs a usable pickaxe and 37 Mining, the thieving
  *    channel 37 Thieving and the ranging channel 37 Ranged, boosts counted (Wiki).
  *  - The rope descent plays the captured camera, fade, landing tile and theme.
- *  - The crevice darkness warning uses the shared Darkness light-source check;
- *    no light source stops the climb instead of applying bug damage.
+ *  - The crevice takes the rope along and the climb up gives it back; the cavern is one of
+ *    Darkness.plugin.js's dark areas.
  *  - The key is telegrabbed as in OSRS; direct pickup says it is out of reach.
  *  - The plinth/statuette and the clearable channels are world objects, so a
  *    restart restores the cache map until the state is touched again.
@@ -72,9 +72,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
-  const darkness = require("../../world/Darkness.plugin.js");
   const mining = require("../../skills/Mining.plugin.js");
-  const { died } = require("../../world/Landing");
+  const darkness = require("../../world/Darkness.plugin.js");
+  const { aboard, died } = require("../../world/Landing");
 
   const Scenes = createQuestScenes(api);
   const PAGE = "Spirits of the Elid";
@@ -236,8 +236,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // West of the ancestral door, where the rope lands the player.
   const DUNGEON_ENTRY_TILE = new Location(3349, 9536, 0);
   const WATERFALL_SURFACE_TILE = ROOT_LASSO_TILE;
-  const CREVICE_SURFACE_TILE = new Location(3374, 2903, 0);
-  const CREVICE_FLOOR_TILE = new Location(3373, 9306, 0);
 
   // `spawns`: where the recordings place each golem, beside the player at its door.
   const WHITE_GOLEM_ROOM = {
@@ -340,6 +338,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+    syncVarbits(player);
+  }
+
+  function clearBit(player, bit) {
+    player.setAttribute(BITS_ATTRIBUTE, bits(player) & ~bit);
     syncVarbits(player);
   }
 
@@ -825,13 +828,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     if (itemId === ROPE_ITEM_ID && objectId === CREVICE_OBJECT_ID) {
       event.handled = true;
-      if (!held(player, ROPE_ITEM_ID)) {
-        player.sendMessage("You need a rope to climb down here.");
-        return;
-      }
-      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
-      setBit(player, BIT_CREVICE_ROPED);
-      player.sendMessage("You tie the rope to the crevice.");
+      climbDownCrevice(player, event.object);
       return;
     }
     if (itemId === STATUETTE_ITEM_ID && PLINTH_OBJECT_IDS.has(objectId)) {
@@ -1400,6 +1397,61 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Crevice, dungeon exit and the statuette
   // ==========================================================================
 
+  const CREVICE_FLOOR_TILE = new Location(3374, 9305, 0);
+  const CREVICE_WARNING = 17; // cws_warning_17, "Elid Genie Cave" (570)
+
+  /**
+   * Down on the player's own rope, from a click or the rope used on the crevice: it hangs there until they climb back up. Without
+   * a light the warning screen comes first (rsprox.net 3199 t10383-10386).
+   */
+  function climbDownCrevice(player, object) {
+    if (!held(player, ROPE_ITEM_ID)) {
+      const { DialogueChainBuilder, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "That looks too steep to safely climb down with just your bare hands.")));
+      return;
+    }
+    const mayLand = aboard(player);
+    const descend = () => descendOnRope(player, object, mayLand);
+    if (!darkness.hasLightSource(player)) {
+      const warning = { player, warning: CREVICE_WARNING, proceed: descend };
+      api.emitCustomEvent("warning-screen:show", warning);
+      if (warning.handled) return;
+    }
+    descend();
+  }
+
+  /** The box, and the player lands as they continue it (3bcd4d93 t1654-1659, 090b2699 t3826-3830, 3b14d17c t8855-8861, 79a10e32 t4321-4326). */
+  function descendOnRope(player, object, mayLand) {
+    // Asked again after the warning screen, and as the box is continued: they may have left, died or dropped the rope.
+    const ready = () => mayLand() && held(player, ROPE_ITEM_ID);
+    if (!ready()) return;
+    const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, "You climb down the rope."))
+      .add(new ActionDialogue(1, { execute: () => {
+        // An action leaves the box before it up; live closes it as the player lands (3bcd4d93 t1659).
+        player.getDialogueManager().reset();
+        player.getPacketSender().sendInterfaceRemoval();
+        if (!ready()) return;
+        player.moveTo(CREVICE_FLOOR_TILE.clone());
+        if (!player.getLocation().equals(CREVICE_FLOOR_TILE)) return;
+        const at = object.getLocation();
+        api.emitCustomEvent("loc-teleports:arrived", { player, objectId: CREVICE_OBJECT_ID, location: { x: at.getX(), y: at.getY(), z: at.getZ() } });
+      } })));
+  }
+
+  /** The rope leaves the bag as the player lands (3bcd4d93 t1659) and is back in it at the top (t1771). LocTeleports plays the climb up. */
+  function handleRopeClimbed({ player, objectId }) {
+    if (objectId === CREVICE_OBJECT_ID && held(player, ROPE_ITEM_ID)) {
+      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+      setBit(player, BIT_CREVICE_ROPED);
+    } else if (objectId === CREVICE_ROPE_OBJECT_ID && hasBit(player, BIT_CREVICE_ROPED)) {
+      clearBit(player, BIT_CREVICE_ROPED);
+      giveReward(player, ROPE_ITEM_ID);
+    }
+  }
+
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
     const option = String(event.definition?.getActions?.()?.[clickType - 1] ?? "").toLowerCase();
@@ -1409,20 +1461,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     if (objectId === CREVICE_OBJECT_ID && option === "climb-down") {
       event.handled = true;
-      if (!hasBit(player, BIT_CREVICE_ROPED)) {
-        player.sendMessage("You need to tie a rope to the crevice before climbing down.");
-        return;
-      }
-      if (!darkness.hasLightSource(player)) {
-        player.sendMessage("It is far too dark in there. I will need a light source.");
-        return;
-      }
-      player.moveTo(CREVICE_FLOOR_TILE);
-      return;
-    }
-    if (objectId === CREVICE_ROPE_OBJECT_ID && option === "climb") {
-      event.handled = true;
-      player.moveTo(CREVICE_SURFACE_TILE);
+      climbDownCrevice(player, event.object);
       return;
     }
     if (objectId === CAVE_EXIT_OBJECT_ID && option === "leave") {
@@ -1616,6 +1655,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("loc-teleports:arrived", handleRopeClimbed);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });

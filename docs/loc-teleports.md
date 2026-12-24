@@ -177,7 +177,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 | Mos Le'Harmless underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
 | The Great Conch's steps down to the Coral Nurseries (3272, 2463) | Troubled Tortugans started ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries)) | Not captured, ours: "You need to have started Troubled Tortugans to climb down these steps." |
 | | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | Not captured here: the Mos Le'Harmless stairs' line |
-| The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
+| The Elid crevice | A rope in the bag, taken along and given back at the top (Spirits of the Elid's plugin plays it, ahead of these rows) | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
 | Shilo Village's gem mine ladder (2825, 2998) | The Medium Karamja Diary's reward claimed (varbit 3598; [Wiki](https://oldschool.runescape.wiki/w/Shilo_Village_mine)) | None: the client shows no ladder. The climb is rsprox 3030, ticks 833-837 |
 | Kalphite Lair tunnel (3515, 9520, 2) | Death to the Dorgeshuun ([Wiki](https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair))) | "It looks like the tunnel is blocked at the other end." (rsprox local 1001685, tick 8528) |
@@ -185,7 +185,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 
 **Kalphite Lair and the Dorgesh-Kaan South Dungeon:** the Lair's Tunnel (23596) and the dungeon's two Blocked tunnel tiles (22656, 22657 at 2710, 5206-5207) lead to each other ([Wiki](https://oldschool.runescape.wiki/w/Blocked_tunnel)). Only the refusal is captured: live sent the message two ticks after the player arrived (local 1001685, ticks 8526 and 8528); the plugin refuses on the handler's tick, one after arriving. The crossing itself isn't captured, so the landings are the walkable tiles in front of the other end (west of the Lair tunnel, where the recording's player stood to use it; east of the blocked tunnel, each Lair tile to the tile opposite; the agent's Shortest Path transports land both Lair tiles at 2711, 5206, equally uncaptured) and the move comes two ticks after arriving, with no animation or sound (ours). The dungeon's darkness is not part of these entries.
 
-The skill total's number is scrubbed in the captures (`#`), so 500 comes from the Wiki. Using a rope on the crevice ties it and goes down ("You climb down the rope."), as do later climbs; the rope isn't used up, as captured.
+The skill total's number is scrubbed in the captures (`#`), so 500 comes from the Wiki. The crevice's Climb-down and a rope used on it do the same: "You climb down the rope." in a box, and the player lands as they continue it.
 
 **The second run (2026-10-09):** the sharper refusal rule let 47 of the 175 refused locs through.
 - **8 added:** Araxxor's outer web tunnel, Venenatis's cave exit, the Myreque lab stairs, the Stronghold Slayer cave's exit tunnel, the Lost Tribe cellar hole, a Fossil Island cave staircase, the Contact! boss ladder, and Enakhra's temple ladder (tsps went to the wrong floor).

@@ -898,3 +898,148 @@ test("the boxes of the cupboard, the needle and the knife close as they are cont
     assertChatClosed(f, `case ${i}`);
   }
 });
+
+// --- The crevice ---
+
+const ROPE = 954, LIT_CANDLE = 33;
+const stood = (f) => f.said.map((line) => line.text);
+const useRope = (f) => f.connection.dispatch([{ type: "inventory_use_on", slot: f.player.getInventory().getSlotForItemId(ROPE), itemId: ROPE,
+  target: { kind: "loc", id: 10416, x: 3373, y: 2905 } }]);
+
+test("the crevice: down on a carried rope, clicked or used, and up again with it (3bcd4d93 t1654-1659, t1770-1771)", async (t) => {
+  for (const use of [false, true]) {
+    const f = actor(t, { stage: 40, at: [3372, 2905, 0], items: [ROPE, LIT_CANDLE] });
+    watchChat(f);
+    await (use ? useRope(f) : click(f, 10416, [3373, 2905]));
+    for (let i = 0; i < 4 && !h.shown(f); i++) h.tick(f);
+    h.ticks(f, 8);
+    assert.equal(h.shown(f).text, "You climb down the rope.");
+    assert.deepEqual([tileOf(f)[1], has(f, ROPE)], [2905, 1], "nothing until the box is continued");
+    f.closes.length = 0;
+    await h.continueLine(f);
+    assert.deepEqual([tileOf(f), has(f, ROPE)], [[3374, 9305], 0]);
+    assertChatClosed(f, "landed"); // 3bcd4d93 t1659
+    await click(f, 10434, [3373, 9305]);
+    for (let i = 0; i < 8 && tileOf(f)[1] > 9000; i++) h.tick(f);
+    assert.deepEqual([tileOf(f), has(f, ROPE), said(f).at(-1)], [[3375, 2904], 1, "You climb up the rope."]);
+    assert.equal(animated(f, 828).length, 1);
+    // The one rope: climbing up again without having come down on one gives none.
+    f.player.moveTo(new h.core.Location(3373, 9306, 0));
+    await click(f, 10434, [3373, 9305]);
+    for (let i = 0; i < 8 && tileOf(f)[1] > 9000; i++) h.tick(f);
+    assert.equal(has(f, ROPE), 1);
+  }
+});
+
+test("the crevice without a rope is too steep, also after teleporting out and leaving the rope there (Wiki)", async (t) => {
+  const f = actor(t, { stage: 40, at: [3372, 2905, 0], items: [ROPE, LIT_CANDLE] });
+  await click(f, 10416, [3373, 2905]);
+  h.ticks(f, 3);
+  await h.continueLine(f);
+  assert.equal(tileOf(f)[1], 9305);
+  f.player.moveTo(new h.core.Location(3372, 2905, 0));
+  h.tick(f);
+  await click(f, 10416, [3373, 2905]);
+  h.ticks(f, 8);
+  assert.equal(stood(f).at(-1), "That looks too steep to safely climb down with just your bare hands.");
+  assert.deepEqual(tileOf(f), [3372, 2905]);
+  watchChat(f);
+  await h.continueLine(f);
+  assertChatClosed(f, "too steep");
+});
+
+test("a teleport while the box is up stays where it took the player, rope and all", async (t) => {
+  const f = actor(t, { stage: 40, at: [3372, 2905, 0], items: [ROPE, LIT_CANDLE] });
+  await click(f, 10416, [3373, 2905]);
+  h.ticks(f, 3);
+  f.player.moveTo(new h.core.Location(3424, 2926, 0));
+  h.ticks(f, 8);
+  assert.deepEqual([tileOf(f), has(f, ROPE), f.player.getMovementQueue().isMovementBlocked()], [[3424, 2926], 1, false]);
+});
+
+const dropRope = (f) => f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(ROPE), itemId: ROPE, option: "Drop" }]);
+
+test("the rope gone, or the player moved or dead, with the box up: no descent, and the box closes", async (t) => {
+  for (const leave of ["drop", "lost", "walk", "teleport", "death"]) {
+    const f = actor(t, { stage: 40, at: [3372, 2905, 0], items: [ROPE, LIT_CANDLE] });
+    await click(f, 10416, [3373, 2905]);
+    h.ticks(f, 3);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+    watchChat(f);
+    if (leave === "drop") await dropRope(f);
+    if (leave === "lost") f.player.getInventory().deleteNumber(ROPE, 1);
+    if (leave === "walk") await f.connection.dispatch([{ type: "move", worldX: 3370, worldY: 2905, modifierFlags: 0, run: false }]);
+    if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2926, 0));
+    if (leave === "death") die(f);
+    h.tick(f);
+    await h.continueLine(f);
+    assertChatClosed(f, leave);
+    h.ticks(f, 10);
+    assert.ok(tileOf(f)[1] < 9000, `${leave}: ${tileOf(f)}`);
+    assert.equal(f.player.getAttribute(BITS) || 0, 0);
+  }
+});
+
+const yes = (f) => f.connection.dispatch([{ type: "widget_action", groupId: 570, childId: 17, widgetId: (570 << 16) | 17, slot: -1, itemId: -1, buttonNum: 1 }]);
+async function warned(t) {
+  const f = actor(t, { stage: 40, at: [3372, 2905, 0], items: [ROPE] });
+  watchChat(f);
+  await click(f, 10416, [3373, 2905]);
+  h.ticks(f, 3);
+  assert.equal(f.player.getInterfaceId(), 570, "screen 570");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  return f;
+}
+
+test("without a light the warning screen comes first, and Yes brings the rope's box (rsprox.net 3199 t10383-10386)", async (t) => {
+  const f = await warned(t);
+  assert.equal(varbit(f, 3867), 1);
+  await yes(f);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, "You climb down the rope.");
+  f.closes.length = 0;
+  await h.continueLine(f);
+  assert.deepEqual(tileOf(f), [3374, 9305]);
+  assertChatClosed(f, "landed");
+});
+
+test("the rope gone, or the player moved or dead, with the warning screen up: Yes brings no box", async (t) => {
+  for (const leave of ["lost", "teleport", "death"]) {
+    const f = await warned(t);
+    if (leave === "lost") f.player.getInventory().deleteNumber(ROPE, 1);
+    if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2926, 0));
+    if (leave === "death") die(f);
+    await yes(f);
+    h.ticks(f, 2);
+    assert.deepEqual([stood(f), f.player.getPacketSender().getChatboxGroupId(), f.player.getDialogueManager().isActive()], [[], -1, false], leave);
+    h.ticks(f, 10);
+    assert.ok(tileOf(f)[1] < 9000, `${leave}: ${tileOf(f)}`);
+  }
+});
+
+test("a player who dies on the climb up stays below, and the rope with them", async (t) => {
+  const f = actor(t, { stage: 40, at: [3373, 9306, 0], items: [LIT_CANDLE], attributes: { [BITS]: 1 << 8 } });
+  await click(f, 10434, [3373, 9305]);
+  for (let i = 0; i < 4 && !animated(f, 828).length; i++) h.tick(f);
+  assert.equal(animated(f, 828).length, 1);
+  die(f);
+  h.ticks(f, DEATH_TICKS);
+  assert.deepEqual([has(f, ROPE), f.player.getAttribute(BITS), said(f).includes("You climb up the rope.")], [0, 1 << 8, false]);
+});
+
+test("the genie's cavern is dark (Wiki, Light source): no light is no bar to going down, but the insects come", () => {
+  const { darkAreaAt } = require("../plugins/world/Darkness.plugin.js");
+  for (const tile of [[3374, 9305], [3371, 9312], [3371, 9320]]) assert.equal(darkAreaAt(new h.core.Location(...tile, 0))?.name, "Genie's cavern");
+  assert.equal(darkAreaAt(new h.core.Location(3372, 2905, 0)), null);
+});
+
+test("the cavern darkens by the light carried (278: 3bcd4d93 t1659-1771; rsprox.net 3199 t10389 without one)", (t) => {
+  for (const [items, level, minimap] of [[[LIT_CANDLE], 2, 0], [[], 3, 2]]) {
+    const f = actor(t, { stage: 40, at: [3374, 9305, 0], items });
+    h.ticks(f, 2);
+    assert.deepEqual([varbit(f, 278), varbit(f, 6719) || 0], [level, minimap]);
+    f.player.moveTo(new h.core.Location(3372, 2905, 0));
+    h.ticks(f, 2);
+    assert.deepEqual([varbit(f, 278), varbit(f, 6719) || 0], [0, 0]);
+  }
+});

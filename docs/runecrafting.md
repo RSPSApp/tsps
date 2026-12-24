@@ -220,7 +220,7 @@ Bloodbark armour; rsprox captures 1632 and 1636, rev 226).
 ## Not done yet
 
 - The abyssal lantern's bonus on chaos cores: no source checked.
-- The Raiments of the Eye's extra runes in the Guardians of the Rift altars.
+- The Raiments of the Eye's extra runes for an altar's own rune in the Guardians of the Rift. Combination runes have them.
 - The Wrath Altar's Dragon Slayer II requirement and the true Blood Altar's Sins of the Father
   requirement: no capture of the refusal.
 - The level and rune essence refusals ("You need a Runecrafting level of at least # to craft

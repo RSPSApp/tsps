@@ -303,14 +303,15 @@ Ticks from the rift opening:
   - Portal talismans (Wiki): 1/250 an essence (more with a lantern, below) unless Toggle-talisman
     turned them off, and they stack past one (capture 566); "You discover a strange talisman during
     the runecrafting process!" (Leagues capture).
+  - Ours: a pack without room for the charged cell or the talisman gets neither, and keeps its
+    uncharged cell.
 - **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
   catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
   with guardian essence before any other.
   - Each essence that binds gives a polyelemental stone, at the Cosmic Altar a polycatalytic one,
-    besides its rune. The Raiments of the Eye and the lantern add runes, not stones.
+    besides its rune ("Only if successfully crafted a rune", in the Wiki's recipes). The Raiments of the Eye and the lantern add runes, not stones.
   - The altar decides the cell and the portal talisman, as for its own rune.
-  - Ours: no stone for an essence that fails to bind (Wiki/Strategies: with "Magic Imbue and binding
-    necklaces, this can result in up to 50% more elemental points"), nothing charged when none
+  - Ours: nothing charged when none
     binds, and the talisman's chance for each essence used. No recording on rsprox.net or rsprox.com
     was found that shows one crafted.
 - **Portal talisman on its Guardian (Wiki):** enters even while the Guardian is dormant. It's
@@ -328,7 +329,11 @@ Ticks from the rift opening:
   (rsprox local 1002458 tick 561). The numbers are in [runecrafting.md](runecrafting.md#abyssal-lantern).
 - **Abyssal lantern, the other logs** (`runecrafting:lantern-rift`; Wiki: Abyssal lantern), worn or carried:
   - Normal and coloured logs 10% and maple 20% more portal talismans: 1/225 and 1/200 an essence.
-    Mod Ash: "That's buffed to 1/200 for the 20% boost"; 1/225 is worked out the same way.
+    Mod Ash: "That's buffed to 1/200 for the 20% boost"; 1/225 is worked out the same way. A talisman
+    found with one shows its spotanim (2097 to 2102 normal and coloured, 2105 maple) in place of the
+    altar's: "every time your Abyssal Lantern gives you a benefit" (Wiki, 8 June 2022), and rsprox.com
+    4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704 for the craft. Ours: any talisman found counts, not
+    only the lantern's share.
   - Oak and redwood a 5% and yew a 10% chance to double a gain of energy, and as much
     more energy a game: 1,260 and 1,320 instead of 1,200 in all. The 1,000 a kind stays. Recorded for
     stones and cells; that repairs double too is ours, from the Wiki's "for an action".
@@ -596,9 +601,9 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
     the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
-- **Not built:** Tamara's barrier lock (themed worlds only), and the abyssal lantern's spotanim that some
-  crafts show in place of the altar's (rsprox.com 4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704, normal logs;
-  62d9bedf8bd54fbbaffaacedea00ed70 tick 515, magic): when it shows is unknown.
+- **Not built:** Tamara's barrier lock (themed worlds only), and the spotanim of the lantern's logs that give
+  bonus runes, in place of the altar's. When it shows is unknown: with magic logs on 6 of 6 crafts
+  (rsprox.com 62d9bedf8bd54fbbaffaacedea00ed70 ticks 515 to 749), with redwood on 1 of 17.
 
 ## Existing code it touches
 

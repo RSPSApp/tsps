@@ -30,18 +30,18 @@ const runes = (percent, kind = "runes") => `The fire produced from this lantern 
  * `level`: Firemaking; `name`: the logs in "with # logs" (and in the lit item's name, bar `item`); `short`: in "You need six #", which live words
  * without "logs" for four of the dyed ones; `runes`: percent of bonus runes, of `only` that rune when set. In Guardians of the Rift,
  * `talismans`: percent added to the chance of a portal talisman; `energy`: percent chance to double a gain of energy, and
- * percent added to a game's most energy (Wiki; the Inspect text only says "increases"), with `spotanim` on the player.
+ * percent added to a game's most energy (Wiki; the Inspect text only says "increases"). Either puts `spotanim` on the player.
  */
 const FUELS = [
-  { logs: "LOGS", lit: "ABYSSAL_LANTERN_NORMAL_LOGS_", level: 1, name: "logs", item: "normal logs", talismans: 10, inspect: talismans(10) },
-  { logs: "BLUE_LOGS", lit: "ABYSSAL_LANTERN_BLUE_LOGS_", level: 1, name: "blue logs", short: "blue", talismans: 10, inspect: talismans(10) },
-  { logs: "RED_LOGS", lit: "ABYSSAL_LANTERN_RED_LOGS_", level: 1, name: "red logs", short: "red", talismans: 10, inspect: talismans(10) },
-  { logs: "WHITE_LOGS", lit: "ABYSSAL_LANTERN_WHITE_LOGS_", level: 1, name: "white logs", talismans: 10, inspect: talismans(10) },
-  { logs: "PURPLE_LOGS", lit: "ABYSSAL_LANTERN_PURPLE_LOGS_", level: 1, name: "purple logs", short: "purple", talismans: 10, inspect: talismans(10) },
-  { logs: "GREEN_LOGS", lit: "ABYSSAL_LANTERN_GREEN_LOGS_", level: 1, name: "green logs", short: "green", talismans: 10, inspect: talismans(10) },
+  { logs: "LOGS", lit: "ABYSSAL_LANTERN_NORMAL_LOGS_", level: 1, name: "logs", item: "normal logs", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_spotanim", inspect: talismans(10) },
+  { logs: "BLUE_LOGS", lit: "ABYSSAL_LANTERN_BLUE_LOGS_", level: 1, name: "blue logs", short: "blue", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_blue_spotanim", inspect: talismans(10) },
+  { logs: "RED_LOGS", lit: "ABYSSAL_LANTERN_RED_LOGS_", level: 1, name: "red logs", short: "red", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_red_spotanim", inspect: talismans(10) },
+  { logs: "WHITE_LOGS", lit: "ABYSSAL_LANTERN_WHITE_LOGS_", level: 1, name: "white logs", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_white_spotanim", inspect: talismans(10) },
+  { logs: "PURPLE_LOGS", lit: "ABYSSAL_LANTERN_PURPLE_LOGS_", level: 1, name: "purple logs", short: "purple", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_purple_spotanim", inspect: talismans(10) },
+  { logs: "GREEN_LOGS", lit: "ABYSSAL_LANTERN_GREEN_LOGS_", level: 1, name: "green logs", short: "green", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_green_spotanim", inspect: talismans(10) },
   { logs: "OAK_LOGS", lit: "ABYSSAL_LANTERN_OAK_LOGS_", level: 15, name: "oak logs", energy: 5, spotanim: "gotr_abyssal_lantern_oak_spotanim", inspect: energy(5) },
   { logs: "WILLOW_LOGS", lit: "ABYSSAL_LANTERN_WILLOW_LOGS_", level: 30, name: "willow logs", runes: 5, inspect: runes(5) },
-  { logs: "MAPLE_LOGS", lit: "ABYSSAL_LANTERN_MAPLE_LOGS_", level: 45, name: "maple logs", talismans: 20, inspect: talismans(20) },
+  { logs: "MAPLE_LOGS", lit: "ABYSSAL_LANTERN_MAPLE_LOGS_", level: 45, name: "maple logs", talismans: 20, spotanim: "gotr_abyssal_lantern_maple_spotanim", inspect: talismans(20) },
   { logs: "YEW_LOGS", lit: "ABYSSAL_LANTERN_YEW_LOGS_", level: 60, name: "yew logs", energy: 10, spotanim: "gotr_abyssal_lantern_yew_spotanim", inspect: energy(10) },
   { logs: "BLISTERWOOD_LOGS", lit: "ABYSSAL_LANTERN_BLISTERWOOD_LOGS_", level: 62, name: "blisterwood logs", runes: 20, only: "BLOOD_RUNE", inspect: runes(20, "blood runes") },
   { logs: "MAGIC_LOGS", lit: "ABYSSAL_LANTERN_MAGIC_LOGS_", level: 75, name: "magic logs", runes: 10, inspect: runes(10) },
@@ -183,13 +183,13 @@ function answerBonus(request) {
 }
 
 /**
- * "runecrafting:lantern-rift" { player, talismans, energy, spotanim }: sets what the player's lit lantern does in
- * Guardians of the Rift (FUELS).
+ * "runecrafting:lantern-rift" { player, talismans, talismanSpotanim, energy, spotanim }: sets what the player's lit
+ * lantern does in Guardians of the Rift, and the graphic each of the two shows (FUELS).
  */
 function answerRift(request) {
   if (!request?.player) return;
   for (const { talismans = 0, energy = 0, spotanim } of litFuels(request.player)) {
-    request.talismans = Math.max(request.talismans ?? 0, talismans);
+    if (talismans > (request.talismans ?? 0)) Object.assign(request, { talismans, talismanSpotanim: spotanim });
     if (energy > (request.energy ?? 0)) Object.assign(request, { energy, spotanim });
   }
 }

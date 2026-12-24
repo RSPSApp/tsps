@@ -28,8 +28,8 @@
  * The overlay colours of earth, mind, cosmic and death aren't captured; they borrow the closest.
  * Combination runes (Wiki): a rune used on another element's altar, or soul runes on the Cosmic Altar, binds guardian
  * essence as Combination.Runecrafting does pure essence, for polyelemental or polycatalytic stones; the altar decides the
- * cell and the talisman. A stone for each essence that binds, so none for a failed bind (ours, from Wiki/Strategies: it
- * takes "Magic Imbue and binding necklaces" to earn half as much energy again). We found no recording of one being made.
+ * cell and the talisman. A stone for each essence that binds (Wiki, each rune's guardian essence recipe: "Only if
+ * successfully crafted a rune"). We found no recording of one being made.
  *
  * A logout ends the player's game (Temple), so a login at the altar of a trip they were on sends
  * them back to the temple's lobby, as a login on the game's side of the barrier does; otherwise
@@ -302,11 +302,11 @@ function craft(event) {
   inventory.adds(rune.runeId, essence * rune.amount + lantern.amount);
   inventory.adds(Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE), essence);
   chargeCell(player, altar);
-  findTalisman(player, altar, essence);
-  inventory.refreshItems();
   Shared.animate(player, "human_runecraft");
   Shared.graphic(player, "runecrafting", 92);
   Shared.sound(player, CRAFT_SOUND);
+  findTalisman(player, altar, essence);
+  inventory.refreshItems();
   Shared.addXp(player, "RUNECRAFTING", essence * rune.xp);
   // Wiki / Mod Elena (30 March 2022): guardian essence cannot award a Rift guardian.
   // Keep the success receipt for other consumers without an ordinary altar pet rate.
@@ -326,13 +326,19 @@ function heldCell(player) {
 /**
  * One uncharged cell takes the altar's charge (Wiki: charged as essence is). One charged cell at
  * a time, but a weaker one is upgraded in its place (Wiki, 30 March 2022: "Cells can now be
- * upgraded at a runic altar, without having to drop weaker cells"). True when a cell charged.
+ * upgraded at a runic altar, without having to drop weaker cells"). True when a cell charged. Ours: without room for the
+ * charged cell none is charged.
  */
 function chargeCell(player, altar) {
-  if (Shared.count(player, Shared.ITEM.UNCHARGED_CELL) <= 0) return false;
+  const uncharged = Shared.count(player, Shared.ITEM.UNCHARGED_CELL);
+  if (uncharged <= 0) return false;
   const held = heldCell(player);
   if (held >= altar.tier) return false;
   const inventory = player.getInventory();
+  if (held === 0 && uncharged > 1 && inventory.getFreeSlots() === 0) {
+    inventory.full();
+    return false;
+  }
   if (held > 0) inventory.delete(Shared.obj(Shared.ITEM.CELLS[held - 1]), 1);
   inventory.delete(Shared.obj(Shared.ITEM.UNCHARGED_CELL), 1);
   inventory.adds(Shared.obj(Shared.ITEM.CELLS[altar.tier - 1]), 1);
@@ -353,15 +359,24 @@ function chargeOnly(player, altar) {
   return true;
 }
 
+/**
+ * The altar's portal talisman, rolled for each essence. One found with a lantern that helps shows the lantern's graphic,
+ * so this comes after the altar's (Wiki, 8 June 2022: "every time your Abyssal Lantern gives you a benefit"; rsprox.com
+ * 4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704: in place of the altar's). Ours: any talisman found counts, not only the
+ * lantern's share, and without room for one none is rolled.
+ */
 function findTalisman(player, altar, essence) {
   if (Records.setting(player, altar.toggle) === 1) return;
-  const lantern = { player, talismans: 0 };
+  const inventory = player.getInventory();
+  if (Shared.count(player, altar.talisman) === 0 && inventory.getFreeSlots() === 0) return;
+  const lantern = { player, talismans: 0, talismanSpotanim: null };
   Shared.api().emitCustomEvent("runecrafting:lantern-rift", lantern);
   const oneIn = (TALISMAN_CHANCE * (100 - lantern.talismans)) / 100;
   for (let i = 0; i < essence; i++) {
     if (Math.random() * oneIn >= 1) continue;
-    player.getInventory().adds(Shared.obj(altar.talisman), 1);
+    inventory.adds(Shared.obj(altar.talisman), 1);
     player.sendMessage("You discover a strange talisman during the runecrafting process!");
+    if (lantern.talismanSpotanim) Shared.graphic(player, lantern.talismanSpotanim);
     return;
   }
 }

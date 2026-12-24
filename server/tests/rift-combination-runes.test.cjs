@@ -9,7 +9,8 @@
 //   combination runes is determined by the elemental rune altar that is used." Three energy and 5 experience a stone.
 //   Wiki (Abyssal lantern): normal logs 10% and maple 20% more portal talismans (Mod Ash: 1/200 with the 20%); oak and redwood
 //   "a 5% chance to double your contribution points for an action. Increases point contribution cap by 5%", yew 10%.
-// Ours: a failed bind gives no stone. I found no recording of a combination rune crafted in the Rift on rsprox.net or rsprox.com.
+//   Wiki (Mist rune and the others, recipes with guardian essence): the stone "Only if successfully crafted a rune."
+// I found no recording of a combination rune crafted in the Rift on rsprox.net or rsprox.com.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -190,6 +191,38 @@ test("the talisman spent is the rune's own, and the one found is the altar's", a
   assert.deepEqual([f.has(I.LAVA_RUNE), f.has(I.FIRE_TALISMAN), f.has(item("gotr_portal_talisman_earth")), f.has(item("gotr_portal_talisman_fire"))], [3, 0, 1, 0]);
 });
 
+test("a talisman found with combination runes shows the lantern's graphic after the altar's", async (t) => {
+  const f = actor(t, { altar: "earth", items: [essence(1), [I.FIRE_RUNE, 1], [item("abyssal_lantern_maple"), 1]], worn: [I.BINDING_NECKLACE] });
+  imbue(f);
+  chance(t, [0]);
+  await use(f, I.FIRE_RUNE);
+  assert.deepEqual([f.has(I.LAVA_RUNE), f.has(item("gotr_portal_talisman_earth")), f.graphics], [1, 1, [RUNECRAFTING, 2105]]);
+});
+
+test("a full pack loses no cell and no talisman: neither is given without room for it", async (t) => {
+  const cell = item(Shared.ITEM.UNCHARGED_CELL), talisman = item("gotr_portal_talisman_air");
+  for (const [cells_, left, charged] of [[2, 2, 0], [1, 0, 1]]) {
+    // The two essence's slots go to the runes and the stones. The last uncharged cell makes room for the charged one.
+    const f = actor(t, { altar: "air", items: [essence(2), [I.FIRE_RUNE, 20], [cell, cells_], [I.BRONZE_DAGGER, 24]], worn: [I.BINDING_NECKLACE] });
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+    imbue(f);
+    chance(t, [0]); // finds a talisman if it is rolled
+    await use(f, I.FIRE_RUNE);
+    assert.deepEqual([f.has(I.SMOKE_RUNE), f.has(POLY.elemental()), f.has(cell), cells(f)[0], f.has(talisman)], [2, 2, left, charged, 0]);
+    assert.ok(!f.messages.some((line) => /couldn't hold|strange talisman/.test(line)), f.messages.join(" | "));
+  }
+  // The altar's own rune, and Craft-rune with only a cell to charge.
+  const altar = placed.get("air"), craft = (f) => send(f, { type: "object_option", id: altar.id, x: altar.at[0], y: altar.at[1], action: "Craft-rune" });
+  const g = actor(t, { altar: "air", items: [essence(2), [cell, 2], [I.BRONZE_DAGGER, 25]] });
+  await craft(g);
+  assert.deepEqual([g.has(I.AIR_RUNE) > 0, g.has(item(Shared.ITEM.ELEMENTAL_STONE)), g.has(cell), cells(g)[0], g.has(talisman)], [true, 2, 2, 0, 0]);
+  await craft(g);
+  assert.deepEqual([g.has(cell), cells(g)[0]], [2, 0]);
+  g.p.getInventory().delete(I.BRONZE_DAGGER, 1);
+  await craft(g);
+  assert.deepEqual([g.has(cell), cells(g)[0]], [1, 1], "with a free slot it charges");
+});
+
 test("guardian essence binds before pure essence and alone, and only in a game", async (t) => {
   const f = actor(t, { altar: "air", items: [essence(3), [I.PURE_ESSENCE, 4], [I.FIRE_RUNE, 20]], worn: [I.BINDING_NECKLACE] });
   imbue(f);
@@ -229,7 +262,11 @@ test("the Great Guardian takes them for 3 energy of the altar's kind and 5 exper
 
 /** The dice 1/oneIn stands for: found at odds of `better` and not at `worse`. */
 const between = (better, worse) => 2 / (better + worse);
-for (const [lantern, oneIn, worse] of [[null, 250, 300], ["abyssal_lantern_normal", 225, 250], ["abyssal_lantern_normal_blue", 225, 250], ["abyssal_lantern_maple", 200, 225], ["abyssal_lantern_yew", 250, 300]]) {
+const RUNECRAFTING = 186;
+for (const [lantern, oneIn, worse, graphic] of [
+  [null, 250, 300], ["abyssal_lantern_yew", 250, 300], ["abyssal_lantern_maple", 200, 225, 2105],
+  ...["", "_blue", "_red", "_white", "_purple", "_green"].map((colour, i) => [`abyssal_lantern_normal${colour}`, 225, 250, 2097 + i]),
+]) {
   test(`${lantern ?? "no lantern"}: a portal talisman one essence in ${oneIn}`, async (t) => {
     const altar = placed.get("air");
     for (const [roll, found] of [[between(oneIn, worse), 1], [between(oneIn, oneIn - 20), 0]]) {
@@ -237,6 +274,7 @@ for (const [lantern, oneIn, worse] of [[null, 250, 300], ["abyssal_lantern_norma
       chance(t, [roll]);
       await send(f, { type: "object_option", id: altar.id, x: altar.at[0], y: altar.at[1], action: "Craft-rune" });
       assert.equal(f.has(item("gotr_portal_talisman_air")), found, `a roll of 1/${Math.round(1 / roll)}`);
+      assert.deepEqual(f.graphics, [RUNECRAFTING, ...(found && graphic ? [graphic] : [])], "the lantern's graphic, last, when it helped");
     }
   });
 }

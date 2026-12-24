@@ -53,6 +53,18 @@ function overlayJournal(widgets,journal){
  for(const widget of journal)if(!seen.has(widget.id))merged.push(widget);
  return merged;
 }
+const MESSAGE_BOX=229,BOX_TEXT=(MESSAGE_BOX<<16)|3,OLD_BOX_TEXT=(MESSAGE_BOX<<16)|1;
+/**
+ * A message box's line, also under the component it had before the box got a frame: some guides still read it there (The Tourist
+ * Trap's distracted captain, Tribal Totem's stairs, Nature Spirit's stones, the Fremennik riddles).
+ */
+function withMessageBox(widgets){
+ if(!Array.isArray(widgets))return widgets;
+ let text='';
+ const look=list=>{for(const widget of list){if(!record(widget))continue;if(widget.id===BOX_TEXT&&typeof widget.text==='string')text||=widget.text;for(const key of WIDGET_CHILD_KEYS)if(Array.isArray(widget[key]))look(widget[key]);}};
+ look(widgets);
+ return text?overlayJournal(widgets,[{id:OLD_BOX_TEXT,text}]):widgets;
+}
 // One round per value the helper discovers, because SnapshotClient.varbit() throws on the first
 // missing id: Ernest's six-lever condition tree needs six rounds in a single call. The bound is
 // above the largest number of distinct varbits any single helper file reads (55, Mourning's End
@@ -254,7 +266,8 @@ class QuestHelperRuntime {
   const journalQuest=this.getQuests().find(q=>q.key===questKey);
   const journal=journalQuest?journalWidgets(journalQuest,player):[];
   if(journal.length)snapshot.widgets=overlayJournal(snapshot.widgets,journal);
+  snapshot.widgets=withMessageBox(snapshot.widgets);
   return snapshot;
  }
 }
-module.exports={QuestHelperRuntime,helperConfig,lockSection,MAX_REQUEST_ROUNDS};
+module.exports={QuestHelperRuntime,withMessageBox,helperConfig,lockSection,MAX_REQUEST_ROUNDS};

@@ -430,15 +430,14 @@ clue rolled at the cap keeps the clue, and the key waits for the next success.
 
 ## Not modelled
 
-- **Villagers after The Feud:** the quest retains its own tutorial lure and knockout; generic post-quest villagers are not implemented.
-- **The Ardougne diary:** no diary system exists yet. Its effects would be +10% success (medium: in Ardougne; hard: everywhere), the gloves of silence becoming ineffective, and coin pouch limits of 56, 84 and 140.
+- **The Ardougne diary and the gloves of silence:** their bonuses add up here. On live they don't: once the diary's bonus applies (medium: in Ardougne) the gloves do nothing and don't wear ([Wiki](https://oldschool.runescape.wiki/w/Gloves_of_silence)). The diary's +10% success and pouch limits are in `server/plugins/items/diaryrewards/Pickpocketing.DiaryRewards.js`.
 - **Location- or quest-only loot:** the Pirate's very rare medium clue (no rate given), and the H.A.M. robe table during Death to the Dorgeshuun.
 - **The in-game loot tracker beyond the baker's stall:** the Ardougne silk, fur, spice, gem and silver stalls aren't tracked: no capture since the tracker was added shows whether they are.
 
 ## Cache NPCs with a Pickpocket option that this doesn't cover
 
 - **Quest plugins:** Twig and Berry (Troll Stronghold), Curator Haig Halen (The Golem), Dr Fenkenstrain (Creature of Fenkenstrain) and Sandy (The Hand in the Sand) handle their own.
-- **Villagers:** generic post-quest pickpocketing is not implemented; The Feud owns its tutorial interaction.
+- **Villagers:** The Feud owns them, during the quest and after it (`plugins/quests/thefeud/Villagers.TheFeud.js`; [Wiki](https://oldschool.runescape.wiki/w/Villager)): after it a pocket works only on a villager knocked out with a blackjack, 8 XP for the knock-out, 5 coins and no XP for the pocket, and Rocky at a base of 257,211. Tested in `server/tests/the-feud-villagers.test.cjs`.
 - **Others:** Head Guard, Priest, Zealot, Adala, Constantinius, Cozyac, Istoria, Patzi, Pavo, Xocotla and Emissary Ascended.
 
 ## Unverified details

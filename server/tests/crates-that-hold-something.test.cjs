@@ -44,6 +44,7 @@ const STOCK = [
   ["mm_thread_crate", [2782, 9171], [2782, 9170, 0], "thread", "This crate is full of... crafting thread.  Do you wish to take some?"],
   ["mm_tinderbox_crate", [2783, 9172], [2783, 9171, 0], "tinderbox", "This crate is full of... tinderboxes.  Do you wish to take one?"],
   ["mm_bronze_scimitar_crate", [2800, 9169], [2799, 9169, 0], "bronze_scimitar", "This crate is full of... bronze scimitars!  Do you wish to take one?"],
+  ["mm_iron_scimitar_crate", [2760, 2769], [2759, 2769, 0], "iron_scimitar", "This crate is full of... iron scimitars!  Do you wish to take one?"],
   ["mm_chisel_crate", [2783, 9174], [2783, 9173, 0], "chisel", "This crate is full of... chisels.  Do you wish to take one?"],
   ["mm_hammer_crate", [2781, 9173], [2782, 9173, 0], "hammer", "This crate is full of... hammers.  Do you wish to take one?"],
 ];

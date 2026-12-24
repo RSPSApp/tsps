@@ -106,8 +106,7 @@ who lacks it. A second search says that there is nothing, or no more; Dishop Den
   c083e0bca0444119b7e065a14d8b64d3@2286-2294, where the busy varbit 12393 is set for those ticks). What each asks is from its
   transcript (oldid=15320640, 15320642, 15320637, 15320638, 15320632, 15320634, 15320631 and 15320641).
 
-**Ours**, as neither the Wiki nor a recording shows it (rsprox.net searched by object, item and words, rsprox.com by words and item
-names; its search by object times out):
+**Ours**, as neither the Wiki nor a recording shows it (rsprox.net and rsprox.com searched by object, item and words):
 
 - With no room for what a crate gives, the crate keeps it and says that there is not enough space. Armadyl's Eyrie keeps both when only
   one fits.

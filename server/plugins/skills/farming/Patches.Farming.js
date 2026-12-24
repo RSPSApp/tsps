@@ -812,7 +812,7 @@ function cure(player, patch, useItem = true, usedId) {
         }
         const working = new core.Animation(pruning ? ANIM.PRUNE : ANIM.CURE);
         player.performAnimation(working);
-        // rsprox 1692 t349-352: the pruning ends three ticks in.
+        // Ours: three ticks, as live ends the same animation at the Garden of Death's vines (rsprox 1692 t349-352).
         if (pruning) after(player, 3, () => player.cancelOwnedAnimation(working));
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
     }

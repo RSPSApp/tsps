@@ -590,9 +590,14 @@ export class Player extends Mobile {
     cancelOwnedAnimation(request: Animation): void {
         if (this.isArrivalAnimation(request)) {
             this.arrivalAnimation = null;
-        } else if (!this.arrivalAnimation && this.isLastAppliedAnimation(request)) {
+        } else if (!this.arrivalAnimation && (this.isLastAppliedAnimation(request) || this.holdsPose(request))) {
             this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
         }
+    }
+
+    /** Whether the client keeps this pose on the player, whatever weaker animation has been sent since. */
+    private holdsPose(request: Animation): boolean {
+        return this.heldPose?.animation === request && World.getProcessCycle() < this.heldPose.until;
     }
 
     /**
@@ -623,7 +628,7 @@ export class Player extends Mobile {
     }
 
     /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
-    private heldPose: { forcedPriority: number; from: number; until: number } | null = null;
+    private heldPose: { animation: Animation; forcedPriority: number; from: number; until: number; stepped?: boolean } | null = null;
     /** The interrupt priority of the held pose this tick's reset ends, until the tick is sent. */
     private endedPose: number | null = null;
 
@@ -637,18 +642,21 @@ export class Player extends Mobile {
         if (reset && held) this.endedPose = held.forcedPriority;
         const hold = reset ? null : getSequenceHold(id);
         const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
-        this.heldPose = hold && { forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
+        this.heldPose = hold && { animation, forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
     }
 
     /**
      * A step of the player's own ends a pose that has nothing left but its hold. The client shows it, and
      * withholds every step, for up to minutes (getSequenceHold), so a player who can walk again must not
-     * keep it. Content ends its own poses on the recorded tick; this is for a scene left half way.
+     * keep it. A step taken while it still moves ends it as soon as only the hold is left. Content ends its
+     * own poses on the recorded tick; this is for a scene left half way.
      */
     endHeldPose(): void {
+        const pose = this.heldPose;
+        if (pose == null) return;
         const now = World.getProcessCycle();
-        if (this.heldPose == null || now < this.heldPose.from) return;
-        if (now < this.heldPose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        if (now < pose.from) pose.stepped = true;
+        else if (now < pose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
         else this.heldPose = null;
     }
 
@@ -720,6 +728,7 @@ export class Player extends Mobile {
         const held = this.arrivalAnimation;
         this.arrivalAnimation = null;
         if (held && !movement.didMoveThisCycle()) super.performAnimation(held);
+        if (this.heldPose?.stepped) this.endHeldPose();
 
         // Reach checks for walk-to interactions run here, after this cycle's steps,
         // so arriving at an object/npc/ground item resolves on the same cycle.

@@ -124,6 +124,66 @@ test("what the player does on the tick their pose ends does not take the end's p
   assert.equal(sent(), BURY, "an animation that holds nothing is replaced as before");
 });
 
+test("a scene can still end its pose after a meal the client never showed over it", (t) => {
+  const f = actor(t);
+  const fall = new h.core.Animation(DEATH), landing = new h.core.Animation(1407);
+  for (const pose of [fall, landing]) {
+    f.animations.length = 0;
+    f.player.performAnimation(pose);
+    h.tick(f);
+    play(f, EAT);
+    h.tick(f);
+    f.player.cancelOwnedAnimation(pose);
+    assert.deepEqual(played(f), [pose.getId(), EAT, RESET]);
+    h.tick(f);
+    f.player.cancelOwnedAnimation(pose);
+    assert.equal(f.animations.length, 3, "once");
+  }
+  // A dying player keeps the fall: it is as strong as the pose, so the client shows it.
+  f.animations.length = 0;
+  f.player.performAnimation(landing);
+  h.tick(f);
+  play(f, DEATH);
+  h.tick(f);
+  f.player.cancelOwnedAnimation(landing);
+  assert.deepEqual(played(f), [1407, DEATH]);
+});
+
+/** A tick with the player's whole turn (Player.process), which the harness's own tick leaves out. */
+function turn(f) {
+  f.tick++;
+  h.core.World.processCycle++;
+  h.core.TaskManager.process();
+  f.connection.processTurnPackets();
+  f.player.process();
+  f.player.getSession().flushClient(h.core.World.processCycle);
+  f.player.resetUpdating();
+}
+
+test("a step taken while the pose is still moving ends it once only the hold is left", async (t) => {
+  // The Blast Furnace's shovel (2442), the teleport and the death, and one tile clicked on the next tick.
+  for (const id of [2442, TELEPORT, DEATH]) {
+    const f = actor(t);
+    const { ticks } = getSequenceHold(id);
+    assert.ok(ticks > 1, `${id} moves for more than a tick`);
+    play(f, id);
+    const started = f.tick;
+    const [x, y, z] = at(f);
+    await f.connection.dispatch([{ type: "move", worldX: x + 1, worldY: y, modifierFlags: 0 }]);
+    turn(f);
+    assert.deepEqual(at(f), [x + 1, y, z], "the step is taken");
+    assert.deepEqual(played(f), [id], "the movement is not cut short");
+    for (let i = 0; i < ticks + 5; i++) turn(f);
+    assert.deepEqual(played(f), [id, RESET]);
+    assert.equal(f.animations[1].tick - started, ticks, `${id} ends as it stops moving`);
+  }
+  // Nobody stepped: it is the scene's to end.
+  const f = actor(t);
+  play(f, DEATH);
+  for (let i = 0; i < 20; i++) turn(f);
+  assert.deepEqual(played(f), [DEATH]);
+});
+
 test("a pose that has run out needs no reset", async (t) => {
   const f = actor(t);
   play(f, TELE_OTHER);
@@ -194,7 +254,7 @@ test("pruning a diseased tree ends three ticks in, unless the player has begun s
     if (next) play(f, next);
     h.ticks(f, 5);
     assert.deepEqual(played(f), animations);
-    if (!next) assert.equal(ended(f, 2275), 3, "rsprox 1692, revision 226: ticks 349 and 352");
+    if (!next) assert.equal(ended(f, 2275), 3, "ours: as live ends it at the Garden of Death's vines (garden-of-death-vines.test.cjs)");
     t.mock.restoreAll();
   }
 });

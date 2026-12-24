@@ -12,6 +12,11 @@ const ITEM = { HARD_HAT: 10862, SHIRT: 10863, TROUSERS: 10864, BOOTS: 10865, BEE
 const PLANT = 21924; // tol_plant4
 const YARD = [2649, 3230, 0];
 const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2;
+const PIPE_MACHINE = 21943, PIPE_MACHINE_TILE = [2649, 3214], PIPE_PUZZLE = 511;
+const PIPE_PARTS = [[10866, 6], [10871, 4], [10872, 5]].flatMap(([id, count]) => Array(count).fill(id));
+const HAMMER = 2347, SAW = 8794;
+const PIPES_RUN_SOUND = 3425;
+const PIPE_STATE = "tower-of-life:pipe-puzzle";
 const NO_FINGERS_ASKED_VARBIT = 3376;
 const SAVED = { "quest.tower_of_life.stage-scale": 1 };
 const QUIZ_ANSWERS = ["Tea", "Whistle for attention", "Your legs are getting a bit cold", "Carry on, it'll fix itself"];
@@ -124,4 +129,60 @@ test("with the trousers had, a plant says so and is not searched (662)", async (
   const said = f.messages.map(({ text }) => text).filter((text) => !text.startsWith("You have unlocked a new music track"));
   assert.deepEqual(said, ["You already have the trousers; you don't need to get any more."]);
   assert.deepEqual(f.animations, []);
+});
+
+/** The Pipe machine's Fix answered "Yes.", its boxes continued to the puzzle: the boxes' words. */
+async function buildPipes(f) {
+  const boxes = [];
+  await h.clickObject(f, PIPE_MACHINE, PIPE_MACHINE_TILE);
+  for (let i = 0; i < 40 && f.player.getInterfaceId() !== PIPE_PUZZLE; i++) {
+    const box = h.shown(f);
+    if (!box) h.tick(f);
+    else if (box.who === "menu") await h.choose(f, "Yes");
+    else {
+      boxes.push(box.text);
+      f.continuedAt = f.tick;
+      await h.continueLine(f);
+    }
+  }
+  return boxes;
+}
+
+test("the pipe machine's boxes are live's, and its puzzle opens as the last is continued (1320-1340)", async (t) => {
+  const f = builder(t, 8, { items: [...PIPE_PARTS, HAMMER, SAW], at: [2651, 3220, 2] });
+  assert.deepEqual(await buildPipes(f), [
+    "The machine appears unfinished. You're going to need some materials:",
+    "6 rivets, 4 metal pipes, and 5 metal rings.",
+    "You built the machine! It still needs calibrating, though.",
+    "Looks like the pipes need connecting, to allow the liquid to travel further up the tower!",
+  ]);
+  assert.equal(f.player.getInterfaceId(), PIPE_PUZZLE);
+  assert.equal(f.tick, f.continuedAt + 1);
+  assert.equal(h.shown(f), null);
+});
+
+test("a placed pipe says so, and the liquid is heard as the last one locks (1427, 1503, 1719)", async (t) => {
+  const f = builder(t, 8, { items: [...PIPE_PARTS, HAMMER, SAW], at: [2651, 3220, 2] });
+  await buildPipes(f);
+  const sender = f.player.getPacketSender(), sounds = [];
+  const sound = sender.sendSound.bind(sender);
+  sender.sendSound = (id, loops, delay) => { sounds.push([id, loops, delay]); return sound(id, loops, delay); };
+  const press = async (child) => {
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (PIPE_PUZZLE << 16) | child, groupId: PIPE_PUZZLE, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+    h.tick(f);
+  };
+  const state = f.player.getAttribute(PIPE_STATE);
+  const last = 12, left = 17;
+  state.pieces.forEach((piece, i) => { piece.placed = i !== 4; });
+  Object.assign(state.pieces[4], { x: 246, y: 155, rotation: 0 });
+  f.messages.length = 0;
+  await press(9);
+  await press(10);
+  assert.deepEqual(f.messages.map(({ text }) => text), ["You've already solved that piece!", "You've already solved that piece."]);
+  await press(last);
+  assert.deepEqual(sounds, []);
+  await press(left);
+  assert.deepEqual(sounds, [[PIPES_RUN_SOUND, 3, 0]]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f)?.text, "The machine is working!");
 });

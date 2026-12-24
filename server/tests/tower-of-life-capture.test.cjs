@@ -244,6 +244,7 @@ function setup(options = {}) {
     getDialogueManager: () => dialogueManager,
     getSkillManager: () => ({
       getCurrentLevel: () => options.constructionLevel ?? 99,
+      getMaxLevel: () => options.constructionLevel ?? 99,
       addExperiences: (skill, amount) => xp.push([skill, amount]),
     }),
     getLocation: () => location,

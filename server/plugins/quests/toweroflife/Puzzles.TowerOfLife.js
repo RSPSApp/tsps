@@ -53,12 +53,16 @@ const PIPE = Object.freeze({
   // start rotation, the first of its four green (in hand) models, and the grey models seen for rotation 0
   // (and 2, piece 3's start). Ours: rotations 1 and 3 show the grey of 0 and 2.
   pieces: [
-    { child: 10, varbit: 3341, start: [356, 58], target: [83, 80], rotation: 0, green: 22531, grey: [22526, 22528] },
+    { child: 10, varbit: 3341, start: [356, 58], target: [83, 80], rotation: 0, green: 22531, grey: [22526, 22528], solvedLine: "You've already solved that piece." },
     { child: 13, varbit: 3342, start: [327, 171], target: [126, 64], rotation: 0, green: 22539, grey: [22530, 22536] },
     { child: 9, varbit: 3343, start: [402, 153], target: [159, 69], rotation: 2, green: 22547, grey: [22538, 22544] },
     { child: 11, varbit: 3344, start: [323, 229], target: [256, 60], rotation: 0, green: 22555, grey: [22546, 22552] },
     { child: 12, varbit: 3345, start: [449, 64], target: [237, 155], rotation: 0, green: 22562, grey: [22554, 22560], rotationVarbit: true },
   ],
+  /** A placed piece pressed again; the first piece's ends in a full stop (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 1427, 1503, 1563). */
+  solvedLine: "You've already solved that piece!",
+  /** The liquid running, three times over, as the last piece locks (the same recording, tick 1719). */
+  solvedSound: { id: 3425, loops: 3 },
   rotate: 15,
   moves: new Map([[17, [-1, 0]], [19, [1, 0]], [21, [0, -1]], [23, [0, 1]]]),
 });
@@ -224,7 +228,7 @@ function createPuzzles(api, ctx) {
     const selected = PIPE.pieces.findIndex((piece) => piece.child === child);
     if (selected >= 0) {
       if (state.pieces[selected].placed) {
-        player.sendMessage("You've already solved that piece!");
+        player.sendMessage(PIPE.pieces[selected].solvedLine ?? PIPE.solvedLine);
         return;
       }
       setActive(player, state, selected);
@@ -259,7 +263,9 @@ function createPuzzles(api, ctx) {
     }
     save(player, PIPE_ATTRIBUTE, state);
     sendPipes(player, state);
-    if (state.pieces.every((entry) => entry.placed)) finish(player, "pipe", PIPE.workingTicks);
+    if (!state.pieces.every((entry) => entry.placed)) return;
+    player.getPacketSender().sendSound(PIPE.solvedSound.id, PIPE.solvedSound.loops, 0);
+    finish(player, "pipe", PIPE.workingTicks);
   }
 
   // ------------------------------------------------------------------ cage

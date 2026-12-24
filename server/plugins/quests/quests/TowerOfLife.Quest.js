@@ -151,7 +151,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const RECEIVE_HARD_HAT_AFTER_ACTION_ID = "DD5hXm"; // Black-eye's page after the quest
   const RECEIVE_SHIRT_ACTION_ID = "d8nl3j";
   const BUILD_ACTIONS = new Map([["GYrrRh", "pressure"], ["7-wU8Y", "pipe"], ["Dl3PuF", "cage"]]);
-  const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], ["ZkpaiW", "pipe"], ["p7AQxw", "cage"]]);
+  const PIPE_OPEN_STEP = Object.freeze({ type: "action", id: "tower-of-life:open-pipes" });
+  const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], [PIPE_OPEN_STEP.id, "pipe"], ["p7AQxw", "cage"]]);
+  /** The pipe machine's box as live has it (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 1325, 1337); the page leaves out the comma, and the box after the build. */
+  const PIPE_MATERIALS_MESSAGE_ID = "KNVhCf";
+  const PIPE_MATERIALS_WORDS = "6 rivets, 4 metal pipes, and 5 metal rings.";
+  const PIPE_OPEN_ACTION_ID = "ZkpaiW";
+  const PIPE_BUILT_BOX = Object.freeze({
+    type: "message", id: "tower-of-life:pipes-need-connecting",
+    text: "Looks like the pipes need connecting, to allow the liquid to travel further up the tower!",
+  });
   const MIND_START_MESSAGE_ID = "CrIrBk";
   const MIND_BAR_OPEN_ACTION_ID = "uGmjY6";
   const MIND_FIXED_ACTION_ID = "yA27Qt";
@@ -762,6 +771,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (event.kind === "message") {
       if (stepId === MIND_START_MESSAGE_ID) return startMind(event);
       if (WHISTLES.has(stepId)) return whistle(event, WHISTLES.get(stepId));
+      if (stepId === PIPE_MATERIALS_MESSAGE_ID) event.text = PIPE_MATERIALS_WORDS;
       if (BOX_MESSAGE_IDS.has(stepId) || isMachineMessage(event)) event.box = { statement: true };
       return;
     }
@@ -802,11 +812,17 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     const built = BUILD_ACTIONS.get(stepId);
     if (built) return buildMachine(event, built);
+    if (stepId === PIPE_OPEN_ACTION_ID) {
+      event.handled = true;
+      event.steps = [PIPE_BUILT_BOX, PIPE_OPEN_STEP];
+      return;
+    }
     const opened = OPEN_ACTIONS.get(stepId);
     if (opened) {
+      // On the tick the box is continued, the chat closed with it (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 1340).
       event.handled = true;
-      event.end = true;
-      later(player, 1, () => Puzzles.openPuzzle(player, opened));
+      player.getPacketSender().sendInterfaceRemoval();
+      Puzzles.openPuzzle(player, opened);
     }
   }
 

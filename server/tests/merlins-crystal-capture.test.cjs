@@ -1282,3 +1282,25 @@ test("the stage moves with the line, not with the option: a chat closed before i
     assert.equal(npcsNear(g, NPC.THRANTAX, [2780, 3515, 0]).filter((npc) => npc.getOwner() === g.player).length, 0, how);
   }
 });
+
+test("Mordred brought to 0 by a ring of recoil or Vengeance alone: Morgan appears (Wiki, Sir Mordred)", async (t) => {
+  for (const how of ["recoil", "vengeance"]) for (const otherStage of [null, S.STARTED, S.LANCELOT]) {
+    const { f, mordred } = fightActor(t);
+    // Another player who hit him last does not take her away.
+    const other = otherStage === null ? null : actor(t, { stage: otherStage, tile: [2768, 3403, 2] });
+    if (other) { mordred.setHitpoints(20); landHit(other.player, mordred, 5); h.ticks(f, 1); }
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99);
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+    if (how === "recoil") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_RECOIL, 1));
+    else f.player.setHasVengeance(true);
+    mordred.hitpoints = 1;
+    mordred.getCombat().attack(f.player);
+    f.player.getCombat().getHitQueue().addPendingHit(
+      new h.core.PendingHit(mordred, f.player, h.core.CombatFactory.MELEE_COMBAT, { delay: 0, damage: 5, rollAccuracy: false }), 0);
+    h.ticks(f, 3);
+    assert.equal(npcsNear(f, NPC.MORGAN).filter((npc) => npc.getOwner() === f.player).length, 1, how);
+    assert.notEqual(mordred.isDyingFunction(), true, how);
+    assert.ok(h.shown(f)?.text.startsWith("STOP!"), `${how}: ${h.shown(f)?.text}`);
+    if (other) assert.equal(npcsNear(other, NPC.MORGAN).filter((npc) => npc.getOwner() === other.player).length, 0, how);
+  }
+});

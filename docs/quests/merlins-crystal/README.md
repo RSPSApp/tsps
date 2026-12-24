@@ -66,7 +66,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   outside they give "The door is securely locked. You will have to find another way in." (1264).
 - **Sir Mordred (1046-1229):** his last hit leaves him on 0 (headbar fill 0) and Morgan Le Faye
   appears beside him at 2770,3403,2 in a puff of smoke (86, height 124), facing the player, who
-  turns to her (the player on 2769,3402 each time). "No. He deserves to die.": "You kill Mordred." (game message), his death
+  turns to her (the player on 2769,3402 each time). She comes however he reaches 0 (Wiki, Sir Mordred: "Upon
+  reaching 0 hitpoints, Morgan Le Faye will appear"), a ring of recoil or Vengeance included. "No. He deserves to die.": "You kill Mordred." (game message), his death
   (fai_varrock_guard_death 6490), Morgan gone with his body two ticks later. "Ok then." and the
   end of her information: "Morgan Le Faye vanishes." (box, a puff), Mordred whole again. Her three
   questions are one menu, the option just asked left out each time it comes back (1216-1229).

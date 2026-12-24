@@ -822,8 +822,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function mordredFalls(event) {
     const npc = event.npc;
     if (npc?.getId?.() !== MORDRED_NPC_ID) return;
-    // The player whose hit it was (the death task's last damager), not the top damager of a shared fight.
-    const player = npc.getCombat?.().getLastDamager?.() ?? npc.getCombat?.().getKiller?.(false);
+    const player = beatenBy(npc);
     if (!player?.isPlayer?.() || stageOf(player) !== STAGE_SPOKEN_LANCELOT) return;
     // "No. He deserves to die.": his death goes through, whoever else is mid-plea.
     if (beingKilled.has(npc)) return;
@@ -854,6 +853,27 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       if (last) healMordred(npc);
       if (registered(morgan)) morgan.getMovementCoordinator().setRadius(3);
     }, morgan);
+  }
+
+  /**
+   * The player whose hit it was (the death task's last damager), not the top damager of a shared fight. A ring of
+   * recoil or Vengeance credits nobody, and he still falls to the player he is fighting (Wiki, Sir Mordred: "Upon
+   * reaching 0 hitpoints, Morgan Le Faye will appear").
+   */
+  function beatenBy(npc) {
+    const combat = npc.getCombat?.();
+    if (!combat) return null;
+    const player = reflecting.get(npc) ?? combat.getLastDamager?.() ?? combat.getKiller?.(false) ?? combat.getTarget?.() ?? combat.getAttacker?.();
+    return player && !died(player) ? player : null;
+  }
+
+  /** Mordred -> the player whose ring of recoil or Vengeance is hurting him; unset for any other hit. */
+  const reflecting = new WeakMap();
+  function noteReflection({ target, hit }) {
+    if (target?.isNpc?.() !== true || target.getId() !== MORDRED_NPC_ID) return;
+    const source = hit?.isReflected?.() ? hit.getSource?.() : null;
+    if (source) reflecting.set(target, source);
+    else reflecting.delete(target);
   }
 
   /** The fight stops both ways as she appears: his swings in the air and the player's attack (Ours: live's hold). */
@@ -1430,6 +1450,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   api.onItemOnObject("Bucket", "Beehive", bucketOnHive, { noted: false });
   api.onItemOnItem("Tinderbox", "Black candle", lightBlackCandle, { noted: false });
   api.onItemDropPolicy(batBonesOnCircle);
+  api.onCustomEvent("combat:damage-apply", noteReflection);
   api.onNpcBeforeDeath(mordredFalls);
   api.onCanAttack(pleaHoldsTheFight);
   api.onZoneEnter(CAMELOT_TOWER_ZONE, handleTowerEnter);

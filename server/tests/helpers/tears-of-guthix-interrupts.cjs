@@ -76,6 +76,24 @@ const OTHER_TEXT = "An unrelated line.";
 /** What is on screen in the chatbox: the box and whose it is. */
 const box = (f) => [f.player.getPacketSender().getChatboxGroupId(), f.player.getPacketSender().getChatboxOwner()];
 
+/**
+ * The client gone, as the world takes a player out: after a tick's tasks, once no death holds them (World.process).
+ * Returns the tile they were on just before.
+ */
+function queuedLogout(f) {
+  const { World, TaskManager } = h.core;
+  for (let i = 0; i < 40; i++) {
+    World.processCycle++;
+    TaskManager.process();
+    if (!f.player.readyToLeaveWorld()) continue;
+    const from = at(f);
+    f.player.onLogout();
+    f.player.setRegistered(false);
+    return from;
+  }
+  return assert.fail("still in the world");
+}
+
 /** One actor's test scope: the actor leaves the world after `play`, so a sweep over every line stays quick. */
 async function each(play) {
   const hooks = [];
@@ -85,4 +103,4 @@ async function each(play) {
   }
 }
 
-module.exports = { h, LUMBRIDGE, CHASM, BESIDE_JUNA, JUNA, INVENTORY, AWAY, CLICKS, at, home, send, widget, readyToTeleport, logout, each, OTHER_BOXES, box };
+module.exports = { h, LUMBRIDGE, CHASM, BESIDE_JUNA, JUNA, INVENTORY, AWAY, CLICKS, at, home, send, widget, readyToTeleport, logout, queuedLogout, each, OTHER_BOXES, box };

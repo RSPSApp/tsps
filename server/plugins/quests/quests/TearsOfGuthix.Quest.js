@@ -49,7 +49,7 @@
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
  */
-const { died, onTheWay } = require("../../world/Landing");
+const { onTheWay, taken } = require("../../world/Landing");
 const Talk = require("../tearsofguthix/Talk.TearsOfGuthix");
 
 module.exports = function registerTearsOfGuthixQuest(api) {
@@ -58,6 +58,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, getRegisteredQuests, loadTranscripts,
     questStartMessage } = require("../QuestRuntime");
   const mining = require("../../skills/Mining.plugin.js");
+  const { holdSceneClicks } = require("../QuestScenes");
   const Chasm = require("../../minigames/tearsofguthix/Chasm.TearsOfGuthix");
   const Juna = require("../../minigames/tearsofguthix/Juna.TearsOfGuthix");
 
@@ -242,7 +243,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const SIDE_HAZEEL = 1;
 
   let quest;
-  /** Players with a crossing coming or in flight ({ key, destination, carrying }), so a second click does not chain one. */
+  /** Players with a crossing coming or in flight ({ key, destination, carrying, at: the float's tile }), so a second click does not chain one. */
   const crossings = new WeakMap();
   /** Light creatures coming for or carrying a player now; a second player crosses without one. */
   const carriers = new WeakSet();
@@ -268,6 +269,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const request = { player, side: null };
     api.emitCustomEvent("hazeel-cult:get-side", request);
     return request.side;
+  }
+
+  /** Ours: Escape, the run orb, an emote or a side tab does nothing to a player on the way across. */
+  function isCarried(player) {
+    const crossing = crossings.get(player);
+    return crossing?.carrying === true && player.getLocation().equals(crossing.at);
   }
 
   function hasBowl(player) {
@@ -518,6 +525,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           this.stop();
           return;
         }
+        // Ours: a death or a teleport on the way gives no stone.
+        if (taken(player)) {
+          this.stop();
+          swings.delete(player);
+          return;
+        }
         if (tick === MINE_SWING_DELAY_TICKS) {
           swing();
           return;
@@ -601,10 +614,14 @@ module.exports = function registerTearsOfGuthixQuest(api) {
    */
   function askJourney(player, creature, { usesLantern, menuDelay }) {
     const at = player.getLocation().clone();
+    const onTheirWay = onTheWay(player);
+    const gone = () => crossings.has(player) || taken(player) || !onTheirWay() || !player.getLocation().equals(at);
     later(player, menuDelay, () => {
-      if (player.isRegistered?.() === false || crossings.has(player) || !player.getLocation().equals(at)) return;
+      if (player.isRegistered?.() === false || gone()) return;
+      // Ours: a box that has opened since the click is left alone.
+      if (menuDelay > 0 && player.getPacketSender().getChatboxGroupId() >= 0) return;
       const go = (into) => () => {
-        if (crossings.has(player) || !player.getLocation().equals(at)) return;
+        if (gone()) return;
         if (!has(player, LIT_SAPPHIRE_LANTERN_ITEM_ID)) player.sendMessage(NO_LANTERN_MESSAGE);
         else if (usesLantern && creature && !creatureSeesLantern(at, creature.getLocation())) player.sendMessage(TOO_FAR_MESSAGE);
         else attractCreature(player, creature, { into });
@@ -631,7 +648,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       carrier.setScriptedMovement(true);
       carrier.getMovementQueue?.().reset();
     }
-    // A player who walks away before the float is left alone, and the creature drifts off again.
+    // A player who walks away, dies or teleports before the float is left alone, and the creature drifts off again.
     const abandon = () => {
       TaskManager.cancelTasks(key);
       crossings.delete(player);
@@ -653,7 +670,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       constructor() { super(1, key, false); }
       execute() {
         tick++;
-        if (player.isRegistered?.() === false || !player.getLocation().equals(start)) {
+        if (player.isRegistered?.() === false || taken(player) || !player.getLocation().equals(start)) {
           this.stop();
           abandon();
           return;
@@ -708,6 +725,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const crossing = crossings.get(player);
     if (!crossing) return;
     crossing.carrying = true;
+    crossing.at = from.clone();
     const { key, into } = crossing;
     const z = from.getZ();
     const path = into ? carryPath(from, destination, CHASM_DROP_STRAIGHT_STEPS) : carryPath(from, destination);
@@ -728,18 +746,24 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       player.getPacketSender().sendSound(LIGHT_CREATURE_UP_SOUND, 1, 0);
     }
     let tick = 0;
-    let expected = from.clone();
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, key, false); }
       execute() {
         tick++;
         // Gone, or taken elsewhere mid-float (a teleport): the float ends where they are.
-        if (player.isRegistered?.() === false || !player.getLocation().equals(expected)) {
+        if (player.isRegistered?.() === false || !player.getLocation().equals(crossing.at)) {
           this.stop();
           crossings.delete(player);
           player.setForceMovement(null);
           movement.setBlockMovement(false);
           if (carrier) releaseCreature(carrier, false);
+          return;
+        }
+        // Ours: the dead are carried no further across; the respawn takes them, and frees the creature above. The way
+        // down answers for its own dead.
+        if (!into && taken(player)) {
+          player.setForceMovement(null);
+          if ((player.getHitpoints?.() ?? 1) <= 0) crossing.carrying = false;
           return;
         }
         if (tick === 1) {
@@ -751,7 +775,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           const at = player.getLocation().clone();
           const next = new Location(step[0], step[1], z);
           player.moveTo(next);
-          expected = next;
+          crossing.at = next;
           player.setForceMovement(new ForceMovement(at, new Location(step[0] - at.getX(), step[1] - at.getY()), 0,
             TICK_CYCLES, facing, 0));
           if (carrier) carrier.telejump(new Location(step[0] - 1, step[1] - 1, z));
@@ -881,7 +905,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const to = new Location(rockX + (east ? 1 : -1), rockY, rockZ);
     player.getMovementQueue().reset();
     later(player, east ? CLIMB_DOWN_DELAY_TICKS : CLIMB_UP_DELAY_TICKS, () => {
-      if (died(player) || !player.getLocation().equals(from)) return;
+      if (player.isRegistered?.() === false || taken(player) || !player.getLocation().equals(from)) return;
       climbOver(player, from, to, east ? CLIMB_DOWN_ANIMATION : CLIMB_UP_ANIMATION);
     });
   }
@@ -963,7 +987,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /** One who dies mid-float (poison) leaves their grave on the ledge they left, not over the pool. */
   function graveOnLedge(request) {
     const crossing = crossings.get(request.player);
-    if (!crossing?.carrying) return;
+    if (!crossing?.at) return;
     request.tile = { x: crossing.start.getX(), y: crossing.start.getY(), z: crossing.start.getZ() };
   }
 
@@ -976,7 +1000,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false);
     if (crossing.carrier) releaseCreature(crossing.carrier, false);
-    if (crossing.carrying) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));
+    // One the respawn or something else has moved off the float stays where they are.
+    if (crossing.at && player.getLocation().equals(crossing.at)) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));
   }
 
   quest = registerQuest(api, {
@@ -1017,4 +1042,5 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("gravestones:grave-location", graveOnLedge);
+  holdSceneClicks(api, isCarried);
 };

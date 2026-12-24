@@ -31,9 +31,17 @@ Newest first. One line each, linked to its issue or PR when there is one.
   nothing: it no longer starts or finishes the quest, opens the cave or moves the camera (ours; no public
   recording continues such a line). The start's camera goes back a tick after her box closes or another box takes its
   place, and that other box stays (ours).
+- **fixed** A death or a teleport under way stops the light creature's approach, the swing at the rock and the
+  climb, and the dead are carried no further. On the way across, Escape, the run orb, an emote and the side tabs
+  do nothing (ours; no public recording breaks any of them off). One who dies on the way and logs out is saved where
+  the respawn puts them.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after this quest but before
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
+- **open** The Wiki's Stone bowl page says teleporting or leaving the area with the bowl deletes it. No public
+  recording shows it, so it is not built: the player keeps the bowl.
+- **open** Live sends `busy` (varbit 12393) during Juna's talks, from the creature's approach to the landing and during
+  the mining. Ours holds the player on the way across without it; one who walks off in the approach is left alone.
 
 ## Live captures
 

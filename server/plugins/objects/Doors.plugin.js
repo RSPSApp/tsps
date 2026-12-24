@@ -59,6 +59,7 @@ const DOOR_NAMES = new Set([
 const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   IKOV_LUCIEN_DOOR_OPEN: 11403, // ikov_luciendoor_open: same-model, actionless open leaf of O.DOOR_13
 
+  ELENA_DOOR_OPEN: 2055, // closed O.DOOR_55 (2054), Elena's house in East Ardougne
   DOOR_47_OPEN: 2001, // closed O.DOOR_47 (2000); same models, cache-derived
   DOOR_48_OPEN: 2003, // closed O.DOOR_48 (2002); same models, cache-derived
   // The Forsaken Tower's entrance (33491 at 1382,3817) opens into this actionless, same-model
@@ -359,9 +360,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // (live's pass-through); this swing is what a door:open request gets.
   COMPOSITE_DOOR_OPENINGS = new Map([
     [O.GATE_16, [[191, 0, 0, 2], [192, 3, 0, 0]]],
-    // shortcut: the cabinet house's nameless open leaf swings east to keep its
-    // furniture-lined entrance usable; confirm the swing with a live OSRS capture.
-    [O.DOOR_55, [[2055, 0, -1, 2]]],
     // shortcut: swing west past the Rehnison entrance chair; confirm against a live OSRS capture.
     [O.DOOR_85, [[O.DOOR_86, 0, 1, 0]]],
   ]);
@@ -2140,6 +2138,11 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Its upstairs door to the sickest mourner (mournerstewdoorup 2034 -> 2035 at 2547,3325,1),
     // the same capture's ticks 499 (in) and 586 (out).
     [O.DOOR_49, { open: O.DOOR_50 }],
+    // Elena's front door in East Ardougne (2592,3339): rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 1744-1746 (in) and 1795-1797 (out).
+    [O.DOOR_55, { open: NAMELESS_DOOR_LEAF_IDS.ELENA_DOOR_OPEN }],
+    // Guidor's bedroom door in Varrock (3282,3382): the same recording's ticks 1451-1453.
+    // Biohazard decides who may pass and opens it through door:open.
+    [O.BEDROOM_DOOR, { open: O.BEDROOM_DOOR_2 }],
     // Plague City (revision 242 capture 20261110T113734-5ab63b4): the Rehnisons' door (ticks 424-426,
     // 480-482), Bravek's door (614-616, 695-697), the plague house's two doors (734-736, 838-840) and
     // Elena's cell door (752-754, 757-759, 788-790). PlagueCity.Quest decides who may pass (door:toggle).

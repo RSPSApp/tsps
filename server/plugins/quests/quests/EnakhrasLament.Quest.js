@@ -198,6 +198,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** The stones the rubble holds: the cache's sixth form of it has no option left. */
   const RUBBLE_STONES = 5;
   const VARBIT_HEAD_HANDED = 1567;
+  const VARBIT_FIRST_TALK_AFTER = 1573;
+  const UNLIMITED_PRICE = 1000000;
+  const UNLIMITED_SOUND = 327, UNLIMITED_CHIME = 3271;
   const VARBIT_BUSY = 12393;
   const VARBIT_ENAKHRA_FORM = 1605;
   const VARBIT_AKTHANAKOS_FORM = 1606;
@@ -240,6 +243,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
+  const UNLIMITED_OPTION = "Okay, here's one million coins.";
+  /** Boxes live shows in the talk about the Camulet; the transcript lacks both (rsprox.net 3021, 4807 and 5709). */
+  const STEP_EXAMINES = "lazim-examines-camulet", STEP_AUGMENTS = "lazim-augments-camulet";
+  const AUGMENTS_TEXT = "Lazim takes your money and augments the enchantment on the Camulet.";
   const ATTR_ENTRANCES = "quest.enakhras_lament.entrances";
 
   const BIT_LEFT_ARM = 1 << 0;
@@ -674,6 +681,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
       [VARBIT_HEAD_HANDED, headHanded(player) ? 1 : 0],
+      [VARBIT_FIRST_TALK_AFTER, attrNumber(player, ATTR_POST_QUEST) > 0 ? 1 : 0],
       [VARBIT_BLOOD_ROOM, hasBit(player, BIT_BLOOD) ? 1 : 0],
       [VARBIT_ICE_ROOM, hasBit(player, BIT_ICE) ? 1 : 0],
       [VARBIT_SMOKE_ROOM, hasBit(player, BIT_SMOKE) ? 1 : 0],
@@ -1118,7 +1126,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (stepId === "X4KEXi") return attrNumber(player, ATTR_CAMULET_UNLIMITED) > 0;
       if (stepId === "VvEJ5Q") return !carriesCamulet(player) && bankHas(player, CAMULET);
       if (stepId === "DSFW44") return carriesCamulet(player);
-      if (stepId === "YxdsZN") return !has(player, COINS, 1000000);
+      if (stepId === "YxdsZN") return !has(player, COINS, UNLIMITED_PRICE);
       if (value.startsWith("If the player has sandstone")) return hasAnySandstone(player);
       return null;
     }
@@ -1303,9 +1311,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** The recorded chat head of each line; the weights in it do not change it. */
   function animateHead(event) {
     const { playing, step } = event;
-    if (playing?.page !== PAGE || !step || event.expression !== undefined) return;
+    if ((playing?.page !== PAGE && playing?.page !== "Pentyn") || !step || event.expression !== undefined) return;
     const heads = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS.npc;
-    event.expression = heads[String(step.player ?? step.text).replace(/\[1-\d+\]|\b\d+(?= kg)/g, "#")];
+    event.expression = heads[String(step.player ?? step.text ?? step.npc).replace(/\[1-\d+\]|\b\d+(?= kg)/g, "#")];
   }
 
   function handleDialogueLine(request) {
@@ -1351,11 +1359,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     if (quest.getStage(request.player) >= STAGE_COMPLETE && attrNumber(request.player, ATTR_POST_QUEST) === 0 &&
         [
-          "What did you expect from a Zamorakian mage?",
-          "I'm a mage of Zamorak, after all. What else do you expect?",
+          "Then you won't be learning any of my spells.", // rsprox.net 3021, 4117
+          "You really thought I would teach you my secrets just like that? Ha ha ha! You are a naive fool.",
         ].includes(request.text)) {
-      request.after = () => setAttrNumber(request.player, ATTR_POST_QUEST, 1);
+      request.before = () => {
+        setAttrNumber(request.player, ATTR_POST_QUEST, 1);
+        sendAuxVarbits(request.player);
+      };
     }
+    if (request.text === "Yes, I've got it here.") {
+      request.steps = [{ type: "message", id: STEP_EXAMINES, text: "Lazim examines the Camulet." }]; // 4807
+    }
+    if (request.text === UNLIMITED_OPTION) request.steps = [{ type: "message", id: STEP_AUGMENTS, text: AUGMENTS_TEXT }];
     // "I need [X] kg more" wants what is still missing; the "carrying" flavour wants what was handed in.
     if (request.text.includes("[1-32]")) {
       const base = attrNumber(request.player, ATTR_BASE_KG);
@@ -1461,13 +1476,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         }
       }
       return;
-    }
-    if (option === "Okay, here's one million coins.") {
-      if (has(player, COINS, 1000000)) {
-        take(player, COINS, 1000000);
-        setAttrNumber(player, ATTR_CAMULET_UNLIMITED, 1);
-        player.sendMessage("Lazim mutters a spell over the Camulet.");
-      }
     }
   }
 
@@ -1611,10 +1619,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       return;
     }
     if (stepId === "BNC2HB") {
-      // Message step: hand the Camulet back but let the words through.
-      if (!api.core.Bank.owns(player, CAMULET) && player.getInventory().getFreeSlots() > 0) {
-        player.getInventory().adds(CAMULET, 1);
-      }
+      if (api.core.Bank.owns(player, CAMULET) || !give(player, CAMULET, 1)) event.end = true;
+      else event.box = { items: [CAMULET] }; // 4633
+      return;
+    }
+    if (stepId === STEP_EXAMINES) {
+      if (!carriesCamulet(player)) event.end = true;
+      event.box = { items: [CAMULET] };
+      return;
+    }
+    if (stepId === STEP_AUGMENTS) {
+      if (!augmentCamulet(player)) event.end = true;
+      event.box = { items: [CAMULET] };
       return;
     }
     if (LIMB_DOOR_CUTSCENE_ACTIONS.has(stepId)) {
@@ -2316,6 +2332,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     fallScene.loggedOut(player);
     closeAllDoorsForPlayer(player, true);
     boneguards.loggedOut(player);
+  }
+
+  /** 5709: the coins go, the charges are unlimited and both sounds play as the box shows. */
+  function augmentCamulet(player) {
+    if (attrNumber(player, ATTR_CAMULET_UNLIMITED) > 0 || !carriesCamulet(player) || !has(player, COINS, UNLIMITED_PRICE)) return false;
+    take(player, COINS, UNLIMITED_PRICE);
+    setAttrNumber(player, ATTR_CAMULET_UNLIMITED, 1); // sends the charges too
+    player.getPacketSender().sendSoundEffect(UNLIMITED_SOUND, 1, 0);
+    player.getPacketSender().sendSoundEffect(UNLIMITED_CHIME, 1, 10);
+    return true;
   }
 
   /** Akthanakos gives it as his talk ends, before the last scene (545344de, 4304; 7471478c, 5403). */

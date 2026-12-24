@@ -36,6 +36,8 @@ const chisel = (f) => h.dispatch(f, { type: 'inventory_use_on', slot: 0, itemId:
 const stone = (kg) => `Here's a ${{ 10: 'large 10', 5: 'medium 5', 2: 'small 2', 1: 'tiny 1' }[kg]} kg block.`;
 const YES = 'Yes, I have more stone.', NO = "No, that's all for now.";
 const SURFACE = [3190, 2926, 0];
+const CAMULET = 6707;
+const AFTER = { stage: 20, at: [3108, 9318, 2], start: form(6153) }, AGAIN = { ...AFTER, attributes: { 'post-quest': 1 } };
 /** Every recorded line with the head it had, written out here on its own: # is any weight, and a choice of words reads as its first. */
 const RECORDED = {
   player: {
@@ -85,6 +87,21 @@ const RECORDED = {
     "Okay, I'll start building.": 588,
     "The wall's finally built!": 567,
     'Wow. Er, what does it do?': 588,
+    'What? What about that treasure you were looking for?': 575,
+    'Um... sorry.': 610,
+    "Ooh, you're a mage? Can you teach me any spells?": 554,
+    "I couldn't do that!": 571,
+    "You're not very nice, are you?": 610,
+    "Hey! That's not very nice.": 610,
+    'Suit yourself. At least I got a nice amulet for my trouble.': 615,
+    "No, I don't have it on me at the moment. I must have stored it somewhere.": 611,
+    "I've lost the amulet that Akthanakos gave me.": 610,
+    "Yes, I've got it here.": 567,
+    'Maybe another time.': 562,
+    'Why do you need so much money for it?': 554,
+    "Right. Well, I haven't got that kind of money on me.": 575,
+    "I'm not interested.": 614,
+    "Okay, here's one million coins.": 588,
   },
   npc: {
     'Ah, an adventurer. Could you spare some of your time to help me?': 593,
@@ -170,6 +187,26 @@ const RECORDED = {
     'As thanks for your help, young man, please take this amulet of mine.': 589,
     'It allows you to understand the speech of the Ugthanki, my patron animals, and other camels.': 589,
     'It is also bound to the desert, and can thus transport you back to this temple if you wish.': 589,
+    "Well, thank you, adventurer. You've just deprived me of a wonderful chance to learn from one of Zamorak's first followers.": 616,
+    'You utter imbecile! Did you think I was looking for gold?': 615,
+    'I want knowledge!': 614,
+    "'Sorry' won't bring those Mahjarrat back.": 614,
+    '*sigh* I might as well stay to study this temple. It has some interesting magical properties.': 593,
+    'Well...': 592,
+    "I'm sure I've dropped hints the size of Varrock, but you might not have noticed. I'm a Zamorakian mage.": 593,
+    "If you really want to learn my spells, you'll have to dedicate yourself to Zamorak.": 593,
+    "Then you won't be learning any of my spells.": 592,
+    'Ha ha ha ha!': 609,
+    'What did you expect from a Zamorakian mage?': 592,
+    'How are you and your defective brain doing nowadays, adventurer?': 593,
+    "I'm not very nice. If you want to see who ruined all of my plans, adventurer, just look in a mirror.": 615,
+    'About that amulet - I might be able to improve it for you, for a fee. Have you got it with you?': 593,
+    "Of course you did. I bet you spend your life collecting junk, storing it, then complaining you've run out of storage space. Fetch the amulet if you want my help.": 564,
+    "You really are an idiot, aren't you? You dropped it in here when you left. Try not to lose it next time.": 593,
+    "Yes, it's what I thought. This amulet will run out of charges all the time, if you keep using it. For one million coins I can give it unlimited charges.": 564,
+    "Three reasons. Firstly, I'm a Zamorakian mage - we're not big on charity work. Secondly, I want the money. Finally, in case you need reminding, I hate you.": 616,
+    'Your loss.': 562,
+    "And don't forget who gave it unlimited charges for you!": 605,
   },
 };
 /**
@@ -254,21 +291,54 @@ const TALKS = [
   ['the last stone trimmed', { stage: 18, at: [3105, 9292, 1], start: useOn(CHISEL, 11027, [3105, 9291]), items: [CHISEL], attributes: { 'wall-taken': 2, bits: 1 << 17 } }, [
     "No! What have",
   ]],
-  ['the finished wall', { stage: 19, at: [3103, 9296, 1], start: form(3577), attributes: { 'wall-taken': 3 } }, [
+  ['the finished wall', { stage: 19, at: [3103, 9296, 1], start: form(3577), attributes: { 'wall-taken': 3, 'boneguard-heard': 1 } }, [
     "The wall's finally", "Thank you. Thank", "I can feel",
   ]],
   ['Akthanakos', { stage: 19, at: [3103, 9296, 1], start: form(3578), attributes: { 'wall-taken': 3, bits: 1 << 29 } }, [
     "After thousands of", "As thanks for", "Wow. Er, what", "It allows you", "It is also",
   ]],
+  // rsprox.net 3021, from here on.
+  ['Lazim, first after the quest', { ...AFTER, picks: ["I couldn't do that!"] }, [
+    "Well, thank you,", "What? What about", "You utter imbecile!", "I want knowledge!", "Um... sorry.",
+    "'Sorry' won't bring", "*sigh* I might", "Ooh, you're a", "Well...", "I'm sure I've", "If you really",
+    "I couldn't do", "Then you won't", "Ha ha ha", "You're not very", "What did you",
+  ]],
+  ['the Camulet in the bank', { ...AGAIN, banked: CAMULET }, [
+    "How are you", "Hey! That's not", "I'm not very", "Suit yourself. At", "About that amulet",
+    "No, I don't", "Of course you",
+  ]],
+  ['the Camulet lost', AGAIN, [
+    "I've lost the", "You really are",
+  ]],
+  ['another time', { ...AGAIN, items: [CAMULET], picks: ['Maybe another time.'] }, [
+    "Yes, I've got", "Yes, it's what", "Maybe another time.",
+  ]],
+  ['no million', { ...AGAIN, items: [CAMULET], picks: ['Why do you need so much money for it?'] }, [
+    "Why do you", "Three reasons. Firstly,", "Right. Well, I",
+  ]],
+  ['not interested', { ...AGAIN, items: [CAMULET], coins: 1000000, picks: ['Why do you need so much money for it?', "I'm not interested."] }, [
+    "I'm not interested.", "Your loss.",
+  ]],
+  ['one million coins', { ...AGAIN, items: [CAMULET], coins: 1000000, picks: ['Why do you need so much money for it?', "Okay, here's one million coins."] }, [
+    "Okay, here's one",
+  ]],
+  ['a Camulet with unlimited charges', { ...AGAIN, items: [CAMULET], attributes: { 'post-quest': 1, 'camulet-unlimited': 1 } }, [
+    "And don't forget",
+  ]],
+  ['Pentyn after the quest', { stage: 20, at: [3091, 9323, 1], start: form(3568) }, [
+    "Are you feeling", "Yes, thank you.", "The food you", "I'm afraid that", "If you need", "It's okay, I",
+  ]],
 ];
 
 
 /** Plays a talk, `random` answering every draw; each spoken line with the head sent for it. */
-async function play(t, { stage, at = SURFACE, start, picks = [], items = [], kg = {}, attributes = {}, random = 0, melee = false }) {
+async function play(t, { stage, at = SURFACE, start, picks = [], items = [], kg = {}, attributes = {}, random = 0, melee = false, banked, coins }) {
   t.mock.method(Math, 'random', () => random);
   const f = h.actor(t, { stage, at, items, attributes: { ...Object.fromEntries(Object.entries(kg).map(([key, value]) => [`${Q}${key}-kg`, value])), ...Object.fromEntries(Object.entries(attributes).map(([key, value]) => [Q + key, value])) } });
   for (const skill of ['CRAFTING', 'FIREMAKING', 'PRAYER', 'MAGIC']) f.player.getSkillManager().setCurrentLevels(h.core.Skill[skill], 60, true);
   for (const skill of ['CRAFTING', 'FIREMAKING', 'PRAYER', 'MAGIC']) f.player.getSkillManager().setMaxLevels(h.core.Skill[skill], 60);
+  if (coins) f.player.getInventory().adds(995, coins);
+  if (banked) f.player.getBank(0).adds(banked, 1);
   if (melee) f.player.getPrayerActive()[h.core.PrayerHandler.PROTECT_FROM_MELEE] = true;
   const sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender), heads = {};
   sender.sendInterfaceAnimation = (uid, animation) => { heads[uid] = animation; return animate(uid, animation); };

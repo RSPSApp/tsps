@@ -65,11 +65,13 @@ prayer is on no public recording read.
 
 **Lazim.** The offer is "Start the Enakhra's Lament quest?" with "Yes." and "No." (545344de 2733, 7471478c 3793); after "No." ours keeps the Wiki's words, which no recording shows. Asked where the statue's head is he says "Ah, it fell off when the statue dropped through the ceiling..." and gives it as the talk closes, with 1567 = 1 (7471478c 4411-4422). By way of the pedestal he says only the first line, and the head comes with that. A lost head comes back the same way, with the last of the Wiki's lines for it (no public recording shows it). A player without the four levels is told so after "Yes." and the talk ends; no recording shows that. 1566 rises as the player asks for the way on (3492, 4282) and 1618 on the way to the middle floor (3890, 4796).
 
-**Chat heads** are the recordings' for the 129 lines they show, in plugins/quests/data/enakhras-lament-chatheads.json; four recordings show no line with two different heads. Lines no recording shows keep the default: the other heads for the statue, Pentyn's talk before he is fed and what he says to other food, his hints, the first boneguard, Enakhra, and everything after the quest.
+**Chat heads** are the recordings' for the 164 lines they show, in plugins/quests/data/enakhras-lament-chatheads.json: 129 from the five rsprox.com recordings, and 35 of Lazim's and the player's after the quest from rsprox.net 3021, where Pentyn's are the same as before it. No line has two different heads. Lines no recording shows keep the default: the other heads for the statue, Pentyn's talk before he is fed and what he says to other food, his hints, the first boneguard, "Sure, sign me up!" and a lost Camulet with a full inventory.
 
 **The rubble** holds five stones, the wall's three among them, and can be taken from after the quest too: 8067 goes to 5, the last with "You take the last block from the rubble." (rsprox.net 3021, rev 231, 3330-3406). The cache's sixth form has no option. A stone comes the tick after the click, to one who is still there; the finished wall takes no more.
 
 **The Camulet's charges** go to varbit 1574: 4 as Akthanakos gives it (545344de 4304, 7471478c 5403) and 7 once they are unlimited (3021, 5709).
+
+**After the quest** (rsprox.net 3021, rev 231): Lazim's first talk repeats until he says "Then you won't be learning any of my spells." (1573 = 1; 3857 and 4117). A lost Camulet comes back with an item box (4633). He examines the Camulet in a box (4807), and one million coins go as he augments it, with 1574 = 7 and sounds 327 and 3271 (5709). "Sure, sign me up!" is on no public recording read; it is taken to end the first talk at the same place. Pentyn asks for nothing more once the quest is complete, and offers no menu (7972-7978).
 
 ## Runs
 

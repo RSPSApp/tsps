@@ -1695,6 +1695,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     // 237/01134.txt:300241/301999: every crossing has its line, whatever the quest stage.
     if (player.getLocation().getY() < SWAMP_GATE_PASSAGE.y) {
       player.sendMessage("You skip gladly out of murky Mort Myre.");
+      // Every recorded exit, and the Wiki: rsprox 1638 t1005, rsprox.com 59a6ff70 t1194, 7be30aa0 t7613, e4757109 t1160, f2d78b67 t10743.
+      player.getLocalNpcs?.().find((npc) => npc?.getId?.() === NpcIdentifiers.ULIZIUS)?.forceChat("Oh my! You're still alive!");
       return;
     }
     request.handled = true;

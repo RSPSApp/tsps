@@ -118,7 +118,8 @@ altar's middle star is always 106.
 
 - **Swamp gate**: every way in shows the Mort Myre warning first (interface 580, varbit 3870 counting the showings). On "Enter" the
   player steps over to 3444,3458 if they aren't there; from it the gate opens with "You walk into the gloomy atmosphere of Mort
-  Myre." (b63de824 3034-3036, 3363-3366, bf485a95 1489-1491, 1920-1923).
+  Myre." (b63de824 3034-3036, 3363-3366, bf485a95 1489-1491, 1920-1923). Leaving, Ulizius cries "Oh my! You're still alive!"
+  (rsprox.net 1638 1005, 59a6ff70 1194, 7be30aa0 7613, e4757109 1160, f2d78b67 10743; also the Wiki).
 - **Washing bowl** (462-466): taking it sends "You find a small mirror under the washing bowl."
   and leaves the mirror on the bench for its finder (200 ticks), to pick up.
 - **Grotto tree** (3517): Look-at "It looks like a tree on a large rock with roots trailing down

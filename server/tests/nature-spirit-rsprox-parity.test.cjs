@@ -349,3 +349,19 @@ test("a search of the grotto water brings him to any free tile of the floor, and
     assert.ok(!seen.has(IN_GROTTO.join()));
   }
 });
+
+test("Ulizius cries out as a player leaves the swamp by the gate, not as one goes in (rsprox.net 1638 t1005, 59a6ff70 t1194, 7be30aa0 t7613, e4757109 t1160, f2d78b67 t10743)", async (t) => {
+  const f = actor(t, { stage: 35, at: [3444, 3457, 0], attributes: { "warning-screens:warning-20": 7 } });
+  const guard = h.spawn(f, N.ULIZIUS, [3449, 3462, 0]);
+  f.player.getLocalNpcs().push(guard);
+  const said = [];
+  const shout = guard.forceChat.bind(guard);
+  guard.forceChat = (text) => { said.push([f.tick, text]); return shout(text); };
+  await openGate(f);
+  assert.deepEqual(said, [[sent(f, "You skip gladly out of murky Mort Myre.")[0], "Oh my! You're still alive!"]]);
+  h.ticks(f, 5);
+  await openGate(f);
+  h.ticks(f, 5);
+  assert.equal(sent(f, ENTERED).length, 1);
+  assert.equal(said.length, 1);
+});

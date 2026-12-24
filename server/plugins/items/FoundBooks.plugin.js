@@ -17,7 +17,8 @@ const PLACES = {
   fguild_book_herbs_loc: { book: "fguild_book_herbs" },
   fguild_book_trees_loc: { book: "fguild_book_trees" },
   fguild_book_fruit_loc: { book: "fguild_book_fruit" },
-  // Zul-Andra: "after speaking to" High Priestess Zul-Harcinqa (Wiki, Ohn's diary, oldid=15397116).
+  // Zul-Andra: "after speaking to" High Priestess Zul-Harcinqa (Wiki, Ohn's diary, oldid=15397116). Ours: only once she has
+  // told of Zulrah, as nothing is kept of a talk without it.
   snakeboss_crate: { book: "snakeboss_book", canFind: (player) => stageOf(player) >= STAGE.TOLD },
   // Rellekka (Wiki, Transcript:Boxes (Ballad of the Basilisk), oldid=15313206).
   vikingexile_boxes_ballad: {

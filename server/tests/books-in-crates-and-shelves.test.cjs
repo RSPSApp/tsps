@@ -13,6 +13,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { CacheIndexDat2 } = require("../dist/game/cache/codec/rs/cache/CacheIndex");
 const { ACCESS_ATTRIBUTE, STAGE } = require("../plugins/bosses/zulrah/Access.Zulrah");
 
 const FOUND = "You find a book.";
@@ -20,6 +21,7 @@ const FULL = "Not enough space in your inventory.";
 const CRATE = "You search the crate but find nothing.";
 const SHELVES = "You search the shelves but find nothing.";
 const INDEXED_BOOK = 680, BOOK = 392, LONG_SCROLL = 625;
+const BOOK_FONT = 497, LINE_WIDTH = 200;
 
 /** [loc, tile, from, book, what the search says, and what it says to an owner, the interface Read opens, its title] */
 const PLACES = [
@@ -168,17 +170,31 @@ test("Read opens each of them", async (t) => {
   }
 });
 
+/** How wide the client draws a line in the books' font: the width of each character is in the font's cache file. */
+function lineWidth(line) {
+  const widths = CacheIndexDat2.fromStore(13, CachePipeline.getStore()).getArchive(BOOK_FONT).getFile(0).data;
+  return [...line.replace(/<[^>]*>/g, "")].reduce((sum, character) => {
+    const width = widths[character.charCodeAt(0)] & 0xff;
+    assert.ok(character.charCodeAt(0) < 256 && width > 0, `the font has no ${JSON.stringify(character)}: ${line}`);
+    return sum + width;
+  }, 0);
+}
+
 test("the texts fit the pages, and every chapter starts where its link leads", () => {
-  const { INDEXED_BOOKS, READING_BOOKS } = require("../plugins/items/ReadingBooks.plugin");
+  const { INDEXED_BOOKS } = require("../plugins/items/ReadingBooks.plugin");
+  const lines = (value) => (typeof value === "string" ? [value] : Object.values(value ?? {}).flatMap(lines));
   const flora = INDEXED_BOOKS.filter(({ name }) => name.startsWith("Gielinor's flora - "));
   // The Wiki's pictures of each volume: one a spread.
   assert.deepEqual(flora.map(({ name, spreads }) => [name.slice(19), spreads.length]),
     [["flowers", 7], ["bushes", 7], ["hops", 7], ["allotments", 8], ["herbs", 12], ["trees", 10], ["fruit", 10]]);
   for (const { name, spreads, spreadOf } of flora) {
     assert.ok(spreads.flat().every((page) => page.length === 15), name);
+    for (const line of lines(spreads)) assert.ok(lineWidth(line) <= LINE_WIDTH, `${name}: ${line}`);
     const chapters = spreads.flat(2).filter((line) => line.index).map((line) => line.index);
     assert.ok(chapters.length > 5, name);
     for (const chapter of chapters) assert.ok(spreads[spreadOf(chapter)].some((page) => page[0] === `<u>${chapter}</u>`), `${name}: ${chapter}`);
   }
-  assert.ok(READING_BOOKS.some(({ name }) => name === "Ohn's diary"));
+  const diary = require("../plugins/items/data/reading-books.json")["Ohn's diary"].spreads;
+  assert.deepEqual([diary.length, diary.flat().every((page) => page.length === 15)], [8, true]);
+  for (const line of lines(diary)) assert.ok(lineWidth(line) <= LINE_WIDTH, `Ohn's diary: ${line}`);
 });

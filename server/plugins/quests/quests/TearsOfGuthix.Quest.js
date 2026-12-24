@@ -53,7 +53,7 @@ const { onTheWay, taken } = require("../../world/Landing");
 const Talk = require("../tearsofguthix/Talk.TearsOfGuthix");
 
 module.exports = function registerTearsOfGuthixQuest(api) {
-  const { Animation, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
+  const { Animation, Flag, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
     ObjectIdentifiers, Location, Task, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, getRegisteredQuests, loadTranscripts,
     questStartMessage } = require("../QuestRuntime");
@@ -167,6 +167,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const TOG_FLOAT_HOLD_CYCLES = 50;
   const TOG_FLOAT_POSE_TICKS = 5;
   const TOG_CARRY_FIRST_STEP_TICK = 4;
+  /**
+   * From the float-up tick to the float-down's, every stance is tog_player_float_across, with none to run
+   * (all eight crossings: 55eb9510 t5780-5810, 100229f7 t471-496, 97d9f5be t585-613, effb0007 t20433-20462).
+   */
+  const TOG_FLOAT_ACROSS_ANIMATION = 2048;
+  const FLOATING_STANCES = [...Array(6).fill(TOG_FLOAT_ACROSS_ANIMATION), -1];
   /**
    * The creature carries the player (1001964 and 1002071 agree): on the float-up tick it telejumps
    * to the tile south-west of the player, plays light_creature_grow and becomes
@@ -731,6 +737,15 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     return path;
   }
 
+  /** The stances of the float, or the ones the player had before it. */
+  function setFloating(player, floating) {
+    const crossing = crossings.get(player);
+    if (floating) crossing.stances = player.getRenderAnimations();
+    else if (player.getRenderAnimations() !== FLOATING_STANCES) return;
+    player.setRenderAnimations(floating ? FLOATING_STANCES : crossing?.stances ?? null);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
   /** The float: up, across a tile a tick with the creature beneath, and down (see the constants). */
   function carry(player, carrier, from, destination) {
     const crossing = crossings.get(player);
@@ -745,6 +760,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     movement.reset();
     movement.setBlockMovement(true);
     player.performAnimation(new Animation(TOG_FLOAT_UP_ANIMATION));
+    // The way down is While Guthix Sleeps' own, and its recordings were not read for this.
+    if (!into) setFloating(player, true);
     // Live sends a still exact move with the float (to1 = to2 = the player's tile, 50 cycles, facing south).
     // North from the shelf (227/910655 t2860, on the way down).
     const facing = destination[1] > from.getY() ? FACE_NORTH : FACE_SOUTH;
@@ -764,6 +781,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         // Gone, or taken elsewhere mid-float (a teleport): the float ends where they are.
         if (player.isRegistered?.() === false || !player.getLocation().equals(crossing.at)) {
           this.stop();
+          setFloating(player, false);
           crossings.delete(player);
           player.setForceMovement(null);
           movement.setBlockMovement(false);
@@ -774,7 +792,10 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         // down answers for its own dead.
         if (!into && taken(player)) {
           player.setForceMovement(null);
-          if ((player.getHitpoints?.() ?? 1) <= 0) crossing.carrying = false;
+          if ((player.getHitpoints?.() ?? 1) <= 0) {
+            crossing.carrying = false;
+            setFloating(player, false);
+          }
           return;
         }
         if (tick === 1) {
@@ -803,6 +824,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           }
         }
         if (tick === floatTicks) {
+          setFloating(player, false);
           player.performAnimation(new Animation(TOG_FLOAT_DOWN_ANIMATION));
           if (carrier) {
             carrier.performAnimation(new Animation(api.core.CacheDefinitions.getSeqId(LIGHT_CREATURE_SHRINK_ANIMATION)));
@@ -1005,8 +1027,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /** A player who logs out mid-float is saved on the far side, not over the pool; on the way down, where they left. */
   function handleLogout({ player }) {
     const crossing = crossings.get(player);
-    crossings.delete(player);
     if (!crossing) return;
+    setFloating(player, false);
+    crossings.delete(player);
     TaskManager.cancelTasks(crossing.key);
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false);

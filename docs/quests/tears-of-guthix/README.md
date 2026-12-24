@@ -116,7 +116,8 @@ the stories for other quests than the eleven told.
   creature telejumps south-west of the player, plays `light_creature_grow`, becomes
   `tog_light_creature_transition` (13429) with synth 1799, and the next tick
   `tog_light_creature_carrying` (5784). From the fourth tick both move a tile a tick, the creature
-  a tile south-west of the player: four tiles straight south, then diagonally until in line with
+  a tile south-west of the player, whose every stance is `tog_player_float_across` (2048, none to run) until
+  the float-down tick (all eight crossings; 1002071 5780-5810): four tiles straight south, then diagonally until in line with
   the landing, then straight on, to 3224,9504 (19525). The player floats down (2047) and the
   creature shrinks (`light_creature_shrink`, synth 1792) two ticks after the last step, 28 ticks
   after the float-up (30 from 3231,9529 in 1002071). The tick after, the player can move again

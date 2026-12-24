@@ -4,7 +4,7 @@
 // Real packets, every plugin, the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, LUMBRIDGE, CHASM, BESIDE_JUNA, JUNA, at, send } = require("./helpers/tears-of-guthix-interrupts.cjs");
+const { h, LUMBRIDGE, CHASM, BESIDE_JUNA, JUNA, AWAY, at, home, send, each } = require("./helpers/tears-of-guthix-interrupts.cjs");
 
 const INTRO = "tears-of-guthix:heard-intro", STORIES = "tears-of-guthix:stories", STORIES_VARBIT = 452;
 const HER_STORY = "You tell me a story.", NEW_STORY = "Tell me a new story.";
@@ -60,4 +60,51 @@ test("before the quest \"Tell me a new story.\" is refused and counts as none", 
   assert.ok(lines.some((line) => /I have already told you my story/.test(line)), lines.join("\n"));
   assert.deepEqual(stories(f), []);
   assert.equal(f.player.getAttribute(STORIES), 0);
+});
+
+const LEDGE = [3231, 9529, CHASM], LIGHT_CREATURE = 401, FLOAT_UP = 2046, FLOAT_DOWN = 2047, FLOATING = 2048;
+
+/** A crossing as in 55eb951085de40f1bdfe8a34ded7649e ticks 5774-5811: each tick's look, faces and tiles, until the player is free. */
+async function cross(t, creatureAt = [3234, 9524]) {
+  const f = actor(t, { tile: LEDGE, items: [I.SAPPHIRE_LANTERN_3] }), ticks = [];
+  const npc = h.spawn(f, LIGHT_CREATURE, [...creatureAt, CHASM]);
+  const flagged = [];
+  const appearance = f.player.getUpdateFlag(), flag = appearance.flag.bind(appearance);
+  appearance.flag = (kind) => { if (kind === h.core.Flag.APPEARANCE) flagged.push(f.tick); return flag(kind); };
+  npc.setScriptedMovement(false);
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
+  const face = (mobile) => { const to = mobile.getPositionToFace(); return to ? [to.getX(), to.getY()] : null; };
+  for (let i = 0; i < 50; i++) {
+    h.tick(f);
+    ticks.push({ tick: f.tick, at: at(f), stances: f.player.getRenderAnimations(), face: face(f.player), creatureFace: face(npc), creature: [npc.getLocation().getX(), npc.getLocation().getY()] });
+    if (f.animations.some(({ id }) => id === FLOAT_DOWN) && !f.player.getMovementQueue().isMovementBlocked()) break;
+  }
+  const when = (id) => ticks.findIndex(({ tick }) => tick === f.animations.find((animation) => animation.id === id)?.tick);
+  return { f, npc, ticks, flagged, up: when(FLOAT_UP), down: when(FLOAT_DOWN) };
+}
+
+// ticks 5780 and 5810
+test("every stance is the float's from the float-up tick to the float-down's, and the client is told", async (t) => {
+  const { ticks, flagged, up, down } = await cross(t);
+  assert.ok(up > 0 && down > up);
+  assert.deepEqual(ticks.map(({ stances }) => stances?.[0] === FLOATING), ticks.map((_, i) => i >= up && i < down));
+  assert.deepEqual([...ticks[up].stances], [FLOATING, FLOATING, FLOATING, FLOATING, FLOATING, FLOATING, -1], "none to run");
+  assert.deepEqual(flagged.filter((tick) => tick >= ticks[up].tick - 1), [ticks[up].tick, ticks[down].tick]);
+});
+
+test("ours: a death on the way ends the float's stance at once, and the respawn has none of it", async (t) => {
+  const { up, down } = await cross(t);
+  for (let ticks = up + 1; ticks < down; ticks++) await each(async (scope) => {
+    const f = actor(scope, { tile: LEDGE, items: [I.SAPPHIRE_LANTERN_3] }), npc = h.spawn(f, LIGHT_CREATURE, [3234, 9524, CHASM]);
+    npc.setScriptedMovement(false);
+    await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
+    h.ticks(f, ticks);
+    assert.equal(f.player.getRenderAnimations()?.[0], FLOATING, `${ticks} ticks on`);
+    AWAY["a death"](f);
+    for (let i = 0; i < 14; i++) {
+      h.tick(f);
+      assert.notEqual(f.player.getRenderAnimations()?.[0], FLOATING, `${ticks} ticks on, ${i} after the death`);
+    }
+    assert.ok(home(f));
+  });
 });

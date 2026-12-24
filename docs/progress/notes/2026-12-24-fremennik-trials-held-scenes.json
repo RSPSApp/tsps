@@ -1,0 +1,11 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Escape, the run orb, prayers, worn items, emotes, spells and tablets still worked in the Bard's performance, Manni's contest, Koschei's changes and the pass after him, and some of them won the vote early. Live keeps the player busy in them (varbit 12393). Now no click does anything; ours: a death, a teleport, a move or a logout ends the scene at once with no vote, no sound of it heard elsewhere and no camera left shaking. Only the arena and the balcony of the pass are safe from death, and the vote won there stands.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/State.FremennikTrials.js",
+    "server/tests/fremennik-trials-scene-interrupts.test.cjs"
+  ]
+}

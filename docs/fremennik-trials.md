@@ -112,9 +112,9 @@ the win), 1001364 (rev 241).
   - The rest of the talk follows: +15 after a loss (t3285-3300), +12 after the win (t5836-5848).
   - A loss sends cam_reset as "Come back if'n..." opens (t3309).
   - Talk-to on Manni does nothing while the scene plays (t5839): live has the player busy from his first
-    line to the end of the talk (varbit 12393, t3267-3314 and t5818-5868). Movement is held through the
-    drinking. Ours: a player who dies, is moved or no longer has the keg is let go at once and the contest
-    is off, with no vote.
+    line to the end of the talk (varbit 12393, t3267-3314 and t5818-5868). No click does
+    anything through the drinking. Ours: a player who dies, teleports, is moved or no longer has the keg is let go
+    at once and the contest is off, with no vote; the shaking camera is reset however the player leaves.
 - **The win.** "Congratulations! You have completed the Revellers' trial." is sent once, as
   "I jusht can't..." opens. The trial passes on that line's continue (KrSm12, varp 347 +1, t5868). The
   hidden LOW_ALCOHOL flag is cleared then. The win menu's "No" has a dangling jump in the data, so it
@@ -194,8 +194,9 @@ Ours:
   it is ours (bit 2 of `quest.fremennik_trials.bard`). Each reminder's menu drops the option just picked (data).
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
-- During the performance only movement is held; a chat closed some other way than its continue still ends the performance (vote given), so nobody stays held. A player who dies or is moved off the stage is let go at
-  once: no vote, and the lyre stays enchanted.
+- The performance holds the player: no walk, Escape, orb, prayer, worn item, emote, spell or tablet does anything until
+  Olaf's last line is continued. A player who dies, teleports or is moved is let go at once: nothing more of it plays,
+  no vote, and the lyre stays enchanted.
 - Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
 ## Sigmund the Merchant's trading chain
@@ -478,6 +479,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   from those six), facing south, owner-only,
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
+- Ours: no click of the client does anything in a form's change or in the pass; only the arena, and the balcony while the
+  pass lasts, are safe from death.
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit
   12393, movement, combat); +1 seq 1057, transformation 3898/3899/3900, healed to 50/70/255;
   +2 the new form's chat line from data h5yzdR / mY4kck / Liuu-2. Form 4 with prayer > 0: the

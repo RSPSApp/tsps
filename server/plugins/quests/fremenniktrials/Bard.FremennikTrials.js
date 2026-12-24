@@ -18,7 +18,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const { NPC, T, FLAG, I } = ctx;
   const { Location, Animation, Graphic, GameObject, Skill } = api.core;
   const { ObjectIdentifiers, NpcIdentifiers } = api.core;
-  const { died, onTheWay } = require("../../world/Landing");
+  const { holdSceneClicks } = require("../QuestScenes");
+  const { died } = require("../../world/Landing");
   const { endTalk } = require("./Talk.FremennikTrials");
   const { startTranscript, loadTranscripts, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
@@ -734,7 +735,13 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   function stopPlaying(player, session) {
     if (playing.get(player) !== session) return;
     playing.delete(player);
-    if (session.locked) player.getMovementQueue().setBlockMovement(false);
+    if (session.locked) ctx.release(player);
+  }
+
+  /** On stage with the performance on: clicks that would close Olaf's lines do nothing. */
+  function onShow(player) {
+    const session = playing.get(player);
+    return session?.locked === true && session.performing();
   }
 
   /**
@@ -776,18 +783,18 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    * the refrain end and Olaf's two lines. The last continue passes the trial. No camera; the player is held.
    */
   function perform(player) {
-    const session = { locked: true, finished: false };
+    // A player who dies or is taken off the stage (a teleport, any other move) is let go at once: no vote, the lyre
+    // stays enchanted.
+    const performing = ctx.staying(player);
+    const session = { locked: true, finished: false, speaking: false, performing };
     playing.set(player, session);
     const out = player.getPacketSender();
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setPositionToFace(at(AUDIENCE_FACE));
     player.sendMessage("You withdraw your lyre.");
-    // A player who dies or is moved off the stage is let go at once: no vote, the lyre stays enchanted.
-    const performing = onTheWay(player);
+    ctx.everyTick(player, () => watchPerformance(player, session));
     const step = (tick, fn) => ctx.later(player, tick, () => {
-      if (playing.get(player) !== session) return;
-      if (performing()) fn();
-      else stopPlaying(player, session);
+      if (playing.get(player) === session && performing()) fn();
     });
     step(1, () => animate(player, SEQ_LYRE_READY));
     ballad(player).forEach((line, index) => step(2 + index * 4, () => {
@@ -804,30 +811,30 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       out.sendSong(SONG_SILENCE).sendJingle(JINGLE_REFRAIN_END);
       const olaf = [...NPC.OLAF][0];
       startLines(player, OLAF_LINES.map(([text, expression]) => ({ npcId: olaf, name: "Olaf the Bard", text, expression })),
-        () => finishPerformance(player, session));
-      watchOlafLines(player, session);
+        () => finishPerformance(player, session), performing);
+      session.speaking = true;
     });
   }
 
-  /** Ours: a chat closed some other way than its continue still ends the performance, so nobody stays held. */
-  function watchOlafLines(player, session) {
-    const task = new api.core.Task(1, false);
-    task.execute = () => {
-      if (session.finished || playing.get(player) !== session || player.isRegistered?.() === false) {
-        task.stop();
-        return;
-      }
-      if (!player.getDialogueManager().isActive?.()) {
-        task.stop();
-        finishPerformance(player, session);
-      }
-    };
-    api.core.TaskManager.submit(task);
+  /**
+   * Every tick of the performance: off once the player is taken away. Ours: Olaf's lines closed some other way than
+   * their continue still end it, so nobody stays held.
+   */
+  function watchPerformance(player, session) {
+    if (playing.get(player) !== session) return false;
+    if (!session.performing()) {
+      if (session.speaking) endTalk(player);
+      stopPlaying(player, session);
+      return false;
+    }
+    if (!session.speaking || player.getDialogueManager().isActive()) return true;
+    finishPerformance(player, session);
+    return false;
   }
 
   /** On the last continue, in one tick (1002250 t846): the message, the vote, the lyre back to strung. */
   function finishPerformance(player, session) {
-    if (session.finished) return;
+    if (session.finished || playing.get(player) !== session) return;
     session.finished = true;
     stopPlaying(player, session);
     // Rev 243 dropped "the" (1002313 t863; rev 241/242 said "from the Fossegrimen").
@@ -928,6 +935,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   api.onItemOnObject("Potato", "Lalli's Stew", addToSoup);
   api.onItemOnObject("Onion", "Lalli's Stew", addToSoup);
   api.onBeforeObjectInteraction(handleLonghallDoor);
+  holdSceneClicks(api, onShow, (player) => stopPlaying(player, playing.get(player)));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

@@ -32,11 +32,12 @@
  * at each constant and docs/fremennik-trials.md.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { aboard, onTheWay } = require("../../world/Landing");
+const { aboard, died, taken } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
+  const { holdSceneClicks } = require("../QuestScenes");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
   const RunePouch = require("../../items/runepouch/Common.RunePouch");
   const { T, NPC, I } = ctx;
@@ -171,7 +172,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const REFUSED_CONTAINERS = [/^looting bag$/i, /\bpack$/i, /^clue scroll/i];
   const FLETCHING = [/\blogs$/i, /arrowtips$/i, /^arrow shaft$/i, /^headless arrow$/i, /bolt tips$/i, /\(unf\)$/i, /\(u\)$/i];
 
-  /** player -> { npc, form, still (ticks in the arena), threshold, formTicks, transforming, lineShown, passing, gen }. */
+  /** player -> { npc, form, still (ticks in the arena), threshold, formTicks, transforming, lineShown, passing, place (the pass: the teleport serial of where it goes on), gen }. */
   const fights = new WeakMap();
   /** Koschei -> his player. */
   const owners = new WeakMap();
@@ -234,10 +235,30 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
       || (RunePouch.findPouch(player) !== null && !RunePouch.isEmpty(player));
   }
 
-  function lock(player, on) {
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, on ? 1 : 0);
-    player.getMovementQueue().reset().setBlockMovement(on);
-    if (on) player.getCombat().reset();
+  function lock(player) {
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    player.getCombat().reset();
+  }
+
+  /** A death or a teleport under way holds the player itself, and lets go itself. */
+  function unlock(player) {
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    if (taken(player)) return;
+    player.getMovementQueue().reset().setBlockMovement(false);
+    player.setUntargetable(false);
+  }
+
+  /** Whether the pass still has the player: nothing has moved them but the pass itself, and no death or teleport has them. */
+  function inPass(player, state) {
+    return state?.passing === true && state.place === player.getTeleportSerial() && !died(player) && !player.isTeleportingReturn();
+  }
+
+  /** Koschei's change or the pass, on the spot: the player is busy, and no click does anything. */
+  function inScene(player) {
+    const state = fights.get(player);
+    if (state?.passing) return inPass(player, state);
+    return state?.transforming === true && inArena(player) && !taken(player);
   }
 
   function setHint(player, npc) {
@@ -252,11 +273,11 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     for (const s of [Skill.HITPOINTS, Skill.PRAYER]) skills.setCurrentLevel(s, skills.getMaxLevel(s), true);
   }
 
-  /** Runs `fn` after `ticks` if the fight is still the one that asked. */
+  /** Runs `fn` after `ticks` if the fight is still the one that asked, and still has its player. */
   function laterInFight(player, state, ticks, fn) {
     const gen = state.gen;
     ctx.later(player, ticks, () => {
-      if (fights.get(player) === state && state.gen === gen) fn();
+      if (fights.get(player) === state && state.gen === gen && (state.passing ? inPass(player, state) : inArena(player) && !taken(player))) fn();
     });
   }
 
@@ -264,7 +285,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     const state = {
       npc: null, form: 0, still: 0,
       threshold: SPAWN_AFTER_MIN + Math.floor(Math.random() * (SPAWN_AFTER_MAX - SPAWN_AFTER_MIN + 1)),
-      formTicks: 0, transforming: false, lineShown: false, passing: false, longLine: false, gen: 0,
+      formTicks: 0, transforming: false, lineShown: false, passing: false, place: null, longLine: false, gen: 0,
     };
     fights.set(player, state);
     return state;
@@ -283,12 +304,9 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     state.gen++;
     removeKoschei(player, state);
     fights.delete(player);
-    if (state.transforming || state.passing) {
-      lock(player, false);
-      player.setUntargetable(false);
-    }
-    // A pass cut short (logout) keeps its vote; the player is not left on 1 HP.
-    if (state.passing) restore(player);
+    if (state.transforming || state.passing) unlock(player);
+    // A pass cut short (moved, a logout) keeps its vote; the player is not left on 1 HP.
+    if (state.passing && !died(player)) restore(player);
   }
 
   // --- The ladders -------------------------------------------------------------------------------
@@ -368,7 +386,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       // The pass moves the player out itself; anything else (a teleport, a logout) ends the fight.
-      if (!fights.get(player)?.passing) endFight(player);
+      if (!inPass(player, fights.get(player))) endFight(player);
     }
   }
 
@@ -463,7 +481,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     npc.getCombat().reset();
     npc.setUntargetable(true);
     player.setUntargetable(true);
-    lock(player, true);
+    lock(player);
     laterInFight(player, state, TRANSFORM_TICKS, () => {
       state.form++;
       state.formTicks = 0;
@@ -488,11 +506,10 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
 
   /** The form line's continue: busy off, an overhead, and he fights on the next tick. */
   function resume(player, state) {
-    if (!state.transforming) return;
+    if (!state.transforming || fights.get(player) !== state) return;
     state.transforming = false;
     state.lineShown = false;
-    lock(player, false);
-    player.setUntargetable(false);
+    unlock(player);
     const { npc } = state;
     if (!alive(npc)) return;
     npc.setUntargetable(false);
@@ -535,17 +552,23 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
 
   function pass(player, state) {
     state.passing = true;
+    state.place = player.getTeleportSerial();
     ctx.completeTrial(player, T.WARRIOR);
-    lock(player, true);
+    lock(player);
     player.setUntargetable(true);
     if (alive(state.npc)) state.npc.getCombat().reset();
-    const kneeling = onTheWay(player);
+    // Taken away meanwhile (a teleport, a death, any other move): the vote stands, the rest of the scene is dropped at once.
+    ctx.everyTick(player, () => {
+      if (fights.get(player) !== state) return false;
+      if (inPass(player, state)) return true;
+      endFight(player);
+      return false;
+    });
     laterInFight(player, state, PASS_KNEEL, () => player.performAnimation(new Animation(SEQ_KNEEL)));
     laterInFight(player, state, PASS_MOVE, () => {
-      // Moved out of the arena meanwhile: the vote stands, the rest of the scene is dropped.
-      if (!kneeling()) return endFight(player);
       say(player, V_FOURTH, STEP_OH_DEAR);
       player.moveTo(at(BALCONY));
+      state.place = player.getTeleportSerial();
       removeKoschei(player, state);
     });
     laterInFight(player, state, PASS_END, () => finishPass(player, state));
@@ -557,8 +580,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     restore(player);
     player.performAnimation(new Animation(SEQ_STAND));
     fights.delete(player);
-    lock(player, false);
-    player.setUntargetable(false);
+    unlock(player);
     // The data's WzpjVF lines without its message (sent above, before the talk, as live).
     ctx.play(player, THORVALD_ID, V_DONE, () => passedTalk());
   }
@@ -567,10 +589,11 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     return conditionSteps(V_DONE, STEP_PASSED_TALK).filter((step) => step.type !== "message" && step.type !== "end");
   }
 
-  /** Whether the fight, not a death, is what a fall here ends. */
+  /** Whether the fight, not a death, is what a fall here ends: only in the arena, and on the balcony while the pass lasts. */
   function isFighting(player) {
     const state = fights.get(player);
-    return !!state && (ctx.trialState(player, T.WARRIOR) === 1 || !!state.passing);
+    if (!state) return false;
+    return state.passing ? inPass(player, state) : ctx.trialState(player, T.WARRIOR) === 1 && inArena(player);
   }
 
   /** The Items Kept on Death screen: a safe area. */
@@ -692,5 +715,6 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onItemDropPolicy(dropInArena);
   shutRemoteSupplies(api, inArena); // Thorvald's rule at the ladder holds below it
+  holdSceneClicks(api, inScene, endFight);
   api.onPlayerLogout(handleLogout);
 };

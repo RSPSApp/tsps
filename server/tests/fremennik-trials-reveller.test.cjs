@@ -602,6 +602,13 @@ test("a logout during the contest: the next login starts clean, the keg still th
   ticks(f, 16);
   assert.equal(amount(f, ID.KEG), 1);
   assert.equal(trial(f), 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free");
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  ticks(f, 2);
+  await startContest(f, f.npcs?.find((npc) => npc.getId() === ID.MANNI) ?? spawn(f, ID.MANNI, MANNI_TILE), WISH);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "a new contest");
+  await until(f, "Aaaah, lovely stuff.");
+  assert.equal(amount(f, ID.KEG), 0, "played to its end");
 });
 
 test("a keg left in the bank: the table's keg cannot be taken (Wiki)", async (t) => {

@@ -241,15 +241,15 @@ function effect(api, event, current) {
   return {};
 }
 /**
- * The player sprinkles the dust over the minion, which goes down among the stars and is gone two ticks later. It goes down
- * for this player only, as it is still there for everyone else. The last minion takes what is left of the dust with it.
+ * The player sprinkles the dust over the minion, which goes down among the stars and is gone two ticks later. The stars and
+ * the fall are this player's only, as it is still there for everyone else. The last minion takes the rest of the dust along.
  */
 function sprinkle(api, player, { npc, minion }) {
   const { Animation, CacheDefinitions, Graphic } = api.core;
   player.performAnimation(new Animation(CacheDefinitions.getSeqId(DUSTING.gesture)));
   if (npc?.isRegistered()) {
-    npc.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(DUSTING.sparkle)));
-    player.getPacketSender().sendNpcAnimationSpecific(npc, new Animation(CacheDefinitions.getSeqId(DUSTING.going[MINION_ROLES[minion]])));
+    player.getPacketSender().sendNpcSpotAnimationSpecific(npc, new Graphic(CacheDefinitions.getSpotanimId(DUSTING.sparkle)))
+      .sendNpcAnimationSpecific(npc, new Animation(CacheDefinitions.getSeqId(DUSTING.going[MINION_ROLES[minion]])));
   }
   Pause.wait(player, { step: () => {
     Progress.dust(api, player, minion);

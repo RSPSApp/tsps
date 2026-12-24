@@ -97,6 +97,8 @@ T is the tick of the click, or of the box before it closing. All of it is in `ch
   (`pyrefiend_death`, 1580), the spider turns over (`spider_update_death`, 5329) and the crab pulls itself into its shell
   (`horror_crab_hide`, 1314). Each was compared with the videos frame by frame. After the last, "From the distance you hear shouting." opens on
   that same tick and the dust leaves the inventory.
+  The stars and the fall go to the player who used the dust alone, as the minion is still there for everyone else. Their own
+  gesture is seen by others, like any player's.
 - **Anti-Santa's tiles:** (3219,3422) decorating, (3234,3433) by the present box, (3238,3411) in Angela's house,
   (3216,3426) when he explains the dust, and the palace again after the retreat. For that last talk the
   [event's page](https://oldschool.runescape.wiki/w/2026_Christmas_event) says he is "in the town square"; two of the

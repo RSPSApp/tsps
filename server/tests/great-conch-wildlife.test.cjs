@@ -175,8 +175,21 @@ test("the ids the Wiki sync had put there are gone", () => {
   for (const [name, id] of Object.entries(old)) assert.deepEqual(spawns.filter((s) => s.id === id && onIsland(s)), [], name);
 });
 
-test("the Tool Leprechaun by Guppa's patch (3456@941)", () => {
-  assert.deepEqual(spawns.filter((s) => s.name === "Tool Leprechaun" && onIsland(s)).map((s) => [s.id, s.x, s.y, s.wanderRadius]), [[0, 3128, 2409, 0]]);
+test("the Tool Leprechaun by Guppa's patch spawns facing south (3456@941)", () => {
+  const rows = spawns.filter((s) => s.name === "Tool Leprechaun" && onIsland(s));
+  assert.deepEqual(rows.map((s) => [s.id, s.x, s.y, s.wanderRadius]), [[0, 3128, 2409, 0]]);
+  const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
+  const { Direction } = require("../dist/game/model/Direction");
+  const { World } = require("../dist/game/World");
+  const loader = new NpcSpawnDefinitionLoader();
+  loader.applyToWorld(rows.map((row) => loader.toDefinition(row, "test")));
+  try {
+    NpcSpawnDefinitionLoader.activateNear(new core.Location(3128, 2409, 0));
+    const [leprechaun] = [...World.getNpcs(), ...World.getAddNPCQueue()].filter((npc) => npc?.getId() === 0);
+    assert.equal(leprechaun.getFace().getDirection(), Direction.SOUTH);
+  } finally {
+    loader.applyToWorld([]);
+  }
 });
 
 test("every home is open ground on the real map", () => {

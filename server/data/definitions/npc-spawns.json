@@ -28829,7 +28829,7 @@
   {"level":0,"name":"Finn","x":3196,"y":2400,"id":14850,"source":"wiki","wanderRadius":2},
   {"level":0,"name":"Banker","x":3184,"y":2418,"id":14847,"source":"wiki","wanderRadius":0,"direction":3},
   {"level":0,"name":"Banker","x":3184,"y":2419,"id":14847,"source":"wiki","wanderRadius":0,"direction":3},
-  {"level":0,"name":"Tool Leprechaun","x":3128,"y":2409,"id":0,"source":"rsprox:3456","wanderRadius":0,"direction":6},
+  {"level":0,"name":"Tool Leprechaun","x":3128,"y":2409,"id":0,"source":"rsprox:3456","wanderRadius":0,"direction":1},
   {"level":0,"name":"Eagle","x":3106,"y":2488,"id":286,"source":"rsprox:3724","wanderRadius":5},
   {"level":0,"name":"Eagle","x":3108,"y":2528,"id":286,"source":"rsprox","wanderRadius":5},
   {"level":0,"name":"Eagle","x":3109,"y":2497,"id":286,"source":"rsprox","wanderRadius":5},

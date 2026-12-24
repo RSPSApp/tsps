@@ -52,10 +52,47 @@ test('first-roar lightning tells use the recorded west/east regions and preserve
   h.move([2076, 6378]); h.step(7);
   assert.deepEqual([...h.fight.hazards.objects.values()].map(o => o.getFace()), [3,3,3]);
 });
-test('a smoke boulder that lands on the player shoves them off its tile (Wiki strategy page)', t => {
+/** Where the smoke attack's first boulder shoves a player who stands at 2075,6379, with rocks on these tiles, at this roll. */
+function smokeShove(t, roll, rocks = []) {
+  const h = H.harness(t), [x, y] = [2075, 6379], random = t.mock.method(Math, 'random', () => 0);
+  h.move([x, y]);
+  for (const tile of rocks) assert.ok(h.fight.hazards.place(tile));
+  h.fight.nextSpecial = 'smoke';
+  h.fight.beginSpecial();
+  h.step(5);
+  assert.deepEqual(h.session.sourceTile(h.p.getLocation()).slice(0, 2), [x, y]);
+  random.mock.mockImplementation(() => roll);
+  h.step(1);
+  random.mock.restore();
+  assert.ok(h.fight.hazards.smokeCover.has(`${x},${y}`));
+  return h.session.sourceTile(h.p.getLocation()).slice(0, 2).join();
+}
+test('a smoke boulder shoves the player to a random free tile round it (Wiki strategy page)', t => {
+  const eighths = [...Array(8).keys()].map(i => (i + 0.5) / 8);
+  assert.deepEqual(eighths.map(roll => smokeShove(t, roll)).sort(),
+    ['2074,6378', '2074,6379', '2074,6380', '2075,6378', '2075,6380', '2076,6378', '2076,6379', '2076,6380']);
+  // Not one a rock lies on: every other tile round it takes one, the diagonals stay.
+  const sides = [[2074, 6379], [2076, 6379], [2075, 6380], [2075, 6378]];
+  assert.deepEqual([...new Set(eighths.map(roll => smokeShove(t, roll, sides)))].sort(), ['2074,6378', '2074,6380', '2076,6378', '2076,6380']);
+  // Nor one that rocks close off, here the south-west: the first in a roar rock's order.
+  const pocket = [[2074, 6379], [2075, 6378], [2073, 6378], [2074, 6377]];
+  assert.deepEqual([...new Set(eighths.map(roll => smokeShove(t, roll, pocket)))].sort(), ['2074,6380', '2075,6380', '2076,6378', '2076,6379', '2076,6380']);
+});
+test('a roar\'s rock shoves south-west at any roll', t => {
+  for (const roll of [0, 0.5, 0.999]) {
+    const h = H.harness(t), random = t.mock.method(Math, 'random', () => roll);
+    h.fight.nextAttack = Infinity;
+    h.move([2075, 6379]);
+    h.fight.hazards.dropRoar([2075, 6379]); h.step(7);
+    random.mock.restore();
+    assert.deepEqual(h.session.sourceTile(h.p.getLocation()).slice(0, 2), [2074, 6378]);
+  }
+});
+test('a smoke boulder shoves only the player it lands on, and a cyan side orb nobody', t => {
   const h = H.harness(t), at = () => h.session.sourceTile(h.p.getLocation()).slice(0, 2);
   h.fight.nextAttack = Infinity;
   h.move([2075, 6379]);
+  t.mock.method(Math, 'random', () => 0);
   h.fight.hazards.drop([2075, 6379]); h.step(2);
   assert.deepEqual(at(), [2074, 6378]);
   // Beside them it does not, and a cyan side orb leaves no rock to be shoved by.

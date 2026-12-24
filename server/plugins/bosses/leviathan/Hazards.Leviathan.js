@@ -3,8 +3,8 @@ const Model = require("./Model.Leviathan");
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const ADJACENT = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
 /**
- * Where a rock shoves a player: south-west (rsprox, 18 of 18), or west with a rock lying south-west (2 of 2). No
- * recording has both taken: the order after them is ours.
+ * Where a roar's rock shoves a player: south-west (rsprox, 18 of 18), or west with a rock lying south-west (2 of 2).
+ * No recording has both taken: the order after them is ours.
  */
 const SHOVES = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
@@ -124,18 +124,20 @@ class Hazards {
   }
   /**
    * Nobody is left standing in a rock: once a tick's rocks are down, a player on a tile one took slides off it and
-   * drops their target (rsprox, 20 of 20; the Wiki has the smoke attack's boulders do it too). The quest's recording
-   * never shows one landing on the player, so its fight leaves them there.
+   * drops their target (rsprox, 20 of 20). The Wiki has the smoke attack's boulders do it too, "into a random valid tile
+   * surrounding it". The quest's recording never shows one landing on the player, so its fight leaves them there.
    *
-   * Rocks can close off the tile that comes first. The first with the most room is taken instead, which is ours: all 20
-   * recorded shoves went where nothing was closed off.
+   * Rocks can close off a tile. Only those with the most room are taken, which is ours: all 20 recorded shoves went where
+   * nothing was closed off.
    */
   shove() {
-    const { player, quest } = this.fight, from = this.playerTile();
-    if (quest || !this.blockers.has(Model.key(from))) return;
+    const { player, quest } = this.fight, from = this.playerTile(), key = Model.key(from);
+    if (quest || !this.blockers.has(key)) return;
     const free = SHOVES.filter(([dx, dy]) => this.open([from[0] + dx, from[1] + dy]));
-    const rooms = free.map(([dx, dy]) => this.room([from[0] + dx, from[1] + dy]));
-    if (free.length) Common.shove(player, free[rooms.indexOf(Math.max(...rooms))], from);
+    if (!free.length) return;
+    const rooms = free.map(([dx, dy]) => this.room([from[0] + dx, from[1] + dy])), most = Math.max(...rooms);
+    const best = free.filter((_, i) => rooms[i] === most);
+    Common.shove(player, this.smokeCover.has(key) ? Common.pick(best) : best[0], from);
   }
   /** How many tiles a player can walk to from this one, past the rocks. */
   room(from) {

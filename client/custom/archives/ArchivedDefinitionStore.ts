@@ -21,6 +21,9 @@ export function getDefinitionArchives(): readonly ArchivedDefinitionBundle[] {
 
 export function getDefinitionArchiveKey(): string { return cacheKey; }
 
+/** Whether any bundle is held, so a loader can skip building a cache view that would be empty. */
+export function hasDefinitionArchives(): boolean { return bundles.length > 0; }
+
 /** A factory keeps its cache-bound validator; obsolete factories never supply a new context. */
 export function createDefinitionArchiveView(context: ArchivedDefinitionContext): () => ArchivedDefinitionRegistry {
     let current = new ArchivedDefinitionRegistry(context);

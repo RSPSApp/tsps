@@ -80,6 +80,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const { loadTranscripts, registerQuest, startTranscript } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
   const { createQuestScenes } = require("../QuestScenes");
+  const { altarTalk } = require("../fremenniktrials/Altar.FremennikTrials");
   const Scenes = createQuestScenes(api);
 
   const PAGE = "The Fremennik Exiles";
@@ -1231,6 +1232,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         npc: event.npc,
         npcId,
         variant: "making-v-s-shield-v-sigil-fossegrimen",
+        select: altarTalk,
       });
       return true;
     }
@@ -2014,10 +2016,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     // The Waterbirth cave entrances (8929/8930) deliberately fall through to
     // LocTeleports, which plays their captured landings inside the real dungeon.
     if (objectId === STRANGE_ALTAR || rawId === STRANGE_ALTAR) {
-      if (isExiled(player) && stageOf(player) >= STAGE_COMPONENTS) {
-        event.handled = true;
-        summonFossegrimen(player);
-      }
+      if (summonFossegrimen(player)) event.handled = true;
     }
   }
 
@@ -2300,9 +2299,21 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function summonFossegrimen(player) {
-    if (!isExiled(player) || stageOf(player) < STAGE_COMPONENTS) return;
-    if (!hasItem(player, V_SIGIL_ITEM) && !hasItem(player, V_SIGIL_E_ITEM)) return;
-    startTranscript(api, player, FOSSEGRIMEN, PAGE, "making-v-s-shield-v-sigil-fossegrimen");
+    if (!bringsSigil(player)) return false;
+    startTranscript(api, player, FOSSEGRIMEN, PAGE, "making-v-s-shield-v-sigil-fossegrimen", altarTalk);
+    return true;
+  }
+
+  function bringsSigil(player) {
+    return isExiled(player) && stageOf(player) >= STAGE_COMPONENTS
+      && (hasItem(player, V_SIGIL_ITEM) || hasItem(player, V_SIGIL_E_ITEM));
+  }
+
+  /** The altar's lyre charging uses the Fossegrimen this quest keeps there, and leaves Summon to it for the sigil. */
+  function answerFossegrimenAtAltar(request) {
+    const npc = tracked(request.player, "fossegrimen");
+    if (npc?.isRegistered?.()) request.npc = npc;
+    request.busy = bringsSigil(request.player);
   }
 
   // ==========================================================================
@@ -2859,6 +2870,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onNpcInteraction("Peer the Seer", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Askeladden", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Sailor", { "Talk-to": talksToMyQuest });
+  api.onCustomEvent("fossegrimen:at-altar", answerFossegrimenAtAltar);
   api.onNpcInteraction("Fossegrimen", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Haskell", { "Island of Stone": travelWithHaskell, Rellekka: travelWithHaskell });
   api.onNpcInteraction("Door-support", { Destroy: destroyWaterbirthSupport });

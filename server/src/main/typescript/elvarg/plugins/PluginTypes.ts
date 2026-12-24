@@ -1500,7 +1500,8 @@ export interface PluginApi {
   ): void;
   /**
    * Replace a region with in-memory map data (decoded terrain and loc files), reload its
-   * clipping and stream it to connected players. Returns false when it was refused.
+   * clipping and stream it to connected players (an official client can't load it and gets its
+   * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
   /**

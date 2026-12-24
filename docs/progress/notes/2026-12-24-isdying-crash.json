@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Watchtower",
+  "note": "2026-12-24, branch fix/quests-isdying-crash: the magic ogre potion destroys the ogre shamans again; the pour ended in an error because isDying, a field, was called as a function, so the quest could not be finished. The same call is corrected in Zogre Flesh Eaters, Lair of Tarn Razorlor, Soul Wars' barricades and Intelligence Gathering. The shamans were checked in game on a local server before the rebase; the other four were not. Verified by server/tests/is-dying-is-a-field.test.cjs and server/tests/kourend-activities-native.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Watchtower.Quest.js",
+    "server/tests/is-dying-is-a-field.test.cjs"
+  ]
+}

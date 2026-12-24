@@ -8,6 +8,7 @@ const { createTenti } = require("../touristtrap/Tenti.TouristTrap");
 const { createBarrels } = require("../touristtrap/Barrels.TouristTrap");
 const { createWoodenCart } = require("../touristtrap/WoodenCart.TouristTrap");
 const { createFinish, IRENA_NPC_IDS } = require("../touristtrap/Finish.TouristTrap");
+const chatheads = require("../touristtrap/Chatheads.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -744,6 +745,7 @@ module.exports = function registerTouristTrapQuest(api) {
   barrels.attach();
   woodenCart.attach();
   finish.attach();
+  chatheads.attach(api);
   dart.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());

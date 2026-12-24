@@ -17,6 +17,21 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **fixed, automated checks only** Compared with recordings of the whole quest on live (rsprox.com, revision 243, December
+  2026; `c4d5249a` ticks 14484-17401 from the first line to the scroll, with `8292afa5`, `002fadcb` and `294bc829` for parts of it).
+  Varp 197 now has live's value at every step (the list is in `server/plugins/quests/touristtrap/Stages.TouristTrap.js`), and
+  older saves are moved to the value they mean on login. The slave's chains are picked before he trades, an arrest takes its
+  recorded eight ticks, the mine's doors open and are walked through, and the captain's talk, Al Shabim's, the office, the
+  anvil, the feathers and the hand-in show their boxes and hand over their items when live does. The barrel route is played
+  as recorded, under live's stages 17 to 26: the empty barrel, Ana's two pick-ups, the wooden cart, its driver and the ride
+  (the carts, lift and winch are the finding below), and Ana at the pass. Irena's talk completes the quest with live's scroll item, place, jingle and reward lines. The speakers' chat heads are live's.
+  No public recording was found of: a guard finding Ana, the driver's bribe, a talk with the
+  slave after the clothes are lost, or failed feathers; those follow the Wiki and its transcript.
+  Ours: stage 8 comes with the slave's clothes, where live sends it a line earlier (`c4d5249a` ticks 15276 and 15284), so a
+  trade left or spoilt on that line changes nothing.
+  Not reproduced: the private copy of the mine live uses for the cart and the ride. Covered by
+  `server/tests/tourist-trap-*.test.cjs`, real packets with every plugin loaded.
+
 - **fixed, replayed through the agent MCP** Ana's way out of the mine (23 December 2026). Dropping the barrel with her
   in it, walking it out of the mine door or the camp gate, or losing it before this fix puts her back in the mine for
   the barrel to be used on her again; it used to leave the quest without her. Teleports, the cell window and the mine
@@ -38,13 +53,12 @@ No native playthrough recorded; natural completion pending.
     4259 fail, seven others land). Live counts a failed jump until the next ride (varbit 2806); that is not built. None
     shows Ana dropped, taken by the guards, teleported with or banked.
   - Differs from live: each cart ride is a scene on the track there and only a fade here; the transcript's other failed
-    jump, a banged head, is not recorded and left out; the wooden cart out of the camp has its own talk and lands
-    elsewhere; the stage numbers between 17 and 27 are our own.
+    jump, a banged head, is not recorded and left out.
   - Covered by `server/tests/tourist-trap-escape.test.cjs`.
 
 - **fixed, automated checks only** Follow-up player reports (10 December 2026): the male slave
   gives his introduction before the clothing offer, whose state is saved separately; the guard's
-  pineapple request saves stage 9 before walking out or teleporting; the seated Captain Siad's
+  pineapple request saves its stage (10) before walking out or teleporting; the seated Captain Siad's
   transform-parent spawn has zero wander radius, including queued spawns and respawn clones;
   Technical plans Read shows the live item box "Some technical looking plans..."; inventory
   Ana's Look plays the imported barrel reply; both halves of each mine cave mouth lead to the opposite side. From stage 17,
@@ -53,12 +67,12 @@ No native playthrough recorded; natural completion pending.
   [Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap), and two rev 243 recordings
   of Read mid-quest (923641 tick 2052, 923978 tick 5918), which outrank the Wiki's bronze bar/feathers text.
   No recording reads the plans after completion; the same line is used there.
-  Native packet regressions cover these interactions, both cave directions at stages 17–24,
+  Native packet regressions cover these interactions, both cave directions from stage 17 on,
   the teleport route and the normal-guard control. Full natural playthrough remains pending.
 
 - **fixed, automated checks only** Al Shabim's seven missing-material branches now distinguish
   all combinations of bronze bar, ten feathers and hammer. Finishing the plans conversation
-  records tent permission, with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
+  records tent permission (stage 13), with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
   The tent curtain opens briefly for a crossing and then closes. A player standing diagonally inside
   can leave in a single step. Exit remains available without permission; anvil use requires permission during
   the active quest. Use gives instructions. Using the bronze bar or the plans on the anvil opens the crafting choice. Cancelling spends nothing.

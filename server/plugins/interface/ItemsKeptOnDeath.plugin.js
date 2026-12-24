@@ -68,21 +68,22 @@ function costsHere(player, settings) {
 
 /**
  * The message over the items, "" for none. The items under it are an ordinary death's, in a safe area too, as recorded.
- * `items-kept-on-death:notice` { player, place, held }: a safe area with words of its own sets `place` (a house, Clan
- * Wars), and what keeps items of an earlier death adds its line to `held` (the gravestone, a retrieval service).
+ * `items-kept-on-death:notice` { player, place, safe, held }: a safe area with words of its own sets `place` (a house, Clan
+ * Wars), one that calls a death off as it starts (`onPlayerBeforeDeath`), so that no death is left to ask about, sets `safe`,
+ * and what keeps items of an earlier death adds its line to `held` (the gravestone, a retrieval service).
  * Ours: the safe area's comes first, and alone; a gravestone's and a chest's are shown together.
  */
 function noticeFor(player) {
-  const notice = { player, place: "", held: [] };
+  const notice = { player, place: "", safe: false, held: [] };
   pluginApi.emitCustomEvent("items-kept-on-death:notice", notice);
   if (notice.place) return notice.place;
-  return losesNothing(player) ? SAFE_AREA : notice.held.join("<br>");
+  return notice.safe || losesNothing(player) ? SAFE_AREA : notice.held.join("<br>");
 }
 
 /** A death to nobody here would lose no items, by the death's own questions. A raid that takes them itself later calls it dangerous. */
 function losesNothing(player) {
   if (core.PluginManager.emitShouldDropItemsOnDeath(player, null, true) !== false) return false;
-  const danger = { player, killer: null, itemsLost: false, dangerous: false, groupDangerous: false };
+  const danger = { player, killer: null, itemsLost: false, dangerous: false, groupDangerous: false, preview: true };
   pluginApi.emitCustomEvent("player:death-dangerous", danger);
   return !danger.dangerous;
 }

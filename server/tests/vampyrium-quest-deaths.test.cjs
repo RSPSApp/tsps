@@ -48,7 +48,7 @@ test("a death in the quest's Vampyrium keeps every item, wakes at the checkpoint
   ]) {
     const f = actor(t, tile, stage, attributes);
     const before = held(f);
-    assert.match(openDeathScreen(h.PM, f.player).message, /keep all the items you brought/, `${name}: the Items Kept on Death screen`);
+    assert.equal(openDeathScreen(h.PM, f.player).message, "", `${name}: not called a safe area, since a Hardcore Ironman loses the status`);
     f.player.getPacketSender().sendInterfaceRemoval();
     assert.deepEqual(die(f), ["Oh dear, you are dead!"], name);
     assert.equal(at(f), checkpoint, name);

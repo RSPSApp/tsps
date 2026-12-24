@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/items-kept-on-death-messages.test.cjs
 // The message over the items of the Items Kept on Death screen (docs/items-kept-on-death.md), against real deaths: an
-// ordinary place, a gravestone, the free-for-all arena and a raid. The other safe places are in
-// hardcore-group-deaths.test.cjs, what the retrieval services hold in retrieval-service-gaps.test.cjs.
+// ordinary place, a gravestone, a raid, and the safe places that hardcore-group-deaths.test.cjs, hardcore-dangerous-deaths
+// .test.cjs (with the dangerous places) and dream-world-restrictions.test.cjs don't visit. What the retrieval services
+// hold is in retrieval-service-gaps.test.cjs, Tutorial Island in tutorial-island.test.cjs.
 // Real logins, world ticks and deaths, with every plugin loaded.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -15,15 +16,21 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
+const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const openDeathScreen = require("./helpers/death-screen.cjs");
 
 const LUMBRIDGE = [3222, 3218, 0], FALADOR = [2965, 3380, 0], ARENA = [3332, 4758, 0], TOMBS = [3680, 5280, 0];
 /** Recorded: rsprox 2508 and 2510, and 430 t1886 on the same tile as ARENA. */
 const GRAVE = "Some of your items are being held in a gravestone. If you die again before collecting them, in a place where gravestones are used, "
   + "your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
+/** Recorded in Pest Control (rsprox 4030 t29). */
+const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you will keep all the items you brought with you.";
 const CLAN_WARS = "You're in <col=ff0000>Clan Wars</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items.";
+const plugin = (file) => require(`../plugins/${file}`);
 let core, I;
 let next = 0;
+/** Every `player:died`: a death that ran, or one called off that was told all the same. */
+const deaths = [];
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -33,6 +40,7 @@ before(async () => {
   core.RegionManager.init();
   PM.emitServerStartup({});
   for (const [x, y] of [LUMBRIDGE, FALADOR, ARENA, TOMBS]) core.RegionManager.loadMapFiles(x, y, true);
+  PM.createApi("DeathScreenMessagesTest").onCustomEvent("player:died", (event) => deaths.push(event));
 });
 
 const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
@@ -74,6 +82,7 @@ async function enter(t, at) {
 }
 
 function go(player, at) {
+  core.RegionManager.loadMapFiles(at[0], at[1], true);
   player.moveTo(new core.Location(...at));
   player.needsPlacement = false;
   ticks(1);
@@ -147,3 +156,140 @@ test("a raid that takes the items itself later is not called safe", async (t) =>
   assert.equal(PM.emitShouldDropItemsOnDeath(player, null, true), false, "the death itself drops nothing");
   assert.equal(message(player), "");
 });
+
+const LOAD = () => [I.ABYSSAL_WHIP, I.BARROWS_GLOVES];
+const until = (check, what, most = 400) => { for (let i = 0; i < most && !check(); i++) World.process(); assert.ok(check(), what); };
+const pair = async (t, at) => [await enter(t, at), await enter(t, [at[0] + 1, at[1], at[2]])];
+const questNamed = (key) => plugin("quests/QuestRuntime").getRegisteredQuests().findLast((quest) => quest.key === key);
+const act = (player, page, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player, stepId, pages: [{ page }], handled: false });
+
+/**
+ * The safe places left, each with its own way in; `out` ends what a death alone doesn't. The last five call a death off
+ * as it starts, so the screen can't ask it.
+ */
+const SAFE = {
+  async "a Clan Wars battle"(t) {
+    const C = plugin("minigames/clanwars/Common.ClanWars");
+    const { FriendsChatManager } = plugin("interface/FriendsChatManager");
+    const both = await pair(t, [3126, 3628, 0]);
+    for (const player of both) {
+      player.getRelations().setFriendsChatChannelName(player.getUsername());
+      FriendsChatManager.join(player, player.getUsername(), false);
+    }
+    const game = plugin("minigames/clanwars/Match.ClanWars").start(
+      { rules: plugin("minigames/clanwars/Rules.ClanWars").create(), channelKeys: both.map((player) => C.captain(player).key) });
+    t.after(() => game.finish(null));
+    for (const player of both) game.enter(player);
+    until(() => game.phase === "combat", "the battle is on");
+    return { player: both[0], out: () => game.finish(null) };
+  },
+  async "Castle Wars"(t) {
+    const { TEAM_DATA } = plugin("minigames/castlewars/Data.CastleWars")(core);
+    const both = await pair(t, [2440, 3090, 0]);
+    both.forEach((player, i) => player.moveTo(Object.values(TEAM_DATA)[i].waitingRoom.clone()));
+    ticks(210);
+    go(both[0], [2395, 3110, 0]);
+    return { player: both[0] };
+  },
+  async "Soul Wars"(t) {
+    const Match = plugin("minigames/soulwars/Match.SoulWars");
+    const both = await pair(t, [2210, 2857, 0]);
+    const game = new Match.Game(both);
+    game.start();
+    t.after(() => Match.reset?.());
+    ticks(2);
+    both[0].moveTo(game.area.at([2208, 2925, 0]));
+    ticks(20);
+    return { player: both[0] };
+  },
+  async "Last Man Standing"(t) {
+    const both = await pair(t, [3140, 3640, 0]);
+    const game = new (plugin("minigames/lms/Match.LastManStanding").Game)(both);
+    game.start();
+    until(() => game.begun, "the game is on");
+    return { player: both[0] };
+  },
+  async "the PvP Arena"(t) {
+    const both = await pair(t, [3366, 3270, 0]);
+    const fight = plugin("minigames/duelarena/Battle.DuelArena").start(both, 1);
+    until(() => fight.begun, "the fight is on");
+    return { player: both[0] };
+  },
+  async "TzHaar-Ket-Rak's Challenge"(t) {
+    const player = await enter(t, [2495, 5113, 0]);
+    assert.ok(plugin("minigames/tzhaarketrak/Challenge.TzHaarKetRak").start(player, 1));
+    ticks(20);
+    return { player };
+  },
+  async "the rematch with Galvek"(t) {
+    const player = await enter(t, [2466, 2845, 0]);
+    questNamed("dragon_slayer_ii").complete(player, { experience: false, scroll: false, announce: false });
+    new ObjectActionPacketListener().executeAction(player, 31825, 2466, 2846, 1); // the Pool of Dreams, Reminisce
+    ticks(2);
+    assert.ok(player.getPrivateArea(), "on the ship");
+    return { player };
+  },
+  async "the rematch with the Fragment of Seren"(t) {
+    const player = await enter(t, [3264, 6076, 2]);
+    questNamed("song_of_the_elves").complete(player, { experience: false, scroll: false, announce: false });
+    PM.emitCustomEvent("memoriam-device:challenge", { player });
+    ticks(2);
+    assert.ok(player.getPrivateArea(), "in the arena's copy");
+    return { player };
+  },
+  async "Pete Kayer's arena"(t) {
+    const Session = plugin("minigames/petekayer/Session.PeteKayer");
+    const Freeze = plugin("minigames/petekayer/Freeze.PeteKayer");
+    const player = await enter(t, LUMBRIDGE);
+    assert.ok(Session.start(player, plugin("minigames/petekayer/Common.PeteKayer").row(Freeze.NAME), Freeze.begin));
+    ticks(2);
+    return { player, calledOff: true, out: () => Session.end(player) };
+  },
+  async "the fight with Koschei"(t) {
+    const player = await enter(t, LUMBRIDGE);
+    questNamed("fremennik_trials").setStage(player, 2);
+    player.setAttribute("quest.fremennik_trials.trials", 1 << 15); // the warrior's trial, begun
+    go(player, [2664, 10093, 2]);
+    until(() => player.getCombat().getAttacker?.() || World.getNpcs().some?.((npc) => npc?.getId?.() === 3897), "he came", 90);
+    return { player, calledOff: true };
+  },
+  async "the fight with Adala"(t) {
+    const player = await enter(t, [1444, 2935, 2]);
+    questNamed("death_on_the_isle").setStage(player, 28);
+    act(player, "Death on the Isle", "saoG_F");
+    ticks(10);
+    act(player, "Death on the Isle", "fAjuOG");
+    ticks(1);
+    return { player, calledOff: true };
+  },
+  async "the prison of Desert Treasure II"(t) {
+    const player = await enter(t, [2928, 10352, 0]);
+    const saved = { "sucellus-captain-accepted": true, "sucellus-prison-entered": true, "sucellus-cell-entered": true, "sucellus-cell-escaped": true,
+      "sucellus-cell-progress": 7, "sucellus-prison-progress": 46, "sucellus-assassin-gone": true };
+    questNamed("desert_treasure_ii").setStage(player, 7);
+    for (const [key, value] of Object.entries(saved)) player.setAttribute(`desert-treasure-ii:${key}`, value);
+    PM.emitPlayerLogin({ player, username: player.getUsername() });
+    ticks(6);
+    assert.ok(player.getAttribute("desert-treasure-ii:sucellus-area"), "in the prison");
+    return { player, calledOff: true };
+  },
+};
+
+for (const [place, stage] of Object.entries(SAFE)) {
+  test(`${place} is called a safe area, and a death there takes nothing`, async (t) => {
+    const { player, calledOff = false, out = () => {} } = await stage(t);
+    player.getPacketSender().sendInterfaceRemoval();
+    assert.equal(message(player), place === "a Clan Wars battle" ? CLAN_WARS : SAFE_AREA);
+    assert.equal(PM.emitShouldDropItemsOnDeath(player, null, true) === false, !calledOff, "answered by the death's own question");
+    deaths.length = 0;
+    die(player);
+    assert.ok(calledOff || deaths.length === 1, "the death ran");
+    assert.ok(deaths.every((death) => death.itemsLost === false));
+    out();
+    go(player, LUMBRIDGE);
+    ticks(5);
+    assert.deepEqual(player.getInventory().getValidItems().map((item) => item.getId()).filter((id) => LOAD().includes(id)), LOAD(), "everything is still theirs");
+    assert.deepEqual(graveItems(player), {}, "no gravestone");
+    assert.equal(message(player), "", "nor is anywhere else");
+  });
+}

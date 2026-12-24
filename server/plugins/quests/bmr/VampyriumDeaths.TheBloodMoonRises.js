@@ -24,8 +24,9 @@ module.exports = function registerVampyriumDeaths({ api, inVampyrium, wake, fini
     event.shouldDrop = false;
   }
 
+  /** `preview`: only the Items Kept on Death screen asks, and no death has marked the player. */
   function dangerous(death) {
-    if (dying.has(death.player)) death.dangerous = true;
+    if (death.preview ? inVampyrium(death.player) : dying.has(death.player)) death.dangerous = true;
   }
 
   function respawn(event) {

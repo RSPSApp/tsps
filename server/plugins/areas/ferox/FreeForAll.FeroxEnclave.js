@@ -14,6 +14,7 @@
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const Entering = require("../../combat/EnteringInCombat");
 const Ferox = require("./Common.FeroxEnclave");
+const { DEATH_NOTICE } = require("../../minigames/clanwars/Common.ClanWars");
 
 const LANDING = new Location(3327, 4751, 0);
 const RETURN = new Location(3128, 3629, 0);
@@ -192,10 +193,9 @@ function keepItems(event) {
   savedSkulls.set(event.player, { timer: event.player.getSkullTimer(), type: event.player.getSkullType?.() });
 }
 
-/** The Items Kept on Death screen's message here (rsprox 430 t1886). */
+/** The Items Kept on Death screen's message. */
 function deathNotice(notice) {
-  if (!inArena(notice.player.getLocation())) return;
-  notice.place = "You're in <col=ff0000>Clan Wars</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items.";
+  if (inArena(notice.player.getLocation())) notice.place = DEATH_NOTICE;
 }
 
 function respawn(event) {

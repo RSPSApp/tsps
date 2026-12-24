@@ -556,12 +556,22 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     return conditionSteps(V_DONE, STEP_PASSED_TALK).filter((step) => step.type !== "message" && step.type !== "end");
   }
 
+  /** Whether the fight, not a death, is what a fall here ends. */
+  function isFighting(player) {
+    const state = fights.get(player);
+    return !!state && (ctx.trialState(player, T.WARRIOR) === 1 || !!state.passing);
+  }
+
+  /** The Items Kept on Death screen: a safe area. */
+  function deathNotice(notice) {
+    if (isFighting(notice.player)) notice.safe = true;
+  }
+
   /** Any other way to 0 HP in the arena. */
   function playerBeforeDeath(event) {
     const { player } = event;
+    if (!isFighting(player)) return;
     const state = fights.get(player);
-    if (!state && !inArena(player)) return;
-    if (!state || ctx.trialState(player, T.WARRIOR) !== 1 && !state.passing) return;
     event.preventDeath = true;
     if (state.passing) return;
     if (state.form === LAST_FORM && !state.transforming) {
@@ -658,6 +668,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   api.onNpcBeforeDeath(koscheiBeforeDeath);
   api.onPlayerHitModify(koscheiHitLands);
   api.onPlayerBeforeDeath(playerBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onItemDropPolicy(dropInArena);
   shutRemoteSupplies(api, inArena); // Thorvald's rule at the ladder holds below it
   api.onPlayerLogout(handleLogout);

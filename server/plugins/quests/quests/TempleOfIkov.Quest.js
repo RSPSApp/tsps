@@ -9,13 +9,14 @@
  * Stages (varp 26, ikov), as live sets them (the user's rev 243 capture TempleOfIkov ticks 212-3173,
  * and rsprox 1002171): 10 started, 20 the trapped lever searched, 30 the lever pulled safely,
  * 40 the Fire Warrior killed, 50 Winelda met, 60 the roots handed in (she teleports the player
- * across the lava), 70 agreed to help the Guardians (Quest Helper: helping Lucien stays at 60 with
- * the staff), 80 complete. Saves from the old 10/50/60/70 numbering are moved once at login.
+ * across the lava), 70 agreed to help the Guardians, 80 complete on their side. Helping Lucien stays
+ * at 60 with the staff and completes at 90 (rsprox.com 7746f46d tick 3037). Saves from the old 10/50/60/70 numbering are moved once at login.
  *
  * Lucien is two world NPCs on ikov_lucien_vis (varbit 10753): ikov_lucien1 (13645) at the Flying
  * Horse Inn shows as 13609 while the value is 0; ikov_lucien2 (13644) at his house shows as
  * 13608 (Talk-to) at 1 and 13607 (Talk-to, Attack) at 2; 3 hides both. Live moves it 0 -> 1
- * when the trap is found, 1 -> 2 on "Ok! I'll help!" and 2 -> 3 at completion.
+ * when the trap is found, 1 -> 2 on "Ok! I'll help!" and 2 -> 3 at completion. A player who gave him
+ * the staff keeps 1, so he stays at his house (7746f46d tick 3037).
  *
  * The player's side (varp-less attribute, read by the Varrock Museum) drives the Guardians:
  * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
@@ -71,6 +72,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const STAGE_CROSSED_LAVA = 60;
   const STAGE_HELPING_GUARDIANS = 70;
   const STAGE_COMPLETE = 80;
+  /** What varp 26 ends on for a player who gave Lucien the staff; their stage is STAGE_COMPLETE too. */
+  const VARP_COMPLETE_FOR_LUCIEN = 90;
 
   const PENDANT_OF_LUCIEN_ITEM_ID = ItemIdentifiers.PENDANT_OF_LUCIEN;
   const ARMADYL_PENDANT_ITEM_ID = ItemIdentifiers.ARMADYL_PENDANT;
@@ -205,6 +208,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const GUARDIAN_PAGE = "Guardian of Armadyl";
   const GUARDIAN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-against-lucien";
   const GUARDIAN_AFTER_LUCIEN_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  /** Lucien's conversation at his house after the quest, for a player who gave him the staff. */
+  const LUCIEN_PAGE = "Lucien";
+  const LUCIEN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  const ANOTHER_LUCIEN_PENDANT_STEP_ID = "9JqbeA"; // "Lucien has given you another pendant!" after the quest
   const ANOTHER_ARMADYL_PENDANT_STEP_ID = "ASjFMa"; // "The guardian gives you another pendant."
   const GIVE_STAFF_STEP_ID = "VBn1hb"; // "You give Lucien the Staff of Armadyl."
   const FIRE_WARRIOR_ATTACK_STEP_ID = "Ro3B9M"; // "A mighty hero!"
@@ -419,6 +426,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     // Re-fetched (2026-12-22) as "Without the required skills or recommended combat level to complete it:".
     if (value.includes("skill levels are lower") || value.includes("without the required skills")) return startWarning(player) !== null;
     if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("doesn't have a pendant of lucien")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
     if (value.includes("without 42 thieving")) return thievingLevel(player) < 42;
@@ -481,10 +489,18 @@ module.exports = function registerTempleOfIkovQuest(api) {
     for (const npc of stale) api.removeNpc(npc);
   }
 
+  /** A player who gave Lucien the staff finds him at his house until While Guthix Sleeps is over (Wiki, Pendant of Lucien). */
+  function staysAtHisHouse(player) {
+    if (sideOf(player) !== SIDE_LUCIEN) return false;
+    const sequel = { player, key: "while_guthix_sleeps", complete: false };
+    api.emitCustomEvent("quest:is-complete", sequel);
+    return !sequel.complete;
+  }
+
   /** ikov_lucien_vis for a stage: see the header. */
   function lucienVisibility(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return 3;
+    if (stage >= STAGE_COMPLETE) return staysAtHisHouse(player) ? 1 : 3;
     if (stage >= STAGE_HELPING_GUARDIANS) return 2;
     if (stage >= STAGE_TRAP_FOUND) return 1;
     return 0;
@@ -585,10 +601,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
   function handleDialogueLine(event) {
     const baseId = event.npc?.getId?.();
-    if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID) && event.step?.type === "line"
-      && event.step.speaker === "Lucien") {
+    if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID)
+      && ((event.step?.type === "line" && event.step.speaker === "Lucien") || event.step?.npc !== undefined)) {
       // Live heads Lucien's lines with the world NPC's own id (ikov_lucien1/ikov_lucien2).
       event.speakerId = baseId;
+      event.speakerName = "Lucien"; // the base NPCs have no name of their own
       if (baseId === INN_LUCIEN_BASE_ID && event.text.startsWith(START_LINE_PREFIX)
         && quest.getStage(event.player) < STAGE_STARTED) {
         const { player } = event;
@@ -723,6 +740,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
         || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
+      giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
+      event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
+      return;
+    }
+    // The same after the quest, for a player who sided with him (Wiki, Transcript:Lucien). No public recording.
+    if (stepId === ANOTHER_LUCIEN_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      if (!quest.isComplete(player) || !staysAtHisHouse(player) || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
       giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
       event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
       return;
@@ -1164,6 +1188,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       event.handled = true;
       lucienConversations.delete(player);
+      if (quest.isComplete(player)) {
+        if (!staysAtHisHouse(player)) return; // hidden from them by now
+        startTranscript(api, player, npcId, LUCIEN_PAGE, LUCIEN_AFTER_HELPING_VARIANT, undefined, npc);
+        return;
+      }
       // Wiki (Pendant of Lucien): once he has moved to his house he gives another pendant to a player still on
       // his errand. The transcript has the exchange only at the inn, so its lost-pendant branch plays here.
       if (lostLucienPendantAtHouse(player)) {
@@ -1670,7 +1699,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function handleStageChanged({ player, key }) {
-    if (key === "temple_of_ikov") showLucien(player);
+    if (key === "temple_of_ikov" || key === "while_guthix_sleeps") showLucien(player);
   }
 
   // This slice covers the guide's negative displayed-weight region only.
@@ -1937,6 +1966,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     key: "temple_of_ikov",
     name: "Temple of Ikov",
     varpId: VARP_TEMPLE_OF_IKOV,
+    varpValue: (stage, player) => stage >= STAGE_COMPLETE && sideOf(player) === SIDE_LUCIEN ? VARP_COMPLETE_FOR_LUCIEN : stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,

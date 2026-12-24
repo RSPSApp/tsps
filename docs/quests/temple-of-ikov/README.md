@@ -17,19 +17,23 @@ Reworked from the user's own revision 243 recording of a whole run on the Guardi
 `ikov` 0 → 80, ticks 276-3173; cited below as "the capture"), with local recording 1002171
 (revision 242, the same branch) as a second sample. The Wiki decides where it states a value; the
 capture decides timing, presentation and wording the Wiki leaves out. Lucien's side (handing him the
-staff) was not recorded anywhere and follows the Wiki and Quest Helper.
+staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 December 2026) and
+20d69018 (14 December 2026).
 
 ## What the capture shows
 
 - **Stages (varp 26):** 10 as Lucien's "Here is my pendant." line opens (tick 276); 20 when Search
   finds the lever trap (1281); 30 on the safe Pull (1291); 40 when the Fire Warrior dies (1444); 50
   at the end of Winelda's introduction (1493); 60 when she takes the roots and teleports the player
-  (1896); 70 on "Ok! I'll help!" to a Guardian (2506); 80 when Lucien dies (3173). Quest Helper keeps
-  Lucien's side at 60 until he gets the staff. Old saves are moved to these stages once, on login.
+  (1896); 70 on "Ok! I'll help!" to a Guardian (2506); 80 when Lucien dies (3173). Lucien's side stays
+  at 60 with the staff and goes to 90 as the talk that hands it over ends (7746f46d t3037, 20d69018
+  t1819). Old saves are moved to these stages once, on login.
 - **Lucien (varbit 10753 `ikov_lucien_vis`):** two world NPCs, not private copies. The inn Lucien
   (13645) shows as 13609 at 0; the house Lucien (13644) shows as 13608 (Talk-to) at 1 and 13607
   (Talk-to, Attack) at 2; 3 hides both. Chatheads use the base ids. 1 at tick 1281, 2 at 2506, 3 at
-  3173.
+  3173. Whoever gives him the staff keeps 1, so he stays at his house (7746f46d t3037); there he has
+  the Wiki's talk for them and replaces a lost Pendant of Lucien, until While Guthix Sleeps is
+  complete (Wiki; no public recording).
 - **The start:** the skill check before the menu is a warning (statement box), not a refusal. The
   pendant is given and the quest starts as "Here is my pendant." shows. A lost Pendant of Lucien is
   replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, not recorded): at the inn, and
@@ -59,6 +63,10 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   given you a pendant." an objectbox with the pendant (2519), dropped on the floor when the
   inventory is full (Wiki). After the quest (Wiki, not recorded) a Guardian replaces a helper's lost
   pendant and attacks a player who sided with Lucien.
+- **Taking the staff (20d69018 t1606-1696):** the nearest Guardian says "That is not thine to take!" as
+  the player reaches it and attacks; once that one is dead the next Take gives the staff.
+- **The staff to Lucien (7746f46d t3014-3037):** "You give Lucien the Staff of Armadyl." is an item box;
+  the staff leaves the inventory only as the quest completes, after his last line.
 - **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
   continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
   area sound, range 10); gone, and the line continuable, at T+7; the quest completes at

@@ -8,6 +8,9 @@ require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const [WINELDA, WINELDA_AT] = [3447, [2655, 9876, 0]];
+const [LUCIEN, LUCIEN_AT, BY_LUCIEN] = [13644, [3122, 3484, 0], [3122, 3485, 0]];
+const LUCIEN_VIS = 10753; // ikov_lucien_vis: 1 shows him at his house, Talk-to only
+const HELPING_LUCIEN = { "quest.temple_of_ikov.side": 2 };
 const SCROLL_MODEL = (153 << 16) | 5;
 let core, I;
 
@@ -19,8 +22,8 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, { stage = 0, items = [], at }) {
-  const f = h.actor(t, { stage, at, done: [] });
+function actor(t, { stage = 0, items = [], at, attributes = {}, done = [] }) {
+  const f = h.actor(t, { stage, at, attributes, done });
   for (const [id, count] of items) f.player.getInventory().add(new core.Item(id, count), false);
   return f;
 }
@@ -55,4 +58,64 @@ test("the completion scroll: the longbow's size and place, and the jingle", (t) 
     [["sendJingle", 153, 0], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL)
     .map(({ args }) => args.slice(1)), [[I.YEW_LONGBOW, 400]]);
+});
+
+const ikovVarps = (f) => f.calls.filter(({ name, args }) => name === "sendConfig" && args[0] === 26).map(({ args }) => args[1]);
+const visibility = (f) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === LUCIEN_VIS).at(-1)?.args[1];
+
+// 7746f46d t3014-3037.
+test("the staff to Lucien: the quest ends on 90 and he stays at his house", async (t) => {
+  const f = actor(t, { stage: 60, items: [[I.STAFF_OF_ARMADYL, 1], [I.PENDANT_OF_LUCIEN, 1]], at: BY_LUCIEN, attributes: HELPING_LUCIEN });
+  f.calls.length = 0;
+  const lucien = h.spawn(f, LUCIEN, LUCIEN_AT);
+  assert.deepEqual(await h.converse(f, () => h.talk(f, lucien), ["Yes! Here it is."]), [
+    "Lucien: Have you got the Staff of Armadyl yet?",
+    "MENU[Select an option]: Yes! Here it is.|No, not yet.",
+    "PLAYER: Yes! Here it is.",
+    "ItemStatementDialogue: You give Lucien the Staff of Armadyl.",
+    "Lucien: Muhahahhahahaha!",
+    "Lucien: I can feel the power of the staff running through me! I will be more powerful and they shall bow down to me!",
+    "Lucien: I suppose you want your reward? I shall grant you much power!",
+  ]);
+  assert.equal(h.quest().isComplete(f.player), true);
+  assert.deepEqual(ikovVarps(f), [90], "60 to 90 in one change");
+  assert.equal(f.player.getInventory().getAmount(I.STAFF_OF_ARMADYL), 0);
+  assert.equal(visibility(f), 1);
+
+  f.calls.length = 0;
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual([ikovVarps(f).at(-1), visibility(f)], [90, 1], "the same after a login");
+});
+
+test("helping the Guardians still ends on 80, with Lucien gone", (t) => {
+  const f = actor(t, { stage: 70, at: BY_LUCIEN, attributes: { "quest.temple_of_ikov.side": 1 } });
+  f.calls.length = 0;
+  h.quest().complete(f.player);
+  assert.deepEqual([ikovVarps(f), visibility(f)], [[80], 3]);
+});
+
+// Wiki, Transcript:Lucien and Pendant of Lucien.
+test("Lucien at his house once he has the staff: nothing to say, but another pendant", async (t) => {
+  const f = actor(t, { stage: 80, at: BY_LUCIEN, attributes: HELPING_LUCIEN });
+  const lucien = h.spawn(f, LUCIEN, LUCIEN_AT);
+  assert.deepEqual(await h.converse(f, () => h.talk(f, lucien)), [
+    "Lucien: Yes?", "PLAYER: I've lost the pendant you gave me.", "Lucien: Imbecile!",
+    "ItemStatementDialogue: Lucien has given you another pendant!",
+  ]);
+  assert.equal(f.player.getInventory().getAmount(I.PENDANT_OF_LUCIEN), 1);
+  assert.deepEqual(await h.converse(f, () => h.talk(f, lucien)), ["Lucien: Yes?", "PLAYER: Er... Nothing.", "Lucien: Then be gone!"]);
+  assert.equal(f.player.getInventory().getAmount(I.PENDANT_OF_LUCIEN), 1, "only one");
+  const wgs = h.quest("while_guthix_sleeps");
+  wgs.setStage(f.player, wgs.completionValue);
+  assert.equal(visibility(f), 3, "gone once While Guthix Sleeps is over");
+  assert.deepEqual(await h.converse(f, () => h.talk(f, lucien)), [], "and no longer theirs to talk to");
+});
+
+test("Lucien at his house: no pendant from him once While Guthix Sleeps is over, though his talk was open", async (t) => {
+  const f = actor(t, { stage: 80, at: BY_LUCIEN, attributes: HELPING_LUCIEN });
+  await h.talk(f, h.spawn(f, LUCIEN, LUCIEN_AT));
+  const wgs = h.quest("while_guthix_sleeps");
+  wgs.setStage(f.player, wgs.completionValue);
+  await h.converse(f, async () => {});
+  assert.equal(f.player.getInventory().getAmount(I.PENDANT_OF_LUCIEN), 0);
 });

@@ -67,7 +67,8 @@ Not checked: a gilded altar's message with no burner lit. Recording 2850's altar
 - `human_pray` and synth 2674;
 - "You recharge your Prayer points.", or "You already have full Prayer points." when Prayer is full.
 
-The Yanille Agility dungeon's trapdoor altar (412 `trappedchaosaltar`) has the same name and is left alone.
+The Yanille Agility Dungeon's trapdoor altar (412 `trappedchaosaltar`) has the same name; praying at it
+drops the player into the pit below (`server/plugins/objects/Altars.plugin.js`).
 
 ## Burying inside the church
 

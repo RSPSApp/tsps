@@ -205,6 +205,7 @@ test("View equipment stats clicked between two fills opens and ends them", async
   await f.connection.idle();
   h.tick(f);
   assert.deepEqual(stops, [f.tick], "the button works at once");
+  assert.equal(f.player.getInterfaceId(), 84, "the equipment stats screen");
   h.ticks(f, 12);
   assert.equal(amount(f, I.OGRE_BELLOWS_3_), 1);
 });

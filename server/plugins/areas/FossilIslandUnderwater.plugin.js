@@ -5,7 +5,8 @@
  * boat dives to the sea floor (Ceto, drift nets, Mernia's seaweed). Down there an oxygen bar
  * drains 1% every 3 ticks unless a fishbowl helmet and diving apparatus, or the Medallion of the
  * Deep, are worn; at 0% the player drowns, losing 10-20 mermaid's tears, and wakes on the small
- * island. The anchor rope climbs back up to it.
+ * island. The anchor rope climbs back up to it. In the Agility and Thieving area the medallion only
+ * makes the loss 80% smaller.
  *
  * Captures (rsprox): each boat's menu and its "You row ..." message, the fade, the dive landing at
  * 3732,10281 on plane 1 with fossil_underwater_oxygen at 1000 and the fossil_underwater overlay
@@ -46,6 +47,10 @@ const SEA_FOUND_ATTRIBUTE = "fossil-island:sea-found";
 const NO_GEAR_LINE = "Hmm, it would be easier if I had some method of breathing under water.";
 const NO_WARNING_MESSAGE = "Speak to Mairin if you ever want to re-enable the warning.";
 const SEA_FOUND_MESSAGE = "Now you have discovered this area, you'll be able to row here directly from the camp!";
+/** Wiki (Medallion of the Deep, oldid=15385643): what is left of an oxygen loss in the Agility and Thieving area with the Medallion of the Deep on. */
+const MEDALLION_LOSS = 0.2;
+/** RegionManager's directions to the four next tiles. */
+const STEPS = [[1, 0, 1], [3, -1, 0], [4, 1, 0], [6, 0, -1]];
 // ponytail: no capture or Wiki quote for drowning; this line is ours.
 const DROWN_MESSAGE = "You run out of oxygen and are dragged back to the surface.";
 
@@ -53,6 +58,7 @@ let core;
 let pluginApi;
 let BOATS = new Map();
 let UNDERWATER_SQUARES = new Set();
+let openSea = null;
 
 /** Underwater players and their oxygen, 0 to DATA.oxygen.max. */
 const oxygen = new Map();
@@ -112,11 +118,49 @@ function refuseDeviceDrop(request) {
   if (isUnderwater(request.player.getLocation())) request.refused = true;
 }
 
+/**
+ * The sea floor on this side of the wreck: every tile that can be swum to from the landing without an obstacle, and the
+ * drift net cavern, which Ceto's tunnel leads into.
+ */
+function openSeaTiles() {
+  if (openSea) return openSea;
+  const starts = [DATA.arrival, DATA.driftNetCavern];
+  const z = DATA.underwater.plane;
+  for (const square of UNDERWATER_SQUARES) core.RegionManager.loadMapFiles(...square.split(",").map((side) => side << 6));
+  openSea = new Set(starts.map(([x, y]) => `${x},${y}`));
+  const queue = [...starts];
+  while (queue.length > 0) {
+    const [atX, atY] = queue.pop();
+    const at = new core.Location(atX, atY, z);
+    for (const [direction, dx, dy] of STEPS) {
+      const key = `${atX + dx},${atY + dy}`;
+      if (openSea.has(key) || !isUnderwater(new core.Location(atX + dx, atY + dy, z))
+        || !core.RegionManager.canMoveIsBlocked(at, direction, null)) continue;
+      openSea.add(key);
+      queue.push([atX + dx, atY + dy]);
+    }
+  }
+  return openSea;
+}
+
+/**
+ * Past the wreck, behind its obstacles: Underwater Agility and Thieving. Where it begins is ours: every chest and clam
+ * lies behind an obstacle, and Ceto, the seaweed and the drift nets don't.
+ */
+function inTrainingArea(location) {
+  return isUnderwater(location) && !openSeaTiles().has(`${location.getX()},${location.getY()}`);
+}
+
+function wearsMedallion(player) {
+  return player.getEquipment().contains(core.ItemIdentifiers.MEDALLION_OF_THE_DEEP);
+}
+
+/** Whether what the player wears keeps the bar full where they are. */
 function breathingGear(player) {
   const { ItemIdentifiers: Items } = core;
   const equipment = player.getEquipment();
-  return equipment.contains(Items.MEDALLION_OF_THE_DEEP)
-    || (equipment.contains(Items.FISHBOWL_HELMET) && equipment.contains(Items.DIVING_APPARATUS));
+  return (equipment.contains(Items.FISHBOWL_HELMET) && equipment.contains(Items.DIVING_APPARATUS))
+    || (wearsMedallion(player) && !inTrainingArea(player.getLocation()));
 }
 
 function row(player, destination) {
@@ -194,15 +238,19 @@ function sendOxygen(player) {
   player.getPacketSender().sendVarbit(OXYGEN_VARBIT, oxygen.get(player));
 }
 
-/** Oxygen gained or lost (a pufferfish's 15%, a nibble's 2%), kept between 0 and the full bar. */
+/**
+ * Oxygen gained or lost (a pufferfish's 15%, a nibble's 2%), kept between 0 and the full bar. Ours: the medallion's 80%
+ * is off the nibbles as well as the breathing.
+ */
 function changeOxygen(player, change) {
   if (!oxygen.has(player)) return;
-  oxygen.set(player, Math.max(0, Math.min(DATA.oxygen.max, oxygen.get(player) + change)));
+  const by = change < 0 && wearsMedallion(player) ? Math.round(change * MEDALLION_LOSS) : change;
+  oxygen.set(player, Math.max(0, Math.min(DATA.oxygen.max, oxygen.get(player) + by)));
   sendOxygen(player);
 }
 
 /** What the sea floor's units (Tears, Training, MerfolkTrident) use. */
-const shared = { isDiving: (player) => oxygen.has(player), changeOxygen, later, breathingGear };
+const shared = { isDiving: (player) => oxygen.has(player), changeOxygen, later, breathingGear, wearsMedallion };
 
 function swim(player, swimming) {
   player.setRenderAnimations(swimming ? SWIM_ANIMATIONS : null);
@@ -255,8 +303,7 @@ function breathe(player) {
   const ticks = drainTicks.get(player) + 1;
   if (ticks < DATA.oxygen.everyTicks) { drainTicks.set(player, ticks); return; }
   drainTicks.set(player, 0);
-  oxygen.set(player, Math.max(0, oxygen.get(player) - DATA.oxygen.drain));
-  sendOxygen(player);
+  changeOxygen(player, -DATA.oxygen.drain);
   if (oxygen.get(player) === 0 && !ObstacleRunner.isBusy(player)) drown(player);
 }
 
@@ -299,7 +346,7 @@ module.exports = {
   name: "FossilIslandUnderwater",
   description: "Fossil Island rowboats and the sea floor dive, with an oxygen bar that drowns players lacking a fishbowl helmet and diving apparatus, and the merfolk trident's pufferfish charges.",
   members: true,
-  _test: { oxygen, underwaterTick, followWater, breathingGear, boatMenu, dive, climbRope, changeOxygen, Tears, Training, MerfolkTrident },
+  _test: { oxygen, underwaterTick, followWater, breathingGear, inTrainingArea, boatMenu, dive, climbRope, changeOxygen, Tears, Training, MerfolkTrident },
   register(api) {
     core = api.core;
     pluginApi = api;

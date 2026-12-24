@@ -906,6 +906,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MagicFang` | MagicFang | items | yes | Attaches a magic fang to a staff of the dead or an uncharged trident with 59 Crafting and a chisel. (members only) |
 | `MagicShortbowScroll` | MagicShortbowScroll | items | yes | Imbue a magic shortbow by using a magic shortbow scroll on it. (members only) |
 | `MasterScrollBook` | MasterScrollBook | items | yes | Adds the Master scroll book: stores 20 kinds of teleport scroll (up to 1000 each), reads them from interface 597 or as the default Teleport. (members only) |
+| `MedallionOfTheDeep` | MedallionOfTheDeep | items | yes | The Medallion of the Deep: its fragments on the Sailing islands, the waterlogged journal in the Pandemonium's crate, and assembling the eight pieces. (members only) |
 | `MeiyerditchBuckets` | MeiyerditchBuckets | items | yes | The stinking buckets around Meiyerditch can't be taken by hand or with Telekinetic Grab. (members only) |
 | `MeiyerditchTattyNote` | MeiyerditchTattyNote | items | yes | Searching the skeleton by the true Blood Altar ruins in the Meiyerditch Laboratories gives the tatty note, which can be read. (members only) |
 | `MithrilSeeds` | MithrilSeeds | items | yes | Lets players plant mithril seeds to grow random flowers that can be picked, and removes the flower after a short time. (members only) |

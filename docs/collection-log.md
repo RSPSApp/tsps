@@ -20,6 +20,7 @@ The collection log lives in `server/plugins/achievements/collectionlog/`. What i
     - Camdozaal: a crushed deposit's barronite head and ancient relics, and the mace and Imcando hammer Ramarno makes;
     - an impling jar's or catch's loot: the elven signet, and a lucky impling's clue items;
     - the picklocked chests' Medallion fragment and Xeric's talisman, and the Dark Chest's shield left half;
+    - the other [Medallion fragments](medallion-of-the-deep.md);
     - golem crafting's Jeweller's chisel, a bounty crate's ancient artefacts and a sacred eel's scales.
 
     Not logged, as on the Wiki: a dragon cannonball from the cannonball stall, dragon nails from a port reward bag (nothing is known of the bag's other logged items, so none is logged), a chromium ingot from the Stranglewood, and an uncut onyx bought or stolen. Of the raids, chests and activities in the last seven lines only the Sinhaza shroud and the shark paint are recorded; the Wiki lists the others as collection log items, and says an entry is tracked by the item, not by where it came from.

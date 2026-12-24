@@ -35,8 +35,8 @@
  *    Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are
  *    placed). The nine junction configurations are compressed into one solve per chasm:
  *    search the box for stones, use the machinery, then ride the cart.
- *  - The secret minecart object is not placed at the Keldagrim station; once the director has
- *    the boarding removed, the southern cart conductor sends the player into the tunnel.
+ *  - Once the director has the boarding removed, the station's southern cart rides into the tunnel
+ *    as recorded; the southern cart conductor's talk sends the player in too.
  *  - Cutscenes play their transcript lines and move the player; no camera/interface effects.
  *  - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought
  *    (pouring the barrel needs one).
@@ -1151,11 +1151,30 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   // ==========================================================================
 
   function tunnelEnter(player) {
+    tunnelReached(player);
+    tunnelSeen(player);
+  }
+
+  function tunnelReached(player) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
     setPuzzle(player, 0);
     player.moveTo(ROOM1_TILE);
     player.getPacketSender().sendVarbit(VARBIT_REGION_STATUS, 1);
+  }
+
+  function tunnelSeen(player) {
     play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-entering-the-tunnel");
+  }
+
+  /** The station's southern cart goes in by itself, with no word to the conductor (rsprox.com 3038ef54154c46ea9989051591be23bb tick 6275). */
+  function rideIntoTunnel(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_WITNESSED || !boardingRemoved(player)) return;
+    // Back in after a teleport or a death: to the room they had got to, with what they had done kept.
+    event.entry = stage < STAGE_TUNNEL_ENTERED
+      ? { land: () => tunnelReached(player), arrived: () => tunnelSeen(player) }
+      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : ROOM1_TILE), arrived() {} };
   }
 
   function takeStones(player, green, yellow) {
@@ -1758,6 +1777,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     api.onNpcInteraction(name, { "Talk-to": talkDirector });
   }
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("minecarts:closed-tunnel", rideIntoTunnel);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction(handleItemAction);
   api.onCanUseItem(interceptPubMeal);

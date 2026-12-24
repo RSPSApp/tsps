@@ -15,8 +15,6 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const LOGOUT_LINE = "The house owner has logged out.";
-const EXPELLED_LINE = "The house owner has expelled you.";
-
 let core, House, Instance, Estate;
 
 before(async () => {
@@ -88,7 +86,7 @@ function assertGuestKicked(guest, exit, house) {
   assert.deepEqual(tile(guest.player), exit, "the guest lands at the house portal");
   assert.ok(guest.seen.boxes.includes(LOGOUT_LINE), `guest saw ${JSON.stringify(guest.seen.boxes)}`);
   assert.equal(guest.seen.boxes.filter((text) => text === LOGOUT_LINE).length, 1, "the logout box is shown once");
-  assert.equal(guest.seen.messages.includes(EXPELLED_LINE), false, "logout is not the kick line");
+  assert.equal(guest.seen.messages.some((text) => /expelled you/.test(text)), false, "logout is not a kick line");
 }
 
 test("owner logout takes guests out and shows the house-owner-logged-out box", (t) => {
@@ -116,14 +114,14 @@ test("owner walking out of the house leaves guests inside with no logout box", (
   assert.equal(guest.seen.boxes.includes(LOGOUT_LINE), false);
 });
 
-test("kicking a guest still uses the expelled line, not the logout box", (t) => {
+test("kicking a guest takes them out and does not show the logout box", (t) => {
   const { owner, guest, house } = ownerAndGuest(t);
   const event = { player: owner.player, target: guest.player, option: 7, handled: false };
   PM.emitCustomEvent("player:option-route", event);
   assert.equal(event.handled, true);
   assert.equal(House.houseFor(guest.player), null);
   assert.equal(House.houseFor(owner.player), house);
-  assert.ok(guest.seen.messages.includes(EXPELLED_LINE));
+  assert.equal(guest.seen.messages.some((text) => /expelled you/.test(text)), false);
   assert.equal(guest.seen.boxes.includes(LOGOUT_LINE), false);
 });
 

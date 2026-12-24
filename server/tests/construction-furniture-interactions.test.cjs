@@ -13,7 +13,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const QUEST_LIST = 29226;
-const QUESTLIST_IF = 399;
+const QUEST_DISPLAY = 473;
+const QUEST_DISPLAY_SCRIPT = 5997;
 const LIMESTONE = 6782;
 const LIMESTONE_LIT = 6783;
 const DECORATED_LIMESTONE = 40774;
@@ -46,10 +47,12 @@ function newPlayer(t, name) {
   player.setUsername(`${name}${nextIndex++}`);
   player.setAttribute("bot-skip-persistence", true);
   assert.equal(core.World.getPlayers().add(player), true);
-  const seen = { interfaces: [], messages: [], spam: [] };
+  const seen = { interfaces: [], messages: [], spam: [], scripts: [] };
   const sender = player.getPacketSender();
   const sendInterface = sender.sendInterface.bind(sender);
   sender.sendInterface = (id) => (seen.interfaces.push(id), sendInterface(id));
+  const sendClientScript = sender.sendClientScript.bind(sender);
+  sender.sendClientScript = (id, ...args) => (seen.scripts.push([id, ...args]), sendClientScript(id, ...args));
   const sendTyped = sender.sendTypedMessage.bind(sender);
   sender.sendTypedMessage = (type, message) => (seen.spam.push(message), sendTyped(type, message));
   player.sendMessage = (message) => seen.messages.push(message);
@@ -99,16 +102,58 @@ function ticks(n) {
   for (let i = 0; i < n; i++) core.TaskManager.process();
 }
 
-test("Read on the achievement gallery quest list opens the Quest List", (t) => {
-  // Cache loc poh_quest_list (29226) offers Read. Interface questlist (399) is titled Quest List
-  // and draws progress with questlist_init. No public recording clicks Read on 29226.
+test("Read on the achievement gallery quest list opens the owner's questdisplay", (t) => {
+  // rsprox.net 2914 ticks 15-19, rev 230.1, world 367: Read on poh_quest_list (29226) opens
+  // questdisplay (473) and runs script 5997 with the owner's name, quest points as a coord,
+  // and one state digit per quest id (1 not started, 0 started, 2 completed).
   const { player, seen, house } = ownerInHouse(t, [
     [[4, 6], { roomKey: "ACHIEVEMENT_GALLERY", rotation: 0, furniture: { QUEST_LIST: "QUEST_LIST" } }],
   ]);
+  player.setDisplayName?.(player.getUsername());
+  player.setAttribute("quest.points", 3);
+  player.setAttribute("quest.cooks_assistant.stage", 2);
   const event = click(player, drawn(house, QUEST_LIST), "Read");
   assert.equal(event.handled, true);
-  assert.equal(player.getInterfaceId(), QUESTLIST_IF);
-  assert.equal(seen.interfaces.at(-1), QUESTLIST_IF);
+  assert.equal(player.getInterfaceId(), QUEST_DISPLAY);
+  assert.equal(seen.interfaces.at(-1), QUEST_DISPLAY);
+  const script = seen.scripts.find(([id]) => id === QUEST_DISPLAY_SCRIPT);
+  assert.ok(script, "questdisplay script 5997 is sent");
+  assert.equal(script[1], player.getDisplayName());
+  const packed = script[2];
+  assert.equal(packed >> 14, 3, "coord x is the owner's quest points");
+  assert.ok((packed & 0x3fff) > 0, "coord z is the quest-point total");
+  const digits = script[3];
+  assert.match(digits, /^[012]+$/);
+  const cooks = [...core.CacheDefinitions.getDbTableRows(0)].find(row => row.column(core.CacheDefinitions.getDbColumn(0, "displayname"))?.[0] === "Cook's Assistant");
+  const cooksId = cooks.column(core.CacheDefinitions.getDbColumn(0, "id"))[0];
+  assert.equal(digits[cooksId - 1], "2", "a completed quest is digit 2");
+  assert.equal(digits.includes("1"), true, "quests not started stay digit 1");
+});
+
+test("a guest reading the quest list sees the owner's progress", (t) => {
+  const { player, house } = ownerInHouse(t, [
+    [[4, 6], { roomKey: "ACHIEVEMENT_GALLERY", rotation: 0, furniture: { QUEST_LIST: "QUEST_LIST" } }],
+  ]);
+  player.setAttribute("quest.points", 4);
+  player.setAttribute("quest.cooks_assistant.stage", 2);
+  const guest = newPlayer(t, "questguest");
+  guest.player.moveTo(new core.Location(2954, 3224, 0));
+  guest.player.setNeedsPlacement(false);
+  assert.equal(House.canVisitHouse(guest.player, house), true);
+  House.visitHouse(guest.player, player.getUsername(), 1);
+  assert.equal(House.houseFor(guest.player), house);
+  const list = drawn(house, QUEST_LIST);
+  const at = list.getLocation();
+  guest.player.moveTo(new core.Location(at.getX(), at.getY() + 1, at.getZ()));
+  const event = click(guest.player, list, "Read");
+  assert.equal(event.handled, true);
+  const script = guest.seen.scripts.find(([id]) => id === QUEST_DISPLAY_SCRIPT);
+  assert.ok(script, "the guest is sent the owner's questdisplay");
+  assert.equal(script[1], player.getDisplayName());
+  assert.equal(script[2] >> 14, 4);
+  const cooks = [...core.CacheDefinitions.getDbTableRows(0)].find(row => row.column(core.CacheDefinitions.getDbColumn(0, "displayname"))?.[0] === "Cook's Assistant");
+  const cooksId = cooks.column(core.CacheDefinitions.getDbColumn(0, "id"))[0];
+  assert.equal(script[3][cooksId - 1], "2", "the guest sees the owner's completed quest, not their own");
 });
 
 test("Light on a limestone fireplace consumes ordinary logs, gives 80 Firemaking and draws the lit loc (rsprox 262 ticks 151-158)", (t) => {
@@ -180,4 +225,6 @@ test("Release-bees spawns agitated bees and says so (rsprox 2822 tick 459)", (t)
   const spawned = [...core.World.getNpcs()].filter((npc) => npc.getId() === BEES && npc.isRegistered());
   assert.equal(spawned.length, 1);
   assert.equal(spawned[0].getPrivateArea(), house);
+  // rsprox.net 2822: one-tile crawls stayed within 4 tiles of the room spawn.
+  assert.equal(spawned[0].getMovementCoordinator().getRadius(), 4);
 });

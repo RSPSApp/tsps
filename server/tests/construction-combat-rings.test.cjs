@@ -186,6 +186,28 @@ test("the extra weapons rack offers Wooden sword", async t => {
   assert.deepEqual(pending.options, ["Red boxing gloves", "Blue boxing gloves", "Wooden sword", "Wooden shield", "Pugel stick"]);
 });
 
+test("climbing into a combat ring shows Attack, and climbing out clears it (rsprox.net 2772 ticks 3224 and 3234)", async t => {
+  const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
+  const options = [];
+  const sender = f.p.getPacketSender();
+  const send = sender.sendPlayerOption.bind(sender);
+  t.mock.method(sender, "sendPlayerOption", (id, op, ...rest) => { options.push([id, op]); return send(id, op, ...rest); });
+  const rope = ropeOf(f.house, [13137, 13138, 13139, 13140]);
+  standOutside(f, rope);
+  await act(f, climbPacket(rope), () => f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return [13138, 13139, 13140].includes(object.getId())
+      && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  }));
+  waitUntilClear(f);
+  assert.ok(options.some(([id, op]) => id === 2 && op === "Attack"), JSON.stringify(options));
+  options.length = 0;
+  await act(f, climbPacket(rope), () => f.p.getLocation().getX() === rope.getLocation().getX()
+    && f.p.getLocation().getY() === rope.getLocation().getY());
+  waitUntilClear(f);
+  assert.ok(options.some(([id, op]) => id === 2 && op === ""), JSON.stringify(options));
+});
+
 test("a combat ring refuses a teleport", async t => {
   const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
   const rope = ropeOf(f.house, [13137, 13138, 13139, 13140]);

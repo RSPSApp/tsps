@@ -12,9 +12,12 @@ const House = require("./House.Construction");
 // A stuffed item clicked in the side panel is mounted for good (reach_forward_high, its
 // experience, the display shows it); Display shows a mounted one again ("You'd need a mahogany
 // mount to display that head."), Examine gives "<name>: Requires level # Construction.". Boss
-// heads offer their combat experience first ("You can get 200 XP in Defence, Attack, Strength,
-// Ranged and Magic for installing that head."), which may be declined (Wiki). Experience per
-// trophy is the Wiki's (the basilisk's Slayer 341 is captured); the decline prompt is ours.
+// heads offer their combat experience first. rsprox.net 2626 (Kalphite Queen head, ticks
+// 7870-7966 and 8553-8597): item box "You can get 200 XP in Defence, Attack, Strength,<br>Ranged
+// and Magic for installing that head." with object 8266, then "Accept the combat XP?" with
+// "Accept XP.|Decline XP|Cancel.". Accept grants the combat experience and mounts; Decline
+// mounts for Construction only; Cancel reopens the menu and keeps the head. Experience per
+// trophy is the Wiki's (the basilisk's Slayer 341 is captured).
 const WOODS = { head: ["teak", "mahogany", "gilded"], fish: ["oak", "teak", "mahogany"] };
 // The trophy menu's trophies (cache enum 5215: menu index -> furniture row; heads are enum 5213's,
 // fish 5214's): the stuffed item the row uses, its level, menu icon and the loc it shows in each
@@ -58,13 +61,15 @@ const SIDE_MODAL_TYPE = 3;
 // draws a header plus its rows (enum 5213 has 9 heads, 5214 10 fish).
 const OP1 = 1 << 1, OP10 = 1 << 10;
 const INVENTORY_SLOTS = 28;
-const MENU_SLOTS = 16;
+// rsprox.net 4065 (later than 2626's end 14) enables Display and Examine through slot 20.
+const MENU_SLOTS = 21;
 const VARP_TIER = Ids.varp("if1");
 const VARP_SHOWN = Ids.varp("if2");
 const VARP_TYPE = Ids.varp("if3");
 const VARP_MOUNTED = Ids.varp("if4");
 const TYPE_IDS = { head: 2, fish: 4 };
 const REACH = Ids.seq("reach_forward_high");
+const MOUNT_SOUND = 942;
 const DISPLAYS = {
   HEAD_DISPLAY_TEAK: { type: "head", tier: 1 }, HEAD_DISPLAY_MAHOGANY: { type: "head", tier: 2 }, HEAD_DISPLAY_GILDED: { type: "head", tier: 3 },
   FISH_DISPLAY_OAK: { type: "fish", tier: 1 }, FISH_DISPLAY_TEAK: { type: "fish", tier: 2 }, FISH_DISPLAY_MAHOGANY: { type: "fish", tier: 3 },
@@ -85,6 +90,11 @@ const openFor = new WeakMap();
 
 const byKey = new Map(TROPHIES.map(trophy => [trophy.key, trophy]));
 const byItem = new Map(TROPHIES.map(trophy => [trophy.item, trophy]));
+/** Unstuffed heads keep the stuffed id in cache param 234 (crawling hand 7975 -> 7982, hydra heads 23077 -> 23079). */
+function unstuffedTrophy(itemId) {
+  const stuffed = CacheDefinitions.getItem(itemId)?.params?.get?.(234);
+  return stuffed != null && byItem.has(stuffed) && stuffed !== itemId;
+}
 const lowestTier = (trophy) => Math.min(...Object.keys(trophy.locs).map(Number));
 
 function mounted(player) {
@@ -175,12 +185,15 @@ function interfaceClick(event) {
     }
     const trophy = byItem.get(itemId);
     if (trophy) mount(player, found, trophy);
-    else player.sendMessage("You can't mount that here.");
+    else if (unstuffedTrophy(itemId)) player.sendMessage("You'll need to get that stuffed by a professional taxidermist before you can mount it.");
+    else player.sendMessage("You can't mount that.");
     return;
   }
   const trophy = TROPHIES.find(entry => entry.menuItem === event.itemId);
   if (!trophy) return;
-  if ((event.opId ?? event.action ?? 1) > 1) return player.sendMessage(`${trophy.name}: Requires level ${trophy.level} Construction.`);
+  // rsprox.net 2626: "Crawling hand", "Kurask head", "Vorkath's head". The cache name is
+  // "Vorkath's Head"; Examine lowercases that trailing Head.
+  if ((event.opId ?? event.action ?? 1) > 1) return player.sendMessage(`${trophy.name.replace(/ Head$/, " head")}: Requires level ${trophy.level} Construction.`);
   if (!mounted(player).has(trophy.key)) return player.sendMessage(`You haven't mounted ${trophy.name.toLowerCase()} yet.`);
   show(player, found, trophy);
 }
@@ -208,15 +221,9 @@ function mount(player, found, trophy) {
   if (mountLevel(player) < trophy.level) {
     return player.sendMessage(`You need a Construction level of ${trophy.level} to mount that.`);
   }
-  if (!trophy.locs[display.tier]) {
-    if (trophy.experience.combat) return combatOffer(player, trophy, () => needWood(player, display, trophy));
-    return needWood(player, display, trophy);
-  }
+  if (!trophy.locs[display.tier]) return needWood(player, display, trophy);
   if (!trophy.experience.combat) return install(player, found, trophy, true);
-  closeMenu(player);
-  combatOffer(player, trophy, () => api.sendMultiChatboxPrompt(player, "Take the combat experience?",
-    "Yes", () => install(player, found, trophy, true),
-    "No", () => install(player, found, trophy, false)));
+  combatOffer(player, trophy, found);
 }
 
 /**
@@ -228,11 +235,16 @@ function mountLevel(player) {
   return House.furnitureLevel(player, null);
 }
 
-function combatOffer(player, trophy, then) {
+function combatOffer(player, trophy, found) {
   closeMenu(player);
+  // 2626 shows the menu icon (8266), not the stuffed head the click named (7988).
+  const icon = trophy.menuItem > 0 ? trophy.menuItem : trophy.item;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new ItemStatementDialogue(0, trophy.item, `You can get ${trophy.experience.combat.ATTACK} XP in Defence, Attack, Strength,<br>Ranged and Magic for installing that head.`),
-    new ActionDialogue(1, { execute: then }),
+    new ItemStatementDialogue(0, icon, `You can get ${trophy.experience.combat.ATTACK} XP in Defence, Attack, Strength,<br>Ranged and Magic for installing that head.`),
+    new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Accept the combat XP?",
+      "Accept XP.", () => install(player, found, trophy, true),
+      "Decline XP", () => install(player, found, trophy, false),
+      "Cancel.", () => openMenu(player, found)) }),
   ));
 }
 
@@ -252,6 +264,12 @@ function install(player, found, trophy, withCombat) {
     }
   }
   player.setAttribute(MOUNTED_ATTRIBUTE, [...mounted(player).add(trophy.key)]);
+  const at = found.house.furnitureObjects.find(object => found.house.getFurnitureAt(
+    object.getLocation(), object.getId(), object.getType()) === found.furniture)?.getLocation()
+    ?? player.getLocation();
+  for (const occupant of found.house.getPlayers()) {
+    occupant.getPacketSender().sendAreaSound(MOUNT_SOUND, at.getX(), at.getY(), at.getZ(), 1, 10, 4);
+  }
   show(player, found, trophy);
   TaskManager.submit(new CountdownTask(player, 2, () => {
     if (House.houseFor(player) === house) openMenu(player, found);

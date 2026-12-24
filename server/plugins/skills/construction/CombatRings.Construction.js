@@ -124,6 +124,7 @@ function climbOver(event) {
   const from = here.clone();
   const dx = to.getX() - from.getX(), dy = to.getY() - from.getY();
   player.moveTo(to);
+  syncAttack(player);
   player.performAnimation(new Animation(seq, CLIMB_DELAY));
   const movement = new ForceMovement(from, new Location(dx, dy, 0), CLIMB_DELAY, CLIMB_LAND, climbAngle(dx, dy), seq);
   player.setForceMovement(movement);
@@ -166,6 +167,7 @@ function beatenInRing(event) {
   api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
   player.getCombat().reset();
   player.moveTo(outsideOf(house, player.getLocation()));
+  syncAttack(player);
   api.emitCustomEvent("combat:clear-burn", { target: player });
   player.sendMessage("You have been defeated. Better luck next time!");
 }
@@ -278,7 +280,39 @@ function beamReach(event) {
 }
 
 /** House.leftHouse: the combat room's gloves, wooden weapons and pugels stay in the house. */
+const ATTACK_OPTION = 2;
+const attackVisible = new WeakMap();
+
+/**
+ * rsprox.net 2772: climbing into a fencing ring (tick 901, loc 13133) or a combat ring
+ * (tick 3224) sets player option 2 to Attack; climbing out (tick 3234) clears it.
+ */
+function syncAttack(player) {
+  const house = House.houseFor(player);
+  const want = !!(house && fightTileOf(house, player));
+  const was = attackVisible.get(player) === true;
+  if (was === want) return;
+  if (!want && house) {
+    const Dungeon = require("./Dungeon.Construction");
+    if (Dungeon.canFightUnderground(player, player, house)) {
+      attackVisible.delete(player);
+      return;
+    }
+  }
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION, want ? "Attack" : "", true);
+  if (want) attackVisible.set(player, true);
+  else attackVisible.delete(player);
+}
+
+function processOccupant(player, house) {
+  if (House.houseFor(player) === house) syncAttack(player);
+}
+
 function leftCombatRoom(player) {
+  if (attackVisible.has(player)) {
+    player.getPacketSender().sendPlayerOption(ATTACK_OPTION, "", true);
+    attackVisible.delete(player);
+  }
   for (const [slot, item] of player.getEquipment().getItems().entries()) {
     if (HOUSE_ONLY_ITEMS.includes(item?.getId?.())) player.getEquipment().deleteAtSlot(slot, item.getAmount());
   }
@@ -381,4 +415,4 @@ function attachCombatRings(api) {
   api.onCanTeleport(canTeleport);
 }
 
-Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom });
+Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom, processOccupant });

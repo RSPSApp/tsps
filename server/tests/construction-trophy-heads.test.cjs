@@ -38,7 +38,7 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 let nextIndex = 1;
-function fixture(t) {
+function fixture(t, display = "HEAD_DISPLAY_TEAK", displayId = TEAK_DISPLAY) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
@@ -64,15 +64,15 @@ function fixture(t) {
     .setCurrentLevel(core.Skill.SLAYER, 99, false);
   const save = Instance.createDefaultHouseSave();
   save.location = 6;
-  save.rooms[1][4][6] = { roomKey: "SKILL_HALL_UP", rotation: 0, furniture: { HEAD_TROPHY: "HEAD_DISPLAY_TEAK" } };
+  save.rooms[1][4][6] = { roomKey: "SKILL_HALL_UP", rotation: 0, furniture: { HEAD_TROPHY: display } };
   player.setAttribute("construction:house", save);
   player.moveTo(new core.Location(2542, 3096, 0));
   player.setNeedsPlacement(false);
   assert.equal(House.enterHouse(player, true), true);
   const house = House.houseFor(player);
   assert.ok(house instanceof Instance.PlayerHouseInstance);
-  const object = house.furnitureObjects.find(candidate => candidate.getId() === TEAK_DISPLAY);
-  assert.ok(object, "the teak head display is drawn");
+  const object = house.furnitureObjects.find(candidate => candidate.getId() === displayId);
+  assert.ok(object, `the head display ${displayId} is drawn`);
   const at = object.getLocation();
   const location = { x: at.getX(), y: at.getY(), z: at.getZ() };
   player.moveTo(new core.Location(location.x, location.y + 1, location.z));
@@ -143,6 +143,79 @@ test("Mount on a stuffed crawling hand consumes it and shows the head", async (t
   assert.equal(drawn(f), CRAWLING_HAND_TEAK);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.CONSTRUCTION), construction + 31);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.SLAYER), slayer + 261);
+});
+
+test("an unstuffed head asks for the taxidermist, and another item cannot be mounted (rsprox.net 2626)", async (t) => {
+  const f = fixture(t);
+  f.player.getInventory().add(new core.Item(7975), false);
+  f.player.getInventory().add(new core.Item(2347), false);
+  await clickTrophies(f);
+  await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: 7975 });
+  assert.deepEqual(f.messages, ["You'll need to get that stuffed by a professional taxidermist before you can mount it."]);
+  assert.equal(f.player.getInventory().contains(7975), true);
+  await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 1, itemId: 2347 });
+  assert.deepEqual(f.messages, ["You can't mount that."]);
+});
+
+async function offerHydra(f) {
+  f.player.getInventory().add(new core.Item(23079), false);
+  await clickTrophies(f);
+  await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: 23079 });
+  assert.equal(f.player.getInventory().contains(23079), true, f.messages.join(" | "));
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 });
+  const pending = core.MultiChatboxPrompt.getPending(f.player);
+  assert.equal(pending?.title, "Accept the combat XP?");
+  assert.deepEqual(pending.options, ["Accept XP.", "Decline XP", "Cancel."]);
+}
+
+test("stuffed hydra heads mount on a gilded display", async (t) => {
+  // Wiki Alchemical hydra heads (mounted): gilded display, level 82, 223 Construction.
+  // The combat offer is the one rsprox.net 2626 records for a boss head.
+  const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
+  const construction = f.player.getSkillManager().getExperience(core.Skill.CONSTRUCTION);
+  const attack = f.player.getSkillManager().getExperience(core.Skill.ATTACK);
+  await offerHydra(f);
+  await send(f, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 2 });
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(f.player.getInventory().contains(23079), false, f.messages.join(" | "));
+  assert.equal(drawn(f), 56129);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.CONSTRUCTION), construction + 223);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.ATTACK), attack, "Decline XP keeps combat experience unchanged");
+});
+
+test("Cancel on the combat offer keeps the stuffed hydra heads and reopens the menu", async (t) => {
+  const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
+  await offerHydra(f);
+  await send(f, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 3 });
+  assert.equal(f.player.getInventory().contains(23079), true);
+  assert.equal(drawn(f), 56112);
+  assert.equal(f.player.getInterfaceId(), MENU);
+});
+
+test("unstuffed hydra heads ask for the taxidermist, and a teak display asks for gilded", async (t) => {
+  const teak = fixture(t);
+  teak.player.getInventory().add(new core.Item(23077), false);
+  await clickTrophies(teak);
+  await send(teak, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: 23077 });
+  assert.deepEqual(teak.messages, ["You'll need to get that stuffed by a professional taxidermist before you can mount it."]);
+  teak.player.getInventory().delete(23077, 1);
+  teak.player.getInventory().add(new core.Item(23079), false);
+  await send(teak, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: 23079 });
+  assert.deepEqual(teak.messages, ["You'd need a gilded mount to display that head."]);
+  assert.equal(teak.player.getInventory().contains(23079), true);
+});
+
+test("Examine on Vorkath's head stays available without the item (rsprox.net 2626 tick 8609)", async (t) => {
+  const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
+  await clickTrophies(f);
+  await send(f, { type: "widget_action", widgetId: (MENU << 16) | 6, groupId: MENU, childId: 6,
+    buttonNum: 10, slot: 9, itemId: 21912 });
+  assert.deepEqual(f.messages, ["Vorkath's head: Requires level 82 Construction."]);
 });
 
 test("a Mount click that names the inventory slot still mounts when the packet has no item id", async (t) => {

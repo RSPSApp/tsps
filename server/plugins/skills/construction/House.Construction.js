@@ -541,7 +541,6 @@ function expelGuests(player) {
   const guests = house.getPlayers().filter(guest => guest !== player);
   for (const guest of guests) {
     exitHouse(guest);
-    guest.sendMessage("The house owner has expelled you.");
   }
   if (!guests.length) player.sendMessage("No guests were found in your house.");
   else if (guests.length === 1) player.sendMessage("Attempted to expel one guest.");
@@ -1100,7 +1099,6 @@ function kickGuest(event) {
   if (!house || house.isDestroyed() || house.owner !== event.player || event.target === event.player
     || houseFor(event.target) !== house || !house.getPlayers().includes(event.target)) return;
   exitHouse(event.target);
-  event.target.sendMessage("The house owner has expelled you.");
 }
 
 function syncHouseOptions(player) {
@@ -2409,6 +2407,7 @@ function processOccupant(player, house) {
   Altars.expireHouseBurners(house);
   CombatRoom.tendDummies(house);
   Dungeon.processOccupant(player, house);
+  CombatRings.processOccupant(player, house);
   Beehive.processOccupant(player, house);
 }
 

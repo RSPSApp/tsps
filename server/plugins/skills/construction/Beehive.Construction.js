@@ -28,8 +28,10 @@ const RETURN_MESSAGE = "You guide the bees back to their hive.";
 const STING_LINES = ["Not the bees!", "Ouch, that stings!"];
 const SWARM_TICKS = 50;
 const STING_GAP = 5;
-// 2822: the swarm crawls out of the garden. Wander radius is ours.
-const WANDER_RADIUS = 8;
+// 2822: across four swarms, every one-tile crawl stayed within 4 tiles of the tile the swarm
+// spawned on in that room (ticks 459-486 reached 4). Jumps of 5 or more tiles happen as the
+// player changes rooms, so they are not a roam. The spawn uses that observed distance.
+const WANDER_RADIUS = 4;
 
 /** house -> { npc, until, nextSting: WeakMap } */
 const swarms = new WeakMap();

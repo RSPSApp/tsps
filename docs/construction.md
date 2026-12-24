@@ -520,10 +520,21 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   enables op 1 and op 10 on the side-panel slots and the three tier lists. Mount reads the
   clicked inventory slot. A stuffed item is mounted for good with its experience (Wiki; the
   basilisk's Slayer 341 is captured), boss heads asking first about their combat experience;
-  Display shows a mounted one if the wood allows. Old-system trophies become the display of
-  their first wood showing that trophy. No public rsprox capture of this menu was found
-  (rsprox.com searches for the interfaces, loc 56110 and the Mounted Trophies title returned
-  none). Using a stuffed head on the display is the pre-2025 interaction and is not handled.
+  Display shows a mounted one if the wood allows. Every menu row stays selectable: rsprox.net
+  2626 enables Display and Examine on the tier lists, and Examine on an unmounted head says
+  "<name>: Requires level # Construction." (Vorkath's head, tick 8609), including when the
+  player does not hold that head. The cache name "Vorkath's Head" is sent as "Vorkath's head".
+  Mounting an unstuffed head says "You'll need to get that stuffed by a professional
+  taxidermist before you can mount it." and another item says "You can't mount that." (2626).
+  A boss head then shows the item box "You can get 200 XP in Defence, Attack, Strength,<br>Ranged
+  and Magic for installing that head." and "Accept the combat XP?" with "Accept XP.",
+  "Decline XP" and "Cancel." (2626, Kalphite Queen head).
+  Accept mounts and grants the combat experience; Decline mounts for Construction only;
+  Cancel keeps the head and reopens the menu. The Alchemical Hydra head mounts only on a
+  gilded display; the Wiki gives the same 223 Construction and optional 200 in each combat
+  skill, and the cache row is level 82 with stuffed item 23079. Old-system trophies become the
+  display of their first wood showing that trophy. Using a stuffed head on the display is the
+  pre-2025 interaction and is not handled.
   Whether live refuses Trophies outside building mode is unrecorded; the loc still offers
   Trophies, and the menu still opens.
 - **Clocks:** "It's Rune o'clock." (captures).
@@ -547,8 +558,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
   "You can't wear any armour in the fencing ring." A teleport inside a combat ring says
   "You can't teleport while in a combat ring." (2772 tick 3243, 2773 tick 706; Wiki: teleport
-  spells excepted). Players inside the same ring can fight; one beaten there is put outside at
-  full health with their items (Wiki). Combat-ring burns on leave stay as the earlier burns fix.
+  spells excepted). Climbing into a fencing or combat ring sets player option 2 to Attack, and
+  climbing out clears it (2772 ticks 901, 3224, 3234). Players inside the same ring can fight;
+  one beaten there is put outside at full health with their items (Wiki). A death elsewhere in
+  the house is the existing safe house death: items stay, stats return, and the player leaves
+  by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on leave stay
+  as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
   Wiki). Other gloves cannot be worn over them (Wiki). The engine still does not treat cache
@@ -1039,7 +1054,10 @@ tick 1255, rev 242, world 330 normal, house-party world) sends the guest a messa
 "The house owner has logged out.", then rebuilds them outside: the recorded guest lands at
 (2953, 3221, 0) by the Rimmington portal they entered from at tick 23. The Wiki's House party
 page says the same: if the house owner logs out, guests are kicked out. Kick and Expel Guests
-still say "The house owner has expelled you." as a chat line. If the owner walks out of the
+still take the guest out. No public recording contains "The house owner has expelled you."
+(rsprox.com and rsprox.net message searches, and the local transcripts, only have the guest-drop
+warning "If you are expelled you will not be able to recover it."), so that chat line is not sent.
+If the owner walks out of the
 house, guests stay (Wiki: Player-owned house, Guest access: "Guests will remain in a house if
 the host leaves."). The recording does not say whether the owner clicked Logout or lost the
 connection; this server uses the same path for both. Ours: guests land on the house portal
@@ -1285,13 +1303,13 @@ rev 230; 3897, rev 235; local 1001171, a guest):
 - Ours: the Shellbane Gryphon and Mad Angel menu labels (the Wiki's names; no capture lists
   them).
 
-Quest list (`QuestList`): Read on `poh_quest_list` opens interface `questlist` (399), whose
-onLoad script `questlist_init` draws the viewer's quest progress. The cache loc offers Read.
-No public recording of that click was found (rsprox.net 1579, 1632, 1685, 1692, 1702). Wiki:
-[Quest list (Construction)](https://oldschool.runescape.wiki/w/Quest_list_(Construction)).
-A guest currently sees their own list. The Wiki says a player can show others their progress;
-replaying the owner's quest vars onto a guest is uncaptured and is not done. Remove stays
-the usual furniture Remove.
+Quest list (`QuestList`): Read on `poh_quest_list` opens `questdisplay` (473) and runs script
+5997 with the house owner's name, their quest points, and one digit per cache quest id
+(rsprox.net 2914 ticks 15-19, rev 230.1, world 367). Script 1412 colours 1 not started, 0
+started and 2 completed. The capture is the owner reading their own list: every digit is 2
+and the points are 321/321. The digits come from the server, so a guest sees the owner's
+progress. Wiki: [Quest list (Construction)](https://oldschool.runescape.wiki/w/Quest_list_(Construction)).
+Remove stays the usual furniture Remove.
 
 Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
 goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
@@ -1308,7 +1326,7 @@ disagrees with the recordings, and the recordings win. Clay lighting follows the
 option and Wiki clay page; no separate clay Light capture. Not recorded, so not given a
 made-up line: Light with no logs or no tinderbox (the click consumes nothing). Wiki, not
 captured here: marble goes out in building mode; any fireplace goes out when the house is
-empty. A guest leaving while others remain keeps the fire.
+empty. A guest leaving while others remain keeps the fire. Manual play confirmed lighting.
 
 Beehive (`Beehive`): Release-bees on a Forestry garden beehive says "You release the bees...",
 plays `human_pickuptable`, spawns `forestry_poh_bees` on the player's tile and plays area
@@ -1318,22 +1336,24 @@ to their hive?" with "Return the bees." and "Leave the bees to roam." (tick 534)
 says "You guide the bees back to their hive." and despawns them (tick 589). Adjacent bees
 sting for 0 with `human_unarmedblock`, `forestry_poh_bees_attack`, synth 7529 and the
 overheads "Not the bees!" or "Ouch, that stings!" (ticks 464 and 469). The swarm despawns
-after 50 ticks (ticks 459-509). Examine "These bees don't look very happy." is the cache
-examine (tick 603). Wiki [Agitated bees](https://oldschool.runescape.wiki/w/Agitated_bees)
-also lists "Aah!", which 2822 did not say. Ours: wander radius 8, a sting cooldown of 5
-ticks matching the capture gap, and despawn when the house is empty. Building mode and a
-guest Release-bees are uncaptured and currently allowed.
+after 50 ticks (ticks 459-509). Across the four swarms in 2822, every one-tile crawl stayed
+within 4 tiles of the tile the swarm spawned on in that room; the first swarm reached 4 at
+tick 476. Jumps of 5 or more tiles happen as the player changes rooms, so they are not a
+roam distance. The bees spawn with wander radius 4. Examine
+"These bees don't look very happy." is the cache examine (tick 603). Wiki
+[Agitated bees](https://oldschool.runescape.wiki/w/Agitated_bees) also lists "Aah!", which
+2822 did not say. The sting cooldown is 5 ticks, matching the capture gap, and the swarm
+despawns when the house is empty. Building mode and a guest Release-bees are uncaptured and
+currently allowed.
 
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- A guest reading the achievement gallery quest list still sees their own quest progress,
-  not the owner's.
 - Fireplace Light with missing logs or a missing tinderbox has no recorded refusal line.
 - The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
   spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
-  mahogany values), and the Alchemical Hydra head's.
+  mahogany values).
 
 ## Testing
 

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Grim Tales",
+  "note": "2026-12-24, branch fix/quests-grim-tales: Rupert's beard and window are the map's own objects, shown by grim_beard_climb (varbit 3710) as in rsprox 243/972856; the window has Talk-to and Climb-down. Verified by server/tests/grim-tales-stuck-points.test.cjs and qh728-q053.test.cjs, not in game. Remaining: the climb's animation and delay. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GrimTales.Quest.js",
+    "server/tests/grim-tales-stuck-points.test.cjs",
+    "server/tests/qh728-q053.test.cjs"
+  ]
+}

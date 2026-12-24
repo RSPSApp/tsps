@@ -269,6 +269,9 @@ function setup(pluginPath) {
   };
 }
 
+/** The quest's saved bits: Shiratti, then the black, white and grey golems, then the three channels. */
+const SPIRITS_BITS = 'quest.spirits_of_the_elid.bits';
+
 test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key and clears real channels', () => {
   const h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   const N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers, I = h.core.ItemIdentifiers;
@@ -303,9 +306,8 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   assert.equal(h.quest.getStage(h.player), 27);
   assert.ok(!ancestral.handled, 'the Doors plugin opens it and walks the player through');
 
-  for (const golem of [N.WHITE_GOLEM, N.GREY_GOLEM, N.BLACK_GOLEM]) {
-    for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: golem });
-  }
+  // The fights are in spirits-elid-capture.test.cjs: here all three golems are beaten (black, white and grey).
+  h.attrs.set(SPIRITS_BITS, 0b1110);
   h.give(PICKAXE_ID, 1);
   h.setLocation(3365, 9538);
   h.object(10399);
@@ -862,7 +864,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   assert.equal(NpcDefinition.forId(4763).getActions()[1], 'Shoot');
   const prepare = (h) => {
     h.quest.setStage(h.player, 27);
-    for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: h.core.NpcIdentifiers.BLACK_GOLEM });
+    h.attrs.set(SPIRITS_BITS, 0b10); // the black golem beaten
     h.setLocation(3375, 9556);
   };
   const shoot = (h, clickType = 2) => h.npcInteraction(4763, { npc: h.makeTarget(), clickType });
@@ -1228,11 +1230,6 @@ test('Spirits dungeon doors and cleared channels leave a route back outside', ()
   const O = h.core.ObjectIdentifiers, I = h.core.ItemIdentifiers;
   const at = () => [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()];
   h.quest.setStage(h.player, 27);
-  h.setLocation(3370, 9553);
-  h.emit('door:toggle', { objectId: O.DOOR_245 });
-  const black = h.spawned.find((npc) => npc.getId() === h.core.NpcIdentifiers.BLACK_GOLEM);
-  assert.ok(black, 'the north-eastern door creates its guardian');
-  assert.deepEqual([black.def.x, black.def.y, black.def.z], [3371, 9553, 0], 'the guardian stays on the reachable corridor side');
   h.equipment.body = I.ROBE_OF_ELIDINIS;
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
@@ -1244,7 +1241,7 @@ test('Spirits dungeon doors and cleared channels leave a route back outside', ()
     assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_250 }).handled, `the ancestral doors open from ${from}`);
   }
 
-  for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: h.core.NpcIdentifiers.WHITE_GOLEM });
+  h.attrs.set(SPIRITS_BITS, 0b100); // the white golem beaten
   h.setLocation(3365, 9538);
   h.object(10399);
   assert.equal(h.varbits.get(1450), 1);

@@ -32,8 +32,6 @@ function actor(t, options) {
   h.tick(f);
   f.sounds = [];
   const sender = f.player.getPacketSender();
-  const send = sender.sendSound.bind(sender);
-  sender.sendSound = (id, ...rest) => { f.sounds.push({ tick: f.tick, id }); return send(id, ...rest); };
   const effect = sender.sendSoundEffect.bind(sender);
   sender.sendSoundEffect = (id, ...rest) => { f.sounds.push({ tick: f.tick, id }); return effect(id, ...rest); };
   return f;
@@ -147,4 +145,147 @@ test("the Water Ravine Dungeon can be walked from the rope to the spirits, one d
     assert.deepEqual(tileOf(f), beyond, `through ${id}`);
     h.ticks(f, 3);
   }
+});
+
+// --- The golems ---
+
+const GOLEMS = [
+  // [name, npc, door, the player's tile, where the recordings place it, its bit in the attribute, its varbit]
+  ["white", 4743, 10420, [3365, 9542], [3365, 9543], [[3364, 9545], [3365, 9545], [3366, 9545]], 1 << 2, 1447],
+  ["grey", 4744, 10421, [3374, 9547], [3373, 9547], [[3371, 9547], [3371, 9549]], 1 << 3, 1448],
+  ["black", 4742, 10419, [3372, 9556], [3371, 9556], [[3369, 9555], [3370, 9555], [3370, 9556]], 1 << 1, 1446],
+];
+/** A real death: the blow now, the death hooks and the respawn seven ticks on. */
+const die = (f) => { f.player.setHitpoints(0); f.player.appendDeath(); assert.equal(f.player.isDyingReturn(), true); };
+const DEATH_TICKS = 8;
+const golemsIn = (f, id) => [...h.core.World.getNpcs()].filter((npc) => npc?.getId?.() === id && npc.getOwner?.() === f.player);
+
+async function summon(t, [, id, door, doorTile, at], options = {}) {
+  const f = actor(t, { stage: 27, at: [...at, 0], ...options });
+  f.arrows = [];
+  const sender = f.player.getPacketSender();
+  for (const name of ["sendEntityHint", "sendEntityHintRemoval"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { f.arrows.push(name === "sendEntityHint" ? args[0].getId() : null); return send(...args); };
+  }
+  await click(f, door, doorTile);
+  for (let i = 0; i < 5 && !golemsIn(f, id).length; i++) h.tick(f);
+  return f;
+}
+
+for (const golem of GOLEMS) {
+  const [name, id, door, doorTile, at, spawns, bit, varbitId] = golem;
+  test(`the ${name} golem steps in at its door, warns, is pointed at and attacks (3bcd4d93)`, async (t) => {
+    const f = await summon(t, golem);
+    const [npc, ...more] = golemsIn(f, id);
+    assert.equal(more.length, 0);
+    const spot = [npc.getLocation().getX(), npc.getLocation().getY()];
+    assert.ok(spawns.some((tile) => String(tile) === String(spot)), String(spot));
+    assert.equal(npc.getForcedChat(), "You may not pass!");
+    assert.deepEqual(f.arrows, [id]);
+    assert.equal(varbit(f, 14192), 7);
+    assert.ok(f.calls.some((call) => call.name === "sendGraphic" && call.args[0].getId() === 86 && call.args[1].getX() === spot[0]));
+    assert.equal(npc.getCombat().getTarget(), f.player);
+    assert.equal(locAt(doorTile), door, "the door stays shut");
+    const definition = npc.getCurrentDefinition();
+    assert.deepEqual([definition.getAttackAnim(), definition.getDefenceAnim(), definition.getDeathAnim()], [2917, 2918, 2919]);
+    // It closes in on the next tick and strikes, unless it stands diagonally (3bcd4d93 t1112-1118: not until the player moves).
+    h.tick(f);
+    npc.process();
+    const beside = [npc.getLocation().getX() - at[0], npc.getLocation().getY() - at[1]].map(Math.abs);
+    assert.equal(Math.max(...beside), 1);
+    assert.equal(npc.getAnimation()?.getId() === 2917, beside[0] + beside[1] === 1);
+  });
+
+  test(`the ${name} golem gone, however it died: both lines, its varbit and sound two ticks after it falls`, async (t) => {
+    const f = await summon(t, golem);
+    const [npc] = golemsIn(f, id);
+    // No hitter, as with a ring of recoil or poison.
+    npc.setHitpoints(0);
+    npc.appendDeath();
+    let fell = null, gone = null;
+    for (let i = 0; i < 12 && gone === null; i++) {
+      h.tick(f);
+      if (fell === null && npc.getAnimation?.()?.getId?.() === 2919) fell = f.tick;
+      if (!golemsIn(f, id).length) gone = f.tick;
+    }
+    assert.deepEqual(said(f), ["You hear a click from one of the doors.", "The Golem disappears, but will be back to defend his door."]);
+    assert.equal(varbit(f, varbitId), 1);
+    assert.equal(f.player.getAttribute(BITS) & bit, bit);
+    assert.deepEqual(f.sounds.map((entry) => entry.id).filter((sound) => sound === 2400), [2400]);
+    assert.deepEqual(f.arrows, [id, null]);
+    assert.equal(gone - fell, 2);
+    const passed = await walkThrough(f, door, doorTile, []);
+    assert.deepEqual([passed.at, passed.openTicks], [doorTile, 2]);
+  });
+}
+
+test("a second click while the golem stands brings no second one; leaving, dying or logging out sends it off", async (t) => {
+  const golem = GOLEMS[0], [, id, door, doorTile] = golem;
+  for (const leave of ["teleport", "death", "logout"]) {
+    const f = await summon(t, golem);
+    await click(f, door, doorTile);
+    h.ticks(f, 2);
+    assert.equal(golemsIn(f, id).length, 1);
+    if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2930, 0));
+    if (leave === "death") die(f);
+    if (leave === "logout") h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    h.ticks(f, leave === "death" ? DEATH_TICKS : 3);
+    assert.equal(golemsIn(f, id).length, 0, leave);
+    assert.deepEqual(said(f).filter((text) => /Golem|click from/.test(text)), []);
+    assert.equal(f.player.getAttribute(BITS) || 0, 0);
+    assert.equal(f.arrows.at(-1), null);
+  }
+});
+
+test("a golem already falling as its player teleports away or dies still wins them the door (ours)", async (t) => {
+  const golem = GOLEMS[0], [, id, , , , , bit] = golem;
+  for (const leave of ["teleport", "death"]) {
+    const f = await summon(t, golem);
+    const [npc] = golemsIn(f, id);
+    h.ticks(f, 2);
+    npc.setHitpoints(0);
+    npc.appendDeath();
+    if (leave === "teleport") f.player.moveTo(new h.core.Location(3424, 2926, 0));
+    else die(f);
+    for (let i = 0; i < 12 && golemsIn(f, id).length; i++) h.tick(f);
+    assert.deepEqual([golemsIn(f, id).length, f.player.getAttribute(BITS) & bit, f.arrows.at(-1)], [0, bit, null], leave);
+  }
+});
+
+test("a door tried while its golem falls brings another (Wiki), and the first still wins the door", async (t) => {
+  const golem = GOLEMS[0], [, id, door, doorTile, , , bit] = golem;
+  const f = await summon(t, golem);
+  const [first] = golemsIn(f, id);
+  first.setHitpoints(0);
+  first.appendDeath();
+  h.tick(f);
+  await click(f, door, doorTile);
+  for (let i = 0; i < 3 && golemsIn(f, id).length < 2; i++) h.tick(f);
+  const second = golemsIn(f, id).find((npc) => npc !== first);
+  assert.ok(second);
+  h.ticks(f, 6);
+  assert.equal(f.player.getAttribute(BITS) & bit, bit);
+  // The arrow is the second's now, until it goes too.
+  assert.deepEqual([golemsIn(f, id), varbit(f, 14192), f.arrows], [[second], 7, [id, id]]);
+  second.setHitpoints(0);
+  second.appendDeath();
+  for (let i = 0; i < 12 && golemsIn(f, id).length; i++) h.tick(f);
+  assert.deepEqual([varbit(f, 14192), f.arrows], [0, [id, id, null]]);
+});
+
+test("two golems at once: the arrow of the one that falls goes to the one still standing", async (t) => {
+  const [white, grey] = GOLEMS;
+  const f = await summon(t, white);
+  // The grey one's door, within the white one's reach.
+  f.player.moveTo(new h.core.Location(...grey[4], 0));
+  h.ticks(f, 2);
+  await click(f, grey[2], grey[3]);
+  for (let i = 0; i < 5 && !golemsIn(f, grey[1]).length; i++) h.tick(f);
+  const [first] = golemsIn(f, white[1]), [last] = golemsIn(f, grey[1]);
+  assert.ok(first && last);
+  last.setHitpoints(0);
+  last.appendDeath();
+  for (let i = 0; i < 12 && golemsIn(f, grey[1]).length; i++) h.tick(f);
+  assert.deepEqual([golemsIn(f, white[1]).length, varbit(f, 14192), f.arrows], [1, 7, [white[1], grey[1], white[1]]]);
 });

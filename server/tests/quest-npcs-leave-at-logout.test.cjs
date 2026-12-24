@@ -58,6 +58,8 @@ const owned = (player, ids) => World.getNpcsOwnedBy(player).map((npc) => npc.get
 function openGolemDoor(player) {
   const object = new core.GameObject(core.ObjectIdentifiers.DOOR_246, new core.Location(3364, 9543, 0), 0, 0, null);
   PM.emitCustomEvent("door:toggle", { player, object, objectId: object.getId(), handled: false });
+  // It attacks at once, which would hold the logout back: this case is about the logout, so it stands by.
+  for (const golem of World.getNpcsOwnedBy(player)) golem.process = () => {};
 }
 
 function offerRawChicken(player) {

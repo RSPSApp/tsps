@@ -55,6 +55,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Animation,
     Equipment,
     GameObject,
+    Graphic,
     Item,
     ItemIdentifiers,
     Location,
@@ -121,7 +122,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const GREY_GOLEM_NPC_ID = NpcIdentifiers.GREY_GOLEM; // 4744
 
   const SPIRIT_NPC_IDS = new Set([NIRRIE_NPC_ID, TIRRIE_NPC_ID, HALLAK_NPC_ID]);
-  const GOLEM_NPC_IDS = new Set([BLACK_GOLEM_NPC_ID, WHITE_GOLEM_NPC_ID, GREY_GOLEM_NPC_ID]);
   const CHATTER_NPC_IDS = new Set([HABIBAH_NPC_ID, MESKHENET_NPC_ID, ZAHRA_NPC_ID]);
   /** Their own talk outside the quest's asking-around stages: [before the quest, after it] (ids of data/definitions/npc-dialogues.json). */
   const CHATTER_VARIANTS = new Map([
@@ -245,11 +245,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const CREVICE_SURFACE_TILE = new Location(3374, 2903, 0);
   const CREVICE_FLOOR_TILE = new Location(3373, 9306, 0);
 
+  // `spawns`: where the recordings place each golem, beside the player at its door.
   const WHITE_GOLEM_ROOM = {
     golemNpcId: WHITE_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_246, // 10420
     isInside: (location) => location.getY() <= 9542,
-    spawn: new Location(3364, 9544, 0),
+    spawns: [[3364, 9545], [3365, 9545], [3366, 9545]],
     channelTiles: [new Location(3365, 9538, 0)],
     channelVariant: "the-waterfall-starting-the-water-flow-southern-room",
     channelObjectId: THIEVING_CHANNEL_OBJECT_ID,
@@ -261,7 +262,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     golemNpcId: GREY_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_247, // 10421
     isInside: (location) => location.getX() >= 3374,
-    spawn: new Location(3371, 9547, 0),
+    spawns: [[3371, 9547], [3371, 9549]],
     channelTiles: [new Location(3378, 9547, 0)],
     channelVariant: "the-waterfall-starting-the-water-flow-eastern-room",
     channelObjectId: MINING_CHANNEL_OBJECT_ID,
@@ -273,7 +274,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     golemNpcId: BLACK_GOLEM_NPC_ID,
     doorId: ObjectIdentifiers.DOOR_245, // 10419
     isInside: (location) => location.getX() >= 3372,
-    spawn: new Location(3371, 9553, 0),
+    spawns: [[3369, 9555], [3370, 9555], [3370, 9556]],
     channelTiles: [
       new Location(3376, 9554, 0),
       new Location(3376, 9555, 0),
@@ -316,8 +317,18 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   ]);
   const ROOM_BY_DOOR = new Map(ROOMS.map((room) => [room.doorId, room]));
 
+  const GOLEM_LEASH = 32;
+  const GOLEM_WARNING = "You may not pass!";
+  const GOLEM_SPOTANIM = 86;
+  const HINT_VARBIT = "current_hint_arrow"; // 14192
+  const HINT_NPC = 7;
+  const GOLEM_GONE_SOUND = 2400;
+  /** From a golem's death animation to its going (rsprox 3bcd4d93 t1080-1082, t1154-1156, t1242-1244). */
+  const GOLEM_DEATH_TICKS = 2;
+
   let quest;
-  const trackedGolems = new Map(); // "<username>:<doorId>" -> npc
+  /** npc -> { player, room, dying }: the golems standing at the doors. */
+  const golems = new Map();
   const itemOnGroundManager = api.getItemOnGroundManager();
 
   // ==========================================================================
@@ -1127,17 +1138,36 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return true;
   }
 
-  function golemKeyFor(player, room) {
-    return `${player.getUsername()}:${room.doorId}`;
+  function golemOf(player, room) {
+    for (const [npc, fight] of golems) if (fight.player === player && fight.room === room && !fight.dying) return npc;
+    return null;
   }
 
-  function removeGolems({ player }) {
-    for (const room of ROOMS) {
-      const key = golemKeyFor(player, room);
-      const golem = trackedGolems.get(key);
-      if (golem) api.removeNpc(golem);
-      trackedGolems.delete(key);
-    }
+  /** The golem each player's hint arrow is on. */
+  const pointedAt = new WeakMap();
+
+  function hint(player, npc) {
+    const sender = player.getPacketSender();
+    if (npc) pointedAt.set(player, npc);
+    else pointedAt.delete(player);
+    sender.sendVarbit(api.core.CacheDefinitions.getVarbitId(HINT_VARBIT), npc ? HINT_NPC : 0);
+    if (npc) sender.sendEntityHint(npc);
+    else sender.sendEntityHintRemoval(false);
+  }
+
+  /** Takes a golem out of the world, and its arrow with it: on to another of the player's that still stands, if there is one. */
+  function dismissGolem(npc) {
+    const fight = golems.get(npc);
+    if (!fight) return;
+    golems.delete(npc);
+    if (npc.isRegistered?.() !== false) api.removeNpc(npc);
+    if (pointedAt.get(fight.player) !== npc || fight.player.isRegistered?.() === false) return;
+    const [other] = [...golems].find(([, entry]) => entry.player === fight.player && !entry.dying) ?? [null];
+    hint(fight.player, other);
+  }
+
+  function dismissGolems({ player }) {
+    for (const [npc, fight] of [...golems]) if (fight.player === player) dismissGolem(npc);
   }
 
   function mayPassGolemDoor(player, room) {
@@ -1147,28 +1177,37 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return false;
   }
 
+  /**
+   * The guardian steps in: its warning overhead, a puff and the hint arrow on one tick, and it goes for the player (3bcd4d93
+   * t1027, t1111, t1191). A dying one counts for nothing: another comes (Wiki, Spirits of the Elid).
+   */
   function summonGolem(player, room) {
-      const key = golemKeyFor(player, room);
-      const existing = trackedGolems.get(key);
-      if (!existing || (existing.getHitpoints?.() ?? 0) <= 0) {
-        const npc = api.spawnNpc({
-          id: room.golemNpcId,
-          x: room.spawn.getX(),
-          y: room.spawn.getY(),
-          z: room.spawn.getZ(),
-          wanderRadius: 0,
-          owner: player,
-          ownerOnly: true,
-        });
-        if (npc) trackedGolems.set(key, npc);
-      }
-      startTranscript(
-        api,
-        player,
-        room.golemNpcId,
-        PAGE,
-        "the-waterfall-guardian-golem-attempting-to-open-a-door-before-defeating-the-golem"
-      );
+    const standing = golemOf(player, room);
+    if (standing) {
+      standing.forceChat(GOLEM_WARNING);
+      standing.getCombat().attack(player);
+      return;
+    }
+    const [x, y] = room.spawns[Math.floor(Math.random() * room.spawns.length)];
+    const npc = api.spawnNpc({ id: room.golemNpcId, x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!npc) return;
+    golems.set(npc, { player, room, dying: false });
+    npc.forceChat(GOLEM_WARNING);
+    player.getPacketSender().sendGraphic(new Graphic(GOLEM_SPOTANIM), new Location(x, y, 0));
+    hint(player, npc);
+    npc.getCombat().attack(player);
+    Scenes.later(npc, 1, () => watchGolem(npc));
+  }
+
+  /** Each tick a golem stands: it goes when its player has left the corridor (a teleport, a death), or is gone itself. */
+  function watchGolem(npc) {
+    const fight = golems.get(npc);
+    if (!fight || fight.dying) return;
+    const at = fight.player.getLocation(), from = npc.getLocation();
+    const near = Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY())) <= GOLEM_LEASH
+      && at.getZ() === from.getZ() && !fight.player.getPrivateArea?.();
+    if (npc.isRegistered?.() === false || (!near && npc.getHitpoints() > 0)) return dismissGolem(npc);
+    Scenes.later(npc, 1, () => watchGolem(npc));
   }
 
   // ==========================================================================
@@ -1382,15 +1421,25 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npcId } = event;
-    if (!killer || !GOLEM_NPC_IDS.has(npcId)) return;
-    const room = ROOMS.find((candidate) => candidate.golemNpcId === npcId);
-    if (!room) return;
-    trackedGolems.delete(golemKeyFor(killer, room));
-    if (!questActive(killer)) return;
-    setBit(killer, room.golemBit);
-    startTranscript(api, killer, npcId, PAGE, "the-waterfall-guardian-golem-after-defeating-a-golem");
+  /**
+   * A golem falls. The door is won by whose golem it was, not by a credited killer: only its own player can see or fight it, and
+   * a recoil or poison death has no hitter. A player who teleports or dies as it falls wins it too: ours, no public recording
+   * shows either.
+   */
+  function handleGolemDeath({ npc }) {
+    const fight = golems.get(npc);
+    if (!fight || fight.dying) return;
+    fight.dying = true;
+    Scenes.later(npc, GOLEM_DEATH_TICKS, () => {
+      if (golems.get(npc) !== fight) return;
+      dismissGolem(npc);
+      const { player, room } = fight;
+      if (player.isRegistered?.() === false || !questActive(player)) return;
+      player.sendMessage("You hear a click from one of the doors.");
+      player.sendMessage("The Golem disappears, but will be back to defend his door.");
+      setBit(player, room.golemBit);
+      player.getPacketSender().sendSound(GOLEM_GONE_SOUND, 1, 0);
+    });
   }
 
   // ==========================================================================
@@ -1542,7 +1591,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Search: searchCupboard,
     Shut: shutCupboard,
   });
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(handleGolemDeath);
   api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);
   api.onNpcInteraction("Habibah", { "Talk-to": talkToChatter });
@@ -1550,6 +1599,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onNpcInteraction("Zahra", { "Talk-to": talkToChatter });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleTransitionInterrupted);
-  api.onPlayerLogout(removeGolems);
+  api.onPlayerLogout(dismissGolems);
   api.onPlayerDeath(handleTransitionInterrupted);
+  api.onPlayerDeath(dismissGolems);
 };

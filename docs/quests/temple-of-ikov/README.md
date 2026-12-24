@@ -47,15 +47,17 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   right.
 - **Door of fear (94/95 at y 9815):** from the south without the worn Pendant of Lucien, a message
   and a stumble back (anim 846); worn, a walk-over gate with `grate_open` (69), shut two ticks later.
-- **Fire Warrior (ticks 1353-1444):** camera move to 2641,9868,1000 and look at the door, then pan
-  to him as he arrives in smoke; his first line two ticks on, "Amitus" and the fire blast a tick
-  later, the knock-back at +6, the camera reset at +9. He casts nothing while the scene plays, nor
-  afterwards until the player attacks him or answers "A mighty hero!" (Wiki walkthrough; player's
-  attack 1370, first cast 1374; 1838 and 1842 in recording 1002171). Only
-  ice arrows hurt him; any other attack is refused with "Your puny weapons do nothing against me
-  human! ..." (tick 1431),
-  which also ends his attack (Wiki). Firing the last ice arrow brings it up the next tick (1430, 1431),
-  with no empty-quiver message; that arrow landing starts him again (hit 1432, cast 1434).
+- **Fire Warrior (ticks 1353-1444):** the smoke, the camera move to 2641,9868,1000 and its look at the
+  door, then pan to his tile come a tick before he does (also rsprox.com 20d69018 t920-921, 7746f46d
+  t2037-2038, a147ceb3 t1779-1780); counted from when he appears, his first line two ticks on, "Amitus"
+  and the fire blast a tick later, the knock-back at +6, the camera reset at +9. A scene cut short
+  (a teleport, a death, a step away) gives the camera back at once (ours: no public recording). He casts nothing while
+  the scene plays, nor afterwards until the player attacks him or answers "A mighty hero!" (Wiki
+  walkthrough; player's attack 1370, first cast 1374; 1838 and 1842 in recording 1002171). Only ice
+  arrows hurt him; any other attack is refused with "Your puny weapons do nothing against me human!
+  ..." (tick 1431), which also ends his attack (Wiki). Firing the last ice arrow brings it up the next
+  tick (1430, 1431), with no empty-quiver message; that arrow landing starts him again (hit 1432, cast
+  1434).
 - **Winelda's teleport:** as she casts, the camera moves to 2659,9880,1500 and turns to the tile the
   player stands on (2654,9876 at 20d69018 t1484, 2658,9876 at fd848627 t2918; rsprox.com), then to
   the landing 4 ticks later and back to the player 3 ticks after they land.
@@ -88,8 +90,6 @@ head.
 
 ## Findings
 
-- **open** Live sends the Fire Warrior scene's first camera packets one tick before he appears;
-  ours sends them on the same tick.
 - **open** wgs_spyvis_draynor (varbit 10800) goes to 1 on completion (tick 3173) and shows While
   Guthix Sleeps' Suspicious outsider in Draynor; tsps does not spawn him yet.
 - **open** An owner-only NPC's projectile is visible to bystanders (engine).

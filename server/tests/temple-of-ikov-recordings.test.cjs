@@ -9,7 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const [WINELDA, WINELDA_AT] = [3447, [2655, 9876, 0]];
 const [LUCIEN, LUCIEN_AT, BY_LUCIEN] = [13644, [3122, 3484, 0], [3122, 3485, 0]];
-const GUARDIAN = 3446;
+const GUARDIAN = 3446, FIRE_WARRIOR = 3448;
 const LUCIEN_VIS = 10753; // ikov_lucien_vis: 1 shows him at his house, Talk-to only
 const HELPING_LUCIEN = { "quest.temple_of_ikov.side": 2 };
 const MESSAGE_BOX = 229, MESSAGE_BOX_TEXT = (MESSAGE_BOX << 16) | 3;
@@ -18,7 +18,7 @@ let core, I;
 
 before(async () => {
   h.key = "temple_of_ikov";
-  await h.setup([[2655, 9876], [2643, 9892], [3122, 3486], [2574, 3322], [2661, 9803], [2649, 9804]], { definitions: true });
+  await h.setup([[2655, 9876], [2643, 9892], [3122, 3486], [2574, 3322], [2661, 9803], [2649, 9804], [2646, 9870]], { definitions: true });
   ({ core } = h);
   I = core.ItemIdentifiers;
 });
@@ -163,4 +163,44 @@ test("taking the staff: the Guardian turns on the player the tick after its word
   assert.ok(said !== undefined, "it speaks");
   assert.equal(attacked - said, 1);
   assert.equal(f.player.getInventory().getAmount(I.STAFF_OF_ARMADYL), 0);
+});
+
+const fireWarriorOf = (f) => [...core.World.getNpcs()].find((npc) => npc?.getId() === FIRE_WARRIOR && npc.getOwner() === f.player);
+
+// 20d69018: camera and smoke on 920, the Fire Warrior on 921, his line on 923; 7746f46d: 2037, 2038 and 2040; a147ceb3: 1779, 1780 and 1782.
+test("the Fire Warrior's door: the camera and the smoke come first, he the tick after, his line two ticks later", async (t) => {
+  const f = actor(t, { stage: 30, at: [2646, 9871, 0] });
+  t.after(() => { const npc = fireWarriorOf(f); if (npc) core.World.getNpcs().remove(npc); });
+  h.ticks(f, 3);
+  const calls = sent(f, "sendCameraMoveTo", "sendAreaSound");
+  let appeared, said;
+  // The harness lists nobody around the player, so he joins the list here as he is added.
+  const tick = h.tick;
+  t.after(() => { h.tick = tick; });
+  h.tick = (f) => {
+    tick(f);
+    const npc = fireWarriorOf(f);
+    if (!npc || appeared !== undefined) return;
+    appeared = f.tick;
+    f.player.getLocalNpcs().push(npc);
+    const forceChat = npc.forceChat.bind(npc);
+    npc.forceChat = (text) => { if (text === "You will not pass!") said = f.tick; return forceChat(text); };
+  };
+  await h.clickObject(f, 93, [2646, 9870]);
+  const [camera] = calls.filter(({ name }) => name === "sendCameraMoveTo");
+  const sound = (id) => calls.find(({ name, args }) => name === "sendAreaSound" && args[0] === id)?.tick - camera.tick;
+  assert.deepEqual([sound(1930), appeared - camera.tick, sound(1629), said - camera.tick], [0, 1, 1, 3]);
+});
+
+test("the Fire Warrior's door: a player who is gone before he appears gets no Fire Warrior, and their camera back", async (t) => {
+  const f = actor(t, { stage: 30, at: [2646, 9871, 0] });
+  h.ticks(f, 3);
+  const calls = sent(f, "sendCameraMoveTo", "sendCameraReset");
+  await f.connection.dispatch([{ type: "object_option", id: 93, x: 2646, y: 9870, clickType: 1 }]);
+  for (let i = 0; i < 5 && !calls.length; i++) h.tick(f);
+  assert.equal(calls.length, 1, "the camera has moved");
+  f.player.moveTo(new core.Location(2662, 9815, 0));
+  h.ticks(f, 6);
+  assert.deepEqual(calls.map(({ name }) => name), ["sendCameraMoveTo", "sendCameraReset"]);
+  assert.equal(fireWarriorOf(f) === undefined, true);
 });

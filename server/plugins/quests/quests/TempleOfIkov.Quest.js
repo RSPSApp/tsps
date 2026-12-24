@@ -544,10 +544,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function removeFireWarrior(player) {
-    const scene = fireWarriorScenes.get(player);
-    scene?.task?.stop();
-    scene?.cancel?.();
-    fireWarriorScenes.delete(player);
+    endFireWarriorScene(player, fireWarriorScenes.get(player));
     const npc = fireWarriorByPlayer.get(player);
     if (!npc) return;
     fireWarriorByPlayer.delete(player);
@@ -645,7 +642,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       // Live (ticks 1356-1360): his second line a tick after the first, the knock-back 3 ticks after that.
       event.overheadTicks = blast ? FIRE_WARRIOR_KNOCKBACK_TICKS : 1;
       event.before = () => {
-        if (scene && !currentFireWarriorScene(event.player, scene)) finishFireWarriorScene(event.player, scene);
+        if (scene && !currentFireWarriorScene(event.player, scene)) endFireWarriorScene(event.player, scene);
         else if (scene && blast) playFireWarriorBlast(event.player, scene.npc);
         else if (scene) fireWarriorCameraAt(event.player, FIRE_WARRIOR_TILE, WINELDA_CAMERA_PAN);
       };
@@ -812,7 +809,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (here.getX() !== FIRE_WARRIOR_DOOR_TILE.x || here.getY() > FIRE_WARRIOR_DOOR_TILE.y) return;
       const destination = here.transform(0, -1);
       if (!api.core.RegionManager.canMovestart(here, destination, player.getSize(), player.getSize(), null)) return;
-      scene.task?.stop(); // the exact retreat now owns terminal scene cleanup
       const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
       // Direction 0 is the recorded angle 1024: he stumbles back south still facing the door.
       const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
@@ -821,15 +817,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
       const task = new (class extends api.core.ForceMovementTask {
         execute() {
           if (!currentFireWarriorScene(player, scene) || player.getForceMovement() !== force) {
-            finishFireWarriorScene(player, scene);
+            this.stop();
             return;
           }
+          scene.knockedBack = true;
           super.execute();
-          if (player.getLocation().equals(destination)) announcedFireWarriors.add(scene.npc);
-          finishFireWarriorScene(player, scene);
+          scene.teleportSerial = player.getTeleportSerial(); // the landing's own move
+          announcedFireWarriors.add(scene.npc);
+        }
+        stop() {
+          super.stop();
+          if (!scene.knockedBack) endFireWarriorScene(player, scene); // cut short
         }
       })(player, 1, force);
-      scene.task = task;
+      scene.knockback = task;
       api.getTaskManager().submit(task);
       return;
     }
@@ -1005,10 +1006,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || npc.getLocation().getZ() !== killer.getLocation().getZ()
       || quest.getStage(killer) < STAGE_STARTED) return;
     // The actual dying NPC may have zero HP; identity, not positive NPC HP, owns this credit.
-    const scene = fireWarriorScenes.get(killer);
-    scene?.task?.stop();
-    scene?.cancel?.();
-    fireWarriorScenes.delete(killer);
+    endFireWarriorScene(killer, fireWarriorScenes.get(killer));
     fireWarriorByPlayer.delete(killer);
     if (quest.getStage(killer) < STAGE_FIRE_WARRIOR_KILLED) quest.setStage(killer, STAGE_FIRE_WARRIOR_KILLED);
   }
@@ -1121,7 +1119,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const { attacker, target, method } = event;
     // He answers no attack while his door scene plays (the user's rev 243 capture ticks 1353-1364).
     if (attacker?.isNpc?.() && attacker.getId?.() === FIRE_WARRIOR_NPC_ID && target?.isPlayer?.()
-      && fireWarriorScenes.get(target)?.npc === attacker) {
+      && fireWarriorScenes.get(target)?.npc === attacker && !fireWarriorScenes.get(target).knockedBack) {
       event.allow = false;
       return;
     }
@@ -1311,34 +1309,34 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function matchingFireWarriorScene(player, scene) {
     const npc = scene.npc;
-    return fireWarriorScenes.get(player) === scene && fireWarriorByPlayer.get(player) === npc
+    return fireWarriorScenes.get(player) === scene && fireWarriorByPlayer.get(player) === (npc ?? undefined)
       && player.isRegistered() && player.getHitpoints() > 0 && !defeatedFireWarrior(player)
       && quest.getStage(player) >= STAGE_STARTED && player.getPrivateArea() === null
       && player.getArea() === scene.area && player.getTeleportSerial() === scene.teleportSerial
-      && player.getLocation().equals(scene.start) && npc.getOwner() === player && npc.isOwnerOnly()
-      && npc.getHitpoints() > 0
-      && npc.getPrivateArea() === null && npc.getLocation().getZ() === scene.start.getZ();
+      && player.getLocation().equals(scene.start) && (!npc || (npc.getOwner() === player && npc.isOwnerOnly()
+        && npc.getHitpoints() > 0
+        && npc.getPrivateArea() === null && npc.getLocation().getZ() === scene.start.getZ()));
   }
 
   function currentFireWarriorScene(player, scene) {
     const npc = scene.npc;
-    return matchingFireWarriorScene(player, scene) && npc.isRegistered()
+    return matchingFireWarriorScene(player, scene) && npc?.isRegistered()
       && api.core.World.getNpcs().get(npc.getIndex()) === npc && npc.isVisible()
       && player.getLocalNpcs().includes(npc);
   }
 
-  function finishFireWarriorScene(player, scene) {
-    if (fireWarriorScenes.get(player) !== scene) return;
-    fireWarriorScenes.delete(player);
+  /**
+   * The one way a scene ends, whatever ends it: its tasks and its talk stop and the player has their camera back, at once.
+   * After the knock-back the scene's own task calls it when live gives the camera back.
+   */
+  function endFireWarriorScene(player, scene) {
+    if (!scene || scene.over) return;
+    scene.over = true;
+    if (fireWarriorScenes.get(player) === scene) fireWarriorScenes.delete(player);
     scene.task?.stop();
+    scene.knockback?.stop();
     scene.cancel?.(); // exact scoped owner, preserving a replacement dialogue
-    if (!scene.camera) return;
-    // After the knock-back as live has it; at once when the scene ends any other way.
-    const knockedBack = player.isRegistered() && player.getLocation().getY() === FIRE_WARRIOR_DOOR_TILE.y - 1;
-    if (!knockedBack) { player.getPacketSender().sendCameraReset(); return; }
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, FIRE_WARRIOR_CAMERA_RESET_TICKS, () => {
-      if (player.isRegistered() && !fireWarriorScenes.has(player)) player.getPacketSender().sendCameraReset();
-    }));
+    if (scene.camera && player.isRegistered()) player.getPacketSender().sendCameraReset();
   }
 
   function fireWarriorCameraAt(player, tile, motion) {
@@ -1353,7 +1351,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function playFireWarriorArrival(player, npc) {
-    fireWarriorTileEffect(player, "smokepuff", npc.getLocation(), SMOKEPUFF_SOUND);
     const appear = api.core.CacheDefinitions.getSeqId("human_smokepuff_tele_appear");
     if (appear != null) npc.performAnimation(new api.core.Animation(appear));
     const at = npc.getLocation();
@@ -1373,10 +1370,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (travel != null) sender.sendProjectile(from, door, 0, 130, travel, 31, 31, null, 76, 32, 128);
     fireWarriorTileEffect(player, "fireblast_impact", door, FIREBLAST_HIT_SOUND,
       { height: 124, delay: 130, soundDelay: 124, soundTile: player.getLocation() });
-    const scene = fireWarriorScenes.get(player);
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-      if (fireWarriorScenes.get(player) === scene && scene?.camera) fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_PAN);
-    }));
+    fireWarriorScenes.get(player).turnToDoor = true; // the camera, on the scene's next tick
   }
 
   function beginFireWarriorEncounter(event) {
@@ -1392,15 +1386,16 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED || defeatedFireWarrior(player)
       || !player.isRegistered() || player.getHitpoints() <= 0 || player.getPrivateArea()) return;
     if (fireWarriorScenes.has(player)) return;
-    const fresh = !fireWarriorByPlayer.has(player);
-    const npc = ensureFireWarrior(player);
-    if (!npc || announcedFireWarriors.has(npc)) return;
+    const npc = fireWarriorByPlayer.get(player) ?? null;
+    if (npc && announcedFireWarriors.has(npc)) return;
     const scene = { npc, start: player.getLocation().clone(), area: player.getArea(),
       teleportSerial: player.getTeleportSerial(), task: null, played: false,
-      hold: fresh ? FIRE_WARRIOR_APPEAR_HOLD_TICKS : 0 };
+      over: false, camera: false, turnToDoor: false, knockback: null, knockedBack: false, resetIn: FIRE_WARRIOR_CAMERA_RESET_TICKS,
+      hold: !npc ? FIRE_WARRIOR_APPEAR_HOLD_TICKS : 0 };
     fireWarriorScenes.set(player, scene);
     // Only a fresh spawn arrives in smoke; one still standing from an interrupted scene just speaks again.
-    if (fresh) playFireWarriorArrival(player, npc);
+    // Live has the smoke and the camera first and him the next tick (rsprox.com 20d69018 t920-921, 7746f46d t2037-2038).
+    if (!npc) fireWarriorTileEffect(player, "smokepuff", constructLocation(FIRE_WARRIOR_TILE), SMOKEPUFF_SOUND);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(FIRE_WARRIOR_CAMERA_FROM.x, FIRE_WARRIOR_CAMERA_FROM.y, FIRE_WARRIOR_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
     fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_CUT);
@@ -1410,32 +1405,46 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const task = new (class extends api.core.Task {
       constructor() { super(1, player); }
       execute() {
-        if (!matchingFireWarriorScene(player, scene)) { finishFireWarriorScene(player, scene); return; }
+        if (scene.knockedBack) {
+          // They may walk by now. Only a death or a teleport brings the camera back before its time.
+          if (--scene.resetIn <= 0 || player.getHitpoints() <= 0
+            || player.getTeleportSerial() !== scene.teleportSerial) endFireWarriorScene(player, scene);
+          return;
+        }
+        if (!matchingFireWarriorScene(player, scene)) { endFireWarriorScene(player, scene); return; }
+        if (!scene.npc) {
+          scene.npc = ensureFireWarrior(player);
+          if (scene.npc) playFireWarriorArrival(player, scene.npc);
+          else endFireWarriorScene(player, scene);
+          return;
+        }
         if (scene.played) {
           if (!currentFireWarriorScene(player, scene)
-            || player.getDialogueManager().getOwner() !== scene.dialogueOwner) finishFireWarriorScene(player, scene);
+            || (!scene.knockback && player.getDialogueManager().getOwner() !== scene.dialogueOwner)) {
+            endFireWarriorScene(player, scene);
+          } else if (scene.turnToDoor) {
+            scene.turnToDoor = false;
+            fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_PAN);
+          }
           return;
         }
         if (!currentFireWarriorScene(player, scene)) {
-          if (--left <= 0) finishFireWarriorScene(player, scene);
+          if (--left <= 0) endFireWarriorScene(player, scene);
           return;
         }
         if (scene.hold > 0) { scene.hold--; return; } // his first line 2 ticks after he appears
-        const request = { player, npc, npcId: FIRE_WARRIOR_NPC_ID,
+        const request = { player, npc: scene.npc, npcId: FIRE_WARRIOR_NPC_ID,
           variant: { page: PAGE, variant: "inside-the-dungeon-opening-door-in-the-fire-warrior-room" },
           exact: true, handled: false };
         scene.played = true;
         api.emitCustomEvent("npc-dialogue:start", request);
         scene.cancel = request.cancel;
         scene.dialogueOwner = player.getDialogueManager().getOwner();
-        if (!request.handled || !scene.dialogueOwner) finishFireWarriorScene(player, scene);
+        if (!request.handled || !scene.dialogueOwner) endFireWarriorScene(player, scene);
       }
       stop() {
-        if (!scene.played && fireWarriorScenes.get(player) === scene) {
-          fireWarriorScenes.delete(player);
-          if (scene.camera) player.getPacketSender().sendCameraReset();
-        }
         super.stop();
+        endFireWarriorScene(player, scene);
       }
     })();
     scene.task = task;

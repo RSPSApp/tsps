@@ -1463,7 +1463,7 @@ function ikovWarriorFixture(t) {
 test('Ikov first door encounter keeps93 closed through both owned overheads and entry-side retreat before a real pre-Winelda death', async t => {
   const h = ikovWarriorFixture(t), a = h.actor(), b = h.actor(), items = ikovItems(a.player);
   h.closed();
-  await h.operate(a, h.door, 'Open');
+  await h.operate(a, h.door, 'Open'); h.turns();
   const npc = h.own(a); assert.ok(npc); assert.equal(npc.isOwnerOnly(), true);
   const encounterStart = ikovAt(a.player);
   assert.equal(h.crosses(), false, 'the first click does not remove the shared wall');
@@ -1502,12 +1502,12 @@ test('Ikov first door encounter keeps93 closed through both owned overheads and 
 
 test('Ikov encounter readiness cancels on owner relocation and logout without a foreign speaker or shared-wall removal', async t => {
   const h = ikovWarriorFixture(t), a = h.actor(), b = h.actor();
-  await h.operate(a, h.door, 'Open'); const own = h.own(a); assert.ok(own);
+  await h.operate(a, h.door, 'Open'); h.turns(); const own = h.own(a); assert.ok(own);
   a.player.moveTo(new core.Location(2664, 3420, 0)); // disclosed lifecycle exit before first readiness task
   h.turns(10);
   assert.equal(h.speech.some(row => row.npc === own), false); assert.deepEqual(ikovAt(a.player), [2664, 3420, 0]);
   h.closed(); assert.equal(warriorDefeated(b), 0);
-  await h.operate(b, h.door, 'Open'); const other = h.own(b); assert.ok(other);
+  await h.operate(b, h.door, 'Open'); h.turns(); const other = h.own(b); assert.ok(other);
   PM.emitPlayerLogout({ player: b.player, username: b.player.getUsername() }); // hook fixture keeps actor registered
   h.turns(10);
   assert.equal(h.speech.some(row => row.npc === other), false); assert.equal(h.own(b), undefined); h.closed();
@@ -1547,7 +1547,10 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
     cam[method] = (...args) => { camera.push([method.slice(10), ...args.slice(0, 3), h.now()]); return original(...args); };
   }
   await h.operate(a, h.door, 'Open');
-  const handled = h.now(), npc = h.own(a), tile = npc.getLocation(), start = a.player.getLocation().clone();
+  // Smoke and camera with the click, he the tick after (rsprox.com 20d69018 t920-921, 7746f46d t2037-2038).
+  const handled = h.now(); assert.equal(h.own(a) === undefined, true);
+  h.turns();
+  const appeared = h.now(), npc = h.own(a), tile = npc.getLocation(), start = a.player.getLocation().clone();
   let force = null, forceTurn = null;
   for (let turn = 0; turn < 12; turn++) {
     h.turns();
@@ -1556,12 +1559,12 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   const at = row => [row.args[1].getX(), row.args[1].getY()];
   const smoke = rows.graphics.filter(row => row.args[0].id === 86);
   assert.deepEqual(smoke.map(row => [row.player, row.turn, ...at(row)]), [[a.player.getUsername(), handled, tile.getX(), tile.getY()]], 'smokepuff on his tile, owner only');
-  assert.deepEqual(rows.npcAnims.filter(row => row.id === 803).map(row => row.turn), [handled], 'appears as he is added');
+  assert.deepEqual(rows.npcAnims.filter(row => row.id === 803).map(row => row.turn), [appeared], 'appears as he is added');
   assert.deepEqual(rows.sounds.filter(row => [1930, 1629].includes(row.args[0])).map(row => [row.player, row.args[0], row.turn]),
-    [[a.player.getUsername(), 1930, handled], [a.player.getUsername(), 1629, handled]]);
+    [[a.player.getUsername(), 1930, handled], [a.player.getUsername(), 1629, appeared]]);
   const lines = h.speech.filter(row => row.npc === npc);
   assert.deepEqual(lines.map(row => row.text), ['You will not pass!', 'Amitus! Setitii!']);
-  assert.equal(lines[0].turn, handled + 2, 'first line 2 ticks after he appears');
+  assert.equal(lines[0].turn, appeared + 2, 'first line 2 ticks after he appears');
   const blastTurn = lines[1].turn;
   assert.ok(rows.npcAnims.some(row => row.id === 711 && row.turn === blastTurn), 'human_caststrike with the line');
   assert.deepEqual(rows.npcGraphics.filter(row => row.id === 129 && row.turn === blastTurn).map(row => row.height), [92]);
@@ -1576,13 +1579,13 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   assert.deepEqual(rows.anims.filter(row => row.id === 846).map(row => [row.delay, row.turn]), [[30, forceTurn]], 'stumbles back at delay 30');
   assert.deepEqual(ikovAt(a.player), [start.getX(), start.getY() - 1, 0]);
   // The user's rev 243 capture ticks 1353-1363, from his appearance (1354): the camera cuts to (2641,9868) a tick
-  // before he appears (here on the same tick), looks at the door, pans to him; again on his first line (+2), to the
+  // before he appears, looks at the door, pans to him; again on his first line (+2), to the
   // door a tick after his second (+4), and resets 3 ticks after the knock-back (+9).
-  assert.equal(blastTurn - handled, 3, 'his second line a tick after the first');
-  assert.equal(forceTurn - handled, 6, 'knocked back 3 ticks after it');
+  assert.equal(blastTurn - appeared, 3, 'his second line a tick after the first');
+  assert.equal(forceTurn - appeared, 6, 'knocked back 3 ticks after it');
   for (let turn = 0; turn < 6; turn++) h.turns();
-  assert.deepEqual(camera.map(([method, ...rest]) => method === 'Reset' ? [method, rest.at(-1) - handled] : [method, ...rest.slice(0, 3), rest[3] - handled]), [
-    ['MoveTo', 2641, 9868, 1000, 0], ['LookAt', 2646, 9870, 50, 0], ['LookAt', 2646, 9866, 50, 0],
+  assert.deepEqual(camera.map(([method, ...rest]) => method === 'Reset' ? [method, rest.at(-1) - appeared] : [method, ...rest.slice(0, 3), rest[3] - appeared]), [
+    ['MoveTo', 2641, 9868, 1000, -1], ['LookAt', 2646, 9870, 50, -1], ['LookAt', 2646, 9866, 50, -1],
     ['LookAt', 2646, 9866, 50, 2], ['LookAt', 2646, 9870, 50, 4], ['Reset', 9]]);
   const scene = row => row.player === b.player.getUsername() && row.turn <= forceTurn && [86, 131, 1930, 1629, 155, 156].includes(row.args[0]?.id ?? row.args[0]);
   assert.equal(rows.graphics.some(scene) || rows.sounds.some(scene)
@@ -1594,7 +1597,7 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
 test('Ikov Fire Warrior stays passive after his scene until he is challenged or attacked', async t => {
   for (const provoke of ['talk', 'attack']) {
     const h = ikovWarriorFixture(t), a = h.actor();
-    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    await h.operate(a, h.door, 'Open'); h.turns(); const npc = h.own(a); assert.ok(npc);
     h.turns(12);
     const hp = a.player.getHitpoints();
     h.turns(40);
@@ -1620,7 +1623,7 @@ test('Ikov Fire Warrior stays passive after his scene until he is challenged or 
 test('Ikov Fire Warrior boasts a tick after the last ice arrow and stops the fight instead of boasting on every cast', async t => {
   for (const retaliate of [false, true]) {
     const h = ikovWarriorFixture(t), a = h.actor(), { player } = a;
-    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    await h.operate(a, h.door, 'Open'); h.turns(); const npc = h.own(a); assert.ok(npc);
     h.turns(14);
     const skills = player.getSkillManager();
     skills.setMaxLevel(core.Skill.RANGED, 50); skills.setCurrentLevel(core.Skill.RANGED, 50, false);
@@ -1657,7 +1660,7 @@ test('Ikov Fire Warrior boasts a tick after the last ice arrow and stops the fig
 
 test('Ikov foreign death cannot credit a live encounter and relocated authorized carry still restores shared93', async t => {
   const h = ikovWarriorFixture(t), a = h.actor(), b = h.actor();
-  await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc); h.turns(10);
+  await h.operate(a, h.door, 'Open'); h.turns(); const npc = h.own(a); assert.ok(npc); h.turns(10);
   const foreign = PM.spawnNpc({ id: 3448, x: 2647, y: 9867, z: 0, owner: b.player, ownerOnly: true });
   assert.ok(foreign); t.after(() => PM.removeNpc(foreign));
   PM.emitNpcDeath({ killer: a.player, npc: foreign, npcId: 3448 }); // explicit negative event boundary, not death proof
@@ -1686,7 +1689,7 @@ test('Ikov owned playback and retreat cancellation preserve replacement owners a
     try { check(); assert.equal(f.player.getHitpoints(), hp); }
     finally { attack.mock.restore(); assert.equal(combat.postMovementProcess, original); }
   }
-  await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+  await h.operate(a, h.door, 'Open'); h.turns(); const npc = h.own(a); assert.ok(npc);
   for (let turn = 0; turn < 8 && !h.speech.some(row => row.npc === npc); turn++) h.turns();
   assert.deepEqual(h.speech.filter(row => row.npc === npc).map(row => row.text), ['You will not pass!']);
   const manager = a.player.getDialogueManager(), sceneEntry = manager.getCurrent(), sceneOwner = manager.getOwner();
@@ -1704,14 +1707,14 @@ test('Ikov owned playback and retreat cancellation preserve replacement owners a
   await h.operate(a, h.closed(), 'Open'); h.turns(10);
   assert.deepEqual(h.speech.filter(row => row.npc === npc).map(row => row.text),
     ['You will not pass!', 'You will not pass!', 'Amitus! Setitii!'], 'a later real click can start a fresh scene after cancellation');
-  await h.operate(b, h.closed(), 'Open'); const other = h.own(b); assert.ok(other);
+  await h.operate(b, h.closed(), 'Open'); h.turns(); const other = h.own(b); assert.ok(other);
   for (let turn = 0; turn < 8 && !h.speech.some(row => row.npc === other); turn++) h.turns();
   assert.deepEqual(h.speech.filter(row => row.npc === other).map(row => row.text), ['You will not pass!']);
   b.player.moveTo(new core.Location(2664, 3420, 0)); h.turns(6);
   assert.deepEqual(h.speech.filter(row => row.npc === other).map(row => row.text), ['You will not pass!']);
   assert.deepEqual(ikovAt(b.player), [2664, 3420, 0]); h.closed();
   const c = h.actor();
-  await h.operate(c, h.door, 'Open'); const third = h.own(c); assert.ok(third);
+  await h.operate(c, h.door, 'Open'); h.turns(); const third = h.own(c); assert.ok(third);
   for (let turn = 0; turn < 12 && c.player.getForceMovement() == null; turn++) h.turns();
   const oldForce = c.player.getForceMovement(); assert.ok(oldForce, 'actual transcript retreat is pending');
   const start = c.player.getLocation().clone();

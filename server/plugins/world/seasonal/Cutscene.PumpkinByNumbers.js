@@ -8,6 +8,7 @@ const { sourceChunk, size, bounds, player: PLACE, ticks: TICKS, ...SCENES } = re
 const { objects } = require("./data/halloween-2024-archive.json");
 const Progress = require("./Progress.PumpkinByNumbers");
 const Scene = require("./Scene.PumpkinByNumbers");
+const MapWindow = require("./MapWindow.PumpkinByNumbers");
 const NAME = "halloween-2024", SCARECROW = "hw24_scarecrow_multi";
 let Scenes = null;
 /** player -> { api, script, scene, cast, scarecrow, stop, leaving, inside } from the first fade to the last. */
@@ -28,6 +29,7 @@ function start(api, player, name, { resume, stop }) {
   const record = { api, script: SCENES[name], scene: null, cast: {}, scarecrow: null, stop, leaving: false, inside: false };
   const from = player.getLocation().clone();
   playing.set(player, record);
+  MapWindow.close(player); // Ours: it would cover the scene.
   Scenes.controls(player, true, true);
   Scenes.fade(player, true);
   Scenes.later(player, TICKS.open, () => {

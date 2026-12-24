@@ -13,6 +13,8 @@ const { understands: understandsCats } = require("../../npcs/pets/CatTalk.Pets")
 const { sounds, heads, plant: PLANT, rewards: EVENT } = require("./data/halloween-2024-scene.json");
 const { STAGE, MAP, SEEDS } = Progress, { PAGE, VARIANTS } = Transcript;
 const DOG_PAGE = "Stray dog (pumpkin costume)", MARIKA = "hw24_marika", NO_ROOM = "MFC_FA";
+/** The two onions of the 2026 event, which had this dog again, and the ordinary one. */
+const ONIONS = ["onion", "hw26_onion", "hw26_candy_onion"];
 const MASTER_VOLUME = 3796, EFFECTS_VOLUME = 169;
 const sessions = new WeakMap();
 
@@ -68,6 +70,14 @@ function interact(api, event) {
   if (!free(player)) return;
   if (part === "marika") talk(api, player);
   else start(api, { player, npc, page: DOG_PAGE, variant: "petting-the-dog" });
+}
+
+/** onItemOnNpc: an onion on the dog. The Wiki gives no year for the line. */
+function itemOnNpc(api, event) {
+  const { player, target: npc, itemId } = event;
+  if (!Scene.active() || Actors.part(npc) !== "dog" || !ONIONS.some(symbol => api.core.CacheDefinitions.getObjId(symbol) === itemId)) return;
+  event.handled = true;
+  if (free(player)) start(api, { player, npc, page: DOG_PAGE, variant: "using-an-onion-or-candy-onion-on-the-dog" });
 }
 
 function session(event) {
@@ -194,12 +204,14 @@ function action(api, event) {
     case "QzlzSS": return scene("cat");
     case "dkix95": return pause("hiss");
     case "dJ1V2d": return pause("gestures", leave);
-    case "cOmSC9": event.wait = resume => Actors.lead(api, player, PLANT.walkTo, resume); return;
+    case "cOmSC9": event.wait = resume => Actors.lead(api, player, PLANT.walkTo, resume, () => drop(player, current)); return;
     case NO_ROOM: return noRoom(api, event);
     case "4BXdxF": event.wait = resume => finish(api, player, current, resume); return;
     default:
   }
 }
+/** Ends a conversation its player has left, unless another one took its place. */
+function drop(player, current) { if (sessions.get(player) === current) clear({ player }); }
 function noRoom(api, event) {
   const missing = Rewards.missingSlots(api, event.player), text = event.step.styled.replace("[number]", missing);
   event.text = missing === 1 ? text.replace("slots", "slot") : text;
@@ -216,7 +228,7 @@ function finish(api, player, current, resume) {
       const here = player.isRegistered() && sessions.get(player) === current && player.getHitpoints() > 0;
       if (here && player.getInterfaceId() === scroll) return;
       this.stop();
-      if (here && player.getLocation().equals(at)) resume(); else if (sessions.get(player) === current) clear({ player });
+      if (here && !player.busy() && player.getLocation().equals(at)) resume(); else drop(player, current);
     }
   })());
 }
@@ -226,4 +238,4 @@ function occupied(player) {
   return player.busy() || sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt();
 }
 
-module.exports = { clear, cancelAll, start, talk, box, occupied, interact, condition, line, action };
+module.exports = { clear, cancelAll, start, talk, box, occupied, interact, itemOnNpc, condition, line, action };

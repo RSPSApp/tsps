@@ -88,20 +88,25 @@ function harvest(api, player, index) {
     const state = Progress.read(player), marika = Actors.marika();
     player.sendMessage(message(MESSAGES.HARVEST).replace("[number]", Progress.count(state.harvested)));
     player.setPositionToFace(marika.getLocation());
+    // Someone who teleports off meanwhile leaves the throw behind; the pumpkin counts all the same.
     later(api, player, thrown.tick - HARVEST.harvested, () => {
+      if (!Actors.onField(player)) return;
       animate(api, player, thrown.seqs + colour, thrown.delay);
       sender.sendSound(thrown.sound, 1, 0);
     });
-    later(api, player, fly.tick - HARVEST.harvested, () => throwPumpkin(api, player, colour));
+    later(api, player, fly.tick - HARVEST.harvested, () => { if (Actors.onField(player)) throwPumpkin(api, player, colour); });
     api.core.TaskManager.submit(new api.core.CountdownTask({}, HARVEST.shownAfter, () => settle(api, player, state.stage)));
   });
 }
-/** The pumpkin has landed: the bin shows it, and Marika calls the player over after the last one. */
+/** The pumpkin has landed: the bin shows it, and Marika calls the player over after the last one, then turns back. */
 function settle(api, player, stage) {
   Sync.release(api, player);
-  if (!Scene.active() || stage !== STAGE.HARVESTED || !player.isRegistered() || Dialogue.occupied(player)) return;
-  call(api, player, VARIANTS.HARVESTED);
+  if (!Scene.active() || stage !== STAGE.HARVESTED) return;
+  restAfter(api, HARVEST.restAfter);
+  if (player.isRegistered() && Actors.onField(player) && !Dialogue.occupied(player)) call(api, player, VARIANTS.HARVESTED);
 }
+/** Marika, who may still face someone's patch, turns back to her field; between two throws live leaves her as she is. */
+function restAfter(api, ticks) { api.core.TaskManager.submit(new api.core.CountdownTask({}, ticks, () => Actors.rest(api))); }
 /** Its flights and Marika's part in them, for this player alone: others see their own field. */
 function throwPumpkin(api, player, colour) {
   const { Animation, CacheDefinitions, Location } = api.core, { fly, catch: caught, bin: binned } = HARVEST;
@@ -144,7 +149,7 @@ function bin(api, player) {
   menu(api, player, { ...MENUS.bin, mode }, pumpkinRows(), (row, amount) => {
     const taken = Math.min(amount, inventory.getFreeSlots());
     if (taken > 0) inventory.addItem(new api.core.Item(Progress.itemId(api, PUMPKIN + COLOURS[row].key), taken));
-  }, inventory.getFreeSlots());
+  }, stage === STAGE.COMPLETE ? inventory.getFreeSlots() : 1);
 }
 /** The table's own option takes the first uncarved pumpkin in the pack. */
 function table(api, player) {
@@ -185,7 +190,7 @@ function affix(api, player, slot, pumpkin) {
   player.getInventory().deleteAtSlot(slot, 1);
   player.getPacketSender().sendSound(AFFIX.sound, 1, 0);
   player.sendMessage(first ? "You affix the pumpkin to the scarecrow." : "You replace the pumpkin on the scarecrow.");
-  if (first) later(api, player, 1, () => Actors.lead(api, player, AFFIX.walkTo, () => Dialogue.talk(api, player)));
+  if (first) Actors.lead(api, player, AFFIX.walkTo, () => { if (!Dialogue.occupied(player)) Dialogue.talk(api, player); });
 }
 
 function choosePlant(api, player, index) {
@@ -200,7 +205,9 @@ function choosePlant(api, player, index) {
     animate(api, player, PLANT.seq);
     for (const [sound, delay] of PLANT.sounds) player.getPacketSender().sendSound(sound, 1, delay);
     player.sendMessage(`You plant a pumpkin. (${Progress.count(planted)}/${PIXELS.length})`);
-    if (stage === STAGE.PLANTED) Dialogue.start(api, { player, npc: Actors.marika(), variant: VARIANTS.PLANTED, select: () => conversation(VARIANTS.PLANTED) });
+    if (stage !== STAGE.PLANTED) return;
+    restAfter(api, PLANT.restAfter);
+    Dialogue.start(api, { player, npc: Actors.marika(), variant: VARIANTS.PLANTED, select: () => conversation(VARIANTS.PLANTED) });
   });
 }
 /** One of Marika's remarks: the first names the seed held, the others the one the patch needs. */
@@ -228,6 +235,16 @@ function sweep(api, { player }) {
   if (changed.length && Bank.isOpen(player)) player.getBank(player.getCurrentBankTab()).refreshItems();
   api.emitCustomEvent("gravestones:discard", { player, itemIds: [...items] });
 }
+/** The event is over: nobody keeps the map open or its items, and those lying on the ground go too. */
+function clearAway(api) {
+  const { ItemOnGroundManager, World } = api.core, items = Progress.items(api);
+  for (const player of World.getPlayers()) {
+    if (!player?.isRegistered()) continue;
+    MapWindow.close(player);
+    sweep(api, { player });
+  }
+  for (const ground of [...World.getItems()]) if (ground && items.has(ground.getItem().getId()) && !ground.isPendingRemoval()) ItemOnGroundManager.deregister(ground);
+}
 /** Clears each event item, or its placeholder, from a container; whether there were any. */
 function empty(container, items) {
   const found = container.getItems().filter(item => item && items.has(item.getId()));
@@ -235,4 +252,4 @@ function empty(container, items) {
   return found.length > 0;
 }
 
-module.exports = { interact, useItem, look, destroying, sweep };
+module.exports = { interact, useItem, look, destroying, sweep, clearAway };

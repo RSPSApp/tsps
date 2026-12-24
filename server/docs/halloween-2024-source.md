@@ -30,14 +30,20 @@ cache's own multilocs and multinpcs, so each player sees their own field, bin, s
 pumpkin into the bin is sent only to the player who threw it to her.
 
 The rewards are a carved pumpkin head, the scarecrow shirt and the scarecrow for a player-owned house, with two noted
-pumpkins and halloween masks of each colour. All other Halloween items open at Diango. Afterwards the bin, the table and
-the scarecrow stay in use while the event runs.
+pumpkins and halloween masks of each colour. All earlier Halloween items open at Diango. Afterwards the bin, the table
+and the scarecrow stay in use while the event runs.
 
 ## Sources
 
 - **Recording:** [rsprox.net 1686](https://rsprox.net/download/1686), revision 226, 24 October 2024: someone plays the
   whole event. The stages, varbits, tiles, animations, sounds, projectiles, menus, the camera and cues of the three
-  scenes, and the ticks of all of these are read off it.
+  scenes, and the ticks of all of these are read off it. So are these:
+  - The picture map opens beside whatever the player does (ticks 220 and 237), not as a window that stops them. The
+    player did nothing else while it was open; that one can walk and harvest meanwhile follows from how it is opened.
+  - Everybody near sees Marika turn to a player who throws her a pumpkin; the throw, her catch and the bin are sent to
+    that player only. In 1689 and 1693 she faces people whose throws aren't in the recording. She stays turned to a
+    patch until the next throw, and turns back to her field after the last one, the last seed and a talk.
+  - The bin gives one pumpkin at a time during the event (tick 488), and as many as fit after it (tick 965).
   [1693](https://rsprox.net/download/1693) (31 October) walks past the field twice; with 1686 it gives each crow's nine by
   nine tiles. [1689](https://rsprox.net/download/1689) (27 October) only has Marika and the dog on the same tiles. A search
   by number found no other on rsprox.net. Those on rsprox.com are of revision 241 and later, long after the event.
@@ -51,7 +57,8 @@ the scarecrow stay in use while the event runs.
   without a second full stop.
 - **Wiki pages** of the event, its items, people and scenery: the reward list, the examine texts, and the messages the
   recording doesn't show (the table before its time, without a pumpkin and with a carved one, and an uncarved pumpkin
-  on the scarecrow).
+  on the scarecrow). The line for an onion used on the dog is on the dog's page, which doesn't say in which of its two
+  events it was heard; the 2026 event says it too.
 
 ## Assets
 
@@ -71,8 +78,9 @@ node scripts/import-halloween-2024.cjs --cache <1953's cache folder> --before <1
 - **Everything else** (people, scenery, animations, varbits, rewards) is still in the running cache. The importer checks
   that it is unchanged, and `--check` compares with the committed files instead of writing them.
 
-Outside the event the 72 items are nameless here, so any a player still carries, banks or left in a grave or Death's
-Office are removed when the window closes, or at their next login. A server restart during the event removes nothing.
+Outside the event the 72 items are nameless here, so any a player still carries, banks or left on the ground, in a grave
+or in Death's Office are removed when the window closes, or at their next login. A server restart inside a dated window
+removes nothing. `::forceevent` is forgotten at a restart, so the event is off after it, and the next login takes them.
 
 Archives go to web clients in one packet of at most 65,535 bytes. This event fits beside any one other, but not beside
 all six; their windows do not overlap.
@@ -97,8 +105,9 @@ all six; their windows do not overlap.
 13. The bin says "You don't have enough inventory space." to a full inventory, and does nothing before stage 20.
 14. The examine texts of Postie Pete and the crow in the scenes are those of the Wiki's pages for their other ids.
 15. Leftover event items are removed outside the event.
-16. Everybody near sees Marika turn to a player who throws her a pumpkin; which way a person faces can't be sent to one
-    player alone. The throw, her catch and the bin are that player's only.
+16. A player who walks or teleports off on the way back to Marika, or opens a bank or another window there, isn't spoken
+    to; she says it when they next talk to her. Further than 32 tiles from her nobody throws a pumpkin or is called over.
+17. The picture map closes when a scene begins, as it would cover it.
 
 Completing it also unlocks the earlier Halloween music, by the rule the other Halloween events follow
 (`HolidayUnlocks.Music.js`).
@@ -113,4 +122,7 @@ Completing it also unlocks the earlier Halloween music, by the rule the other Ha
 `tests/halloween-2024-event.test.cjs` plays the event with real players, from the first talk to the scroll. It also covers
 every refusal, two players on the field at once, a full inventory, an account under 24 hours of play, each scene's cast
 and every way out of it (logout, a lost connection, death, a closed chat, the event's end), and what happens to leftover
-items. `tests/music-holiday-tracks.test.cjs` has the music.
+items. `tests/halloween-2024-field.test.cjs` has players in the running world, by the packets their client sends: the map
+open while they work, the ticks on which Marika speaks and turns, and leaving her in every pause.
+`tests/event-window-restores-world.test.cjs` opens and closes the event around people in the field, and
+`tests/music-holiday-tracks.test.cjs` has the music.

@@ -1,10 +1,10 @@
 {
-  "marika": { "symbol": "hw24_marika", "x": 3043, "y": 3296, "faces": [3048, 3296] },
+  "marika": { "symbol": "hw24_marika", "x": 3043, "y": 3296, "face": "EAST", "faces": [3048, 3296] },
   "crows": {
     "symbol": "hw24_crow_multi", "wander": 4,
     "homes": [[3051, 3295], [3062, 3292], [3051, 3291], [3056, 3294], [3057, 3289], [3048, 3288], [3063, 3287]]
   },
-  "dog": { "symbol": "hw24_straydog", "x": 3036, "y": 3296, "faces": [3035, 3295] },
+  "dog": { "symbol": "hw24_straydog", "x": 3036, "y": 3296, "face": "SOUTH", "faces": [3036, 3295] },
   "examines": {
     "hw24_marika": "An expert in tomatoes, growing pumpkins for a change.",
     "hw24_marika_cutscene": "An expert in tomatoes, growing pumpkins for a change.",
@@ -34,7 +34,7 @@
     "fly": { "seq": "human_throw_end", "sounds": [9781, 9774], "tick": 4, "height": 10, "start": 5, "perTile": 7, "angle": 15, "progress": 50 },
     "catch": { "seq": "human_catch", "before": 20, "sound": 9814, "soundBefore": 8 },
     "bin": { "seq": "hw24_marika_throw", "sound": 9801, "soundDelay": 40, "to": [0, 2], "start": 41, "end": 66, "angle": 15, "progress": 11 },
-    "shownAfter": 4
+    "shownAfter": 4, "restAfter": 2
   },
   "menus": {
     "bin": { "title": "What would you like to take?", "mode": 29, "afterMode": 17 },
@@ -46,7 +46,7 @@
   },
   "carve": { "seq": "hw24_carve_pumpkin", "sound": 2449 },
   "affix": { "sound": 2437, "walkTo": [3043, 3295] },
-  "plant": { "seq": "farming_seed_dibbing_nodib", "sounds": [[9779, 39], [9767, 55]], "walkTo": [3044, 3296] },
+  "plant": { "seq": "farming_seed_dibbing_nodib", "sounds": [[9779, 39], [9767, 55]], "walkTo": [3044, 3296], "restAfter": 1 },
   "sounds": { "mew": 339, "grow": 9768 },
   "heads": {
     "chathap1": ["Hello!", "Count me in!", "Very good!", "There you are!", "Now go find those", "Great, that's the last", "Marika! I have your", "Perfect timing!", "Thank you!", "I love what you've done", "Nor that map.", "I'm [player name]", "Oooh, rewards?", "Of course! I will leave", "It's been a pleasure!"],

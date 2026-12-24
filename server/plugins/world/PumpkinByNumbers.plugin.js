@@ -31,7 +31,7 @@ function calendar(api, event) {
   if (event.active) return open(api);
   close(api);
   // A restart (shutdown: true) is not the event's end: players keep their map, seeds and pumpkins.
-  if (!event.shutdown) for (const player of api.core.World.getPlayers()) if (player?.isRegistered()) Objects.sweep(api, { player });
+  if (!event.shutdown) Objects.clearAway(api);
 }
 function leave(event) {
   Dialogue.clear(event);
@@ -54,6 +54,7 @@ module.exports = {
     api.onCustomEvent(Progress.CHANGED, Sync.refresh.bind(null, api));
     api.onCustomEvent("world:npc-examine", Actors.examine.bind(null, api));
     api.onBeforeNpcInteraction(Dialogue.interact.bind(null, api));
+    api.onItemOnNpc(Dialogue.itemOnNpc.bind(null, api));
     api.onBeforeObjectInteraction(Objects.interact.bind(null, api));
     api.onItemOnObject(Objects.useItem.bind(null, api), { noted: false });
     api.onItemAction("Picture map", { "Look-at": Objects.look });
@@ -62,7 +63,7 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:line", Dialogue.line.bind(null, api));
     api.onCustomEvent("npc-dialogue:action", Dialogue.action.bind(null, api));
     api.onInterfaceActionClick(EventEnding.close.bind(null, api));
-    api.onInterfaceActionClick(MapWindow.close);
+    api.onInterfaceActionClick(MapWindow.click);
     api.onPlayerLogout(leave);
     api.onPlayerDisconnect(leave);
   },

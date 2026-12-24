@@ -90,6 +90,7 @@ function freeSlot(f) {
 function walk(f) {
   f.player.getMovementQueue().process?.();
   f.player.needsPlacement = false;
+  core.TaskManager.processRemainingWalkTo();
 }
 function seeNearbyNpcs(player) {
   player.needsPlacement = false;
@@ -509,14 +510,15 @@ test("the event's items go with the event, from the inventory and the bank, but 
   }
 });
 
-test("the picture map opens its window, and closes it", async t => {
+test("the picture map opens beside the chat, and closes", async t => {
   const f = fixture(t, { stage: STAGE.HARVESTING });
   give(f, MAP);
   const slot = f.player.getInventory().getSlotForItemId(id(MAP));
   PM.emitItemAction({ player: f.player, item: f.player.getInventory().get(slot), itemId: id(MAP), slot, option: "Look-at", interfaceId: core.CacheDefinitions.getComponentId("inventory:items"), clickType: 1, handled: false });
-  assert.equal(f.player.getInterfaceId(), MapWindow.GROUP_ID);
+  assert.equal(MapWindow.isOpen(f.player), true);
+  assert.equal(f.player.busy(), false);
   PM.emitInterfaceActionClick({ player: f.player, buttonId: MapWindow.CLOSE, groupId: MapWindow.GROUP_ID, componentId: MapWindow.CLOSE & 65535, action: 1, slot: -1, itemId: -1, handled: false });
-  assert.notEqual(f.player.getInterfaceId(), MapWindow.GROUP_ID);
+  assert.equal(MapWindow.isOpen(f.player), false);
 });
 
 test("destroying the seed packet asks first, and says where to get another", t => {
@@ -602,19 +604,18 @@ test("every way out of a scene leaves the player beside Marika, or at their resp
   }
 });
 
-test("the walk back to Marika ends where the player gets to", t => {
+test("the walk back to Marika goes on to her words only beside her", t => {
   const [x, y] = data.affix.walkTo, from = new core.Location(x, y - 4, 0);
   for (const stopped of [false, true]) {
-    const f = fixture(t, { stage: STAGE.HEAD }, from);
-    let there = null;
-    Actors.lead(PM.createApi("HalloweenWalk"), f.player, [x, y], () => { there = f.player.getLocation(); });
-    for (let n = 0; n < 12 && !there; n++) {
+    const f = fixture(t, { stage: STAGE.HEAD }, from), ended = [];
+    Actors.lead(PM.createApi("HalloweenWalk"), f.player, [x, y], () => ended.push("there"), () => ended.push("strayed"));
+    for (let n = 0; n < 12; n++) {
       tick();
       if (stopped && n === 1) f.player.getMovementQueue().reset();
-      else walk(f);
+      walk(f);
     }
-    assert.ok(there, "the conversation goes on");
-    assert.equal(there.equals(new core.Location(x, y, 0)), !stopped);
+    assert.deepEqual(ended, [stopped ? "strayed" : "there"]);
+    assert.equal(f.player.getLocation().equals(new core.Location(x, y, 0)), !stopped);
   }
 });
 

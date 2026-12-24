@@ -1,8 +1,8 @@
 "use strict";
 
 // 2024 Halloween event rewards (Wiki, Rewards): the beige pumpkin head, the scarecrow shirt and the scarecrow, and two
-// noted pumpkins and coloured halloween masks, which accounts under 24 hours of play time claim later. Every other
-// Halloween event's items open at Diango with them.
+// noted pumpkins and coloured halloween masks, which accounts under 24 hours of play time claim later. The items
+// of all earlier Halloween events open at Diango with them.
 const Progress = require("./Progress.PumpkinByNumbers");
 const Previous = require("./Rewards.HalloweenEvents");
 const EventEnding = require("./EventEnding");

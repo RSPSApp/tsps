@@ -77,7 +77,7 @@ function assertNative(when) {
 }
 
 /** Whether a player on the tile has more than a pocket to stand in. Upstairs the air outside counts as walkable, so nothing is told there. */
-function free(x, y, z) { return z !== 0 || walk(x, y, z).size > 4; }
+function free(x, y, z) { return z !== 0 || walk(x, y, z).size > 6; }
 /** The tiles they can walk to within REACH. */
 function walk(x, y, z) {
   const tiles = [[x, y]], seen = new Set([`${x},${y}`]);
@@ -91,6 +91,33 @@ function walk(x, y, z) {
     }
   }
   return seen;
+}
+const at = (tile) => tile.split(",").map(Number);
+/** Every ground tile near one whose collision differs between two worlds, outside the Realm, whose players leave it at login anyway. */
+function near(was, now) {
+  const tiles = new Set();
+  for (const tile of new Set([...was.clip.keys(), ...now.clip.keys()])) {
+    const [x, y, z] = at(tile);
+    if (z !== 0 || (was.clip.get(tile) ?? 0) === (now.clip.get(tile) ?? 0) || inRealm(new core.Location(x, y, z))) continue;
+    for (let dx = -REACH; dx <= REACH; dx++) for (let dy = -REACH; dy <= REACH; dy++) tiles.add(key(x + dx, y + dy, 0));
+  }
+  return tiles;
+}
+/** Which of the tiles one can walk away from, 60 tiles or to a door: told without the event code's own idea of a pocket. */
+function waysOut(tiles) {
+  const out = new Set();
+  const door = (x, y) => core.MapObjects.mapObjects.inArea(x - 1, y - 1, x + 1, y + 1, 0).some((object) => object.getDefinition()?.getActions()?.includes("Open"));
+  const leads = (start) => {
+    const seen = new Set([start]);
+    for (const tile of seen) {
+      const [x, y] = at(tile);
+      if (seen.size >= 60 || out.has(tile) || door(x, y)) return true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (RM.canMove(x, y, x + dx, y + dy, 0, 1, 1, null)) seen.add(key(x + dx, y + dy, 0));
+    }
+    return false;
+  };
+  for (const tile of tiles) if (leads(tile)) out.add(tile);
+  return out;
 }
 function player(name, tile) {
   const made = new Player(null);
@@ -166,44 +193,41 @@ for (const event of KEYS) {
 
   test(`${event}: nobody is left closed in when it opens or closes`, (t) => {
     set(event, true);
-    const open = world();
+    const open = world(), tiles = near(native, open), outOpen = waysOut(tiles);
     set(event, false);
-    const { BLOCKED_MASK } = RM;
+    const outClosed = waysOut(tiles), { BLOCKED_MASK } = RM;
     const newlyBlocked = (was, now) => [...now.clip].filter(([tile, flags]) => (flags & BLOCKED_MASK) && !((was.clip.get(tile) ?? 0) & BLOCKED_MASK))
-      .map(([tile]) => tile.split(",").map(Number));
+      .map(([tile]) => at(tile));
+    /** Where something would land on somebody, and where the way out closes round them on a tile that stays open. */
+    const caught = (was, now, outBefore, outAfter) => new Map([...newlyBlocked(was, now), ...[...outBefore].filter((tile) => !outAfter.has(tile)).map(at)]
+      .map((tile) => [key(...tile), tile]));
     const people = [];
     t.mock.method(core.World, "getPlayers", () => people);
     t.after(() => { for (const one of people) { one.setRegistered(false); core.TaskManager.cancelTasks(one); } });
     const stand = (tiles) => {
-      const placed = tiles.filter((tile) => free(...tile)).map((tile, index) => player(`evt${people.length + index}`, tile));
-      people.push(...placed);
+      const placed = [...tiles].filter(([, tile]) => free(...tile)).map(([from, tile], index) => ({ from, one: player(`evt${people.length + index}`, tile) }));
+      people.push(...placed.map(({ one }) => one));
       return placed;
     };
-    const closedIn = (placed) => placed.filter((one) => !free(...tileOf(one))).map((one) => one.getLocation().toString());
-    const early = stand(newlyBlocked(native, open));
+    const closedIn = (placed, outBefore) => placed.filter(({ one, from }) =>
+      !free(...tileOf(one)) || (outBefore.has(from) && !waysOut([key(...tileOf(one))]).size)).map(({ one, from }) => `${from}, now at ${key(...tileOf(one))}`);
+    const early = stand(caught(native, open, outClosed, outOpen));
     assert.ok(early.length > 0 || !newlyBlocked(native, open).length);
     set(event, true);
-    assert.deepEqual(closedIn(early), [], "when it opens");
-    const late = stand(newlyBlocked(open, native));
+    assert.deepEqual(closedIn(early, outClosed), [], "when it opens");
+    const late = stand(caught(open, native, outOpen, outClosed));
     set(event, false);
-    assert.deepEqual(closedIn(late), [], "when it closes");
+    assert.deepEqual(closedIn(late, outOpen), [], "when it closes");
   });
 }
 
 test("closed-in-tiles.json has every tile that a login may find closed in, and what is beside it", (t) => {
-  const api = PM.createApi("EventWindowTest"), found = new Set(), wrong = [];
-  const at = (tile) => tile.split(",").map(Number);
-  // Every ground tile near one whose collision an event changes. The Realm's players leave it at login anyway.
-  const near = new Set();
+  const api = PM.createApi("EventWindowTest"), found = new Set(), wrong = [], tiles = new Set();
   for (const event of KEYS) {
     set(event, true);
     const open = world();
     set(event, false);
-    for (const tile of new Set([...native.clip.keys(), ...open.clip.keys()])) {
-      const [x, y, z] = at(tile);
-      if (z !== 0 || (native.clip.get(tile) ?? 0) === (open.clip.get(tile) ?? 0) || inRealm(new core.Location(x, y, z))) continue;
-      for (let dx = -REACH; dx <= REACH; dx++) for (let dy = -REACH; dy <= REACH; dy++) near.add(key(x + dx, y + dy, 0));
-    }
+    for (const tile of near(native, open)) tiles.add(tile);
   }
   /** Runs `look` with only this event open, or none. */
   const during = (event, look) => {
@@ -211,10 +235,10 @@ test("closed-in-tiles.json has every tile that a login may find closed in, and w
     try { return look(); } finally { if (event) set(event, false); }
   };
   const states = [null, ...KEYS];
-  const room = new Map(states.map((state) => [state, during(state, () => new Map([...near].map((tile) =>
+  const room = new Map(states.map((state) => [state, during(state, () => new Map([...tiles].map((tile) =>
     [tile, { free: free(...at(tile)), blocked: (RM.getClipping(...at(tile), null) & RM.BLOCKED_MASK) !== 0 }])))]));
   for (const was of states) for (const now of states) {
-    const closed = [...near].filter((tile) => room.get(was).get(tile).free && !room.get(was).get(tile).blocked && !room.get(now).get(tile).free);
+    const closed = [...tiles].filter((tile) => room.get(was).get(tile).free && !room.get(was).get(tile).blocked && !room.get(now).get(tile).free);
     if (!closed.length) continue;
     const reach = during(was, () => new Map(closed.map((tile) => [tile, walk(...at(tile))])));
     during(now, () => {

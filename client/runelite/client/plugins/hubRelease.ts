@@ -19,6 +19,7 @@ export interface ListingDetails {
 }
 type Package = ListingDetails & { sha256: string; deps: string[] };
 type Release = { api: number; revision: string; build: string; plugins: Package[] };
+type SignedRelease = { data: Release; signature: string };
 type Module = Record<string, PluginClass>;
 const api: Record<string, () => Promise<unknown>> = releaseApi;
 
@@ -45,15 +46,18 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
         throw new Error("Plugin package hash mismatch");
 }
 
+const PACKAGE_CACHE = "tsps-plugin-packages-v1";
+const RELEASE_URL = RAW_HUB + "/packages-v1/release.json";
+
 // Cache keys are independent of GitHub's per-release download URLs.
 const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
 
 async function openPackageCache(packages: Package[]): Promise<Cache | undefined> {
     try {
-        const cache = await caches.open("tsps-plugin-packages-v1");
+        const cache = await caches.open(PACKAGE_CACHE);
         const current = new Set(packages.map(p => packageKey(p.sha256)));
         for (const request of await cache.keys()) {
-            if (!current.has(request.url)) void cache.delete(request).catch(() => {});
+            if (request.url !== RELEASE_URL && !current.has(request.url)) void cache.delete(request).catch(() => {});
         }
         return cache;
     } catch {
@@ -135,20 +139,54 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
     return async (p: Package) => (await load(p, []))[p.entry];
 }
 
-export async function fetchHubRelease() {
+function openRelease(data: Release, base: string, preview: boolean) {
+    if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
+    return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
+}
+
+async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
+    await verifyRelease(signed.data, signed.signature, key);
+    return openRelease(signed.data, RAW_HUB + "/" + signed.data.build, false);
+}
+
+async function saveRelease(signed: SignedRelease): Promise<void> {
+    try {
+        const cache = await caches.open(PACKAGE_CACHE);
+        await cache.put(RELEASE_URL, new Response(JSON.stringify(signed)));
+    } catch {
+        // Without browser storage the hub needs a connection at every start.
+    }
+}
+
+async function readSavedRelease(): Promise<SignedRelease | undefined> {
+    try {
+        const cache = await caches.open(PACKAGE_CACHE);
+        return await (await cache.match(RELEASE_URL))?.json();
+    } catch {
+        return undefined;
+    }
+}
+
+export async function fetchHubRelease(key: JsonWebKey = publicKey) {
     const preview = process.env.NODE_ENV === "development" &&
         ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
         new URLSearchParams(window.location.search).has("plugin-preview");
-    const local = window.location.origin + "/plugin-preview";
-    let data: Release;
     if (preview) {
-        data = await (await download(local + "/catalogue.json", 3000)).json();
-    } else {
-        const signed = await (await download(RAW_HUB + "/packages-v1/release.json", 3000)).json();
-        await verifyRelease(signed.data, signed.signature, publicKey);
-        data = signed.data;
+        const local = window.location.origin + "/plugin-preview";
+        return openRelease(await (await download(local + "/catalogue.json", 3000)).json(), local, true);
     }
-    if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
-    const base = preview ? local : RAW_HUB + "/" + data.build;
-    return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
+    try {
+        const signed: SignedRelease = await (await download(RELEASE_URL, 3000)).json();
+        const release = await openSignedRelease(signed, key);
+        await saveRelease(signed);
+        return release;
+    } catch (error) {
+        // Keep installed plugins working while GitHub is unreachable. A saved
+        // catalogue passes the same signature check as a fresh one.
+        const saved = await readSavedRelease();
+        if (!saved) throw error;
+        const release = await openSignedRelease(saved, key);
+        console.warn("Plugin hub unavailable, using the saved catalogue", error);
+        return release;
+    }
 }

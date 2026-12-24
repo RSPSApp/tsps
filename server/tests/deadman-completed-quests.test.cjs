@@ -74,6 +74,18 @@ test("a new Annihilation character has the page's quests, 67 quest points, Herbl
   for (const id of [3757, 3758, 3759, 3761, 3762, 3763, 3764, 9609, 9610]) assert.equal(varbit(player, id), 3, `varbit ${id}`);
   assert.equal(player.sent.filter((line) => line.includes("completed a quest")).length, 0);
   assert.equal(quest("Heroes' Quest").isComplete(player), false);
+  // The two diary tasks (236/03915): their lines in the recorded order, the easy counts and the started diaries.
+  const told = () => player.sent.filter((line) => line.includes("Well done!")).map((line) => /in the (.+) area/.exec(line)[1]);
+  assert.deepEqual(told(), ["Kourend & Kebos", "Lumbridge & Draynor"]);
+  const diaries = ["kourend_easy_count", "lumbridge_easy_count", "started_kourend_diary", "started_lumbridge_diary"];
+  const diaryState = () => diaries.map((name) => varbit(player, core.CacheDefinitions.getVarbitId(name)));
+  assert.deepEqual(diaryState(), [1, 1, 1, 1]);
+  const skullPoints = () => { const query = { player }; PM.emitCustomEvent("deadman:skull-points-balance", query); return query.balance; };
+  assert.equal(skullPoints(), 30, "15 for each easy task");
+  login(player);
+  assert.equal(told().length, 2, "once");
+  assert.equal(skullPoints(), 30, "once");
+  assert.deepEqual(diaryState(), [1, 1, 1, 1]);
   // The tutorial's own varp, or the client keeps side tabs locked.
   assert.equal(quest("Learning the Ropes").getStage(player), 1000);
 });

@@ -1,6 +1,6 @@
 {
   "item": "Account types & game modes/Deadman Mode",
-  "note": "2026-12-23, branch fix/deadman-completed-quests: a Deadman: Annihilation character has the quests of the Wiki's list complete from its first login (30 quests, Alfred Grimhand's Barcrawl and Barbarian Training; with Learning the Ropes 67 quest points, as rsprox 236/03915), with Herblore 3, no other experience and no items. A permanent character has the 14 quests and 35 quest points recorded in rsprox 241/911399. Existing characters get them at their next login, and a new one as Tutorial Island ends. Verified by server/tests/deadman-completed-quests.test.cjs and server/tests/deadman-completed-quests-permanent.test.cjs.",
+  "note": "2026-12-23, branch fix/deadman-completed-quests: a Deadman: Annihilation character has the quests of the Wiki's list complete from its first login (30 quests, Alfred Grimhand's Barcrawl and Barbarian Training; with Learning the Ropes 67 quest points, as rsprox 236/03915), with Herblore 3, two easy diary tasks (the Arceuus Library book and the Lumbridge pickpocket), no other experience and no items. A permanent character has the 14 quests and 35 quest points recorded in rsprox 241/911399. Existing characters get them at their next login, and a new one as Tutorial Island ends. Verified by server/tests/deadman-completed-quests.test.cjs and server/tests/deadman-completed-quests-permanent.test.cjs.",
   "implementedIn": [
     "server/plugins/modes/deadman/Quests.DeadmanMode.js"
   ]
